@@ -102,10 +102,19 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
-  | deadMutBorrow α τ_p_0 τp τ_c_0 τc =>
-      exact ⟨var_live_intersection hΓ.1 hΞ.1,
-        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
-        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 τp τ_c_0 τc ov =>
+      cases ov with
+      | none =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1,
+            bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+      | some v =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1,
+            bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+            runtime_valid_intersection v hΓ.2.2.2.2.2 hΞ.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τf τs =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1,
         fun γ hγ => var_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
@@ -129,8 +138,15 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
         var_live_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2 hΞ.2.2.2⟩
-  | deadShrBorrow α τ₀ τ =>
-      exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+            bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
+      | some v =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+            bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
   | adt T n cons αs τs vs =>
       cases αs with

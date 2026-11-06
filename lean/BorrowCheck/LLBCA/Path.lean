@@ -125,6 +125,20 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .bot :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
+  /-- Read-DeadMutableBorrow: enter the value retained by a dead mutable borrow. -/
+  | deadMutBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v_inner) →
+      projs = .bot :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
+  /-- Read-DeadSharedBorrow: enter the value retained by a dead shared borrow. -/
+  | deadShrBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {τ₀ τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ₀ τ (some v_inner) →
+      projs = .bot :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
   | shrLoan : ∀ {v v' v_inner : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {projs Pi : PathElems},
       v = .shrLoan vis ℓ α v_inner →
@@ -235,6 +249,22 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .bot (some v_inner) τ →
       projs = .bot :: Pi →
       out = .bot (some out') τ →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  /-- Write-DeadMutableBorrow -/
+  | deadMutBorrow : ∀ {v v_n out v_inner out' : Value} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v_inner) →
+      projs = .bot :: Pi →
+      out = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some out') →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  /-- Write-DeadSharedBorrow -/
+  | deadShrBorrow : ∀ {v v_n out v_inner out' : Value} {α : Option Lifetime}
+      {τ₀ τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ₀ τ (some v_inner) →
+      projs = .bot :: Pi →
+      out = .deadShrBorrow α τ₀ τ (some out') →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | shrLoan : ∀ {v v_n out v_inner out' : Value} {vis : Bool} {ℓ : LoanId}
@@ -402,6 +432,19 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       v = .bot (some v₀) τ →
       PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Enter-DeadMutableBorrow: enter the value retained by a dead
+      mutable borrow (as for a virtual bottom). -/
+  | enterDeadMutBorrow : ∀ {π π' : Path} {v v₀ v' : Value} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {P : Projs} {k : Capa},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v₀) →
+      PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Enter-DeadSharedBorrow -/
+  | enterDeadShrBorrow : ∀ {π π' : Path} {v v₀ v' : Value} {α : Option Lifetime}
+      {τ₀ τ : BC.Value} {P : Projs} {k : Capa},
+      v = .deadShrBorrow α τ₀ τ (some v₀) →
+      PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   | enterActivatedResBorrow : ∀ {π π' : Path} {v v_b v' : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value} {P : Projs} {k : Capa},
       v = .activatedResBorrow α τ_p β τ_f v_b →
@@ -534,6 +577,18 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       v = .bot (some v₀) τ →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
+  /-- OuterLoans-Enter-DeadMutableBorrow -/
+  | enterDeadMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {P : Projs},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v₀) →
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  /-- OuterLoans-Enter-DeadSharedBorrow -/
+  | enterDeadShrBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
+      {α : Option Lifetime} {τ₀ τ : BC.Value} {P : Projs},
+      v = .deadShrBorrow α τ₀ τ (some v₀) →
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterActivatedResBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value} {P : Projs},
       v = .activatedResBorrow α τ_p β τ_f v_b →
@@ -609,6 +664,8 @@ attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
 attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
+attribute [docRule "DeadMutableBorrow"] Read.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Read.deadShrBorrow
 attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "ActivatedReservedBorrow"] Read.activatedResBorrow
 attribute [docRule "ReservedLoan"] Read.resLoan
@@ -626,6 +683,8 @@ attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
 attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
+attribute [docRule "DeadMutableBorrow"] Write.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Write.deadShrBorrow
 attribute [docRule "SharedLoan"] Write.shrLoan
 attribute [docRule "ActivatedReservedBorrow"] Write.activatedResBorrow
 attribute [docRule "ReservedLoan"] Write.resLoan
@@ -644,6 +703,8 @@ attribute [docRule "Enter-FakeMutableLoan"] OuterSharedLoans.enterFakeMutLoan
 attribute [docRule "CyclicMutableLoan"] OuterSharedLoans.cyclicMutLoan
 attribute [docRule "CyclicReservedBorrow"] OuterSharedLoans.cyclicResBorrow
 attribute [docRule "Enter-VirtualBottom"] OuterSharedLoans.enterVirtualBottom
+attribute [docRule "Enter-DeadMutableBorrow"] OuterSharedLoans.enterDeadMutBorrow
+attribute [docRule "Enter-DeadSharedBorrow"] OuterSharedLoans.enterDeadShrBorrow
 attribute [docRule "Enter-ActivatedReservedBorrow"] OuterSharedLoans.enterActivatedResBorrow
 attribute [docRule "Enter-ReservedLoan"] OuterSharedLoans.enterResLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] OuterSharedLoans.enterActivatedResLoan
@@ -661,6 +722,8 @@ attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
 attribute [docRule "CyclicMutableLoan"] PlaceEval.cyclicMutLoan
 attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
+attribute [docRule "Enter-DeadMutableBorrow"] PlaceEval.enterDeadMutBorrow
+attribute [docRule "Enter-DeadSharedBorrow"] PlaceEval.enterDeadShrBorrow
 attribute [docRule "Enter-ActivatedReservedBorrow"] PlaceEval.enterActivatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] PlaceEval.cyclicResBorrow
 attribute [docRule "Enter-ReservedLoan"] PlaceEval.enterReservedLoan

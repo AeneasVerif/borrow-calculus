@@ -53,8 +53,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p_0 τ'_p v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c =>
-      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
+      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c ∧
+        CyclicReprOpt D Δ Γ v v'
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v,
       .cyclicMutBorrow ℓ' Α_c' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
       ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧
@@ -68,8 +69,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ' τ
-  | .deadShrBorrow α τ₀ τ, .deadShrBorrow α' τ'₀ τ' =>
-      α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
+  | .deadShrBorrow α τ₀ τ v, .deadShrBorrow α' τ'₀ τ' v' =>
+      α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>

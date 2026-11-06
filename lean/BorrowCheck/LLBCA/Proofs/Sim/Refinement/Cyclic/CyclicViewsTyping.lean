@@ -88,8 +88,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
-      rfl
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
+      simp only [Value.toBC]
   case h_8 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
       simp only [Value.toBC]
@@ -103,8 +103,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨-, rfl, rfl, hc⟩ := h
       simp only [shrLoan_shape, CyclicRepr.toBC_shape hc]
   case h_13 =>
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      rfl
+      obtain ⟨rfl, rfl, rfl, -⟩ := h
+      simp only [Value.toBC]
   case h_14 =>
       obtain ⟨rfl, hc⟩ := h
       simp only [Value.toBC]
@@ -332,6 +332,17 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+  | deadMutBorrowEnter hv hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨opt, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, rfl, hr⟩ := hr.some
+      exact .deadMutBorrowEnter rfl
+        (ih hΓ hr hsrc.2.2.2.2.2.2.2.2.2 hw.2.2.2.2.2.2.2.2.2)
+  | deadShrBorrowEnter hv hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨opt, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, rfl, hr⟩ := hr.some
+      exact .deadShrBorrowEnter rfl (ih hΓ hr hsrc.2.2.2.2.2.2 hw.2.2.2.2.2.2)
   | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
@@ -353,6 +364,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
+  | mutBorrowDeadRight hσ hdeadR hc => exact .mutBorrowDeadRight hσ hdeadR (hrel.compatType hD hsrc hw hc)
+  | shrBorrowDeadRight hσ hdeadR hc => exact .shrBorrowDeadRight hσ hdeadR (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨vis', c, rfl, -, hr⟩ := hrel.invert

@@ -442,7 +442,7 @@ theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftC
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f ts)) (hd : Path.Disjoint π_b π_l)
     (hto : v_c.toBC = τ_c)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hs : subtypedValSequence D Δ Γ Α Ω.loanSet v_c (τ_f :: ts) v_f)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α'_l v_f else v_f) Ω')
     (hweak : v_c.WeakWellFormed D Δ)
@@ -463,10 +463,10 @@ theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftC
     mutBorrow_wf_relft (by simpa only [Value.toBC, hto] using hmb.root.layout.bcWf)
       (by simp [BC.LftVar.ClosedIn])
   have hmemB := Value.MemoryWf.deadMutBorrow (α := none) (τ_p_0 := τ_p_0) (τ_c_0 := τ_c_0) htype
-  have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) (.bot τ_b) :=
-    .deadMutBorrow rfl ((mut_lifetime_compat D Δ none α τ_p τ_c).trans hCompat.symm) rfl
+  have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) (.bot τ_b) :=
+    .deadMutBorrowNone rfl ((mut_lifetime_compat D Δ none α τ_p τ_c).trans hCompat.symm) rfl
   have hshapeB : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).toBC.shape =
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.shape := by
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC.shape := by
     simp [Value.toBC, hto, BC.Value.shape]
   have htoF := sequence_toBC hs
   have hshapeL : (Value.mutLoan vis ℓ α₀ α_l τ_f ts).toBC.shape =
@@ -486,7 +486,7 @@ theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : B
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f ts)) (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hs : subtypedValSequence D Δ Γ Α Ω.loanSet v_c (τ_f :: ts) v_f)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α_l v_f else v_f) Ω')
     (hweak : v_c.WeakWellFormed D Δ)
@@ -504,10 +504,10 @@ theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : B
     mutBorrow_wf_relft (by simpa only [Value.toBC] using hmb.root.layout.bcWf)
       (by simp [BC.LftVar.ClosedIn])
   have hmemB := Value.MemoryWf.deadMutBorrow (α := none) (τ_p_0 := τ_p_0) (τ_c_0 := τ_c_0) htype
-  have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) (.bot τ_b) :=
-    .deadMutBorrow rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn_b) rfl
+  have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) (.bot τ_b) :=
+    .deadMutBorrowNone rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn_b) rfl
   have hshapeB : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.shape =
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.shape := by
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC.shape := by
     simp [Value.toBC, BC.Value.shape]
   have htoF := sequence_toBC hs
   have hshapeL : (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f ts).toBC.shape =
@@ -787,20 +787,20 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hwc := (hweakEnv.read hl).1
       have hwb := hwc.read hb
       have hlatest := weak_latestFutureWF hwb.2.2.2.2.1 hwb.2.2.2.2.2
-      have hbot : (Value.deadMutBorrow none b₀ b p (latestFuture p ps)).WeakWellFormed D Δ :=
+      have hbot : (Value.deadMutBorrow none b₀ b p (latestFuture p ps) none).WeakWellFormed D Δ :=
         ⟨hwb.1.trans hlatest.2, hwb.2.1, hlatest.1, hwb.2.2.1, hwb.2.2.2.1, hlatest.2,
           hwb.2.2.2.2.1⟩
       have hcutCompat : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b b₀ b p ps).toBC
-          (Value.deadMutBorrow none b₀ b p (latestFuture p ps)).toBC := by
+          (Value.deadMutBorrow none b₀ b p (latestFuture p ps) none).toBC := by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
       have hwcut := hcut.weakWellFormed hm.declsWf hweakEnv.tyVarsWf hwc hbot hb hcutCompat
       have hbf := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.1.arityOk hwb.1
       have hbp := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.2.2.2.1.arityOk
         hlatest.2
-      have hcutRel : ToLLBC D Δ (.deadMutBorrow none b₀ b p (latestFuture p ps))
+      have hcutRel : ToLLBC D Δ (.deadMutBorrow none b₀ b p (latestFuture p ps) none)
           (.bot (.mutBorrow none τ_b τ_b)) := by
-        refine .deadMutBorrow rfl ?_ rfl
+        refine .deadMutBorrowNone rfl ?_ rfl
         simp only [BC.Value.subst]
         exact .mutBorrow (α := none) (β := none) rfl rfl (hbf.trans hAnnB) (hbp.symm.trans hAnnB)
       obtain ⟨Q', wcut, hQ', hcut_l, hrCut⟩ := hcut.toLLBC hrc hcutRel
@@ -834,23 +834,29 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨_, hnative.trans ((hcP.trans hcF (Finset.Subset.refl _)).contextual C hallowed),
         hrel, htargetMemory⟩
   | deadMutBorrow hr hw =>
-      rename_i π α τ_p_0 τ_p τ_c_0 τ_c
+      rename_i π α τ_p_0 τ_p τ_c_0 τ_c ov
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
         (.deadMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
-      obtain ⟨τ_w, rfl, hAnn⟩ := hv
-      exact .deadMutBorrow rfl ((mut_lifetime_compat D Δ none α τ_p τ_c).trans hAnn) rfl
+      cases ov with
+      | none =>
+          obtain ⟨τ_w, rfl, hAnn⟩ := hv
+          exact .deadMutBorrowNone rfl ((mut_lifetime_compat D Δ none α τ_p τ_c).trans hAnn) rfl
+      | some v₀ => exact .deadMutBorrowSome rfl hv
   | deadShrBorrow hr hw =>
-      rename_i π α τ₀ τ
+      rename_i π α τ₀ τ ov
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
         (.deadShrBorrow rfl rfl (.deadLe .empty) (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
-      obtain ⟨τ_w, rfl, hAnn⟩ := hv
-      exact .deadShrBorrow rfl ((shr_lifetime_compat D Δ none α τ).trans hAnn) rfl
+      cases ov with
+      | none =>
+          obtain ⟨τ_w, rfl, hAnn⟩ := hv
+          exact .deadShrBorrowNone rfl ((shr_lifetime_compat D Δ none α τ).trans hAnn) rfl
+      | some v₀ => exact .deadShrBorrowSome rfl hv
   | shrBorrowKeep hr hd hl hw =>
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
@@ -865,14 +871,14 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have ha := hmem.root.annotations
       simp only [Value.AnnotationsWf] at ha
       have hshape : (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.shape =
-          (Value.deadShrBorrow none τ₀ τ).toBC.shape := by simp [Value.toBC, BC.Value.shape]
+          (Value.deadShrBorrow none τ₀ τ none).toBC.shape := by simp [Value.toBC, BC.Value.shape]
       apply value_write_transfer hm hEnv hr hw (hweakEnv.read hr).toBC_closed
         (htargetWeak.read hw.readback).toBC_closed hshape
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, rfl, hAnn⟩ := hv
-      have hrel : ToLLBC D Δ (.deadShrBorrow none τ₀ τ) (.bot (.shrBorrow LLBC.erasedLifetime τ_w)) := by
-        refine .deadShrBorrow rfl ?_ rfl
+      have hrel : ToLLBC D Δ (.deadShrBorrow none τ₀ τ none) (.bot (.shrBorrow LLBC.erasedLifetime τ_w)) := by
+        refine .deadShrBorrowNone rfl ?_ rfl
         simp only [BC.Value.subst]
         exact .shrBorrow (α := none) (β := LLBC.erasedLifetime) rfl rfl hAnn
       refine ⟨.bot (.shrBorrow LLBC.erasedLifetime τ_w), hrel, ?_,

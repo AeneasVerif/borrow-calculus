@@ -19,7 +19,8 @@ def erase (ℓ : LoanId) (v : Value) : Value :=
   | .var a v => .var a (erase ℓ v)
   | .tuple vs => .tuple (vs.map (erase ℓ))
   | .mutBorrow k α₀ α τ₀ τ v => .mutBorrow k α₀ α τ₀ τ (erase ℓ v)
-  | .deadMutBorrow α tp₀ tp tc₀ tc => .deadMutBorrow α tp₀ tp tc₀ tc
+  | .deadMutBorrow α tp₀ tp tc₀ tc none => .deadMutBorrow α tp₀ tp tc₀ tc none
+  | .deadMutBorrow α tp₀ tp tc₀ tc (some v) => .deadMutBorrow α tp₀ tp tc₀ tc (some (erase ℓ v))
   | .cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v => .cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc (erase ℓ v)
   | .virtualMutLoan α₀ α v τ ts => .virtualMutLoan α₀ α (erase ℓ v) τ ts
   | .fakeMutLoan α v => .fakeMutLoan α (erase ℓ v)
@@ -28,7 +29,8 @@ def erase (ℓ : LoanId) (v : Value) : Value :=
   | .resLoan res k α₀ α p v vis β₀ β f ts => .resLoan res k α₀ α p (erase ℓ v) vis β₀ β f ts
   | .cyclicResLoan vis k Α_c β₀ β f ts v => .cyclicResLoan vis k Α_c β₀ β f ts (erase ℓ v)
   | .shrLoan vis k α v => if k = ℓ then erase ℓ v else .shrLoan vis k α (erase ℓ v)
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
+  | .deadShrBorrow α τ₀ τ none => .deadShrBorrow α τ₀ τ none
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some (erase ℓ v))
   | .box v => .box (erase ℓ v)
   | .adt T tag cons αs ts vs => .adt T tag cons αs ts (vs.map (erase ℓ))
   | .bot none τ => .bot none τ
@@ -68,7 +70,6 @@ theorem erase_fresh {ℓ : LoanId} {v : Value} (hf : ℓ ∉ v.loans) : erase �
   | resLoan res k α₀ α p v vis β₀ β f ts | cyclicResLoan vis k Α_c β₀ β f ts v =>
       simp only [Value.loans, List.mem_cons, not_or] at hf
       simp only [erase, erase_fresh hf.2]
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc => simp only [erase]
   | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | box v
   | activatedResBorrow α p β f v | activatedResLoan α p c β f v =>
       simp only [Value.loans] at hf
@@ -77,8 +78,7 @@ theorem erase_fresh {ℓ : LoanId} {v : Value} (hf : ℓ ∉ v.loans) : erase �
       simp only [Value.loans, List.mem_cons, not_or] at hf
       have hk : k ≠ ℓ := Ne.symm hf.1
       simp only [erase, if_neg hk, erase_fresh hf.2]
-  | deadShrBorrow => simp only [erase]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none => simp only [erase]
       | some v =>
@@ -116,6 +116,7 @@ theorem erase_written {ℓ : LoanId} {α : Option Lifetime} {v va out : Value} {
       exact erase_inserted_root hf
   | ifThenElse hv hP hout hw ih | var hv hP hout hw ih | derefBox hv hP hout hw ih
   | virtualMutLoan hv hP hout hw ih | fakeMutLoan hv hP hout hw ih | bot hv hP hout hw ih
+  | deadShrBorrow hv hP hout hw ih | deadMutBorrow hv hP hout hw ih
   | activatedResBorrow hv hP hout hw ih | activatedResLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       simp only [Value.loans] at hf
@@ -171,8 +172,7 @@ theorem erase_box_inv {ℓ : LoanId} {v w : Value}
       change decide (k = ℓ) = false at hn
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at h
-  | deadMutBorrow | deadShrBorrow => simp only [erase, reduceCtorEq] at h
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp only [erase, reduceCtorEq] at h
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -189,8 +189,7 @@ theorem erase_mutBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {α : Option Lif
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -207,8 +206,7 @@ theorem erase_shrBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {τ₀ : BC.Valu
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -225,8 +223,7 @@ theorem erase_cml_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {τ :
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -242,8 +239,7 @@ theorem erase_cmb_inv {ℓ k : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -259,8 +255,39 @@ theorem erase_sl_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {v w :
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
+      cases ov with
+      | none | some _ => grind [erase, freshHead]
+  | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
+  | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
+  | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+      grind [erase, freshHead]
+
+theorem erase_dsb_inv {ℓ : LoanId} {α : Option Lifetime} {τ₀ τ : BC.Value} {v w : Value}
+    (h : erase ℓ w = .deadShrBorrow α τ₀ τ (some v)) (hn : freshHead ℓ w = false) :
+    ∃ u, w = .deadShrBorrow α τ₀ τ (some u) ∧ erase ℓ u = v := by
+  cases w with
+  | ifThenElse
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
+      simp only [erase, reduceCtorEq] at h
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
+      cases ov with
+      | none | some _ => grind [erase, freshHead]
+  | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
+  | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
+  | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+      grind [erase, freshHead]
+
+theorem erase_dmb_inv {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value} {v w : Value}
+    (h : erase ℓ w = .deadMutBorrow α tp₀ tp tc₀ tc (some v)) (hn : freshHead ℓ w = false) :
+    ∃ u, w = .deadMutBorrow α tp₀ tp tc₀ tc (some u) ∧ erase ℓ u = v := by
+  cases w with
+  | ifThenElse
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
+      simp only [erase, reduceCtorEq] at h
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -276,8 +303,7 @@ theorem erase_bot_inv {ℓ : LoanId} {τ : BC.Value} {v w : Value}
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -293,8 +319,7 @@ theorem erase_vml_inv {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Value} {ts :
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -310,8 +335,7 @@ theorem erase_fml_inv {ℓ : LoanId} {α : Option Lifetime} {v w : Value}
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -327,8 +351,7 @@ theorem erase_tuple_inv {ℓ : LoanId} {vs : List Value} {w : Value}
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -345,8 +368,7 @@ theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Nat} {cons : Bool}
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -373,7 +395,7 @@ theorem read_erase {ℓ : LoanId} {v r : Value} {P : PathElems}
       exact ⟨[], by simp [erasePath, hn], .base rfl rfl⟩
   | ifThenElse hv hP hr ih | var hv hP hr ih | derefBox hv hP hr ih | derefMutBorrow hv hP hr ih
   | cyclicMutBorrow hv hP hr ih | virtualMutLoan hv hP hr ih
-  | fakeMutLoan hv hP hr ih | bot hv hP hr ih
+  | fakeMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih | deadMutBorrow hv hP hr ih
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResBorrow hv hP hr ih | activatedResLoan hv hP hr ih =>
       subst hv; subst hP
@@ -414,11 +436,7 @@ theorem childAt_erase {ℓ : LoanId} {v : Value} (hn : freshHead ℓ v = false) 
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
           simp only [erase, if_neg hk, Value.childAt, Option.map_some, Option.map_none]
-  | deadMutBorrow | deadShrBorrow =>
-      cases e with
-      | var | deref | loan | cycle | bot | field i | ifThenElse =>
-          simp only [erase, Value.childAt, Option.map_none]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none =>
           cases e with
@@ -472,10 +490,7 @@ private theorem child_size {v w : Value} {e : PathElem} (h : v.childAt e = some 
           simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
           omega
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
-  | deadMutBorrow | deadShrBorrow =>
-      cases e with
-      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at h
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none =>
           cases e with
@@ -607,8 +622,7 @@ theorem erase_shape (ℓ : LoanId) (v : Value) :
   | lit tag lv | var a v | mutLoan vis k α₀ α τ ts | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | shrBorrow k α₀ τ₀ α τ | fnPtr =>
       simp only [erase, Value.toBC]
-  | deadMutBorrow | deadShrBorrow => simp only [erase, Value.toBC]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp only [erase, Value.toBC]
   | mutBorrow k α₀ α τ₀ τ v =>
@@ -707,8 +721,7 @@ private theorem erase_arb_inv {ℓ : LoanId} {w c : Value} {α β : Option Lifet
   | shrLoan vis k α u =>
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at he
-  | deadMutBorrow | deadShrBorrow => simp [erase] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp [erase] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -727,8 +740,7 @@ private theorem erase_arl_inv {ℓ : LoanId} {w u : Value} {α β : Option Lifet
   | shrLoan vis k α u =>
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at he
-  | deadMutBorrow | deadShrBorrow => simp [erase] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp [erase] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -748,8 +760,7 @@ private theorem erase_rl_inv {ℓ k : LoanId} {w c : Value} {res vis : Bool}
   | shrLoan vis k α u =>
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at he
-  | deadMutBorrow | deadShrBorrow => simp [erase] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp [erase] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -766,8 +777,7 @@ private theorem erase_crb_inv {ℓ k : LoanId} {w : Value} {β₀ : Lifetime}
   | shrLoan vis k α u =>
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at he
-  | deadMutBorrow | deadShrBorrow => simp [erase] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp [erase] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -787,8 +797,7 @@ private theorem erase_crl_inv {ℓ k : LoanId} {w c : Value} {vis : Bool}
   | shrLoan vis k α u =>
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp [erase, hk] at he
-  | deadMutBorrow | deadShrBorrow => simp [erase] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp [erase] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -807,8 +816,7 @@ private theorem erase_ifThenElse_inv {ℓ : LoanId} {s : SymbolId} {b : Bool}
   | shrLoan vis k α u =>
       change decide (k = ℓ) = false at hn
       simp only [erase, if_neg (of_decide_eq_false hn), reduceCtorEq] at he
-  | deadMutBorrow | deadShrBorrow => simp only [erase, reduceCtorEq] at he
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp only [erase, reduceCtorEq] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -901,6 +909,16 @@ private theorem place_lift_core {ℓ : LoanId} {Γ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ_b, wc, hr', hc⟩ := hcmb hr
       obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ_b ++ [PathElem.cycle]) hc
       exact ⟨u, ρ', .cyclicMutLoan rfl hr' hp', hu⟩
+  | enterDeadMutBorrow hv hp ih =>
+      subst hv
+      obtain ⟨wc, rfl, hc⟩ := erase_dmb_inv he hn
+      obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ ++ [PathElem.bot]) hc
+      exact ⟨u, ρ', .enterDeadMutBorrow rfl hp', hu⟩
+  | enterDeadShrBorrow hv hp ih =>
+      subst hv
+      obtain ⟨wc, rfl, hc⟩ := erase_dsb_inv he hn
+      obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ ++ [PathElem.bot]) hc
+      exact ⟨u, ρ', .enterDeadShrBorrow rfl hp', hu⟩
   | enterVirtualBottom hv hp ih =>
       subst hv
       obtain ⟨wc, rfl, hc⟩ := erase_bot_inv he hn
@@ -944,8 +962,7 @@ theorem ids_erased {ℓ : LoanId} {v : Value} (hn : freshHead ℓ v = false) :
       change decide (k = ℓ) = false at hn
       have hk : k ≠ ℓ := of_decide_eq_false hn
       simp only [erase, if_neg hk, Value.loanId, Value.mutBorrowId, and_self]
-  | deadMutBorrow | deadShrBorrow => simp only [erase, Value.loanId, Value.mutBorrowId, and_self]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => simp only [erase, Value.loanId, Value.mutBorrowId, and_self]
   | lit tag lv | var a v | tuple vs | mutLoan vis k α₀ α τ ts | mutBorrow k α₀ α τ₀ τ v
@@ -1064,7 +1081,7 @@ theorem write_root_loanId {v w new : Value} {P : PathElems}
   | ifThenElse hv hp ho hw | var hv hp ho hw | derefBox hv hp ho hw | derefMutBorrow hv hp ho hw
   | cyclicMutBorrow hv hp ho hw
   | virtualMutLoan hv hp ho hw | fakeMutLoan hv hp ho hw
-  | shrLoan hv hp ho hw | bot hv hp ho hw
+  | shrLoan hv hp ho hw | bot hv hp ho hw | deadShrBorrow hv hp ho hw | deadMutBorrow hv hp ho hw
   | resLoan hv hp ho hw | cyclicResLoan hv hp ho hw
   | activatedResBorrow hv hp ho hw | activatedResLoan hv hp ho hw
   | fieldTuple hv hg hp ho hw | fieldAdt hv hg hp ho hw =>
@@ -1088,7 +1105,7 @@ theorem fresh_loan_path {v w va r : Value} {P R : PathElems} {ℓ : LoanId} {α 
     | ifThenElse hv hp hr | var hv hp hr | derefBox hv hp hr | derefMutBorrow hv hp hr
     | cyclicMutBorrow hv hp hr
     | virtualMutLoan hv hp hr | fakeMutLoan hv hp hr
-    | bot hv hp hr
+    | bot hv hp hr | deadShrBorrow hv hp hr | deadMutBorrow hv hp hr
     | resLoan hv hp hr | cyclicResLoan hv hp hr | activatedResBorrow hv hp hr | activatedResLoan hv hp hr
     | fieldTuple hv hg hp hr | fieldAdt hv hg hp hr =>
         cases hv
@@ -1126,8 +1143,7 @@ theorem erase_ml_inv {ℓ k : LoanId} {vis : Bool} {α₀ α : Lifetime} {τ : B
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
       simp only [erase, reduceCtorEq] at h
-  | deadMutBorrow | deadShrBorrow => grind [erase, freshHead]
-  | bot ov τ =>
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov | bot ov τ =>
       cases ov with
       | none | some _ => grind [erase, freshHead]
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
@@ -1259,6 +1275,18 @@ theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : BC.LftCtx}
       obtain ⟨ρ', hp'⟩ := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
         ((⟨σ_b.pos, Qb⟩ : Path) ++ [PathElem.cycle])
       exact ⟨ρ', .cyclicMutLoan rfl hb' hp'⟩
+  | enterDeadMutBorrow he hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadMutBorrow rfl hp'⟩
+  | enterDeadShrBorrow he hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadShrBorrow rfl hp'⟩
   | enterVirtualBottom he hp ih =>
       subst he
       simp only [erase]

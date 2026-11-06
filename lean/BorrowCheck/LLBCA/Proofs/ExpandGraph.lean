@@ -64,10 +64,18 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       rw [Value.expandFn]
       exact .mutBorrow rfl rfl (bc_expand s b hw.2.2.2.2) (bc_expand s b hw.2.2.1)
         (ih' _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega) hw.2.1)
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      rw [Value.expandFn]
-      exact .deadMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.1) (bc_expand s b hw.2.1)
-        (bc_expand s b hw.2.2.2.2.2.2) (bc_expand s b hw.2.2.1)
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          rw [Value.expandFn]
+          exact .deadMutBorrowNone rfl rfl (bc_expand s b hw.2.2.2.2.1) (bc_expand s b hw.2.1)
+            (bc_expand s b hw.2.2.2.2.2.2) (bc_expand s b hw.2.2.1)
+      | some v₀ =>
+          rw [Value.expandFn]
+          exact .deadMutBorrowSome rfl rfl (bc_expand s b hw.2.2.2.2.1) (bc_expand s b hw.2.1)
+            (bc_expand s b hw.2.2.2.2.2.2.1) (bc_expand s b hw.2.2.1)
+            (ih' _ (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega)
+              hw.2.2.2.2.2.2.2.2)
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       rw [Value.expandFn]
       exact .cyclicMutLoan rfl rfl (bc_expand s b hw.1) (bc_expands s b (hclosed hw.2))
@@ -89,9 +97,16 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
   | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [Value.expandFn]
       exact .shrBorrow rfl rfl (bc_expand s b hw.2.1) (bc_expand s b hw.2.2)
-  | deadShrBorrow α τ₀ τ =>
-      rw [Value.expandFn]
-      exact .deadShrBorrow rfl rfl (bc_expand s b hw.2.2) (bc_expand s b hw.1)
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          rw [Value.expandFn]
+          exact .deadShrBorrowNone rfl rfl (bc_expand s b hw.2.2) (bc_expand s b hw.1)
+      | some v₀ =>
+          rw [Value.expandFn]
+          exact .deadShrBorrowSome rfl rfl (bc_expand s b hw.2.2.1) (bc_expand s b hw.1)
+            (ih' _ (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega)
+              hw.2.2.2.2)
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       rw [Value.expandFn]
       exact .resBorrow rfl rfl (bc_expand s b hw.2.1)

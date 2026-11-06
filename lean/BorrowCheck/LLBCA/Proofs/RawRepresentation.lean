@@ -164,16 +164,28 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨⟨hcomp.symm.trans (hw.1.trans hc), hnew,
         hc.wf_fwd hD hw.2.2.1, hc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
         .mutBorrow rfl rfl hc hcomp⟩
-  | @deadMutBorrow v w α tp₀ tp tp' tc₀ tc tc' hv hp hc hw' =>
+  | @deadMutBorrow v w α tp₀ tp tp' tc₀ tc tc' u u' hv hp hc hr hw' =>
       subst v; subst w
       have hcomp : BC.Compat D (.mutBorrow α tp tc) (.mutBorrow α tp' tc') :=
         .mutBorrow rfl rfl hp hc
-      simp only [Value.toBC]
-      exact ⟨⟨hp.symm.trans (hw.1.trans hc),
-        hp.wf_fwd hD hw.2.1,
-        hc.wf_fwd hD hw.2.2.1,
-        hp.symm.trans hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1.trans hc,
-        hw.2.2.2.2.2.2⟩, hcomp⟩
+      cases hr with
+      | none hv hw' =>
+          subst_vars
+          simp only [Value.toBC]
+          exact ⟨⟨hp.symm.trans (hw.1.trans hc),
+            hp.wf_fwd hD hw.2.1,
+            hc.wf_fwd hD hw.2.2.1,
+            hp.symm.trans hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1.trans hc,
+            hw.2.2.2.2.2.2⟩, hcomp⟩
+      | some hv hr hw' =>
+          subst_vars
+          simp only [Value.toBC]
+          obtain ⟨hnew, hchild⟩ := hr.weak_compat hD hw.2.2.2.2.2.2.2.2
+          exact ⟨⟨hp.symm.trans (hw.1.trans hc),
+            hp.wf_fwd hD hw.2.1,
+            hc.wf_fwd hD hw.2.2.1,
+            hp.symm.trans hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1.trans hc,
+            hw.2.2.2.2.2.2.1, hchild.symm.trans (hw.2.2.2.2.2.2.2.1.trans hcomp), hnew⟩, hcomp⟩
   | cyclicMutLoan hv hc ht hw' =>
       subst v; subst w
       obtain ⟨hnew, hcomp⟩ := repr_futures hD hc ht hw
@@ -313,11 +325,21 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact ⟨⟨h₀.symm.trans (hw.1.trans hc),
         h₀.wf_fwd hD hw.2.1, hc.wf_fwd hD hw.2.2⟩, .shrBorrow rfl rfl hc⟩
-  | @deadShrBorrow v w α τ₀ τ τ' hv hc hw' =>
+  | @deadShrBorrow v w α τ₀ τ τ' u u' hv hc hr hw' =>
       subst v; subst w
-      simp only [Value.toBC]
-      exact ⟨⟨hc.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
-        .shrBorrow rfl rfl hc⟩
+      cases hr with
+      | none hv hw' =>
+          subst_vars
+          simp only [Value.toBC]
+          exact ⟨⟨hc.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
+            .shrBorrow rfl rfl hc⟩
+      | some hv hr hw' =>
+          subst_vars
+          simp only [Value.toBC]
+          obtain ⟨hnew, hchild⟩ := hr.weak_compat hD hw.2.2.2.2
+          exact ⟨⟨hc.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2.1,
+            hchild.symm.trans (hw.2.2.2.1.trans (.shrBorrow rfl rfl hc)), hnew⟩,
+            .shrBorrow rfl rfl hc⟩
   | @adt v w T n cons cons' αs? αs'? ts ts' vs ws
       hv hshape hshape' harities hboth hlen hargs hr hw' =>
       subst v; subst w

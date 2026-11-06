@@ -199,7 +199,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -219,7 +220,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | shrLoanSubsumed | box
     | tuple | bot
     | mutLoanDeadLeft
-    | shrLoanDeadLeft | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | cons
+    | shrLoanDeadLeft | mutLoanRightForget | mutLoanRight | shrLoanRight
+    | mutBorrowDeadRight | shrBorrowDeadRight | adt | cons
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
   case fSubtype =>
@@ -738,7 +740,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -916,6 +919,11 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   case tuple =>
       intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hpeel
       subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
+  case mutBorrowDeadRight | shrBorrowDeadRight =>
+      intros
+      rename_i hpeel
+      subst_vars
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case bot =>
       intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hpeel

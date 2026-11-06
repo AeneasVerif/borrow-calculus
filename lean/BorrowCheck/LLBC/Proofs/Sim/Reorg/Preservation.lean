@@ -200,6 +200,8 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv hp hout hw | activatedResLoan hv hp hout hw
   | resLoan hv hp hout hw | cyclicResLoan hv hp hout hw => subst hout; cases he
   | bot hv hp hout hw => subst hout; cases he
+  | deadShrBorrow hv hp hout hw => subst hout; cases he
+  | deadMutBorrow hv hp hout hw => subst hout; cases he
   | shrLoan hv hp hout hw => subst hout; cases he
   | fieldTuple hv hg hp hout hw => subst hout; cases he
   | @fieldAdt v new out vi vi' T₀ tag₀ cons₀ αs₀ ts₀ vs₀ i P Q hv hg hp hout hw =>
@@ -352,7 +354,7 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hw : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC) :
-    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).MemoryWf D Δ := by
+    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none).MemoryWf D Δ := by
   have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
@@ -362,7 +364,7 @@ theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1⟩
+      exact ⟨hparts.2.1, hparts.2.2.1, fun _ he => by cases he⟩
     · intro T tag cons αs ts vs he
       cases he
   · intro e u he
@@ -370,7 +372,7 @@ theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Value.MemoryWf.deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ₀ τ : BC.Value} (hw : τ.WellFormed D Δ.toBC) :
-    (Value.deadShrBorrow α τ₀ τ).MemoryWf D Δ := by
+    (Value.deadShrBorrow α τ₀ τ none).MemoryWf D Δ := by
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simp only [Value.toBC]
@@ -380,7 +382,7 @@ theorem Value.MemoryWf.deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
-      exact hw
+      exact ⟨hw, fun _ he => by cases he⟩
     · intro T tag cons αs ts vs he
       cases he
   · intro e u he

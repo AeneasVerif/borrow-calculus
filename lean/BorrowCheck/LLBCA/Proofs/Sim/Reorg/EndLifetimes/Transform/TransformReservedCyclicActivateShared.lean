@@ -69,6 +69,8 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
   | virtualMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | fakeMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | bot hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | deadShrBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | deadMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | shrLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | @fieldTuple _ _ _ vi vi' vs i _ _ hv hlookup hP hout _ ih =>
       subst hv; subst hP; subst hout
@@ -170,7 +172,7 @@ private theorem cyclicActivation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · exact (hw.shrBorrow_not_ancestor hn).elim
 

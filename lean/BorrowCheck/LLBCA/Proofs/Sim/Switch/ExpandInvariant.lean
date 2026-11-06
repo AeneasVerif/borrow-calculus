@@ -38,7 +38,10 @@ theorem Value.expand_eq_mutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -51,7 +54,10 @@ theorem Value.expand_eq_mutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -97,7 +103,10 @@ theorem Value.expand_eq_cyclicMutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | virtualMutLoan =>
@@ -108,7 +117,10 @@ theorem Value.expand_eq_cyclicMutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -153,7 +165,10 @@ theorem Value.expand_eq_mutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -166,7 +181,10 @@ theorem Value.expand_eq_mutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -215,7 +233,10 @@ theorem Value.expand_eq_cyclicMutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | virtualMutLoan =>
@@ -226,7 +247,10 @@ theorem Value.expand_eq_cyclicMutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -275,7 +299,10 @@ theorem Value.expand_eq_resLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -288,7 +315,10 @@ theorem Value.expand_eq_resLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -334,7 +364,10 @@ theorem Value.expand_eq_resBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -347,7 +380,10 @@ theorem Value.expand_eq_resBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResBorrow =>
@@ -392,7 +428,10 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -405,7 +444,10 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -451,7 +493,10 @@ theorem Value.expand_eq_cyclicResBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -464,7 +509,10 @@ theorem Value.expand_eq_cyclicResBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -508,7 +556,10 @@ theorem Value.expand_eq_shrBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -519,7 +570,10 @@ theorem Value.expand_eq_shrBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -564,7 +618,10 @@ theorem Value.expand_eq_shrLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -575,7 +632,10 @@ theorem Value.expand_eq_shrLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -616,7 +676,10 @@ theorem Value.expand_eq_lit {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -629,7 +692,10 @@ theorem Value.expand_eq_lit {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -676,7 +742,10 @@ theorem Value.expand_eq_ifThenElse {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | mutBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicMutBorrow =>
@@ -689,7 +758,10 @@ theorem Value.expand_eq_ifThenElse {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | shrBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | resBorrow =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResBorrow =>
@@ -868,6 +940,18 @@ theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
       simp only [Value.expandFn]
       exact .enterVirtualBottom rfl hih
+  | enterDeadMutBorrow hv hin ih =>
+      subst hv
+      have hih := ih (hr.step (e := .bot) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterDeadMutBorrow rfl hih
+  | enterDeadShrBorrow hv hin ih =>
+      subst hv
+      have hih := ih (hr.step (e := .bot) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterDeadShrBorrow rfl hih
   | enterActivatedResBorrow hv hin ih =>
       subst hv
       have hih := ih (hr.step (e := .loan) rfl)
@@ -998,8 +1082,14 @@ theorem Value.expand_eq_box {s : SymbolId} {c : Bool} {y v : Value}
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1021,8 +1111,66 @@ theorem Value.expand_eq_bot {s : SymbolId} {c : Bool} {y v : Value} {τ : BC.Val
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | _ => simp only [Value.expandFn, reduceCtorEq] at h
+
+theorem Value.expand_eq_deadMutBorrowSome {s : SymbolId} {c : Bool} {y v : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (h : y.expandFn s c = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v))
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
+    ∃ p₀ p c₀ q v₀, y = .deadMutBorrow α p₀ p c₀ q (some v₀) ∧ v = v₀.expandFn s c := by
+  cases y with
+  | deadMutBorrow α' p₀ p c₀ q ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, Value.deadMutBorrow.injEq, reduceCtorEq, and_false] at h
+      | some u =>
+          simp only [Value.expandFn, Value.deadMutBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, -, -, -, rfl⟩ := h
+          exact ⟨_, _, _, _, u, rfl, rfl⟩
+  | ifThenElse s' b' w' τ'_i_0 τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
+      simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | _ => simp only [Value.expandFn, reduceCtorEq] at h
+
+theorem Value.expand_eq_deadShrBorrowSome {s : SymbolId} {c : Bool} {y v : Value}
+    {α : Option Lifetime} {τ₀ τ : BC.Value}
+    (h : y.expandFn s c = .deadShrBorrow α τ₀ τ (some v))
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
+    ∃ t₀ t v₀, y = .deadShrBorrow α t₀ t (some v₀) ∧ v = v₀.expandFn s c := by
+  cases y with
+  | deadShrBorrow α' t₀ t ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, Value.deadShrBorrow.injEq, reduceCtorEq, and_false] at h
+      | some u =>
+          simp only [Value.expandFn, Value.deadShrBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, -, rfl⟩ := h
+          exact ⟨_, _, u, rfl, rfl⟩
+  | ifThenElse s' b' w' τ'_i_0 τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
+      simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' p₀ p c₀ q ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | _ => simp only [Value.expandFn, reduceCtorEq] at h
 
 theorem Value.expand_eq_virtualMutLoan {s : SymbolId} {c : Bool} {y v : Value}
@@ -1038,8 +1186,14 @@ theorem Value.expand_eq_virtualMutLoan {s : SymbolId} {c : Bool} {y v : Value}
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1059,8 +1213,14 @@ theorem Value.expand_eq_fakeMutLoan {s : SymbolId} {c : Bool} {y v : Value}
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1080,8 +1240,14 @@ theorem Value.expand_eq_activatedResBorrow {s : SymbolId} {c : Bool} {y v : Valu
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1102,8 +1268,14 @@ theorem Value.expand_eq_activatedResLoan {s : SymbolId} {c : Bool} {y v : Value}
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1121,8 +1293,14 @@ theorem Value.expand_eq_tuple {s : SymbolId} {c : Bool} {y : Value} {vs : List V
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1143,8 +1321,14 @@ theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
-  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' => simp only [Value.expandFn, reduceCtorEq] at h
-  | deadShrBorrow α' τ'₀ τ' => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
       | none => simp only [Value.expandFn, reduceCtorEq] at h
@@ -1284,6 +1468,24 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_bot hx.symm (Value.stripGuard_ne s y)
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
       exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterVirtualBottom rfl hp), hw, hng⟩
+  | enterDeadMutBorrow hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨_, _, _, _, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_deadMutBorrowSome hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterDeadMutBorrow rfl hp), hw, hng⟩
+  | enterDeadShrBorrow hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨_, _, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_deadShrBorrowSome hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterDeadShrBorrow rfl hp), hw, hng⟩
   | enterActivatedResBorrow hv hin ih =>
       intro π y hx
       subst hv

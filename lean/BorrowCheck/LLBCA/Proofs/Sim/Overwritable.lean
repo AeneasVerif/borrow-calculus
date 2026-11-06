@@ -94,8 +94,19 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .mutBorrow rfl
         | deadMutBorrow hv hbc =>
+            rename_i β τ_p_0 τ_p τ_c_0 τ_c ov
             subst hv
-            exact .deadMutBorrow rfl
+            cases ov with
+            | none => exact .deadMutBorrowNone rfl
+            | some w =>
+                have hread : Read (.deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c (some w)) _ w :=
+                  .deadMutBorrow rfl rfl (.base rfl rfl)
+                have hinner := ih (by
+                    simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2 (hc.read_without_cycle hread (by simp))
+                  (hr.append hread) hwf.2.2.2.2.2.2.2.1
+                exact .deadMutBorrowSome rfl hinner
         | mutLoan hv hbc =>
             subst hv
             exact ((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.1 hwf.2.2.2.2
@@ -162,9 +173,19 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .shrBorrow rfl
         | deadShrBorrow hv =>
-            rename_i α τ ov
+            rename_i β τ₀ τ ov
             subst hv
-            exact .deadShrBorrow rfl
+            cases ov with
+            | none => exact .deadShrBorrowNone rfl
+            | some w =>
+                have hread : Read (.deadShrBorrow β τ₀ τ (some w)) _ w :=
+                  .deadShrBorrow rfl rfl (.base rfl rfl)
+                have hinner := ih (by
+                    simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2 hal.2.2.2 (hc.read_without_cycle hread (by simp))
+                  (hr.append hread) hwf.2.2.2.2.1
+                exact .deadShrBorrowSome rfl hinner
         | box hv => exact .box hv
         | adt hv hd hα hτ hn hlen hclause hfields =>
             rename_i Τ T_d n cons αs τs vs
@@ -250,10 +271,26 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
         .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
   | mutBorrow hv => intro _; exact .mutBorrow hv
-  | deadMutBorrow hv => intro _; exact .deadMutBorrow hv
+  | @deadMutBorrow _ _ α τ_p_0 τ_p τ_c_0 τ_c ov hv _ ih =>
+      subst hv
+      intro hc
+      cases ov with
+      | none => exact .deadMutBorrowNone rfl
+      | some w =>
+          have hread : Read (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some w)) _ w :=
+            .deadMutBorrow rfl rfl (.base rfl rfl)
+          exact .deadMutBorrowSome rfl (ih w rfl (hc.read_without_cycle hread (by simp)))
   | cyclicMutBorrow hv => intro _; exact .cyclicMutBorrow hv
   | shrBorrow hv => intro _; exact .shrBorrow hv
-  | deadShrBorrow hv => intro _; exact .deadShrBorrow hv
+  | @deadShrBorrow _ _ α τ₀ τ ov hv _ ih =>
+      subst hv
+      intro hc
+      cases ov with
+      | none => exact .deadShrBorrowNone rfl
+      | some w =>
+          have hread : Read (.deadShrBorrow α τ₀ τ (some w)) _ w :=
+            .deadShrBorrow rfl rfl (.base rfl rfl)
+          exact .deadShrBorrowSome rfl (ih w rfl (hc.read_without_cycle hread (by simp)))
   | resBorrow hv => intro _; exact .resBorrow hv
   | @activatedResBorrow _ _ v_b α β τ_p τ_f hv _ ih =>
       subst hv

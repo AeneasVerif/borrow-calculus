@@ -100,6 +100,14 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun ha => BC.LftDead.leDead ha hl
   | sharedBot hs ht hc => subst ht; exact fun _ => trivial
+  | mutBorrowDeadRight hs ht hd _ _ _ | sharedMutBorrowDeadRight hs ht hd _ =>
+      subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
+  | shrBorrowDeadRight hs ht hd _ _ | sharedShrBorrowDeadRight hs ht hd _ =>
+      subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
   | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs

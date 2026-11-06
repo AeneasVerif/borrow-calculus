@@ -65,7 +65,10 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | tuple vs => simp [Value.endHardShrBorrows] at he
   | mutLoan vis ℓ α₀ α τf τs => simp [Value.endHardShrBorrows] at he
   | mutBorrow ℓ α₀ α τp₀ τp vc => simp [Value.endHardShrBorrows] at he
-  | deadMutBorrow α τ_p_0 τp τ_c_0 τc => simp [Value.endHardShrBorrows] at he
+  | deadMutBorrow α τ_p_0 τp τ_c_0 τc inner =>
+      cases inner with
+      | none => simp [Value.endHardShrBorrows] at he
+      | some v => simp [Value.endHardShrBorrows] at he
   | cyclicMutLoan vis ℓ Α_c α τf τs => simp [Value.endHardShrBorrows] at he
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τp τ_c_0 τc vc => simp [Value.endHardShrBorrows] at he
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
@@ -76,7 +79,10 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       split at he
       case isTrue h => cases he
       case isFalse h => cases he
-  | deadShrBorrow α τ₀ τ => simp [Value.endHardShrBorrows] at he
+  | deadShrBorrow α τ₀ τ inner =>
+      cases inner with
+      | none => simp [Value.endHardShrBorrows] at he
+      | some v => simp [Value.endHardShrBorrows] at he
   | box v => simp [Value.endHardShrBorrows] at he
   | adt T n cons αs τs vs => simp [Value.endHardShrBorrows] at he
   | bot inner τ =>

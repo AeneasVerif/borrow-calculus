@@ -22,6 +22,8 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan :: P
   | .cyclicResLoan _ _ _ _ _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)
   | .bot (some v) _, .bot :: P => v.pathToLLBC P
+  | .deadMutBorrow _ _ _ _ _ (some v), .bot :: P => v.pathToLLBC P
+  | .deadShrBorrow _ _ _ (some v), .bot :: P => v.pathToLLBC P
   | .shrLoan _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)
   | .tuple vs, .field i :: P =>
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
@@ -76,6 +78,16 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       rw [ToLLBC.cases_iff] at ht
       simpa only [Value.pathToLLBC] using ih ht
   | bot hv hP h ih =>
+      intro w ht
+      subst hv; subst hP
+      rw [ToLLBC.cases_iff] at ht
+      simpa only [Value.pathToLLBC] using ih ht
+  | deadMutBorrow hv hP h ih =>
+      intro w ht
+      subst hv; subst hP
+      rw [ToLLBC.cases_iff] at ht
+      simpa only [Value.pathToLLBC] using ih ht
+  | deadShrBorrow hv hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -208,6 +220,18 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       rw [ToLLBC.cases_iff] at ht
       obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
       exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi, hw, .botSome rfl hrel⟩
+  | deadMutBorrow hv hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
+      exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi, hw, .deadMutBorrowSome rfl hrel⟩
+  | deadShrBorrow hv hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
+      exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi, hw, .deadShrBorrowSome rfl hrel⟩
   | shrLoan hv hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
@@ -360,6 +384,16 @@ theorem Read.pathToLLBC_branches {v u : Value} {P : PathElems} (hr : Read v P u)
       simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
         ih (by simpa only [Value.pathToLLBC] using he)
   | bot hv hp hr ih =>
+      intro Pi he
+      subst hv; subst hp
+      simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
+        ih (by simpa only [Value.pathToLLBC] using he)
+  | deadMutBorrow hv hp hr ih =>
+      intro Pi he
+      subst hv; subst hp
+      simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
+        ih (by simpa only [Value.pathToLLBC] using he)
+  | deadShrBorrow hv hp hr ih =>
       intro Pi he
       subst hv; subst hp
       simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
@@ -547,6 +581,30 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | cycle => simp [Value.pathToLLBC]
           | field i | ifThenElse => simp [Value.pathToLLBC]
   | bot hv hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | bot => simpa only [Value.pathToLLBC] using ih Q (disjoint_cons_tail hd)
+          | deref => simp [Value.pathToLLBC]
+          | loan => simp [Value.pathToLLBC]
+          | var => simp [Value.pathToLLBC]
+          | cycle => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
+  | deadMutBorrow hv hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | bot => simpa only [Value.pathToLLBC] using ih Q (disjoint_cons_tail hd)
+          | deref => simp [Value.pathToLLBC]
+          | loan => simp [Value.pathToLLBC]
+          | var => simp [Value.pathToLLBC]
+          | cycle => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
+  | deadShrBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
       | nil => exact (hd.2 List.nil_prefix).elim

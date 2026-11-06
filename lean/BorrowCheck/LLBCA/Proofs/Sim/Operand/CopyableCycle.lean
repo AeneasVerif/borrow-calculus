@@ -233,6 +233,19 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
       intro hcp _ _
       subst hv
       simp [Value.toBC, BC.Value.CopyableD] at hcp
+  | @deadMutBorrow v v' u α τ_p_0 τ_p τ_c_0 τ_c projs Pi hv hQ _ _ =>
+      intro hcp _ _
+      subst hv
+      simp [Value.toBC, BC.Value.CopyableD] at hcp
+  | @deadShrBorrow v v' u α τ₀ τ projs Pi hv hQ _ _ =>
+      /- A copyable shared borrow is not dead, while a dead shared borrow is. -/
+      intro hcp hwf _
+      subst hv
+      obtain ⟨Α, hwf⟩ := hwf
+      simp only [Value.toBC, BC.Value.CopyableD, BC.LftVar.monadLift_eq_ofOpt,
+        BC.LftVar.ofOpt_inj] at hcp
+      obtain ⟨a, rfl, hnd⟩ := hcp
+      exact (hnd hwf.1).elim
   | @shrLoan v v' u vis ℓ α projs Pi hv hQ _ ih =>
       /- `Read-SharedLoan`: `.loan` is uncounted. -/
       intro hcp hwf hal

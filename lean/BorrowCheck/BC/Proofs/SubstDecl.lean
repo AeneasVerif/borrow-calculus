@@ -3287,9 +3287,12 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse
@@ -3411,6 +3414,14 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1
       exact ⟨by simpa only [Value.ArityOk] using ih.1, ih.2⟩
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ hc ihf
+      subst he0; subst he1
+      exact ⟨Compat.arityOk_iff hD hc, fun _ _ => ihf⟩
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ hc ihf
+      subst he0; subst he1
+      exact ⟨Compat.arityOk_iff hD hc, fun _ _ => ihf⟩
   case adt =>
       intros
       rename_i he0 he1 hd _ _ hlenτ _ ih
@@ -3534,6 +3545,14 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       intro _ _ _ _ _ _ _ hsh he0 he1 hc
       subst he0; subst he1; subst hsh
       exact ⟨by simpa only [Value.ArityOk] using Compat.arityOk_iff hD hc, nofun⟩
+  case sharedMutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨Compat.arityOk_iff hD hc, nofun⟩
+  case sharedShrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨Compat.arityOk_iff hD hc, nofun⟩
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ _ hsh he0 he1 _ ih
       subst he0; subst he1; subst hsh
@@ -3798,9 +3817,12 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse
@@ -3963,6 +3985,14 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       obtain ⟨ih, ihM⟩ := ih
       refine ⟨?_, ihM⟩
       unfold_closed; exact ih
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ hc ihf
+      subst he0; subst he1
+      exact ⟨Compat.closed_iff hD hc, fun _ _ => ihf⟩
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ hc ihf
+      subst he0; subst he1
+      exact ⟨Compat.closed_iff hD hc, fun _ _ => ihf⟩
   case adt =>
       intros
       rename_i he0 he1 _ _ _ hlenτ _ ih
@@ -4087,6 +4117,14 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       have hc' := Compat.closed_iff hD hc
       unfold_closed
       exact hc'
+  case sharedMutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨Compat.closed_iff hD hc, nofun⟩
+  case sharedShrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨Compat.closed_iff hD hc, nofun⟩
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ _ hsh he0 he1 _ ih
       subst he0; subst he1; subst hsh
@@ -4558,9 +4596,12 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse
@@ -4788,6 +4829,14 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       have ih := ih.1 (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
         fun hw => (Compat.shrLoan rfl (ih.2 hw).symm).symm⟩
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ hc ihF
+      subst he0; subst he1
+      exact ⟨fun hc₀ _ => ⟨Compat.wellFormedL_iff hD hc hc₀, fun _ => hc⟩, fun _ _ => ihF⟩
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ hc ihF
+      subst he0; subst he1
+      exact ⟨fun hc₀ _ => ⟨Compat.wellFormedL_iff hD hc hc₀, fun _ => hc⟩, fun _ _ => ihF⟩
   case adt =>
       intro _ _ _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα _ hlenτ _ ih
       subst he0; subst he1
@@ -4973,6 +5022,14 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       refine ⟨fun hc₀ hc₁ => ?_, nofun⟩
       exact ⟨by simpa only [Value.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hc (by lcv_close),
         fun _ => (Compat.bot rfl hc.symm).symm⟩
+  case sharedMutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨fun hc₀ _ => ⟨Compat.wellFormedL_iff hD hc hc₀, fun _ => hc⟩, nofun⟩
+  case sharedShrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ hsh he0 he1 _ hc
+      subst he0; subst he1; subst hsh
+      exact ⟨fun hc₀ _ => ⟨Compat.wellFormedL_iff hD hc hc₀, fun _ => hc⟩, nofun⟩
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ _ hsh he0 he1 _ ih
       subst he0; subst he1; subst hsh

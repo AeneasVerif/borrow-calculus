@@ -235,7 +235,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.Endable]
             exact ⟨fun hp => absurd hp hpending,
               ih (by simp_all; omega) hwf.2.2.2.1 hfrozen.2.2.2.2⟩
-        | deadMutBorrow _ _ _ _ _ =>
+        | deadMutBorrow _ _ _ _ _ ov =>
             /- As for the cyclic case: `Value.Endable` is the BC endability of
                the projection `mut_borrow α τ_p τ_c`, all of whose components
                are frozen. -/
@@ -243,8 +243,14 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             refine BCValueAllFrozenDeep.endable hgroup
               (BC.Value.WellFormedL.mutBorrow_iff.mpr (deadMutBorrow_wf_inv hwf)) ?_
             simp only [BCValueAllFrozenDeep]
-            exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
-                BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+            cases ov with
+            | none =>
+                exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
+                    BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+            | some w =>
+                exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
+                    BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1,
+                  hfrozen.2.2.2.2.1⟩
         | cyclicMutLoan _ _ _ _ τ_f τs =>
             -- `Value.Frozen` of a cyclic mutable loan is `False`.
             exact hfrozen.elim

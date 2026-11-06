@@ -251,13 +251,21 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
       intro α β p c f v Γwf Α ad he hw
       rw [he] at hc hw
       exact .bot ht ((activatedLoan_payload_compat hD hw).trans hc)
+  | mutBorrowDeadRight ht hdeadR hc =>
+      intro α β p c f v Γwf Α ad he hw
+      rw [he] at hc hw
+      exact .mutBorrowDeadRight ht hdeadR ((activatedLoan_payload_compat hD hw).trans hc)
+  | shrBorrowDeadRight ht hdeadR hc =>
+      intro α β p c f v Γwf Α ad he hw
+      rw [he] at hc hw
+      exact .shrBorrowDeadRight ht hdeadR ((activatedLoan_payload_compat hD hw).trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | box hv | adt hv | cons hv
-  | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
+  | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
   | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
       intro α β p c f v Γwf Α ad he hw
       rw [hv] at he
@@ -297,13 +305,21 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
       intro α β p f v Γwf Α ad he hw
       rw [he] at hc hw
       exact .bot ht ((activatedBorrow_payload_compat hD hw).trans hc)
+  | mutBorrowDeadRight ht hdeadR hc =>
+      intro α β p f v Γwf Α ad he hw
+      rw [he] at hc hw
+      exact .mutBorrowDeadRight ht hdeadR ((activatedBorrow_payload_compat hD hw).trans hc)
+  | shrBorrowDeadRight ht hdeadR hc =>
+      intro α β p f v Γwf Α ad he hw
+      rw [he] at hc hw
+      exact .shrBorrowDeadRight ht hdeadR ((activatedBorrow_payload_compat hD hw).trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | adt hv | cons hv
-  | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
+  | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
   | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
       intro α β p f v Γwf Α ad he hw
       rw [hv] at he
@@ -387,6 +403,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubWhole hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubWhole hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubWhole hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -416,6 +436,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -461,6 +483,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | var hv hτ hcontains => cases hv
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret (.literalValue (Λ := Λ) rfl rfl) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.literalValue (Λ := Λ) rfl rfl) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.literalValue (Λ := Λ) rfl rfl) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -490,6 +516,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -528,6 +556,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | var hv hτ hcontains => cases hv
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret (.symbolicElim (Λ := Λ) rfl rfl) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.symbolicElim (Λ := Λ) rfl rfl) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.symbolicElim (Λ := Λ) rfl rfl) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -557,6 +589,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -597,6 +631,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | var hv hτ hcontains => cases hv
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret (.symbolicSubtype rfl rfl hsubLit) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.symbolicSubtype rfl rfl hsubLit) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret (.symbolicSubtype rfl rfl hsubLit) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -626,6 +664,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -673,6 +713,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | var hv hτ hcontains => cases hv
       | bot hτ' hcompat =>
           exact .bot hτ' (hcompat.subtype_of_le hD hΓwf hret (.ifThenElse rfl rfl hsubInner hτ) hwf)
+      | mutBorrowDeadRight hτ' hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ' hdeadR (hcompat.subtype_of_le hD hΓwf hret (.ifThenElse rfl rfl hsubInner hτ) hwf)
+      | shrBorrowDeadRight hτ' hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ' hdeadR (hcompat.subtype_of_le hD hΓwf hret (.ifThenElse rfl rfl hsubInner hτ) hwf)
       | mutLoanRight hτ' hinner =>
           refine .mutLoanRight hτ' ?_
           exact ihFuel _ _ (by
@@ -702,6 +746,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -747,6 +793,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
               hret (.mutBorrow rfl rfl hα hpromise hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.mutBorrow rfl rfl hα hpromise hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.mutBorrow rfl rfl hα hpromise hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -776,13 +830,15 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
     case deadMutBorrow =>
-      intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα
+      intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hv hv' hα
         hpromise hcurrent fuel
       induction fuel
       case zero =>
@@ -793,8 +849,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       have hsubSelf : Subtype D Δ Γ Α Λ
-          (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c)
-          (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c) :=
+          (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?)
+          (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c v?) :=
         .deadMutBorrow rfl rfl hα hpromise hcurrent
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
@@ -818,9 +874,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
              below the dead retained lifetime, hence below any lifetime. -/
           cases hsource
           exact .deadMutBorrow rfl hτ
-            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead hwf.2.1) hge))
+            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead (Value.WellFormed.deadMutBorrow_iff.mp hwf).2.1) hge))
             hpromise' hcurrent'
       | bot hτ hcompat => exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat => exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat => exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -850,6 +908,92 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hsource hinner =>
+          cases hsource
+          exact .deadMutBorrowEnter rfl hinner
+      | deadShrBorrowEnter hv _ => simp at hv
+      | shrLoanLeft hv _ => simp at hv
+      | adt hv _ _ => simp at hv
+      | cons hv _ _ _ _ => simp at hv
+      | cyclicMutLoan hv _ _ => simp at hv
+      | cyclicMutBorrow hv _ _ _ _ => simp at hv
+    case deadMutBorrowValue =>
+      intro Α Λ v v' v_inner w_inner α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα
+        hpromise hcurrent hsubInner hforget hinnerCompat ih _ fuel
+      induction fuel
+      case zero =>
+        intro Γ' τ hsize
+        omega
+      rename_i fuel ihFuel
+      intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      subst v
+      subst v'
+      have hsubSelf : Subtype D Δ Γ Α Λ
+          (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v_inner))
+          (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some w_inner)) :=
+        .deadMutBorrowValue rfl rfl hα hpromise hcurrent hsubInner hforget hinnerCompat
+      cases hshared with
+      | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
+      | symbolicSubtype hv _ _ => simp at hv
+      | ifThenElseTrue hv _ _ _ => simp at hv
+      | ifThenElseFalse hv _ _ _ => simp at hv
+      | resLoanDeadRight ht hd hp hf hi =>
+          exact .resLoanDeadRight ht hd hp hf
+            (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
+            (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+      | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+      | activatedResBorrowSkip hv => cases hv
+      | var hv hτ hcontains => cases hv
+      | deadMutBorrow hsource hτ hge hpromise' hcurrent' =>
+          /- The view only reads the pinned initial views, which
+             `Subtype-DeadMutableBorrow` keeps; the view lifetime is dead, being
+             below the dead retained lifetime, hence below any lifetime. -/
+          cases hsource
+          exact .deadMutBorrow rfl hτ
+            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead (Value.WellFormed.deadMutBorrow_iff.mp hwf).2.1) hge))
+            hpromise' hcurrent'
+      | bot hτ hcompat => exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat => exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat => exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutLoanRight hτ hinner =>
+          refine .mutLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
+            omega)
+            (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _))
+            (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
+            Αw hret hwf hinner
+      | shrLoanRight hτ hinner =>
+          refine .shrLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
+            omega) hΓΓ' hWfΓ' Αw hret hwf hinner
+      | lit hv _ => simp at hv
+      | tuple hv _ _ _ => simp at hv
+      | mutBorrow hv _ _ _ _ => simp at hv
+      | shrBorrow hv _ _ _ => simp at hv
+      | deadShrBorrow hv _ _ _ => simp at hv
+      | mutLoan hv _ _ _ => simp at hv
+      | virtualMutLoan hv _ _ _ => simp at hv
+      | fakeMutLoan hv _ _ _ => simp at hv
+      | virtualMutLoanSkip hv _ => simp at hv
+      | fakeMutLoanSkip hv _ => simp at hv
+      | shrLoan hv _ _ => simp at hv
+      | box hv _ _ => simp at hv
+      | botBot hv _ _ => simp at hv
+      | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hsource hinner =>
+          cases hsource
+          obtain ⟨-, -, -, -, -, -, -, -, -, hwfInner⟩ := hwf
+          exact .deadMutBorrowEnter rfl
+            (ih (fuel + 1) Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwfInner hinner)
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -890,6 +1034,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
               hret (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -919,13 +1071,15 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
     case deadShrBorrow =>
-      intro Α Λ v v' α β τ₀ τ_b τ'_b hv hv' hα hstored
+      intro Α Λ v v' α β τ₀ τ_b τ'_b v? hv hv' hα hstored
         fuel
       induction fuel
       case zero =>
@@ -936,8 +1090,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       have hsubSelf : Subtype D Δ Γ Α Λ
-          (.deadShrBorrow α τ₀ τ_b)
-          (.deadShrBorrow β τ₀ τ'_b) :=
+          (.deadShrBorrow α τ₀ τ_b v?)
+          (.deadShrBorrow β τ₀ τ'_b v?) :=
         .deadShrBorrow rfl rfl hα hstored
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
@@ -959,9 +1113,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           /- As for `Subtype-DeadMutableBorrow`: the view reads the unchanged pin. -/
           cases hsource
           exact .deadShrBorrow rfl hτ
-            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead hwf.1) hge)) hview
+            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead (Value.WellFormed.deadShrBorrow_iff.mp hwf).1) hge)) hview
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -991,6 +1149,92 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hsource hinner =>
+          cases hsource
+          exact .deadShrBorrowEnter rfl hinner
+      | shrLoanLeft hv _ => simp at hv
+      | adt hv _ _ => simp at hv
+      | cons hv _ _ _ _ => simp at hv
+      | cyclicMutLoan hv _ _ => simp at hv
+      | cyclicMutBorrow hv _ _ _ _ => simp at hv
+    case deadShrBorrowValue =>
+      intro Α Λ v v' v_inner w_inner α β τ₀ τ_b τ'_b hv hv' hα hstored
+        hsubInner hforget hinnerCompat ih _ fuel
+      induction fuel
+      case zero =>
+        intro Γ' τ hsize
+        omega
+      rename_i fuel ihFuel
+      intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      subst v
+      subst v'
+      have hsubSelf : Subtype D Δ Γ Α Λ
+          (.deadShrBorrow α τ₀ τ_b (some v_inner))
+          (.deadShrBorrow β τ₀ τ'_b (some w_inner)) :=
+        .deadShrBorrowValue rfl rfl hα hstored hsubInner hforget hinnerCompat
+      cases hshared with
+      | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
+      | symbolicSubtype hv _ _ => simp at hv
+      | ifThenElseTrue hv _ _ _ => simp at hv
+      | ifThenElseFalse hv _ _ _ => simp at hv
+      | resLoanDeadRight ht hd hp hf hi =>
+          exact .resLoanDeadRight ht hd hp hf
+            (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
+            (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+      | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+      | activatedResBorrowSkip hv => cases hv
+      | var hv hτ hcontains => cases hv
+      | deadShrBorrow hsource hτ hge hview =>
+          /- As for `Subtype-DeadMutableBorrow`: the view reads the unchanged pin. -/
+          cases hsource
+          exact .deadShrBorrow rfl hτ
+            (BC.LftLe.deadLe (BC.LftDead.leDead (hWfΓ'.lftDead (Value.WellFormed.deadShrBorrow_iff.mp hwf).1) hge)) hview
+      | bot hτ hcompat =>
+          exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutLoanRight hτ hinner =>
+          refine .mutLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
+            omega)
+            (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _))
+            (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
+            Αw hret hwf hinner
+      | shrLoanRight hτ hinner =>
+          refine .shrLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
+            omega) hΓΓ' hWfΓ' Αw hret hwf hinner
+      | lit hv _ => simp at hv
+      | tuple hv _ _ _ => simp at hv
+      | mutBorrow hv _ _ _ _ => simp at hv
+      | deadMutBorrow hv _ _ _ _ => simp at hv
+      | shrBorrow hv _ _ _ => simp at hv
+      | mutLoan hv _ _ _ => simp at hv
+      | virtualMutLoan hv _ _ _ => simp at hv
+      | fakeMutLoan hv _ _ _ => simp at hv
+      | virtualMutLoanSkip hv _ => simp at hv
+      | fakeMutLoanSkip hv _ => simp at hv
+      | shrLoan hv _ _ => simp at hv
+      | box hv _ _ => simp at hv
+      | botBot hv _ _ => simp at hv
+      | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hsource hinner =>
+          cases hsource
+          obtain ⟨-, -, -, -, -, -, hwfInner⟩ := hwf
+          exact .deadShrBorrowEnter rfl
+            (ih (fuel + 1) Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwfInner hinner)
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1040,6 +1284,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             hview
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1069,6 +1317,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1126,6 +1376,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             hview
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1156,6 +1410,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1199,6 +1455,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             hpromiseS hsharedC
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1229,6 +1489,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1282,6 +1544,16 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             (hcompat.subtype_of_le hD hΓwf
               hret (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
                 hbase hforget) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
+                hbase hforget) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
+                hbase hforget) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1310,6 +1582,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1361,6 +1635,12 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | bot hτ hcompat =>
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf hret (.fakeMutLoan rfl rfl hα hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret (.fakeMutLoan rfl rfl hα hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret (.fakeMutLoan rfl rfl hα hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1389,6 +1669,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1478,6 +1760,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           simpa only [List.get_eq_getElem, hlast] using hfinal
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1506,6 +1792,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1556,6 +1844,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
               hret (.fakeMutLoanDeadLeft rfl hdead hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.fakeMutLoanDeadLeft rfl hdead hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.fakeMutLoanDeadLeft rfl hdead hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1584,6 +1880,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1678,6 +1976,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
               hret (.shrLoan rfl rfl hα hguard hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.shrLoan rfl rfl hα hguard hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.shrLoan rfl rfl hα hguard hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1707,6 +2013,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
@@ -1765,6 +2073,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
               hret (.shrLoanDeadLeft rfl hdead hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.shrLoanDeadLeft rfl hdead hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf
+              hret (.shrLoanDeadLeft rfl hdead hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1794,6 +2110,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
@@ -1835,6 +2153,12 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | bot hτ hcompat =>
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf hret (.box rfl rfl hsubInner) hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret (.box rfl rfl hsubInner) hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret (.box rfl rfl hsubInner) hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1864,6 +2188,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | shrLoan hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1915,6 +2241,12 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | bot hτ hcompat =>
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf hret hsubTuple hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret hsubTuple hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR
+            (hcompat.subtype_of_le hD hΓwf hret hsubTuple hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -1944,6 +2276,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
@@ -1955,6 +2289,18 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       exact .botEnter rfl
+        (ih fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared)
+    case mutBorrowDeadRight =>
+      intro Α Λ v v' v'_inner α τ_p τ_c hv' hdead hsubInner hforget hpc hcompat ih _
+        fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      subst v'
+      exact .deadMutBorrowEnter rfl
+        (ih fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared)
+    case shrBorrowDeadRight =>
+      intro Α Λ v v' v'_inner α τ_b hv' hdead hsubInner hforget hcompat ih _
+        fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      subst v'
+      exact .deadShrBorrowEnter rfl
         (ih fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared)
     case botBotEmpty =>
       intro Α Λ v v' τ₀ τ₁ hv hv' hcompat
@@ -1993,6 +2339,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             (BC.Compat.trans (BC.Compat.symm hcompat) hview)
       | bot hτ hview =>
           exact .bot hτ (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hview =>
+          exact .mutBorrowDeadRight hτ hdeadR (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hview =>
+          exact .shrBorrowDeadRight hτ hdeadR (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -2009,6 +2359,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
             omega) hΓΓ' hWfΓ' Αw hret hwf hinner
       | botEnter hsource _ => simp at hsource
+      | deadMutBorrowEnter hsource _ => simp at hsource
+      | deadShrBorrowEnter hsource _ => simp at hsource
       | lit hv _ => simp at hv
       | tuple hv _ _ _ => simp at hv
       | mutBorrow hv _ _ _ _ => simp at hv
@@ -2069,8 +2421,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           subst_vars
           exact .botEnter rfl
             (ih (fuel + 1) Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf.2.2.1 hinner)
+      | deadMutBorrowEnter hsource _ => simp at hsource
+      | deadShrBorrowEnter hsource _ => simp at hsource
       | bot hτ hview =>
           exact .bot hτ (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | mutBorrowDeadRight hτ hdeadR hview =>
+          exact .mutBorrowDeadRight hτ hdeadR (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
+      | shrBorrowDeadRight hτ hdeadR hview =>
+          exact .shrBorrowDeadRight hτ hdeadR (hview.subtype_of_le hD hΓwf hret hsubSelf hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -2213,6 +2571,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (hfieldsv k hkSource)
       | bot hτ hcompat =>
           exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubAdt hwf)
+      | mutBorrowDeadRight hτ hdeadR hcompat =>
+          exact .mutBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubAdt hwf)
+      | shrBorrowDeadRight hτ hdeadR hcompat =>
+          exact .shrBorrowDeadRight hτ hdeadR (hcompat.subtype_of_le hD hΓwf hret hsubAdt hwf)
       | mutLoanRight hτ hinner =>
           refine .mutLoanRight hτ ?_
           exact ihFuel _ _ (by
@@ -2243,6 +2605,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | box hv _ _ => simp at hv
       | botBot hv _ _ => simp at hv
       | botEnter hv _ => simp at hv
+      | deadMutBorrowEnter hv _ => simp at hv
+      | deadShrBorrowEnter hv _ => simp at hv
       | shrLoanLeft hv _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
@@ -2280,6 +2644,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                   _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓwf hret) hwf.2.2.2.1 hcurrent)
                 hmem' hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutLoanRight hτ hinner =>
               refine .mutLoanRight hτ ?_
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
@@ -2294,7 +2660,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resBorrow hv
           | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
-          | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
+          | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
+          | shrLoanLeft hv | adt hv | cons hv => cases hv
     case resBorrow =>
       intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres fuel
       subst v; subst v'
@@ -2323,6 +2690,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
               exact .resBorrow rfl ha₀ hb₀ hmem' hc hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutLoanRight hτ hinner =>
               refine .mutLoanRight hτ ?_
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
@@ -2337,7 +2706,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resLoan hv
           | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
-          | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
+          | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
+          | shrLoanLeft hv | adt hv | cons hv => cases hv
     case cyclicResLoan =>
       intro Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd fuel
       subst v; subst v'
@@ -2366,6 +2736,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
               exact .cyclicResLoan rfl hb₀ hmem' hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutLoanRight hτ hinner =>
               refine .mutLoanRight hτ ?_
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
@@ -2380,7 +2752,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resLoan hv | resBorrow hv
           | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
-          | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
+          | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
+          | shrLoanLeft hv | adt hv | cons hv => cases hv
     case cyclicResBorrow =>
       intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs fuel
       subst v; subst v'
@@ -2409,6 +2782,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
               exact .cyclicResBorrow rfl hτ hb₀ hmem' hc hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
+          | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutLoanRight hτ hinner =>
               refine .mutLoanRight hτ ?_
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
@@ -2423,7 +2798,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resLoan hv | resBorrow hv
           | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
-          | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
+          | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
+          | shrLoanLeft hv | adt hv | cons hv => cases hv
     case activatedResLoanRight =>
       intro Α Λ v v' α β p c f hv hd hpc hcf ht fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v'

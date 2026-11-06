@@ -206,7 +206,8 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (BC.LftLe.fromEnded _)
         (hpBC.relatedRec hD hwfb.2.1 (by lcv_close) hp).1
         (ih hwfb.2.2 (by lcv_close) hcBC).of_empty_alpha
-  | deadMutBorrow hsource hout hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hsource hout hp₀ hp hc₀ hc
+  | deadMutBorrowSome hsource hout hp₀ hp hc₀ hc _ _ =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
@@ -393,7 +394,8 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hb.relatedRec hD (BC.Value.WellFormedL.shrBorrow_iff.mp
             (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close)
                 hinnerBC).2.2.1
-  | deadShrBorrow hsource hout hb₀ hb =>
+  | deadShrBorrowNone hsource hout hb₀ hb
+  | deadShrBorrowSome hsource hout hb₀ hb _ _ =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrBorrow_inv

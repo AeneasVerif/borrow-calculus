@@ -243,6 +243,14 @@ private theorem Write.leaf_not_ancestor {source target new : Value} {P : PathEle
       subst target
       have h := hleaf .bot
       cases h
+  | deadShrBorrow hs hp ht hi =>
+      subst target
+      have h := hleaf .bot
+      cases h
+  | deadMutBorrow hs hp ht hi =>
+      subst target
+      have h := hleaf .bot
+      cases h
   | resLoan hs hp ht hi | cyclicResLoan hs hp ht hi | activatedResLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | shrLoan hs hp ht hi | virtualMutLoan hs hp ht hi
   | fakeMutLoan hs hp ht hi =>
@@ -328,7 +336,7 @@ private theorem Env.cyclicPair_conditionalOrigin
         exact ⟨π₀, _, hs⟩
     | var hv hP ht | derefBox hv hP ht | derefMutBorrow hv hP ht
     | cyclicMutBorrow hv hP ht
-    | virtualMutLoan hv hP ht | fakeMutLoan hv hP ht | shrLoan hv hP ht | bot hv hP ht
+    | virtualMutLoan hv hP ht | fakeMutLoan hv hP ht | shrLoan hv hP ht | bot hv hP ht | deadShrBorrow hv hP ht | deadMutBorrow hv hP ht
     | resLoan hv hP ht | cyclicResLoan hv hP ht | activatedResLoan hv hP ht
     | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht =>
         cases ht
@@ -1080,6 +1088,8 @@ private theorem Write.shrLoan_target_inner
   | virtualMutLoan hv _ _ _ => cases hv
   | fakeMutLoan hv _ _ _ => cases hv
   | bot hv _ _ _ => cases hv
+  | deadShrBorrow hv _ _ _ => cases hv
+  | deadMutBorrow hv _ _ _ => cases hv
   | shrLoan hv hQ hout hinner =>
       injection hv with hvis hℓ hβ hv'
       subst_vars
@@ -1158,6 +1168,10 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .cyclicMutLoan rfl hmem hshared
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdR hcompat =>
+      exact .shrBorrowDeadRight hτ hdR (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdR hcompat =>
+      exact .mutBorrowDeadRight hτ hdR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hinner)
@@ -1181,6 +1195,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box hsource _ _ => cases hsource
   | botBot hsource _ _ => cases hsource
   | botEnter hsource _ => cases hsource
+  | deadShrBorrowEnter hsource _ => cases hsource
+  | deadMutBorrowEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
@@ -1232,6 +1248,8 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
       | enterFakeMutLoan hsource _ => cases hsource
       | cyclicMutLoan hsource _ _ => cases hsource
       | enterVirtualBottom hsource _ => cases hsource
+      | enterDeadShrBorrow hsource _ => cases hsource
+      | enterDeadMutBorrow hsource _ => cases hsource
       | fieldTuple hsource _ _ _ => cases hsource
       | fieldAdt hsource _ _ _ => cases hsource
   }
@@ -1295,6 +1313,10 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
         hcoreLe
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdR hcompat =>
+      exact .shrBorrowDeadRight hτ hdR (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdR hcompat =>
+      exact .mutBorrowDeadRight hτ hdR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
@@ -1320,6 +1342,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | box hsource _ _ => cases hsource
   | botBot hsource _ _ => cases hsource
   | botEnter hsource _ => cases hsource
+  | deadShrBorrowEnter hsource _ => cases hsource
+  | deadMutBorrowEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
@@ -1381,6 +1405,8 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
       | enterFakeMutLoan hsource _ => cases hsource
       | cyclicMutLoan hsource _ _ => cases hsource
       | enterVirtualBottom hsource _ => cases hsource
+      | enterDeadShrBorrow hsource _ => cases hsource
+      | enterDeadMutBorrow hsource _ => cases hsource
       | fieldTuple hsource _ _ _ => cases hsource
       | fieldAdt hsource _ _ _ => cases hsource
   }

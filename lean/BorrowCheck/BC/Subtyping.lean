@@ -307,6 +307,27 @@ inductive SubtypeM :
       v₁ = .shrLoan α τ' →
       SubtypeM D Δ Γ (insert α Α) m τ τ' →
       SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-MutableBorrow-Dead-Right -/
+  | mutBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value},
+      v₀ = τ_0 →
+      v₁ = .mutBorrow α τ_p τ_c →
+      m ≠ .fnptr →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false τ_0 →
+      Compat D τ_p τ_c →
+      Compat D τ_0 (.mutBorrow α τ_p τ_c) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-SharedBorrow-Dead-Right -/
+  | shrBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value},
+      v₀ = τ_0 →
+      v₁ = .shrBorrow α τ →
+      m ≠ .fnptr →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false τ_0 →
+      Compat D τ_0 (.shrBorrow α τ) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
@@ -437,6 +458,24 @@ inductive SubtypeM :
       v₀ = τ →
       v₁ = .bot τ_p →
       Compat D τ τ_p →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-MutableBorrow-Dead-Right (no forgettability premise) -/
+  | sharedMutBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value},
+      m = .shared →
+      v₀ = τ_0 →
+      v₁ = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Compat D τ_0 (.mutBorrow α τ_p τ_c) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-SharedBorrow-Dead-Right (no forgettability premise) -/
+  | sharedShrBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value},
+      m = .shared →
+      v₀ = τ_0 →
+      v₁ = .shrBorrow α τ →
+      LftDead Γ α →
+      Compat D τ_0 (.shrBorrow α τ) →
       SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Shared-MutableLoan-Right (no forgettability premise) -/
   | sharedMutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -920,6 +959,8 @@ attribute [docRule "SharedLoan-Dead-Left"] SubtypeM.shrLoanDeadLeft
 attribute [docRule "MutableLoan-RightForget"] SubtypeM.mutLoanRightForget
 attribute [docRule "MutableLoan-Right"] SubtypeM.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SubtypeM.shrLoanRight
+attribute [docRule "MutableBorrow-Dead-Right"] SubtypeM.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] SubtypeM.shrBorrowDeadRight
 attribute [docRule "Adt"] SubtypeM.adt
 attribute [docRule "Cons"] SubtypeM.cons
 attribute [docRule "Cons-Adt"] SubtypeM.consAdt
@@ -933,6 +974,8 @@ attribute [docRule "IfThenElse"] SubtypeM.ifThenElse
 attribute [docRule "Shared-SharedLoan-Left",
   docFigure "Additional rules for shared subtyping"] SubtypeM.sharedShrLoanLeft
 attribute [docRule "Shared-Bot"] SubtypeM.sharedBot
+attribute [docRule "Shared-MutableBorrow-Dead-Right"] SubtypeM.sharedMutBorrowDeadRight
+attribute [docRule "Shared-SharedBorrow-Dead-Right"] SubtypeM.sharedShrBorrowDeadRight
 attribute [docRule "Shared-MutableLoan-Right"] SubtypeM.sharedMutLoanRight
 attribute [docRule "Shared-ReservedLoan"] SubtypeM.sharedResLoan
 attribute [docRule "Shared-ReservedLoan-Activate"] SubtypeM.sharedResLoanActivate

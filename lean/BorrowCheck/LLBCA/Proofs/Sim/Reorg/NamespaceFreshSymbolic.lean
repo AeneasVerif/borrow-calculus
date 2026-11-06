@@ -21,6 +21,10 @@ private theorem Read.symbols_subset {v w : Value} {P : PathElems}
       subst hv
       simp only [Value.symbols]
       exact ih
+  | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih =>
+      subst hv
+      simp only [Value.symbols]
+      exact ih.trans Finset.subset_union_right
   | derefMutBorrow hv hp hi ih =>
       subst hv
       simp only [Value.symbols]
@@ -415,7 +419,7 @@ private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathEle
     | base hp ho => exact (hS hp).elim
     | var hs hp ho | derefBox hs hp ho
     | cyclicMutBorrow hs hp ho | virtualMutLoan hs hp ho
-    | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
+    | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho
     | resLoan hs hp ho | activatedResLoan hs hp ho | activatedResBorrow hs hp ho
     | cyclicResLoan hs hp ho | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho
     | ifThenElse hs hp ho => cases ho
@@ -441,7 +445,7 @@ private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems
     | base hp ho => exact (hS hp).elim
     | var hs hp ho | derefBox hs hp ho | derefMutBorrow hs hp ho
     | cyclicMutBorrow hs hp ho
-    | virtualMutLoan hs hp ho | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
+    | virtualMutLoan hs hp ho | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho
     | activatedResLoan hs hp ho | activatedResBorrow hs hp ho | cyclicResLoan hs hp ho
     | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | ifThenElse hs hp ho => cases ho
 
@@ -750,7 +754,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
               | base hp => cases hp
               | var hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+              | bot hv | deadMutBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
               | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | derefMutBorrow hv hp hi ih =>
       subst hv; subst hp
@@ -778,7 +782,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
               | base hp => cases hp
               | var hv | derefBox hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+              | bot hv | deadMutBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
               | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | fakeMutLoan hv hp hi ih =>
       subst hv; subst hp
@@ -805,7 +809,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
               | base hp => cases hp
               | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | shrLoan hv | bot hv | resLoan hv
+              | cyclicMutBorrow hv | virtualMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | resLoan hv
               | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | resLoan hv hp hi ih =>
@@ -835,7 +839,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
               | base hp => cases hp
               | var hv | derefBox hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+              | bot hv | deadMutBorrow hv | deadShrBorrow hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | virtualBottom hv hp hi ih =>
       subst hp
@@ -874,7 +878,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | shrLoan hv | resLoan hv | fieldCons hv => cases hv
               | base hp => cases hp
               | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldAdt hv | ifThenElse hv => cases hv
   | fieldAdt hv hg hp hi ih =>
@@ -912,7 +916,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | shrLoan hv | resLoan hv | fieldTuple hv => cases hv
               | base hp => cases hp
               | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | ifThenElse hv => cases hv
 

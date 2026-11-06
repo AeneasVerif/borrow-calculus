@@ -128,6 +128,10 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
@@ -152,6 +156,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
@@ -250,6 +256,8 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor

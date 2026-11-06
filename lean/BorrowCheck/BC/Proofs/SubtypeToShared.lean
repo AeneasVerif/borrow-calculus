@@ -97,6 +97,12 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanRight =>
       intro _ _ _ _ α _ _ h0 h1 _ ih2 Α'
       exact .shrLoanRight h0 h1 (ih2 (insert α Α'))
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ h0 h1 h2 _ _ h5 Α'
+      exact .sharedMutBorrowDeadRight rfl h0 h1 h2 h5
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ h0 h1 h2 _ h4 Α'
+      exact .sharedShrBorrowDeadRight rfl h0 h1 h2 h4
   case adt =>
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 hs _ Α'
       exact .adt h0 h1 h2 h3 h4 h5 hs
@@ -128,6 +134,12 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case sharedBot =>
       intro _ _ _ _ _ _ h0 h1 h2 Α'
       exact .sharedBot rfl h0 h1 h2
+  case sharedMutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
+      exact .sharedMutBorrowDeadRight rfl h0 h1 h2 h3
+  case sharedShrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
+      exact .sharedShrBorrowDeadRight rfl h0 h1 h2 h3
   case sharedMutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
       exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')

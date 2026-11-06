@@ -322,6 +322,18 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
         (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | deadShrBorrowEnter hv _ ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2
+        (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | deadMutBorrowEnter hv _ ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2
+        (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | shrBorrowDeadRight ht | mutBorrowDeadRight ht =>
+      cases htarget.trans ht
   | shrLoanLeft hv _ ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -494,6 +506,18 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
           (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
+    | deadShrBorrowEnter hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2
+          (hzr.elem (Read.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+    | deadMutBorrowEnter hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2
+          (hzr.elem (Read.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+    | shrBorrowDeadRight ht | mutBorrowDeadRight ht =>
+        cases htarget.trans ht
     | shrLoanLeft hv h ih =>
         subst hv
         have hnotMut : k ≠ .mut := by
@@ -876,18 +900,30 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (ha.not_from_blocked (by
         simpa only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
           using hw.1)).elim
-  | deadMutBorrow a τ_p_0 p τ_c_0 c =>
-      have hd : BC.LftDead Γ a := hw.2.1
-      have hla : BC.LftLiveOpt Γ a := hl.1
+  | deadMutBorrow a τ_p_0 p τ_c_0 c ov =>
+      have hd : BC.LftDead Γ a := by
+        cases ov with
+        | none => exact hw.2.1
+        | some _ => exact hw.2.1
+      have hla : BC.LftLiveOpt Γ a := by
+        cases ov with
+        | none => exact hl.1
+        | some _ => exact hl.1
       cases a with
       | some a => exact (hd.not_live hla).elim
       | none =>
           exact (ha.not_from_blocked (by
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
-  | deadShrBorrow a τ₀ t =>
-      have hd : BC.LftDead Γ a := hw.1
-      have hla : BC.LftLiveOpt Γ a := hl.1
+  | deadShrBorrow a τ₀ t ov =>
+      have hd : BC.LftDead Γ a := by
+        cases ov with
+        | none => exact hw.1
+        | some _ => exact hw.1
+      have hla : BC.LftLiveOpt Γ a := by
+        cases ov with
+        | none => exact hl.1
+        | some _ => exact hl.1
       cases a with
       | some a => exact (hd.not_live hla).elim
       | none =>

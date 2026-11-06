@@ -1604,6 +1604,27 @@ macro_rules
           have hin := ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           rw [Finset.image_insert] at hin
           exact .shrLoanRight rfl rfl hin
+      case mutBorrowDeadRight =>
+          intros; rename_i hv₀ hv₁ hdead _ hpc hc ihf T_d αs ρs Γ hΓ h₀ h₁
+          have hw₀ := h₀; have hw₁ := h₁
+          replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
+          subst hv₀; subst hv₁
+          have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+          have hpc' := Compat.substDeclL hD hΓ.len hΓ.argsL hpc (αs := αs) (by wf_sub) (by wf_sub)
+          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+            at hc' ⊢
+          exact .mutBorrowDeadRight rfl rfl (by decide) (hΓ.lft.2 hdead)
+            (ihf T_d αs ρs Γ hΓ (by wf_sub)) hpc' hc'
+      case shrBorrowDeadRight =>
+          intros; rename_i hv₀ hv₁ hdead _ hc ihf T_d αs ρs Γ hΓ h₀ h₁
+          have hw₀ := h₀; have hw₁ := h₁
+          replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
+          subst hv₀; subst hv₁
+          have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+            at hc' ⊢
+          exact .shrBorrowDeadRight rfl rfl (by decide) (hΓ.lft.2 hdead)
+            (ihf T_d αs ρs Γ hΓ (by wf_sub)) hc'
       case adt =>
           intros
           rename_i T_a T_da αsa αs'a τsa τs'a hv₀ hv₁ hd hlenα hcomp hlenτ hargs ih T_d αs ρs Γ hΓ
@@ -1909,9 +1930,12 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
-    ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+    ?sharedShrLoanLeft ?sharedBot
+    ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+    ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
@@ -2036,6 +2060,12 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .shrLoanRight rfl rfl
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
+  case mutBorrowDeadRight =>
+      intros; rename_i hne _ _ _ _ _ hm _ _ _ _ _ _ _
+      exact absurd hm hne
+  case shrBorrowDeadRight =>
+      intros; rename_i hne _ _ _ _ hm _ _ _ _ _ _ _
+      exact absurd hm hne
   case adt =>
       intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
@@ -2137,6 +2167,9 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   case sharedBot =>
       intros; rename_i hsh _ _ _ hm _ _ _ _ _ _ _
       exact absurd (hsh.symm.trans hm) (by decide)
+  case sharedMutBorrowDeadRight | sharedShrBorrowDeadRight =>
+      intros; rename_i hsh _ _ _ _ hm _ _ _ _ _ _ _
+      exact absurd (hsh.symm.trans hm) (by decide)
   case sharedMutLoanRight =>
       intros; rename_i hsh _ _ _ _ hm _ _ _ _ _ _ _
       exact absurd (hsh.symm.trans hm) (by decide)
@@ -2220,9 +2253,12 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-    ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+    ?sharedShrLoanLeft ?sharedBot
+    ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+    ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant (t := h)
   case literalValue =>
       intros; rename_i he₀ he₁ T_d αs ρs Γ hΓ h₀ h₁
@@ -2362,6 +2398,34 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       simp only [Value.substDecl]
       exact .sharedBot rfl rfl rfl (Compat.substDeclL hD hΓ.len hΓ.argsL hcp (by wf_sub)
           (by wf_sub))
+  case sharedMutBorrowDeadRight =>
+      intros; rename_i hv₀ hv₁ hdead hc T_d αs ρs Γ hΓ h₀ h₁
+      have hw₀ := h₀; have hw₁ := h₁
+      subst hv₀; subst hv₁
+      have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      exact .sharedMutBorrowDeadRight rfl rfl rfl (hΓ.lft.2 hdead) hc'
+  case sharedShrBorrowDeadRight =>
+      intros; rename_i hv₀ hv₁ hdead hc T_d αs ρs Γ hΓ h₀ h₁
+      have hw₀ := h₀; have hw₁ := h₁
+      subst hv₀; subst hv₁
+      have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      exact .sharedShrBorrowDeadRight rfl rfl rfl (hΓ.lft.2 hdead) hc'
+  case mutBorrowDeadRight =>
+      intros; rename_i hv₀ hv₁ hdead _ _ hc T_d αs ρs Γ hΓ h₀ h₁
+      have hw₀ := h₀; have hw₁ := h₁
+      subst hv₀; subst hv₁
+      have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      exact .sharedMutBorrowDeadRight rfl rfl rfl (hΓ.lft.2 hdead) hc'
+  case shrBorrowDeadRight =>
+      intros; rename_i hv₀ hv₁ hdead _ hc T_d αs ρs Γ hΓ h₀ h₁
+      have hw₀ := h₀; have hw₁ := h₁
+      subst hv₀; subst hv₁
+      have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      exact .sharedShrBorrowDeadRight rfl rfl rfl (hΓ.lft.2 hdead) hc'
   case mutLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ hdead _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
@@ -2613,7 +2677,8 @@ private theorem Subtype.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
@@ -2661,7 +2726,8 @@ private theorem Forgettable.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr

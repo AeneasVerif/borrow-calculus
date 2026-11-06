@@ -33,6 +33,9 @@ private noncomputable def Value.resolveReservedAt (consumed : LoanId) (returned 
   | .activatedResBorrow a p b f v => .activatedResBorrow a p b f (Value.resolveReservedAt consumed returned v)
   | .box v => .box (Value.resolveReservedAt consumed returned v)
   | .adt T n cons as ts vs => .adt T n cons as ts (Values.resolveReservedAt consumed returned vs)
+  | .deadMutBorrow a p₀ p c₀ c (some v) =>
+      .deadMutBorrow a p₀ p c₀ c (some (Value.resolveReservedAt consumed returned v))
+  | .deadShrBorrow a t₀ t (some v) => .deadShrBorrow a t₀ t (some (Value.resolveReservedAt consumed returned v))
   | .bot (some v) t => .bot (some (Value.resolveReservedAt consumed returned v)) t
   | v => v
 
@@ -59,14 +62,18 @@ private theorem Values.resolveReservedAt_eq_map (consumed : LoanId) (returned : 
   | cons v vs ih => simp only [Values.resolveReservedAt, List.map_cons, ih]
 
 private theorem resolve_deadMutBorrow (k : LoanId) (r : Value) (a : Option Lifetime)
-    (p₀ p c₀ c : BC.Value) :
-    Value.resolveReservedAt k r (.deadMutBorrow a p₀ p c₀ c) =
-      .deadMutBorrow a p₀ p c₀ c := rfl
+    (p₀ p c₀ c : BC.Value) (v : Option Value) :
+    Value.resolveReservedAt k r (.deadMutBorrow a p₀ p c₀ c v) =
+      .deadMutBorrow a p₀ p c₀ c (v.map (Value.resolveReservedAt k r)) := by
+  cases v with
+  | none | some => rfl
 
 private theorem resolve_deadShrBorrow (k : LoanId) (r : Value) (a : Option Lifetime)
-    (t₀ t : BC.Value) :
-    Value.resolveReservedAt k r (.deadShrBorrow a t₀ t) =
-      .deadShrBorrow a t₀ t := rfl
+    (t₀ t : BC.Value) (v : Option Value) :
+    Value.resolveReservedAt k r (.deadShrBorrow a t₀ t v) =
+      .deadShrBorrow a t₀ t (v.map (Value.resolveReservedAt k r)) := by
+  cases v with
+  | none | some => rfl
 
 private theorem resolve_bot (k : LoanId) (r : Value) (t : BC.Value) (v : Option Value) :
     Value.resolveReservedAt k r (.bot v t) = .bot (v.map (Value.resolveReservedAt k r)) t := by
@@ -127,11 +134,25 @@ private theorem Value.resolveReservedAt_id {consumed : LoanId} {returned v : Val
       have hne : k ≠ consumed := hn (.base rfl rfl) rfl
       simp only [Value.resolveReservedAt, if_neg hne]
   case deadMutBorrow =>
-      intro a p₀ p c₀ c hn
-      rfl
+      intro a p₀ p c₀ c ov ih hn
+      cases ov with
+      | none => rfl
+      | some inner =>
+          have he := ih (fun w hw => by
+            cases Option.some.inj hw
+            exact hn.child (e := .bot) rfl)
+          simp only [Option.map_some, Option.some.injEq] at he
+          simp only [Value.resolveReservedAt, he]
   case deadShrBorrow =>
-      intro a t₀ t hn
-      rfl
+      intro a t₀ t ov ih hn
+      cases ov with
+      | none => rfl
+      | some inner =>
+          have he := ih (fun w hw => by
+            cases Option.some.inj hw
+            exact hn.child (e := .bot) rfl)
+          simp only [Option.map_some, Option.some.injEq] at he
+          simp only [Value.resolveReservedAt, he]
   case bot =>
       intro ov t ih hn
       cases ov with
@@ -183,7 +204,8 @@ private theorem Value.resolveReservedAt_write_image {consumed : LoanId} {returne
   | cyclicMutBorrow hs hp ht hi ih
   | virtualMutLoan hs hp ht hi ih | fakeMutLoan hs hp ht hi ih | shrLoan hs hp ht hi ih
   | resLoan hs hp ht hi ih | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih
-  | bot hs hp ht hi ih | ifThenElse hs hp ht hi ih =>
+  | bot hs hp ht hi ih | deadShrBorrow hs hp ht hi ih | deadMutBorrow hs hp ht hi ih
+  | ifThenElse hs hp ht hi ih =>
       intro himage
       subst_vars
       have he := ih (fun hr => himage (Read.cons_iff.mpr ⟨_, rfl, hr⟩))
@@ -498,6 +520,14 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .botEnter rfl (ih hΓ (hr.append (.bot rfl rfl (.base rfl rfl))))
+  | deadMutBorrowEnter hv hs ih =>
+      intro hΓ π hr
+      subst hv
+      exact .deadMutBorrowEnter rfl (ih hΓ (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))))
+  | deadShrBorrowEnter hv hs ih =>
+      intro hΓ π hr
+      subst hv
+      exact .deadShrBorrowEnter rfl (ih hΓ (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))))
   | shrLoanLeft hv hs ih =>
       intro hΓ π hr
       subst hv
@@ -571,6 +601,16 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
   | bot ht hc =>
       intro hΓ π hr
       exact .bot ht
+        (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr]
+          using hc)
+  | mutBorrowDeadRight ht hd hc =>
+      intro hΓ π hr
+      exact .mutBorrowDeadRight ht hd
+        (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr]
+          using hc)
+  | shrBorrowDeadRight ht hd hc =>
+      intro hΓ π hr
+      exact .shrBorrowDeadRight ht hd
         (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr]
           using hc)
   | resLoanDeadRight ht hd hp hc hs ih =>
@@ -806,6 +846,18 @@ private theorem resolve_replay
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterReservedLoan rfl hk hp, hrest⟩
+  | enterDeadMutBorrow hv hi ih =>
+      subst hv
+      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out, π, hp, hrest⟩ := ih
+        (hroot.append (.deadMutBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
+      exact ⟨out, π, .enterDeadMutBorrow rfl hp, hrest⟩
+  | enterDeadShrBorrow hv hi ih =>
+      subst hv
+      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out, π, hp, hrest⟩ := ih
+        (hroot.append (.deadShrBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
+      exact ⟨out, π, .enterDeadShrBorrow rfl hp, hrest⟩
   | enterVirtualBottom hv hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_

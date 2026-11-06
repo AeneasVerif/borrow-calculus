@@ -15,6 +15,35 @@ private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
   | none => exact hf.elim
   | some α => exact Γ.frozenLive hf
 
+private theorem deadMutBorrow_frozen_lft {Γ : BC.LftCtx} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    (hf : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).Frozen Γ) : BC.LftFrozenOpt Γ α := by
+  cases v? with
+  | none => exact hf.1
+  | some _ => exact hf.1
+
+private theorem deadShrBorrow_frozen_lft {Γ : BC.LftCtx} {α : Option Lifetime}
+    {τ₀ τ : BC.Value} {v? : Option Value}
+    (hf : (Value.deadShrBorrow α τ₀ τ v?).Frozen Γ) : BC.LftFrozenOpt Γ α := by
+  cases v? with
+  | none => exact hf.1
+  | some _ => exact hf.1
+
+private theorem deadMutBorrow_varPayloads {α α' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value} :
+    Call.varPayloads (.deadMutBorrow α' τ_p_0 τ_p τ_c_0 τ_c v?) =
+      Call.varPayloads (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) := by
+  cases v? with
+  | none => simp only [Call.varPayloads]
+  | some _ => simp only [Call.varPayloads]
+
+private theorem deadShrBorrow_varPayloads {α α' : Option Lifetime}
+    {τ₀ τ : BC.Value} {v? : Option Value} :
+    Call.varPayloads (.deadShrBorrow α' τ₀ τ v?) = Call.varPayloads (.deadShrBorrow α τ₀ τ v?) := by
+  cases v? with
+  | none => simp only [Call.varPayloads]
+  | some _ => simp only [Call.varPayloads]
+
 /-- Every simple end step either leaves the variable payloads of each binding unchanged,
     or ends the lifetime of a shared loan (which may be hidden below a variable wrapper). -/
 theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
@@ -45,9 +74,11 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
       exact step hr hw (fun hf => hn ⟨frozen_opt_live hf.1, frozen_opt_live hf.2.1⟩)
         (by simp only [Call.varPayloads])
   | deadMutBorrow hr hn hw =>
-      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+      exact step hr hw (fun hf => hn (frozen_opt_live (deadMutBorrow_frozen_lft hf)))
+        deadMutBorrow_varPayloads
   | deadShrBorrow hr hn hw =>
-      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+      exact step hr hw (fun hf => hn (frozen_opt_live (deadShrBorrow_frozen_lft hf)))
+        deadShrBorrow_varPayloads
   | shrBorrowKeep hr hn hd hl hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.2.2.1)) (by simp only [Call.varPayloads])
   | shrLoan hr hn hd hw =>

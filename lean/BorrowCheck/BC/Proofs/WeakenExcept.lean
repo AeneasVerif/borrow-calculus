@@ -669,9 +669,12 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse,
@@ -689,9 +692,12 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse⟩
@@ -860,6 +866,16 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst he0 he1
       exact .shrLoanRight rfl rfl (ih Γ' Z hΓ hΓZ hz₀ (by avoid_sub hz₁)
         (LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
+  case mutBorrowDeadRight =>
+      intros; rename_i he0 he1 hm hdead _ hpc hc ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      subst he0 he1
+      exact .mutBorrowDeadRight rfl rfl hm (hΓ.lftDead hdead (by avoid_lft hz₁))
+        (ihf Γ' Z hΓ hΓZ hz₀ hzA) hpc hc
+  case shrBorrowDeadRight =>
+      intros; rename_i he0 he1 hm hdead _ hc ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      subst he0 he1
+      exact .shrBorrowDeadRight rfl rfl hm (hΓ.lftDead hdead (by avoid_lft hz₁))
+        (ihf Γ' Z hΓ hΓZ hz₀ hzA) hc
   case adt =>
       intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' he0 he1 hd hlenα hlft hlenτ _ ih Γ' Z hΓ hΓZ
         hz₀ hz₁ hzA
@@ -1002,6 +1018,14 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
   case sharedBot =>
       intros; rename_i hm he0 he1 hcompat _ _ _ _ _ _ _
       exact SubtypeM.sharedBot hm he0 he1 hcompat
+  case sharedMutBorrowDeadRight =>
+      intros; rename_i hm he0 he1 hdead hc Γ' Z hΓ hΓZ hz₀ hz₁ _
+      subst he0 he1
+      exact .sharedMutBorrowDeadRight hm rfl rfl (hΓ.lftDead hdead (by avoid_lft hz₁)) hc
+  case sharedShrBorrowDeadRight =>
+      intros; rename_i hm he0 he1 hdead hc Γ' Z hΓ hΓZ hz₀ hz₁ _
+      subst he0 he1
+      exact .sharedShrBorrowDeadRight hm rfl rfl (hΓ.lftDead hdead (by avoid_lft hz₁)) hc
   case sharedShrLoanLeft =>
       intros; rename_i hm he0 he1 _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1

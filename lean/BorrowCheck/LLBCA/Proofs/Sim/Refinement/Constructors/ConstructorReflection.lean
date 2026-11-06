@@ -144,7 +144,9 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he
+  | deadMutBorrowEnter he | deadShrBorrowEnter he | shrBorrowDeadRight he
+  | mutBorrowDeadRight he => cases he
 
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.cyclicBorrow_live_current`
     (removed upstream). -/
@@ -153,10 +155,16 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ γ : Lifetime} {β : Option Lifetime}
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
+    (hγ : BC.LftLive Γ γ)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.mutBorrow (some γ) promise current)) :
     BC.SharedSubtype D Δ.toBC Γ p current := by
   cases h with
+  | mutBorrowDeadRight ht hd hc =>
+      injection ht with h₁
+      rw [BC.LftVar.some_free_eq_monadLift] at h₁
+      subst h₁
+      exact (hd.not_live hγ).elim
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he
       injection ht with h₁ h₂ h₃
@@ -172,7 +180,8 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he
+  | deadMutBorrowEnter he | deadShrBorrowEnter he | shrBorrowDeadRight he => cases he
 
 private theorem SharedReservedRoot.not_observation
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -382,7 +391,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           rw [List.getElem_map, SnapTable.realizeFields_getElem,
             Values.cyclicSnapshot_get bases true Α values i hiValue]
           exact .transRule (hreal.toBC_shared Δ.toBC hD hsW bases.ctx) hresult
-      | virtualMutLoanSkip he hc
+      | virtualMutLoanSkip he hc | deadMutBorrowEnter he hc | deadShrBorrowEnter he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
           exact transparent ho rfl hc
@@ -395,7 +404,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
-      | mutLoanRight | shrLoanRight =>
+      | mutLoanRight | shrLoanRight
+      | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     unfold BC.ConstructorRefines at hcf
@@ -432,7 +442,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             (Value.cyclicSnapshot_constructor_reflection (v := child) (τ₀ := old) (η := new)
               hD hw hv hl.unfoldStep hlc
               (hb.subread hread) hchild hc hcf)
-      | virtualMutLoanSkip he hc
+      | virtualMutLoanSkip he hc | deadMutBorrowEnter he hc | deadShrBorrowEnter he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
           exact transparent ho rfl hc
@@ -445,7 +455,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
-      | mutLoanRight | shrLoanRight =>
+      | mutLoanRight | shrLoanRight
+      | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_2 =>
@@ -512,7 +523,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact .mutBorrow (β := some α) rfl rfl (by simpa only [BC.LftVar.toFree?_monadLift, toFree?_some_free] using hparts.1) hpromise
             (Value.cyclicSnapshot_constructor_reflection hD hw.2.2.2.1 hv.2.2.2.2
               hl.unfoldStep.2.2 hlc.2.2 (hb.subread hread) hparts.2.2 hc hcf).of_empty_alpha
-      | virtualMutLoanSkip he hc
+      | virtualMutLoanSkip he hc | deadMutBorrowEnter he hc | deadShrBorrowEnter he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
           exact transparent ho rfl hc
@@ -524,8 +535,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => cases ht
+      | mutBorrowDeadRight ht hd hc =>
+          injection ht with h₁
+          rw [BC.LftVar.some_free_eq_monadLift] at h₁
+          subst h₁
+          exact (hd.not_live (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
-      | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
+      | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+      | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_3 =>
@@ -559,7 +576,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .shrBorrow (β := some α) rfl rfl
             (by simpa only [BC.LftVar.toFree?_monadLift, toFree?_some_free] using hcurrent) hc
-      | virtualMutLoanSkip he hc
+      | virtualMutLoanSkip he hc | deadMutBorrowEnter he hc | deadShrBorrowEnter he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
           exact transparent ho rfl hc
@@ -570,8 +587,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => cases ht
+      | shrBorrowDeadRight ht hd hc =>
+          injection ht with h₁
+          rw [BC.LftVar.some_free_eq_monadLift] at h₁
+          subst h₁
+          exact (hd.not_live (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
-      | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
+      | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+      | mutBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_4 =>
@@ -641,7 +664,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           rw [Value.alphaAt_fieldTuple hiValue,
             ← Values.cyclicSnapshot_get bases true Α values i hiValue] at hresult
           simpa only [List.getElem_map] using hresult
-      | virtualMutLoanSkip he hc
+      | virtualMutLoanSkip he hc | deadMutBorrowEnter he hc | deadShrBorrowEnter he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
           exact transparent ho rfl hc
@@ -654,7 +677,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | lit he ht => cases ht
       | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
-      | mutLoanRight | shrLoanRight =>
+      | mutLoanRight | shrLoanRight
+      | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_7 =>
@@ -772,6 +796,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
                   rw [BC.LftVar.some_free_eq_monadLift] at h₃
                   subst h₂ h₃ h₄
                   exact hi.cyclicBorrow_live_currentSim hw
+                    (BC.LftLiveOptV_free.mp hnewLive.unfoldStep.2.1)
               | lit he ht => cases ht
               | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
@@ -782,8 +807,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | mutLoan he | virtualMutLoan he | activatedResBorrow he
               | activatedResLoanSkip he | activatedResBorrowSkip he
               | virtualMutLoanSkip he
-              | fakeMutLoanSkip he | botEnter he | shrLoanLeft he => cases he
-              | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+              | fakeMutLoanSkip he | botEnter he | shrLoanLeft he
+              | deadMutBorrowEnter he | deadShrBorrowEnter he => cases he
+              | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+              | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
             simp only [Value.toBC] at himage
             obtain ⟨hβ, hf, hp⟩ := himage.mutBorrow_resBorrow_components (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
             simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]

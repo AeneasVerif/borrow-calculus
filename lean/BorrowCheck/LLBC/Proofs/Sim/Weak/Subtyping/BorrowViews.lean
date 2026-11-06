@@ -15,12 +15,12 @@ def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .ifThenElse _ _ v _ _ =>
       v.mutBorrowViews
-  | .bot (some v) _ =>
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) | .bot (some v) _ =>
       v.mutBorrowViews
   | .tuple vs | .adt _ _ _ _ _ vs => Values.mutBorrowViews vs
   | .lit _ _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => []
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .bot none _ | .fnPtr .. => []
 termination_by v => sizeOf v
 
 def Values.mutBorrowViews : List Value → List (LoanId × BC.Shape)
@@ -64,6 +64,7 @@ theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
   | var hv hP hr | derefBox hv hP hr
   | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
   | bot hv hP hr | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
+  | deadMutBorrow hv hP hr | deadShrBorrow hv hP hr
   | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr
   | cyclicResLoan hv hP hr | ifThenElse hv hP hr =>
       subst v
@@ -139,8 +140,20 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .shrLoan rfl rfl hr, ht⟩
-  | deadMutBorrow β τ_p_0 tp τ_c_0 tc => simp [mutBorrowViews] at h
-  | deadShrBorrow β τ₀ tb => simp [mutBorrowViews] at h
+  | deadMutBorrow β τ_p_0 tp τ_c_0 tc ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
+  | deadShrBorrow β τ₀ tb ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
   | bot ov tb =>
       cases ov with
       | none => simp [mutBorrowViews] at h
@@ -257,17 +270,37 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadMutBorrow =>
-    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc
+    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ov hv hv' hα hp hc
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    cases ov with
+    | none => simp only [Value.mutBorrowViews]
+    | some u => simp only [Value.mutBorrowViews]
+  case deadMutBorrowValue =>
+    intro Α Λ v v' vc vc' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc hs hf ht ih ihf
+    subst v; subst v'
+    simpa only [Value.mutBorrowViews] using ih
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hc
+    intro Α Λ v v' α β τ₀ τ τ' ov hv hv' hα hc
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    cases ov with
+    | none => simp only [Value.mutBorrowViews]
+    | some u => simp only [Value.mutBorrowViews]
+  case deadShrBorrowValue =>
+    intro Α Λ v v' vc vc' α β τ₀ τ τ' hv hv' hα hc hs hf ht ih ihf
+    subst v; subst v'
+    simpa only [Value.mutBorrowViews] using ih
+  case mutBorrowDeadRight =>
+    intro Α Λ v v' vc' α tp tc hv' hd hs hf hc ht ih ihf
+    subst v'
+    simpa only [Value.mutBorrowViews] using ih
+  case shrBorrowDeadRight =>
+    intro Α Λ v v' vc' α τ hv' hd hs hf ht ih ihf
+    subst v'
+    simpa only [Value.mutBorrowViews] using ih
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β tf ts ts' hv hv' hα hprefix hseq hdead
     subst v; subst v'

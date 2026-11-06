@@ -239,6 +239,22 @@ theorem SharedSubtype.preserves_promiseField
   case adtStruct =>
       intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case mutBorrowDeadRight =>
+      intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ _ _
+      subst hw
+      exact promiseFieldBelow_none
+        (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
+  case sharedMutBorrowDeadRight =>
+      intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _
+      subst hw
+      exact promiseFieldBelow_none
+        (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
+  case shrBorrowDeadRight =>
+      intro Γ _ v₀ v₁ α τ_0 τ _ hw _ _ _
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case sharedShrBorrowDeadRight =>
+      intro Γ _ v₀ v₁ α τ_0 τ _ hw _ _
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -428,12 +444,20 @@ theorem Value.no_opaque_observation
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c inner =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) (by simpa using hw.2.1)
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+  | deadMutBorrow α τ_p_0 p τ_c_0 c inner =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) (by simpa using hw.2.1)
-  | deadShrBorrow α τ₀ τ =>
+      have hd : BC.LftDead Γ α := by
+        cases inner with
+        | none => exact hw.2.1
+        | some _ => exact hw.2.1
+      exact (hs.observation_source ho hl) (by simpa using hd)
+  | deadShrBorrow α τ₀ τ inner =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) (by simpa using hw.1)
+      have hd : BC.LftDead Γ α := by
+        cases inner with
+        | none => exact hw.1
+        | some _ => exact hw.1
+      exact (hs.observation_source ho hl) (by simpa using hd)
   | bot inner τ =>
       simp only [Value.toBC] at hs
       exact hs.observation_source ho hl
@@ -492,8 +516,16 @@ theorem Value.preparationChild_image
   case h_4 =>
       cases hr
       simp only [Value.toBC] at hs
+      exact ((hs.observation_source ho hl) (by simpa using hw.2.1)).elim
+  case h_5 =>
+      cases hr
+      simp only [Value.toBC] at hs
+      exact ((hs.observation_source ho hl) (by simpa using hw.1)).elim
+  case h_6 =>
+      cases hr
+      simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl).elim
-  case h_5 => cases hr
+  case h_7 => cases hr
 
 end BorrowCheck.LLBCA
 

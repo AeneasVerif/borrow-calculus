@@ -238,6 +238,28 @@ $
 
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Subtype-MutableBorrow-Dead-Right],
+      $m != #mfnptr$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)$,
+      $#jcompat($cal(D)$, $tau_0$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_0$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-SharedBorrow-Dead-Right],
+      $m != #mfnptr$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
+      $#jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+    ) $),
+
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Subtype-Tuple],
       $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_i$, $tau'_i$)$,
@@ -364,6 +386,19 @@ $
       name: [Subtype-Shared-Bot],
       $#jcompat($cal(D)$, $tau$, $tau_p$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#mshared$, $tau$, $#tbot($tau_p$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Shared-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_0$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#mshared$, $tau_0$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Shared-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#mshared$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Shared-MutableLoan-Right],
@@ -640,31 +675,13 @@ simulation proofs significantly more complex for technical reasons.
 ]
 
 #info[
-We used to have the following rules (`Subtype-MutableBorrow-Dead-Right`,
-`Subtype-SharedBorrow-Dead-Right`), together with their shared-subtyping
-versions (`SharedSubtype-MutableBorrow-Dead-Right`,
-`SharedSubtype-SharedBorrow-Dead-Right`):
-$ #nrule(
-  name: [Subtype-MutableBorrow-Dead-Right],
-  $Gamma tack.r #ldead($alpha^?$)$,
-  $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
-  $#jcompat($cal(D)$, $tau_p$, $tau_c$)$,
-  $#jcompat($cal(D)$, $tau_0$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-) $
-$ #nrule(
-  name: [Subtype-SharedBorrow-Dead-Right],
-  $Gamma tack.r #ldead($alpha^?$)$,
-  $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
-  $#jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-) $
-We needed them to replace dead borrows with $bot$ in _promised_ types
-in strong-endability (so that we could get rid of the $emptyset$ lifetime):
-subtyping in promised types is indeed contravariant, meaning we have to go
-from the right to the left.
+`Subtype-MutableBorrow-Dead-Right` and `Subtype-SharedBorrow-Dead-Right`
+(and their shared-mode versions) allow replacing dead borrows with $bot$ in
+_promised_ types: subtyping in promised types is indeed contravariant, meaning
+we have to go from the right to the left.
 
-We removed them because they are incompatible with function pointers.
+They are forbidden in the $#mfnptr$ mode, as they are unsound inside function
+pointers.
 Example:
 
 ```rust

@@ -930,7 +930,7 @@ private theorem Write.borrowId_nonempty {source target new : Value} {P : PathEle
   | cyclicMutBorrow hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
-  | cyclicResLoan hs hp ht hi | bot hs hp ht hi
+  | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
   | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
       subst source; subst target
       rfl
@@ -1222,7 +1222,7 @@ private theorem Write.loanId_nonempty {source target new : Value} {P : PathElems
   | cyclicMutBorrow hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
-  | cyclicResLoan hs hp ht hi | bot hs hp ht hi
+  | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
   | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
       subst source; subst target
       rfl

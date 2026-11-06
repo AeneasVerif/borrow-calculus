@@ -126,7 +126,11 @@ private theorem Value.endableDying_of_read
         (EnvRead.child hr (.derefMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1⟩
       obtain ⟨π, hr⟩ := hr
       exact hinv.mutBorrow_giveBack hr hd
-  | .deadMutBorrow .., _, _, _ => by simp only [Value.EndableDying]
+  | .deadMutBorrow _ _ _ _ _ none, _, _, _ => by simp only [Value.EndableDying]
+  | .deadMutBorrow _ _ _ _ _ (some w), _, hr, hwf => by
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_read hinv w
+        (EnvRead.child hr (.deadMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.2.2.2.2.2.2
   | .cyclicMutLoan .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
@@ -145,7 +149,11 @@ private theorem Value.endableDying_of_read
       exact Value.endableDying_of_read hinv w
         (EnvRead.child hr (.shrLoan rfl rfl (.base rfl rfl))) hwf.2
   | .shrBorrow .., _, _, _ => by simp only [Value.EndableDying]
-  | .deadShrBorrow .., _, _, _ => by simp only [Value.EndableDying]
+  | .deadShrBorrow _ _ _ none, _, _, _ => by simp only [Value.EndableDying]
+  | .deadShrBorrow _ _ _ (some w), _, hr, hwf => by
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_read hinv w
+        (EnvRead.child hr (.deadShrBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.2.2.2
   | .resBorrow res _ _ _ _ _ _ _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr

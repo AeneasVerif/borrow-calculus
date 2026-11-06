@@ -253,7 +253,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv (α := some _) hwfW.fnPtrShaped htoW with
         ⟨k, α₀, τ₀, current, rfl, htoCurrent⟩ |
-        ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
+        ⟨τ_p_0, τ_c_0, v?, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -716,7 +716,8 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+      | virtualBottom hv | deadMutBorrow hv | deadShrBorrow hv
+      | fieldTuple hv | fieldAdt hv => cases hv
   | @resLoan _ _ _ current current' res vis k a₀ b₀ b a p f ts P Q
       hroot hPi hout hwriteInner ih =>
       subst hroot
@@ -850,7 +851,9 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot) rfl)
       | _ => simp_all
-  | bot hroot hPi hout hwriteInner ih =>
+  | bot hroot hPi hout hwriteInner ih
+  | deadMutBorrow hroot hPi hout hwriteInner ih
+  | deadShrBorrow hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
   | @shrLoan _ _ _ current current' visL k β _ _ hroot
       hPi hout hwriteInner ih =>
@@ -1100,7 +1103,8 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+      | virtualBottom hv | deadMutBorrow hv | deadShrBorrow hv
+      | fieldTuple hv | fieldAdt hv => cases hv
   | resLoan hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -1205,7 +1209,9 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
             (by simpa only [Value.WellFormed] using hwfOut)
             (by simpa using hnoBot) (by simpa using hnoVar) rfl
       | _ => simp_all
-  | bot hroot hPi hout hwriteInner ih =>
+  | bot hroot hPi hout hwriteInner ih
+  | deadMutBorrow hroot hPi hout hwriteInner ih
+  | deadShrBorrow hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
   | shrLoan hroot hPi hout hwriteInner ih =>
       subst hroot

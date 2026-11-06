@@ -225,7 +225,7 @@ theorem refinePlace_frameTransport
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
-    have hready := hwhole.shrBorrow_components.2
+    have hready := (hwhole.shrBorrow_components hal.1).2
     apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
       hread hspine hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready

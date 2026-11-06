@@ -14,6 +14,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v)
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
@@ -54,8 +55,19 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       cases v with
       | ifThenElse s b v τ_i_0 τ =>
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-      | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
+      | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
+      | shrBorrow | resBorrow | cyclicResBorrow => trivial
+      | deadMutBorrow α p₀ p c₀ c ov =>
+          cases ov with
+          | none => trivial
+          | some w =>
+              exact ih (sizeOf w) (by simp at hsize; omega) (v := w)
+                hw.2.2.2.2.2.2.2.2.2 rfl
+      | deadShrBorrow α τ₀ τ ov =>
+          cases ov with
+          | none => trivial
+          | some w =>
+              exact ih (sizeOf w) (by simp at hsize; omega) (v := w) hw.2.2.2.2.2.2 rfl
       | fnPtr f τs τ_fn τ_fn_0 => exact ⟨τ_fn, τ_fn_0, hw⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
@@ -112,16 +124,34 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst_vars
     rename_i ih h
     exact ih h
-  case cyclicMutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan
+  case cyclicMutBorrow | shrBorrow | mutLoan
   | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty =>
     intros
     subst_vars
     trivial
+  case deadMutBorrow =>
+    intro _ _ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hv hv' _ _ _ h
+    subst v; subst v'
+    cases v? with
+    | none => trivial
+    | some w => exact h
+  case deadShrBorrow =>
+    intro _ _ v v' α β τ₀ τ τ' v? hv hv' _ _ h
+    subst v; subst v'
+    cases v? with
+    | none => trivial
+    | some w => exact h
+  case mutBorrowDeadRight | shrBorrowDeadRight =>
+    intros
+    subst_vars
+    rename_i ih ihf h
+    exact ih h
   case cyclicResLoan =>
     intros
     subst_vars
     assumption
-  case resLoan | virtualMutLoan | bot | botBotValue | virtualMutLoanRight =>
+  case resLoan | virtualMutLoan | bot | botBotValue | deadMutBorrowValue | deadShrBorrowValue
+  | virtualMutLoanRight =>
     intros
     subst_vars
     rename_i ih ihf h

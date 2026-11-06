@@ -247,6 +247,34 @@ theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : 
     ⟨c, rfl⟩ tables
   exact ⟨c', hw⟩
 
+theorem EnvRead.cyclicSnapshots_deadMutBorrow {Ω : Env} {π : Path} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c))) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c')) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c'))
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
+      exact ⟨_, Value.RealizedStar.inv_deadMutBorrow hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_deadShrBorrow {Ω : Env} {π : Path} {α : Option Lifetime}
+    {τ₀ τ : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.deadShrBorrow α τ₀ τ (some c))) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadShrBorrow α τ₀ τ (some c')) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .deadShrBorrow α τ₀ τ (some c'))
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
+      exact ⟨_, Value.RealizedStar.inv_deadShrBorrow hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
 theorem EnvRead.cyclicSnapshots_cml {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (tables : List SnapTable) :

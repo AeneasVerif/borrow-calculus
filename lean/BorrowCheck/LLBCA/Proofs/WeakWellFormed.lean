@@ -63,6 +63,30 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
     BC.Compat D τ_f_l τ_f_b
 
+theorem Value.WeakWellFormed.deadMutBorrow_base {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    (hw : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).WeakWellFormed D Δ) :
+    BC.Compat D τ_p τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0 ∧
+      BC.Compat D τ_c_0 τ_c ∧ BC.Value.WellFormed D Δ.toBC τ_c_0 := by
+  cases v? with
+  | none => exact hw
+  | some w =>
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, -⟩ := hw
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
+
+theorem Value.WeakWellFormed.deadShrBorrow_base {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {α : Option Lifetime} {τ₀ τ : BC.Value} {v? : Option Value}
+    (hw : (Value.deadShrBorrow α τ₀ τ v?).WeakWellFormed D Δ) :
+    BC.Value.WellFormed D Δ.toBC τ ∧
+      BC.Compat D τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀ := by
+  cases v? with
+  | none => exact hw
+  | some w =>
+      obtain ⟨h₁, h₂, h₃, -⟩ := hw
+      exact ⟨h₁, h₂, h₃⟩
+
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {i : Nat} {v : Value}
     (h : Values.WeakWellFormed D Δ vs) (hg : vs[i]? = some v) :
@@ -108,6 +132,12 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | bot he hp hr ih =>
       subst he
       exact ih h.2.1
+  | deadMutBorrow he hp hr ih =>
+      subst he
+      exact ih h.2.2.2.2.2.2.2.2
+  | deadShrBorrow he hp hr ih =>
+      subst he
+      exact ih h.2.2.2.2
   | virtualMutLoan he hp hr ih =>
       subst he
       exact ih h.1
@@ -257,10 +287,16 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
       simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
       exact ⟨(weak_compat_view hc).symm, ht.toL, Value.WeakWellFormed.toBC hv⟩
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, hp, hcur, _⟩ := h
-      simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
-      exact ⟨hc, hp.toL, hcur.toL⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc v? =>
+      cases v? with
+      | none =>
+          obtain ⟨hc, hp, hcur, _⟩ := h
+          simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+          exact ⟨hc, hp.toL, hcur.toL⟩
+      | some u =>
+          obtain ⟨hc, hp, hcur, _⟩ := h
+          simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+          exact ⟨hc, hp.toL, hcur.toL⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, hv, hw, hp, hcur, _⟩ := h
       simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
@@ -284,9 +320,14 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       obtain ⟨hc, hτ₀, hτ⟩ := h
       simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
       exact hτ.toL
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
-      exact h.1.toL
+  | deadShrBorrow α τ₀ τ v? =>
+      cases v? with
+      | none =>
+          simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+          exact h.1.toL
+      | some u =>
+          simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+          exact h.1.toL
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
       obtain ⟨hfuture, hfc⟩ := weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)
@@ -497,10 +538,16 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
       obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨lftClosed_coe α, ht.closed, Value.WeakWellFormed.toBC_closed hv⟩
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, hp, hcur, _⟩ := h
-      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc v? =>
+      cases v? with
+      | none =>
+          obtain ⟨hc, hp, hcur, _⟩ := h
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
+      | some u =>
+          obtain ⟨hc, hp, hcur, _⟩ := h
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, hv, hw, hp, hcur, _⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
@@ -524,9 +571,14 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
       obtain ⟨hc, hτ₀, hτ⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨lftClosed_coe α, hτ.closed⟩
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      exact ⟨lftClosed_coe α, h.1.closed⟩
+  | deadShrBorrow α τ₀ τ v? =>
+      cases v? with
+      | none =>
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, h.1.closed⟩
+      | some u =>
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, h.1.closed⟩
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
       have hfuture := weak_latestFuture_closed hf hs
@@ -701,10 +753,16 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨-, hv, -, hpin, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
       exact .mutBorrow (α := some α₀) rfl rfl hpin.symm (Value.WeakWellFormed.sharedCore_compat hv)
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨-, -, -, hpin, -, hcur, -⟩ := h
-      simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl hpin.symm hcur
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc v? =>
+      cases v? with
+      | none =>
+          obtain ⟨-, -, -, hpin, -, hcur, -⟩ := h
+          simp only [Value.sharedCore, Value.toBC]
+          exact .mutBorrow rfl rfl hpin.symm hcur
+      | some u =>
+          obtain ⟨-, -, -, -, -, -, -, hc, hu⟩ := h
+          simp only [Value.sharedCore, Value.toBC]
+          exact (Value.WeakWellFormed.sharedCore_compat hu).trans hc
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨-, -, -, -, -, hpin, -, hcur, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
@@ -729,9 +787,15 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow (α := some α₀) rfl rfl h.1
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.sharedCore, Value.toBC]
-      exact .shrBorrow rfl rfl h.2.1
+  | deadShrBorrow α τ₀ τ v? =>
+      cases v? with
+      | none =>
+          simp only [Value.sharedCore, Value.toBC]
+          exact .shrBorrow rfl rfl h.2.1
+      | some u =>
+          obtain ⟨-, -, -, hc, hu⟩ := h
+          simp only [Value.sharedCore, Value.toBC]
+          exact (Value.WeakWellFormed.sharedCore_compat hu).trans hc
   | resBorrow res ℓ α₀ α τ_p ts β₀ β τ_f_0 τ_f =>
       obtain ⟨-, hp, -, hfpin, -, hs⟩ := h
       have hcore : BC.Compat D (.resBorrow (some α₀) τ_p (some β₀) τ_f_0)
@@ -909,10 +973,15 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨trivial, hwpin.closed, Value.WeakWellFormed.sharedCore_closed hv⟩
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, hp, hcur, hpp, hwp₀, hcc, hwc₀⟩ := h
-      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      exact ⟨lftClosed_coe α, hwp₀.closed, hwc₀.closed⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc v? =>
+      cases v? with
+      | none =>
+          obtain ⟨hc, hp, hcur, hpp, hwp₀, hcc, hwc₀⟩ := h
+          simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hwp₀.closed, hwc₀.closed⟩
+      | some u =>
+          simpa only [Value.sharedCore] using
+            Value.WeakWellFormed.sharedCore_closed h.2.2.2.2.2.2.2.2
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := h
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
@@ -921,10 +990,14 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨hc, hτ₀, hτ⟩ := h
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨trivial, hτ₀.closed⟩
-  | deadShrBorrow α τ₀ τ =>
-      obtain ⟨hτ, hc, hτ₀⟩ := h
-      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      exact ⟨lftClosed_coe α, hτ₀.closed⟩
+  | deadShrBorrow α τ₀ τ v? =>
+      cases v? with
+      | none =>
+          obtain ⟨hτ, hc, hτ₀⟩ := h
+          simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hτ₀.closed⟩
+      | some u =>
+          simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.2.2.2
   | mutLoan vis ℓ α₀ α τ ts =>
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨trivial, h.1.closed⟩

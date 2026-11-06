@@ -21,6 +21,7 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
   | cyclicMutBorrow hv hp hout hi
   | virtualMutLoan hv hp hout hi
   | fakeMutLoan hv hp hout hi | bot hv hp hout hi | shrLoan hv hp hout hi
+  | deadMutBorrow hv hp hout hi | deadShrBorrow hv hp hout hi
   | activatedResBorrow hv hp hout hi | resLoan hv hp hout hi
   | activatedResLoan hv hp hout hi | cyclicResLoan hv hp hout hi =>
       subst hout
@@ -43,6 +44,7 @@ theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
       exact ⟨_, hout⟩
   | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
+  | deadMutBorrow hv | deadShrBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
   | ifThenElse hv => cases hv
 
@@ -58,6 +60,7 @@ theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
       exact ⟨_, hout⟩
   | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
+  | deadMutBorrow hv | deadShrBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv
   | ifThenElse hv => cases hv
 

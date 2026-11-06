@@ -185,6 +185,8 @@ theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
+  case mutBorrowDeadRight => intros; trivial
+  case shrBorrowDeadRight => intros; trivial
   case virtualMutLoanRight => intros; trivial
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial

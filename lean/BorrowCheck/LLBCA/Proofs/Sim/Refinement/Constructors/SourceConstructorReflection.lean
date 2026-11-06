@@ -190,17 +190,29 @@ private theorem source_constructor_reflection_exact
       | true => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | virtualMutLoan a₀ a child f ts =>
       exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-      have hd : BC.LftDead bases.ctx α := hw.2.1
-      have hα : BC.LftLiveOpt bases.ctx α := hv.1
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      have hd : BC.LftDead bases.ctx α := by
+        cases ov with
+        | none => exact hw.2.1
+        | some _ => exact hw.2.1
+      have hα : BC.LftLiveOpt bases.ctx α := by
+        cases ov with
+        | none => exact hv.1
+        | some _ => exact hv.1
       cases α with
       | some α => exact (hd.not_live hα).elim
       | none => exact keep (by
           simp only [BC.Value.CurrentRefinementOpaque, Value.toBC,
             Option.pure_def, Option.bind_eq_bind, Option.bind_none])
-  | deadShrBorrow α τ₀ τ =>
-      have hd : BC.LftDead bases.ctx α := hw.1
-      have hα : BC.LftLiveOpt bases.ctx α := hv.1
+  | deadShrBorrow α τ₀ τ ov =>
+      have hd : BC.LftDead bases.ctx α := by
+        cases ov with
+        | none => exact hw.1
+        | some _ => exact hw.1
+      have hα : BC.LftLiveOpt bases.ctx α := by
+        cases ov with
+        | none => exact hv.1
+        | some _ => exact hv.1
       cases α with
       | some α => exact (hd.not_live hα).elim
       | none => exact keep (by

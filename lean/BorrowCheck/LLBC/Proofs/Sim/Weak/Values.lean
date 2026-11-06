@@ -274,6 +274,20 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       refine ⟨hw', ?_⟩
       simp only [Value.toBC]
       exact .bot rfl ((compat_view hw.1).symm.trans hc')
+  | deadMutBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨-, -, -, -, -, -, -, hct, hwi⟩ := hw
+      obtain ⟨hw', hc'⟩ := ih hwi
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact (compat_view hct).symm.trans hc'
+  | deadShrBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨-, -, -, hct, hwi⟩ := hw
+      obtain ⟨hw', hc'⟩ := ih hwi
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact (compat_view hct).symm.trans hc'
 
 end BorrowCheck.LLBCA
 

@@ -42,6 +42,8 @@ private theorem nonempty_write_var {source new w : Value}
   | virtualMutLoan hs hp ht hw => cases ht
   | fakeMutLoan hs hp ht hw => cases ht
   | bot hs hp ht hw => cases ht
+  | deadShrBorrow hs hp ht hw => cases ht
+  | deadMutBorrow hs hp ht hw => cases ht
   | shrLoan hs hp ht hw => cases ht
   | fieldTuple hs hg hp ht hw => cases ht
   | fieldAdt hs hg hp ht hw => cases ht
@@ -87,7 +89,7 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
       | derefBox hs | derefMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
-      | bot hs | fieldTuple hs | fieldAdt hs => cases hs
+      | bot hs | deadShrBorrow hs | deadMutBorrow hs | fieldTuple hs | fieldAdt hs => cases hs
     exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
 
 /-- Whole-value Frozen transport implies the path-conditional write premise. -/

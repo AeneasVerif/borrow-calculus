@@ -54,7 +54,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          filtered, exactly as in `Subtype-MutableBorrow`. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ_p
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       /- The current promise stays below the pinned initial one, and the pinned
@@ -62,7 +62,13 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          moves `τ_p` contravariantly and `τ_c` covariantly. -/
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
-      BC.Value.WellFormed D Δ.toBC τ_c_0
+      BC.Value.WellFormed D Δ.toBC τ_c_0 ∧
+      /- A retained value is constrained as the value of a bottom. -/
+      (match v? with
+       | none => True
+       | some v =>
+          Forgettable D Δ Γ Α false v ∧ CompatType D v (.mutBorrow α τ_p τ_c) ∧
+          v.WellFormed D Δ Γ Α allowDead)
   | .cyclicMutLoan vis _ Α_c α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
          already ended. As for an ordinary mutable loan, hiding it from BC is
@@ -120,9 +126,15 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
-  | .deadShrBorrow α τ₀ τ =>
+  | .deadShrBorrow α τ₀ τ v? =>
       BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ ∧
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀
+      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀ ∧
+      /- A retained value is constrained as the value of a bottom. -/
+      (match v? with
+       | none => True
+       | some v =>
+          Forgettable D Δ Γ Α false v ∧ CompatType D v (.shrBorrow α τ) ∧
+          v.WellFormed D Δ Γ Α allowDead)
   | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
       BC.LftLe Γ β (some β₀) ∧

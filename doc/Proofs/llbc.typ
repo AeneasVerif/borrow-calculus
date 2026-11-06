@@ -189,9 +189,14 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadMutableBorrow],
+      name: [ToLLBC-DeadMutableBorrow-None],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
-      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$, $#vbot($tau$)$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#pnone$)$, $#vbot($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadMutableBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#psome($v$)$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-CyclicMutableLoan],
@@ -228,9 +233,14 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vsb($ell$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadSharedBorrow],
+      name: [ToLLBC-DeadSharedBorrow-None],
       $#jcompat($cal(D)$, $#inst($#tshrb($alpha^?$, $tau$)$)$, $tau'$)$,
-      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$)$, $#vbot($tau'$)$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$, $#pnone$)$, $#vbot($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadSharedBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$, $#psome($v$)$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-ReservedBorrow],

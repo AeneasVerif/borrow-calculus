@@ -34,7 +34,9 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
   | virtualMutLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       simp only [Value.toBC]
   | derefBox hv hP hout hinner ih
@@ -120,11 +122,20 @@ private theorem SharedSubtypeVT.borrow_views_aux
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
       exact .bot hσ (hc.borrow_views hcurrent)
+  | mutBorrowDeadRight hσ hd hc =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      rw [heq] at hc
+      exact .mutBorrowDeadRight hσ hd (hc.borrow_views hcurrent)
+  | shrBorrowDeadRight hσ hd hc =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      rw [heq] at hc
+      exact .shrBorrowDeadRight hσ hd (hc.borrow_views hcurrent)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
+  | box hv | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
+  | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv | fnPtr hv =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent

@@ -385,6 +385,7 @@ private theorem read_shrBorrow_self {v u : Value}
   | virtualMutLoan hu _ _ => simp at hu
   | fakeMutLoan hu _ _ => simp at hu
   | bot hu _ _ => simp at hu
+  | deadMutBorrow hu _ _ | deadShrBorrow hu _ _ => simp at hu
   | shrLoan hu _ _ => simp at hu
   | fieldTuple hu _ _ _ => simp at hu
   | fieldAdt hu _ _ _ => simp at hu
@@ -547,6 +548,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       | virtualMutLoan hv _ _ => simp at hv
       | fakeMutLoan hv _ _ => simp at hv
       | bot hv _ _ => simp at hv
+      | deadMutBorrow hv _ _ | deadShrBorrow hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldTuple hv _ _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
@@ -591,7 +593,8 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
       | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+      | cyclicResLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
+        | fieldTuple hv | fieldAdt hv => cases hv
   | var _ hv' _ _ ih =>
       subst hv'
       intro Q vis ℓ A α τ_f τs hread
@@ -631,7 +634,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ih f (by omega) (by rw [← hget] at hinner; exact hinner)
       | _ => simp only [reduceCtorEq] at *
   | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
-  | botSkip _ _ ih =>
+  | botSkip _ _ ih | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih =>
       exact ih
 
 theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -642,7 +645,7 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     induction h with
     | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
     | shrLoan hv hi ih | virtualMutLoanSkip hv hi ih | fakeMutLoanSkip hv hi ih
-    | botSkip hv hi ih
+    | botSkip hv hi ih | deadMutBorrowSkip hv hi ih | deadShrBorrowSkip hv hi ih
     | ifThenElseSkip hv hi ih => exact ih
     | lit hv ho | shrBorrow hv ho | literalValue hv ho | symbolicElim hv ho | fnPtr hv ho =>
         subst ho
@@ -659,7 +662,8 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | var hv | derefBox hv | derefMutBorrow hv
         | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-        | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+        | cyclicResLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
+        | fieldTuple hv | fieldAdt hv => cases hv
     | var hv ho ht hc ih =>
         subst ho
         intro Q ℓ A β₀ β f₀ f p ts hr
@@ -1144,9 +1148,11 @@ private theorem ToBC.frozenDeep
           exact ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) hfrozen.2.2.2.2 rfl
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
           simp only [Value.toBC, BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift]
-          exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+          cases ov with
+          | none => exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+          | some w => exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2.1⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs => exact hfrozen.elim
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift]
@@ -1173,9 +1179,11 @@ private theorem ToBC.frozenDeep
       | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC, BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift]
           exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
-      | deadShrBorrow α τ₀ τ =>
+      | deadShrBorrow α τ₀ τ ov =>
           simp only [Value.toBC, BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift]
-          exact ⟨hfrozen.1, hfrozen.2.2⟩
+          cases ov with
+          | none => exact ⟨hfrozen.1, hfrozen.2.2⟩
+          | some w => exact ⟨hfrozen.1, hfrozen.2.2.1⟩
       | box inner =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ih (sizeOf inner) (by
@@ -1541,9 +1549,11 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | activatedResLoanSkip hv | activatedResBorrowSkip hv | shrLoan hv | box hv
   | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
+  | deadMutBorrowEnter hv | deadShrBorrowEnter hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
   | fnPtr hv => cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
 
 
@@ -2110,6 +2120,24 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
           hal hinner halτ hcp (by apply Prod.Lex.left; simp; omega)
       exact ⟨target, .botSkip rfl hcopy,
         htoTarget, fun hsource hview => hfr hsource hview, hinvariant⟩
+  | deadMutBorrowEnter hv hinner =>
+      subst hv
+      obtain ⟨target, hcopy, htoTarget, hfr, hinvariant⟩ :=
+        recurse hwf hclosed hacyc
+          (hread.append
+            (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
+          hal.2.2.2.2.2 hinner halτ hcp (by apply Prod.Lex.left; simp; omega)
+      exact ⟨target, .deadMutBorrowSkip rfl hcopy,
+        htoTarget, fun hsource hview => hfr hsource.2.2.2.2.2 hview, hinvariant⟩
+  | deadShrBorrowEnter hv hinner =>
+      subst hv
+      obtain ⟨target, hcopy, htoTarget, hfr, hinvariant⟩ :=
+        recurse hwf hclosed hacyc
+          (hread.append
+            (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
+          hal.2.2.2 hinner halτ hcp (by apply Prod.Lex.left; simp; omega)
+      exact ⟨target, .deadShrBorrowSkip rfl hcopy,
+        htoTarget, fun hsource hview => hfr hsource.2.2.2 hview, hinvariant⟩
   | shrLoanLeft hv hinner =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hfr, hinvariant⟩ :=
@@ -2210,12 +2238,36 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
   | box hv hτ hinner
   | botBot hv hτ hcompat
   | bot hτ hcompat
+  | mutBorrowDeadRight hτ _ hcompat
   | mutLoanRight hτ hinner =>
       clear recurse
       cases hcp with
       | var hsource htarget hconstraint => simp_all
       | lit _ _ => simp_all
       | shrBorrow _ _ => simp_all
+      | tuple _ _ _ _ => simp_all
+      | shrLoan _ _ => simp_all
+      | symbolic hs | ifThenElse hs => subst_vars; simp_all
+      | fnPtr _ _ => simp_all
+      | adt _ _ _ _ _ _ => simp_all
+      | cons _ _ _ _ => simp_all
+  | @shrBorrowDeadRight _ _ _ α τ_b hτ hdead hcompat =>
+      subst hτ
+      clear recurse
+      cases hcp with
+      | shrBorrow hsource htarget =>
+          cases α with
+          | none => simp at hsource
+          | some a =>
+              obtain ⟨b, hb, hlive⟩ := (BC.Value.AllValidLifetimes_shrBorrow.mp halτ).1
+              cases b with
+              | none => simp [BC.LftVar.ofOpt] at hb
+              | some b =>
+                  simp [BC.LftVar.ofOpt] at hb
+                  subst hb
+                  exact (hdead.not_live hlive).elim
+      | var hsource htarget hconstraint => simp_all
+      | lit _ _ => simp_all
       | tuple _ _ _ _ => simp_all
       | shrLoan _ _ => simp_all
       | symbolic hs | ifThenElse hs => subst_vars; simp_all

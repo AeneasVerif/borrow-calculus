@@ -115,14 +115,14 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c)) :
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    (h : Forgettable D Δ Γ Α inside (.deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c v?)) :
     BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | deadMutBorrow htarget hbc =>
-      injection htarget with hβ hp₀ hp hc₀ hc
+      injection htarget with hβ hp₀ hp hc₀ hc hv
       subst hβ
       subst hp
       subst hc
@@ -602,6 +602,25 @@ theorem Value.Frozen.write
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       exact ih hsource hreadInner hnew
+  | deadMutBorrow hsourceEq hP htarget hinner ih =>
+      subst hsourceEq
+      subst hP
+      subst htarget
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1, hsource.2.2.2.2.1,
+        ih hsource.2.2.2.2.2 hreadInner hnew⟩
+  | deadShrBorrow hsourceEq hP htarget hinner ih =>
+      subst hsourceEq
+      subst hP
+      subst htarget
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, ih hsource.2.2.2 hreadInner hnew⟩
   | @fieldTuple _ _ _ _ _ vs index _ _
       hsourceEq hlookup hP htarget hinner ih =>
       subst hsourceEq
@@ -755,6 +774,18 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
+  | @deadMutBorrow source new target inner out α τ_p_0 τ_p τ_c_0 τ_c P Q
+      hsource hP htarget hinner ih =>
+      intro _ _
+      subst source
+      subst htarget
+      exact .refl (by simp only [Value.toBC])
+  | @deadShrBorrow source new target inner out α τ₀ τ P Q
+      hsource hP htarget hinner ih =>
+      intro _ _
+      subst source
+      subst htarget
+      exact .refl (by simp only [Value.toBC])
   | @shrLoan source new target inner out vis ℓ α P Q
       hsource hP htarget hinner ih =>
       intro hread hsw
@@ -869,6 +900,7 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           | node hh hch => exact hnew hh hch
       | var _ hP | derefBox _ hP | derefMutBorrow _ hP | cyclicMutBorrow _ hP
       | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | shrLoan _ hP
+      | deadMutBorrow _ hP | deadShrBorrow _ hP
       | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
       | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
       | ifThenElse _ hP => cases hP
@@ -943,6 +975,28 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.bot rfl rfl rfl hw) hback hann) id rfl rfl
+        (fun e' c'' h he => by
+          cases e' with
+          | bot => exact absurd rfl he
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hback hnew (hread.after_child rfl)
+          (hann.child (e := .bot) rfl) hc) hcov
+  | deadMutBorrow hv hP hout hw ih =>
+      intro hback hnew hread hann hcov
+      subst hv hP hout
+      exact Value.HardCovered.step
+        (Value.write_subtype_back hread (.deadMutBorrow rfl rfl rfl hw) hback hann) id rfl rfl
+        (fun e' c'' h he => by
+          cases e' with
+          | bot => exact absurd rfl he
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hback hnew (hread.after_child rfl)
+          (hann.child (e := .bot) rfl) hc) hcov
+  | deadShrBorrow hv hP hout hw ih =>
+      intro hback hnew hread hann hcov
+      subst hv hP hout
+      exact Value.HardCovered.step
+        (Value.write_subtype_back hread (.deadShrBorrow rfl rfl rfl hw) hback hann) id rfl rfl
         (fun e' c'' h he => by
           cases e' with
           | bot => exact absurd rfl he
@@ -1154,6 +1208,18 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
         BC.SubtypeM.mutLoan rfl rfl (.refl rfl) (ih hfwd hreadInner
             (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @bot source new target inner out τ P Q
+      hsource hP htarget hinner ih =>
+      intro _ _
+      subst source
+      subst htarget
+      exact .refl (by simp only [Value.toBC])
+  | @deadMutBorrow source new target inner out α τ_p_0 τ_p τ_c_0 τ_c P Q
+      hsource hP htarget hinner ih =>
+      intro _ _
+      subst source
+      subst htarget
+      exact .refl (by simp only [Value.toBC])
+  | @deadShrBorrow source new target inner out α τ₀ τ P Q
       hsource hP htarget hinner ih =>
       intro _ _
       subst source
@@ -1656,6 +1722,70 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           .refl (by simp [Value.toBC]), ?_⟩
       intro Α' inside hside hf
       exact .bot rfl
+  | @deadMutBorrow source new target inner out α τ_p_0 τ_p τ_c_0 τ_c
+      P Q hsource hP htarget hinner ih =>
+      intro hsourceWf hsourceEndable hread hnewWf hnewForget
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
+      subst source
+      subst P
+      subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hsourceWf
+      have hpres := ih (hidden := true) hwi
+        (fun hhidden => by simp at hhidden)
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.2.2.2 hnv
+      have hov : out.AllValidLifetimes Γv :=
+        Value.AllValidLifetimes.write (w := inner) hsv.2.2.2.2.2 hinner hnv
+      have houtCompat : CompatType D out _ :=
+        (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC
+          hpres.wellFormed.toBC_closed).trans hct
+      have houtForget :
+          Forgettable D Δ (Γ.killSet Alpha) Α false out :=
+        transportForgettableBackward hD hpres.wellFormed hov
+          rfl
+          (hpres.subtype.forgettable_leftRecCS (hf.toBC hwi))
+      refine
+        ⟨⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, houtForget, houtCompat, hpres.wellFormed⟩,
+          fun h => by simpa only [Value.Endable] using hsourceEndable h,
+          .refl (by simp [Value.toBC]), ?_⟩
+      intro Α' inside hside hf'
+      exact .deadMutBorrow rfl (Forgettable.deadMutBorrow_inv hf')
+  | @deadShrBorrow source new target inner out α τ₀ τ
+      P Q hsource hP htarget hinner ih =>
+      intro hsourceWf hsourceEndable hread hnewWf hnewForget
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
+      subst source
+      subst P
+      subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hsourceWf
+      have hpres := ih (hidden := true) hwi
+        (fun hhidden => by simp at hhidden)
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.2 hnv
+      have hov : out.AllValidLifetimes Γv :=
+        Value.AllValidLifetimes.write (w := inner) hsv.2.2.2 hinner hnv
+      have houtCompat : CompatType D out _ :=
+        (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC
+          hpres.wellFormed.toBC_closed).trans hct
+      have houtForget :
+          Forgettable D Δ (Γ.killSet Alpha) Α false out :=
+        transportForgettableBackward hD hpres.wellFormed hov
+          rfl
+          (hpres.subtype.forgettable_leftRecCS (hf.toBC hwi))
+      refine
+        ⟨⟨h₁, h₂, h₃, h₄, houtForget, houtCompat, hpres.wellFormed⟩,
+          fun _ => by simp only [Value.Endable],
+          .refl (by simp [Value.toBC]), ?_⟩
+      intro Α' inside hside hf'
+      exact .deadShrBorrow rfl
   | @shrLoan source new target inner out vis ℓ α
       P Q hsource hP htarget hinner ih =>
       /- `Write-SharedLoan` enters the loan whatever its visibility; the index
@@ -4132,6 +4262,36 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | cycle => rfl
           | field _ | ifThenElse => rfl
   | bot hv hP hout _ ih =>
+      subst hv
+      subst hP
+      subst hout
+      cases R with
+      | nil => rfl
+      | cons f R' =>
+          cases f with
+          | var => rfl
+          | deref => rfl
+          | loan => rfl
+          | bot =>
+              exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
+          | cycle => rfl
+          | field _ | ifThenElse => rfl
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv
+      subst hP
+      subst hout
+      cases R with
+      | nil => rfl
+      | cons f R' =>
+          cases f with
+          | var => rfl
+          | deref => rfl
+          | loan => rfl
+          | bot =>
+              exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
+          | cycle => rfl
+          | field _ | ifThenElse => rfl
+  | deadShrBorrow hv hP hout _ ih =>
       subst hv
       subst hP
       subst hout

@@ -147,6 +147,18 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .bot rfl rfl (by aesop) (by assumption) (by assumption)
+  case deadMutBorrowValue =>
+    intro Α Λ' v v' vi wi α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hαβ hp hc _ hf hct ih _ Λ hΛ
+    exact .deadMutBorrowValue hv hv' hαβ hp hc (ih Λ hΛ) hf hct
+  case deadShrBorrowValue =>
+    intro Α Λ' v v' vi wi α β τ₀ τ τ' hv hv' hαβ hs _ hf hct ih _ Λ hΛ
+    exact .deadShrBorrowValue hv hv' hαβ hs (ih Λ hΛ) hf hct
+  case mutBorrowDeadRight =>
+    intro Α Λ' v v' v'_inner α τ_p τ_c hv' hdead _ hforget hcompat hcompatv ih _ Λ hΛ
+    exact .mutBorrowDeadRight hv' hdead (ih Λ hΛ) hforget hcompat hcompatv
+  case shrBorrowDeadRight =>
+    intro Α Λ' v v' v'_inner α τ hv' hdead _ hforget hcompatv ih _ Λ hΛ
+    exact .shrBorrowDeadRight hv' hdead (ih Λ hΛ) hforget hcompatv
   case botBotEmpty =>
     intros
     subst_vars

@@ -250,6 +250,18 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨u, rfl, hu⟩ := Value.eq_bot_of_eraseCyclicSets he.symm
       exact ih hk hΩ hinv hu.symm
         (hs.step (.bot .base) (fun _ h => by simpa [Value.alphaAt] using h))
+  | enterDeadMutBorrow hsrc _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets he.symm
+      exact ih hk hΩ hinv hu.symm
+        (hs.step (.deadMutBorrow .base) (fun _ h => by simpa [Value.alphaAt] using h))
+  | enterDeadShrBorrow hsrc _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets he.symm
+      exact ih hk hΩ hinv hu.symm
+        (hs.step (.deadShrBorrow .base) (fun _ h => by simpa [Value.alphaAt] using h))
   | enterActivatedResBorrow hsrc _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc

@@ -147,6 +147,13 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
   | fnPtr hs ho =>
       cases ht.trans ho
+  | mutBorrowDeadRight ho hd =>
+      have hx := ht.trans ho
+      injection hx with hα
+      subst_free
+      exact absurd hβ (LftDead.not_live hd)
+  | shrBorrowDeadRight ho =>
+      cases ht.trans ho
   | covariant hi ih | contravariant hi ih | invariant hi hi' ih ih' => trivial
 
 /-- Ordinary subtyping inversion for an existing loan-spine current projection. -/
@@ -234,6 +241,13 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
   | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
   | fnPtr hs ho =>
+      cases ht.trans ho
+  | mutBorrowDeadRight ho hd =>
+      have hx := ht.trans ho
+      injection hx with hα
+      subst_free
+      exact absurd hβ (LftDead.not_live hd)
+  | shrBorrowDeadRight ho =>
       cases ht.trans ho
   | covariant hi ih | contravariant hi ih | invariant hi hi' ih ih' => trivial
 
@@ -355,6 +369,24 @@ private theorem CurrentObservation.backward
       exact ho.elim
   | fnPtr _ _ _ hv₁ =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      intro ho
+      exact ho.elim
+  | mutBorrowDeadRight hs ht hd =>
+      subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
+      intro ho
+      exact absurd hd ho.1
+  | shrBorrowDeadRight hs ht =>
+      subst ht
+      intro ho
+      exact ho.elim
+  | sharedMutBorrowDeadRight hs ht hd =>
+      subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
+      intro ho
+      exact absurd hd ho.1
+  | sharedShrBorrowDeadRight hs ht =>
+      subst ht
       intro ho
       exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial

@@ -253,6 +253,11 @@ private theorem shared_constructorFieldsSource
       intros
       subst_vars
       trivial
+  case mutBorrowDeadRight | shrBorrowDeadRight | sharedMutBorrowDeadRight
+      | sharedShrBorrowDeadRight =>
+      intros
+      subst_vars
+      trivial
   case mutLoanDeadLeft =>
       intro Γ _ v w α a b he₀ he₁ hd h ih hs
       subst he₀; subst he₁
@@ -405,6 +410,11 @@ private theorem shared_constructorFields
   case sharedBot =>
       intro Γ _ v w a b he₀ he₁ hs T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelow_none xs⟩
+  case mutBorrowDeadRight | shrBorrowDeadRight | sharedMutBorrowDeadRight
+      | sharedShrBorrowDeadRight =>
+      intros
+      subst_vars
+      exact ⟨none, by simp only [constructorFields], fieldsBelow_none _⟩
   case mutLoan =>
       intro Γ _ v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -881,6 +891,12 @@ theorem sharedAdtHead_back
   case sharedBot =>
       intro Γ _ v w a b he₀ he₁ hs hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
+  case mutBorrowDeadRight | shrBorrowDeadRight | sharedMutBorrowDeadRight
+      | sharedShrBorrowDeadRight =>
+      intros
+      subst_vars
+      rename_i hh
+      simp only [sharedAdtHead, Bool.false_eq_true] at hh
   case mutLoan =>
       intro Γ _ v w α β a b he₀ he₁ hl hs ih hh
       subst he₀; subst he₁
@@ -1060,6 +1076,7 @@ theorem SharedSubtypeVT.adt_constructor
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
+  | deadMutBorrowEnter | deadShrBorrowEnter | mutBorrowDeadRight | shrBorrowDeadRight
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
@@ -1098,6 +1115,12 @@ private theorem constructorChoice_back
       subst_vars
       rename_i hc
       simpa only [constructorChoice] using hc
+  case mutBorrowDeadRight | shrBorrowDeadRight | sharedMutBorrowDeadRight
+      | sharedShrBorrowDeadRight =>
+      intros
+      subst_vars
+      rename_i hc
+      simp only [constructorChoice] at hc
   case mutLoanDeadLeft | sharedShrLoanLeft | shrLoanSubsumed | shrLoanDeadLeft =>
       intros
       subst_vars

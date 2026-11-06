@@ -51,8 +51,10 @@ Overwritable-SharedBorrow
 Overwritable-CyclicMutableBorrow
 Overwritable-SharedLoan
 Overwritable-Var
-Overwritable-DeadMutableBorrow
-Overwritable-DeadSharedBorrow
+Overwritable-DeadMutableBorrow-None
+Overwritable-DeadMutableBorrow-Some
+Overwritable-DeadSharedBorrow-None
+Overwritable-DeadSharedBorrow-Some
 Overwritable-Bottom-None
 Overwritable-Bottom-Some
 Overwritable-VirtualMutableLoan

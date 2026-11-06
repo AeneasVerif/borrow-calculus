@@ -27,9 +27,12 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       .mutLoan vis ℓ α₀ α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (expandFn s b v)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
       .deadMutBorrow α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
-        (τ_c.expandFn s b)
+        (τ_c.expandFn s b) none
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
+        (τ_c.expandFn s b) (some (expandFn s b v))
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ Α_c α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
@@ -42,7 +45,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expandFn s b v)
   | .shrBorrow ℓ α₀ τ₀ α τ =>
       .shrBorrow ℓ α₀ (τ₀.expandFn s b) α (τ.expandFn s b)
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α (τ₀.expandFn s b) (τ.expandFn s b)
+  | .deadShrBorrow α τ₀ τ none => .deadShrBorrow α (τ₀.expandFn s b) (τ.expandFn s b) none
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      .deadShrBorrow α (τ₀.expandFn s b) (τ.expandFn s b) (some (expandFn s b v))
   | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       .resBorrow res ℓ α₀ α (τ_p.expandFn s b) (τs.map (BC.Value.expandFn s b))
         β₀ β (τ_f_0.expandFn s b) (τ_f.expandFn s b)

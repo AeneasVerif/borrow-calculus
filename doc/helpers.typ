@@ -758,8 +758,8 @@
   }
 }
 
-// DMB α τ_(p,0) τ_p τ_(c,0) τ_c
-#let avdmb(a, tp0, tp, tc0, tc) = $#kw("DMB") thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\)$
+// DMB α τ_(p,0) τ_p τ_(c,0) τ_c v^?
+#let avdmb(a, tp0, tp, tc0, tc, v) = $#kw("DMB") thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\) thin #v$
 
 #let avcml(vis, l, aa, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #aa thin #a thin #t_f thin #ts$
 
@@ -790,8 +790,8 @@
   }
 }
 
-// DSB α τ_0 τ
-#let avdsb(a, t0, t) = $#kw("DSB") thin #a thin #t0 thin #t$
+// DSB α τ_0 τ v^?
+#let avdsb(a, t0, t, v) = $#kw("DSB") thin #a thin #t0 thin #t thin #v$
 
 #let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
 

@@ -51,12 +51,14 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α τ_p_0 τ_p (Value.dissolveAt ℓ₀ v_f v)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some (Value.dissolveAt ℓ₀ v_f v))
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       if ℓ = ℓ₀ then (if vis then .fakeMutLoan α v_f else v_f)
       else .cyclicMutLoan vis ℓ Α_c α τ_f τs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      if ℓ = ℓ₀ then .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c
+      if ℓ = ℓ₀ then .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none
       else .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (Value.dissolveAt ℓ₀ v_f v)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (Value.dissolveAt ℓ₀ v_f v) τ_f τs
@@ -64,7 +66,8 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .shrLoan vis ℓ α v =>
       .shrLoan vis ℓ α (Value.dissolveAt ℓ₀ v_f v)
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α τ
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
+  | .deadShrBorrow α τ₀ τ none => .deadShrBorrow α τ₀ τ none
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some (Value.dissolveAt ℓ₀ v_f v))
   | .box v => .box (Value.dissolveAt ℓ₀ v_f v)
   | .adt T n? cons αs τs vs =>
       .adt T n? cons αs τs (Values.dissolveAt ℓ₀ v_f vs)
@@ -102,7 +105,10 @@ theorem Value.AllValidLifetimes.dissolveAt {Γ : LftCtx} {ℓ₀ : LoanId} {v_f 
   | .mutLoan .., h => h
   | .mutBorrow .., h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.dissolveAt hf h.2.2.2.2⟩
-  | .deadMutBorrow .., h => h
+  | .deadMutBorrow _ _ _ _ _ none, h => h
+  | .deadMutBorrow _ _ _ _ _ (some _), h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1,
+        Value.AllValidLifetimes.dissolveAt hf h.2.2.2.2.2⟩
   | .cyclicMutLoan vis ℓ _ _ _ _, h => by
       unfold Value.dissolveAt
       by_cases hℓ : ℓ = ℓ₀
@@ -125,7 +131,9 @@ theorem Value.AllValidLifetimes.dissolveAt {Γ : LftCtx} {ℓ₀ : LoanId} {v_f 
   | .fakeMutLoan .., h => ⟨h.1, Value.AllValidLifetimes.dissolveAt hf h.2⟩
   | .shrLoan .., h => ⟨h.1, Value.AllValidLifetimes.dissolveAt hf h.2⟩
   | .shrBorrow .., h => h
-  | .deadShrBorrow .., h => h
+  | .deadShrBorrow _ _ _ none, h => h
+  | .deadShrBorrow _ _ _ (some _), h =>
+      ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimes.dissolveAt hf h.2.2.2⟩
   | .box inner, h => Value.AllValidLifetimes.dissolveAt hf (v := inner) h
   | .adt _ _ _ none _ _, h => Values.AllValidLifetimes.dissolveAt hf h
   | .adt _ _ _ (some _) _ _, h => ⟨h.1, h.2.1, Values.AllValidLifetimes.dissolveAt hf h.2.2⟩
@@ -254,7 +262,15 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
             exact ih (by simp at hsize ⊢; omega)
               (fun hread => hloan (.derefMutBorrow rfl rfl hread))
               (fun hread => hborrow (.derefMutBorrow rfl rfl hread))
-        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => rfl
+        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+            cases ov with
+            | none => rfl
+            | some inner =>
+                simp only [Value.dissolveAt, Value.deadMutBorrow.injEq,
+                  Option.some.injEq, true_and]
+                exact ih (by simp at hsize ⊢; omega)
+                  (fun hread => hloan (.deadMutBorrow rfl rfl hread))
+                  (fun hread => hborrow (.deadMutBorrow rfl rfl hread))
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             have hne : ℓ ≠ ℓ₀ := by
               intro heq
@@ -290,7 +306,15 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
               (fun hread => hloan (.shrLoan rfl rfl hread))
               (fun hread => hborrow (.shrLoan rfl rfl hread))
         | shrBorrow => rfl
-        | deadShrBorrow α τ₀ τ => rfl
+        | deadShrBorrow α τ₀ τ ov =>
+            cases ov with
+            | none => rfl
+            | some inner =>
+                simp only [Value.dissolveAt, Value.deadShrBorrow.injEq,
+                  Option.some.injEq, true_and]
+                exact ih (by simp at hsize ⊢; omega)
+                  (fun hread => hloan (.deadShrBorrow rfl rfl hread))
+                  (fun hread => hborrow (.deadShrBorrow rfl rfl hread))
         | box inner =>
             simp only [Value.dissolveAt, Value.box.injEq]
             exact ih (by simp at hsize ⊢; omega)
@@ -602,7 +626,20 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (fun hread =>
                   hunique (.derefMutBorrow rfl rfl hread))
                 hfrozen.2.2.2.2⟩
-        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hfrozen
+        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+            cases ov with
+            | none => exact hfrozen
+            | some inner =>
+                simp only [Value.dissolveAt, Value.Frozen] at hfrozen ⊢
+                exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1, hfrozen.2.2.2.1,
+                  hfrozen.2.2.2.2.1, ih
+                  (by
+                    simp only [Value.deadMutBorrow.sizeOf_spec,
+                      Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2.2.2.2
+                  (fun hread => hunique (.deadMutBorrow rfl rfl hread))
+                  hfrozen.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c α τ'_f τ's =>
             by_cases hℓ : ℓ = ℓ₀
             · subst hℓ
@@ -640,7 +677,19 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (fun hread => hunique (.shrLoan rfl rfl hread))
                 hfrozen.2⟩
         | shrBorrow => exact hfrozen
-        | deadShrBorrow α τ₀ τ => exact hfrozen
+        | deadShrBorrow α τ₀ τ ov =>
+            cases ov with
+            | none => exact hfrozen
+            | some inner =>
+                simp only [Value.dissolveAt, Value.Frozen] at hfrozen ⊢
+                exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1, ih
+                  (by
+                    simp only [Value.deadShrBorrow.sizeOf_spec,
+                      Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2
+                  (fun hread => hunique (.deadShrBorrow rfl rfl hread))
+                  hfrozen.2.2.2⟩
         | box inner =>
             simp only [Value.dissolveAt, Value.Frozen] at hfrozen ⊢
             exact ih
@@ -779,7 +828,14 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
   | cyclicResLoan vis =>
       cases vis with
       | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
-  | deadMutBorrow | deadShrBorrow => exact .refl rfl
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none => exact .refl rfl
+      | some inner => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => exact .refl rfl
+      | some inner => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
   | bot inner τ =>
       cases inner with
       | none => exact .refl rfl
@@ -995,7 +1051,12 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           rfl hinner hval.2.2.2.2
   | deadMutBorrow hv hbc =>
       subst hv
-      exact .deadMutBorrow rfl hbc
+      rename_i ov
+      cases ov with
+      | none => exact .deadMutBorrow rfl hbc
+      | some inner =>
+          simp only [Value.dissolveAt]
+          exact .deadMutBorrow rfl hbc
   | mutLoan hv hbc =>
       subst hv
       simp only [Value.dissolveAt]
@@ -1081,7 +1142,12 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       exact .shrBorrow rfl
   | deadShrBorrow hv =>
       subst hv
-      exact .deadShrBorrow rfl
+      rename_i ov
+      cases ov with
+      | none => exact .deadShrBorrow rfl
+      | some inner =>
+          simp only [Value.dissolveAt]
+          exact .deadShrBorrow rfl
   | @box _ _ _ inner hv hinner =>
       subst hv
       simp only [Value.dissolveAt]
@@ -1323,7 +1389,27 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               hwf.2.2.1, hinner.1, hwf.2.2.2.2⟩, ?_⟩
           exact Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
             hunique.toUnique Α
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact ⟨hwf, .refl rfl⟩
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+          cases ov with
+          | none => exact ⟨hwf, .refl rfl⟩
+          | some inner =>
+              obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hwf
+              have hinner := ihw (sizeOf inner)
+                (by
+                  simp only [Value.deadMutBorrow.sizeOf_spec,
+                    Option.some.sizeOf_spec] at hsize
+                  omega)
+                hwi
+                (fun hread => hunique (.deadMutBorrow rfl rfl hread)) rfl hval.2.2.2.2.2
+              have hforget :
+                  Forgettable D Δ Γ Α false
+                    (Value.dissolveAt ℓ₀ v_f inner) :=
+                have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval.2.2.2.2.2
+                transportForgettableBackward hD hinner.1 hdv rfl
+                  (hinner.2.forgettable_leftRecCS (hf.toBC hwi))
+              exact ⟨⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hforget,
+                  CompatType.ofSubtypeBack hD hwi hinner.1 hinner.2 hct, hinner.1⟩,
+                .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | cyclicMutLoan vis ℓ Α_c α τ'_f τ's =>
           by_cases hℓ : ℓ = ℓ₀
           · obtain ⟨hτ_f, hτs, hle⟩ :=
@@ -1365,11 +1451,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           · have heq :
                 Value.dissolveAt ℓ₀ v_f
                     (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner) =
-                  .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c := by
+                  .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c  none:= by
               simp only [Value.dissolveAt, hℓ, ↓reduceIte]
             rw [heq]
             refine ⟨⟨hwf.1, BC.LftDead.empty,
-                hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩, ?_⟩
+                hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, hwf.2.2.2.2.2.2.2.1,
+                hwf.2.2.2.2.2.2.2.2, trivial⟩, ?_⟩
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) (.refl rfl)
           · have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c inner :=
@@ -1436,7 +1523,27 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               simp only [Value.dissolveAt, Value.toBC]
               exact BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hinner.2
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨hwf, .refl rfl⟩
-      | deadShrBorrow α τ₀ τ => exact ⟨hwf, .refl rfl⟩
+      | deadShrBorrow α τ₀ τ ov =>
+          cases ov with
+          | none => exact ⟨hwf, .refl rfl⟩
+          | some inner =>
+              obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hwf
+              have hinner := ihw (sizeOf inner)
+                (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec,
+                    Option.some.sizeOf_spec] at hsize
+                  omega)
+                hwi
+                (fun hread => hunique (.deadShrBorrow rfl rfl hread)) rfl hval.2.2.2
+              have hforget :
+                  Forgettable D Δ Γ Α false
+                    (Value.dissolveAt ℓ₀ v_f inner) :=
+                have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval.2.2.2
+                transportForgettableBackward hD hinner.1 hdv rfl
+                  (hinner.2.forgettable_leftRecCS (hf.toBC hwi))
+              exact ⟨⟨h₁, h₂, h₃, h₄, hforget,
+                  CompatType.ofSubtypeBack hD hwi hinner.1 hinner.2 hct, hinner.1⟩,
+                .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | box inner =>
           have hinner := ihw (sizeOf inner)
             (by simp only [Value.box.sizeOf_spec] at hsize; omega)
@@ -1707,7 +1814,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       rename_i v_inner
       intro _ _
       subst hv
-      exact .deadMutBorrow rfl hτ hle hp hc
+      cases v_inner with
+      | none => exact .deadMutBorrow rfl hτ hle hp hc
+      | some w =>
+          simp only [Value.dissolveAt]
+          exact .deadMutBorrow rfl hτ hle hp hc
   | shrBorrow hv hτ hle hshared =>
       intro _ _
       subst hv
@@ -1716,7 +1827,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       rename_i v_inner
       intro _ _
       subst hv
-      exact .deadShrBorrow rfl hτ hle hshared
+      cases v_inner with
+      | none => exact .deadShrBorrow rfl hτ hle hshared
+      | some w =>
+          simp only [Value.dissolveAt]
+          exact .deadShrBorrow rfl hτ hle hshared
   | mutLoan hv hle hmem hshared =>
       intro _ _
       subst hv
@@ -1809,6 +1924,20 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .botEnter rfl
         (ih hΓΓ' ⟨_, hwf.2.2.1,
             fun hread => hunique (.bot rfl rfl hread)⟩)
+  | deadMutBorrowEnter hv hinner ih =>
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      simp only [Value.dissolveAt]
+      exact .deadMutBorrowEnter rfl
+        (ih hΓΓ' ⟨_, hwf.2.2.2.2.2.2.2.2.2,
+            fun hread => hunique (.deadMutBorrow rfl rfl hread)⟩)
+  | deadShrBorrowEnter hv hinner ih =>
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      simp only [Value.dissolveAt]
+      exact .deadShrBorrowEnter rfl
+        (ih hΓΓ' ⟨_, hwf.2.2.2.2.2.2,
+            fun hread => hunique (.deadShrBorrow rfl rfl hread)⟩)
   | adt hv hτ hd hα hlenτ hcompat hm hfields hlen hcomponents ih =>
       rename_i vs
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
@@ -1841,6 +1970,18 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         hunique.toUnique ∅
       have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
       exact .bot hτ ((hsub.toCompatRec hD hwr).trans hcompat)
+  | mutBorrowDeadRight hτ hd hcompat =>
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
+        hunique.toUnique ∅
+      have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
+      exact .mutBorrowDeadRight hτ hd ((hsub.toCompatRec hD hwr).trans hcompat)
+  | shrBorrowDeadRight hτ hd hcompat =>
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
+        hunique.toUnique ∅
+      have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
+      exact .shrBorrowDeadRight hτ hd ((hsub.toCompatRec hD hwr).trans hcompat)
   | mutLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .mutLoanRight hτ

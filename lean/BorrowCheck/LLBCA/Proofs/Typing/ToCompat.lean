@@ -185,6 +185,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       intro hwf
       subst_vars
+      replace hwf := Value.WellFormed.deadMutBorrow_iff.mp hwf
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow
         (hwf.2.2.2.2.1.toShape.trans hpromise.toShape.symm)
@@ -204,6 +205,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | deadShrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
+      replace hwf := Value.WellFormed.deadShrBorrow_iff.mp hwf
       simpa [Value.toBC, BC.Value.shape] using hwf.2.2.1.toShape.symm.trans hshared.toShape
   | mutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
@@ -363,6 +365,22 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       simpa [Value.toBC, BC.Value.shape] using hcompat.toShape
+  | deadMutBorrowEnter hv hinner ih =>
+      intro hwf
+      subst_vars
+      replace hwf := Value.WellFormed.deadMutBorrow_iff.mp hwf
+      simpa [Value.toBC, BC.Value.shape] using
+        hwf.2.2.2.2.2.2.2.2.1.toShape.symm.trans (ih hwf.2.2.2.2.2.2.2.2.2)
+  | deadShrBorrowEnter hv hinner ih =>
+      intro hwf
+      subst_vars
+      replace hwf := Value.WellFormed.deadShrBorrow_iff.mp hwf
+      simpa [Value.toBC, BC.Value.shape] using
+        hwf.2.2.2.2.2.1.toShape.symm.trans (ih hwf.2.2.2.2.2.2)
+  | mutBorrowDeadRight hτ hdead hcompat | shrBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      exact hcompat.toShape
   | shrLoanLeft hv hinner ih =>
       intro hwf
       subst_vars
@@ -569,10 +587,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       intro hwf
       subst_vars
-      have hwk := Value.WellFormed.weak hwf hD
-      obtain ⟨hpc, _, hwfp, _, hsub, hshr, hwfc₀⟩ := hwf
+      obtain ⟨hpc, _, hwfp, _, hsub, hshr, hwfc₀, -⟩ :=
+        Value.WellFormed.deadMutBorrow_iff.mp hwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
-        BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
+        BC.Value.WellFormed.closed _ (hsub.wf_fwd hD hwfp)⟩
       have hp := sharedBwd hD hpromise hpin
       have hc := sharedFwd hD hcurrent (wfc hwfc₀)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
@@ -707,7 +725,8 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | deadShrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
-      have h := sharedFwd hD hshared (wfc hwf.2.2.2)
+      replace hwf := Value.WellFormed.deadShrBorrow_iff.mp hwf
+      have h := sharedFwd hD hshared (wfc hwf.2.2.2.1)
       exact ⟨BC.Value.WellFormedL.shrBorrow_iff.mpr h.1, closed_shrBorrow.mpr h.2⟩
   | mutLoan hv hα hmem hshared =>
       intro hwf
@@ -835,6 +854,18 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       subst_vars
       have h := compatFwd hD hcompat ⟨hwf.toBC, (hwf.weak hD).toBC_closed⟩
       exact ⟨BC.Value.WellFormedL.bot_iff.mpr h.1, closed_bot.mpr h.2⟩
+  | deadMutBorrowEnter hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih (Value.WellFormed.deadMutBorrow_iff.mp hwf).2.2.2.2.2.2.2.2.2
+  | deadShrBorrowEnter hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih (Value.WellFormed.deadShrBorrow_iff.mp hwf).2.2.2.2.2.2
+  | mutBorrowDeadRight hτ hdead hcompat | shrBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      exact compatFwd hD hcompat ⟨hwf.toBC, (hwf.weak hD).toBC_closed⟩
   | shrLoanLeft hv hinner ih =>
       intro hwf
       subst_vars

@@ -91,9 +91,17 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ,
         (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefMutBorrow rfl rfl hr))
           h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
-        h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.1, trivial⟩
+      | some v =>
+          exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.2.2.2.1,
+            value_wf_restore hD hΓ hΓ' (fun hr => hvars (.deadMutBorrow rfl rfl hr))
+              h.2.2.2.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
@@ -118,7 +126,14 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨hΓ.lftLe h.1, h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1, trivial⟩
+      | some v =>
+          exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.1,
+            value_wf_restore hD hΓ hΓ' (fun hr => hvars (.deadShrBorrow rfl rfl hr))
+              h.2.2.2.2.2.2⟩
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead

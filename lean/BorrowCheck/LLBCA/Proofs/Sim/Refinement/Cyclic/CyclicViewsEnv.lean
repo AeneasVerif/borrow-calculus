@@ -388,6 +388,18 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, rfl, hc⟩ := hc.some
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterVirtualBottom rfl he, ho⟩
+  | enterDeadMutBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, rfl, hc⟩ := hc.some
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadMutBorrow rfl he, ho⟩
+  | enterDeadShrBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, rfl, hc⟩ := hc.some
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadShrBorrow rfl he, ho⟩
   | fieldTuple hv hget hp hr ih =>
       subst_vars
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert
@@ -512,6 +524,18 @@ theorem Env.CyclicRepr.placeEval_back
       obtain ⟨c, rfl, hc⟩ := hc.some_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterVirtualBottom rfl he⟩
+  | enterDeadMutBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, rfl, hc⟩ := hc.some_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterDeadMutBorrow rfl he⟩
+  | enterDeadShrBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, rfl, hc⟩ := hc.some_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterDeadShrBorrow rfl he⟩
   | fieldTuple hv hget hp hr ih =>
       subst_vars
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert_back

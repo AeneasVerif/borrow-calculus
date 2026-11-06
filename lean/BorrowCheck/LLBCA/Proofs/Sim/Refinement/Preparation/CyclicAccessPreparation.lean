@@ -26,6 +26,7 @@ theorem PlaceEval.cml_step
   | derefMutBorrowDerefCapa he hP hk hle hp | derefShrBorrow he hl hk hp
   | enterSharedLoan he hk hp | enterVirtualMutLoan he hk hp
   | enterFakeMutLoan he hp | enterVirtualBottom he hp
+  | enterDeadMutBorrow he hp | enterDeadShrBorrow he hp
   | fieldTuple he hi hP hp | fieldAdt he hi hP hp => cases he
 
 theorem Env.WellFormed.cml_payload_observation

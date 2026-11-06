@@ -261,19 +261,35 @@ theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
           exact hc ▸ h v rfl
       | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
-private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p₀ p c₀ c : BC.Value} :
-    (Value.deadMutBorrow α p₀ p c₀ c).ClosedCycles := by
+private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p₀ p c₀ c : BC.Value}
+    {v? : Option Value} (h : ∀ v, v? = some v → v.ClosedCycles) :
+    (Value.deadMutBorrow α p₀ p c₀ c v?).ClosedCycles := by
   refine .of_children trivial ?_
   intro e w hc
-  cases e with
-  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  cases v? with
+  | none => cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  | some v =>
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          exact hc ▸ h v rfl
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
-private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ₀ τ : BC.Value} :
-    (Value.deadShrBorrow α τ₀ τ).ClosedCycles := by
+private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ₀ τ : BC.Value}
+    {v? : Option Value} (h : ∀ v, v? = some v → v.ClosedCycles) :
+    (Value.deadShrBorrow α τ₀ τ v?).ClosedCycles := by
   refine .of_children trivial ?_
   intro e w hc
-  cases e with
-  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  cases v? with
+  | none => cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  | some v =>
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          exact hc ▸ h v rfl
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.fnPtr {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} :
@@ -403,7 +419,7 @@ theorem Read.no_cycle_of_safe {v w : Value} {P : PathElems}
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | resLoan hv hp hi ih
   | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih | ifThenElse hv hp hi ih =>
+  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       simpa using ih (hsafe.2 _ rfl)
   | cyclicMutBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
@@ -488,6 +504,18 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · trivial
       · rfl
       · exact ih (hclosed.child (e := .bot) trivial rfl) hk
+  | enterDeadMutBorrow hv hi ih =>
+      subst hv
+      apply lift_local_path (e := .bot)
+      · trivial
+      · rfl
+      · exact ih (hclosed.child (e := .bot) trivial rfl) hk
+  | enterDeadShrBorrow hv hi ih =>
+      subst hv
+      apply lift_local_path (e := .bot)
+      · trivial
+      · rfl
+      · exact ih (hclosed.child (e := .bot) trivial rfl) hk
   | fieldTuple hv hg hP hi ih | fieldAdt hv hg hP hi ih =>
       subst hv
       apply lift_local_path (e := .field _)
@@ -539,6 +567,18 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
   | bot hv hp ho hw ih =>
       subst_vars
       apply Value.ClosedCycles.bot
+      intro c hc
+      cases hc
+      exact ih (h.child (e := .bot) trivial rfl) hn (hsafe.2 _ rfl)
+  | deadMutBorrow hv hp ho hw ih =>
+      subst_vars
+      apply Value.ClosedCycles.deadMutBorrow
+      intro c hc
+      cases hc
+      exact ih (h.child (e := .bot) trivial rfl) hn (hsafe.2 _ rfl)
+  | deadShrBorrow hv hp ho hw ih =>
+      subst_vars
+      apply Value.ClosedCycles.deadShrBorrow
       intro c hc
       cases hc
       exact ih (h.child (e := .bot) trivial rfl) hn (hsafe.2 _ rfl)
@@ -604,7 +644,16 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case deadMutBorrow =>
     intros
     subst_vars
-    exact Value.ClosedCycles.deadMutBorrow
+    rename_i h
+    exact Value.ClosedCycles.deadMutBorrow fun _ hv => h.child (e := .bot) trivial (by subst hv; rfl)
+  case deadMutBorrowValue =>
+    intros
+    subst_vars
+    rename_i ih ihf h
+    apply Value.ClosedCycles.deadMutBorrow
+    intro w hw
+    cases hw
+    exact ih (h.child (e := .bot) trivial rfl)
   case cyclicMutBorrow =>
     intros
     subst_vars
@@ -617,7 +666,16 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case deadShrBorrow =>
     intros
     subst_vars
-    exact Value.ClosedCycles.deadShrBorrow
+    rename_i h
+    exact Value.ClosedCycles.deadShrBorrow fun _ hv => h.child (e := .bot) trivial (by subst hv; rfl)
+  case deadShrBorrowValue =>
+    intros
+    subst_vars
+    rename_i ih ihf h
+    apply Value.ClosedCycles.deadShrBorrow
+    intro w hw
+    cases hw
+    exact ih (h.child (e := .bot) trivial rfl)
   case fnPtr =>
     intros
     subst_vars
@@ -741,6 +799,22 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     subst_vars
     rename_i ih ihf h
     apply Value.ClosedCycles.bot
+    intro w hw
+    cases hw
+    exact ih h
+  case mutBorrowDeadRight =>
+    intros
+    subst_vars
+    rename_i ih ihf h
+    apply Value.ClosedCycles.deadMutBorrow
+    intro w hw
+    cases hw
+    exact ih h
+  case shrBorrowDeadRight =>
+    intros
+    subst_vars
+    rename_i ih ihf h
+    apply Value.ClosedCycles.deadShrBorrow
     intro w hw
     cases hw
     exact ih h

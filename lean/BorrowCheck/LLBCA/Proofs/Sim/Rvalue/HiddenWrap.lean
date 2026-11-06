@@ -63,6 +63,13 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
   | bot : ∀ {τ : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.bot (some c) τ) (.bot :: P) r
+  | deadMutBorrow : ∀ {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c r : Value}
+      {P : PathElems},
+      HiddenWrapPath c P r →
+      HiddenWrapPath (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)) (.bot :: P) r
+  | deadShrBorrow : ∀ {α : Option Lifetime} {τ₀ τ : BC.Value} {c r : Value} {P : PathElems},
+      HiddenWrapPath c P r →
+      HiddenWrapPath (.deadShrBorrow α τ₀ τ (some c)) (.bot :: P) r
   | cyclicMutBorrow : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
@@ -101,6 +108,8 @@ theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
   | resLoan _ ih => exact .resLoan rfl rfl ih
   | virtualMutLoan _ ih => exact .virtualMutLoan rfl rfl ih
   | bot _ ih => exact .bot rfl rfl ih
+  | deadMutBorrow _ ih => exact .deadMutBorrow rfl rfl ih
+  | deadShrBorrow _ ih => exact .deadShrBorrow rfl rfl ih
   | cyclicMutBorrow _ ih => exact .cyclicMutBorrow rfl rfl ih
   | cyclicResLoan _ ih => exact .cyclicResLoan rfl rfl ih
   | activatedResBorrow _ ih => exact .activatedResBorrow rfl rfl ih
@@ -144,6 +153,14 @@ theorem Read.hiddenWrapPath {v r : Value} {P : PathElems}
       subst hv
       subst hP
       exact .bot ih
+  | deadMutBorrow hv hP _ ih =>
+      subst hv
+      subst hP
+      exact .deadMutBorrow ih
+  | deadShrBorrow hv hP _ ih =>
+      subst hv
+      subst hP
+      exact .deadShrBorrow ih
   | shrLoan hv hP _ ih =>
       subst hv
       subst hP
@@ -335,6 +352,23 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | bot hv hp hout hw =>
           subst hout
           exact .bot rfl
+      | _ => simp only [reduceCtorEq] at *
+  | deadMutBorrow hinner _ =>
+      cases hwrite with
+      | deadMutBorrow hv hp hout hw =>
+          cases hv
+          subst hout
+          cases hf with
+          | deadMutBorrow he hbc =>
+              cases he
+              exact .deadMutBorrow rfl hbc
+          | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrow hinner _ =>
+      cases hwrite with
+      | deadShrBorrow hv hp hout hw =>
+          subst hout
+          exact .deadShrBorrow rfl
       | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow _ _ =>
       cases hwrite with
@@ -544,6 +578,28 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ⟨hinner.forgettable hw h₁, h₂.hwrap_congr (hiddenWrap_toBC hinner hw),
             ih hw h₃ hjust, h₄⟩
       | _ => simp only [reduceCtorEq] at *
+  | deadMutBorrow hinner ih =>
+      cases hwrite with
+      | deadMutBorrow hv hp hout hw =>
+          cases hv
+          injection hp with _ hp
+          subst hp
+          subst hout
+          obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hwfRoot
+          exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hinner.forgettable hw hf,
+            hct.hwrap_congr (hiddenWrap_toBC hinner hw), ih hw hwi hjust⟩
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrow hinner ih =>
+      cases hwrite with
+      | deadShrBorrow hv hp hout hw =>
+          cases hv
+          injection hp with _ hp
+          subst hp
+          subst hout
+          obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hwfRoot
+          exact ⟨h₁, h₂, h₃, h₄, hinner.forgettable hw hf,
+            hct.hwrap_congr (hiddenWrap_toBC hinner hw), ih hw hwi hjust⟩
+      | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hinner ih =>
       cases hwrite with
       | cyclicMutBorrow hv hp hout hw =>
@@ -713,6 +769,8 @@ theorem HiddenWrapPath.append {root v w : Value} {Q R : PathElems}
   | resLoan _ ih => exact .resLoan (ih h₂)
   | virtualMutLoan _ ih => exact .virtualMutLoan (ih h₂)
   | bot _ ih => exact .bot (ih h₂)
+  | deadMutBorrow _ ih => exact .deadMutBorrow (ih h₂)
+  | deadShrBorrow _ ih => exact .deadShrBorrow (ih h₂)
   | cyclicMutBorrow _ ih => exact .cyclicMutBorrow (ih h₂)
   | cyclicResLoan _ ih => exact .cyclicResLoan (ih h₂)
   | activatedResBorrow _ ih => exact .activatedResBorrow (ih h₂)

@@ -24,6 +24,8 @@ private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
   | virtualMutLoan he0 _ _ => simp at he0
   | fakeMutLoan he0 _ _ => simp at he0
   | bot he0 _ _ => simp at he0
+  | deadMutBorrow he0 _ _ => simp at he0
+  | deadShrBorrow he0 _ _ => simp at he0
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
@@ -479,6 +481,8 @@ private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Valu
       | virtualMutLoan he0 _ _ => simp at he0
       | fakeMutLoan he0 _ _ => simp at he0
       | bot he0 _ _ => simp at he0
+      | deadMutBorrow he0 _ _ => simp at he0
+      | deadShrBorrow he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
@@ -722,6 +726,16 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.enterVirtualBottom hv hpe⟩
+  | enterDeadMutBorrow hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadMutBorrow hv hpe⟩
+  | enterDeadShrBorrow hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadShrBorrow hv hpe⟩
   | fieldTuple hv hlookup hP _ ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
@@ -892,6 +906,8 @@ private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | virtualMutLoan he0 _ _ => simp at he0
       | fakeMutLoan he0 _ _ => simp at he0
       | bot he0 _ _ => simp at he0
+      | deadMutBorrow he0 _ _ => simp at he0
+      | deadShrBorrow he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0

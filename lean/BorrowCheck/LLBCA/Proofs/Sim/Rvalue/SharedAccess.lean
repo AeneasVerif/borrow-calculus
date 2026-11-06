@@ -471,6 +471,24 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             (Read.bot rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
       exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
+  | deadMutBorrowEnter hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf _ hσ₀
+          (pre ++ [PathElem.bot]) _ hal.2.2.2.2.2 halσ
+          (hread.append
+            (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
+          (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
+      exact ⟨v_a, π', PlaceEval.enterDeadMutBorrow rfl hpe, hrel, hal_a⟩
+  | deadShrBorrowEnter hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf _ hσ₀
+          (pre ++ [PathElem.bot]) _ hal.2.2.2 halσ
+          (hread.append
+            (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
+          (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
+      exact ⟨v_a, π', PlaceEval.enterDeadShrBorrow rfl hpe, hrel, hal_a⟩
   | shrLoanLeft hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
@@ -832,6 +850,40 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst hτ
           subst hPi
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | mutBorrowDeadRight hσ hdeadR hcompat =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefMutBorrow hv hP hPi hallow hinner =>
+          injection hv with hα hτp hτc
+          subst_free
+          exact (LftCtxWellFormed.not_live_of_dead hdeadR
+            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | shrBorrowDeadRight hσ hdeadR hcompat =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefSharedBorrow hv hP hPi hallow hinner =>
+          injection hv with hα hτ
+          subst_free
+          exact (LftCtxWellFormed.not_live_of_dead hdeadR
+            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *

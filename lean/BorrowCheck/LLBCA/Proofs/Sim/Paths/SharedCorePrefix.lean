@@ -142,6 +142,14 @@ theorem PlaceEval.sharedCorePrefix
       subst hv
       simpa only [Value.sharedCore] using
         ih hP (hr.append (.bot rfl rfl (.base rfl rfl)))
+  | enterDeadMutBorrow hv hp ih =>
+      subst hv
+      simpa only [Value.sharedCore] using
+        ih hP (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+  | enterDeadShrBorrow hv hp ih =>
+      subst hv
+      simpa only [Value.sharedCore] using
+        ih hP (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | enterActivatedResLoan hv hp ih =>
       subst hv
       simpa only [Value.sharedCore] using
@@ -239,6 +247,18 @@ theorem PlaceEval.sharedCore_observation_forward
       subst hv
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.bot rfl rfl (.base rfl rfl)))
+        (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
+        (by simpa only [Value.sharedCore] using hout)
+  | enterDeadMutBorrow hv hp ih =>
+      subst hv
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+      exact ih hP (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
+        (by simpa only [Value.sharedCore] using hout)
+  | enterDeadShrBorrow hv hp ih =>
+      subst hv
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+      exact ih hP (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterActivatedResLoan hv hp ih =>

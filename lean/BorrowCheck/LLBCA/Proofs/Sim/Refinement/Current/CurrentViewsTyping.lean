@@ -148,6 +148,14 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
+  | deadMutBorrowEnter hv hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadMutBorrowEnter rfl hs
+  | deadShrBorrowEnter hv hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadShrBorrowEnter rfl hs
   | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
@@ -169,6 +177,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
+  | mutBorrowDeadRight hσ hd hc =>
+      exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
+  | shrBorrowDeadRight hσ hd hc =>
+      exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert

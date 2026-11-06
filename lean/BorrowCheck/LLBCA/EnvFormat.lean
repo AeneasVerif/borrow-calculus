@@ -32,11 +32,11 @@ private def delabExpr (e : Expr) : DelabM Term :=
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 6 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 5 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 6 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 3
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 4
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
 def delabValueLit : Delab := do
@@ -259,8 +259,10 @@ def Value.fmt : Value → String
   | .mutLoan vis l α₀ α τ_f τs => s!"ML {vis} {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp_0 τp vc =>
     s!"MB {l} {α₀} {α} {τp_0} ({τp} | {vc.fmt})"
-  | .deadMutBorrow α τp_0 τp τc_0 τc =>
+  | .deadMutBorrow α τp_0 τp τc_0 τc none =>
       s!"DMB {α} {τp_0} {τc_0} ({τp} | {τc})"
+  | .deadMutBorrow α τp_0 τp τc_0 τc (some w) =>
+      s!"DMB {α} {τp_0} {τc_0} ({τp} | {τc}) ({w.fmt})"
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
@@ -273,7 +275,8 @@ def Value.fmt : Value → String
     s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
   | .shrBorrow l α₀ τ₀ α τ =>
     s!"SB {l} {α₀} {τ₀} {α} {τ}"
-  | .deadShrBorrow α τ₀ τ => s!"DSB {α} {τ₀} {τ}"
+  | .deadShrBorrow α τ₀ τ none => s!"DSB {α} {τ₀} {τ}"
+  | .deadShrBorrow α τ₀ τ (some w) => s!"DSB {α} {τ₀} {τ} ({w.fmt})"
   | .resBorrow «res» ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       s!"RB {«res»} {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f_0}) ({τ_f})"
   | .activatedResBorrow α τ_p β τ_f v_b =>

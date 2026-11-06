@@ -382,7 +382,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   /- The two writes of `ReorgEnd-CyclicMutableBorrow`. -/
   obtain ⟨Ω₁, hwrite_b⟩ :=
-    hborrow.write_exists (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)
+    hborrow.write_exists (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none)
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -417,7 +417,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
         exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).AllValidLifetimes Γ :=
     ⟨trivial, hborrowValid.2.2.1, hborrowValid.2.2.2.1, hborrowValid.2.2.2.2.1,
       hborrowValid.2.2.2.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
@@ -497,7 +497,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hdeadNoHard :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn (Γ.killSet Alpha) := trivial
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).NoHardPendingIn (Γ.killSet Alpha) := trivial
   have hhard₁ : Ω₁.AllNoHard (Γ.killSet Alpha) :=
     EnvWrite.allNoHard hhard hborrow hdeadNoHard hwrite_b
   have hhard₂ : Ω₂.AllNoHard (Γ.killSet Alpha) := by
@@ -517,7 +517,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       (Value.cyclicMutBorrow ℓ Α₀ β τ_p_0 τ_p τ_c_0 τ_c v_c).cmbCount = 1 + v_c.cmbCount :=
     rfl
   have hdeadCount :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).cmbCount = 0 := rfl
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).cmbCount = 0 := rfl
   have hloanCount :
       (Value.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs).cmbCount = 0 := rfl
   have hgivenCount :

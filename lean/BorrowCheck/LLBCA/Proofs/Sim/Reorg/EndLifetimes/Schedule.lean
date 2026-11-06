@@ -214,8 +214,17 @@ private theorem Value.hardCount_pos_ready_read
           exact ⟨[], _, .base rfl rfl,
             .mutBorrow rfl hα₀,
             Value.hardCountIn_eq_zero_iff_noHard.mp hw0⟩
-    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-        simp at hpos
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
+        cases inner with
+        | none =>
+            simp at hpos
+        | some w =>
+            obtain ⟨Q, r, hr, hh, hf⟩ :=
+              ih (sizeOf w) (by
+                simp at hsize ⊢
+                omega) (by simpa only [Value.hardCountIn_deadMutBorrow_some] using hpos) rfl
+            exact ⟨.bot :: Q, r,
+              .deadMutBorrow rfl rfl hr, hh, hf⟩
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         have hα : ¬ BC.LftLiveOpt Ξ α := by
           by_contra hα
@@ -271,8 +280,17 @@ private theorem Value.hardCount_pos_ready_read
           simp [hα₀] at hpos
         exact ⟨[], _, .base rfl rfl,
           .shrBorrow rfl hα₀, trivial⟩
-    | deadShrBorrow α τ₀ τ =>
-        simp at hpos
+    | deadShrBorrow α τ₀ τ inner =>
+        cases inner with
+        | none =>
+            simp at hpos
+        | some w =>
+            obtain ⟨Q, r, hr, hh, hf⟩ :=
+              ih (sizeOf w) (by
+                simp at hsize ⊢
+                omega) (by simpa only [Value.hardCountIn_deadShrBorrow_some] using hpos) rfl
+            exact ⟨.bot :: Q, r,
+              .deadShrBorrow rfl rfl hr, hh, hf⟩
     | box w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
           ih (sizeOf w) (by
@@ -1277,6 +1295,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl
@@ -1425,6 +1444,16 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α₀ source target τ τ_b hsource htarget hforget hcompat _
         hctx hval hes hds hwfS hlS
       subst Γ₀; subst source
+      exact BCValueDeepSources_of_forgettable hD hwfS hlS hforget
+  case mutBorrowDeadRight =>
+      intro Γ₀ Α₀ source target α τ_p τ_c htarget hdead hforget hcompatPromise hcompat
+        hctx hval hes hds hwfS hlS
+      subst Γ₀
+      exact BCValueDeepSources_of_forgettable hD hwfS hlS hforget
+  case shrBorrowDeadRight =>
+      intro Γ₀ Α₀ source target α τ htarget hdead hforget hcompat
+        hctx hval hes hds hwfS hlS
+      subst Γ₀
       exact BCValueDeepSources_of_forgettable hD hwfS hlS hforget
   case mutLoanRightForget =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget
@@ -1770,6 +1799,7 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
@@ -1865,6 +1895,15 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
   case bot =>
       intro Γ₀ Α₀ source target τ τ_b hsource htarget hforget hcompat _ hctx hw hl hd
       subst Γ₀; subst source
+      exact BCValueDeadBorrow_of_forgettable hD hw hl hforget
+  case mutBorrowDeadRight =>
+      intro Γ₀ Α₀ source target α τ_p τ_c htarget hdead hforget hcompatPromise hcompat
+        hctx hw hl hd
+      subst Γ₀
+      exact BCValueDeadBorrow_of_forgettable hD hw hl hforget
+  case shrBorrowDeadRight =>
+      intro Γ₀ Α₀ source target α τ htarget hdead hforget hcompat hctx hw hl hd
+      subst Γ₀
       exact BCValueDeadBorrow_of_forgettable hD hw hl hforget
   case mutLoanRightForget =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget ihInner hctx hw hl hd
@@ -2345,6 +2384,18 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         (Read.bot rfl rfl (Read.base rfl rfl))
       exact ih henv' hwf.2.2.1 hvalid
         (.forgettable rfl hwf.1)
+  | deadMutBorrow hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.2.2.2.2.2.2.2.2.2 hvalid.2.2.2.2.2
+        (.forgettable rfl hwf.2.2.2.2.2.2.2.1)
+  | deadShrBorrow hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.2.2.2.2.2.2 hvalid.2.2.2
+        (.forgettable rfl hwf.2.2.2.2.1)
   | @shrLoan _ _ _ vis _ _ _ _ hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2555,6 +2606,7 @@ private theorem Env.ReorgInvariant.hardCovered_endableEvidence {Δ : TyVarCtx}
         | base _ h => exact h
         | var _ hP | derefBox _ hP | derefMutBorrow _ hP | cyclicMutBorrow _ hP
         | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | shrLoan _ hP
+        | deadShrBorrow _ hP | deadMutBorrow _ hP
         | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
         | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
         | ifThenElse _ hP => cases hP
@@ -3182,7 +3234,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
         have hbackCut : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-            (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)).toBC
+            (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) none).toBC
             (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC := by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hβDead) (.refl rfl) (.refl rfl)

@@ -440,20 +440,32 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     HiddenEq Ω.outFrames Ω'.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   cases h with
-  | @deadMutBorrow π α τp₀ τp τc₀ τc hr hw =>
+  | @deadMutBorrow π α τp₀ τp τc₀ τc ov hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he := dead_valid_none hlocal.2.1 hv.1
-      subst α
-      rfl
-  | @deadShrBorrow π α τ₀ τ hr hw =>
+      cases ov with
+      | none =>
+          have he := dead_valid_none hlocal.2.1 hv.1
+          subst α
+          rfl
+      | some _ =>
+          have he := dead_valid_none hlocal.2.1 hv.1
+          subst α
+          rfl
+  | @deadShrBorrow π α τ₀ τ ov hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he := dead_valid_none hlocal.1 hv.1
-      subst α
-      rfl
+      cases ov with
+      | none =>
+          have he := dead_valid_none hlocal.1 hv.1
+          subst α
+          rfl
+      | some _ =>
+          have he := dead_valid_none hlocal.1 hv.1
+          subst α
+          rfl
   | shrBorrowKeep hr hd hl hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
@@ -621,7 +633,12 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | mutBorrow ℓ α₀ α τ₀ τ v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
           exact congrArg (Value.mutBorrow ℓ α₀ α τ₀ τ) he
-      | deadMutBorrow α τ_p_0 τp τ_c_0 τc => rfl
+      | deadMutBorrow α τ_p_0 τp τ_c_0 τc inner =>
+          cases inner with
+          | none => rfl
+          | some v =>
+              have he := ih _ (by simp_all; omega) v h.2.2.2.2.2 rfl
+              exact congrArg (fun w => Value.deadMutBorrow α τ_p_0 τp τ_c_0 τc (some w)) he
       | cyclicMutLoan => rfl
       | resBorrow | cyclicResBorrow | fnPtr => rfl
       | activatedResBorrow α p β f v =>
@@ -650,7 +667,12 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           exact congrArg (Value.shrLoan vis ℓ α) he
       | shrBorrow ℓ α₀ τ₀ α τ =>
           simp [Value.endHardShrBorrows, h.1]
-      | deadShrBorrow α τ₀ τ => rfl
+      | deadShrBorrow α τ₀ τ inner =>
+          cases inner with
+          | none => rfl
+          | some v =>
+              have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
+              exact congrArg (fun w => Value.deadShrBorrow α τ₀ τ (some w)) he
       | box v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he

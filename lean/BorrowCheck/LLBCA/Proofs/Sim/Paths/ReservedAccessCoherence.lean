@@ -178,6 +178,16 @@ private theorem no_live_reserved_empty_future
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hi htc
+  | deadMutBorrowEnter he hi =>
+      subst v
+      exact no_live_reserved_empty_future hwf hacyc hV
+        (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hz.elem (.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
+  | deadShrBorrowEnter he hi =>
+      subst v
+      exact no_live_reserved_empty_future hwf hacyc hV
+        (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (hz.elem (.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | shrLoanLeft he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
@@ -220,6 +230,7 @@ private theorem no_live_reserved_empty_future
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by

@@ -136,6 +136,16 @@ private theorem PlaceEval.snapshot_constructor_aux
           simp only [Value.toBC] at hs
           have hfalse : False := SharedReservedRoot.resLoan (fun hd => hd.not_live hβ) hs
           exact hfalse.elim
+  | enterDeadMutBorrow hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst hv
+      simp only [Value.toBC] at hs
+      exact hs.not_adt_mutBorrow.elim
+  | enterDeadShrBorrow hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst hv
+      simp only [Value.toBC] at hs
+      exact hs.not_adt_shrBorrow.elim
   | enterActivatedResBorrow hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst hv

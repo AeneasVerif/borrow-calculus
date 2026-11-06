@@ -95,7 +95,9 @@ private theorem CurrentReservedRoot.backward
   | mutBorrow hs ht | shrBorrow hs ht | resBorrow hs ht
   | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
-  | adtStruct hs ht | sharedBot hs ht | bot hs ht _ =>
+  | adtStruct hs ht | sharedBot hs ht | bot hs ht _
+  | mutBorrowDeadRight hs ht | sharedMutBorrowDeadRight hs ht
+  | shrBorrowDeadRight hs ht | sharedShrBorrowDeadRight hs ht =>
       subst ht
       intro ho
       exact ho.elim

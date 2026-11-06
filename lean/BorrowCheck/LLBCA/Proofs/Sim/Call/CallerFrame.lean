@@ -261,7 +261,7 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
+      | lit | fnPtr => trivial
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           exact h
       | ifThenElse s b w τ_i_0 τ =>
@@ -327,6 +327,12 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
           | some w =>
               simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
               exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | deadMutBorrow α p₀ p c₀ c inner | deadShrBorrow α p₀ p inner =>
+          cases inner with
+          | none => trivial
+          | some w =>
+              simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
+              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
 
 /-- Erasing the cyclic sets does not touch hard heads. -/
 theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
@@ -334,7 +340,7 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
+      | lit | fnPtr => trivial
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           exact h
       | ifThenElse s b w τ_i_0 τ =>
@@ -393,6 +399,12 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
             simp only [Value.adt.sizeOf_spec] at hsize
             omega) hget rfl
       | bot inner τ =>
+          cases inner with
+          | none => trivial
+          | some w =>
+              simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
+              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | deadMutBorrow α p₀ p c₀ c inner | deadShrBorrow α p₀ p inner =>
           cases inner with
           | none => trivial
           | some w =>

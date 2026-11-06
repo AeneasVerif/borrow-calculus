@@ -46,10 +46,16 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow ℓ α₀ α tp₀ tp v =>
       exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
         h.2.2.1.wf_compat hD h.2.2.2.2, h.2.2.1.wf_fwd hD h.2.2.2.2⟩
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
-        hshr.wf_compat hD hc₀, hc₀⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc v? =>
+      cases v? with
+      | none =>
+          obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀, -⟩ := h
+          exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
+            hshr.wf_compat hD hc₀, hc₀⟩
+      | some w =>
+          obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀, -, hct, hw⟩ := h
+          exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
+            hshr.wf_compat hD hc₀, hc₀, hct, hw.weak hD⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
@@ -71,7 +77,13 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨h.2.1.toCompatRec hD h.2.2.1.toL, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨h.2.1, h.2.2.1.toCompatRec hD h.2.2.2.toL, h.2.2.2⟩
+  | deadShrBorrow α τ₀ τ v? =>
+      cases v? with
+      | none =>
+          exact ⟨h.2.1, h.2.2.1.toCompatRec hD h.2.2.2.1.toL, h.2.2.2.1⟩
+      | some w =>
+          obtain ⟨-, hτ, hsh, hτ₀, -, hct, hw⟩ := h
+          exact ⟨hτ, hsh.toCompatRec hD hτ₀.toL, hτ₀, hct, hw.weak hD⟩
   | resLoan =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf hts⟩
@@ -238,9 +250,11 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
             omega) hwf.2.2 hal.2.2.2.2 rfl
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, hv⟩
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
           simp only [Value.toBC, BC.Value.LCv]
-          exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.1, lcvOf hal.2.2.2.2⟩
+          cases v? with
+          | none => exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.1, lcvOf hal.2.2.2.2⟩
+          | some w => exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.1, lcvOf hal.2.2.2.2.1⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false => simp only [Value.toBC]; exact latestFuture_LCv hal.2.2.1 hal.2.2.2
@@ -313,9 +327,11 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.2.1, latestFuture_LCv hal.2.2.2.2.2.1
             hal.2.2.2.2.2.2⟩
-      | deadShrBorrow α τ₀ τ =>
+      | deadShrBorrow α τ₀ τ v? =>
           simp only [Value.toBC, BC.Value.LCv]
-          exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2⟩
+          cases v? with
+          | none => exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2⟩
+          | some w => exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.1⟩
       | box inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize

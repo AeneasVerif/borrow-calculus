@@ -288,15 +288,21 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨wc, rfl, hr⟩ := hr
       exact .mutBorrow rfl (ih ha.2 hr) rfl
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc =>
       rename_i α τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c
       intro w ha hr
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
-      have htype := mut_type_compat (α := α) (end_compat hD ha.1 hp) (end_compat hD ha.2 hc)
-      exact .deadMutBorrow rfl (htype.symm.trans hAnn) rfl
+      have htype := mut_type_compat (α := α) (end_compat hD ha.1 hp) (end_compat hD ha.2.1 hc)
+      exact .deadMutBorrowNone rfl (htype.symm.trans hAnn) rfl
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he ih =>
+      intro w ha hr
+      subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at ha
+      rw [ToLLBC.cases_iff] at hr
+      exact .deadMutBorrowSome rfl (ih (ha.2.2 _ rfl) hr)
   | cyclicMutLoan hv hv' he hlen hes =>
       intro w ha hr
       subst hv; subst hv'
@@ -339,19 +345,25 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
       exact .shrBorrow rfl ((end_compat hD ha.2 he).symm.trans hAnn) rfl
-  | deadShrBorrow hv hv' he₀ he =>
+  | deadShrBorrowSome hv hv' he₀ he hi ih =>
+      intro w ha hr
+      subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at ha
+      rw [ToLLBC.cases_iff] at hr
+      exact .deadShrBorrowSome rfl (ih (ha.2 _ rfl) hr)
+  | deadShrBorrowNone hv hv' he₀ he =>
       rename_i α τ₀ τ'₀ τ τ'
       intro w ha hr
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
-      have htype := end_compat hD ha he
+      have htype := end_compat hD ha.1 he
       have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)
           ((BC.Value.shrBorrow α τ').subst Δ.layoutSubst) := by
         simp only [BC.Value.subst, layout_rename]
         exact .shrBorrow rfl rfl htype
-      exact .deadShrBorrow rfl (hfull.symm.trans hAnn) rfl
+      exact .deadShrBorrowNone rfl (hfull.symm.trans hAnn) rfl
   | box hv hv' he ih =>
       intro w ha hr
       subst hv; subst hv'
@@ -497,6 +509,8 @@ theorem Value.noLifetimeFor.read {Γ : BC.LftCtx} {v u : Value} {P : PathElems}
   | resLoan hv hp hr ih =>
       subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2.2.2.2
   | bot hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h
+  | deadMutBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
+  | deadShrBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
   | shrLoan hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
   | fieldTuple hv hg hp hr ih =>
       subst hv
@@ -638,11 +652,16 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using end_mutBorrow_stable h.2.1 hp (ih h.2.2)
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc =>
       intro h
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using end_mutBorrow_stable h hp hc
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he ih =>
+      intro h
+      subst hv; subst hv'
+      simp only [Value.noLifetimeFor] at h
+      simpa only [Value.toBC] using end_mutBorrow_stable h.1 hp hc
   | @cyclicMutLoan v v' vis ℓ A α τ τ' ts ts' hv hv' he hlen hes =>
       intro h
       subst hv; subst hv'
@@ -684,11 +703,16 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using end_shrBorrow_stable h.2 he
-  | deadShrBorrow hv hv' he₀ he =>
+  | deadShrBorrowNone hv hv' he₀ he =>
       intro h
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using end_shrBorrow_stable h he
+  | deadShrBorrowSome hv hv' he₀ he hi ih =>
+      intro h
+      subst hv; subst hv'
+      simp only [Value.noLifetimeFor] at h
+      simpa only [Value.toBC] using end_shrBorrow_stable h.1 he
   | box hv hv' he ih =>
       intro h
       subst hv; subst hv'
@@ -790,10 +814,18 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       exact ⟨endLifetimes_wellFormedBC hD hp h.1, ih h.2⟩
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2.1,
+        fun u he => by cases he⟩
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he ih =>
+      intro h; subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at h ⊢
+      refine ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2.1, ?_⟩
+      intro u hu
+      cases hu
+      exact ih (h.2.2 _ rfl)
   | cyclicMutLoan hv hv' he hlen hes =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -820,10 +852,17 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       exact ⟨endLifetimes_wellFormedBC hD he₀ h.1, endLifetimes_wellFormedBC hD he h.2⟩
-  | deadShrBorrow hv hv' he₀ he =>
+  | deadShrBorrowNone hv hv' he₀ he =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact endLifetimes_wellFormedBC hD he h
+      exact ⟨endLifetimes_wellFormedBC hD he h.1, fun u he => by cases he⟩
+  | deadShrBorrowSome hv hv' he₀ he hi ih =>
+      intro h; subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at h ⊢
+      refine ⟨endLifetimes_wellFormedBC hD he h.1, ?_⟩
+      intro u hu
+      cases hu
+      exact ih (h.2 _ rfl)
   | box hv hv' he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -915,7 +954,13 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       have hh : e = .deref ∧ u' = vi' := by unfold Value.childAt at hg; grind
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc => subst hv'; simp [Value.childAt] at hg
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc => subst hv'; simp [Value.childAt] at hg
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he =>
+      subst hv; subst hv'
+      rename_i vi vi' α τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c
+      have hh : e = .bot ∧ u' = vi' := by unfold Value.childAt at hg; grind
+      obtain ⟨rfl, rfl⟩ := hh
+      exact ⟨vi, rfl, he⟩
   | cyclicMutLoan hv hv' he hlen hes => subst hv'; simp [Value.childAt] at hg
   | cyclicMutBorrow hv hv' hp₀ hp hc₀ hc he =>
       subst hv; subst hv'
@@ -942,7 +987,13 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
   | shrBorrow hv hv' he₀ he => subst hv'; simp [Value.childAt] at hg
-  | deadShrBorrow hv hv' he₀ he => subst hv'; simp [Value.childAt] at hg
+  | deadShrBorrowNone hv hv' he₀ he => subst hv'; simp [Value.childAt] at hg
+  | deadShrBorrowSome hv hv' he₀ he hi =>
+      subst hv; subst hv'
+      rename_i vi vi' α τ₀ τ'₀ τ τ'
+      have hh : e = .bot ∧ u' = vi' := by unfold Value.childAt at hg; grind
+      obtain ⟨rfl, rfl⟩ := hh
+      exact ⟨vi, rfl, hi⟩
   | box hv hv' he =>
       subst hv; subst hv'
       rename_i vi vi'
@@ -1014,14 +1065,16 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | tuple hv hv' hlen hes => subst hv'; cases hvalue
   | mutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | mutBorrow hv hv' hp he => subst hv'; cases hvalue
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | cyclicMutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | cyclicMutBorrow hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | virtualMutLoan hv hv' he ht hlen hes => subst hv'; cases hvalue
   | fakeMutLoan hv hv' he => subst hv'; cases hvalue
   | shrLoan hv hv' he => subst hv'; cases hvalue
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
-  | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowNone hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowSome hv hv' he₀ he hi => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
   | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ ts₀ ts₁ vs₀ vs₁ hv hv' _ _ hlenτ hts hlenv hvs =>
       subst hv; subst hv'
@@ -1071,7 +1124,8 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | tuple hv hv' hlen hes => subst hv'; cases hvalue
   | mutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | mutBorrow hv hv' hp he => subst hv'; cases hvalue
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | cyclicMutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | cyclicMutBorrow hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | virtualMutLoan hv hv' he ht hlen hes => subst hv'; cases hvalue
@@ -1086,7 +1140,8 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hc₀ := (he₀.wellFormedL_compat hD).2 hτ₀.toL
       have hc₁ := (he.wellFormedL_compat hD).2 ha.2.toL
       exact ⟨endLifetimes_wellFormedBC hD he₀ hτ₀, hc₀.symm.trans (hc.trans hc₁)⟩
-  | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowNone hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowSome hv hv' he₀ he hi => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
   | adt hv hv' hlenα hαs hlenτ hts hlenv hvs => subst hv'; cases hvalue
   | cons hv hv' hlenτ hts hlenv hvs => subst hv'; cases hvalue
@@ -1107,14 +1162,16 @@ theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | tuple hv hv' hlen hes => subst hv'; cases hvalue
   | mutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | mutBorrow hv hv' hp he => subst hv'; cases hvalue
-  | deadMutBorrow hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowNone hv hv' hp₀ hp hc₀ hc => subst hv'; cases hvalue
+  | deadMutBorrowSome hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | cyclicMutLoan hv hv' he hlen hes => subst hv'; cases hvalue
   | cyclicMutBorrow hv hv' hp₀ hp hc₀ hc he => subst hv'; cases hvalue
   | virtualMutLoan hv hv' he ht hlen hes => subst hv'; cases hvalue
   | fakeMutLoan hv hv' he => subst hv'; cases hvalue
   | shrLoan hv hv' he => subst hv'; cases hvalue
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
-  | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowNone hv hv' he₀ he => subst hv'; cases hvalue
+  | deadShrBorrowSome hv hv' he₀ he hi => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
   | adt hv hv' hlenα hαs hlenτ hts hlenv hvs =>
       subst hv; subst hv'
@@ -1155,9 +1212,11 @@ theorem Value.EndLifetimes.fnPtr_target {D : BC.DeclCtx} {Γ : BC.LftCtx} {u : V
   | resBorrow hv hv' | activatedResBorrow hv hv' | cyclicResBorrow hv hv'
   | resLoan hv hv' | activatedResLoan hv hv' | cyclicResLoan hv hv' => cases hv'
   | lit hv hv' | var hv hv' | tuple hv hv' | mutLoan hv hv' | mutBorrow hv hv'
-  | deadMutBorrow hv hv' | cyclicMutLoan hv hv' | cyclicMutBorrow hv hv'
+  | deadMutBorrowNone hv hv' | deadMutBorrowSome hv hv' | cyclicMutLoan hv hv'
+  | cyclicMutBorrow hv hv'
   | virtualMutLoan hv hv' | fakeMutLoan hv hv' | shrLoan hv hv' | shrBorrow hv hv'
-  | deadShrBorrow hv hv' | box hv hv' | adt hv hv' | cons hv hv' | botNone hv hv'
+  | deadShrBorrowNone hv hv' | deadShrBorrowSome hv hv' | box hv hv' | adt hv hv' | cons hv hv'
+  | botNone hv hv'
   | botSome hv hv' => cases hv'
 
 
@@ -1240,9 +1299,9 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           ((hf.wellFormedL_compat hD).2 hfutureWf.toL))
   | lit hs ht | ifThenElse hs ht
   | var hs ht | tuple hs ht | mutLoan hs ht | mutBorrow hs ht
-  | deadMutBorrow hs ht | cyclicMutLoan hs ht
+  | deadMutBorrowNone hs ht | deadMutBorrowSome hs ht | cyclicMutLoan hs ht
   | cyclicMutBorrow hs ht | virtualMutLoan hs ht | fakeMutLoan hs ht | shrLoan hs ht
-  | shrBorrow hs ht | deadShrBorrow hs ht | box hs ht
+  | shrBorrow hs ht | deadShrBorrowNone hs ht | deadShrBorrowSome hs ht | box hs ht
   | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | resBorrow hs ht
   | cyclicResBorrow hs ht | cyclicResLoan hs ht | activatedResLoan hs ht
   | activatedResBorrow hs ht | fnPtr hs ht => cases ht
@@ -1362,8 +1421,10 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
   | mutBorrow ℓ α₀ α τ_0 τ v =>
       simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
             Value.toBC_substLifetimes_eq σ v, coe_map_rename]
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => simp [Value.substLifetimes, Value.toBC,
-      BC.Value.substLifetimes]
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | some v => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       cases vis with
       | false => simp [Value.substLifetimes, Value.toBC, latest_subst]
@@ -1384,8 +1445,10 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
             Value.toBC_substLifetimes_eq σ v, coe_map_rename]
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
-  | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes, Value.toBC,
-      BC.Value.substLifetimes]
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | some v => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
   | box v =>
       simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
             Value.toBC_substLifetimes_eq σ v]
@@ -1445,7 +1508,18 @@ theorem Value.childAt_substLifetimes (σ : Lifetime → Lifetime) (v : Value) (e
       | var => rfl
       | cycle | ifThenElse => rfl
       | field i => rfl
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => simp [Value.substLifetimes, Value.childAt]
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes, Value.childAt]
+      | some v =>
+          simp only [Value.substLifetimes]
+          cases e with
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | var => rfl
+          | cycle | ifThenElse => rfl
+          | field i => rfl
   | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c v =>
       simp only [Value.substLifetimes]
       cases e with
@@ -1482,7 +1556,18 @@ theorem Value.childAt_substLifetimes (σ : Lifetime → Lifetime) (v : Value) (e
       | var => rfl
       | cycle | ifThenElse => rfl
       | field i => rfl
-  | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes, Value.childAt]
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes, Value.childAt]
+      | some v =>
+          simp only [Value.substLifetimes]
+          cases e with
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | var => rfl
+          | cycle | ifThenElse => rfl
+          | field i => rfl
   | box v =>
       simp only [Value.substLifetimes]
       cases e with
@@ -1632,14 +1717,18 @@ theorem ToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : 
       subst hv; subst hw
       simp only [Value.substLifetimes]
       exact .mutBorrow rfl (ih (hm.read (.derefMutBorrow rfl rfl (.base rfl rfl)))) rfl
-  | deadMutBorrow hv hc hw =>
+  | deadMutBorrowNone hv hc hw =>
       subst hv; subst hw
       simp only [Value.substLifetimes]
       have ht := hm.root.layout.bcWf
       simp only [Value.toBC] at ht
-      refine .deadMutBorrow rfl ?_ rfl
+      refine .deadMutBorrowNone rfl ?_ rfl
       simpa only [BC.Value.substLifetimes, ← coe_map_rename] using
         (lifetime_compat hD σ ht).symm.trans hc
+  | deadMutBorrowSome hv hr ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      exact .deadMutBorrowSome rfl (ih (hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))))
   | cyclicMutLoan hv hc hw =>
       subst hv; subst hw
       simp only [Value.substLifetimes]
@@ -1672,14 +1761,18 @@ theorem ToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : 
       have ha := hm.root.annotations
       simp only [Value.AnnotationsWf] at ha
       exact .shrBorrow rfl ((lifetime_compat hD σ ha.2).symm.trans hc) rfl
-  | deadShrBorrow hv hc hw =>
+  | deadShrBorrowNone hv hc hw =>
       subst hv; subst hw
       simp only [Value.substLifetimes]
       have ht := hm.root.layout.bcWf
       simp only [Value.toBC] at ht
-      refine .deadShrBorrow rfl ?_ rfl
+      refine .deadShrBorrowNone rfl ?_ rfl
       simpa only [BC.Value.substLifetimes, ← coe_map_rename] using
         (lifetime_compat hD σ ht).symm.trans hc
+  | deadShrBorrowSome hv hr ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      exact .deadShrBorrowSome rfl (ih (hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))))
   | box hv hr hw ih =>
       subst hv; subst hw
       simp only [Value.substLifetimes]
@@ -1782,10 +1875,19 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       exact ⟨bc_lifetime_wfFull σ h.1, h.2.substLifetimes hD σ⟩
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-      simp only [Value.AnnotationsWf] at h
-      simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf] at h
+          simp only [Value.substLifetimes, Value.AnnotationsWf]
+          exact ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2.1, fun u he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf] at h
+          simp only [Value.substLifetimes, Value.AnnotationsWf]
+          refine ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2.1, ?_⟩
+          intro u he
+          cases he
+          exact (h.2.2 v rfl).substLifetimes hD σ
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
@@ -1808,10 +1910,19 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       exact ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2⟩
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.AnnotationsWf] at h
-      simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact bc_lifetime_wfFull σ h
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf] at h
+          simp only [Value.substLifetimes, Value.AnnotationsWf]
+          exact ⟨bc_lifetime_wfFull σ h.1, fun u he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf] at h
+          simp only [Value.substLifetimes, Value.AnnotationsWf]
+          refine ⟨bc_lifetime_wfFull σ h.1, ?_⟩
+          intro u he
+          cases he
+          exact (h.2 v rfl).substLifetimes hD σ
   | box v =>
       simp only [Value.AnnotationsWf] at h
       simpa only [Value.substLifetimes, Value.AnnotationsWf] using h.substLifetimes hD σ
@@ -1850,14 +1961,20 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | tuple vs => simp [Value.substLifetimes] at he
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.substLifetimes] at he
   | mutBorrow ℓ α₀ α τ_0 τ v => simp [Value.substLifetimes] at he
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => simp [Value.substLifetimes] at he
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.substLifetimes] at he
   | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c v => simp [Value.substLifetimes] at he
   | virtualMutLoan α₀ α v τ ts => simp [Value.substLifetimes] at he
   | fakeMutLoan α v => simp [Value.substLifetimes] at he
   | shrLoan vis ℓ α v => simp [Value.substLifetimes] at he
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.substLifetimes] at he
-  | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
   | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ =>
       simp only [Value.substLifetimes] at he
@@ -1887,7 +2004,10 @@ private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
   | tuple vs => simp [Value.substLifetimes] at he
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.substLifetimes] at he
   | mutBorrow ℓ α₀ α τ_0 τ v => simp [Value.substLifetimes] at he
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => simp [Value.substLifetimes] at he
+  | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.substLifetimes] at he
   | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c v => simp [Value.substLifetimes] at he
   | virtualMutLoan α₀ α v τ ts => simp [Value.substLifetimes] at he
@@ -1902,7 +2022,10 @@ private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.AnnotationsWf] at ha
       exact ⟨bc_lifetime_wfFull σ hw₀,
         (bc_lifetime_compat hD σ hw₀).symm.trans (hc.trans (bc_lifetime_compat hD σ ha.2))⟩
-  | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
   | adt T tag cons αs ts vs => simp [Value.substLifetimes] at he
   | bot ov τ =>
@@ -1923,14 +2046,20 @@ theorem Value.CtorDeclared.substLifetimes {D : BC.DeclCtx} {v : Value}
   | tuple vs => simp [Value.substLifetimes] at he
   | mutLoan vis ℓ α₀ α tf ts => simp [Value.substLifetimes] at he
   | mutBorrow ℓ α₀ α tp v => simp [Value.substLifetimes] at he
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc => simp [Value.substLifetimes] at he
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | cyclicMutLoan vis ℓ Α_c α tf ts => simp [Value.substLifetimes] at he
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v => simp [Value.substLifetimes] at he
   | virtualMutLoan α₀ α v tf ts => simp [Value.substLifetimes] at he
   | fakeMutLoan α v => simp [Value.substLifetimes] at he
   | shrLoan vis ℓ α v => simp [Value.substLifetimes] at he
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.substLifetimes] at he
-  | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at he
+      | some v => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
   | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ =>
       simp only [Value.substLifetimes] at he
@@ -1967,11 +2096,19 @@ theorem Value.substLifetimes_eq_fnPtr {σ : Lifetime → Lifetime} {u : Value}
       simp only [Value.substLifetimes, Value.fnPtr.injEq] at h
       obtain ⟨rfl, -⟩ := h
       exact ⟨_, _, _, rfl⟩
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
   | adt | ifThenElse =>
       simp [Value.substLifetimes] at h
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at h
+      | some v => simp [Value.substLifetimes] at h
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.substLifetimes] at h
+      | some v => simp [Value.substLifetimes] at h
   | bot ov τ =>
       cases ov with
       | none => simp [Value.substLifetimes] at h
@@ -2052,8 +2189,14 @@ theorem Value.MemoryWf.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (bc_lifetime_compat hD σ hcurrentWf).symm.trans
         ((hmu.root.layout.reservedCopyView rfl).trans
           (bc_lifetime_compat hD σ hannotations.2.1))
-  | deadMutBorrow | deadShrBorrow =>
-      simp only [Value.substLifetimes, reduceCtorEq] at heq
+  | deadMutBorrow a p₀ p c₀ c ov =>
+      cases ov with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at heq
+      | some u => simp only [Value.substLifetimes, reduceCtorEq] at heq
+  | deadShrBorrow a p₀ p ov =>
+      cases ov with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at heq
+      | some u => simp only [Value.substLifetimes, reduceCtorEq] at heq
   | bot ov p =>
       cases ov with
       | none => simp only [Value.substLifetimes, reduceCtorEq] at heq

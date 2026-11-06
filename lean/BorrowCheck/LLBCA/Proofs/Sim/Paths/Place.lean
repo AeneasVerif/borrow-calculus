@@ -65,6 +65,14 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .bot hv hp rfl hw⟩
+  | deadMutBorrow hv hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .deadMutBorrow hv hp rfl hw⟩
+  | deadShrBorrow hv hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .deadShrBorrow hv hp rfl hw⟩
   | shrLoan hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
@@ -129,6 +137,14 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       {Pi Q : PathElems} {τ : BC.Value},
       v = .bot (some inner) τ → Pi = .bot :: Q →
       WriteRead inner Q out → WriteRead v Pi out
+  | deadMutBorrow : ∀ {v inner out : Value}
+      {Pi Q : PathElems} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some inner) → Pi = .bot :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | deadShrBorrow : ∀ {v inner out : Value}
+      {Pi Q : PathElems} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ (some inner) → Pi = .bot :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
   | fieldTuple : ∀ {v v_i out : Value} {vs : List Value}
       {i : Nat} {Pi Q : PathElems},
       v = .tuple vs → vs[i]? = some v_i →
@@ -156,6 +172,8 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
   | activatedResLoan hv hPi hi ih => exact .activatedResLoan hv hPi ih
   | activatedResBorrow hv hPi hi ih => exact .activatedResBorrow hv hPi ih
   | virtualBottom hv hPi hinner ih => exact .bot hv hPi ih
+  | deadMutBorrow hv hPi hinner ih => exact .deadMutBorrow hv hPi ih
+  | deadShrBorrow hv hPi hinner ih => exact .deadShrBorrow hv hPi ih
   | fieldTuple hv hlookup hPi hinner ih =>
       exact .fieldTuple hv hlookup hPi ih
   | fieldAdt hv hlookup hPi hinner ih =>
@@ -220,6 +238,18 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .virtualBottom hv rfl hleft, hright⟩
+      | deadMutBorrow hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .deadMutBorrow hv rfl hleft, hright⟩
+      | deadShrBorrow hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .deadShrBorrow hv rfl hleft, hright⟩
       | fieldTuple hv hlookup hP hinner =>
           injection hP with he hrest
           subst he
@@ -366,6 +396,24 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .virtualBottom hv rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .bot :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .deadMutBorrow hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .bot :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .deadShrBorrow hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @fieldTuple π π' v v_i v' vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
@@ -489,6 +537,20 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases ih (hc.child (e := .bot) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
       · exact Or.inl ⟨.bot :: Pi, by
           rw [hπ]; simp [List.append_assoc], .virtualBottom hv rfl hread⟩
+      · exact Or.inr hcyc
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk
+      have hc : _ := hv ▸ hclosed
+      rcases ih (hc.child (e := .bot) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.bot :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .deadMutBorrow hv rfl hread⟩
+      · exact Or.inr hcyc
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk
+      have hc : _ := hv ▸ hclosed
+      rcases ih (hc.child (e := .bot) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.bot :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .deadShrBorrow hv rfl hread⟩
       · exact Or.inr hcyc
   | @fieldTuple π π' v v_i v' vs i P Q k hv hlookup hP _ ih =>
       intro hk
@@ -616,6 +678,24 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hsrc with ⟨rfl, rfl⟩ | henv
       · refine ⟨_, _, PathElem.bot :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
           .bot hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.bot :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .deadMutBorrow hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.bot :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .deadShrBorrow hv rfl hread⟩
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩

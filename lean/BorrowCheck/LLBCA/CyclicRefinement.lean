@@ -42,10 +42,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .mutBorrow ℓ α₀ α τ_p_0 τ'_p v'_c →
       EqModComp D v v'
   | deadMutBorrow : ∀ {v v' : Value}
-      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
-      BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
-      v' = .deadMutBorrow α τ_p_0 τ'_p τ_c_0 τ'_c →
+      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value} {w w' : Option Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c w →
+      BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c → EqModCompOpt D w w' →
+      v' = .deadMutBorrow α τ_p_0 τ'_p τ_c_0 τ'_c w' →
       EqModComp D v v'
   | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
@@ -82,10 +82,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
       EqModComp D v v'
   | deadShrBorrow : ∀ {v v' : Value}
-      {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
-      v = .deadShrBorrow α τ₀ τ →
-      BC.Compat D τ τ' →
-      v' = .deadShrBorrow α τ₀ τ' → EqModComp D v v'
+      {α : Option Lifetime} {τ₀ τ τ' : BC.Value} {w w' : Option Value},
+      v = .deadShrBorrow α τ₀ τ w →
+      BC.Compat D τ τ' → EqModCompOpt D w w' →
+      v' = .deadShrBorrow α τ₀ τ' w' → EqModComp D v v'
   | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
       {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},

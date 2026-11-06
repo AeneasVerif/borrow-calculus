@@ -141,16 +141,16 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed D Δ Γ Α true) :
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) τ →
       SharedSubtypeVT D Δ Γ'
-        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) τ := by
+        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) τ := by
   intro Γ' τ hΓΓ' hview
   have hshape :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.shape =
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC.shape =
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape := by
     simp only [Value.toBC]
     rw [hto]
@@ -159,7 +159,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current) σ →
       CompatType D
-        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) σ := by
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
       hcompat.wellFormedL_target hD hsourceWf
@@ -201,6 +201,10 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
         hcoreLe
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.returnMutBorrow_sharedView
@@ -226,6 +230,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
+  | deadMutBorrowEnter hsource hinner => cases hsource
+  | deadShrBorrowEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
       simp only [reduceCtorEq] at *
@@ -244,10 +250,10 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed D Δ Γ Α true) :
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p current)
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) := {
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by
@@ -265,7 +271,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c,
+        exact ⟨.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none,
           π, .base hP rfl,
           fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview =>
@@ -291,6 +297,8 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hsource hinner => cases hsource
     | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
+    | enterDeadMutBorrow hsource hinner => cases hsource
+    | enterDeadShrBorrow hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
 }
@@ -435,6 +443,10 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       | false => exact hsharedInner
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.returnMutLoan_sharedView
@@ -460,6 +472,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
+  | deadMutBorrowEnter hsource hinner => cases hsource
+  | deadShrBorrowEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
       simp only [reduceCtorEq] at *
@@ -543,6 +557,8 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     | enterFakeMutLoan hsource hinner => cases hsource
     | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
+    | enterDeadMutBorrow hsource hinner => cases hsource
+    | enterDeadShrBorrow hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
 }
@@ -556,21 +572,21 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     (hsourceWf :
       (Value.shrBorrow ℓ α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.deadShrBorrow none τ₀ τ_b).WellFormed D Δ Γ Α true) :
+      (Value.deadShrBorrow none τ₀ τ_b none).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.shrBorrow ℓ α₀ τ₀ α τ_b) τ →
       SharedSubtypeVT D Δ Γ'
-        (.deadShrBorrow none τ₀ τ_b) τ := by
+        (.deadShrBorrow none τ₀ τ_b none) τ := by
   intro Γ' τ hΓΓ' hview
   have hshape :
-      (Value.deadShrBorrow none τ₀ τ_b).toBC.shape =
+      (Value.deadShrBorrow none τ₀ τ_b none).toBC.shape =
         (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape := by
     simp [Value.toBC, BC.Value.shape]
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrBorrow ℓ α₀ τ₀ α τ_b) σ →
-      CompatType D (Value.deadShrBorrow none τ₀ τ_b) σ := by
+      CompatType D (Value.deadShrBorrow none τ₀ τ_b none) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
       hcompat.wellFormedL_target hD hsourceWf
@@ -607,6 +623,10 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       exact .deadShrBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hshared
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.killShrBorrow_sharedView
@@ -632,6 +652,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
+  | deadMutBorrowEnter hsource hinner => cases hsource
+  | deadShrBorrowEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
       simp only [reduceCtorEq] at *
@@ -648,10 +670,10 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     (hsourceWf :
       (Value.shrBorrow ℓ α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.deadShrBorrow none τ₀ τ_b).WellFormed D Δ Γ Α true) :
+      (Value.deadShrBorrow none τ₀ τ_b none).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
       (.shrBorrow ℓ α₀ τ₀ α τ_b)
-      (.deadShrBorrow none τ₀ τ_b) := {
+      (.deadShrBorrow none τ₀ τ_b none) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by simp [Value.toBC, BC.Value.shape]
@@ -666,7 +688,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.deadShrBorrow none τ₀ τ_b,
+        exact ⟨.deadShrBorrow none τ₀ τ_b none,
           π, .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => Value.killShrBorrow_sharedView
               hD hfixed hsourceWf htargetWf
@@ -689,6 +711,8 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hsource hinner => cases hsource
     | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
+    | enterDeadMutBorrow hsource hinner => cases hsource
+    | enterDeadShrBorrow hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
 }

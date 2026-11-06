@@ -48,6 +48,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
       simp only [CyclicRepr.SpineVis]
       exact ih (hr.after_child rfl) h
   | var hv hp hout hw ih | bot hv hp hout hw ih | virtualMutLoan hv hp hout hw ih
+  | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih =>
@@ -144,6 +145,7 @@ theorem EnvWrite.refine_cyclicBase_images
             cases hv
         | var hv | derefBox hv | derefMutBorrow hv
         | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+        | deadShrBorrow hv | deadMutBorrow hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv
         | fieldTuple hv | fieldAdt hv => cases hv
       have himage := hwriteRoot.toBC_eq_of_same hloanRead hnewEq
@@ -251,6 +253,7 @@ theorem EnvWrite.refine_cyclicBase
             | activatedResBorrow hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
             | cyclicMutBorrow hv hp ho
             | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho
+            | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho
             | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho => cases ho
           obtain ⟨payload, rfl⟩ := hsourceVar
           have hleaf : Read (.var name payload) S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by

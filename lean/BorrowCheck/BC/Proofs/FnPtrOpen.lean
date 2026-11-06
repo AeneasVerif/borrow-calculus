@@ -682,12 +682,17 @@ end FnPrem
 
 /-- `v.fnPeel P Γ`: the function pointer or shared borrow reached from `v` by
     peeling the mutable, shared and reserved loans satisfies `P`, in the context
-    killed at the lifetimes of the mutable and reserved loans peeled; trivially
-    true at `⊥`, false at any other value. These are the values a derivation
-    from a function pointer (or from a shared borrow) can go through. -/
+    killed at the lifetimes of the mutable and reserved loans peeled; a shared
+    borrow may also be dead (`Subtype-SharedBorrow-Dead-Right` reaches it from
+    any compatible value); trivially true at `⊥` and at a mutable or reserved
+    borrow (no function pointer or live shared borrow can be reached from them),
+    false at any other value. These are the values a derivation from a function pointer (or
+    from a shared borrow) can go through. -/
 def Value.fnPeel (P : LftCtx → Value → Prop) : LftCtx → Value → Prop
   | Γ, .fnPtr n C τs τ => P Γ (.fnPtr n C τs τ)
-  | Γ, .shrBorrow α τ => P Γ (.shrBorrow α τ)
+  | Γ, .shrBorrow α τ => P Γ (.shrBorrow α τ) ∨ LftDead Γ (LftVar.toFree? α)
+  | _, .mutBorrow .. => True
+  | _, .resBorrow .. => True
   | Γ, .mutLoan α τ => Value.fnPeel P (Γ.kill (LftVar.toFree? α)) τ
   | Γ, .shrLoan _ τ => Value.fnPeel P Γ τ
   | Γ, .resLoan _ _ _ β τ => Value.fnPeel P (Γ.kill (LftVar.toFree? β)) τ
@@ -699,7 +704,7 @@ theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
     (hP : ∀ (Γ Γ' : LftCtx) (v : Value), Ctx.Le Γ Γ' → P Γ v → P Γ' v) :
     ∀ (v : Value) {Γ Γ' : LftCtx}, Ctx.Le Γ Γ' → v.fnPeel P Γ → v.fnPeel P Γ'
   | .fnPtr .., _, _, h, hp => hP _ _ _ h hp
-  | .shrBorrow .., _, _, h, hp => hP _ _ _ h hp
+  | .shrBorrow .., _, _, h, hp => hp.imp (hP _ _ _ h) h.lftDead
   | .mutLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
   | .shrLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ h hp
   | .resLoan _ _ _ _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
@@ -707,8 +712,8 @@ theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
   | .lit _, _, _, _, hp => hp
   | .var _, _, _, _, hp => hp
   | .tuple _, _, _, _, hp => hp
-  | .mutBorrow .., _, _, _, hp => hp
-  | .resBorrow .., _, _, _, hp => hp
+  | .mutBorrow .., _, _, _, _ => trivial
+  | .resBorrow .., _, _, _, _ => trivial
   | .box _, _, _, _, hp => hp
   | .adt .., _, _, _, hp => hp
   | .cons .., _, _, _, hp => hp
@@ -755,9 +760,12 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse Γ Α m a b h rfl
@@ -773,7 +781,22 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case transRule =>
       intros; rename_i ih₀ ih₁ hm Γ₀ hle hp
       exact ih₁ hm Γ₀ hle (ih₀ hm Γ₀ hle hp)
-  case literalValue | mutBorrow | resBorrow | resBorrowActivate | resBorrowRight | box
+  case mutBorrow | resBorrow | resBorrowActivate | resBorrowRight | mutBorrowDeadRight
+    | sharedMutBorrowDeadRight =>
+      intros
+      subst_vars
+      trivial
+  case shrBorrowDeadRight =>
+      intros; rename_i he₀ he₁ _ hd _ _ _ hm Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact Or.inr (hΓ.lftDead hd)
+  case sharedShrBorrowDeadRight =>
+      intros; rename_i he₀ he₁ hd _ hm Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact Or.inr (hΓ.lftDead hd)
+  case literalValue | box
     | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype
     | ifThenElse =>
       intros; rename_i hp
@@ -782,7 +805,11 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case shrBorrow =>
       intros; rename_i he₀ he₁ hle hs _ _ Γ₀ hΓ hp
       subst he₀ he₁
-      exact hShr (hΓ.lftLe hle) (hs.share_toShared.mono hΓ) hp
+      rcases hp with hp | hd
+      · exact Or.inl (hShr (hΓ.lftLe hle) (hs.share_toShared.mono hΓ) hp)
+      · simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hd ⊢
+        exact Or.inr (LftDead.of_not_liveNonempty fun hl =>
+          (hl.of_le (hΓ.lftLe hle)).not_dead hd)
   case mutLoan =>
       intros; rename_i he₀ he₁ hle _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
@@ -1015,11 +1042,13 @@ private theorem shrOpenInv.not_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {α : Option 
 
 /-- **Inversion of `Subtype-SharedBorrow`.** A subtyping between two shared
     borrows — possibly through `Subtype-Trans` and loans or `⊥` — orders their
-    lifetimes and relates their pointees by shared subtyping. -/
+    lifetimes and relates their pointees by shared subtyping, unless the target
+    borrow is dead (`Subtype-SharedBorrow-Dead-Right` reaches it from any
+    compatible value). -/
 theorem Subtype.shrBorrow_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {α β : Option Lifetime} {τ τ' : Value}
     (h : Subtype D Δ Γ Α (.shrBorrow α τ) (.shrBorrow β τ')) :
-    LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ' := by
+    (LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ') ∨ LftDead Γ β := by
   have := Subtype.fnPeel_transport (P := shrOpenInv D Δ α τ)
     (fun hle ⟨β, τ', he, hl, hs⟩ => ⟨β, τ', he, hle.lftLe hl, hs.mono hle⟩)
     (fun hfg hf => absurd hf (shrOpenInv.not_fnPtr hfg))
@@ -1027,11 +1056,13 @@ theorem Subtype.shrBorrow_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
       simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
       obtain ⟨rfl, rfl⟩ := he
       exact ⟨_, _, rfl, .trans hl hl₀, .transRule hs₀ hs⟩)
-    h Γ (Ctx.Le.refl Γ) ⟨α, τ, rfl, .refl rfl, .refl rfl⟩
-  obtain ⟨β₀, τ₀, he, hl, hs⟩ := this
-  simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
-  obtain ⟨rfl, rfl⟩ := he
-  exact ⟨hl, hs⟩
+    h Γ (Ctx.Le.refl Γ) (Or.inl ⟨α, τ, rfl, .refl rfl, .refl rfl⟩)
+  rcases this with ⟨β₀, τ₀, he, hl, hs⟩ | hd
+  · simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact Or.inl ⟨hl, hs⟩
+  · simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hd
+    exact Or.inr hd
 
 end BorrowCheck.BC
 

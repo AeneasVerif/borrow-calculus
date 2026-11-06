@@ -95,6 +95,14 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | bot hs ht _ _ =>
       subst ht
       cases hw
+  | mutBorrowDeadRight hs ht _ _ _ _
+  | shrBorrowDeadRight hs ht _ _ _ =>
+      subst ht
+      cases hw
+  | sharedMutBorrowDeadRight hs ht _ _
+  | sharedShrBorrowDeadRight hs ht _ _ =>
+      subst ht
+      cases hw
   | resLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact hw
@@ -117,10 +125,10 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | virtualMutLoanSkip hs | fakeMutLoanSkip hs | shrLoan hs | resBorrow hs
   | cyclicResBorrow hs | activatedResBorrow hs | activatedResBorrowSkip hs
   | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResLoanSkip hs
-  | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
+  | box hs | tuple hs | botBot hs | botEnter hs | deadShrBorrowEnter hs | deadMutBorrowEnter hs | shrLoanLeft hs
   | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
       cases hs
-  | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
+  | resBorrowRight ht | resLoanDeadRight ht | bot ht | shrBorrowDeadRight ht | mutBorrowDeadRight ht | mutLoanRight ht
   | shrLoanRight ht =>
       cases ht
   | symbolicElim hs | symbolicSubtype hs =>
@@ -144,7 +152,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hs ht hl hm hc hi | activatedResBorrow hs ht hi ih
   | resBorrowRight ht hi ih | activatedResLoan hs ht hd hc hi hj ih
   | resLoanDeadRight ht hd hc hi hj ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | botBot hs ht hc | bot ht hc | mutLoanRight ht hi ih | shrLoanRight ht hi ih
+  | botBot hs ht hc | bot ht hc | shrBorrowDeadRight ht hc | mutBorrowDeadRight ht hc | mutLoanRight ht hi ih | shrLoanRight ht hi ih
   | adt hs ht hd hα hn hc hi hf hm hj
   | cons hs ht hn hc hm hi ih
   | symbolicElim hs ht hi ih
@@ -187,6 +195,18 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.bot rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
       exact ⟨vis, transparent, π', .enterVirtualBottom rfl hp⟩
+  | deadMutBorrowEnter hs hi ih =>
+      subst hs
+      intro π
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
+        (hread.append (.deadMutBorrow rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
+      exact ⟨vis, transparent, π', .enterDeadMutBorrow rfl hp⟩
+  | deadShrBorrowEnter hs hi ih =>
+      subst hs
+      intro π
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
+        (hread.append (.deadShrBorrow rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
+      exact ⟨vis, transparent, π', .enterDeadShrBorrow rfl hp⟩
   | shrLoanLeft hs hi ih =>
       subst hs
       intro π
@@ -434,7 +454,7 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
       cases hv
       exact ⟨_, ho⟩
   | var hv | derefBox hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | resLoan hv
+  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
   | fieldAdt hv | ifThenElse hv => cases hv
 
@@ -449,7 +469,7 @@ private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
       exact ⟨_, hv⟩
   | var hv hp ho | derefBox hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho
-  | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
+  | shrLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
   | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
 
@@ -464,7 +484,7 @@ private theorem write_resLoan_target {out new : Value} {P : PathElems}
       cases hv
       exact ⟨_, ho⟩
   | var hv | derefBox hv | derefMutBorrow hv
-  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
   | fieldAdt hv | ifThenElse hv => cases hv
 
@@ -480,7 +500,7 @@ private theorem write_resLoan_source {old new : Value} {P : PathElems}
       exact ⟨_, hv⟩
   | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
-  | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
+  | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
   | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
 

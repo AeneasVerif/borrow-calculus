@@ -233,6 +233,22 @@ theorem SharedSubtype.preserves_accessFields
   case bot =>
       intro Γ _ v w a b he₀ he₁ _ hs kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case mutBorrowDeadRight =>
+      intro Γ _ v w α a p c he₀ he₁ hd _ _ _ kind
+      exact accessFieldsBelow_none (by
+        simp only [he₁, accessFields, LftVar.toFree?_monadLift, if_pos hd, ite_self])
+  case shrBorrowDeadRight =>
+      intro Γ _ v w α a p he₀ he₁ hd _ _ kind
+      exact accessFieldsBelow_none (by
+        simp only [he₁, accessFields, LftVar.toFree?_monadLift, if_pos hd, ite_self])
+  case sharedMutBorrowDeadRight =>
+      intro Γ v w α a p c hm he₀ he₁ hd _ kind
+      exact accessFieldsBelow_none (by
+        simp only [he₁, accessFields, LftVar.toFree?_monadLift, if_pos hd, ite_self])
+  case sharedShrBorrowDeadRight =>
+      intro Γ v w α a p hm he₀ he₁ hd _ kind
+      exact accessFieldsBelow_none (by
+        simp only [he₁, accessFields, LftVar.toFree?_monadLift, if_pos hd, ite_self])
   case resLoan =>
       intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc _ ihf kind
       subst hv; subst hw

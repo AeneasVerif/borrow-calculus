@@ -166,7 +166,7 @@ theorem CyclicRepr.spine_image
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
   | cyclicMutBorrow hv hP hr ih
-  | virtualMutLoan hv hP hr ih | bot hv hP hr ih =>
+  | virtualMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih | deadMutBorrow hv hP hr ih =>
       subst_vars
       cases hs
   | derefBox hv hP hr ih =>
@@ -260,6 +260,12 @@ theorem CyclicRepr.write_current_image
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
+      subst_vars
+      cases hs
+  | deadShrBorrow hv hP hout hinner ih =>
+      subst_vars
+      cases hs
+  | deadMutBorrow hv hP hout hinner ih =>
       subst_vars
       cases hs
   | derefBox hv hP hout hinner ih =>

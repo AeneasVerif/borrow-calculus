@@ -85,11 +85,19 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, h.1.1.1.1, optional_fixed h.1.1.1.2,
         substLifetimes_fixed τ_p_0 h.1.1.2, substLifetimes_fixed τ_p h.1.2,
         runtimeValue_substLifetimes_fixed v h.2]
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      simp only [Value.substLifetimes, optional_fixed h.1.1.1.1,
-        substLifetimes_fixed τ_p_0 h.1.1.1.2, substLifetimes_fixed τ_p h.1.1.2,
-        substLifetimes_fixed τ_c_0 h.1.2, substLifetimes_fixed τ_c h.2]
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+          simp only [Value.substLifetimes, optional_fixed h.1.1.1.1,
+            substLifetimes_fixed τ_p_0 h.1.1.1.2, substLifetimes_fixed τ_p h.1.1.2,
+            substLifetimes_fixed τ_c_0 h.1.2, substLifetimes_fixed τ_c h.2]
+      | some v =>
+          simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+          simp only [Value.substLifetimes, optional_fixed h.1.1.1.1.1,
+            substLifetimes_fixed τ_p_0 h.1.1.1.1.2, substLifetimes_fixed τ_p h.1.1.1.2,
+            substLifetimes_fixed τ_c_0 h.1.1.2, substLifetimes_fixed τ_c h.1.2,
+            runtimeValue_substLifetimes_fixed v h.2]
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, lftSet_fixed h.1.1.1, optional_fixed h.1.1.2,
@@ -158,10 +166,17 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       obtain ⟨⟨⟨⟨hA, hb₀, hb⟩, hf⟩, hv⟩, hts⟩ := h
       simp only [Value.substLifetimes, lftSet_fixed hA, hb₀, hb, substLifetimes_fixed f hf,
         runtimeValue_substLifetimes_fixed v hv, type_list_fixed hts]
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      simp only [Value.substLifetimes, optional_fixed h.1.1, substLifetimes_fixed τ₀ h.1.2,
-        substLifetimes_fixed τ h.2]
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+          simp only [Value.substLifetimes, optional_fixed h.1.1, substLifetimes_fixed τ₀ h.1.2,
+            substLifetimes_fixed τ h.2]
+      | some v =>
+          simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+          simp only [Value.substLifetimes, optional_fixed h.1.1.1,
+            substLifetimes_fixed τ₀ h.1.1.2, substLifetimes_fixed τ h.1.2,
+            runtimeValue_substLifetimes_fixed v h.2]
   | box v =>
       simp only [Value.fullLifetimes] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]

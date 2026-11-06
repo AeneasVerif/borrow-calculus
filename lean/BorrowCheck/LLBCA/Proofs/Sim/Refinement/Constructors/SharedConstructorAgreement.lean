@@ -63,7 +63,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     subst_vars
     cases lit with
     | bool | int => simp [BC.Literal.Val.toType, constructorTag] at hn
-  case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple | sharedBot | symbolicElim | symbolicSubtype | bot =>
+  case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple | sharedBot | symbolicElim | symbolicSubtype | bot
+      | mutBorrowDeadRight | shrBorrowDeadRight | sharedMutBorrowDeadRight | sharedShrBorrowDeadRight =>
     intros
     subst_vars
     rename_i hn
@@ -184,7 +185,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.common_source_cons_index
 private def Value.consTransparentChild : Value → Option Value
   | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
-  | .bot v _ => v
+  | .deadMutBorrow _ _ _ _ _ v | .deadShrBorrow _ _ _ v | .bot v _ => v
   | _ => none
 
 private theorem SharedSubtypeVT.cons_transparent
@@ -200,6 +201,7 @@ private theorem SharedSubtypeVT.cons_transparent
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
+  | deadShrBorrowEnter hv hs | deadMutBorrowEnter hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
       subst hv
       simp only [Value.consTransparentChild, Option.some.injEq] at hc
@@ -211,7 +213,8 @@ private theorem SharedSubtypeVT.cons_transparent
       exact (hn hs.mutLoan_cons_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
-  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
+  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr
+  | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
@@ -233,7 +236,8 @@ private theorem SharedSubtypeVT.cml_cons_future
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
+  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr
+  | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -247,13 +251,14 @@ private theorem SharedSubtypeVT.conditional_cons
     SharedSubtypeVT D Δ Γ child (.cons T c ts fields) := by
   cases h with
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht
-  | bot ht | mutLoanRight ht | shrLoanRight ht
+  | bot ht | mutLoanRight ht | shrLoanRight ht | shrBorrowDeadRight ht | mutBorrowDeadRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
   | lit hv | symbolicElim hv | symbolicSubtype hv | var hv | tuple hv
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv
   | shrLoan hv | shrLoanLeft hv | box hv | botBot hv | botEnter hv | adt hv | cons hv
+  | deadShrBorrowEnter hv | deadMutBorrowEnter hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
@@ -281,7 +286,8 @@ theorem SharedSubtypeVT.cons_index_eq
       | shrBorrow | deadShrBorrow
       | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
       | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | bot
-      | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
+      | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr
+      | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
       | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -324,6 +330,16 @@ theorem SharedSubtypeVT.cons_index_eq
       exact hs.cons_index_eq hΩ
         (hr.append (Read.bot rfl rfl (.base rfl rfl)))
         (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+  | deadShrBorrowEnter hv hs =>
+      subst v
+      exact hs.cons_index_eq hΩ
+        (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+  | deadMutBorrowEnter hv hs =>
+      subst v
+      exact hs.cons_index_eq hΩ
+        (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | shrLoanLeft hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -348,7 +364,7 @@ theorem SharedSubtypeVT.cons_index_eq
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
-  | mutLoanRight | shrLoanRight =>
+  | mutLoanRight | shrLoanRight | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [reduceCtorEq]
   | fnPtr hv ht => simp only [reduceCtorEq] at ht
   | cyclicResBorrow | activatedResLoan | activatedResBorrow

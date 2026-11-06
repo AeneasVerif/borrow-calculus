@@ -45,6 +45,9 @@ noncomputable def Value.strictView : Value → Value
   | .box v => .box v.strictView
   | .adt T n cons αs ts vs => .adt T n cons αs ts (Values.strictView vs)
   | .bot (some v) τ => .bot (some v.strictView) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.strictView)
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some v.strictView)
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.strictView τ_i_0 τ
   | v => v
 
@@ -63,9 +66,17 @@ end
   cases v with
   | ifThenElse s b v τ_i_0 τ =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
+  | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
+  | shrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
       simp only [Value.strictView]
+  | deadMutBorrow α p₀ p c₀ c ov =>
+      cases ov with
+      | none => simp only [Value.strictView]
+      | some w => simp only [Value.strictView, Value.toBC]
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp only [Value.strictView]
+      | some w => simp only [Value.strictView, Value.toBC]
   | mutBorrow ℓ α₀ α p₀ p c | virtualMutLoan α₀ α c f ts | fakeMutLoan α c
   | activatedResLoan α p cty β f c | activatedResBorrow α p β f c | box c =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC c]
@@ -124,8 +135,18 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.strictView.AllValidLifetimes Γ := by
   cases v with
   | ifThenElse s b v τ_i_0 τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr => exact h
+  | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
+  | shrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr => exact h
+  | deadMutBorrow α p₀ p c₀ c ov =>
+      cases ov with
+      | none => exact h
+      | some w =>
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1,
+            Value.strictView_allLive h.2.2.2.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => exact h
+      | some w => exact ⟨h.1, h.2.1, h.2.2.1, Value.strictView_allLive h.2.2.2⟩
   | mutBorrow =>
       exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.strictView_allLive h.2.2.2.2⟩
   | virtualMutLoan =>
@@ -209,8 +230,34 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | cyclicResBorrow =>
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
-      | deadMutBorrow | deadShrBorrow =>
-          exact ⟨hw, fun Λ => .refl rfl⟩
+      | deadMutBorrow α p₀ p c₀ c ov =>
+          cases ov with
+          | none => exact ⟨hw, fun Λ => .refl rfl⟩
+          | some w =>
+              obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwv⟩ := hw
+              obtain ⟨hc, hs⟩ := ih (sizeOf w) (by simp at hsize; omega) (v := w) hwv
+                hl.2.2.2.2.2 hi rfl
+              have hf' := forget_image hD hwv hc (Value.strictView_allLive hl.2.2.2.2.2)
+                w.strictView_toBC hf
+              have hct' : CompatType D w.strictView (.mutBorrow α p c) := by
+                simpa only [CompatType, Value.strictView_toBC] using hct
+              exact ⟨⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf', hct', hc⟩,
+                fun Λ => .deadMutBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (.refl rfl)
+                  (hs Λ) hf' hct'⟩
+      | deadShrBorrow α τ₀ τ ov =>
+          cases ov with
+          | none => exact ⟨hw, fun Λ => .refl rfl⟩
+          | some w =>
+              obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwv⟩ := hw
+              obtain ⟨hc, hs⟩ := ih (sizeOf w) (by simp at hsize; omega) (v := w) hwv
+                hl.2.2.2 hi rfl
+              have hf' := forget_image hD hwv hc (Value.strictView_allLive hl.2.2.2)
+                w.strictView_toBC hf
+              have hct' : CompatType D w.strictView (.shrBorrow α τ) := by
+                simpa only [CompatType, Value.strictView_toBC] using hct
+              exact ⟨⟨h₁, h₂, h₃, h₄, hf', hct', hc⟩,
+                fun Λ => .deadShrBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+                  (hs Λ) hf' hct'⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
           exact ⟨Value.WellFormed.fnPtr_toStrict hD hw hl, fun Λ => .refl rfl⟩
       | cyclicResLoan =>

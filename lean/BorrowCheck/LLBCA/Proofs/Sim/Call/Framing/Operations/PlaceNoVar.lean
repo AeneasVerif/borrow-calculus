@@ -26,6 +26,8 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | virtualMutLoan hs hp hi => cases hp
   | fakeMutLoan hs hp hi => cases hp
   | bot hs hp hi => cases hp
+  | deadShrBorrow hs hp hi => cases hp
+  | deadMutBorrow hs hp hi => cases hp
   | shrLoan hs hp hi => cases hp
   | fieldTuple hs hg hp hi => cases hp
   | fieldAdt hs hg hp hi => cases hp
@@ -121,6 +123,16 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro hr hsrc himm hderef
       cases hs
       exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterDeadShrBorrow hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterDeadMutBorrow hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
         (by simpa using hsrc) himm hderef
   | fieldTuple hs hg hp h ih =>
       intro hr hsrc himm hderef

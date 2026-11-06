@@ -60,7 +60,8 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       exact .activatedResLoanSkip rfl
         (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.2.1 hv.2.2.1 hold' hlold hlnew hs)
   | virtualMutLoanSkip he hs
-  | fakeMutLoanSkip he hs | botEnter he hs | shrLoanLeft he hs =>
+  | fakeMutLoanSkip he hs | botEnter he hs | shrLoanLeft he hs
+  | deadMutBorrowEnter he hs | deadShrBorrowEnter he hs =>
       subst v
       have hold' := hold.constructor_child rfl hw hv hlold trivial
       have hc := hw.read_at (Value.preparationChild_read rfl)
@@ -87,7 +88,8 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | fnPtr he ht => cases ht
-  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -140,8 +142,10 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
       | virtualMutLoanSkip he
-      | fakeMutLoanSkip he | botEnter he | shrLoanLeft he => cases he
-      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he => cases he
+      | fakeMutLoanSkip he | botEnter he | shrLoanLeft he
+      | deadMutBorrowEnter he | deadShrBorrowEnter he => cases he
+      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
+      | mutBorrowDeadRight he | shrBorrowDeadRight he => cases he
 
 end BorrowCheck.LLBCA
 

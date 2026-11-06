@@ -19,13 +19,22 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resBorrow he hα hβ hm hf hs =>
       cases he
       exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
+  | @mutBorrowDeadRight _ _ _ α' _ _ he hd hc =>
+      injection he with hα
+      cases α' with
+      | none => simp at hα
+      | some a =>
+          simp at hα
+          subst hα
+          exact hd.not_live hγ
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
   | activatedResBorrow he | activatedResBorrowSkip he | resBorrowRight he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
-  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
+  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | deadMutBorrowEnter he
+  | deadShrBorrowEnter he | bot he | shrBorrowDeadRight he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he

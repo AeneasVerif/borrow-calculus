@@ -23,6 +23,24 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.LLBCA
 
+private theorem Value.WellFormed.deadMutBorrow_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    (h : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).WellFormed D Δ Γ Α allow) :
+    BC.LftDead Γ α := by
+  cases v? with
+  | none => exact h.2.1
+  | some _ => exact h.2.1
+
+private theorem Value.WellFormed.deadShrBorrow_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool} {α : Option Lifetime}
+    {τ₀ τ : BC.Value} {v? : Option Value}
+    (h : (Value.deadShrBorrow α τ₀ τ v?).WellFormed D Δ Γ Α allow) :
+    BC.LftDead Γ α := by
+  cases v? with
+  | none => exact h.1
+  | some _ => exact h.1
+
 
 /-- Place evaluation stops at a function pointer: it has no projection. -/
 private theorem PlaceEval.fnPtr_inv {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {f : String}
@@ -35,6 +53,7 @@ private theorem PlaceEval.fnPtr_inv {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} 
   | ifThenElse hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
   | derefShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
   | cyclicMutLoan hv | enterVirtualBottom hv | enterActivatedResBorrow hv
+  | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | cyclicResBorrow hv | enterReservedLoan hv | enterActivatedResLoan hv
   | fieldTuple hv | fieldAdt hv => cases hv
 
@@ -106,6 +125,7 @@ private theorem PlaceEval.box_step
   | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
   | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp
   | ifThenElse hv hp => cases hv
 
 /- Targets of a shared subtyping from a conditional type: conditionals, bottoms,
@@ -170,6 +190,11 @@ private theorem conditionalReach_forward
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       exact fun hr => ⟨hd, hr⟩
+  | mutBorrowDeadRight hs ht hd _ _ _ | shrBorrowDeadRight hs ht hd _ _
+  | sharedMutBorrowDeadRight hs ht hd _ | sharedShrBorrowDeadRight hs ht hd _ =>
+      subst ht
+      simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht
   | symbolicElim hs ht | symbolicSubtype hs ht =>
       subst hs
@@ -562,6 +587,7 @@ private theorem shared_access_preparation_fuel_supported
                         | derefShrBorrow he | enterSharedLoan he | enterFakeMutLoan he
                         | enterVirtualMutLoan he
                         | enterVirtualBottom he | cyclicMutLoan he | cyclicResBorrow he
+                        | enterDeadMutBorrow he | enterDeadShrBorrow he
                         | fieldTuple he | fieldAdt he | enterActivatedResLoan he
                         | enterActivatedResBorrow he | ifThenElse he => cases he
                       have hread := hr.append (Read.resLoan rfl rfl (.base rfl rfl))
@@ -600,6 +626,7 @@ private theorem shared_access_preparation_fuel_supported
                           himage hl₀ hprep hr₁ hv₁ hctor
                       exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
                   | virtualMutLoanSkip he hs | fakeMutLoanSkip he hs
+                  | deadMutBorrowEnter he hs | deadShrBorrowEnter he hs
                   | botEnter he hs | shrLoanLeft he hs
                   | activatedResLoanSkip he hs | activatedResBorrowSkip he hs =>
                       obtain ⟨e, child, hdesc⟩ : ∃ e child, v.sharedPreparationChild = some (e, child) := by
@@ -638,7 +665,7 @@ private theorem shared_access_preparation_fuel_supported
                   | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
                   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
                   | cyclicResBorrow | activatedResBorrow | resBorrowRight
-                  | mutLoanRight | shrLoanRight =>
+                  | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
                       simp_all only [reduceCtorEq]
                   | fnPtr hfe =>
                       subst hfe
@@ -824,6 +851,7 @@ private theorem shared_access_preparation_fuel_supported
                 simp only [BCValueAllFrozenDeep] at h ⊢
                 exact hf Γ' h
             | virtualMutLoanSkip hv hs
+            | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
             | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                 obtain ⟨e, child, hdesc⟩ :
@@ -885,7 +913,7 @@ private theorem shared_access_preparation_fuel_supported
             | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
             | resLoanDeadRight | resBorrowRight
-            | mutLoanRight | shrLoanRight =>
+            | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
                 simp_all only [reduceCtorEq]
             | fnPtr hfe =>
                 subst hfe
@@ -1021,6 +1049,7 @@ private theorem shared_access_preparation_fuel_supported
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, h.2.1, hf Γ' h.2.2⟩
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
+                | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
                 | botEnter hv hs | shrLoanLeft hv hs
                 | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                     obtain ⟨e, child, hdesc⟩ :
@@ -1110,7 +1139,7 @@ private theorem shared_access_preparation_fuel_supported
                     simp only [BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_inj] at ht
                     obtain ⟨rfl, rfl, rfl⟩ := ht
                     have hwv := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-                    have hd := hwv.2.1
+                    have hd := hwv.deadMutBorrow_dead
                     exact ((BC.LftDead.leDead hd hge).not_live
                       (BC.LftLiveOptV_free.mp hl₀.unfoldStep.1)).elim
                 | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
@@ -1124,9 +1153,14 @@ private theorem shared_access_preparation_fuel_supported
                 | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
                     cases ht
                 | lit hv ht => simp only [reduceCtorEq] at ht
+                | mutBorrowDeadRight ht hd hc =>
+                    simp only [BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_inj] at ht
+                    obtain ⟨rfl, rfl, rfl⟩ := ht
+                    exact (hd.not_live (BC.LftLiveOptV_free.mp hl₀.unfoldStep.1)).elim
                 | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
-                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowRight =>
+                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowRight
+                | shrBorrowDeadRight =>
                   simp_all only [reduceCtorEq]
                 | fnPtr hfe =>
                     subst hfe
@@ -1336,6 +1370,7 @@ private theorem shared_access_preparation_fuel_supported
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, hf Γ' h.2⟩
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
+                | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
                 | botEnter hv hs | shrLoanLeft hv hs
                 | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                     obtain ⟨e, child, hdesc⟩ :
@@ -1387,7 +1422,7 @@ private theorem shared_access_preparation_fuel_supported
                     simp only [BC.Value.shrBorrow.injEq, BC.LftVar.monadLift_inj] at ht
                     obtain ⟨rfl, rfl⟩ := ht
                     have hwv := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-                    have hd := hwv.1
+                    have hd := hwv.deadShrBorrow_dead
                     exact ((BC.LftDead.leDead hd hge).not_live
                       (BC.LftLiveOptV_free.mp hl₀.unfoldStep.1)).elim
                 | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
@@ -1401,10 +1436,14 @@ private theorem shared_access_preparation_fuel_supported
                 | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
                     cases ht
                 | lit hv ht => simp only [reduceCtorEq] at ht
+                | shrBorrowDeadRight ht hd hc =>
+                    simp only [BC.Value.shrBorrow.injEq, BC.LftVar.monadLift_inj] at ht
+                    obtain ⟨rfl, rfl⟩ := ht
+                    exact (hd.not_live (BC.LftLiveOptV_free.mp hl₀.unfoldStep.1)).elim
                 | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | cyclicResBorrow | activatedResBorrow | activatedResLoan
-                | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+                | resLoanDeadRight | resBorrowRight | mutBorrowDeadRight => simp_all only [reduceCtorEq]
                 | fnPtr hfe =>
                     subst hfe
                     obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
@@ -1576,6 +1615,7 @@ private theorem shared_access_preparation_fuel_supported
                 exact ⟨Ω₁, root, _, hprep, hrroot, hvroot, hctor'.sharedSubtypeRec hwf.declsWf hwF,
                   htarget, hlift, hfreeze, hctor'⟩
             | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
+            | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
             | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                 obtain ⟨e, child, hdesc⟩ :
@@ -1637,7 +1677,7 @@ private theorem shared_access_preparation_fuel_supported
             | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
             | resLoanDeadRight | resBorrowRight
-            | mutLoanRight | shrLoanRight =>
+            | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
                 simp_all only [reduceCtorEq]
             | fnPtr hfe =>
                 subst hfe
@@ -1805,6 +1845,7 @@ private theorem shared_access_preparation_fuel_supported
                 fun Γ' h => hlift Γ' (hvalid Γ' h),
                 fun Γ' h => hfreeze Γ' (hfrozen Γ' h), hctor'⟩
           | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
+          | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
           | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
               obtain ⟨e, child, hdesc⟩ :
@@ -1870,7 +1911,7 @@ private theorem shared_access_preparation_fuel_supported
           | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
           | cyclicResBorrow | activatedResBorrow | activatedResLoan
           | resLoanDeadRight | resBorrowRight
-          | mutLoanRight | shrLoanRight =>
+          | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
               simp_all only [reduceCtorEq]
           | fnPtr hfe =>
               subst hfe

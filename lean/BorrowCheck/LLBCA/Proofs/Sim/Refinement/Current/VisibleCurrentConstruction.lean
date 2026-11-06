@@ -41,6 +41,12 @@ theorem CyclicRepr.of_write
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hr.after_child rfl) h⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
@@ -155,6 +161,7 @@ theorem VisibleViewSpine.write_wellFormed
             cases hfalse
   | var hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih | bot hv hp hout hw ih
+  | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
 
@@ -167,6 +174,7 @@ theorem WriteRead.nonempty_not_cycle
   | derefBox hv hp hr | derefMutBorrow hv hp hr | shrLoan hv hp hr
   | fakeMutLoan hv hp hr | resLoan hv hp hr | activatedResLoan hv hp hr
   | activatedResBorrow hv hp hr | virtualBottom hv hp hr
+  | deadShrBorrow hv hp hr | deadMutBorrow hv hp hr
   | fieldTuple hv hi hp hr | fieldAdt hv hi hp hr => subst hv; trivial
 
 theorem WriteRead.shared_disjoint_cycle

@@ -364,6 +364,17 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | bot hv hp hout hw ih =>
       subst_vars
       exact .bot rfl
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      cases hf with
+      | deadMutBorrow hv' hbc =>
+          injection hv'
+          subst_vars
+          exact .deadMutBorrow rfl hbc
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadShrBorrow rfl
   | @fieldTuple source replacement target inner inner' vs i P Q hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -510,6 +521,20 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       exact ⟨hw.hide_forgettable hr hsource.1 (hsource.2.2.1.weak hD),
         (hw.hide_image hr (hsource.2.2.1.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hsource
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) rfl
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hw.hide_forgettable hr hf (hwi.weak hD),
+        (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hsource
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) rfl
+      exact ⟨h₁, h₂, h₃, h₄, hw.hide_forgettable hr hf (hwi.weak hD),
+        (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget

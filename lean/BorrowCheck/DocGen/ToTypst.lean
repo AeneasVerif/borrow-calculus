@@ -242,8 +242,8 @@ partial def mappedArgs
     let (argFn, argArgs) := arg.getAppFnArgs
     let optionalAdtLifetimes := entry.name == "avadt" && i == 3
     let explicitOptionalArgument :=
-      (entry.name == "avdmb" && i == 3) ||
-      (entry.name == "avdsb" && i == 2) ||
+      (entry.name == "avdmb" && i == 5) ||
+      (entry.name == "avdsb" && i == 3) ||
       (entry.name == "avbot" && i == 0) ||
       (entry.name == "avlit" && i == 0) ||
       optionalAdtLifetimes ||

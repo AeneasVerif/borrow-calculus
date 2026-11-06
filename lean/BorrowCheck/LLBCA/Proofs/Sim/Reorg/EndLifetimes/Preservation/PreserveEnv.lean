@@ -189,6 +189,22 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hview⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadMutBorrow rfl hpe', hview⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadShrBorrow rfl hpe', hview⟩
   | fieldTuple hv hlookup hP hinner ih =>
       rename_i innerPre innerOut root component output vs index
         projs rest capa'

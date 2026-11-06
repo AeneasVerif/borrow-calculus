@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 private def Value.placeTransparentChild : Value → Option Value
   | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
-  | .bot v _ => v
+  | .deadMutBorrow _ _ _ _ _ v | .deadShrBorrow _ _ _ v | .bot v _ => v
   | _ => none
 
 private theorem SharedSubtypeVT.adt_transparent
@@ -25,6 +25,7 @@ private theorem SharedSubtypeVT.adt_transparent
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
+  | deadShrBorrowEnter hv hs | deadMutBorrowEnter hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
       subst hv
       simp only [Value.placeTransparentChild, Option.some.injEq] at hc
@@ -36,7 +37,8 @@ private theorem SharedSubtypeVT.adt_transparent
       exact (hn hs.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
-  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
+  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr
+  | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
@@ -59,7 +61,8 @@ private theorem SharedSubtypeVT.cml_adt_future
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
+  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr
+  | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -84,6 +87,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | botBot | botEnter | shrLoanLeft | adt | cons | resBorrow | cyclicResLoan | cyclicResBorrow
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | bot | mutLoanRight | shrLoanRight
+  | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight
   | resLoanDeadRight | resBorrowRight | fnPtr => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
@@ -114,6 +118,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | bot | mutLoanRight | shrLoanRight
       | resLoanDeadRight | resBorrowRight | symbolicElim
+      | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight
       | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs
@@ -168,6 +173,26 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hc := (hroot.append (Read.bot rfl rfl (.base rfl rfl))).det hw
       subst hc
       exact ⟨tables, _, ht, hroot, .botEnter rfl hobs⟩
+  | enterDeadMutBorrow hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
+      subst hv
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
+        (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))) hT hs'
+      obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadMutBorrow tables
+      have hc := (hroot.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))).det hw
+      subst hc
+      exact ⟨tables, _, ht, hroot, .deadMutBorrowEnter rfl hobs⟩
+  | enterDeadShrBorrow hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
+      subst hv
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
+        (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))) hT hs'
+      obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadShrBorrow tables
+      have hc := (hroot.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))).det hw
+      subst hc
+      exact ⟨tables, _, ht, hroot, .deadShrBorrowEnter rfl hobs⟩
   | enterVirtualMutLoan hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv

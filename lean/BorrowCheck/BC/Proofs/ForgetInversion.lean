@@ -181,8 +181,10 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
-      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight
+      ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
       ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse,
@@ -195,8 +197,10 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
-      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight
+      ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
       ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse⟩
@@ -315,6 +319,14 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ τ τ_b he₀ _ _ _ _ ihf _ hw _ _ _
     subst he₀
     exact ForgetHead.of_false (ihf hw)
+  case mutBorrowDeadRight =>
+    intro Γ Α m v₀ v₁ α τ_0 τ_p τ_c he₀ _ _ _ _ _ _ ihf _ hw _ _ _
+    subst he₀
+    exact ForgetHead.of_false (ihf hw)
+  case shrBorrowDeadRight =>
+    intro Γ Α m v₀ v₁ α τ_0 τ he₀ _ _ _ _ _ ihf _ hw _ _ _
+    subst he₀
+    exact ForgetHead.of_false (ihf hw)
   case mutLoanDeadLeft =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ hdead hs ih hm hw inside hfb hH
     subst he₀ he₁ hm
@@ -431,6 +443,12 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     exact absurd (hsh.symm.trans hm) (by decide)
   case sharedBot =>
     intro _ _ m _ _ _ _ hsh _ _ _ hm _ _ _ _
+    exact absurd (hsh.symm.trans hm) (by decide)
+  case sharedMutBorrowDeadRight =>
+    intro _ _ m _ _ _ _ _ _ hsh _ _ _ _ hm _ _ _ _
+    exact absurd (hsh.symm.trans hm) (by decide)
+  case sharedShrBorrowDeadRight =>
+    intro _ _ m _ _ _ _ _ hsh _ _ _ _ hm _ _ _ _
     exact absurd (hsh.symm.trans hm) (by decide)
   case sharedMutLoanRight =>
     intro _ _ m _ _ _ _ _ hsh _ _ _ _ hm _ _ _ _

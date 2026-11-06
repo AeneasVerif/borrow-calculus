@@ -169,7 +169,7 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
           exact ⟨rfl, CurrentViewsList.set hget (ih hs rfl)⟩
   | var hv hPi hout hw ih
   | cyclicMutBorrow hv hPi hout hw ih
-  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
+  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 

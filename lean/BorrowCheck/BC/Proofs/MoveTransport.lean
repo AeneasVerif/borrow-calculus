@@ -139,6 +139,8 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | bot he _ hf _ =>
             subst he
             exact Or.inr hf
+        | mutBorrowDeadRight _ _ hf _ _ => exact Or.inr hf
+        | shrBorrowDeadRight _ _ hf _ => exact Or.inr hf
         | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
@@ -207,6 +209,8 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
+        | mutBorrowDeadRight _ _ hf _ _ => exact Or.inl hf
+        | shrBorrowDeadRight _ _ hf _ => exact Or.inl hf
         | tuple he₀ he₁ hlen hfields =>
             injection he₀ with heμ
             subst heμ; subst he₁
@@ -281,6 +285,8 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
+        | mutBorrowDeadRight _ _ hf _ _ => exact Or.inl hf
+        | shrBorrowDeadRight _ _ hf _ => exact Or.inl hf
         | mutLoan he₀ he₁ hlft hsub =>
             injection he₀ with heα heτ
             rw [LftVar.monadLift_inj] at heα
@@ -350,6 +356,8 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he ht hf hc =>
             subst he
             exact Or.inl hf
+        | mutBorrowDeadRight _ _ hf _ _ => exact Or.inl hf
+        | shrBorrowDeadRight _ _ hf _ => exact Or.inl hf
         | resLoan he ht ha hb hp hc hf =>
             injection he
             subst_free
@@ -449,6 +457,8 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
+        | mutBorrowDeadRight _ _ hf _ _ => exact Or.inl hf
+        | shrBorrowDeadRight _ _ hf _ => exact Or.inl hf
         | shrLoan he₀ he₁ hlft hsub =>
             injection he₀ with heα heτ
             rw [LftVar.monadLift_inj] at heα
@@ -543,6 +553,10 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             have hcl := (Compat.closed_iff hD hcompat).mp hwb.closed
             have hwc := ((Compat.wellFormedL_iff hD hcompat hwb.closed).mp hwb.toL).toWF hcl
             exact fun k hk => Or.inr (Forgettable.cons_inv hD hwc hf k hk)
+        | mutBorrowDeadRight _ _ _ _ hc =>
+            exact absurd hc.toShape (by simp [Value.shape])
+        | shrBorrowDeadRight _ _ _ hc =>
+            exact absurd hc.toShape (by simp [Value.shape])
         | cons he₀ he₁ _ _ hlenυ hfields =>
             injection he₀ with _ _ _ heμ
             subst heμ; subst he₁

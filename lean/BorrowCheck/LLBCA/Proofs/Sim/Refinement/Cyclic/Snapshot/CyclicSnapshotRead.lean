@@ -102,10 +102,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt]
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | deadMutBorrow | deadShrBorrow =>
-      cases e with
-      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-  | bot inner t =>
+  | deadMutBorrow α p₀ p q₀ q inner | deadShrBorrow α t₀ t inner | bot inner t =>
       cases e with
       | bot =>
           cases inner with

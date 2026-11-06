@@ -125,13 +125,13 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC none) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan β vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
   have hcore := hv.2.1.sharedCore_compat
-  have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
+  have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC none).WeakWellFormed D Δ :=
     ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBCWF, hv.2.2.2.1, hv.2.2.2.2, hcore,
       hcore.wf_bwd hs.declsWf hv.2.1.toBCWF⟩
   refine hs.giveBack_extracted hb hl hd
@@ -161,12 +161,12 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β tp₀ tp tc₀ tc vc))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α tf ts))
     (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp tc₀ tc) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp tc₀ tc none) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
-  have hdead : (Value.deadMutBorrow none tp₀ tp tc₀ tc).WeakWellFormed D Δ :=
+  have hdead : (Value.deadMutBorrow none tp₀ tp tc₀ tc none).WeakWellFormed D Δ :=
     ⟨hv.1, hv.2.2.2.1, hv.2.2.2.2⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))

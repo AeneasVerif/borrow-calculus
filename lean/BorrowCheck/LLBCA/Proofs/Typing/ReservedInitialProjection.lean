@@ -111,6 +111,24 @@ private theorem InitialBorrowView.backward
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
       intro ho
       exact ho.elim
+  | mutBorrowDeadRight hs ht hd =>
+      subst ht
+      simp only [InitialBorrowView, LftVar.toFree?_monadLift]
+      intro ho
+      exact absurd hd ho.1
+  | shrBorrowDeadRight hs ht =>
+      subst ht
+      intro ho
+      exact ho.elim
+  | sharedMutBorrowDeadRight hs ht hd =>
+      subst ht
+      simp only [InitialBorrowView, LftVar.toFree?_monadLift]
+      intro ho
+      exact absurd hd ho.1
+  | sharedShrBorrowDeadRight hs ht =>
+      subst ht
+      intro ho
+      exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
   | shrLoanSubsumed hs ht _ _ hi ih =>

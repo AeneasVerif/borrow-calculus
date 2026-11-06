@@ -31,7 +31,7 @@ def Value.toBC : Value → BC.Value
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p_0 τ_p v_c => .mutBorrow α τ_p v_c.toBC
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow α τ_p τ_c
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow β τ_p τ_c
@@ -40,7 +40,7 @@ def Value.toBC : Value → BC.Value
   | .shrLoan true _ α v => .shrLoan α v.toBC
   | .shrLoan false _ _ v => v.toBC
   | .shrBorrow _ _ _ α τ => .shrBorrow α τ
-  | .deadShrBorrow α τ₀ τ => .shrBorrow α τ
+  | .deadShrBorrow α τ₀ τ _ => .shrBorrow α τ
   | .resBorrow true _ _ α τ_p τs _ β τ_f_0 τ_f =>
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f
   | .resBorrow false _ _ _ τ_p τs _ β τ_f_0 τ_f =>
@@ -88,10 +88,12 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .tuple vs => .tuple (vs.map (Value.sharedCore D))
   | .box v => .box (v.sharedCore D)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p_0 τ_c_0
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none => .mutBorrow α τ_p_0 τ_c_0
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) => v.sharedCore D
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
-  | .deadShrBorrow α τ₀ τ => .shrBorrow α τ₀
+  | .deadShrBorrow α τ₀ τ none => .shrBorrow α τ₀
+  | .deadShrBorrow α τ₀ τ (some v) => v.sharedCore D
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan (some α₀) τ_f
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs => τ_f
   | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>

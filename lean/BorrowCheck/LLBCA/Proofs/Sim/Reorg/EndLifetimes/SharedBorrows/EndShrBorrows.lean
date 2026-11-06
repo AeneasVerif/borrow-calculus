@@ -27,8 +27,10 @@ noncomputable def Value.endHardShrBorrows
   | .mutBorrow ℓ α₀ α τ_p₀ τ_p current =>
       .mutBorrow ℓ α₀ α τ_p₀ τ_p
         (current.endHardShrBorrows Γ)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some inner) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some (inner.endHardShrBorrows Γ))
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ Α_c α τ_f τs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current =>
@@ -43,10 +45,12 @@ noncomputable def Value.endHardShrBorrows
       .shrLoan vis ℓ α (inner.endHardShrBorrows Γ)
   | .shrBorrow ℓ α₀ τ₀ α τ =>
       if ¬ BC.LftLive Γ α₀
-      then .deadShrBorrow none τ₀ τ
+      then .deadShrBorrow none τ₀ τ none
       else .shrBorrow ℓ α₀ τ₀ α τ
-  | .deadShrBorrow α τ₀ τ =>
-      .deadShrBorrow α τ₀ τ
+  | .deadShrBorrow α τ₀ τ none =>
+      .deadShrBorrow α τ₀ τ none
+  | .deadShrBorrow α τ₀ τ (some inner) =>
+      .deadShrBorrow α τ₀ τ (some (inner.endHardShrBorrows Γ))
   | .box inner =>
       .box (inner.endHardShrBorrows Γ)
   | .adt T n? cons αs τs vs =>
@@ -124,7 +128,8 @@ def Value.NoHardShrBorrow
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ _ current =>
       current.NoHardShrBorrow Γ
-  | .deadMutBorrow _ _ _ _ _ => True
+  | .deadMutBorrow _ _ _ _ _ none => True
+  | .deadMutBorrow _ _ _ _ _ (some inner) => inner.NoHardShrBorrow Γ
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ current =>
       current.NoHardShrBorrow Γ
@@ -135,7 +140,8 @@ def Value.NoHardShrBorrow
   | .shrLoan _ _ _ inner =>
       inner.NoHardShrBorrow Γ
   | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
-  | .deadShrBorrow _ _ _ => True
+  | .deadShrBorrow _ _ _ none => True
+  | .deadShrBorrow _ _ _ (some inner) => inner.NoHardShrBorrow Γ
   | .box inner => inner.NoHardShrBorrow Γ
   | .adt _ _ _ _ _ vs => Values.NoHardShrBorrow Γ vs
   | .bot none _ => True
@@ -228,8 +234,14 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
         exact ih (sizeOf current) (by
           simp at hsize ⊢
           omega) (v := current) rfl
-    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
-    | deadShrBorrow α τ₀ τ_p => trivial
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner
+    | deadShrBorrow α τ₀ τ_p inner =>
+        cases inner with
+        | none => trivial
+        | some inner =>
+            exact ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) (v := inner) rfl
     | virtualMutLoan α₀ α inner τ_f τs
     | fakeMutLoan α inner
     | shrLoan _ _ α inner
@@ -290,6 +302,12 @@ private theorem Value.NoHardShrBorrow.read
   | bot hsource hQ hinner ih =>
       subst hsource
       exact ih h
+  | deadMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact ih h
+  | deadShrBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact ih h
   | shrLoan hsource hQ hinner ih =>
       subst hsource
       exact ih h
@@ -346,8 +364,18 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.activatedResBorrow rfl rfl hr))
   | cyclicResLoan vis ℓ Α_c β₀ β f ts inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.cyclicResLoan rfl rfl hr))
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => trivial
-  | deadShrBorrow α τ₀ τ => trivial
+  | deadMutBorrow α τ_p_0 p τ_c_0 c inner =>
+      cases inner with
+      | none => trivial
+      | some inner =>
+          exact Value.NoHardShrBorrow.of_reads (v := inner)
+            (fun hr => h (.deadMutBorrow rfl rfl hr))
+  | deadShrBorrow α τ₀ τ inner =>
+      cases inner with
+      | none => trivial
+      | some inner =>
+          exact Value.NoHardShrBorrow.of_reads (v := inner)
+            (fun hr => h (.deadShrBorrow rfl rfl hr))
   | bot inner τ =>
       cases inner with
       | none => trivial

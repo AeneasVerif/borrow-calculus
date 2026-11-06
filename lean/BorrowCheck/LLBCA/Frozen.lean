@@ -73,10 +73,14 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧
       BCValueAllFrozenDeep Γ τ_p ∧ v.Frozen Γ
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .cyclicMutLoan _ _ _ _ _ _ =>
       /- A cyclic mutable loan is never frozen. This mirrors the *derived* fact
          that a cyclic mutable borrow is never frozen in a well-formed value (its
@@ -102,8 +106,11 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ α₀ τ₀ α τ =>
       α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
-  | .deadShrBorrow α τ₀ τ =>
+  | .deadShrBorrow α τ₀ τ none =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ ∧
+        v.Frozen Γ
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen ∧
       BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f_0 ∧

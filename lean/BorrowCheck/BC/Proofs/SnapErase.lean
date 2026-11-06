@@ -1436,11 +1436,11 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
-      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
       ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
@@ -1452,7 +1452,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       ?fIfThenElse).2.1 h hw hw' hc hc'
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
     | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sSharedMutBorrowDeadRight
+    | sSharedShrBorrowDeadRight | sMutLoanDeadLeft | sSharedShrLoanLeft
     | sSharedMutLoanRight | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
@@ -1773,6 +1774,26 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       rw [hE.inv_bot]
       obtain ⟨x', hx, hfx⟩ := ihF hw hc Γ₂ A₂ hΓ hA F G hcov
       exact ⟨x', hx, .bot rfl rfl hfx (hcomp.trans (hx.compat hD (hw.toWF hc))) nofun⟩
+  case mutBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead _ hpc hcv ihF hw hw' hc hc'
+      subst he₀ he₁
+      intro Γ₂ A₂ hΓ hA F G y' hcov hE
+      obtain ⟨c'', rfl, hc''⟩ := hE.inv_mutBorrow
+      obtain ⟨x', hx, hfx⟩ := ihF hw hc Γ₂ A₂ hΓ hA F G hcov
+      have hwy := hw'.toWF hc'
+      have hcc := hc''.compat hD (Value.WellFormed.mutBorrow_iff.mp hwy).2.2.1
+      exact ⟨x', hx, .mutBorrowDeadRight rfl rfl (by decide) (hΓ.lftDead hdead) hfx
+        (hpc.trans hcc)
+        ((hx.compat hD (hw.toWF hc)).symm.trans
+          (hcv.trans ((SnapErasure.mutBorrow hc'').compat hD hwy)))⟩
+  case shrBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead _ hcv ihF hw hw' hc hc'
+      subst he₀ he₁
+      intro Γ₂ A₂ hΓ hA F G y' hcov hE
+      rw [hE.inv_shrBorrow]
+      obtain ⟨x', hx, hfx⟩ := ihF hw hc Γ₂ A₂ hΓ hA F G hcov
+      exact ⟨x', hx, .shrBorrowDeadRight rfl rfl (by decide) (hΓ.lftDead hdead) hfx
+        ((hx.compat hD (hw.toWF hc)).symm.trans hcv)⟩
   case mutLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
       subst he₀ he₁

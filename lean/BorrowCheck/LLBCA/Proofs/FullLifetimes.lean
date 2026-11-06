@@ -27,9 +27,12 @@ def Value.fullLifetimes : Value → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅
   | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       {α₀} ∪ optionalLifetimeSet α ∪ τ_p_0.fullLifetimes ∪ τ_p.fullLifetimes ∪ v.fullLifetimes
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
       optionalLifetimeSet α ∪ τ_p_0.fullLifetimes ∪ τ_p.fullLifetimes ∪
         τ_c_0.fullLifetimes ∪ τ_c.fullLifetimes
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      optionalLifetimeSet α ∪ τ_p_0.fullLifetimes ∪ τ_p.fullLifetimes ∪
+        τ_c_0.fullLifetimes ∪ τ_c.fullLifetimes ∪ v.fullLifetimes
   | .cyclicMutLoan _ _ Α_c α τ_f τs =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet α ∪ τ_f.fullLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅
@@ -47,7 +50,9 @@ def Value.fullLifetimes : Value → Finset Lifetime
       (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪
         vs.foldl (fun acc v => acc ∪ v.fullLifetimes) ∅
-  | .deadShrBorrow α τ₀ τ => optionalLifetimeSet α ∪ τ₀.fullLifetimes ∪ τ.fullLifetimes
+  | .deadShrBorrow α τ₀ τ none => optionalLifetimeSet α ∪ τ₀.fullLifetimes ∪ τ.fullLifetimes
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      optionalLifetimeSet α ∪ τ₀.fullLifetimes ∪ τ.fullLifetimes ∪ v.fullLifetimes
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.fullLifetimes ∪
         τ_f_0.fullLifetimes ∪ τ_f.fullLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅

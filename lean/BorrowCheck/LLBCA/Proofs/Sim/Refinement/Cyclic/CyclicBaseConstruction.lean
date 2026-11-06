@@ -18,6 +18,7 @@ theorem Read.cyclicResBorrow_eq
   | base hp hv => exact ⟨hp, hv⟩
   | var hv | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+  | deadShrBorrow hv | deadMutBorrow hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
@@ -30,6 +31,7 @@ theorem Write.cyclicResBorrow_no_child
   | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho
+  | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | cyclicResLoan hv hp ho
   | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho | ifThenElse hv hp ho => cases ho
 
@@ -71,6 +73,12 @@ theorem Write.refine_cyclicBase_repr
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hread.after_child rfl) rfl⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
@@ -369,6 +377,12 @@ theorem Write.rebase_cyclicBase_forgettable
   | bot hv hp hout hw ih =>
       subst_vars
       exact .bot rfl
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadShrBorrow rfl
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadMutBorrow rfl (Forgettable.deadMutBorrow_inv hf)
   | @fieldTuple source replacement target inner inner' vs i P Q hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -554,6 +568,22 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.2.2.1 hc' hsource.1
       exact ⟨hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      obtain ⟨h₁, h₂, h₃, h₄, hfv, hcv, hwv⟩ := hsource
+      have hr := hread.after_child rfl
+      have hb := hw.rebase_cyclicBase_image hr hs (hwv.weak hD)
+      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hwv rfl
+      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hwv hc' hfv
+      exact ⟨h₁, h₂, h₃, h₄, hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hcv, hc'⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hfv, hcv, hwv⟩ := hsource
+      have hr := hread.after_child rfl
+      have hb := hw.rebase_cyclicBase_image hr hs (hwv.weak hD)
+      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hwv rfl
+      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hwv hc' hfv
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hcv, hc'⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -664,6 +694,12 @@ theorem Write.toBC_eq_of_same
       cases vis with
       | false | true => simp only [Value.toBC, hc]
   | bot hv hp ho hi ih =>
+      subst_vars
+      simp only [Value.toBC]
+  | deadShrBorrow hv hp ho hi ih =>
+      subst_vars
+      simp only [Value.toBC]
+  | deadMutBorrow hv hp ho hi ih =>
       subst_vars
       simp only [Value.toBC]
   | @fieldTuple source new target c c' vs i P Q hv hget hp ho hi ih =>

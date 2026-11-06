@@ -207,6 +207,23 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       Compat D τ_b τ →
       Value.WellFormed D Δ τ_b →
       SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableBorrow-Dead-Right -/
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ_p τ_c : Value},
+      v₁ = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ →
+      Compat D τ_p τ_c →
+      Compat D v₀ (.mutBorrow α τ_p τ_c) →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedBorrow-Dead-Right -/
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ : Value},
+      v₁ = .shrBorrow α τ →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ →
+      Compat D v₀ (.shrBorrow α τ) →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
@@ -457,6 +474,15 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       v₀ = τ → v₁ = .bot τ_b → Forgettable D Δ Γ Α false τ → Compat D τ_b τ →
       Value.WellFormed D Δ τ_b →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | mutBorrowDeadRight {n Γ Α v₀ v₁ α τ_p τ_c} :
+      v₁ = .mutBorrow α τ_p τ_c → LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ → Compat D τ_p τ_c →
+      Compat D v₀ (.mutBorrow α τ_p τ_c) →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | shrBorrowDeadRight {n Γ Α v₀ v₁ α τ} :
+      v₁ = .shrBorrow α τ → LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ → Compat D v₀ (.shrBorrow α τ) →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanDeadLeft {n Γ Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
       SubtypeTFHeight D Δ n Γ Α τ τ' →
@@ -570,6 +596,7 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -637,6 +664,12 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc _
       exact .bot he₀ he₁ hf hc nofun
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc
+      exact .mutBorrowDeadRight rfl he (by decide) hdead hf hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc
+      exact .shrBorrowDeadRight rfl he (by decide) hdead hf hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       exact .mutLoanDeadLeft he₀ he₁ (by decide) hdead ih
@@ -843,6 +876,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Α' hΑ
@@ -905,6 +939,12 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc hwf _ hΑ''
       exact .bot he₀ he₁ (hf.change_alpha hΑ''.forgettable) hc hwf
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΑ''
+      exact .mutBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc _ hΑ''
+      exact .shrBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih Α'' hΑ''
       exact .mutLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
@@ -975,6 +1015,7 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Γ' hΓΓ'
@@ -1042,6 +1083,12 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc hwf _ hΓ
       exact .bot he₀ he₁ (hf.mono hΓ) hc hwf
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΓ
+      exact .mutBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc _ hΓ
+      exact .shrBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
       exact .mutLoanDeadLeft he₀ he₁ (hΓ.lftDead hdead) (ih _ hΓ)
@@ -1102,6 +1149,7 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1156,6 +1204,12 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   case box => intros; rename_i he₀ he₁ _ ih; exact .box he₀ he₁ ih
   case tuple => intros; rename_i he₀ he₁ hn _ ih; exact .tuple he₀ he₁ hn ih
   case bot => intros; rename_i he₀ he₁ hf hc hwf; exact .bot he₀ he₁ hf hc hwf
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc
+    exact .mutBorrowDeadRight he hd hf hpc hc
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc
+    exact .shrBorrowDeadRight he hd hf hc
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih
     exact .mutLoanDeadLeft he₀ he₁ hd ih
@@ -1219,6 +1273,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1319,6 +1374,16 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hf hc hwA m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .bot he₀ he₁ ((hf.mono hΓ).change_alpha hΑ.forgettable) hc hwA
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .mutBorrowDeadRight he (hΓ.lftDead hd)
+      ((hf.mono hΓ).change_alpha hΑ.forgettable) hpc hc
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .shrBorrowDeadRight he (hΓ.lftDead hd)
+      ((hf.mono hΓ).change_alpha hΑ.forgettable) hc
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1425,6 +1490,7 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1508,6 +1574,12 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
   case bot => intros; rename_i he₀ he₁ hf hc hwA; exact ⟨1, .bot he₀ he₁ hf hc hwA⟩
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc
+    exact ⟨1, .mutBorrowDeadRight he hd hf hpc hc⟩
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc
+    exact ⟨1, .shrBorrowDeadRight he hd hf hc⟩
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih
     obtain ⟨n, h⟩ := ih
@@ -2827,6 +2899,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant d
@@ -3587,6 +3660,94 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             exact .bot rfl rfl hforget
               (Compat.trans (hdr.compatL (Value.WellFormed.bot_iff.mp hf.wf).toLayout) (hg ▸ hcompat))
               (hdr.shared.wf.wfInst (Value.WellFormed.bot_iff.mp hf.wf))
+        | _ => simp [Value.substDecl] at he
+  case mutBorrowDeadRight =>
+      intro Γ' Α₀ v w α τp τc he1 hd hforget hpc hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutBorrowDeadRight he1 hd hforget hpc hc
+      subst he1
+      refine ⟨?_, ?_,
+        fun hp he hlv hlw => .mutBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
+          (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
+        fun hp he hlv hlw => .mutBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
+          (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
+      · intro hp he hlv hlw
+        cases f with
+        | mutBorrow γ gp gc =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutBorrow_inv
+            have hgp := hf.mutBorrow_inv_promise
+            have hcv := Compat.trans (he ▸ hc) (hdr.compat hf.wf)
+            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα hgpe hgce
+            rw [LftVar.monadLift_inj] at hα
+            subst hgpe; subst hgce
+            exact .mutBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget
+              (Compat.trans ((hdr.compat hgp.wf).symm) (Compat.trans hpc (hdr.compat hg.wf))) hcv
+        | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Value.substDecl] at he
+      · intro hp he hlv hlw
+        cases f with
+        | mutBorrow γ gp gc =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutBorrow_inv
+            have hgp := hf.mutBorrow_inv_promise
+            have hcv := Compat.trans (he ▸ hc) ((hdr.compat hf.wf).symm)
+            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα hgpe hgce
+            rw [LftVar.monadLift_inj] at hα
+            subst hgpe; subst hgce
+            exact .mutBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget
+              (Compat.trans (hdr.compat hgp.wf) (Compat.trans hpc ((hdr.compat hg.wf).symm))) hcv
+        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Value.substDecl] at he
+  case shrBorrowDeadRight =>
+      intro Γ' Α₀ v w α τ he1 hd hforget hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrBorrowDeadRight he1 hd hforget hc
+      subst he1
+      refine ⟨?_, ?_,
+        fun hp he hlv hlw => .shrBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
+        fun hp he hlv hlw => .shrBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
+      · intro hp he hlv hlw
+        cases f with
+        | shrBorrow γ g =>
+            obtain ⟨i, hi, rfl, hq, _⟩ := hf.shrBorrow_inv
+            have hcv := Compat.trans (he ▸ hc) (hdr.compat hf.wf)
+            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα _
+            rw [LftVar.monadLift_inj] at hα
+            exact .shrBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget hcv
+        | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Value.substDecl] at he
+      · intro hp he hlv hlw
+        cases f with
+        | shrBorrow γ g =>
+            obtain ⟨i, hi, rfl, hq, _⟩ := hf.shrBorrow_inv
+            have hcv := Compat.trans (he ▸ hc) ((hdr.compat hf.wf).symm)
+            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα _
+            rw [LftVar.monadLift_inj] at hα
+            exact .shrBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget hcv
+        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case mutLoanDeadLeft =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
@@ -4876,7 +5037,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
       | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
   | symbolicElim he₀ he₁ =>
@@ -4913,7 +5074,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
       | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
   | symbolicSubtype he₀ he₁ h =>
@@ -4950,7 +5111,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
       | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
   | literalValue he₀ he₁ =>
@@ -4992,7 +5153,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicSubtype _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
       | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
   | ifThenElse he₀ he₁ h₀' h₁' =>
@@ -5033,7 +5194,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
       | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
   | resLoanRight he hd hpc hcf g hwp hwc =>
@@ -5086,7 +5247,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
             (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he
+      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
       | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
@@ -5133,7 +5294,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
             (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he
+      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
       | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
@@ -5187,7 +5348,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
             (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he
+      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
       | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
@@ -5237,7 +5398,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
             (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he
+      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
       | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
@@ -5288,6 +5449,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he hd hf _ hcomp =>
+          injection he
+          subst_free
+          exact .mutBorrowDeadRight rfl (LftDead.leDead hd hle) hf
+            (Value.WellFormedL.mutBorrow_iff.mp hfinal).1 (hcomp.trans hcompat)
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5346,6 +5513,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he hd hf hcomp =>
+          injection he
+          subst_free
+          exact .shrBorrowDeadRight rfl (LftDead.leDead hd hle) hf (hcomp.trans hcompat)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5402,6 +5574,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5468,6 +5642,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5531,6 +5707,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5592,6 +5770,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             (SubtypeTFHeight.cut hD g h (Value.WellFormedL.box_iff.mp hw) focus)
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5650,6 +5830,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             SubtypeTFHeight.cut hD (g i hi) (h i (by omega))
               (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi)) focus)
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5702,6 +5884,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -5726,6 +5910,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       subst he₀
       exact .bot rfl he₁ (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
         (hc.trans (h₀.erase.toCompat hD hw).symm) hwb
+  | mutBorrowDeadRight he hd hf hpc hc =>
+      exact .mutBorrowDeadRight he hd (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf) hpc
+        ((h₀.erase.toCompat hD hw).trans hc)
+  | shrBorrowDeadRight he hd hf hc =>
+      exact .shrBorrowDeadRight he hd (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
+        ((h₀.erase.toCompat hD hw).trans hc)
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
@@ -5763,6 +5953,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
@@ -5826,6 +6018,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
@@ -5908,6 +6102,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | box _ he _ => cases he
           | tuple _ he _ _ => cases he
           | bot _ he _ _ => cases he
+          | mutBorrowDeadRight he _ _ _ _ => cases he
+          | shrBorrowDeadRight he _ _ _ => cases he
           | mutLoanDeadLeft he₀ he hd' g =>
               subst he₀; subst he
               exact .mutLoanDeadLeft rfl rfl hd'
@@ -5992,6 +6188,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
@@ -6054,6 +6252,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
@@ -6119,6 +6319,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
@@ -6218,6 +6420,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
@@ -6329,11 +6533,11 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
-      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
       ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
@@ -6345,7 +6549,8 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       ?fIfThenElse).2.1 h hw₀ hw₁ hc₀ hc₁
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
     | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sSharedMutBorrowDeadRight
+    | sSharedShrBorrowDeadRight | sMutLoanDeadLeft | sSharedShrLoanLeft
     | sSharedMutLoanRight | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
@@ -6472,6 +6677,14 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       have hW' := (SubtypeM.bot (m := .regular) he₀ he₁ hforget hcompat nofun).wf_fwd hD hW
       subst he₀; subst he₁
       exact .bot rfl rfl hforget hcompat (Value.WellFormed.bot_iff.mp hW')
+  case mutBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead hforget hpc hcompat _ _ _ _ _ _
+      subst he₀; subst he₁
+      exact .mutBorrowDeadRight rfl hdead hforget hpc hcompat
+  case shrBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead hforget hcompat _ _ _ _ _ _
+      subst he₀; subst he₁
+      exact .shrBorrowDeadRight rfl hdead hforget hcompat
   case mutLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc' hW
       subst he₀; subst he₁

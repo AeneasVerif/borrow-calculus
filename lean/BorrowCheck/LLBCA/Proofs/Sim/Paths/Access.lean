@@ -166,7 +166,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv (α := some _) hwf.fnPtrShaped hto with
-        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, v?, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             (by
@@ -181,7 +181,8 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
             (v := .mutBorrow ℓ α₀ _ τ_p₀ _ v_cur)
             rfl rfl (Or.inl rfl) hpe
-      · exact (hwf.2.1.not_live hal.1).elim
+      · have hnone := hwf.deadMutBorrow_lifetime_eq_none hal
+        simp at hnone
       · /- A cyclic mutable borrow is a *dead* borrow, so it is refuted exactly
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/

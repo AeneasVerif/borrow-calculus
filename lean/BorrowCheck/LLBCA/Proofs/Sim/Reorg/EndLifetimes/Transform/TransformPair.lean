@@ -93,6 +93,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
             hcomponents j hjSource)
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
+  | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hc)
+  | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf
@@ -116,6 +118,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
@@ -259,6 +263,8 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
@@ -683,6 +689,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
           hcomponents j (by simpa using hjSource)
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
+  | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hc)
+  | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf
@@ -705,6 +713,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
@@ -829,6 +839,8 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with

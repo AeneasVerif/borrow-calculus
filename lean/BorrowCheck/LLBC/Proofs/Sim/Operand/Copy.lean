@@ -149,6 +149,16 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact ih hD hw.2.1 he
+  | deadMutBorrowSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.2.2.2.2.2.2.2.2 he
+  | deadShrBorrowSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.2.2.2.2 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}

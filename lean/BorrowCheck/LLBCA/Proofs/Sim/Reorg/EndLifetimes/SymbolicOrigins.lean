@@ -22,11 +22,11 @@ private def Value.returnObservations : Value → List ReturnObservation
   | .fakeMutLoan _ child | .shrLoan _ _ _ child | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .cyclicResLoan _ _ _ _ _ _ _ child => child.returnObservations
-  | .bot inner _ =>
+  | .bot inner _ | .deadMutBorrow _ _ _ _ _ inner | .deadShrBorrow _ _ _ inner =>
       match inner with
       | none => []
       | some child => child.returnObservations
-  | .deadMutBorrow .. | .deadShrBorrow .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => []
 
 private def ReturnObservation.At : ReturnObservation → Value → Prop
@@ -107,7 +107,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           exact returnObservation_prepend (e := .loan) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
-      | bot inner τ =>
+      | bot inner τ | deadMutBorrow _ _ _ _ _ inner | deadShrBorrow _ _ _ inner =>
           cases inner with
           | none => simp only [Value.returnObservations, List.not_mem_nil] at ha
           | some child =>
@@ -122,8 +122,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           apply returnObservation_prepend (e := .field i)
           · simpa only [Value.childAt, he] using List.getElem?_eq_getElem hi
           · exact ih (sizeOf child) (by simp at hn; omega) ha rfl
-      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | deadMutBorrow
-      | deadShrBorrow | fnPtr =>
+      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
           simp only [Value.returnObservations, List.not_mem_nil] at ha
 
 private theorem Read.returnObservations {v w : Value} {P : PathElems}
@@ -132,7 +131,7 @@ private theorem Read.returnObservations {v w : Value} {P : PathElems}
   | base hp hw => subst_vars; exact List.Subset.refl _
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | cyclicMutBorrow hv hp hi ih
-  | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | bot hv hp hi ih | shrLoan hv hp hi ih
+  | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | shrLoan hv hp hi ih 
   | resLoan hv hp hi ih | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
   | cyclicResLoan hv hp hi ih =>
       subst_vars
@@ -166,12 +165,26 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
   case transRule =>
     intro Α Λ v mid w hs ht ihs iht a ha
     exact ihs (iht ha)
-  case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
+  case deadMutBorrow =>
+    intro Α Λ v w α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hv hw _ _ _
+    subst hv hw
+    cases v? with
+    | none => simp only [Value.returnObservations, List.Subset.refl]
+    | some x => simp only [Value.returnObservations, List.Subset.refl]
+  case deadShrBorrow =>
+    intro Α Λ v w α β τ₀ τ τ' v? hv hw _ _
+    subst hv hw
+    cases v? with
+    | none => simp only [Value.returnObservations, List.Subset.refl]
+    | some x => simp only [Value.returnObservations, List.Subset.refl]
+  case literalValue | cyclicMutBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty
     | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
     intros; subst_vars
     simpa only [Value.returnObservations] using List.Subset.refl _
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
+    | deadMutBorrowValue | deadShrBorrowValue
+    | mutBorrowDeadRight | shrBorrowDeadRight
     | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight | activatedResBorrow
     | activatedResLoan | resLoan | fakeMutLoanDeadLeft | shrLoanDeadLeft
     | activatedResBorrowLeft | activatedResLoanLeft =>
@@ -251,7 +264,7 @@ private theorem Write.returnObservation_head {v w new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp hw hi
   | virtualMutLoan hv hp hw hi | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi
   | resLoan hv hp hw hi | activatedResLoan hv hp hw hi | activatedResBorrow hv hp hw hi
-  | cyclicResLoan hv hp hw hi | bot hv hp hw hi
+  | cyclicResLoan hv hp hw hi | bot hv hp hw hi | deadMutBorrow hv hp hw hi | deadShrBorrow hv hp hw hi 
   | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi =>
       subst_vars
       cases a with
@@ -338,7 +351,10 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases h with
   | deadMutBorrow hr hw | deadShrBorrow hr hw =>
       apply hw.returnOrigins_of_subset hr
-      simp only [Value.returnObservations, List.Subset.refl]
+      rename_i v?
+      cases v? with
+      | none => simp only [Value.returnObservations, List.Subset.refl]
+      | some w => simp only [Value.returnObservations, List.Subset.refl]
   | shrBorrowKeep hr hd hl hw | shrLoan hr hd hw
   | mutBorrowKeep hr hd hl hw | fakeMutLoan hr hd hw
   | cyclicMutBorrowKeep hr hw | cyclicMutLoan hr hd hw
@@ -454,7 +470,7 @@ theorem DirectReorgEnd.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
-    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
     (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
     Ω.ReturnOrigins Ω₂ := by
@@ -472,7 +488,7 @@ private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
-    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
     (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
     (∀ {π s vis lv}, EnvRead Ω₂ π (.lit (some (s, vis)) lv) →

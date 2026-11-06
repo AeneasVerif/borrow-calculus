@@ -146,7 +146,7 @@ private theorem Env.dissolve_no_read_at_moved_source
     {v_f r : Value} {Q : PathElems}
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -171,7 +171,7 @@ private theorem Env.dissolve_no_read_at_moved_source
   have hread₁ :=
     (EnvWrite.read_disjoint hwrite_l hdisj').mp hread
   have hinside :
-      Read (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)
+      Read (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none)
         (.cycle :: Q) r :=
     (hwrite_b.read_append (π' := .cycle :: Q)).mp hread₁
   have hpath := hinside.deadMutBorrow_none_eq
@@ -185,7 +185,7 @@ private theorem Env.dissolve_target_pos_branches
     {v_f r r' : Value} {vis_l : Bool}
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hread : EnvRead Ω₂ π r)
@@ -230,7 +230,7 @@ private theorem Env.dissolve_target_pos_trace
     {v_f r r' : Value} {vis_l : Bool}
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hread : EnvRead Ω₂ π r)
@@ -277,7 +277,7 @@ private theorem Env.dissolve_mutLoanOrigin
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -319,7 +319,7 @@ private theorem Env.dissolve_mutBorrowOrigin
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -369,7 +369,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -431,7 +431,7 @@ private theorem Env.dissolve_shrLoanOriginOrFresh
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -475,7 +475,7 @@ theorem Env.dissolve_shrBorrowOrigin
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -514,7 +514,7 @@ private theorem Env.dissolve_cyclicMutLoanOrigin
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -549,7 +549,7 @@ private theorem Env.dissolve_cyclicMutBorrowOriginTrace
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -591,7 +591,7 @@ private theorem Env.dissolve_cyclicMutBorrowOrigin
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -620,7 +620,7 @@ private theorem Env.dissolve_mutLoanTarget
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -686,7 +686,7 @@ private theorem Env.dissolve_mutBorrowTarget
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -748,7 +748,7 @@ private theorem Env.dissolve_cyclicMutLoanTarget
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -816,10 +816,10 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hdata_b :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC
         (Value.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c).toBC)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
@@ -883,7 +883,7 @@ theorem Env.dissolve_no_outer_cyclicMutLoan {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -939,7 +939,7 @@ theorem Env.dissolve_no_outer_cyclicMutBorrow {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -958,7 +958,7 @@ theorem Env.dissolve_no_outer_cyclicMutBorrow {allowDead : Bool}
           (.cyclicMutBorrow ℓ₀ Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c) :=
         (EnvWrite.read_disjoint hwrite_l hdisj).mp hread
       have hinside :
-          Read (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) []
+          Read (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) []
             (.cyclicMutBorrow ℓ₀ Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c) :=
         (hwrite_b.read_append (π' := [])).mp (by simpa using hread₁)
       have heq := Read.det hinside (.base rfl rfl)
@@ -979,7 +979,7 @@ private theorem Env.dissolve_mlUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1058,7 +1058,7 @@ private theorem Env.dissolve_cmlUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1090,7 +1090,7 @@ private theorem Env.dissolve_cmbUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1123,7 +1123,7 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1240,7 +1240,7 @@ private theorem Env.dissolve_slUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1378,7 +1378,7 @@ private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
     {v_c v_f v v' : Value} {d : ReservedDescriptor}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hΛ : Ω.loanSet ⊆ Λ)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
@@ -1435,7 +1435,7 @@ private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
     {v_c v_f v v' : Value} {d : ReservedDescriptor}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
@@ -1481,7 +1481,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1620,7 +1620,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1707,7 +1707,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1750,7 +1750,7 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
@@ -1817,10 +1817,10 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f₀ τs₀))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hdata_b :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC
         (Value.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c).toBC)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
@@ -1872,10 +1872,10 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
       (.cyclicMutLoan vis₀ ℓ₀ Α₀ α_l τ_f₀ τs₀))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hdata_b :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC
         (Value.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c).toBC)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
@@ -1939,7 +1939,7 @@ theorem Env.dissolve_noHardShrBorrow
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)

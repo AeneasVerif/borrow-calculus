@@ -80,10 +80,15 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .mutBorrow rfl (by simpa only [hr.toBC_eq] using hs) (hr.forgettable hf)
-  | deadMutBorrow hv hf =>
+  | @deadMutBorrow Α inside v β τ_p_0 τ_p τ_c_0 τ_c ov hv hf =>
       subst v
-      rw [h.invert]
-      exact .deadMutBorrow rfl hf
+      cases ov with
+      | none =>
+          rw [h.invert]
+          exact .deadMutBorrow rfl hf
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          exact .deadMutBorrow rfl hf
   | mutLoan hv hf =>
       subst v
       rw [h.invert]
@@ -112,10 +117,15 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       exact .shrBorrow rfl
-  | @deadShrBorrow Α inside v β τ c hv =>
+  | @deadShrBorrow Α inside v β τ c ov hv =>
       subst v
-      rw [h.invert]
-      exact .deadShrBorrow rfl
+      cases ov with
+      | none =>
+          rw [h.invert]
+          exact .deadShrBorrow rfl
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          exact .deadShrBorrow rfl
   | box hv hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -222,14 +232,26 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ds, rfl, hr⟩ := h.invert
       obtain ⟨es, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      have heq := h.invert
-      subst mid
-      exact h'
-  | deadShrBorrow α τ₀ τ =>
-      have heq := h.invert
-      subst mid
-      exact h'
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          have heq := h.invert
+          subst mid
+          exact h'
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          obtain ⟨e, rfl, hr'⟩ := h'.invert
+          exact ⟨rfl, hr.trans hD hr' hw.2.2.2.2.2.2.2.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          have heq := h.invert
+          subst mid
+          exact h'
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          obtain ⟨e, rfl, hr'⟩ := h'.invert
+          exact ⟨rfl, hr.trans hD hr' hw.2.2.2.2.2.2⟩
   | bot c τ =>
       cases c with
       | none =>
@@ -359,6 +381,16 @@ theorem InitialViews.write
       obtain ⟨child, rfl, hc⟩ := h.invert
       obtain ⟨out, hw', hr⟩ := ih hc hnew
       exact ⟨_, .bot rfl rfl rfl hw', rfl, hr⟩
+  | deadMutBorrow hv hPi hout hw ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .deadMutBorrow rfl rfl rfl hw', rfl, hr⟩
+  | deadShrBorrow hv hPi hout hw ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .deadShrBorrow rfl rfl rfl hw', rfl, hr⟩
   | fieldTuple hv hget hPi hout hw ih =>
       subst_vars
       obtain ⟨ws, rfl, hfields⟩ := h.invert

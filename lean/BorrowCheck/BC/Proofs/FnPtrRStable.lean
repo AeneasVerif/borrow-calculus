@@ -466,9 +466,12 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse
@@ -610,6 +613,14 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     rw [Value.WellFormed.shrLoan_iff] at hw'
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
     exact .shrLoanRight rfl rfl (ih hm γ hγ _ hw hw'.1)
+  case mutBorrowDeadRight =>
+    intros
+    rename_i _ _ hne _ _ _ _ _ hm _ _ _ _ _
+    exact absurd hm hne
+  case shrBorrowDeadRight =>
+    intros
+    rename_i _ _ hne _ _ _ _ hm _ _ _ _ _
+    exact absurd hm hne
   case adt =>
     intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' h₀ h₁ hd hlenα hlfts hlenτ _ ih hm γ hγ Α' hw hw'
     subst h₀ h₁ hm
@@ -719,6 +730,10 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
   case sharedBot =>
     intros
     rename_i hms _ _ _ hm _ _ _ _ _
+    exact absurd (hms.symm.trans hm) (by decide)
+  case sharedMutBorrowDeadRight | sharedShrBorrowDeadRight =>
+    intros
+    rename_i hms _ _ _ _ hm _ _ _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case sharedMutLoanRight =>
     intros

@@ -31,6 +31,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
   | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
   | activatedResLoan hv hp ht hi | activatedResBorrow hv hp ht hi | bot hv hp ht hi
+  | deadMutBorrow hv hp ht hi | deadShrBorrow hv hp ht hi
   | fieldTuple hv hg hp ht hi | fieldAdt hv hg hp ht hi =>
       subst source
       subst target
@@ -87,9 +88,9 @@ theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
 
 private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
     {Ω Ω' : Env} {π_b π : Path} {old v : Value} {d : ReservedDescriptor}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c  none: Value).toBC old.toBC)
     (hb : EnvRead Ω π_b old)
-    (hw : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c) Ω')
+    (hw : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω')
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
     (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ v₀ d₀, EnvRead Ω π v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
@@ -185,9 +186,9 @@ theorem Env.returnReservedTransport {D Δ Γ}
     (hchild : ∀ e, parent.childAt e = if e = edge then some source else none)
     (hloan : loan.reservedDescriptor = none) (hleaf : ∀ e, loan.childAt e = none)
     (hdisj : Path.Disjoint π_l π_b)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω₁)
     (hwl : EnvWrite Ω₁ π_l returned Ω₂)
-    (hdb : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC parent.toBC)
+    (hdb : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c  none: Value).toBC parent.toBC)
     (hdl : BC.Subtype D Δ.toBC Γ ∅ returned.toBC loan.toBC)
     (hrecords : List.Forall₂ (ReservedRecord.Rel D Δ Γ)
       source.reservedRecords returned.reservedRecords)

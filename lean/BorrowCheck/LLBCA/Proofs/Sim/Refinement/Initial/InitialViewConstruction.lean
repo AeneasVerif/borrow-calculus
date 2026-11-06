@@ -119,6 +119,19 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hrel.forgettable hsrc.1, hrel.compatType_exact hsrc.2.1,
         ih hr hsrc.2.2.1 rfl, hsrc.2.2.2⟩
+  | deadMutBorrow hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hsrc
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hrel.forgettable hf, hrel.compatType_exact hct,
+        ih hr hwi rfl⟩
+  | deadShrBorrow hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hsrc
+      exact ⟨h₁, h₂, h₃, h₄, hrel.forgettable hf, hrel.compatType_exact hct, ih hr hwi rfl⟩
   | @fieldTuple source new target inner inner' vs i Pi Q hv hget hPi hout hw ih =>
       subst_vars
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget

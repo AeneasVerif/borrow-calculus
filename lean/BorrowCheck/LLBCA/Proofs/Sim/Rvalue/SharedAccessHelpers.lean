@@ -92,6 +92,14 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hv
       exact ih (hread.append
         (Read.bot rfl rfl (Read.base rfl rfl)))
+  | enterDeadMutBorrow hv _ ih =>
+      subst hv
+      exact ih (hread.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
+  | enterDeadShrBorrow hv _ ih =>
+      subst hv
+      exact ih (hread.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hv hlookup hP hinner ih =>
       subst hv
@@ -230,6 +238,22 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
   | bot hv hw _ hc =>
       subst hw
       exact fun _ => trivial
+  | mutBorrowDeadRight hv hw hd _ _ _ =>
+      subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
+  | shrBorrowDeadRight hv hw hd _ _ =>
+      subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
+  | sharedMutBorrowDeadRight hv hw hd _ =>
+      subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
+  | sharedShrBorrowDeadRight hv hw hd _ =>
+      subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      exact fun _ => hd
   | resLoanActivate hv hw hd hpc hcf =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]

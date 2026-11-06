@@ -230,6 +230,8 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                 | fakeMutLoan hsource hP htarget hinner =>
                     cases hsource
                 | bot hsource hP htarget hinner => cases hsource
+                | deadMutBorrow hsource hP htarget hinner => cases hsource
+                | deadShrBorrow hsource hP htarget hinner => cases hsource
                 | fieldTuple hsource hlookup hP htarget hinner =>
                     cases hsource
                 | fieldAdt hsource hlookup hP htarget hinner =>
@@ -263,6 +265,8 @@ private theorem Write.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
   | virtualMutLoan hsource _ _ _ => cases hsource
   | fakeMutLoan hsource _ _ _ => cases hsource
   | bot hsource _ _ _ => cases hsource
+  | deadMutBorrow hsource _ _ _ => cases hsource
+  | deadShrBorrow hsource _ _ _ => cases hsource
   | shrLoan hsource _ _ _ => cases hsource
   | fieldTuple hsource _ _ _ _ => cases hsource
   | fieldAdt hsource _ _ _ _ => cases hsource
@@ -379,7 +383,8 @@ private theorem Write.cyclicResLoan_inv
       exact ⟨_, _, hp, ht, hi⟩
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv | derefBox hv
   | derefMutBorrow hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | fieldTuple hv | fieldAdt hv
+  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
+  | fieldTuple hv | fieldAdt hv
   | ifThenElse hv =>
       cases hv
 
@@ -459,14 +464,14 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hborrowTransform :
       Value.SharedTransform D Δ Γ
         (.mutBorrow ℓ₀ α₀ α_b τ_p_0 τ_p source)
-        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c))
+        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none))
     (hloanTransform :
       Value.SharedTransform D Δ Γ
         (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs)
@@ -475,7 +480,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     (htargetRootWf_b : ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →
       Write root π_b.projs
-        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) out →
+        (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) out →
       ∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true)
     (htargetRootWf_l : ∀ {root out : Value},
       Ω₁.lookup π_l.pos = some root →
@@ -803,6 +808,22 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
         ih hroot' (pre' ++ [PathElem.bot]) hcapa
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hpres⟩
+  | enterDeadShrBorrow hsource hinner ih =>
+      subst hsource
+      have hroot' := hroot.append
+        (.deadShrBorrow rfl rfl (.base rfl rfl))
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih hroot' (pre' ++ [PathElem.bot]) hcapa
+      exact ⟨out', π',
+        .enterDeadShrBorrow rfl hpe', hpres⟩
+  | enterDeadMutBorrow hsource hinner ih =>
+      subst hsource
+      have hroot' := hroot.append
+        (.deadMutBorrow rfl rfl (.base rfl rfl))
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih hroot' (pre' ++ [PathElem.bot]) hcapa
+      exact ⟨out', π',
+        .enterDeadMutBorrow rfl hpe', hpres⟩
   | @fieldTuple _ _ _ component _ values index _ Q _
       hsource hlookup hP hinner ih =>
       subst hsource

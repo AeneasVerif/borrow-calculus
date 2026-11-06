@@ -63,7 +63,7 @@ def Value.reservedRecords : Value → List ReservedRecord
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
       ReservedRecords.prefix .loan c.reservedRecords
-  | .bot (some c) _ =>
+  | .bot (some c) _ | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) =>
       ReservedRecords.prefix .bot c.reservedRecords
   | .tuple vs | .adt _ _ _ _ _ vs => Values.reservedRecords 0 vs
   | _ => []
@@ -196,8 +196,21 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case cyclicMutBorrow =>
     intros; subst_vars
     exact ReservedRecords.refl _
-  case deadMutBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty
-  | fnPtr =>
+  case deadMutBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ v? h₀ h₁
+    intros
+    subst h₀ h₁
+    cases v? with
+    | none => exact .nil
+    | some c => exact ReservedRecords.refl _
+  case deadShrBorrow =>
+    intro _ _ _ _ _ _ _ _ _ v? h₀ h₁
+    intros
+    subst h₀ h₁
+    cases v? with
+    | none => exact .nil
+    | some c => exact ReservedRecords.refl _
+  case mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty | fnPtr =>
     intros; subst_vars; exact .nil
   case virtualMutLoan | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow =>
     intros; subst_vars
@@ -212,11 +225,11 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     apply Values.reservedRecords_rel
     · assumption
     · assumption
-  case bot =>
+  case bot | mutBorrowDeadRight | shrBorrowDeadRight =>
     intros; subst_vars
     apply ReservedRecords.prefix_right (e := .bot) (he := rfl)
     assumption
-  case botBotValue =>
+  case botBotValue | deadMutBorrowValue | deadShrBorrowValue =>
     intros; subst_vars
     apply ReservedRecords.prefix_both
     assumption
@@ -301,7 +314,7 @@ theorem Read.reservedRecords_mem {v w : Value} {P : PathElems} {d : ReservedDesc
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | cyclicMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | shrLoan hv hp hi ih
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih 
   | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       exact List.mem_map.mpr ⟨_, ih hd, rfl⟩
@@ -387,8 +400,18 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
       | activatedResBorrow α p β f c =>
           exact ReservedRecords.prefix_read (fun hr => .activatedResBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | deadMutBorrow α τ_p_0 p τ_c_0 t => cases hm
-      | deadShrBorrow α τ₀ t => cases hm
+      | deadMutBorrow α τ_p_0 p τ_c_0 t inner =>
+          cases inner with
+          | none => cases hm
+          | some c =>
+              exact ReservedRecords.prefix_read (fun hr => .deadMutBorrow rfl rfl hr)
+                (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
+      | deadShrBorrow α τ₀ t inner =>
+          cases inner with
+          | none => cases hm
+          | some c =>
+              exact ReservedRecords.prefix_read (fun hr => .deadShrBorrow rfl rfl hr)
+                (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | bot inner t =>
           cases inner with
           | none => cases hm
@@ -495,11 +518,15 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     intro α p β f c ih
     exact ih.prefix .loan
   case deadMutBorrow =>
-    intro α p₀ p t₀ t
-    exact .nil
+    intro α p₀ p t₀ t ov ih
+    cases ov with
+    | none => exact .nil
+    | some c => exact (ih c rfl).prefix .bot
   case deadShrBorrow =>
-    intro α t₀ t
-    exact .nil
+    intro α t₀ t ov ih
+    cases ov with
+    | none => exact .nil
+    | some c => exact (ih c rfl).prefix .bot
   case bot =>
     intro ov t ih
     cases ov with

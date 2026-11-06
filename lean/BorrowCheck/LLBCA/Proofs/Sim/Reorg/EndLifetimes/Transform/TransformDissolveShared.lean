@@ -258,6 +258,28 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
             (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
           exact (List.cons_eq_cons.mp this).2)
       simp [Value.dissolveAt, hstep]
+  | deadMutBorrow hv hprojs hout hinner ih =>
+      subst hv
+      subst hprojs
+      subst hout
+      have hstep := ih
+        (fun hread => himage (.deadMutBorrow rfl rfl hread))
+        (fun hread hpre => by
+          have := hthrough (.deadMutBorrow rfl rfl hread)
+            (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
+          exact (List.cons_eq_cons.mp this).2)
+      simp [Value.dissolveAt, hstep]
+  | deadShrBorrow hv hprojs hout hinner ih =>
+      subst hv
+      subst hprojs
+      subst hout
+      have hstep := ih
+        (fun hread => himage (.deadShrBorrow rfl rfl hread))
+        (fun hread hpre => by
+          have := hthrough (.deadShrBorrow rfl rfl hread)
+            (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
+          exact (List.cons_eq_cons.mp this).2)
+      simp [Value.dissolveAt, hstep]
   | @shrLoan v v_n out v_inner out' vis ℓ α projs Pi
       hv hprojs hout hinner ih =>
       subst hv
@@ -377,7 +399,7 @@ private theorem Env.dissolve_mid_no_cyclicMutBorrow {allowDead : Bool}
     {ℓ₀ : LoanId} {β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     {Α'_c : BC.LftSet} {β : Option Lifetime} {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value}
     (hread : EnvRead Ω₁ ρ (.cyclicMutBorrow ℓ₀ Α'_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w)) :
     False := by
@@ -409,7 +431,7 @@ private theorem Env.dissolve_outer_target {allowDead : Bool}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
-    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis₀ then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
@@ -516,7 +538,7 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
-    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis₀ then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
@@ -925,6 +947,26 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       refine ⟨out', π', ?_, hpres⟩
       simp only [Value.dissolveAt]
       exact .enterVirtualBottom rfl hpe'
+  | enterDeadMutBorrow hsource hinner ih =>
+      subst hsource
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih (hroot.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+          (.outer rfl) (pre' ++ [PathElem.bot]) hcapa
+      refine ⟨out', π', ?_, hpres⟩
+      simp only [Value.dissolveAt]
+      exact .enterDeadMutBorrow rfl hpe'
+  | enterDeadShrBorrow hsource hinner ih =>
+      subst hsource
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih (hroot.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+          (.outer rfl) (pre' ++ [PathElem.bot]) hcapa
+      refine ⟨out', π', ?_, hpres⟩
+      simp only [Value.dissolveAt]
+      exact .enterDeadShrBorrow rfl hpe'
   | @fieldTuple πc π'c vc v_ic v'c vs i Pc Qc capac
       hsource hlookup hP hinner ih =>
       subst hsource

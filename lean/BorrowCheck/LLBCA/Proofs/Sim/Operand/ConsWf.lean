@@ -61,6 +61,8 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : O
       | virtualMutLoan hv _ _ => simp at hv
       | fakeMutLoan hv _ _ => simp at hv
       | bot hv _ _ => simp at hv
+      | deadMutBorrow hv _ _ => simp at hv
+      | deadShrBorrow hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldTuple hv _ _ _ => simp at hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
@@ -176,6 +178,12 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c 
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
+  | enterDeadMutBorrow hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadMutBorrow hv hpe⟩
+  | enterDeadShrBorrow hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadShrBorrow hv hpe⟩
   | fieldTuple hv hlookup hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
       exact ⟨σt', hcorr', .fieldTuple hv hlookup hP hpe⟩

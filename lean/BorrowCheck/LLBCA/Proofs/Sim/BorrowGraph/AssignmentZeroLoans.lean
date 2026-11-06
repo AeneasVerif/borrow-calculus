@@ -91,11 +91,19 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm.2 hw hal.2
       (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc
-    rfl
+    intro α τ_p_0 τ_p τ_c_0 τ_c v ih hm hwf hal hc
+    cases v with
+    | none => rfl
+    | some v =>
+        exact ih v rfl (by simpa only [Value.StructMoveable] using hm) hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2
+          (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
   case deadShrBorrow =>
-    intro α τ₀ τ hm hwf hal hc
-    rfl
+    intro α τ₀ τ v ih hm hwf hal hc
+    cases v with
+    | none => rfl
+    | some v =>
+        exact ih v rfl (by simpa only [Value.StructMoveable] using hm) hwf.2.2.2.2.2.2 hal.2.2.2
+          (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
   case bot =>
     intro v τ ih hm hwf hal hc
     cases v with
@@ -182,9 +190,20 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | deadMutBorrow hv | deadShrBorrow hv =>
+  | @deadMutBorrow Ω v α τ_p_0 τ_p τ_c_0 τ_c ov hv hm ih =>
       subst hv
-      rfl
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2
+            (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
+  | @deadShrBorrow Ω v α τ₀ τ ov hv hm ih =>
+      subst hv
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.2.2.2 hal.2.2.2
+            (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
   | @bot Ω v ov τ hv hm ih =>
       subst hv
       cases ov with
@@ -239,7 +258,9 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan hv hinner ih
   | virtualMutLoanSkip hv hinner ih
   | fakeMutLoanSkip hv hinner ih
-  | botSkip hv hinner ih => exact ih
+  | botSkip hv hinner ih
+  | deadMutBorrowSkip hv hinner ih
+  | deadShrBorrowSkip hv hinner ih => exact ih
 
 theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}

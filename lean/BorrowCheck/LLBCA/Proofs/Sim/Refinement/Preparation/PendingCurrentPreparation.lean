@@ -27,7 +27,7 @@ theorem PlaceEval.sharedPreparationChild_adt
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
-  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild,
@@ -223,7 +223,7 @@ theorem EnvRead.prepare_pending_current_constructor
     | base hQ hv => cases hv
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
-    | enterVirtualBottom hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | cyclicMutLoan hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | ifThenElse hv => cases hv
   have hrchild := hr.append (Read.resLoan rfl rfl (.base rfl rfl))

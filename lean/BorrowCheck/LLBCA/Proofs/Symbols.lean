@@ -63,11 +63,18 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     · exact Finset.mem_union_left _ (Finset.mem_union_right _ hp)
     · exact Finset.mem_union_right _ (ih hv)
   case deadMutBorrow =>
-    intros
-    simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-    intro u hu
-    simp only [Finset.mem_union] at hu ⊢
-    tauto
+    intro α p₀ p c₀ c v? _
+    cases v? with
+    | none =>
+        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+        intro u hu
+        simp only [Finset.mem_union] at hu ⊢
+        tauto
+    | some v =>
+        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+        intro u hu
+        simp only [Finset.mem_union] at hu ⊢
+        tauto
   case cyclicMutBorrow =>
     intros
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
@@ -94,9 +101,14 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
     exact Finset.subset_union_right
   case deadShrBorrow =>
-    intros
-    simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-    exact Finset.subset_union_right
+    intro α τ₀ τ v? _
+    cases v? with
+    | none =>
+        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+        exact Finset.subset_union_right
+    | some v =>
+        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+        exact Finset.subset_union_right.trans Finset.subset_union_left
   case resLoan =>
     intro res ℓ α₀ α p v vis β₀ β f ts ih
     have hfuture : (latestFuture f ts).symbols ⊆

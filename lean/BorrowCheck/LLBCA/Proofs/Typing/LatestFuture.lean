@@ -121,9 +121,11 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
             omega) hwf.2.1 hal.2.2.2.2 rfl
           simp only [Value.toBC]
           exact .mutBorrow rfl hal.2.1 hal.2.2.2.1 hv
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
           simp only [Value.toBC]
-          exact .mutBorrow rfl hal.1 hal.2.2.1 hal.2.2.2.2
+          cases v? with
+          | none => exact .mutBorrow rfl hal.1 hal.2.2.1 hal.2.2.2.2
+          | some w => exact .mutBorrow rfl hal.1 hal.2.2.1 hal.2.2.2.2.1
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
@@ -199,9 +201,11 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact .mutBorrow rfl hal.2.1 hal.2.2.2.2.1
             (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2)
-      | deadShrBorrow α τ₀ τ =>
+      | deadShrBorrow α τ₀ τ v? =>
           simp only [Value.toBC]
-          exact .shrBorrow rfl hal.1 hal.2.2
+          cases v? with
+          | none => exact .shrBorrow rfl hal.1 hal.2.2
+          | some w => exact .shrBorrow rfl hal.1 hal.2.2.1
       | box inner =>
           simp only [Value.toBC]
           exact .box rfl (ih (sizeOf inner) (by

@@ -52,11 +52,17 @@ inductive Overwritable : Env → Value → Prop where
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       Overwritable Ω v_l → Overwritable Ω v
-  | deadMutBorrow : ∀ {Ω : Env} {v : Value}
+  | deadMutBorrowNone : ∀ {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Overwritable Ω v
-  | deadShrBorrow : ∀ {Ω : Env} {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value},
-      v = .deadShrBorrow α τ₀ τ → Overwritable Ω v
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none → Overwritable Ω v
+  | deadMutBorrowSome : ∀ {Ω : Env} {v v₀ : Value}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v₀) →
+      Overwritable Ω v₀ → Overwritable Ω v
+  | deadShrBorrowNone : ∀ {Ω : Env} {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ none → Overwritable Ω v
+  | deadShrBorrowSome : ∀ {Ω : Env} {v v₀ : Value} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ (some v₀) → Overwritable Ω v₀ → Overwritable Ω v
   | botNone : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot none τ → Overwritable Ω v
   | fnPtr : ∀ {Ω : Env} {v : Value} {f : String}
@@ -92,8 +98,10 @@ attribute [docRule "ReservedBorrow"] Overwritable.resBorrow
 attribute [docRule "ActivatedReservedBorrow"] Overwritable.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] Overwritable.cyclicResBorrow
 attribute [docRule "ActivatedReservedLoan"] Overwritable.activatedResLoan
-attribute [docRule "DeadMutableBorrow"] Overwritable.deadMutBorrow
-attribute [docRule "DeadSharedBorrow"] Overwritable.deadShrBorrow
+attribute [docRule "DeadMutableBorrow-None"] Overwritable.deadMutBorrowNone
+attribute [docRule "DeadMutableBorrow-Some"] Overwritable.deadMutBorrowSome
+attribute [docRule "DeadSharedBorrow-None"] Overwritable.deadShrBorrowNone
+attribute [docRule "DeadSharedBorrow-Some"] Overwritable.deadShrBorrowSome
 attribute [docRule "Bottom-None"] Overwritable.botNone
 attribute [docRule "FnPtr"] Overwritable.fnPtr
 attribute [docRule "Bottom-Some"] Overwritable.botSome

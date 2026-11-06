@@ -57,34 +57,34 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read current P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀))
     {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv) :
-    ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts)) cut ∧
+    ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts) none) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true := by
   have hb := hw.read_at hr
   have hβ : BC.LftDead (Γ.killSet Alpha) β := .leDead hd hb.1
-  have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WellFormed
+  have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).WellFormed
       D Δ (Γ.killSet Alpha) ∅ true :=
     ⟨hb.2.2.1, .empty, hb.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2,
       hb.2.2.2.1,
       (hb.2.2.2.2.1.baseToLatest).toSharedRec,
-      hb.2.2.2.2.2.2.1⟩
+      hb.2.2.2.2.2.2.1, trivial⟩
   have he : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).Endable D Δ (Γ.killSet Alpha) →
-      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).Endable D Δ (Γ.killSet Alpha) := by
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).Endable D Δ (Γ.killSet Alpha) := by
     intro he
     simp only [Value.Endable] at he ⊢
     rw [BC.LftVar.monadLift_eq_ofOpt] at he
     have he' := BC.Value.Endable_mutBorrow.mp he
     exact .mutBorrow (α := none) rfl (fun _ => he'.1 hβ) he'.2
   have hf : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).Frozen (Γ.killSet Alpha) →
-      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).Frozen (Γ.killSet Alpha) := by
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).Frozen (Γ.killSet Alpha) := by
     intro hf
     exact (hd.not_live ((Γ.killSet Alpha).frozenLive hf.1)).elim
   have hs : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl)
-  obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts))
+  obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) none)
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn he hf hs hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
@@ -106,7 +106,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
     (hreturn : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
     ∃ cut v_p v_f,
-      Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut ∧
+      Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) none) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
       subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p ∧
       subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet v_p (f_l :: ts_l) v_f ∧
@@ -214,7 +214,7 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hwrite : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut)
+    (hwrite : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) none) cut)
     (hseqP : subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p)
     (hseqF : subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       Ω.loanSet v_p (f_l :: ts_l) v_f)
@@ -263,7 +263,7 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
 private theorem Write.cyclicResBorrowCut_shrBorrow_origin
     {current cut : Value} {P Q : PathElems} {f₀ f p₀ p : BC.Value}
     {k : LoanId} {a₀ : Lifetime} {initial t : BC.Value} {α : Option Lifetime}
-    (hw : Write current P (.deadMutBorrow none f₀ f p₀ p) cut)
+    (hw : Write current P (.deadMutBorrow none f₀ f p₀ p none) cut)
     (hr : Read cut Q (.shrBorrow k a₀ initial α t)) :
     ∃ Q', Read current Q' (.shrBorrow k a₀ initial α t) := by
   rcases hw.read_cases hr with ⟨hdisj, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
@@ -274,7 +274,7 @@ private theorem Write.cyclicResBorrowCut_shrBorrow_origin
     | var hv | derefBox hv | derefMutBorrow hv
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
-    | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+    | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
   · exact (hw.shrBorrow_not_ancestor hn).elim
 
 theorem Env.cyclicResBorrow_return_sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -282,7 +282,7 @@ theorem Env.cyclicResBorrow_return_sharedBorrow_origin {D : BC.DeclCtx} {Δ : Ty
     {ℓ : LoanId} {β₀ β_l : Lifetime} {β'_l : Option Lifetime}
     {f_l f_b_0 f_b p₀ p : BC.Value} {ts_l : List BC.Value} {current cut v_p v_f : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p₀ p) cut)
+    (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p₀ p none) cut)
     (hlinksP : SequenceLinks D Δ Γ Ω.loanSet cut v_p)
     (hlinksF : SequenceLinks D Δ Γ Ω.loanSet v_p v_f)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
@@ -314,7 +314,7 @@ theorem Env.cyclicResBorrow_return_noHardShrBorrow {D : BC.DeclCtx} {Δ : TyVarC
     {ℓ : LoanId} {β₀ β_l : Lifetime} {β'_l : Option Lifetime}
     {f_l f_b_0 f_b p₀ p : BC.Value} {ts_l : List BC.Value} {current cut v_p v_f : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p₀ p) cut)
+    (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p₀ p none) cut)
     (hlinksP : SequenceLinks D Δ Γ Ω.loanSet cut v_p)
     (hlinksF : SequenceLinks D Δ Γ Ω.loanSet v_p v_f)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω')

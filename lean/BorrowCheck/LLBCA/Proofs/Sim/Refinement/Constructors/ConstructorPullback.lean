@@ -828,6 +828,14 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       intro s b child pin other he hl hh
       subst ht
       simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | mutBorrowDeadRight ht hd =>
+      intro s b child pin other he hl hh
+      subst ht
+      exact ConstructorHead_not_dead_mutBorrow hd hl hh
+  | shrBorrowDeadRight ht hd =>
+      intro s b child pin other he hl hh
+      subst ht
+      exact ConstructorHead_not_dead_shrBorrow hd hl hh
   | @mutLoanRight _ _ _ α _ ht hi ih =>
       intro s b child pin other he hl hh
       subst ht
@@ -859,6 +867,7 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
   | cyclicResBorrow hv | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
   | botBot hv | botEnter hv | shrLoanLeft hv | adt hv | cons hv | symbolicElim hv
+  | deadMutBorrowEnter hv | deadShrBorrowEnter hv
   | symbolicSubtype hv | fnPtr hv =>
       intro s b child pin other he
       rw [hv] at he
@@ -960,6 +969,12 @@ theorem SharedSubtypeVT.constructor_source
   | resLoanDeadRight ht hd hp hc hs | resBorrowRight ht hs =>
       cases ht
       trivial
+  | mutBorrowDeadRight ht hd hc =>
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd htl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd htl hh).elim
   | shrBorrow hv ht hge hs =>
       cases ht
       rename_i ℓ α₀ initial α β current target
@@ -969,25 +984,30 @@ theorem SharedSubtypeVT.constructor_source
   | deadMutBorrow hv ht hge hc hs =>
       subst v
       cases ht
-      rename_i α β promise₀ promise current₀ current promise' target
+      rename_i α β promise₀ promise current₀ current promise' target cached
       cases β with
       | none => trivial
       | some β =>
-          have hd : BC.LftDead Γ α := hw.2.1
+          have hd : BC.LftDead Γ α := by
+            cases cached with
+            | none => exact hw.2.1
+            | some _ => exact hw.2.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
   | deadShrBorrow hv ht hge hs =>
       subst v
       cases ht
-      rename_i α β initial target child
+      rename_i α β initial target child cached
       cases β with
       | none => trivial
       | some β =>
           have hd : BC.LftDead Γ α := by
-            exact hw.1
+            cases cached with
+            | none => exact hw.1
+            | some _ => exact hw.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
-  | virtualMutLoanSkip hv hs
+  | virtualMutLoanSkip hv hs | deadMutBorrowEnter hv hs | deadShrBorrowEnter hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
       exact (hchild _ _ (by rw [hv]; rfl)).elim
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
@@ -1010,12 +1030,14 @@ theorem SharedSubtypeVT.box_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr
+  | deadMutBorrowEnter | deadShrBorrowEnter | shrBorrowDeadRight | mutBorrowDeadRight =>
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise₀ promise p τ : BC.Value} {child : Value}
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise₀ promise child)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
@@ -1023,6 +1045,11 @@ theorem SharedSubtypeVT.mutBorrow_components
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight ht hd hc =>
+      injection ht with hβ
+      rw [BC.LftVar.some_free_eq_monadLift] at hβ
+      subst hβ
+      exact (hd.not_live hl).elim
   | mutBorrow hv ht hge hc hs =>
       cases hv
       injection ht with hβ hp hτ
@@ -1034,12 +1061,14 @@ theorem SharedSubtypeVT.mutBorrow_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr
+  | deadMutBorrowEnter | deadShrBorrowEnter | shrBorrowDeadRight =>
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.cmb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β : Lifetime}
     {α : Option Lifetime} {promise₀ promise current₀ current p τ : BC.Value} {child : Value}
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ Α_c α promise₀ promise current₀ current child)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
@@ -1047,6 +1076,11 @@ private theorem SharedSubtypeVT.cmb_components
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight ht hd hc =>
+      injection ht with hβ
+      rw [BC.LftVar.some_free_eq_monadLift] at hβ
+      subst hβ
+      exact (hd.not_live hl).elim
   | cyclicMutBorrow hv ht hge hc hs =>
       cases hv
       injection ht with hβ hp hτ
@@ -1058,7 +1092,8 @@ private theorem SharedSubtypeVT.cmb_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr
+  | deadMutBorrowEnter | deadShrBorrowEnter | shrBorrowDeadRight =>
       simp_all only [reduceCtorEq]
 
 
@@ -1067,6 +1102,7 @@ private theorem SharedSubtypeVT.crb_components
     {α : Option Lifetime} {future₀ future promise p τ : BC.Value} {suffix : List BC.Value}
     {Α : BC.LftSet} {allow : Bool}
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix).WellFormed D Δ Γ Α allow)
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some β₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p future₀ ∧
@@ -1074,6 +1110,11 @@ private theorem SharedSubtypeVT.crb_components
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight ht hd hc =>
+      injection ht with hβ
+      rw [BC.LftVar.some_free_eq_monadLift] at hβ
+      subst hβ
+      exact (hd.not_live hl).elim
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases hv
       injection ht with hβ hp hτ
@@ -1086,17 +1127,24 @@ private theorem SharedSubtypeVT.crb_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr
+  | deadMutBorrowEnter | deadShrBorrowEnter | shrBorrowDeadRight =>
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | shrBorrowDeadRight ht hd hc =>
+      injection ht with hβ
+      rw [BC.LftVar.some_free_eq_monadLift] at hβ
+      subst hβ
+      exact (hd.not_live hl).elim
   | shrBorrow hv ht hge hs =>
       cases hv
       injection ht with hβ hτ
@@ -1108,7 +1156,8 @@ theorem SharedSubtypeVT.shrBorrow_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr
+  | deadMutBorrowEnter | deadShrBorrowEnter | mutBorrowDeadRight =>
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.lift_cons_pullback
@@ -1387,7 +1436,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | activatedResBorrowSkip he hi =>
                   subst v
                   exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
-              | virtualMutLoanSkip he hi
+              | virtualMutLoanSkip he hi | deadMutBorrowEnter he hi | deadShrBorrowEnter he hi
               | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
                   subst v
                   exact (hchild ⟨_, _, rfl⟩).elim
@@ -1402,7 +1451,8 @@ theorem SharedSubtypeVT.constructor_pullback
               | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
               | botBot he ht | adt he ht | cons he ht => cases ht
               | fnPtr he ht => cases ht
-              | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+              | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+              | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
     · cases β with
       | none => exact hheadI.elim
       | some β =>
@@ -1433,7 +1483,7 @@ theorem SharedSubtypeVT.constructor_pullback
             | activatedResBorrow he ht hi | activatedResBorrowSkip he hi =>
                 subst v
                 exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
-            | virtualMutLoanSkip he hi
+            | virtualMutLoanSkip he hi | deadMutBorrowEnter he hi | deadShrBorrowEnter he hi
             | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
                 subst v
                 exact (hchild ⟨_, _, rfl⟩).elim
@@ -1449,7 +1499,8 @@ theorem SharedSubtypeVT.constructor_pullback
             | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
             | botBot he ht | adt he ht | cons he ht => cases ht
             | fnPtr he ht => cases ht
-            | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+            | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+            | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
           have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p)
               (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) p (some β) f) := by
             exact .transRule (.resBorrowRight (α := none) (β := some β) rfl rfl)
@@ -1504,8 +1555,8 @@ theorem SharedSubtypeVT.constructor_pullback
         ⟨ℓ, α₀, α, promise₀, promise, child, rfl⟩ |
         ⟨ℓ, A, α, promise₀, promise, current₀, current, child, rfl⟩ |
         ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, rfl⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components
+      · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+        obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)
         obtain ⟨ζ, hc, hs, ht⟩ :=
           constructor_pullback hwf (hr.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (BC.Value.WellFormed.mutBorrow_iff.mp hwF).2.2.1.toV
@@ -1517,8 +1568,8 @@ theorem SharedSubtypeVT.constructor_pullback
         exact ⟨_, hc', .mutBorrow rfl rfl hgeS hpS hs,
           .mutBorrow rfl rfl hgeI hpI
               ht.of_empty_alpha⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components
+      · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+        obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)
         obtain ⟨ζ, hc, hs, ht⟩ :=
           BC.SharedSubtype.constructor_pullback hD
             (BC.Value.WellFormed.mutBorrow_iff.mp hwF).2.2.1 hicl.2.2
@@ -1530,8 +1581,8 @@ theorem SharedSubtypeVT.constructor_pullback
         exact ⟨_, hc', .cyclicMutBorrow rfl rfl hgeS hpS hs,
           .mutBorrow rfl rfl hgeI hpI
               ht.of_empty_alpha⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.crb_components hvw
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.crb_components hvw
+      · obtain ⟨hgeS, hpS, hsI⟩ := hold.crb_components hvw (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+        obtain ⟨hgeT, hpT, hsT⟩ := hnew.crb_components hvw (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)
         obtain ⟨ζ, hc, hs, ht⟩ :=
           BC.SharedSubtype.constructor_pullback hD
             (BC.Value.WellFormed.mutBorrow_iff.mp hwF).2.2.1 hicl.2.2
@@ -1551,8 +1602,8 @@ theorem SharedSubtypeVT.constructor_pullback
         hbase.shrBorrow_source (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)) hmi hsi hri
       obtain ⟨ℓ, α₀, stored, α, current, rfl⟩ :=
         hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
-      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components
-      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components
+      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)
       obtain ⟨ζ, hc, hs, ht⟩ :=
         BC.SharedSubtype.constructor_pullback hD
           (BC.Value.WellFormed.shrBorrow_iff.mp hwF).1 hicl.2 hli.unfoldStep.2 hlb.unfoldStep.2 hbc.2 hbi hctor hsI hsT (by have hww := hvw.weak hD; simp only [Value.WeakWellFormed] at hww; exact hww.2.1)

@@ -173,6 +173,7 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt _ hv' _ _ _ => subst hv'; simp
   | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
+  | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih
   | ifThenElseSkip _ _ ih => exact ih
   | symbolicElim _ hv' => subst hv'; simp
   | ifThenElse _ ht => subst ht; simp
@@ -842,6 +843,24 @@ private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCt
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
         (fun hc => ih hw' hc)
   | bot hv hP hout hw ih =>
+      intro hw' hn
+      subst hv hP hout
+      exact Value.HardCovered.noHard_step hn id rfl rfl
+        (fun e' c'' h he => by
+          cases e' with
+          | bot => exact absurd rfl he
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hw' hc)
+  | deadMutBorrow hv hP hout hw ih =>
+      intro hw' hn
+      subst hv hP hout
+      exact Value.HardCovered.noHard_step hn id rfl rfl
+        (fun e' c'' h he => by
+          cases e' with
+          | bot => exact absurd rfl he
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hw' hc)
+  | deadShrBorrow hv hP hout hw ih =>
       intro hw' hn
       subst hv hP hout
       exact Value.HardCovered.noHard_step hn id rfl rfl

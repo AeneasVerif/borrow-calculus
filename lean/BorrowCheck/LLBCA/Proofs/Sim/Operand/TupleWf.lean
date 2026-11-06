@@ -148,6 +148,8 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | virtualMutLoan hv _ _ => simp at hv
       | fakeMutLoan hv _ _ => simp at hv
       | bot hv _ _ => simp at hv
+      | deadMutBorrow hv _ _ => simp at hv
+      | deadShrBorrow hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
@@ -260,6 +262,12 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
+  | enterDeadMutBorrow hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadMutBorrow hv hpe⟩
+  | enterDeadShrBorrow hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadShrBorrow hv hpe⟩
   | fieldAdt hv hlookup hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
       exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩

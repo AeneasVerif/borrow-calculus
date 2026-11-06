@@ -54,9 +54,18 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) rfl
-  | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl (.refl rfl) rfl
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc ov =>
+      cases ov with
+      | none => exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) (.none rfl rfl) rfl
+      | some v =>
+          exact .deadMutBorrow rfl (.refl rfl) (.refl rfl)
+            (.some rfl (EqModComp.refl_weak hw.2.2.2.2.2.2.2.2) rfl) rfl
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => exact .deadShrBorrow rfl (.refl rfl) (.none rfl rfl) rfl
+      | some v =>
+          exact .deadShrBorrow rfl (.refl rfl)
+            (.some rfl (EqModComp.refl_weak hw.2.2.2.2) rfl) rfl
   | bot ov τ =>
       cases ov with
       | none => exact .bot rfl (.refl rfl) (.none rfl rfl) rfl
@@ -155,6 +164,14 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
   | bot hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .bot rfl (.refl rfl) (.some rfl (ih hw.2.1 (hr.after_child rfl) hnew) rfl) rfl
+  | deadMutBorrow hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .deadMutBorrow rfl (.refl rfl) (.refl rfl)
+        (.some rfl (ih hw.2.2.2.2.2.2.2.2 (hr.after_child rfl) hnew) rfl) rfl
+  | deadShrBorrow hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .deadShrBorrow rfl (.refl rfl)
+        (.some rfl (ih hw.2.2.2.2 (hr.after_child rfl) hnew) rfl) rfl
   | fieldTuple hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .tuple rfl (EqModCompList.set_weak hw hg

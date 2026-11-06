@@ -74,6 +74,10 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
+  case deadMutBorrowValue => intros; trivial
+  case deadShrBorrowValue => intros; trivial
+  case mutBorrowDeadRight => intros; trivial
+  case shrBorrowDeadRight => intros; trivial
   case virtualMutLoanRight => intros; trivial
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial

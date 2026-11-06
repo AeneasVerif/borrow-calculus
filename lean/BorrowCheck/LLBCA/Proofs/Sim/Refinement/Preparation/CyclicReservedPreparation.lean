@@ -85,6 +85,7 @@ theorem PlaceEval.crb_step
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
   | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
   | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
+  | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 

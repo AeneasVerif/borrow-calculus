@@ -108,6 +108,14 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
       subst hv
       subst hout
       exact ih hal hnt
+  | deadMutBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, ih hal.2.2.2.2.2 hnt⟩
+  | deadShrBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, ih hal.2.2.2 hnt⟩
   | shrLoan hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -313,6 +321,14 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
       subst hv
       subst hout
       simp [Value.toBC, BC.Value.shape]
+  | deadMutBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      simp [Value.toBC, BC.Value.shape]
+  | deadShrBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      simp [Value.toBC, BC.Value.shape]
   | @shrLoan _ _ _ v_inner out' vis ℓ α _ _ hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -490,6 +506,10 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             (by simpa using hnoBot) (hpath.tail rfl)
       | _ => simp_all
   | bot hv hP hout hinner ih =>
+      exact (hnoBot (by rw [hP]; simp)).elim
+  | deadMutBorrow hv hP hout hinner ih =>
+      exact (hnoBot (by rw [hP]; simp)).elim
+  | deadShrBorrow hv hP hout hinner ih =>
       exact (hnoBot (by rw [hP]; simp)).elim
   | shrLoan hv hP hout hinner ih =>
       cases hread with
@@ -961,7 +981,7 @@ theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
     | cyclicMutBorrow hs hp ht
     | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
     | activatedResBorrow hs hp ht | cyclicResLoan hs hp ht | shrLoan hs hp ht
-    | bot hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
+    | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
@@ -1141,7 +1161,7 @@ theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
     | base hp ht => exact (hQ hp).elim
     | var hs | derefBox hs | derefMutBorrow hs
     | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
-    | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
+    | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs | deadShrBorrow hs | fieldTuple hs 
     | fieldAdt hs | ifThenElse hs => cases hs
 
 theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
@@ -1277,6 +1297,12 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
   | enterVirtualBottom hu _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', .enterVirtualBottom hu hpe⟩
+  | enterDeadMutBorrow hu _ ih =>
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
+      exact ⟨ρ', hrel', .enterDeadMutBorrow hu hpe⟩
+  | enterDeadShrBorrow hu _ ih =>
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
+      exact ⟨ρ', hrel', .enterDeadShrBorrow hu hpe⟩
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hu hlookup hP hinner ih =>
       obtain ⟨ρ', hrel', hpe⟩ :=
@@ -1538,7 +1564,7 @@ private theorem Write.loanIds_back {source target : Value} {P : PathElems}
   | base hp ht | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
   | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
-  | activatedResBorrow hs hp ht | bot hs hp ht | fieldTuple hs hg hp ht
+  | activatedResBorrow hs hp ht | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht 
   | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       subst ht
       simp only [Value.loanId, reduceCtorEq] at hid

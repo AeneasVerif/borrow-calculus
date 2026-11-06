@@ -49,6 +49,10 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
       exact PlaceEval.cyclicMutLoan hv hborrow (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
+  | enterDeadMutBorrow hv _ ih =>
+      exact PlaceEval.enterDeadMutBorrow hv (ih hnext)
+  | enterDeadShrBorrow hv _ ih =>
+      exact PlaceEval.enterDeadShrBorrow hv (ih hnext)
   | fieldTuple hv hlookup hP _ ih =>
       exact PlaceEval.fieldTuple hv hlookup hP (ih hnext)
 
@@ -87,6 +91,26 @@ theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
       exact Place.base hfind hlook
         (hpe.then_empty
           (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
+
+theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place} {π : Path}
+    {v : Value} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (h : Place Γ Ω p .immut (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v)) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact Place.base hfind hlook
+        (hpe.then_empty
+          (PlaceEval.enterDeadMutBorrow rfl (PlaceEval.base rfl rfl)))
+
+theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place} {π : Path}
+    {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value}
+    (h : Place Γ Ω p .immut (.deadShrBorrow α τ₀ τ (some v)) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact Place.base hfind hlook
+        (hpe.then_empty
+          (PlaceEval.enterDeadShrBorrow rfl (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {α_s α : Lifetime} {τ_f : BC.Value}
@@ -230,6 +254,21 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hpl.enter_output_virtualBottom hal hβlive
         (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | deadMutBorrowEnter hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_deadMutBorrow hal.2.2.2.2.2 hβlive
+        (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | deadShrBorrowEnter hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_deadShrBorrow hal.2.2.2 hβlive
+        (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | mutBorrowDeadRight ht hdead hc => cases htarget.trans ht
+  | shrBorrowDeadRight ht hdead hc =>
+      have he := htarget.trans ht
+      injection he with hβ
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
+      subst hβ
+      exact (hdead.not_live hβlive).elim
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 hβlive

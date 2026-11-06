@@ -173,11 +173,14 @@ borrows/loans with $emptyset$ (the invariant is that $emptyset$ can only be used
 as an ADT lifetime parameter). Making this work requires the
 #link(<info-dead-right>)[Dead-Right rules] to eliminate the dead borrows of
 that appear in contravariant positions (e.g., in promised types),
-but these rules are unsound once we add function pointers.
+but these rules are unsound when subtping types inside function pointers.
 
-We thus resort to a more conservative solution: whenever an inner borrow needs
+We resorted to a more conservative solution: whenever an inner borrow needs
 to end, we "forget" the outer borrow (in a sense we end it, though we don't
 need to actually end its lifetime).
+
+Note that this was before we introduced subtyping mode like #mfnptr: now that
+we have these modes we could be more precise
 ]
 
 We lift strong endability pointwise to environments:

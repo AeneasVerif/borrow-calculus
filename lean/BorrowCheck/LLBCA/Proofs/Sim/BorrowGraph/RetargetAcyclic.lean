@@ -26,6 +26,7 @@ def Value.zeroLoans : Value → List LoanId
   | .fakeMutLoan _ v => v.zeroLoans
   | .shrLoan _ _ _ v => v.zeroLoans
   | .bot (some v) _ => v.zeroLoans
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.zeroLoans
   | _ => []
 
 def Values.zeroLoans : List Value → List LoanId
@@ -89,16 +90,18 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case mutBorrow => intros; subst_vars; rfl
   case cyclicMutBorrow => intros; subst_vars; rfl
   case deadMutBorrow =>
-    intros
-    subst_vars
-    rename_i inner hle hpromise hcurrent
-    rfl
+    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' v? hs ht ha hp hc
+    subst hs; subst ht
+    cases v? with
+    | none => rfl
+    | some w => rfl
   case shrBorrow => intros; subst_vars; rfl
   case deadShrBorrow =>
-    intros
-    subst_vars
-    rename_i inner hle hview
-    rfl
+    intro Α Λ source target α β τ₀ τ τ' v? hs ht ha htau
+    subst hs; subst ht
+    cases v? with
+    | none => rfl
+    | some w => rfl
   case mutLoan => intros; subst_vars; rfl
   case cyclicMutLoan => intros; subst_vars; rfl
   case virtualMutLoan => intros; subst_vars; assumption
@@ -131,9 +134,10 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Values.zeroLoans_congr
     · assumption
     · assumption
-  case bot => intros; subst_vars; assumption
+  case bot | mutBorrowDeadRight | shrBorrowDeadRight => intros; subst_vars; assumption
   case botBotEmpty => intros; subst_vars; rfl
-  case botBotValue => intros; subst_vars; assumption
+  case botBotValue | deadMutBorrowValue | deadShrBorrowValue =>
+    intros; subst_vars; assumption
   case virtualMutLoanRight => intros; subst_vars; assumption
   case fakeMutLoanRight => intros; subst_vars; assumption
   case shrLoanRight => intros; subst_vars; assumption
@@ -215,6 +219,14 @@ theorem Read.mem_zeroLoans {v w : Value} {P : PathElems} {ℓ : LoanId}
   | fakeMutLoan hv hP hr ih
   | shrLoan hv hP hr ih
   | bot hv hP hr ih =>
+      intro hz hid
+      subst_vars
+      exact ih (by simpa [PathElem.derefCount] using hz) hid
+  | deadMutBorrow hv hP hr ih =>
+      intro hz hid
+      subst_vars
+      exact ih (by simpa [PathElem.derefCount] using hz) hid
+  | deadShrBorrow hv hP hr ih =>
       intro hz hid
       subst_vars
       exact ih (by simpa [PathElem.derefCount] using hz) hid
@@ -302,8 +314,24 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
             (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega) v le_rfl hmem
           exact ⟨.loan :: P, w, .shrLoan rfl rfl hr, hid,
             by simpa [PathElem.derefCount] using hz⟩
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.zeroLoans] at hmem
-      | deadShrBorrow α τ₀ τ => simp [Value.zeroLoans] at hmem
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v =>
+          cases v with
+          | none => simp [Value.zeroLoans] at hmem
+          | some v =>
+              obtain ⟨P, w, hr, hid, hz⟩ := ih (sizeOf v)
+                (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega) v le_rfl hmem
+              exact ⟨.bot :: P, w, .deadMutBorrow rfl rfl hr, hid,
+                by simpa [PathElem.derefCount] using hz⟩
+      | deadShrBorrow α τ₀ τ v =>
+          cases v with
+          | none => simp [Value.zeroLoans] at hmem
+          | some v =>
+              obtain ⟨P, w, hr, hid, hz⟩ := ih (sizeOf v)
+                (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega) v le_rfl hmem
+              exact ⟨.bot :: P, w, .deadShrBorrow rfl rfl hr, hid,
+                by simpa [PathElem.derefCount] using hz⟩
       | bot v τ =>
           cases v with
           | none => simp [Value.zeroLoans] at hmem
@@ -383,7 +411,8 @@ def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v
-  | .bot (some v) _ | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v =>
+  | .bot (some v) _ | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.ownerZeroKeys
   | .tuple vs | .adt _ _ _ _ _ vs => Values.ownerZeroKeys vs
   | _ => []
@@ -445,16 +474,22 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' hs ht ha hp hc
+    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' v? hs ht ha hp hc
     subst hs; subst ht
-    rfl
+    cases v? with
+    | none => rfl
+    | some w => rfl
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ' hs ht ha htau
+    intro Α Λ source target α β τ₀ τ τ' v? hs ht ha htau
     subst hs; subst ht
-    rfl
+    cases v? with
+    | none => rfl
+    | some w => rfl
   case shrBorrow => intros; subst_vars; rfl
   case virtualMutLoan | fakeMutLoan | fakeMutLoanDeadLeft | shrLoan | shrLoanDeadLeft
-  | box | bot | botBotValue | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
+  | box | bot | botBotValue | deadMutBorrowValue | deadShrBorrowValue
+  | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
+  | mutBorrowDeadRight | shrBorrowDeadRight
   | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
     intros; subst_vars; assumption
   case tuple | adt =>
@@ -501,7 +536,7 @@ theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
       exact List.mem_cons_of_mem _ (ih hc)
   | var hv hp hi ih | derefBox hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih | activatedResLoan hv hp hi ih
+  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | activatedResLoan hv hp hi ih 
   | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv
       exact ih hc
@@ -565,8 +600,18 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
       | activatedResBorrow α p β f v =>
           obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) (v := v) h rfl
           exact ⟨.loan :: P, w, d, .activatedResBorrow rfl rfl hr, hc, hz⟩
-      | deadMutBorrow α τ_p_0 p τ_c_0 c => cases h
-      | deadShrBorrow α τ₀ p => cases h
+      | deadMutBorrow α τ_p_0 p τ_c_0 c inner =>
+          cases inner with
+          | none => cases h
+          | some v =>
+              obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) (v := v) h rfl
+              exact ⟨.bot :: P, w, d, .deadMutBorrow rfl rfl hr, hc, hz⟩
+      | deadShrBorrow α τ₀ p inner =>
+          cases inner with
+          | none => cases h
+          | some v =>
+              obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) (v := v) h rfl
+              exact ⟨.bot :: P, w, d, .deadShrBorrow rfl rfl hr, hc, hz⟩
       | bot inner p =>
           cases inner with
           | none => cases h

@@ -426,9 +426,12 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse,
@@ -449,9 +452,12 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+      ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse⟩
@@ -665,6 +671,23 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       simp only [Finset.image_insert] at ih
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanRight rfl rfl ih
+  case mutBorrowDeadRight =>
+      intros
+      rename_i h₀ h₁ hne hdead _ hpc hc ih σ Ξ' hσ
+      subst h₀
+      subst h₁
+      have hc' := Compat.substLifetimes σ hc
+      simp only [Value.substLifetimes, LftVar.map_rename_bind] at hc' ⊢
+      exact .mutBorrowDeadRight rfl rfl hne (hσ.out.lftDead hdead) ih
+        (Compat.substLifetimes σ hpc) hc'
+  case shrBorrowDeadRight =>
+      intros
+      rename_i h₀ h₁ hne hdead _ hc ih σ Ξ' hσ
+      subst h₀
+      subst h₁
+      have hc' := Compat.substLifetimes σ hc
+      simp only [Value.substLifetimes, LftVar.map_rename_bind] at hc' ⊢
+      exact .shrBorrowDeadRight rfl rfl hne (hσ.out.lftDead hdead) ih hc'
   case adt =>
       intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' h₀ h₁ hd hlenα hlfts hlenτ hsub ih σ Ξ' hσ
       subst h₀
@@ -886,6 +909,20 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       subst_vars
       simp only [Value.substLifetimes]
       exact .sharedBot rfl rfl rfl (Compat.substLifetimes σ hc)
+  case sharedMutBorrowDeadRight =>
+      intros
+      rename_i h₀ h₁ hdead hc σ Ξ' hσ
+      subst_vars
+      have hc' := Compat.substLifetimes σ hc
+      simp only [Value.substLifetimes, LftVar.map_rename_bind] at hc' ⊢
+      exact .sharedMutBorrowDeadRight rfl rfl rfl (hσ.out.lftDead hdead) hc'
+  case sharedShrBorrowDeadRight =>
+      intros
+      rename_i h₀ h₁ hdead hc σ Ξ' hσ
+      subst_vars
+      have hc' := Compat.substLifetimes σ hc
+      simp only [Value.substLifetimes, LftVar.map_rename_bind] at hc' ⊢
+      exact .sharedShrBorrowDeadRight rfl rfl rfl (hσ.out.lftDead hdead) hc'
   case sharedShrLoanLeft =>
       intros
       rename_i h₀ h₁ _ ih σ Ξ' hσ

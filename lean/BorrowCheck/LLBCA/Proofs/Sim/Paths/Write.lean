@@ -19,6 +19,8 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
   | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
   | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
@@ -37,6 +39,8 @@ private theorem WriteRead.derefMutBorrow_inv
   | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
   | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
@@ -55,6 +59,8 @@ private theorem WriteRead.shrLoan_inv
   | shrLoan hv hPi hinner => simp_all
   | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
   | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
@@ -72,6 +78,8 @@ private theorem WriteRead.fakeMutLoan_inv
   | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp_all
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
   | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
@@ -90,6 +98,8 @@ private theorem WriteRead.fieldTuple_inv
   | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup' hPi hinner => simp_all
 
   | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
@@ -106,7 +116,7 @@ private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
       cases hp
       exact hi
   | base hp hv => cases hp
-  | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv | virtualBottom hv
+  | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv | virtualBottom hv | deadMutBorrow hv | deadShrBorrow hv 
   | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
 
 private theorem WriteRead.fieldAdt_inv
@@ -125,6 +135,8 @@ private theorem WriteRead.fieldAdt_inv
   | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
   | fieldAdt hv hlookup' hPi hinner => simp_all
 
@@ -630,7 +642,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
       | base hp hv => cases hp
       | var hv | derefBox hv | derefMutBorrow hv
-      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv 
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | base hP hnt hPi =>
@@ -707,6 +719,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
+      | deadMutBorrow h _ _ _ => simp at h
+      | deadShrBorrow h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
       | fieldAdt h _ _ _ _ => simp at h
@@ -734,6 +748,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
@@ -745,6 +761,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
@@ -756,6 +774,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
         | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | deadShrBorrow hv hPi hinner => simp only [reduceCtorEq] at *
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα'
@@ -797,7 +817,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv (α := some _) (.of_childAt hchild) hto_old with
-        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, v?, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
@@ -841,6 +861,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
+        | deadMutBorrow h _ _ _ => simp at h
+        | deadShrBorrow h _ _ _ => simp at h
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
@@ -855,6 +877,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
+        | deadMutBorrow _ hp _ _ => simp at hp
+        | deadShrBorrow _ hp _ _ => simp at hp
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
@@ -871,6 +895,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | virtualMutLoan => simp_all
         | fakeMutLoan => simp_all
         | bot => simp_all
+        | deadMutBorrow => simp_all
+        | deadShrBorrow => simp_all
         | shrLoan => simp_all
         | fieldTuple => simp_all
         | fieldAdt => simp_all
@@ -945,6 +971,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
+        | deadMutBorrow h _ _ _ => simp at h
+        | deadShrBorrow h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
   | fieldTuple hv hlookup hP hPi _ ih =>
@@ -1024,6 +1052,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
+      | deadMutBorrow h _ _ _ => simp at h
+      | deadShrBorrow h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
   | @fieldCons _ _ _ _ _ _ fieldTypes fieldIndex _ innerP _ innerPi _
@@ -1095,6 +1125,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
+      | deadMutBorrow h _ _ _ => simp at h
+      | deadShrBorrow h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
 /-- Build a realising path one BC step at a time, given that the LLBC^α path is

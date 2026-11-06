@@ -85,13 +85,20 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨w, he, ht⟩ := hr
       exact ⟨w, he, hc.toLLBC hD hw.2.1 ht⟩
-  | @deadMutBorrow v v' α tp₀ tp tp' tc₀ tc tc' hv hp hc hv' =>
+  | @deadMutBorrow v v' α tp₀ tp tp' tc₀ tc tc' o o' hv hp hc ho hv' =>
       subst v; subst v'
-      rw [ToLLBC.cases_iff] at hr ⊢
-      obtain ⟨τ, he, hτ⟩ := hr
-      have htype : (BC.Value.mutBorrow α tp tc).WellFormedL D Δ.toBC := by
-        simpa only [Value.toBC] using hw.toBC
-      exact ⟨τ, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ⟩
+      cases ho with
+      | none hn hn' =>
+          subst_vars
+          rw [ToLLBC.cases_iff] at hr ⊢
+          obtain ⟨τ, he, hτ⟩ := hr
+          have htype : (BC.Value.mutBorrow α tp tc).WellFormedL D Δ.toBC := by
+            simpa only [Value.toBC] using hw.toBC
+          exact ⟨τ, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ⟩
+      | some hs hi hs' =>
+          subst_vars
+          rw [ToLLBC.cases_iff] at hr ⊢
+          exact hi.toLLBC hD hw.2.2.2.2.2.2.2.2 hr
   | cyclicMutLoan hv hc ht hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
@@ -123,14 +130,21 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
       exact ⟨τ, he, repr_annotation hD hw.2.2.toL hc hτ⟩
-  | @deadShrBorrow v v' α τ₀ τ τ' hv hc hv' =>
+  | @deadShrBorrow v v' α τ₀ τ τ' o o' hv hc ho hv' =>
       subst v; subst v'
-      rw [ToLLBC.cases_iff] at hr ⊢
-      obtain ⟨τ_l, he, hτ⟩ := hr
-      have htype : (BC.Value.shrBorrow α τ).WellFormedL D Δ.toBC := by
-        simpa only [Value.toBC] using hw.toBC
-      exact ⟨τ_l, he, repr_annotation hD htype
-        (.shrBorrow rfl rfl hc) hτ⟩
+      cases ho with
+      | none hn hn' =>
+          subst_vars
+          rw [ToLLBC.cases_iff] at hr ⊢
+          obtain ⟨τ_l, he, hτ⟩ := hr
+          have htype : (BC.Value.shrBorrow α τ).WellFormedL D Δ.toBC := by
+            simpa only [Value.toBC] using hw.toBC
+          exact ⟨τ_l, he, repr_annotation hD htype
+            (.shrBorrow rfl rfl hc) hτ⟩
+      | some hs hi hs' =>
+          subst_vars
+          rw [ToLLBC.cases_iff] at hr ⊢
+          exact hi.toLLBC hD hw.2.2.2.2 hr
   | @adt v v' T n cons cons' αs αs' ts ts' vs vs'
       hv hshape hshape' hα heqlife hlen hc hchildren hv' =>
       subst v; subst v'

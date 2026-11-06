@@ -94,6 +94,12 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | enterVirtualBottom hv hi ih =>
       apply PlaceEval.enterVirtualBottom hv
       simpa only [happend] using ih
+  | enterDeadMutBorrow hv hi ih =>
+      apply PlaceEval.enterDeadMutBorrow hv
+      simpa only [happend] using ih
+  | enterDeadShrBorrow hv hi ih =>
+      apply PlaceEval.enterDeadShrBorrow hv
+      simpa only [happend] using ih
   | fieldTuple hv hg hP hi ih =>
       apply PlaceEval.fieldTuple hv hg hP
       simpa only [happend] using ih
@@ -183,6 +189,14 @@ theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path �
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
       exact ⟨q, hq, .enterVirtualBottom hv hp⟩
+  | enterDeadMutBorrow hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
+      exact ⟨q, hq, .enterDeadMutBorrow hv hp⟩
+  | enterDeadShrBorrow hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
+      exact ⟨q, hq, .enterDeadShrBorrow hv hp⟩
   | fieldTuple hv hg hP hi ih =>
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.field _) hπ)
@@ -521,6 +535,22 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hr := hQ.read_endpoint hsl
       refine ih hk ⟨_, hQ.then
         (.enterVirtualBottom rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterDeadMutBorrow hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadMutBorrow rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterDeadShrBorrow hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadShrBorrow rfl (.base rfl rfl))⟩ ?_
       rw [Env.alphaAt_append hr]
       exact hcov
   | enterActivatedResBorrow hv _ ih =>

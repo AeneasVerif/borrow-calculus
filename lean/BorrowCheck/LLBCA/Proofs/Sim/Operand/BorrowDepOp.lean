@@ -147,6 +147,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
+  | deadMutBorrowSkip hv _ ih => exact ih
+  | deadShrBorrowSkip hv _ ih => exact ih
   | symbolicElim hv hout hi ih =>
       subst hout
       exact Value.NoMutOrCyclicBorrow.lit
@@ -163,7 +165,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           exact ih hi
       | var he | derefBox he | derefMutBorrow he
       | cyclicMutBorrow he | virtualMutLoan he
-      | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
+      | fakeMutLoan he | bot he | deadMutBorrow he | deadShrBorrow he
+      | shrLoan he | fieldTuple he | fieldAdt he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
           cases he
 
@@ -352,6 +355,8 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | virtualMutLoan hv _ _ => simp at hv
   | fakeMutLoan hv _ _ => simp at hv
   | bot hv _ _ => simp at hv
+  | deadMutBorrow hv _ _ => simp at hv
+  | deadShrBorrow hv _ _ => simp at hv
   | shrLoan hv _ _ => simp at hv
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv

@@ -147,7 +147,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     exact .mutBorrow hsource htarget hle hp
       (ih _ (BC.LftSet.filterLe_mono hΑ))
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc Α' hΑ
     exact .deadMutBorrow hsource htarget hle hp hc
   case shrBorrow =>
@@ -155,7 +155,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       hsource htarget hle hshared Α' hΑ
     exact .shrBorrow hsource htarget hle hshared
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared Α' hΑ
     exact .deadShrBorrow hsource htarget hle hshared
   case mutLoan =>
@@ -226,6 +226,20 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       (hforget.change_alpha
         (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
       hcompat
+  case mutBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih _ Α' hΑ
+    exact .mutBorrowDeadRight htarget hdead (ih Α' hΑ)
+      (hforget.change_alpha
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+      hpc hcompat
+  case shrBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih _ Α' hΑ
+    exact .shrBorrowDeadRight htarget hdead (ih Α' hΑ)
+      (hforget.change_alpha
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+      hcompat
   case botBotEmpty =>
     intro Α Λ source target τ τ'
       hsource htarget hcompat Α' hΑ
@@ -234,6 +248,20 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Α Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _ Α' hΑ
     exact .botBotValue hsource htarget hcompat (ih Α' hΑ)
+      (hforget.change_alpha
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+      htype
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih _ Α' hΑ
+    exact .deadMutBorrowValue hsource htarget hα hp hc (ih Α' hΑ)
+      (hforget.change_alpha
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+      htype
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih _ Α' hΑ
+    exact .deadShrBorrowValue hsource htarget hα hs (ih Α' hΑ)
       (hforget.change_alpha
         (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
       htype
@@ -417,6 +445,14 @@ theorem PlaceEval.rebase
       obtain ⟨ρ', hinner⟩ :=
         ih (ρ ++ [PathElem.bot])
       exact ⟨ρ', .enterVirtualBottom hv hinner⟩
+  | enterDeadMutBorrow hv _ ih =>
+      obtain ⟨ρ', hinner⟩ :=
+        ih (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadMutBorrow hv hinner⟩
+  | enterDeadShrBorrow hv _ ih =>
+      obtain ⟨ρ', hinner⟩ :=
+        ih (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadShrBorrow hv hinner⟩
   | cyclicMutLoan hv hread hinner ih =>
       /- The environment jump discards the incoming path, exactly as
          `PlaceProj-Deref-SharedBorrow` does. -/
@@ -492,6 +528,14 @@ theorem PlaceEval.outputEnvRead
       subst hv
       exact ih (hread.append
         (Read.bot rfl rfl (Read.base rfl rfl)))
+  | enterDeadMutBorrow hv _ ih =>
+      subst hv
+      exact ih (hread.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
+  | enterDeadShrBorrow hv _ ih =>
+      subst hv
+      exact ih (hread.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
   | cyclicMutLoan hv hread_b _ ih =>
       /- The jump restarts at the matching cyclic mutable borrow's content,
          which is reachable from that borrow through `cycle`. -/
@@ -541,6 +585,46 @@ private theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
   constructor
   intro Q ℓ α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
+
+private theorem Read.of_sameChildren {S T x : Value} {Q : PathElems}
+    (hc : ∀ e, S.childAt e = T.childAt e) (hr : Read T Q x) (hne : x ≠ T) : Read S Q x := by
+  cases Q with
+  | nil => exact absurd (Read.det hr (Read.base rfl rfl)) hne
+  | cons e Q =>
+      obtain ⟨c, hcT, hr'⟩ := Read.cons_iff.mp hr
+      exact Read.cons_iff.mpr ⟨c, (hc e).trans hcT, hr'⟩
+
+private theorem Value.childAt_deadMutBorrow_eq' {α β : Option Lifetime}
+    {a b c d a' b' c' d' : BC.Value} {v? : Option Value} (e : PathElem) :
+    (Value.deadMutBorrow α a b c d v?).childAt e =
+      (Value.deadMutBorrow β a' b' c' d' v?).childAt e := by
+  cases v? with
+  | none =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  | some w =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+private theorem Value.childAt_deadShrBorrow_eq' {α β : Option Lifetime}
+    {a b a' b' : BC.Value} {v? : Option Value} (e : PathElem) :
+    (Value.deadShrBorrow α a b v?).childAt e = (Value.deadShrBorrow β a' b' v?).childAt e := by
+  cases v? with
+  | none =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  | some w =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+private theorem Value.SharedBorrowOrigins.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
+    {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
+    (hroot : ∀ ℓ α₀ τ₀ β τ, Value.shrBorrow ℓ α₀ τ₀ β τ ≠ T) :
+    S.SharedBorrowOrigins D Δ Γ T := by
+  constructor
+  intro Q ℓ α₀ τ₀ β τ hr
+  exact (Value.SharedBorrowOrigins.refl (D := D) (Δ := Δ) (Γ := Γ) (v := S)).read
+    (hr.of_sameChildren hc (hroot _ _ _ _ _))
 
 private theorem Value.SharedBorrowOrigins.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
     {source child target : Value}
@@ -626,6 +710,15 @@ private theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
   intro Q vis ℓ α v_inner hread husable
   exact ⟨Q, vis, α, v_inner, hread, rfl,
     .refl rfl, .refl⟩
+
+private theorem Value.SharedLoanTargets.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
+    {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
+    (hroot : ∀ vis ℓ α w, Value.shrLoan vis ℓ α w ≠ S) :
+    S.SharedLoanTargets D Δ Γ T := by
+  constructor
+  intro Q vis ℓ α w hr husable
+  exact (Value.SharedLoanTargets.refl (D := D) (Δ := Δ) (Γ := Γ) (v := T)).read
+    (hr.of_sameChildren (fun e => (hc e).symm) (hroot _ _ _ _)) husable
 
 private theorem Value.SharedLoanTargets.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
     {source child target : Value}
@@ -917,27 +1010,12 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc hwfS
     subst source
     subst target
-    constructor
-    intro Q ℓ α₀ τ₀ γ τ hread
-    cases Q with
-    | nil =>
-        have heq := Read.det hread (Read.base rfl rfl)
-        simp at heq
-    | cons e Q =>
-        rw [Read.cons_iff] at hread
-        obtain ⟨child, hchild, hread⟩ := hread
-        cases e with
-        | var | ifThenElse => simp [Value.childAt] at hchild
-        | deref => simp [Value.childAt] at hchild
-        | loan => simp [Value.childAt] at hchild
-        | bot =>
-            simp [Value.childAt] at hchild
-        | cycle => simp [Value.childAt] at hchild
-        | field _ => simp [Value.childAt] at hchild
+    exact Value.SharedBorrowOrigins.sameChildren
+      (fun e => Value.childAt_deadMutBorrow_eq' e) (fun _ _ _ _ _ h => by cases h)
   case shrBorrow =>
     intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hwfS
@@ -963,27 +1041,12 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared hwfS
     subst source
     subst target
-    constructor
-    intro Q ℓ α₀ τ₀ γ σ hread
-    cases Q with
-    | nil =>
-        have heq := Read.det hread (Read.base rfl rfl)
-        simp at heq
-    | cons e Q =>
-        rw [Read.cons_iff] at hread
-        obtain ⟨child, hchild, hread⟩ := hread
-        cases e with
-        | var | ifThenElse => simp [Value.childAt] at hchild
-        | deref => simp [Value.childAt] at hchild
-        | loan => simp [Value.childAt] at hchild
-        | bot =>
-            simp [Value.childAt] at hchild
-        | cycle => simp [Value.childAt] at hchild
-        | field _ => simp [Value.childAt] at hchild
+    exact Value.SharedBorrowOrigins.sameChildren
+      (fun e => Value.childAt_deadShrBorrow_eq' e) (fun _ _ _ _ _ h => by cases h)
   case mutLoan =>
     intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hwfS
@@ -1278,6 +1341,56 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
             exact ih.read (Q := Q) hread
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
+  case mutBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih _ hwfS
+    subst target
+    have ih := ih hwfS
+    constructor
+    intro Q ℓ α₀ τ₀ γ σ hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            exact ih.read (Q := Q) hread
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case shrBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih _ hwfS
+    subst target
+    have ih := ih hwfS
+    constructor
+    intro Q ℓ α₀ τ₀ γ σ hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            exact ih.read (Q := Q) hread
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
     intro Α Λ source target τ τ'
       hsource htarget hcompat hwfS
@@ -1327,6 +1440,68 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               ih.read hread
             exact ⟨.bot :: Q₀, δ, σ,
               Read.bot rfl rfl hread₀,
+              hbranches, hγδ, hsub⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih _ hwfS
+    subst source
+    subst target
+    have ih := ih hwfS.2.2.2.2.2.2.2.2.2
+    constructor
+    intro Q ℓ α₀ τ₀ γ σ hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, δ, σ, hread₀, hbranches,
+                hγδ, hsub⟩ :=
+              ih.read hread
+            exact ⟨.bot :: Q₀, δ, σ,
+              Read.deadMutBorrow rfl rfl hread₀,
+              hbranches, hγδ, hsub⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih _ hwfS
+    subst source
+    subst target
+    have ih := ih hwfS.2.2.2.2.2.2
+    constructor
+    intro Q ℓ α₀ τ₀ γ σ hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, δ, σ, hread₀, hbranches,
+                hγδ, hsub⟩ :=
+              ih.read hread
+            exact ⟨.bot :: Q₀, δ, σ,
+              Read.deadShrBorrow rfl rfl hread₀,
               hbranches, hγδ, hsub⟩
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
@@ -1645,27 +1820,12 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc
     subst source
     subst target
-    constructor
-    intro Q visR ℓ γ v_inner hread husable
-    cases Q with
-    | nil =>
-        have heq := Read.det hread (Read.base rfl rfl)
-        simp at heq
-    | cons e Q =>
-        rw [Read.cons_iff] at hread
-        obtain ⟨child, hchild, hread⟩ := hread
-        cases e with
-        | var | ifThenElse => simp [Value.childAt] at hchild
-        | deref => simp [Value.childAt] at hchild
-        | loan => simp [Value.childAt] at hchild
-        | bot =>
-            simp [Value.childAt] at hchild
-        | cycle => simp [Value.childAt] at hchild
-        | field _ => simp [Value.childAt] at hchild
+    exact Value.SharedLoanTargets.sameChildren
+      (fun e => Value.childAt_deadMutBorrow_eq' e) (fun _ _ _ _ h => by cases h)
   case shrBorrow =>
     intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -1688,27 +1848,12 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared
     subst source
     subst target
-    constructor
-    intro Q visR ℓ γ v_inner hread husable
-    cases Q with
-    | nil =>
-        have heq := Read.det hread (Read.base rfl rfl)
-        simp at heq
-    | cons e Q =>
-        rw [Read.cons_iff] at hread
-        obtain ⟨child, hchild, hread⟩ := hread
-        cases e with
-        | var | ifThenElse => simp [Value.childAt] at hchild
-        | deref => simp [Value.childAt] at hchild
-        | loan => simp [Value.childAt] at hchild
-        | bot =>
-            simp [Value.childAt] at hchild
-        | cycle => simp [Value.childAt] at hchild
-        | field _ => simp [Value.childAt] at hchild
+    exact Value.SharedLoanTargets.sameChildren
+      (fun e => Value.childAt_deadShrBorrow_eq' e) (fun _ _ _ _ h => by cases h)
   case mutLoan =>
     intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
@@ -2013,6 +2158,30 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     exact ⟨.bot :: Q', visO, δ, v'_inner,
       Read.bot rfl rfl hread',
       hbranches, hγδ, hsteps⟩
+  case mutBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih _
+    subst target
+    constructor
+    intro Q visR ℓ γ v_inner hread husable
+    obtain ⟨Q', visO, δ, v'_inner, hread',
+        hbranches, hγδ, hsteps⟩ :=
+      ih.read hread husable
+    exact ⟨.bot :: Q', visO, δ, v'_inner,
+      Read.deadMutBorrow rfl rfl hread',
+      hbranches, hγδ, hsteps⟩
+  case shrBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih _
+    subst target
+    constructor
+    intro Q visR ℓ γ v_inner hread husable
+    obtain ⟨Q', visO, δ, v'_inner, hread',
+        hbranches, hγδ, hsteps⟩ :=
+      ih.read hread husable
+    exact ⟨.bot :: Q', visO, δ, v'_inner,
+      Read.deadShrBorrow rfl rfl hread',
+      hbranches, hγδ, hsteps⟩
   case botBotEmpty =>
     intro Α Λ source target τ τ'
       hsource htarget hcompat
@@ -2061,6 +2230,66 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
               ih.read hread husable
             exact ⟨.bot :: Q', visO, δ, v'_inner,
               Read.bot rfl rfl hread',
+              hbranches, hγδ, hsteps⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih _
+    subst source
+    subst target
+    constructor
+    intro Q visR ℓ γ v_inner hread husable
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q', visO, δ, v'_inner, hread',
+                hbranches, hγδ, hsteps⟩ :=
+              ih.read hread husable
+            exact ⟨.bot :: Q', visO, δ, v'_inner,
+              Read.deadMutBorrow rfl rfl hread',
+              hbranches, hγδ, hsteps⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih _
+    subst source
+    subst target
+    constructor
+    intro Q visR ℓ γ v_inner hread husable
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt,
+              Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q', visO, δ, v'_inner, hread',
+                hbranches, hγδ, hsteps⟩ :=
+              ih.read hread husable
+            exact ⟨.bot :: Q', visO, δ, v'_inner,
+              Read.deadShrBorrow rfl rfl hread',
               hbranches, hγδ, hsteps⟩
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
@@ -2200,7 +2429,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         exact ⟨_, pre', .base rfl rfl, .step (.literalValue (Α := Α) (Λ := Λ) rfl rfl)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case fnPtr =>
@@ -2214,7 +2443,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         exact ⟨_, pre', .base rfl rfl, .step (.fnPtr (Α := Α) (Λ := Λ) rfl rfl hshape hsub)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case fnPtr => intros; trivial
@@ -2229,7 +2458,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         exact ⟨_, pre', .base rfl rfl, .step (.symbolicElim (Α := Α) (Λ := Λ) rfl rfl)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case symbolicSubtype =>
@@ -2243,7 +2472,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         exact ⟨_, pre', .base rfl rfl, .step (.symbolicSubtype rfl rfl hi)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case ifThenElse =>
@@ -2261,7 +2490,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         exact ⟨out', π', .ifThenElse rfl he', ht⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv => cases hv
   case ifThenElse => intros; trivial
@@ -2283,7 +2512,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterActivatedResLoan hv 
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv => cases hv
   case resBorrow =>
@@ -2299,7 +2528,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv 
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv => cases hv
   case cyclicResLoan =>
@@ -2315,7 +2544,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv 
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv => cases hv
   case cyclicResBorrow =>
@@ -2334,7 +2563,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv 
     | enterActivatedResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoan =>
     intro Α Λ source target l l' α α' β β' p p' c c' f f' hs ht hb hd hl hty ih
@@ -2352,7 +2581,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv => cases hv
   case activatedResBorrow =>
@@ -2371,7 +2600,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv 
     | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoanLeft =>
     intro Α Λ source target l α β p c f hs hf hd hl he ih
@@ -2388,7 +2617,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv 
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv => cases hv
   case activatedResBorrowLeft =>
@@ -2406,7 +2635,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
-    | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+    | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv 
     | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoanRight =>
     intro Α Λ source target α β p c f ht hd hpc hcf hs
@@ -2478,11 +2707,13 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc
     constructor
     intro π π_out P capa out hpe hcap pre'
@@ -2505,6 +2736,11 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv hinner =>
+        cases hv
+        obtain ⟨ρ', h'⟩ := hinner.rebase (pre' ++ [PathElem.bot])
+        exact ⟨_, ρ', .enterDeadMutBorrow rfl h', .refl⟩
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2536,11 +2772,13 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared
     constructor
     intro π π_out P capa out hpe hcap pre'
@@ -2563,6 +2801,11 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadShrBorrow hv hinner =>
+        cases hv
+        obtain ⟨ρ', h'⟩ := hinner.rebase (pre' ++ [PathElem.bot])
+        exact ⟨_, ρ', .enterDeadShrBorrow rfl h', .refl⟩
+    | enterDeadMutBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2590,6 +2833,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2624,6 +2869,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterSharedLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2656,6 +2903,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2724,6 +2973,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterSharedLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2751,6 +3002,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2783,6 +3036,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2811,6 +3066,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2842,6 +3099,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2883,6 +3142,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
@@ -2922,6 +3183,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case bot =>
     intro Α Λ source target inner inner' τ
@@ -2934,6 +3197,26 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
       ih.eval hpe hcap (pre' ++ [PathElem.bot])
     exact ⟨out', π',
       .enterVirtualBottom rfl hpe', hsteps⟩
+  case mutBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih _
+    constructor
+    intro π π_out P capa out hpe hcap pre'
+    subst target
+    obtain ⟨out', π', hpe', hsteps⟩ :=
+      ih.eval hpe hcap (pre' ++ [PathElem.bot])
+    exact ⟨out', π',
+      .enterDeadMutBorrow rfl hpe', hsteps⟩
+  case shrBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih _
+    constructor
+    intro π π_out P capa out hpe hcap pre'
+    subst target
+    obtain ⟨out', π', hpe', hsteps⟩ :=
+      ih.eval hpe hcap (pre' ++ [PathElem.bot])
+    exact ⟨out', π',
+      .enterDeadShrBorrow rfl hpe', hsteps⟩
   case botBotEmpty =>
     intro Α Λ source target τ τ'
       hsource htarget hcompat
@@ -2958,6 +3241,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
@@ -2985,6 +3270,76 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
           ih.eval hinnerPe hcap (pre' ++ [PathElem.bot])
         exact ⟨out', π',
           .enterVirtualBottom rfl hpe', hsteps⟩
+    | enterDeadMutBorrow hv hinnerPe => simp at hv
+    | enterDeadShrBorrow hv hinnerPe => simp at hv
+    | derefBox hv _ _ => simp at hv
+    | derefMutBorrow hv _ _ _ => simp at hv
+    | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
+    | derefShrBorrow hv _ _ _ => simp at hv
+    | enterSharedLoan hv _ _ => simp at hv
+    | enterVirtualMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
+    | fieldTuple hv _ _ _ => simp at hv
+    | fieldAdt hv _ _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih _
+    constructor
+    intro π π_out P capa out hpe hcap pre'
+    subst source
+    subst target
+    cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv => cases hv
+    | base hP hout =>
+        subst hP
+        subst hout
+        exact ⟨_, pre', .base rfl rfl,
+          .step (.deadMutBorrowValue rfl rfl hα hp hc
+            hinner hforget htype)⟩
+    | enterVirtualBottom hv hinnerPe => simp at hv
+    | enterDeadMutBorrow hv hinnerPe =>
+        cases hv
+        obtain ⟨out', π', hpe', hsteps⟩ :=
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.bot])
+        exact ⟨out', π',
+          .enterDeadMutBorrow rfl hpe', hsteps⟩
+    | enterDeadShrBorrow hv hinnerPe => simp at hv
+    | derefBox hv _ _ => simp at hv
+    | derefMutBorrow hv _ _ _ => simp at hv
+    | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
+    | derefShrBorrow hv _ _ _ => simp at hv
+    | enterSharedLoan hv _ _ => simp at hv
+    | enterVirtualMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
+    | fieldTuple hv _ _ _ => simp at hv
+    | fieldAdt hv _ _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih _
+    constructor
+    intro π π_out P capa out hpe hcap pre'
+    subst source
+    subst target
+    cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv => cases hv
+    | base hP hout =>
+        subst hP
+        subst hout
+        exact ⟨_, pre', .base rfl rfl,
+          .step (.deadShrBorrowValue rfl rfl hα hs
+            hinner hforget htype)⟩
+    | enterVirtualBottom hv hinnerPe => simp at hv
+    | enterDeadMutBorrow hv hinnerPe => simp at hv
+    | enterDeadShrBorrow hv hinnerPe =>
+        cases hv
+        obtain ⟨out', π', hpe', hsteps⟩ :=
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.bot])
+        exact ⟨out', π',
+          .enterDeadShrBorrow rfl hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -3061,6 +3416,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterFakeMutLoan hv _ => simp at hv
     | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
   case cyclicMutLoan =>
@@ -3095,6 +3452,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
+    | enterDeadMutBorrow hv _ => simp at hv
+    | enterDeadShrBorrow hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
   case lit => intros; trivial
@@ -3244,6 +3603,25 @@ private theorem Value.SharedLoanUnique.of_loanChild {target child : Value}
   obtain ⟨R, rfl, hr₀⟩ := read_child hr
   obtain ⟨R', rfl, hr₁⟩ := read_child hr'
   exact congrArg (List.cons PathElem.loan) (h hr₀ hr₁)
+
+private theorem Value.SharedLoanUnique.of_botChild {target child : Value}
+    (h : child.SharedLoanUnique)
+    (hn : ∀ vis ℓ α v, target ≠ .shrLoan vis ℓ α v)
+    (hc : ∀ e c, target.childAt e = some c → e = .bot ∧ c = child) :
+    target.SharedLoanUnique := by
+  have read_child : ∀ {Q vis ℓ α v}, Read target Q (.shrLoan vis ℓ α v) →
+      ∃ R, Q = .bot :: R ∧ Read child R (.shrLoan vis ℓ α v) := by
+    intro Q vis ℓ α v hr
+    cases Q with
+    | nil => exact (hn _ _ _ _ (hr.det (.base rfl rfl)).symm).elim
+    | cons e Q =>
+        obtain ⟨c, he, hinner⟩ := Read.cons_iff.mp hr
+        obtain ⟨rfl, rfl⟩ := hc e c he
+        exact ⟨Q, rfl, hinner⟩
+  intro Q Q' vis vis' ℓ α α' v v' hr hr'
+  obtain ⟨R, rfl, hr₀⟩ := read_child hr
+  obtain ⟨R', rfl, hr₁⟩ := read_child hr'
+  exact congrArg (List.cons PathElem.bot) (h hr₀ hr₁)
 
 private theorem Value.SharedLoanUnique.physicalChild {source child : Value} {e : PathElem}
     (h : source.SharedLoanUnique) (hc : source.childAt e = some child) :
@@ -3417,6 +3795,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3426,29 +3806,21 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc huniq
     subst source
     subst target
     intro Q Q' visQ visQ' ℓ γ γ' u u' hread hread'
-    cases hread with
-    | var hvalue | resLoan hvalue | activatedResLoan hvalue
-    | activatedResBorrow hvalue | cyclicResLoan hvalue | ifThenElse hvalue => simp at hvalue
-    | base hpath hvalue => simp at hvalue
-    | derefBox hvalue _ _ => simp at hvalue
-    | derefMutBorrow hvalue _ _ => simp at hvalue
-    | virtualMutLoan hvalue _ _ => simp at hvalue
-    | fakeMutLoan hvalue _ _ => simp at hvalue
-    | bot hvalue _ _ => simp at hvalue
-    | shrLoan hvalue _ _ => simp at hvalue
-    | fieldTuple hvalue _ _ _ => simp at hvalue
-    | fieldAdt hvalue _ _ _ => simp at hvalue
-    | cyclicMutBorrow hvalue _ _ => simp at hvalue
+    exact huniq (hread.of_sameChildren (fun e => Value.childAt_deadMutBorrow_eq' e)
+        (fun h => by cases h))
+      (hread'.of_sameChildren (fun e => Value.childAt_deadMutBorrow_eq' e) (fun h => by cases h))
   case shrBorrow =>
     intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared huniq
@@ -3464,29 +3836,21 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared huniq
     subst source
     subst target
     intro Q Q' visQ visQ' ℓ γ γ' u u' hread hread'
-    cases hread with
-    | var hvalue | resLoan hvalue | activatedResLoan hvalue
-    | activatedResBorrow hvalue | cyclicResLoan hvalue | ifThenElse hvalue => simp at hvalue
-    | base hpath hvalue => simp at hvalue
-    | derefBox hvalue _ _ => simp at hvalue
-    | derefMutBorrow hvalue _ _ => simp at hvalue
-    | virtualMutLoan hvalue _ _ => simp at hvalue
-    | fakeMutLoan hvalue _ _ => simp at hvalue
-    | bot hvalue _ _ => simp at hvalue
-    | shrLoan hvalue _ _ => simp at hvalue
-    | fieldTuple hvalue _ _ _ => simp at hvalue
-    | fieldAdt hvalue _ _ _ => simp at hvalue
-    | cyclicMutBorrow hvalue _ _ => simp at hvalue
+    exact huniq (hread.of_sameChildren (fun e => Value.childAt_deadShrBorrow_eq' e)
+        (fun h => by cases h))
+      (hread'.of_sameChildren (fun e => Value.childAt_deadShrBorrow_eq' e) (fun h => by cases h))
   case mutLoan =>
     intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead huniq
@@ -3502,6 +3866,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3537,6 +3903,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3546,6 +3914,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | derefMutBorrow hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3580,6 +3950,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3589,6 +3961,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | derefMutBorrow hvalue _ _ => simp at hvalue
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3672,6 +4046,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -3702,6 +4078,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -3710,6 +4088,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -3754,6 +4134,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3763,6 +4145,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -3902,6 +4286,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
     | fieldAdt hv _ _ _ => simp at hv
@@ -3911,6 +4297,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case adt =>
@@ -4049,6 +4437,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
     | fieldTuple hv _ _ _ => simp at hv
@@ -4058,6 +4448,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case bot =>
@@ -4082,6 +4474,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             subst_vars
             have heq := (ih huniq) hinnerRead hinnerRead'
             exact congrArg (fun R => PathElem.bot :: R) heq
+        | deadMutBorrow hvalue' hpath' hinnerRead' => simp at hvalue'
+        | deadShrBorrow hvalue' hpath' hinnerRead' => simp at hvalue'
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -4091,6 +4485,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue hpath hinnerRead => simp at hvalue
+    | deadShrBorrow hvalue hpath hinnerRead => simp at hvalue
     | base hpath hvalue => simp at hvalue
     | derefBox hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -4100,6 +4496,58 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih _ huniq
+    subst source
+    subst target
+    have huniqInner : inner.SharedLoanUnique :=
+      Value.SharedLoanUnique.physicalChild (e := .bot) huniq rfl
+    show Value.SharedLoanUnique (Value.deadMutBorrow aT tp0 tp' tc0 tc' (some inner'))
+    exact Value.SharedLoanUnique.of_botChild (ih huniqInner) (fun _ _ _ _ h => by cases h)
+      (fun e c he => by
+        cases e with
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at he
+            exact ⟨rfl, he.symm⟩
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih _ huniq
+    subst source
+    subst target
+    have huniqInner : inner.SharedLoanUnique :=
+      Value.SharedLoanUnique.physicalChild (e := .bot) huniq rfl
+    show Value.SharedLoanUnique (Value.deadShrBorrow aT t0 t' (some inner'))
+    exact Value.SharedLoanUnique.of_botChild (ih huniqInner) (fun _ _ _ _ h => by cases h)
+      (fun e c he => by
+        cases e with
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at he
+            exact ⟨rfl, he.symm⟩
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+  case mutBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih _ huniq
+    subst target
+    exact Value.SharedLoanUnique.of_botChild (ih huniq) (fun _ _ _ _ h => by cases h)
+      (fun e c he => by
+        cases e with
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at he
+            exact ⟨rfl, he.symm⟩
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+  case shrBorrowDeadRight =>
+    intro Α Λ inner target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih _ huniq
+    subst target
+    exact Value.SharedLoanUnique.of_botChild (ih huniq) (fun _ _ _ _ h => by cases h)
+      (fun e c he => by
+        cases e with
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at he
+            exact ⟨rfl, he.symm⟩
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
   case botBotEmpty =>
     intro Α Λ source target τ τ'
       hsource htarget hcompat huniq
@@ -4115,6 +4563,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4146,6 +4596,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             subst_vars
             have heq := (ih huniqInner) hinnerRead hinnerRead'
             exact congrArg (fun R => PathElem.bot :: R) heq
+        | deadMutBorrow hvalue' hpath' hinnerRead' => simp at hvalue'
+        | deadShrBorrow hvalue' hpath' hinnerRead' => simp at hvalue'
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -4155,6 +4607,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue hpath hinnerRead => simp at hvalue
+    | deadShrBorrow hvalue hpath hinnerRead => simp at hvalue
     | base hpath hvalue => simp at hvalue
     | derefBox hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -4190,6 +4644,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4199,6 +4655,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | derefMutBorrow hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4228,6 +4686,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4237,6 +4697,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | derefMutBorrow hvalue _ _ => simp at hvalue
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4273,6 +4735,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -4301,6 +4765,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
         | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -4309,6 +4775,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -4347,6 +4815,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         | virtualMutLoan hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue _ _ => simp at hvalue
         | bot hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
         | shrLoan hvalue _ _ => simp at hvalue
         | fieldTuple hvalue _ _ _ => simp at hvalue
         | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4356,6 +4826,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
@@ -4375,6 +4847,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | virtualMutLoan hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue _ _ => simp at hvalue
     | bot hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue

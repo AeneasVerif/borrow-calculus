@@ -29,6 +29,7 @@ theorem Write.activationEndpoint_eq {source target old new : Value} {P : PathEle
   | var hs hp ht hi | derefBox hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | activatedResLoan hs hp ht hi | bot hs hp ht hi
+  | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
   | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
       subst source
       subst target

@@ -83,7 +83,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | box hv _ hw => subst hv; subst hw; rfl
   | mutLoan hv _ _ hw => subst hv; subst hw; rfl
   | mutBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadMutBorrow hv _ _ hw => subst hv; subst hw; rfl
+  | deadMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
   | cyclicMutLoan hv _ _ hw => subst hv; subst hw; rfl
   | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
   | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
@@ -91,7 +91,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | fnPtr hv _ hw => subst hv; subst hw; rfl
   | shrLoan hv _ hw => subst hv; subst hw; rfl
   | shrBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadShrBorrow hv _ hw => subst hv; subst hw; rfl
+  | deadShrBorrow hv _ _ hw => subst hv; subst hw; rfl
   | resBorrow hv hw => subst hv; subst hw; rfl
   | activatedResBorrow hv hw => subst hv; subst hw; rfl
   | cyclicResBorrow hv hw => subst hv; subst hw; rfl

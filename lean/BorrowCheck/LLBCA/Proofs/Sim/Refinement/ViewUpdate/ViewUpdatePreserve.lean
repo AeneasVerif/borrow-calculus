@@ -62,6 +62,16 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst_vars
       exact ⟨htarget.1, htarget.2.1,
         ih hsource.2.2.1 htarget.2.2.1 hnew, htarget.2.2.2⟩
+  | deadMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      exact ⟨htarget.1, htarget.2.1, htarget.2.2.1, htarget.2.2.2.1, htarget.2.2.2.2.1,
+        htarget.2.2.2.2.2.1, htarget.2.2.2.2.2.2.1, htarget.2.2.2.2.2.2.2.1,
+        htarget.2.2.2.2.2.2.2.2.1,
+        ih hsource.2.2.2.2.2.2.2.2.2 htarget.2.2.2.2.2.2.2.2.2 hnew⟩
+  | deadShrBorrow hv hP hout hinner ih =>
+      subst_vars
+      exact ⟨htarget.1, htarget.2.1, htarget.2.2.1, htarget.2.2.2.1, htarget.2.2.2.2.1,
+        htarget.2.2.2.2.2.1, ih hsource.2.2.2.2.2.2 htarget.2.2.2.2.2.2 hnew⟩
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
@@ -103,7 +113,8 @@ private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
   | fakeMutLoan hv hp hout hinner
   | cyclicMutBorrow hv hp hout hinner
   | shrLoan hv hp hout hinner
-  | bot hv hp hout hinner => cases hout
+  | bot hv hp hout hinner
+  | deadMutBorrow hv hp hout hinner | deadShrBorrow hv hp hout hinner => cases hout
   | fieldTuple hv hget hp hout hinner
   | fieldAdt hv hget hp hout hinner => cases hout
 
@@ -124,7 +135,8 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
   | fakeMutLoan hv hp hout hinner
   | cyclicMutBorrow hv hp hout hinner
   | shrLoan hv hp hout hinner
-  | bot hv hp hout hinner => cases hout
+  | bot hv hp hout hinner
+  | deadMutBorrow hv hp hout hinner | deadShrBorrow hv hp hout hinner => cases hout
   | fieldTuple hv hget hp hout hinner
   | fieldAdt hv hget hp hout hinner => cases hout
 
@@ -239,7 +251,9 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | var hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       intro Α
       exact .refl (by simp only [Value.toBC])
@@ -394,6 +408,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .ifThenElse rfl rfl
             (ih hw hwf.1 (by simpa only [Value.loanSet, Value.loans] using hvalid)
               hsub hback hsv.1) (.refl rfl)
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -458,6 +473,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base hp hout =>
           subst_vars
           exact hsub
+      | deadMutBorrow | deadShrBorrow
       | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -471,6 +487,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .box rfl rfl (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid)
             hsub hback hsv)
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -490,6 +507,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.2.1 hv hsub hback hsv.2.2.2.2
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -511,6 +529,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · cases hfalse
             · exact Or.inr ⟨β, hβ, hle⟩
           · simpa only [Finset.insert_eq_of_mem hid] using hs
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot
@@ -524,6 +543,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .fakeMutLoan rfl rfl (.refl rfl)
             (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2)
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
@@ -547,9 +567,62 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               hb (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
+      | fieldTuple | fieldAdt | ifThenElse => grind
+  | @deadMutBorrow source inner old P Q α τ_p_0 τ_p τ_c_0 τ_c hv hP hr ih =>
+      /- The write lands inside the value retained by a dead borrow, entered through
+         `PathElem.bot` exactly as for a virtual bottom. -/
+      subst_vars
+      cases hwrite with
+      | @deadMutBorrow v new out inner inner' α τ_p_0 τ_p τ_c_0 τ_c projs Pi hv' hp' hout hw =>
+          injection hv' with hα hτ_p_0 hτ_p hτ_c_0 hτ_c hoption
+          injection hoption
+          injection hp'
+          subst_vars
+          obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf₀, hct₀, hwfI⟩ := hwf
+          have hinnerRead : Read (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some inner)) [.bot] inner :=
+            .deadMutBorrow rfl rfl (.base rfl rfl)
+          have hs := ih hw hwfI (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv.2.2.2.2.2
+          have hwf' := hwfI.subtype hD hs
+          have hb := hw.subtype_back hr.toRead hback (hwfI.weak hD) Γ Α
+          have hcv := Value.AllValidLifetimes.write (w := inner) hsv.2.2.2.2.2 hw hnv
+          have hf := transportForgettableBackward hD hwf' hcv rfl
+            (BC.Subtype.forgettable_leftRecCS hb (hf₀.toBC hwfI))
+          have hc := CompatType.subtype hD hct₀ hs hwfI.to_allowDead hwf'
+          exact .deadMutBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (.refl rfl) hs hf hc
+      | deadShrBorrow
+      | base | var | derefBox | derefMutBorrow
+      | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | fieldTuple | fieldAdt | ifThenElse => grind
+  | @deadShrBorrow source inner old P Q α τ₀ τ hv hP hr ih =>
+      /- The write lands inside the value retained by a dead borrow, entered through
+         `PathElem.bot` exactly as for a virtual bottom. -/
+      subst_vars
+      cases hwrite with
+      | @deadShrBorrow v new out inner inner' α τ₀ τ projs Pi hv' hp' hout hw =>
+          injection hv' with hα hτ₀ hτ hoption
+          injection hoption
+          injection hp'
+          subst_vars
+          obtain ⟨h₁, h₂, h₃, h₄, hf₀, hct₀, hwfI⟩ := hwf
+          have hinnerRead : Read (.deadShrBorrow α τ₀ τ (some inner)) [.bot] inner :=
+            .deadShrBorrow rfl rfl (.base rfl rfl)
+          have hs := ih hw hwfI (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv.2.2.2
+          have hwf' := hwfI.subtype hD hs
+          have hb := hw.subtype_back hr.toRead hback (hwfI.weak hD) Γ Α
+          have hcv := Value.AllValidLifetimes.write (w := inner) hsv.2.2.2 hw hnv
+          have hf := transportForgettableBackward hD hwf' hcv rfl
+            (BC.Subtype.forgettable_leftRecCS hb (hf₀.toBC hwfI))
+          have hc := CompatType.subtype hD hct₀ hs hwfI.to_allowDead hwf'
+          exact .deadShrBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) hs hf hc
+      | deadMutBorrow
+      | base | var | derefBox | derefMutBorrow
+      | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
   | @fieldTuple source inner old vs i P Q hv hget hP hr ih =>
       subst_vars
@@ -569,6 +642,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
             (by simpa only [Value.alphaAt, hget] using hsub) hback hsv_i
           exact .tuple rfl rfl (by simp) (subtype_set_fields hget hvalid hs)
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -627,6 +701,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               rw [hvalue] at htype
               exact BC.Subtype.trans hb htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
+      | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan

@@ -87,6 +87,8 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
   | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih
   | botSkip hs h ih => exact .botSkip hs ih
+  | deadMutBorrowSkip hs h ih => exact .deadMutBorrowSkip hs ih
+  | deadShrBorrowSkip hs h ih => exact .deadShrBorrowSkip hs ih
   | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
   | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
   | fnPtr hs ht hshape hsub hvalid =>

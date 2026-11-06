@@ -68,6 +68,22 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
       exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
+  | deadMutBorrow he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hct, hwi⟩ := hv
+      have hread := hr.after_child rfl
+      have hchild' := ih hwi hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hwi) hc
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, replace_compatible hct hcomp, hchild'⟩
+  | deadShrBorrow he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      obtain ⟨h₁, h₂, h₃, hct, hwi⟩ := hv
+      have hread := hr.after_child rfl
+      have hchild' := ih hwi hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hwi) hc
+      exact ⟨h₁, h₂, h₃, replace_compatible hct hcomp, hchild'⟩
   | virtualMutLoan he hP hout hw ih | resLoan he hP hout hw ih =>
       subst he; subst hP; subst hout
       have hread := hr.after_child rfl
@@ -387,6 +403,16 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb, ht⟩
+  | deadMutBorrowSkip hv hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.2.2.2.2.2.2.2 hr
+      exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadMutBorrow rfl rfl hb, ht⟩
+  | deadShrBorrowSkip hv hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.2.2.2 hr
+      exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadShrBorrow rfl rfl hb, ht⟩
   | botSkip hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv

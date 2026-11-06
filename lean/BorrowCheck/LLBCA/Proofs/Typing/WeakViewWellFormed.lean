@@ -136,7 +136,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
-      obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
+      obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw.deadMutBorrow_base
       have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
@@ -148,7 +148,8 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadShrBorrow hv ht hl hs =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.2.1.symm.trans (hs.toCompatRec hD hw.2.2.toL))
+      obtain ⟨-, hc₀, hw₀⟩ := hw.deadShrBorrow_base
+      exact .shrBorrow rfl rfl (hc₀.symm.trans (hs.toCompatRec hD hw₀.toL))
   | mutLoan hv hl hm hs =>
       rename_i Γ v τ vis ℓ α₀ α β base view ts
       subst hv
@@ -207,6 +208,20 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       simp only [Value.toBC]
       exact .bot rfl ((compat_view hw.1).symm.trans (ih hw.2.1))
+  | deadMutBorrowEnter hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact (compat_view hw.2.2.2.2.2.2.2.1).symm.trans (ih hw.2.2.2.2.2.2.2.2)
+  | deadShrBorrowEnter hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact (compat_view hw.2.2.2.1).symm.trans (ih hw.2.2.2.2)
+  | mutBorrowDeadRight ht hd hc =>
+      subst ht
+      exact compat_view hc
+  | shrBorrowDeadRight ht hd hc =>
+      subst ht
+      exact compat_view hc
   | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
       subst hv; subst ht
       exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)

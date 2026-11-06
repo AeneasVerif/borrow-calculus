@@ -26,11 +26,11 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
   | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.namespaceAtoms
-  | .bot ov _ =>
+  | .bot ov _ | .deadMutBorrow _ _ _ _ _ ov | .deadShrBorrow _ _ _ ov =>
       match ov with
       | none => []
       | some v => v.namespaceAtoms
-  | .deadMutBorrow .. | .deadShrBorrow .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
+  | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .fnPtr .. => []
 
 private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -55,15 +55,21 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
   case deadMutBorrow =>
-      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp hc
+      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' v? hv hv' hg hp hc
       subst_vars
-      simp only [Value.namespaceAtoms, List.Subset.refl]
+      cases v? with
+      | none => simp only [Value.namespaceAtoms, List.Subset.refl]
+      | some w => simp only [Value.namespaceAtoms, List.Subset.refl]
   case deadShrBorrow =>
-      intro Α Λ v v' α β τ₀ τ τ' hv hv' hg hs
+      intro Α Λ v v' α β τ₀ τ τ' v? hv hv' hg hs
       subst_vars
-      simp only [Value.namespaceAtoms, List.Subset.refl]
+      cases v? with
+      | none => simp only [Value.namespaceAtoms, List.Subset.refl]
+      | some w => simp only [Value.namespaceAtoms, List.Subset.refl]
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot
-    | botBotValue | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
+    | mutBorrowDeadRight | shrBorrowDeadRight
+    | botBotValue | deadMutBorrowValue | deadShrBorrowValue
+    | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
     | activatedResBorrow | activatedResLoan | resLoan
     | fakeMutLoanDeadLeft | shrLoanDeadLeft
     | activatedResBorrowLeft | activatedResLoanLeft =>
@@ -206,8 +212,20 @@ private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
           exact namespaceRead_prepend (.cyclicResLoan rfl rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega)
               (by simpa only [Value.namespaceAtoms] using ha) rfl)
-      | deadMutBorrow α τ_p_0 p τ_c_0 c => simp [Value.namespaceAtoms] at ha
-      | deadShrBorrow α τ₀ τ => simp [Value.namespaceAtoms] at ha
+      | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
+          cases ov with
+          | none => simp [Value.namespaceAtoms] at ha
+          | some inner =>
+              exact namespaceRead_prepend (.deadMutBorrow rfl rfl (.base rfl rfl))
+                (ih (sizeOf inner) (by simp at hn; omega)
+                  (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | deadShrBorrow α τ₀ τ ov =>
+          cases ov with
+          | none => simp [Value.namespaceAtoms] at ha
+          | some inner =>
+              exact namespaceRead_prepend (.deadShrBorrow rfl rfl (.base rfl rfl))
+                (ih (sizeOf inner) (by simp at hn; omega)
+                  (by simpa only [Value.namespaceAtoms] using ha) rfl)
       | bot ov τ =>
           cases ov with
           | none => simp [Value.namespaceAtoms] at ha
@@ -243,6 +261,7 @@ private theorem Read.namespaceAtoms {v w : Value} {P : PathElems}
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | cyclicMutBorrow hv hp hi ih | virtualMutLoan hv hp hi ih
   | fakeMutLoan hv hp hi ih | bot hv hp hi ih | shrLoan hv hp hi ih
+  | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih
   | resLoan hv hp hi ih | activatedResLoan hv hp hi ih
   | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst_vars
@@ -348,9 +367,9 @@ private theorem Read.mutLoan_path_eq_nil
   | virtualMutLoan hvalue _ _ => simp at hvalue
   | fakeMutLoan hvalue _ _ => simp at hvalue
   | bot hvalue _ _ => simp at hvalue
+  | deadMutBorrow hvalue _ _ | deadShrBorrow hvalue _ _ => simp at hvalue
   | shrLoan hvalue _ _ => simp at hvalue
   | fieldTuple hvalue _ _ _ => simp at hvalue
-
   | fieldAdt hvalue _ _ _ => simp at hvalue
 
   | cyclicMutBorrow hvalue _ _ => simp at hvalue
@@ -1962,6 +1981,22 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hsteps⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hsteps⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadMutBorrow rfl hpe', hsteps⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hsteps⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadShrBorrow rfl hpe', hsteps⟩
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hv hlookup hP hinner ih =>
       subst hv

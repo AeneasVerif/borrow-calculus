@@ -280,7 +280,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutBorrow α τ_p τ_c) :
     (∃ ℓ α₀ τ_p₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
-    (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
+    (∃ τ_p_0 τ_c_0 v?, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) ∨
     (∃ ℓ Α_c τ_p_0 τ_c_0 v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
@@ -297,11 +297,11 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     subst hα
     exact Or.inl ⟨ℓ, α₀, promise₀, inner, hv, hinner⟩
   case deadMutBorrow =>
-    intro α' promise₀ promise current₀ current hv hτ
+    intro α' promise₀ promise current₀ current v? hv hτ
     obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
-    exact Or.inr (Or.inl ⟨promise₀, current₀, hv⟩)
+    exact Or.inr (Or.inl ⟨promise₀, current₀, v?, hv⟩)
   case cyclicMutBorrow =>
     intro ℓ Α_c α' promise₀ promise current₀ current inner hv hτ
     obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
@@ -486,7 +486,7 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_b : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrBorrow α τ_b) :
     (∃ ℓ α₀ τ₀, v = .shrBorrow ℓ α₀ τ₀ α τ_b) ∨
-    (∃ τ_b_0, v = .deadShrBorrow α τ_b_0 τ_b) ∨
+    (∃ τ_b_0 v?, v = .deadShrBorrow α τ_b_0 τ_b v?) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) := by
@@ -502,11 +502,11 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     subst hα
     exact Or.inl ⟨ℓ, α₀, τ₀, hv⟩
   case deadShrBorrow =>
-    intro α' image₀ image hv hτ
+    intro α' image₀ image v? hv hτ
     obtain ⟨hα, rfl⟩ := BC.Value.shrBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
-    exact Or.inr (Or.inl ⟨image₀, hv⟩)
+    exact Or.inr (Or.inl ⟨image₀, v?, hv⟩)
   case mutLoanHidden =>
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩))

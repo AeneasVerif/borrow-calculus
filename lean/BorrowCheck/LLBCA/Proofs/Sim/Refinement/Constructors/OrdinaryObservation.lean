@@ -22,6 +22,20 @@ private theorem Value.ObservationHead.constructorHead {v : Value} (h : v.Observa
   | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
+private theorem Value.ObservationHead.not_dead_mutBorrow {Γ : LftCtx} {α : Option Lifetime}
+    {τ_p τ_c : Value} (hd : LftDead Γ α) (hl : (Value.mutBorrow α τ_p τ_c).AllValidLifetimes Γ)
+    (ho : (Value.mutBorrow α τ_p τ_c).ObservationHead) : False := by
+  cases α with
+  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Value.ObservationHead] at ho
+  | some a => exact LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp) hd
+
+private theorem Value.ObservationHead.not_dead_shrBorrow {Γ : LftCtx} {α : Option Lifetime}
+    {τ : Value} (hd : LftDead Γ α) (hl : (Value.shrBorrow α τ).AllValidLifetimes Γ)
+    (ho : (Value.shrBorrow α τ).ObservationHead) : False := by
+  cases α with
+  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Value.ObservationHead] at ho
+  | some a => exact LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp) hd
+
 theorem SubtypeTF.normalize_observation
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
@@ -54,6 +68,12 @@ theorem SubtypeTF.normalize_observation
   | bot hs ht hf hc | mutLoanRightForget hs ht hi hf | mutLoanRight hs ht hi | shrLoanRight hs ht hi =>
       subst ht
       cases ho
+  | mutBorrowDeadRight ht hd _ _ _ =>
+      subst ht
+      exact (ho.not_dead_mutBorrow hd hlt).elim
+  | shrBorrowDeadRight ht hd _ _ =>
+      subst ht
+      exact (ho.not_dead_shrBorrow hd hlt).elim
   | mutLoanDeadLeft hs ht hd hi =>
       subst hs; subst ht
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.mutLoan_iff.mp hw).1

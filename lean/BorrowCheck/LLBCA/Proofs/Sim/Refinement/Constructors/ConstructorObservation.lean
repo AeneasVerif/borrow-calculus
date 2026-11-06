@@ -222,6 +222,26 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+theorem ConstructorHead_not_dead_mutBorrow {Γ : BC.LftCtx} {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hd : BC.LftDead Γ α) (hl : (BC.Value.mutBorrow α τ_p τ_c).AllValidLifetimes Γ)
+    (hh : (BC.Value.mutBorrow α τ_p τ_c).ConstructorHead) : False := by
+  cases α with
+  | none =>
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none, BC.Value.ConstructorHead,
+        BC.Value.ObservationHead] at hh
+  | some a =>
+      exact BC.LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp) hd
+
+theorem ConstructorHead_not_dead_shrBorrow {Γ : BC.LftCtx} {α : Option Lifetime} {τ : BC.Value}
+    (hd : BC.LftDead Γ α) (hl : (BC.Value.shrBorrow α τ).AllValidLifetimes Γ)
+    (hh : (BC.Value.shrBorrow α τ).ConstructorHead) : False := by
+  cases α with
+  | none =>
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none, BC.Value.ConstructorHead,
+        BC.Value.ObservationHead] at hh
+  | some a =>
+      exact BC.LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp) hd
+
 theorem SharedSubtypeVT.constructor_child
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
@@ -236,6 +256,7 @@ theorem SharedSubtypeVT.constructor_child
       subst hv
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
   | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
+  | deadMutBorrowEnter hv hs ih | deadShrBorrowEnter hv hs ih
   | botEnter hv hs ih | shrLoanLeft hv hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -245,13 +266,19 @@ theorem SharedSubtypeVT.constructor_child
   | deadMutBorrow hv ht hge hc hs =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
-      rename_i α β promise promise' current current' cached
-      simp only [Value.preparationChild, reduceCtorEq] at hdesc
+      rename_i α β p₀ p c₀ c p' c' cached
+      cases cached with
+      | none => simp only [Value.preparationChild, reduceCtorEq] at hdesc
+      | some cached =>
+          exact (ConstructorHead_not_dead_mutBorrow (BC.LftDead.leDead hw.2.1 hge) htl hh).elim
   | deadShrBorrow hv ht hge hs =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
-      rename_i α β current current' cached
-      simp only [Value.preparationChild, reduceCtorEq] at hdesc
+      rename_i α β t₀ t t' cached
+      cases cached with
+      | none => simp only [Value.preparationChild, reduceCtorEq] at hdesc
+      | some cached =>
+          exact (ConstructorHead_not_dead_shrBorrow (BC.LftDead.leDead hw.1 hge) htl hh).elim
   | virtualMutLoan hv hle hm hs =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -297,6 +324,14 @@ theorem SharedSubtypeVT.constructor_child
       cases ht
       exact .resBorrowRight rfl
         (ih hdesc hw hvl (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨htl.unfoldStep.2.1, htl.unfoldStep.2.2.2, htl.unfoldStep.2.2.1⟩) hh.resBorrow_inner)
+  | mutBorrowDeadRight ht hd hc =>
+      intro Α allow e child hdesc hw hvl htl hh
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd htl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro Α allow e child hdesc hw hvl htl hh
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd htl hh).elim
   | botBot hv ht hc | bot ht hc =>
       intro Α allow e child hdesc hw hvl htl hh
       cases ht
@@ -369,6 +404,14 @@ theorem SharedSubtypeVT.cml_constructor_base
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact hh.elim
+  | mutBorrowDeadRight ht hd hc =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd hl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd hl hh).elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | deadMutBorrow hv ht hge hc hs
@@ -376,6 +419,7 @@ theorem SharedSubtypeVT.cml_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | deadMutBorrowEnter hv hs ih | deadShrBorrowEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih | fnPtr hv =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
@@ -466,6 +510,14 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       cases ht
       exact hh.elim
+  | mutBorrowDeadRight ht hd hc =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd hl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd hl hh).elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | deadMutBorrow hv ht hge hc hs
@@ -473,6 +525,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | deadMutBorrowEnter hv hs ih | deadShrBorrowEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
@@ -553,6 +606,14 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       intro child he hvl htl hh htw
       cases ht
       exact hh.elim
+  | mutBorrowDeadRight ht hd hc =>
+      intro child he hvl htl hh htw
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd htl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro child he hvl htl hh htw
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd htl hh).elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | deadMutBorrow hv ht hge hc hs
@@ -560,6 +621,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | deadMutBorrowEnter hv hs ih | deadShrBorrowEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resBorrow hv hle hge hm hc hs | cyclicResLoan hv hle hm hs
@@ -604,6 +666,14 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       intro s b child pin other he hl hh
       cases ht
       exact hh.elim
+  | mutBorrowDeadRight ht hd hc =>
+      intro s b child pin other he hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd hl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro s b child pin other he hl hh
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd hl hh).elim
   | lit hv | var hv | tuple hv | box hv | adt hv | cons hv
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
@@ -612,6 +682,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | botBot hv | botEnter hv | symbolicElim hv
+  | deadMutBorrowEnter hv | deadShrBorrowEnter hv
   | symbolicSubtype hv | fnPtr hv =>
       intro s b child pin other he hl hh
       cases hv
@@ -659,6 +730,16 @@ theorem PlaceEval.constructor_observation_forward
   | enterVirtualBottom hv hp ih =>
       cases hv
       exact ih hP (hr.append (Read.bot rfl rfl (.base rfl rfl)))
+        (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
+          (hwf.allLive_of_envRead hr) htl hh)
+  | enterDeadMutBorrow hv hp ih =>
+      cases hv
+      exact ih hP (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
+          (hwf.allLive_of_envRead hr) htl hh)
+  | enterDeadShrBorrow hv hp ih =>
+      cases hv
+      exact ih hP (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
           (hwf.allLive_of_envRead hr) htl hh)
   | enterReservedLoan hv hk hp ih =>
@@ -714,6 +795,22 @@ private theorem SharedSubtype.accessReady_back
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ hr
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     simp only [accessReady] at hr
+  case mutBorrowDeadRight =>
+    intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ _ _ hh
+    subst hw
+    exact (hh.2 (by rw [LftVar.toFree?_monadLift]; exact hd)).elim
+  case sharedMutBorrowDeadRight =>
+    intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ hh
+    subst hw
+    exact (hh.2 (by rw [LftVar.toFree?_monadLift]; exact hd)).elim
+  case shrBorrowDeadRight =>
+    intro Γ _ v₀ v₁ α τ_0 τ _ hw hd _ _ hh
+    subst hw
+    exact (hh.2 (by rw [LftVar.toFree?_monadLift]; exact hd)).elim
+  case sharedShrBorrowDeadRight =>
+    intro Γ _ v₀ v₁ α τ_0 τ _ hw hd _ hh
+    subst hw
+    exact (hh.2 (by rw [LftVar.toFree?_monadLift]; exact hd)).elim
   case literalValue =>
     intros; subst_vars
     simp_all only [Literal.Val.toType, accessReady]
@@ -1225,6 +1322,14 @@ private theorem SharedSubtypeVT.activated_child
       intro child he hl hh htw
       cases ht
       exact hh.elim
+  | mutBorrowDeadRight ht hd hc =>
+      intro child he hl hh htw
+      cases ht
+      exact (ConstructorHead_not_dead_mutBorrow hd hl hh).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro child he hl hh htw
+      cases ht
+      exact (ConstructorHead_not_dead_shrBorrow hd hl hh).elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
@@ -1233,6 +1338,7 @@ private theorem SharedSubtypeVT.activated_child
   | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | shrLoanLeft hv hs ih
   | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | deadMutBorrowEnter hv hs ih | deadShrBorrowEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih | cons hv ht hlenτ hc hlen hs ih
   | resLoan hv hge hle hc hs hm hb ih | resBorrow hv hle hge hm hc hs
   | cyclicResLoan hv hle hm hs | cyclicResBorrow hv ht hge hm hc hs | fnPtr hv =>

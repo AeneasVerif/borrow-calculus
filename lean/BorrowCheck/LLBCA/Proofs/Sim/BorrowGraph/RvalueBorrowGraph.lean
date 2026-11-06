@@ -52,6 +52,12 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
   | enterVirtualBottom hv hp ih =>
       subst hv
       exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+  | enterDeadMutBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+  | enterDeadShrBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | fieldTuple hv hget hP hp ih =>
       subst hv
       exact ih (hr.append (.fieldTuple rfl hget rfl (.base rfl rfl)))

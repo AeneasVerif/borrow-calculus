@@ -347,6 +347,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
+      | deadMutBorrow hv' hp hout hi =>
+          cases hv'
+          exact .deadMutBorrow hout hτ hge hcompat hsub
       | _ => simp_all
   | shrBorrow hv =>
       intro S v' hS hr hw
@@ -359,6 +362,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
+      | deadShrBorrow hv' hp hout hi =>
+          cases hv'
+          exact .deadShrBorrow hout hτ hge hsub
       | _ => simp_all
   | mutLoan hv =>
       intro S v' hS hr hw
@@ -550,9 +556,37 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp
           exact .botEnter hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
+  | deadMutBorrowEnter hv hin ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | deadMutBorrow hv' hp hout hi =>
+          cases hv'
+          subst hp
+          exact .deadMutBorrowEnter hout (hwrap_combine hin ih (hr.after_child rfl) hi)
+      | _ => simp_all
+  | deadShrBorrowEnter hv hin ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | deadShrBorrow hv' hp hout hi =>
+          cases hv'
+          subst hp
+          exact .deadShrBorrowEnter hout (hwrap_combine hin ih (hr.after_child rfl) hi)
+      | _ => simp_all
   | bot hτ hc =>
       intro S v' hS hr hw
       refine .bot hτ ?_
+      simpa only [CompatType, hwrap_toBC hr hw] using hc
+  | mutBorrowDeadRight hτ hd hc =>
+      intro S v' hS hr hw
+      refine .mutBorrowDeadRight hτ hd ?_
+      simpa only [CompatType, hwrap_toBC hr hw] using hc
+  | shrBorrowDeadRight hτ hd hc =>
+      intro S v' hS hr hw
+      refine .shrBorrowDeadRight hτ hd ?_
       simpa only [CompatType, hwrap_toBC hr hw] using hc
   | shrLoanLeft hv hin ih =>
       intro S v' hS hr hw
@@ -1337,6 +1371,36 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
             exact ⟨w₁, ρ_e, hne, .enterVirtualBottom rfl hp⟩
         | base h1 _ => exact (hS h1).elim
         | _ => simp only [reduceCtorEq] at *
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hp⟩
+      · subst hπ
+        cases hw with
+        | deadMutBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hp⟩
+      · subst hπ
+        cases hw with
+        | deadShrBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
   | enterActivatedResBorrow hv _ ih =>
       intro hk ρ v₁ hc
       subst hv
@@ -1656,6 +1720,46 @@ theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Valu
               obtain ⟨w, π_e, hne, hp⟩ :=
                 ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
               exact ⟨w, π_e, hne, .enterVirtualBottom rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterDeadMutBorrow hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | deadMutBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterDeadShrBorrow hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | deadShrBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hp⟩
           | base h1 _ => exact (hS h1).elim
           | _ => simp only [reduceCtorEq] at *
   | enterActivatedResBorrow hv _ ih =>

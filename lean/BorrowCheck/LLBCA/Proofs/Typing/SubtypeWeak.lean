@@ -184,15 +184,42 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       hw.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case deadMutBorrow =>
-    intro Α Λ v v' α β p₀ p p' c₀ c c' hv hv' ha hp hc hw
+    intro Α Λ v v' α β p₀ p p' c₀ c c' v? hv hv' ha hp hc hw
     subst v; subst v'
-    have hwp := hp.wf_bwd hD hw.2.1
+    cases v? with
+    | none =>
+        have hwp := hp.wf_bwd hD hw.2.1
+        have hpc := (hp.wf_compat hD hwp).symm
+        have hcc := hc.wf_compat hD hw.2.2.1
+        exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hwp,
+          hc.wf_fwd hD hw.2.2.1, hpc.symm.trans hw.2.2.2.1, hw.2.2.2.2.1,
+          hw.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2⟩,
+          by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
+    | some w =>
+        obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hct, hww⟩ := hw
+        have hwp := hp.wf_bwd hD h₂
+        have hpc := (hp.wf_compat hD hwp).symm
+        have hcc := hc.wf_compat hD h₃
+        have hb : BC.Compat D (BC.Value.mutBorrow α p c) (BC.Value.mutBorrow β p' c') :=
+          BC.Compat.mutBorrow rfl rfl hpc hcc
+        exact ⟨⟨hpc.symm.trans (h₁.trans hcc), hwp,
+          hc.wf_fwd hD h₃, hpc.symm.trans h₄, h₅,
+          h₆.trans hcc, h₇, hct.trans hb, hww⟩,
+          by simpa only [Value.toBC] using hb⟩
+  case deadMutBorrowValue =>
+    intro Α Λ v v' inner inner' α β p₀ p p' c₀ c c' hv hv' ha hp hc hi hf ht ih ihf hw
+    subst v; subst v'
+    obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hct, hww⟩ := hw
+    obtain ⟨hn, -⟩ := ih hww
+    have hwp := hp.wf_bwd hD h₂
     have hpc := (hp.wf_compat hD hwp).symm
-    have hcc := hc.wf_compat hD hw.2.2.1
-    exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hwp,
-      hc.wf_fwd hD hw.2.2.1, hpc.symm.trans hw.2.2.2.1, hw.2.2.2.2.1,
-      hw.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2⟩,
-      by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
+    have hcc := hc.wf_compat hD h₃
+    have hb : BC.Compat D (BC.Value.mutBorrow α p c) (BC.Value.mutBorrow β p' c') :=
+      BC.Compat.mutBorrow rfl rfl hpc hcc
+    exact ⟨⟨hpc.symm.trans (h₁.trans hcc), hwp,
+      hc.wf_fwd hD h₃, hpc.symm.trans h₄, h₅,
+      h₆.trans hcc, h₇, ht, hn⟩,
+      by simpa only [Value.toBC] using hb⟩
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hs hw
     subst v; subst v'
@@ -200,10 +227,27 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hw.1.trans hc, hw.2.1, hs.wf_fwd hD hw.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ₀ τ τ' hv hv' ha hs hw
+    intro Α Λ v v' α β τ₀ τ τ' v? hv hv' ha hs hw
     subst v; subst v'
-    have hc := hs.wf_compat hD hw.1
-    exact ⟨⟨hs.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
+    cases v? with
+    | none =>
+        have hc := hs.wf_compat hD hw.1
+        exact ⟨⟨hs.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
+          by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
+    | some w =>
+        obtain ⟨h₁, h₂, h₃, hct, hww⟩ := hw
+        have hc := hs.wf_compat hD h₁
+        have hb : BC.Compat D (BC.Value.shrBorrow α τ) (BC.Value.shrBorrow β τ') :=
+          BC.Compat.shrBorrow rfl rfl hc
+        exact ⟨⟨hs.wf_fwd hD h₁, h₂.trans hc, h₃, hct.trans hb, hww⟩,
+          by simpa only [Value.toBC] using hb⟩
+  case deadShrBorrowValue =>
+    intro Α Λ v v' inner inner' α β τ₀ τ τ' hv hv' ha hs hi hf ht ih ihf hw
+    subst v; subst v'
+    obtain ⟨h₁, h₂, h₃, hct, hww⟩ := hw
+    obtain ⟨hn, -⟩ := ih hww
+    have hc := hs.wf_compat hD h₁
+    exact ⟨⟨hs.wf_fwd hD h₁, h₂.trans hc, h₃, ht, hn⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β f ts ts' hv hv' ha hpre hs hd hw
@@ -459,6 +503,20 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨hn, hcomp⟩ := ih hw
     exact ⟨⟨hc, hn, hc.wf_fwd hD hn.toBCWF⟩,
       by simpa only [Value.toBC] using hcomp.trans (hc.trans (BC.Compat.bot rfl (.refl rfl)).symm)⟩
+  case mutBorrowDeadRight =>
+    intro Α Λ v v' inner' α p c hv' hd hi hf hpc hct ih ihf hw
+    subst v'
+    obtain ⟨hn, hcomp⟩ := ih hw
+    have hwb := BC.Value.WellFormed.mutBorrow_iff.mp (hct.wf_fwd hD hn.toBCWF)
+    exact ⟨⟨hpc, hwb.2.1, hwb.2.2.1, .refl rfl, hwb.2.1, .refl rfl, hwb.2.2.1, hct, hn⟩,
+      by simpa only [Value.toBC] using hcomp.trans hct⟩
+  case shrBorrowDeadRight =>
+    intro Α Λ v v' inner' α τ hv' hd hi hf hct ih ihf hw
+    subst v'
+    obtain ⟨hn, hcomp⟩ := ih hw
+    have hwb := BC.Value.WellFormed.shrBorrow_iff.mp (hct.wf_fwd hD hn.toBCWF)
+    exact ⟨⟨hwb.1, .refl rfl, hwb.1, hct, hn⟩,
+      by simpa only [Value.toBC] using hcomp.trans hct⟩
   case botBotEmpty =>
     intro Α Λ v v' τ τ' hv hv' hc hw
     subst v; subst v'

@@ -57,6 +57,12 @@ private theorem Write.read_source
   | bot hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .bot hv hP hread⟩
+  | deadMutBorrow hv hP hout hinner ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .deadMutBorrow hv hP hread⟩
+  | deadShrBorrow hv hP hout hinner ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .deadShrBorrow hv hP hread⟩
   | shrLoan hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .shrLoan hv hP hread⟩
@@ -195,6 +201,12 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           (by rw [endLifetime_coe_live hα])
           (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hinnerEnd'
   | bot hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC] using hend
+  | deadMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC] using hend
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       simpa only [Value.toBC] using hend
   | @shrLoan _ _ _ _ _ vis _ α _ _ hv hP hout hinner ih =>

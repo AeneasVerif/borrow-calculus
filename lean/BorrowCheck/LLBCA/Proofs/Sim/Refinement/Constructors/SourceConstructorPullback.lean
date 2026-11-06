@@ -609,8 +609,9 @@ theorem SharedSubtypeVT.pending_current
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
   | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | mutLoanRight ht | shrLoanRight ht => cases ht
+  | activatedResBorrowSkip hv | fnPtr hv
+  | deadMutBorrowEnter hv | deadShrBorrowEnter hv => cases hv
+  | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared

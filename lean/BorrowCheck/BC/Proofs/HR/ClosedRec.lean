@@ -32,7 +32,7 @@ namespace BorrowCheck.BC
     transitivity cases (`SharedSubtype-Trans`, `Subtype-Trans`), whose
     intermediate value need not be locally closed. Proof-only. -/
 derive_cases_prop SubtypeBlock.Cases from SubtypeBlock.rec
-  omitting [2, 11, 12, 14, 17, 19, 20, 40, 73]
+  omitting [2, 11, 12, 14, 17, 19, 20, 23, 24, 44, 79]
 
 section ClosedRecHelpers
 
@@ -179,11 +179,13 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
   intro m_sRefl m_sLiteralValue m_sMutBorrow m_sShrBorrow m_sMutLoan m_sShrLoan m_sResBorrow
     m_sResBorrowActivate m_sResBorrowRight m_sResLoanDeadRight m_sBox m_sTuple m_sMutLoanDeadLeft
     m_sMutLoanRight m_sShrLoanRight m_sAdt m_sCons m_sConsAdt m_sAdtStruct m_sFnPtr m_sSymbolicElim
-    m_sSymbolicSubtype m_sIfThenElse m_sSharedShrLoanLeft m_sSharedBot m_sSharedMutLoanRight
+    m_sSymbolicSubtype m_sIfThenElse m_sSharedShrLoanLeft m_sSharedBot
+    m_sSharedMutBorrowDeadRight m_sSharedShrBorrowDeadRight m_sSharedMutLoanRight
     m_sSharedResLoan m_sSharedResLoanActivate m_sCovariant m_sContravariant m_sInvariant m_refl
     m_literalValue m_mutBorrow m_shrBorrow m_mutLoan m_shrLoan m_resBorrow m_resBorrowActivate
     m_resBorrowRight m_resLoan m_resLoanActivate m_resLoanDeadRight m_shrLoanSubsumed m_box m_tuple
-    m_bot m_mutLoanDeadLeft m_shrLoanDeadLeft m_mutLoanRightForget m_mutLoanRight m_shrLoanRight m_adt
+    m_bot m_mutLoanDeadLeft m_shrLoanDeadLeft m_mutLoanRightForget m_mutLoanRight m_shrLoanRight
+    m_mutBorrowDeadRight m_shrBorrowDeadRight m_adt
     m_cons m_consAdt m_adtStruct m_fnPtr m_symbolicElim m_symbolicSubtype m_ifThenElse m_covariant
     m_contravariant m_invariant m_fnRefl m_fnLiteralValue m_fnMutBorrow m_fnShrBorrow m_fnMutLoan
         m_fnShrLoan m_fnResBorrow m_fnResBorrowRight m_fnResLoan m_fnBox m_fnTuple m_fnBot
@@ -211,13 +213,16 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate ?sResLoanDeadRight
       ?sShrLoanSubsumed ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanDeadLeft ?sMutLoanRightForget
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sMutLoanRight ?sShrLoanRight ?sMutBorrowDeadRight ?sShrBorrowDeadRight
+      ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot
+      ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
-      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight
+      ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
       ?symbolicSubtype ?ifThenElse ?covariant ?contravariant ?invariant
       ?fnRefl ?fnTransRule ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan
       ?fnResBorrow ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight
@@ -244,13 +249,16 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate ?sResLoanDeadRight
       ?sShrLoanSubsumed ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanDeadLeft ?sMutLoanRightForget
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sMutLoanRight ?sShrLoanRight ?sMutBorrowDeadRight ?sShrBorrowDeadRight
+      ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot
+      ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
-      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight
+      ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
       ?symbolicSubtype ?ifThenElse ?covariant ?contravariant ?invariant
       ?fnRefl ?fnTransRule ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan
       ?fnResBorrow ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight
@@ -391,6 +399,20 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     have hwτ := Value.WellFormedL.bot_iff.mp hw'
     fin2
     exact m_sSharedBot (Α := Α) rfl rfl (Compat.sanitize hD hc) hws hws' hls hls'
+  case sSharedMutBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ_p τ_c he₀ he₁ hd hc hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_sSharedMutBorrowDeadRight (Α := Α) rfl rfl hd hc' hws hws' hls hls'
+  case sSharedShrBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ he₀ he₁ hd hc hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_sSharedShrBorrowDeadRight (Α := Α) rfl rfl hd hc' hws hws' hls hls'
   case sMutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -709,6 +731,22 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     fin2
     exact m_bot rfl rfl (fsan hD hf hw) (Compat.sanitize hD hc) (fun _ _ => ih hw (by lcv_close))
       hws hws' hls hls'
+  case mutBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ_p τ_c he₀ he₁ hd hf hpc hc ih hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_mutBorrowDeadRight rfl rfl hd (fsan hD hf hw) (Compat.sanitize hD hpc)
+      hc' (fun _ _ => ih hw (by lcv_close)) hws hws' hls hls'
+  case shrBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ he₀ he₁ hd hf hc ih hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_shrBorrowDeadRight rfl rfl hd (fsan hD hf hw) hc'
+      (fun _ _ => ih hw (by lcv_close)) hws hws' hls hls'
   case mutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -1357,6 +1395,20 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     have hwτ := Value.WellFormedL.bot_iff.mp hw'
     fin2
     exact m_sSharedBot (Α := Α) rfl rfl (Compat.sanitize hD (Compat.symm hc)) hws hws' hls hls'
+  case sMutBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ_p τ_c he₀ he₁ hd _ _ hc _ hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_sSharedMutBorrowDeadRight (Α := Α) rfl rfl hd hc' hws hws' hls hls'
+  case sShrBorrowDeadRight =>
+    intro Γ Α v w α τ_0 τ he₀ he₁ hd _ hc _ hw hw' hcl₀ hcl₁
+    subst he₀; subst he₁
+    have hc' := Compat.sanitize hD hc
+    fin2
+    simp only [Value.sanitize, LftVar.sanitize_bind_free] at hc'
+    exact m_sSharedShrBorrowDeadRight (Α := Α) rfl rfl hd hc' hws hws' hls hls'
   case sResLoanActivate =>
     intro Γ Α v w α β p c f he₀ he₁ hd hcf _ _ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁

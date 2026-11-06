@@ -94,8 +94,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α τ_p_0 τ_p
         (v.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (Value.cyclicSnapshotOpt bases hidden A v)
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -105,8 +105,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
       .shrLoan vis ℓ α
         (v.cyclicSnapshot bases hidden (if vis then insert α A else A))
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
-  | .deadShrBorrow α τ₀ τ =>
-      .deadShrBorrow α τ₀ τ
+  | .deadShrBorrow α τ₀ τ v =>
+      .deadShrBorrow α τ₀ τ (Value.cyclicSnapshotOpt bases hidden A v)
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden A v) τ
   | .adt T n cons αs τs vs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
@@ -414,10 +414,7 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
           exact ⟨_, by simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt], .refl rfl⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | deadMutBorrow | deadShrBorrow =>
-      cases e with
-      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-  | bot inner t =>
+  | deadMutBorrow α p₀ p q₀ q inner | deadShrBorrow α t₀ t inner | bot inner t =>
       cases e with
       | bot =>
           cases inner with

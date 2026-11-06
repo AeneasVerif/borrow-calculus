@@ -195,6 +195,14 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
       exact ⟨ρ', he, .enterVirtualBottom hv hp'⟩
+  | enterDeadMutBorrow hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterDeadMutBorrow hv hp'⟩
+  | enterDeadShrBorrow hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterDeadShrBorrow hv hp'⟩
   | fieldTuple hv hg hP hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.field _]) (by rw [boxedHeadPath_append, hρ])

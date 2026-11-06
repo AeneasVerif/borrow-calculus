@@ -250,6 +250,14 @@ theorem PlaceEval.noShrDeref_writeRead
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
       exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .virtualBottom rfl rfl hr⟩
+  | enterDeadMutBorrow hv hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
+      exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .deadMutBorrow rfl rfl hr⟩
+  | enterDeadShrBorrow hv hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
+      exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .deadShrBorrow rfl rfl hr⟩
   | fieldTuple hv hg hP hi ih =>
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .field _) trivial

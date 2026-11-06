@@ -340,6 +340,16 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append .bot)
       exact ⟨ρ', hrel',
         PlaceEval.enterVirtualBottom hv hpe'⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      obtain ⟨ρ', hrel', hpe'⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨ρ', hrel',
+        PlaceEval.enterDeadMutBorrow hv hpe'⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      obtain ⟨ρ', hrel', hpe'⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨ρ', hrel',
+        PlaceEval.enterDeadShrBorrow hv hpe'⟩
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hv hlookup hP hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
@@ -930,7 +940,9 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
         | base hP ht => exact (hn hP).elim
         | var hs | derefBox hs | derefMutBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
-        | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
+        | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs
+        | deadShrBorrow hs
+        | fieldTuple hs
         | fieldAdt hs | ifThenElse hs => cases hs
       · have hd : Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ := ⟨fun h => hp h.2, fun h => hq h.2⟩
         exact ⟨⟨i + 1, S⟩, c, .inl rfl,
@@ -966,7 +978,8 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
           | base hp hv => cases hv
           | var hv | derefBox hv | cyclicMutBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv | cyclicResLoan hv
-          | activatedResLoan hv | activatedResBorrow hv | bot hv | fieldTuple hv | fieldAdt hv
+          | activatedResLoan hv | activatedResBorrow hv | bot hv | deadMutBorrow hv
+          | deadShrBorrow hv | fieldTuple hv | fieldAdt hv
           | ifThenElse hv => cases hv
       | succ j =>
           have hr := consAnon_envRead_succ.mp hread
@@ -989,7 +1002,8 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                   | cyclicMutBorrow hv hp ht
                   | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht
                   | activatedResBorrow hv hp ht | cyclicResLoan hv hp ht | shrLoan hv hp ht
-                  | bot hv hp ht | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
+                  | bot hv hp ht | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
+                  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
                   | ifThenElse hv hp ht => cases ht
           · refine ⟨⟨j, projs⟩, c, .inl rfl, ?_⟩
             cases hr with

@@ -100,12 +100,14 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .var _ v => v.StructMoveable D Δ Γ
   | .tuple vs => ∀ v ∈ vs, v.StructMoveable D Δ Γ
   | .mutBorrow .. => True
-  | .deadMutBorrow _ _ _ _ _ => True
+  | .deadMutBorrow _ _ _ _ _ none => True
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.StructMoveable D Δ Γ
   -- A cyclic mutable borrow remains an opaque borrow boundary.
   | .cyclicMutBorrow .. => True
   | .fnPtr .. => True
   | .shrBorrow .. => True
-  | .deadShrBorrow _ _ _ => True
+  | .deadShrBorrow _ _ _ none => True
+  | .deadShrBorrow _ _ _ (some v) => v.StructMoveable D Δ Γ
   | .box _ => True
   -- The shape certificate tracks empty loan lifetimes. Runtime shared-loan
   -- moveability additionally checks borrower absence in the environment.
@@ -213,14 +215,28 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | deadMutBorrow hv hbc =>
             rename_i α τ_p τ_c ov
             subst hv
-            simp only [Value.StructMoveable]
+            cases ov with
+            | none => simp only [Value.StructMoveable]
+            | some w =>
+                simp only [Value.StructMoveable]
+                exact ih (v := w) (by
+                    simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2 hwf.2.2.2.2.2.2.2.1
         | shrBorrow hv =>
             subst hv
             simp only [Value.StructMoveable]
         | deadShrBorrow hv =>
             rename_i α τ ov
             subst hv
-            simp only [Value.StructMoveable]
+            cases ov with
+            | none => simp only [Value.StructMoveable]
+            | some w =>
+                simp only [Value.StructMoveable]
+                exact ih (v := w) (by
+                    simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.2.2.2.2 hal.2.2.2 hwf.2.2.2.2.1
         | box hv _ =>
             subst hv
             simp only [Value.StructMoveable]
@@ -412,6 +428,8 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
             rw [BC.Value.isMoveable_ifThenElse] at hm
             exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
         | bot hv ht hf hc => cases hv; exact Or.inl hf
+        | mutBorrowDeadRight ht hd hf => exact Or.inl hf
+        | shrBorrowDeadRight ht hd hf => exact Or.inl hf
         | mutLoanRightForget hv ht hi hf =>
             cases hv; subst ht
             simp only [BC.Value.isMoveable_mutLoan, BC.LftVar.monadLift_eq_ofOpt,
@@ -583,7 +601,12 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i α τ_p τ_c ov hv hτ
             subst hv
-            simp only [Value.StructMoveable]
+            cases ov with
+            | none => simp only [Value.StructMoveable]
+            | some w =>
+                simp only [Value.StructMoveable]
+                exact Forgettable.structMoveable hD hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2
+                  hwf.2.2.2.2.2.2.2.1
         case shrBorrow =>
             intros
             rename_i hv _
@@ -592,7 +615,11 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i α τ_inner ov hv hτ
             subst hv
-            simp only [Value.StructMoveable]
+            cases ov with
+            | none => simp only [Value.StructMoveable]
+            | some w =>
+                simp only [Value.StructMoveable]
+                exact Forgettable.structMoveable hD hwf.2.2.2.2.2.2 hal.2.2.2 hwf.2.2.2.2.1
         case box =>
             intros
             rename_i hv _ _
@@ -863,7 +890,8 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .tuple vs => Values.cyclicMutLoanCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
-  | .deadMutBorrow _ _ _ _ _ => 0
+  | .deadMutBorrow _ _ _ _ _ none => 0
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.cyclicMutLoanCount
   | .fnPtr .. => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 1
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.cyclicMutLoanCount
@@ -871,7 +899,8 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .fakeMutLoan _ v => v.cyclicMutLoanCount
   | .shrLoan _ _ _ v => v.cyclicMutLoanCount
   | .shrBorrow _ _ _ _ _ => 0
-  | .deadShrBorrow _ _ _ => 0
+  | .deadShrBorrow _ _ _ none => 0
+  | .deadShrBorrow _ _ _ (some v) => v.cyclicMutLoanCount
   | .box v => v.cyclicMutLoanCount
   | .adt _ _ _ _ _ vs => Values.cyclicMutLoanCount vs
   | .bot none _ => 0
@@ -901,6 +930,8 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
       | .activatedResBorrow _ _ _ _ v, .loan => v.cyclicMutLoanCountAt P
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.cyclicMutLoanCountAt P
       | .bot (some v) _, .bot => v.cyclicMutLoanCountAt P
+      | .deadMutBorrow _ _ _ _ _ (some v), .bot => v.cyclicMutLoanCountAt P
+      | .deadShrBorrow _ _ _ (some v), .bot => v.cyclicMutLoanCountAt P
       | .shrLoan _ _ _ v, .loan => v.cyclicMutLoanCountAt P
       | .tuple vs, .field i =>
           match vs[i]? with
@@ -934,6 +965,8 @@ private theorem Read.cyclicMutLoanCountAt {v old : Value} {P : PathElems}
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
   | bot hv hP hinner ih
+  | deadMutBorrow hv hP hinner ih
+  | deadShrBorrow hv hP hinner ih
   | shrLoan hv hP hinner ih =>
       subst hv
       subst hP
@@ -996,6 +1029,8 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih
   | shrLoan hv hP hout hinner ih =>
       subst hv
       subst hP
@@ -1087,7 +1122,7 @@ private theorem Read.nil_of_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
   | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | cyclicMutBorrow
-      | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
+      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt => simp_all
 
 private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
     (h : Read (.bot none τ) Q r) : Q = [] := by
@@ -1096,7 +1131,7 @@ private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
   | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | cyclicMutBorrow
-      | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
+      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt => simp_all
 
 private theorem path_trichotomy (p q : Path) :
     p.IsPrefix q ∨ q.IsPrefix p ∨ Path.Disjoint p q := by
@@ -1195,7 +1230,7 @@ private theorem Read.nil_of_shrBorrow {ℓ : LoanId}
   | ifThenElse hv => cases hv
   | base hQ hv => exact hQ
   | var hv | derefBox hv | derefMutBorrow hv
-  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv 
   | fieldTuple hv | fieldAdt hv => cases hv
 
 private theorem envRead_before_write_bot {Ω Ω' : Env} {π_l π_b : Path}
@@ -1245,6 +1280,8 @@ private theorem Write.shrLoan_origin_bot {v w : Value} {P : PathElems}
   | cyclicMutBorrow hv hP hout hinner
   | virtualMutLoan hv hP hout hinner | fakeMutLoan hv hP hout hinner
   | bot hv hP hout hinner => cases hout
+  | deadMutBorrow hv hP hout hinner => cases hout
+  | deadShrBorrow hv hP hout hinner => cases hout
   | fieldTuple hv hg hP hout hinner | fieldAdt hv hg hP hout hinner => cases hout
 
 private theorem emptySharedLoansUnclaimed_writeBot {Ω Ω' : Env} {π : Path}
@@ -1300,6 +1337,16 @@ private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
       simp only [Value.StructMoveable] at hsm ⊢
       exact ⟨hsm.1, ih hnv hsm.2⟩
   | bot hv _ hout _ ih =>
+      intro hnv hsm
+      subst hv; subst hout
+      simp only [Value.StructMoveable] at hsm ⊢
+      exact ih hnv hsm
+  | deadMutBorrow hv _ hout _ ih =>
+      intro hnv hsm
+      subst hv; subst hout
+      simp only [Value.StructMoveable] at hsm ⊢
+      exact ih hnv hsm
+  | deadShrBorrow hv _ hout _ ih =>
       intro hnv hsm
       subst hv; subst hout
       simp only [Value.StructMoveable] at hsm ⊢
@@ -1446,6 +1493,16 @@ theorem placeEval_mut_outside {Γ : LftCtx} {Ω : Env}
       subst hv
       exact ih hk (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp))
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk hr hout
+      subst hv
+      exact ih hk (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp))
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk hr hout
+      subst hv
+      exact ih hk (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp))
   | enterActivatedResBorrow hv _ ih =>
       intro hk hr hout
       subst hv
@@ -1557,12 +1614,28 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         | .virtualMutLoan _ _ _ _ _ =>
             simp only [Value.StructMoveable] at hsm
         | .mutBorrow _ _ _ _ _ _ => exact .mutBorrow rfl
-        | .deadMutBorrow _ _ _ _ _ =>
-            exact .deadMutBorrow rfl
+        | .deadMutBorrow _ _ _ _ _ none => exact .deadMutBorrow rfl (by intro w hw; cases hw)
+        | .deadMutBorrow _ _ _ _ _ (some w) =>
+            refine .deadMutBorrow rfl ?_
+            intro w' he
+            cases he
+            simp only [Value.StructMoveable] at hsm
+            simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsz
+            exact ihm w (by omega) ⟨pos, projs ++ [PathElem.bot]⟩
+              (hout.append hread (by simp) (by intros; simp))
+              (hread.append (.deadMutBorrow rfl rfl (.base rfl rfl))) hsm
         | .cyclicMutBorrow _ _ _ _ _ _ _ _ => exact .cyclicMutBorrow rfl
         | .shrBorrow _ _ _ _ _ => exact .shrBorrow rfl
-        | .deadShrBorrow _ _ _ =>
-            exact .deadShrBorrow rfl
+        | .deadShrBorrow _ _ _ none => exact .deadShrBorrow rfl (by intro w hw; cases hw)
+        | .deadShrBorrow _ _ _ (some w) =>
+            refine .deadShrBorrow rfl ?_
+            intro w' he
+            cases he
+            simp only [Value.StructMoveable] at hsm
+            simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsz
+            exact ihm w (by omega) ⟨pos, projs ++ [PathElem.bot]⟩
+              (hout.append hread (by simp) (by intros; simp))
+              (hread.append (.deadShrBorrow rfl rfl (.base rfl rfl))) hsm
         | .box _ => exact .box rfl
         | .bot none _ => exact .bot rfl (by intro w hw; cases hw)
         | .bot (some w) τ =>
@@ -1691,6 +1764,16 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       simp only [Value.WellFormed] at hwf
       exact ih hk (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp)) hwf.2.2.1
+  | enterDeadMutBorrow hv _ ih =>
+      intro hk hr hout hwf
+      subst hv
+      exact ih hk (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp)) hwf.2.2.2.2.2.2.2.2.2
+  | enterDeadShrBorrow hv _ ih =>
+      intro hk hr hout hwf
+      subst hv
+      exact ih hk (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp)) hwf.2.2.2.2.2.2
   | fieldTuple hv hlookup _ _ ih =>
       intro hk hr hout hwf
       subst hv

@@ -231,10 +231,15 @@ private theorem ToBC.sizeOf_le_transportWork
             omega) rfl
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
           have hαs := sizeOf_coe_opt_le α
-          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
-          omega
+          cases inner with
+          | none =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+              omega
+          | some w =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+              omega
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hαs := sizeOf_coe_opt_le α
           have hf := latestFuture_size_le_work τ_f τs
@@ -281,10 +286,15 @@ private theorem ToBC.sizeOf_le_transportWork
           have hαs := sizeOf_coe_opt_le α
           simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
           omega
-      | deadShrBorrow α τ₀ τ =>
+      | deadShrBorrow α τ₀ τ inner =>
           have hαs := sizeOf_coe_opt_le α
-          simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
-          omega
+          cases inner with
+          | none =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+              omega
+          | some w =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+              omega
       | box inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
@@ -349,6 +359,8 @@ private noncomputable def Value.transportWorkAt
       | .activatedResBorrow _ _ _ _ v, .loan => v.transportWorkAt P
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.transportWorkAt P
       | .bot (some v) _, .bot => v.transportWorkAt P
+      | .deadMutBorrow _ _ _ _ _ (some v), .bot => v.transportWorkAt P
+      | .deadShrBorrow _ _ _ (some v), .bot => v.transportWorkAt P
       | .shrLoan _ _ _ v, .loan => v.transportWorkAt P
       | .tuple vs, .field i =>
           match vs[i]? with
@@ -400,7 +412,7 @@ private theorem Read.transportWorkAt
   | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
       subst hv; subst hP
       exact ih
-  | bot hv hP hinner ih =>
+  | bot hv hP hinner ih | deadMutBorrow hv hP hinner ih | deadShrBorrow hv hP hinner ih =>
       subst hv
       subst hP
       exact ih
@@ -499,7 +511,8 @@ private theorem Write.transportWork_balance
       subst hout
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst hv
       subst hP
       subst hout

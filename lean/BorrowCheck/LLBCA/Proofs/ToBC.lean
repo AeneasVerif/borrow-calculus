@@ -46,8 +46,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .adt T index true αs? τs vs → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index τs fields → P)
-    (deadMutBorrow : ∀ {α τ_p_0 τ_p τ_c_0 τ_c},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → τ = .mutBorrow α τ_p τ_c → P)
+    (deadMutBorrow : ∀ {α τ_p_0 τ_p τ_c_0 τ_c v?},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? → τ = .mutBorrow α τ_p τ_c → P)
     (virtualMutLoan : ∀ {α₀ α inner τ_f τs},
       v = .virtualMutLoan α₀ α inner τ_f τs →
       τ = .mutLoan (some α) (latestFuture τ_f τs) → P)
@@ -66,8 +66,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .shrLoan false ℓ α inner → inner.toBC = τ_inner → τ = τ_inner → P)
     (shrBorrow : ∀ {ℓ α₀ τ₀ α τ_inner},
       v = .shrBorrow ℓ α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
-    (deadShrBorrow : ∀ {α τ₀ τ_inner},
-      v = .deadShrBorrow α τ₀ τ_inner → τ = .shrBorrow α τ_inner → P)
+    (deadShrBorrow : ∀ {α τ₀ τ_inner v?},
+      v = .deadShrBorrow α τ₀ τ_inner v? → τ = .shrBorrow α τ_inner → P)
     (resLoanReserved : ∀ {ℓ α₀ α τ_p inner vis β₀ β τ_f τs},
       v = .resLoan true ℓ α₀ α τ_p inner vis β₀ β τ_f τs →
       τ = .resLoan α τ_p inner.toBC β (latestFuture τ_f τs) → P)
@@ -132,7 +132,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       | true => exact mutLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
   | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
       exact mutBorrow rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
       exact deadMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
@@ -150,7 +150,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       | true => exact shrLoanVisible rfl rfl (by simpa only [Value.toBC] using h.symm)
   | shrBorrow ℓ α₀ τ₀ α τ_inner =>
       exact shrBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | deadShrBorrow α τ₀ τ_inner =>
+  | deadShrBorrow α τ₀ τ_inner v? =>
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
       cases res with

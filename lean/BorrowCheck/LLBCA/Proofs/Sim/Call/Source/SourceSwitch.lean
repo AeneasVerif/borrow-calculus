@@ -45,6 +45,15 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+  | deadMutBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
+  | deadShrBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -232,6 +241,15 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+  | deadMutBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
+  | deadShrBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by

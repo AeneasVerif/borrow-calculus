@@ -406,9 +406,12 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
     ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons
+    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons
     ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-    ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+    ?sharedShrLoanLeft ?sharedBot
+    ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
+    ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
@@ -458,10 +461,29 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact ih₀ hw (ih₁ (h₀.wf_fwd hD hw) hc)
   /- Every rule whose *target* is a mutable borrow, a box or a bottom is
      vacuous: those heads are not relaxed-copyable. -/
-  case mutBorrow | box | bot | sharedBot =>
+  case mutBorrow | box | bot | sharedBot | mutBorrowDeadRight | sharedMutBorrowDeadRight =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *
+  /- A shared borrow at a dead lifetime is not relaxed-copyable either. -/
+  case shrBorrowDeadRight =>
+      intros
+      rename_i he₀ he₁ _ hdead _ _ _ _ hc
+      subst he₀; subst he₁
+      simp only [Value.CopyableD] at hc
+      obtain ⟨b, hb, hnd⟩ := hc
+      rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
+      subst hb
+      exact absurd hdead hnd
+  case sharedShrBorrowDeadRight =>
+      intros
+      rename_i _ he₀ he₁ hdead _ _ hc
+      subst he₀; subst he₁
+      simp only [Value.CopyableD] at hc
+      obtain ⟨b, hb, hnd⟩ := hc
+      rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
+      subst hb
+      exact absurd hdead hnd
   case shrBorrow =>
       intros
       rename_i he₀ he₁ hlft _ _ _ hc

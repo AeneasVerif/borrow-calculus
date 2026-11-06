@@ -15,7 +15,7 @@ def Value.operandNodes : Value → Nat
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
-  | .bot (some v) _
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) | .bot (some v) _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
@@ -32,7 +32,10 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | tuple vs => simp [Value.operandNodes] at h
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.operandNodes] at h
   | mutBorrow ℓ α₀ α τ₀ τ v => simp [Value.operandNodes] at h
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.operandNodes] at h
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none => simp [Value.operandNodes] at h
+      | some v => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
@@ -41,7 +44,10 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | fakeMutLoan α v => simp [Value.operandNodes] at h
   | shrLoan vis ℓ α v => simp [Value.operandNodes] at h
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.operandNodes] at h
-  | deadShrBorrow α τ₀ τ => simp [Value.operandNodes] at h
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.operandNodes] at h
+      | some v => simp [Value.operandNodes] at h
   | box v => simp [Value.operandNodes] at h
   | adt T tag cons αs τs vs => simp [Value.operandNodes] at h
   | bot ov τ =>
@@ -110,6 +116,16 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       simp only [Value.operandNodes]
       omega
   | bot hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child rfl) hn
+      simp only [Value.operandNodes]
+      omega
+  | deadShrBorrow hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child rfl) hn
+      simp only [Value.operandNodes]
+      omega
+  | deadMutBorrow hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]

@@ -109,6 +109,18 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
       exact ih (henv.append (.bot rfl rfl (.base rfl rfl)))
         (hlocal.1.inside_empty hwf.declsWf hlocal.2.2.1 (hval.read henv :))
+  | deadMutBorrow hv hp hi ih =>
+      subst_vars
+      obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
+      exact ih (henv.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (hlocal.2.2.2.2.2.2.2.1.inside_empty hwf.declsWf hlocal.2.2.2.2.2.2.2.2.2
+          (hval.read henv).2.2.2.2.2)
+  | deadShrBorrow hv hp hi ih =>
+      subst_vars
+      obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
+      exact ih (henv.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (hlocal.2.2.2.2.1.inside_empty hwf.declsWf hlocal.2.2.2.2.2.2
+          (hval.read henv).2.2.2)
   | shrLoan hv hp hi ih =>
       subst_vars
       cases hf with

@@ -42,9 +42,12 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .box v => .box v.eraseHiddenLoanLifetimes
   | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseHiddenLoanLifetimes)
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some v.eraseHiddenLoanLifetimes)
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ none) | v@(.deadShrBorrow _ _ _ none) | v@(.resBorrow ..)
   | v@(.cyclicResBorrow ..) | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseHiddenLoanLifetimes : List Value → List Value
@@ -78,9 +81,12 @@ def Value.eraseCyclicSets : Value → Value
   | .box v => .box v.eraseCyclicSets
   | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseCyclicSets vs)
   | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseCyclicSets)
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some v.eraseCyclicSets)
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseCyclicSets τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ none) | v@(.deadShrBorrow _ _ _ none) | v@(.resBorrow ..)
   | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseCyclicSets : List Value → List Value

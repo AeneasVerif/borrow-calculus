@@ -176,6 +176,16 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorr.append .bot)
       exact ⟨targetOut, hcorrOut,
         .enterVirtualBottom hv hpe⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append .bot)
+      exact ⟨targetOut, hcorrOut,
+        .enterDeadShrBorrow hv hpe⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append .bot)
+      exact ⟨targetOut, hcorrOut,
+        .enterDeadMutBorrow hv hpe⟩
   | fieldTuple hv hlookup hP hinner ih =>
       rename_i innerSource innerOut root component output vs index
         projs rest capa'
@@ -382,6 +392,10 @@ private theorem PlaceEval.consAnon_to_pushAnon
         hborrow.consAnon_to_pushAnon ih
   | enterVirtualBottom hv hinner ih =>
       exact .enterVirtualBottom hv ih
+  | enterDeadShrBorrow hv hinner ih =>
+      exact .enterDeadShrBorrow hv ih
+  | enterDeadMutBorrow hv hinner ih =>
+      exact .enterDeadMutBorrow hv ih
   | fieldTuple hv hlookup hP hinner ih =>
       exact .fieldTuple hv hlookup hP ih
 
@@ -662,7 +676,8 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       | base hp => simp_all
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv
-      | fakeMutLoan hv | bot hv | shrLoan hv | fieldTuple hv | fieldAdt hv
+      | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
+      | fieldTuple hv | fieldAdt hv
       | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
           cases hv
   | resLoan he hP hout hi ih =>
@@ -782,6 +797,26 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           injection hP₂.symm.trans hP with _ eP
           subst eP
           exact Write.bot rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | deadMutBorrow he hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | deadMutBorrow he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact Write.deadMutBorrow rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | deadShrBorrow he hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | deadShrBorrow he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact Write.deadShrBorrow rfl hP hout₂ (ih hw₂)
       | _ => simp_all
   | shrLoan he hP hout _ ih =>
       subst he
@@ -1085,6 +1120,16 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel.append .bot)
       exact ⟨σ', hrel',
         .enterVirtualBottom hu hpe⟩
+  | enterDeadShrBorrow hu _ ih =>
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨σ', hrel',
+        .enterDeadShrBorrow hu hpe⟩
+  | enterDeadMutBorrow hu _ ih =>
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨σ', hrel',
+        .enterDeadMutBorrow hu hpe⟩
   | fieldTuple hu hlookup hP _ ih =>
       rename_i index projs rest capa hinner
       obtain ⟨σ', hrel', hpe⟩ :=

@@ -114,7 +114,8 @@ private theorem Write.cyclicResLoan_target
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
   | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-  | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  | bot hv | deadMutBorrow hv | deadShrBorrow hv
+  | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
 private theorem Env.cyclicResLoan_push
     {Ω Ω' : Env} {π π_l : Path} {old new : Value}
@@ -173,6 +174,7 @@ private theorem Write.cyclicResBorrow_not_ancestor
   | derefBox hv hp ht | derefMutBorrow hv hp ht
   | cyclicMutBorrow hv hp ht | virtualMutLoan hv hp ht
   | fakeMutLoan hv hp ht | shrLoan hv hp ht | bot hv hp ht
+  | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
   | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht | ifThenElse hv hp ht => cases ht
 
 /-- A write that only rewrites a header field preserves `Env.ClosedCycles`. -/
@@ -261,37 +263,71 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
     Ω'.ClosedCycles := by
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
-      rename_i π α τ_p τ_c inner
-      refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
-      · intro e
-        cases e with
-        | deref => rfl
-        | loan => rfl
-        | bot => rfl
-        | var => rfl
-        | cycle => rfl
-        | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ _ h
-        simp at h
-      · intro _ _ _ _ _ _ _ _ h
-        simp at h
+      rename_i π α τ_p τ_c ov
+      cases ov with
+      | none =>
+          refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
+            (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+          · intro e
+            cases e with
+            | deref => rfl
+            | loan => rfl
+            | bot => rfl
+            | var => rfl
+            | cycle => rfl
+            | field i | ifThenElse => rfl
+          · intro _ _ _ _ _ _ h
+            simp at h
+          · intro _ _ _ _ _ _ _ _ h
+            simp at h
+      | some w =>
+          refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
+            (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+          · intro e
+            cases e with
+            | deref => rfl
+            | loan => rfl
+            | bot => rfl
+            | var => rfl
+            | cycle => rfl
+            | field i | ifThenElse => rfl
+          · intro _ _ _ _ _ _ h
+            simp at h
+          · intro _ _ _ _ _ _ _ _ h
+            simp at h
   | deadShrBorrow hread hmem hwrite =>
-      rename_i π α τ inner
-      refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
-      · intro e
-        cases e with
-        | deref => rfl
-        | loan => rfl
-        | bot => rfl
-        | var => rfl
-        | cycle => rfl
-        | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ _ h
-        simp at h
-      · intro _ _ _ _ _ _ _ _ h
-        simp at h
+      rename_i π α τ ov
+      cases ov with
+      | none =>
+          refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
+            (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+          · intro e
+            cases e with
+            | deref => rfl
+            | loan => rfl
+            | bot => rfl
+            | var => rfl
+            | cycle => rfl
+            | field i | ifThenElse => rfl
+          · intro _ _ _ _ _ _ h
+            simp at h
+          · intro _ _ _ _ _ _ _ _ h
+            simp at h
+      | some w =>
+          refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
+            (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+          · intro e
+            cases e with
+            | deref => rfl
+            | loan => rfl
+            | bot => rfl
+            | var => rfl
+            | cycle => rfl
+            | field i | ifThenElse => rfl
+          · intro _ _ _ _ _ _ h
+            simp at h
+          · intro _ _ _ _ _ _ _ _ h
+            simp at h
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
         (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
