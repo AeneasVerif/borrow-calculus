@@ -196,9 +196,9 @@ theorem Value.hidden_cyclicSnapshot (bases : SnapTable) (hidden : Bool) (A : BC.
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         rw [Values.cyclicSnapshot_get bases hidden A cs i hi]
         exact ih cs[i] (by simp at hv; omega) _ _
-      have hr : ∀ ss : List Value,
-          Values.hidden (bases.realizeFields hidden A T n cons αs τs ss) = Values.hidden ss := by
-        intro ss
+      have hr : ∀ (e : Bool) (ss : List Value),
+          Values.hidden (bases.realizeFields e A T n cons αs τs ss) = Values.hidden ss := by
+        intro e ss
         apply Values.hidden_congr (SnapTable.realizeFields_length ..).symm
         intro i hi
         rw [SnapTable.realizeFields_getElem]
@@ -309,10 +309,10 @@ theorem Value.cyclicSnapshot_toBC
       | false =>
           cases αs with
           | none | some αs =>
-              simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+              simp only [Value.cyclicSnapshot, Bool.false_and, Bool.or_false, Bool.and_false,
                 Bool.false_eq_true, ↓reduceIte, Value.toBC]
       | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+          simp only [Value.cyclicSnapshot, Bool.false_and, Bool.or_false, Bool.and_false,
             Bool.false_eq_true, ↓reduceIte, Value.toBC,
             SnapTable.realizeFields_of_not _ _ (Or.inl rfl), hm]
 termination_by sizeOf v
@@ -369,10 +369,10 @@ theorem Value.cyclicSnapshot_initLfts (bases : SnapTable) (A : BC.LftSet) (v : V
         exact cs[i].cyclicSnapshot_initLfts bases A
       cases cons with
       | false =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+          simp only [Value.cyclicSnapshot, Bool.false_and, Bool.or_false, Bool.and_false,
             Bool.false_eq_true, ↓reduceIte, Value.initLfts]
       | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+          simp only [Value.cyclicSnapshot, Bool.false_and, Bool.or_false, Bool.and_false,
             Bool.false_eq_true, ↓reduceIte, Value.initLfts,
             SnapTable.realizeFields_of_not _ _ (Or.inl rfl), hm]
 termination_by sizeOf v

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 /-!
@@ -56,7 +57,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (∀ Γ₀ : BC.LftCtx, (∀ a ∈ Γ₀.frozen, a ∈ Γ.lifetimes) →
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω₁.outFrames := by
+      FrameTransport Ω.outFrames Ω₁.outFrames ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.extend γs []) Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -110,7 +112,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     simp only [Function.comp_apply]
     rw [symbols_lifetimes_commute, substSymbols_perm_symm]
   -- policy P
-  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hvars₀⟩ :=
+  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hvars₀⟩ :=
     reveal_prepare hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
@@ -128,16 +130,39 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     (place_envRead hpl₀).hidden_subset a (by simp [Value.hidden, ha])
   have hsub := unfold_bcEnvSubtype hD hinv hinv₀ (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
     hpl₀ hm₀ hu₀ hγh hw₁
+  have hcc₀ : Ω₀.ClosedCycles := by
+    simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
+  have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_⟩
-  swap
-  · have hcc₀ : Ω₀.ClosedCycles := by
-      simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
-    have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
-    refine (rename_outFrames_frameTransport hinv (fun a ha => hρΓ a (by
+    unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
+  rotate_left
+  · refine (rename_outFrames_frameTransport hinv (fun a ha => hρΓ a (by
       simp [BC.LftCtx.lifetimes, ha]))).trans ?_
     rw [write_outFrames_current hcur hw₁, hout₀]
     exact FrameTransport.refl _
+  · /- the normalization is an injective renaming fixing `Γ`; policy P and the plain unfold
+       keep the outer frames, without new hidden lifetimes -/
+    intro L hL
+    have hLΓ : ∀ a ∈ L, ρ a = a := fun a ha =>
+      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL ha)))
+    have hk₁ := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ hinjρ hLΓ
+    rw [hΓρ] at hk₁
+    have hY : ∀ a ∈ (Ω₀.update i_l out).hidden, a ∈ Ω₀.hidden := by
+      intro a ha
+      rcases EnvWrite.hidden_mem hw₁ a ha with h | h
+      · exact h
+      · refine (place_envRead hpl₀).hidden_subset a ?_
+        simp only [Value.hidden, List.nil_append] at h ⊢
+        exact List.mem_append_right _ h
+    refine (hk₁.trans (Env.KillCarry.of_outFrames_eq hout₀ hhid₀)).trans
+      (Env.KillCarry.of_outFrames_ctx (write_outFrames_current hcur hw₁)
+        (BC.Ctx.Le.thaw_extend_of_live
+          (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_))
+    rcases hx with hx | hx
+    · rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hx with h | h
+      · exact .inl h
+      · exact .inr (hγh x h)
+    · exact .inr (hY x hx)
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁
     (BC.PathElems.var_not_mem_toLLBCA Pi)

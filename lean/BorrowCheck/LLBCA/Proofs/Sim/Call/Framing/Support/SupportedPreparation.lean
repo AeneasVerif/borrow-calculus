@@ -117,7 +117,9 @@ theorem SupportedMatchPreparation.of_snapshotTables
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hp : SupportedMatchPreparation D Δ Γ source (source.cyclicSnapshot bases) :=
         .cyclic ⟨⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _,
-          source.cyclicSnapshotPrefix_spineVis bases _⟩,
+          source.cyclicSnapshotPrefix_spineVis bases _,
+          Env.OrdinaryBases.cyclicSnapshotPrefix
+            (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive) hs _⟩,
           cyclic_snapshot_support hinv hs⟩
       exact hp.trans (ih hi)
 

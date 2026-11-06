@@ -38,7 +38,8 @@ theorem List.exists_of_forall_lt {α : Type} {n : Nat} {P : Nat → α → Prop}
 
 mutual
 /-- Every ADT of the value, at every position, is seen by BC as a constructor
-    application. Hidden-mode snapshots have this shape. -/
+    application, except folded ADTs with hidden lifetimes (whose constructor has
+    existentials). Hidden-mode snapshots have this shape. -/
 def Value.Exposed : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.Exposed
@@ -61,7 +62,7 @@ def Value.Exposed : Value → Prop
   | .activatedResLoan _ _ _ _ _ v => v.Exposed
   | .cyclicResLoan _ _ _ _ _ _ _ c => c.Exposed
   | .box v => v.Exposed
-  | .adt _ _ cons _ _ vs _ _ _ => cons = true ∧ Values.Exposed vs
+  | .adt _ _ cons _ _ vs ηs _ _ => (cons = true ∨ ηs ≠ []) ∧ Values.Exposed vs
   | .bot none _ => True
   | .bot (some v) _ => v.Exposed
   | .ifThenElse _ _ v _ _ => v.Exposed
@@ -563,7 +564,27 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · exact Values.WellFormed.of_forall_get (fun i hi => (hds i hi).2.2)
   | adt T n cons αs τs cs ηs ζ φ =>
       obtain ⟨hcons, hxs⟩ := hx
-      subst hcons
+      cases cons
+      case false =>
+          /- A folded ADT with hidden lifetimes: its constructor has existentials, so the
+             image `T⟨α⃗⟩⟨τ⃗⟩` only erases to itself and the value realizes itself. -/
+          have hne : ηs ≠ [] := hcons.resolve_left Bool.false_ne_true
+          refine ⟨_, .refl rfl, ?_, hs⟩
+          obtain ⟨T_d, hT, hshape, -, -, hn, -, hnc, -⟩ := id hs
+          obtain ⟨hlenη, -⟩ := hnc rfl
+          cases αs with
+          | none => exact absurd (hshape.mpr rfl) Bool.false_ne_true
+          | some αs =>
+              simp only [Value.toBC] at he ⊢
+              rw [coeLft_eq_map] at he ⊢
+              rcases he.inv_adt with h | ⟨T_d', υs, hd', hone, hex, -⟩
+              · rw [h]
+                exact .refl rfl
+              · obtain rfl := hT.unique hd'
+                have hn0 : n = 0 := by omega
+                subst hn0
+                rw [hex, List.length_nil, List.length_eq_zero_iff] at hlenη
+                exact absurd hlenη hne
       simp only [Value.WellFormed] at hs
       obtain ⟨T_d, hT, hshape, hαs, hτs, hn, hc, hnc, hl, hcompat, -, hcs, hhead⟩ := hs
       simp only [Value.toBC] at he
@@ -1536,7 +1557,7 @@ theorem Value.Exposed.of_childAt {v : Value}
       exact Values.Exposed.of_get fun i hi =>
         hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])
   | adt T n cons αs τs vs =>
-      exact ⟨hroot rfl, Values.Exposed.of_get fun i hi =>
+      exact ⟨.inl (hroot rfl), Values.Exposed.of_get fun i hi =>
         hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])⟩
 
 /-! ### Chains of realizations -/

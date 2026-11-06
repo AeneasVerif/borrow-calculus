@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimePrimitives
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
@@ -17,10 +18,12 @@ private theorem PreparedReorgFrameResult.prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
     {E E₂ : Env} {E_r : BC.Env} {ν : SymbolId → SymbolId} {S : Finset SymbolId}
     (hr : Reorg D Δ Γ E Γ E₂) (hf : FrameTransport E.outFrames E₂.outFrames)
+    (hk : ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ E Γ E₂)
     (h : PreparedReorgFrameResult D Δ Γ₀ Γ E₂ Γ' E_r ν S) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν S := by
-  obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf'⟩ := h
-  exact ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf'⟩
+  obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf', hk'⟩ := h
+  exact ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf',
+    fun L hL => (hk L hL).trans (hk' L hL)⟩
 
 private theorem map_source_relation {D : BC.DeclCtx} {σ : BC.Subst}
     {R R' : (String × BC.Value) → (String × BC.Value) → Prop}
@@ -103,7 +106,10 @@ theorem runtimeSource_lifetime_step
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') (E.substLifetimes ρ'))
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
-      ((E.toBCWithSymbols ν).substLifetimes ρ')) :
+      ((E.toBCWithSymbols ν).substLifetimes ρ'))
+    (hk : ∀ L, L ⊆ (liftContext Γ Ξ σ.applyLft).frozen → Env.KillCarry D Δ L
+      (liftContext Γ Ξ σ.applyLft) E ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
+      (E.substLifetimes ρ')) :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
@@ -111,7 +117,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hrt
+  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hrt hk
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -173,6 +179,8 @@ theorem callee_runtime_direct
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
+  have hX : ∀ x ∈ E.hidden, x ∉ (liftContext Γ Ξ σ.applyLft).live := by
+    simpa only [Env.consAnonList_nil] using hi.hiddenWf.not_live
   have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
@@ -369,7 +377,8 @@ theorem callee_runtime_direct
         (fun α ha => Ξ.frozenLive (hsig α ha)) hge
       exact ⟨_, .single (.equiv hle' hge' rfl), hb,
         E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle' hge',
-        hν, hagree, rfl, hv, .refl _⟩
+        hν, hagree, rfl, hv, .refl _, fun _ _ => Env.KillCarry.of_ctxLe
+          (BC.Ctx.Le.of_lftCtxLe hle' hge') hX fun x hx hl => hX x hx (hge'.1 x hl)⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α
@@ -382,14 +391,15 @@ theorem callee_runtime_direct
         have hc' := (liftContext Γ Ξ σ.applyLft).liveValid c hc
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
-      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαX, -⟩ :=
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαX, -, hk₂⟩ :=
         callee_hiddenAway (β := α) hfresh hsig hi hv hf₀
           (fun h => hnew.2.1 (hsig α h))
       have hE : E₂.toBCWithSymbols ν = E.toBCWithSymbols ν := by
         simp only [Env.toBCWithSymbols, hto₂]
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
         E₂, ν, hr₂.trans (.single (.freshLifetime hnew' rfl rfl)), hi₂.addLive hnew' hαX,
-        hν, hagree, hE, hv₂, hfr₂⟩
+        hν, hagree, hE, hv₂, hfr₂,
+        fun _ hL => (hk₂ _ hL).trans (Env.KillCarry.addLive hi₂ hnew' hαX)⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β
@@ -432,7 +442,8 @@ theorem callee_runtime_direct
       rw [hcontext]
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
         E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
-        hν, hagree, rfl, hv, .refl _⟩
+        hν, hagree, rfl, hv, .refl _, fun _ _ => Env.KillCarry.of_ctxLe
+          (BC.Ctx.Le.addConstraint ⟨_, _⟩) hX hX⟩
   | @collapseLifetimes ρ α β hmap heq hnot hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)
@@ -468,7 +479,7 @@ theorem callee_runtime_direct
       have heq' : BC.LftEq (liftContext Γ Ξ σ.applyLft)
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
         ⟨hm.le heq.1, hm.le heq.2⟩
-      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH⟩ :=
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH, hk₂⟩ :=
         callee_hiddenAway (β := β) hfresh hsig hi hv hf₀ ha
       have hE : E₂.toBCWithSymbols ν = E.toBCWithSymbols ν := by
         simp only [Env.toBCWithSymbols, hto₂]
@@ -478,8 +489,10 @@ theorem callee_runtime_direct
           (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH) hfixFrozen
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
+          fun _ _ => Env.KillCarry.collapse hmap' heq' hnot' hfix' hαH hβH hi₂
       rw [hE] at hbc
-      exact ⟨E_a, hbc, hrel, (hrt.prefix hr₂ hfr₂).rebase hagree⟩
+      exact ⟨E_a, hbc, hrel,
+        (hrt.prefix hr₂ hfr₂ hk₂).rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
@@ -496,6 +509,7 @@ theorem callee_runtime_direct
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
+          fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun a ha => hfixLift a (hL ha)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'

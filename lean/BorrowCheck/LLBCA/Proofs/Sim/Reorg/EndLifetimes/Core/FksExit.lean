@@ -347,6 +347,29 @@ theorem Read.forgetAlong_cover : ∀ {P : PathElems} {v x : Value}, Read v P x �
           · exact .inr ⟨e :: Q, e', R, y, d, by simp [hP], Read.cons_iff.mpr ⟨c', hc, hQ⟩, hy,
               hyf, hR⟩
 
+/-- An ADT value with a fold anchor. -/
+def Value.IsAnchored : Value → Prop
+  | .adt _ _ _ _ _ _ _ ζ _ => ζ.isSome
+  | _ => False
+
+/-- `Read.visibleAlong_cover`, recording that the prefix is visible. -/
+theorem Read.visibleAlong_cover' : ∀ {P : PathElems} {v x : Value}, Read v P x →
+    v.VisibleAlong P ∨ ∃ Q e R y c, P = Q ++ e :: R ∧ v.VisibleAlong Q ∧ Read v Q y ∧
+      y.childAt e = some c ∧ y.visibleChildAt e = none ∧ Read c R x
+  | [], v, _, _ => .inl (Value.visibleAlong_nil v)
+  | e :: P, v, x, h => by
+      obtain ⟨c, hc, hcx⟩ := Read.cons_iff.mp h
+      cases hf : v.visibleChildAt e with
+      | none => exact .inr ⟨[], e, P, v, c, rfl, Value.visibleAlong_nil v, .base rfl rfl, hc, hf,
+          hcx⟩
+      | some c' =>
+          obtain rfl : c' = c :=
+            Option.some.inj ((Value.childAt_of_visibleChildAt hf).symm.trans hc)
+          rcases Read.visibleAlong_cover' hcx with h' | ⟨Q, e', R, y, d, hP, hQv, hQ, hy, hyf, hR⟩
+          · exact .inl (Value.visibleAlong_cons.mpr ⟨c', hf, h'⟩)
+          · exact .inr ⟨e :: Q, e', R, y, d, by simp [hP], Value.visibleAlong_cons.mpr ⟨c', hf, hQv⟩,
+              Read.cons_iff.mpr ⟨c', hc, hQ⟩, hy, hyf, hR⟩
+
 /-- A read either is visible, or enters a child that `toBC` does not convert. -/
 theorem Read.visibleAlong_cover : ∀ {P : PathElems} {v x : Value}, Read v P x →
     v.VisibleAlong P ∨ ∃ Q e R y c, P = Q ++ e :: R ∧ Read v Q y ∧ y.childAt e = some c ∧
@@ -422,6 +445,161 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
           exact .inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))
   | _ => cases e <;> simp_all [Value.childAt, Value.visibleChildAt]
 
+/-- The children forgettability does not reach, in detail. -/
+theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt e = some c)
+    (hf : y.forgetChildAt e = none) :
+    (∃ name, y = .var name c) ∨
+      (∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) ∨
+      (∃ ℓ α₀ τ_p_0 τ_p τ_c, y = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c ∧ e = .deref) ∨
+      (∃ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c,
+        y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ e = .cycle) := by
+  cases y with
+  | var name v =>
+      cases e <;> simp [Value.childAt] at hc
+      exact .inl ⟨name, by rw [hc]⟩
+  | adt T n cons αs τs vs ηs ζ φ =>
+      cases ζ with
+      | none => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+      | some z => exact .inr (.inl ⟨T, n, cons, αs, τs, vs, ηs, z, φ, rfl⟩)
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      cases e <;> simp [Value.childAt] at hc
+      subst hc
+      exact .inr (.inr (.inl ⟨ℓ, α₀, τ_p_0, τ_p, τ_c, rfl, rfl⟩))
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      cases e <;> simp [Value.childAt] at hc
+      subst hc
+      exact .inr (.inr (.inr ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩))
+  | bot o τ =>
+      cases o <;> cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+  | _ => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+
+/-- `Read.forgetAlong_cover`, recording that the prefix follows forgettability steps. -/
+theorem Read.forgetAlong_cover' : ∀ {P : PathElems} {v x : Value}, Read v P x →
+    v.ForgetAlong P ∨ ∃ Q e R y c, P = Q ++ e :: R ∧ v.ForgetAlong Q ∧ Read v Q y ∧
+      y.childAt e = some c ∧ y.forgetChildAt e = none ∧ Read c R x
+  | [], _, _, _ => .inl trivial
+  | e :: P, v, x, h => by
+      obtain ⟨c, hc, hcx⟩ := Read.cons_iff.mp h
+      cases hf : v.forgetChildAt e with
+      | none => exact .inr ⟨[], e, P, v, c, rfl, trivial, .base rfl rfl, hc, hf, hcx⟩
+      | some c' =>
+          obtain rfl : c' = c :=
+            Option.some.inj ((Value.childAt_of_forgetChildAt hf).symm.trans hc)
+          rcases Read.forgetAlong_cover' hcx with h' | ⟨Q, e', R, y, d, hP, hFQ, hQ, hy, hyf, hR⟩
+          · exact .inl ⟨c', hf, h'⟩
+          · exact .inr ⟨e :: Q, e', R, y, d, by simp [hP], ⟨c', hf, hFQ⟩,
+              Read.cons_iff.mpr ⟨c', hc, hQ⟩, hy, hyf, hR⟩
+
+/-- Forgettability reaches every position along forgettability steps. -/
+theorem Forgettable.forgetAlong_read {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed) :
+    ∀ {Q : PathElems} {c y : Value} {Α Α' : BC.LftSet} {inside a : Bool},
+    Forgettable D Δ K Α inside c → c.WellFormed D Δ K Α' a → (∀ η ∈ c.hidden, η ∈ K.live) →
+    c.ForgetAlong Q → Read c Q y → ∃ Α'' inside', Forgettable D Δ K Α'' inside' y
+  | [], c, y, Α, _, inside, _, hf, _, _, _, hr => by
+      obtain rfl := Read.det hr (.base rfl rfl)
+      exact ⟨Α, inside, hf⟩
+  | e :: Q, c, y, Α, Α', inside, a, hf, hwf, hlive, hP, hr => by
+      obtain ⟨d, hd, hdQ⟩ := hP
+      have hch := Value.childAt_of_forgetChildAt hd
+      obtain ⟨d', hd', hrd⟩ := Read.cons_iff.mp hr
+      rw [hch] at hd'
+      cases hd'
+      have hr1 : Read c [e] d := Read.cons_iff.mpr ⟨d, hch, .base rfl rfl⟩
+      obtain ⟨Α'', inside', hfd⟩ := hf.forgetChild hd hwf hlive
+      exact Forgettable.forgetAlong_read hD hfd (hwf.read_at hr1)
+        (fun η hη => hlive η (hr1.hidden_subset η hη)) hdQ hrd
+
+private theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
+    (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) :
+    BC.Forgettable D Δ.toBC K ∅ true τ_c := by
+  generalize hy : Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v = y at h
+  cases h with
+  | pinnedMutBorrow ht _ hbc =>
+      rw [← hy] at ht
+      cases ht
+      exact hbc.change_alpha_inside
+  | _ => subst_vars; simp_all
+
+private theorem Forgettable.cyclicMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (h : Forgettable D Δ K Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
+    BC.Forgettable D Δ.toBC K ∅ true τ_c := by
+  generalize hy : Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v = y at h
+  cases h with
+  | cyclicMutBorrow ht _ hbc =>
+      rw [← hy] at ht
+      cases ht
+      exact hbc.change_alpha_inside
+  | _ => subst_vars; simp_all
+
+/-- **Kill-steps through pinned and cyclic mutable borrow contents** (`reports/bc3-gframe.md`
+    §1.3 step 3): from a forgettable context, a mutable borrow has its kill-step at its current
+    lifetime, the contents of the pinned and cyclic mutable borrows on the way being forgettable
+    — their stored view `τ_c` is (Forgettable-PinnedMutableBorrow, -CyclicMutableBorrow), the
+    content is below it (local WF), hence forgettable (Forgettable-Subtype,
+    `Forgettable.of_toBC_inside`) — unless it lies below a var payload or an anchored ADT value. -/
+theorem Forgettable.killStep_or_blocked {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
+    {Γv : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} :
+    ∀ {R : PathElems} {c : Value} {Α Α' : BC.LftSet} {inside a : Bool},
+    Forgettable D Δ K Α inside c → c.WellFormed D Δ K Α' a →
+    (∀ η ∈ c.hidden, η ∈ K.live) → c.AllValidLifetimes Γv →
+    Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    HasType D Δ (K.kill α) ∅ w τ_p ∨
+      ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
+        R = Q ++ e :: R' ∧ Read c Q y ∧ y.childAt e = some d ∧
+        Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+        ((∃ name, y = .var name d) ∨
+          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)
+  | R, c, Α, Α', inside, a, hf, hwf, hlive, hval, hR => by
+      rcases Read.forgetAlong_cover' hR with hFA | ⟨Q, e, R', y, d, rfl, hFQ, hy, hyd, hyf, hdR⟩
+      · exact .inl (Forgettable.forgetAlong_mutBorrow hD hf hwf hlive hFA hR)
+      obtain ⟨Α₁, inside₁, hfy⟩ := hf.forgetAlong_read hD hwf hlive hFQ hy
+      have hwfy := hwf.read_at hy
+      have hlivey : ∀ η ∈ y.hidden, η ∈ K.live := fun η hη => hlive η (hy.hidden_subset η hη)
+      have hvaly := hval.read hy
+      /- Through the content `d` of a pinned or cyclic mutable borrow, typed at a forgettable
+         stored view. -/
+      have hthrough : ∀ {τ_c : BC.Value} {Α_d : BC.LftSet},
+          BC.Forgettable D Δ.toBC K ∅ true τ_c → HasType D Δ K ∅ d τ_c →
+          d.WellFormed D Δ K Α_d true → d.AllValidLifetimes Γv →
+          (∀ η ∈ d.hidden, η ∈ K.live) → (e = .deref ∨ e = .cycle) →
+          HasType D Δ (K.kill α) ∅ w τ_p ∨
+            ∃ (Q₁ : PathElems) (e₁ : PathElem) (R₁ : PathElems) (y₁ d₁ : Value),
+              Q ++ e :: R' = Q₁ ++ e₁ :: R₁ ∧ Read c Q₁ y₁ ∧ y₁.childAt e₁ = some d₁ ∧
+              Read d₁ R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+              ((∃ name, y₁ = .var name d₁) ∨
+                ∃ T n cons αs τs υs ηs z φ, y₁ = .adt T n cons αs τs υs ηs (some z) φ) := by
+        intro τ_c Α_d hfτ hty hwfd hvald hlived _
+        have hfd : Forgettable D Δ K ∅ true d :=
+          Forgettable.of_toBC_inside hD hwfd hvald rfl (.subtype hty hfτ)
+        rcases Forgettable.killStep_or_blocked hD hfd hwfd hlived hvald hdR
+          with hk | ⟨Q₂, e₂, R₂, y₂, d₂, rfl, hQ₂, hy₂, hR₂, hb⟩
+        · exact .inl hk
+        · refine .inr ⟨Q ++ e :: Q₂, e₂, R₂, y₂, d₂, by simp, ?_, hy₂, hR₂, hb⟩
+          exact hy.append (Read.cons_iff.mpr ⟨d, hyd, hQ₂⟩)
+      rcases Value.forgetBlocked_cases' hyd hyf with ⟨name, rfl⟩ |
+          ⟨T, n', cons, αs, τs, υs, ηs, z, φ, rfl⟩ |
+          ⟨ℓ', α₀', τ_p_0', τ_p', τ_c, rfl, rfl⟩ | ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
+      · exact .inr ⟨Q, e, R', _, d, rfl, hy, hyd, hdR, .inl ⟨name, rfl⟩⟩
+      · exact .inr ⟨Q, e, R', _, d, rfl, hy, hyd, hdR,
+          .inr ⟨T, n', cons, αs, τs, υs, ηs, z, φ, rfl⟩⟩
+      · obtain ⟨-, -, hty, hwfd, -, -⟩ := hwfy
+        have hrd : Read (.pinnedMutBorrow ℓ' α₀' τ_p_0' τ_p' τ_c d) [.deref] d :=
+          Read.cons_iff.mpr ⟨d, rfl, .base rfl rfl⟩
+        exact hthrough hfy.pinnedMutBorrow_bc hty hwfd (hvaly.read hrd)
+          (fun η hη => hlivey η (hrd.hidden_subset η hη)) (.inl rfl)
+      · obtain ⟨-, -, hty, hwfd, -⟩ := hwfy
+        have hrd : Read (.cyclicMutBorrow ℓ' Α_c β τ_p_0' τ_p' τ_c_0 τ_c d) [.cycle] d :=
+          Read.cons_iff.mpr ⟨d, rfl, .base rfl rfl⟩
+        exact hthrough hfy.cyclicMutBorrow_bc hty hwfd (hvaly.read hrd)
+          (fun η hη => hlivey η (hrd.hidden_subset η hη)) (.inr rfl)
+termination_by R => R.length
+decreasing_by all_goals (subst_vars; simp only [List.length_append, List.length_cons]; omega)
+
 /-- **The kill-step of a tracked borrow at its current lifetime, from the state**
     (`reports/bc3-gframe.md` §1.3): a mutable borrow at a position BC does not see lies in a
     forgettable context — an anonymous binding (`Env.AnonDroppable`), or the content of a `⊥`, of
@@ -429,15 +607,16 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
     WF) — which gives its kill-step at its current lifetime (`Forgettable.forgetAlong_mutBorrow`),
     or below a typed container; a var payload is frozen. -/
 theorem Env.killStep_or_typedContainer {Δ : TyVarCtx} {K : BC.LftCtx} {E : Env} {ad : Bool}
-    (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
+    {Γv : BC.LftCtx} (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
+    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ K.live) (hanon : Env.AnonDroppable D Δ K E)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {w : Value} (hr : EnvRead E π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ E.VisiblePath π)
     (hfr : α₀ ∉ K.frozen) :
     HasType D Δ (K.kill α) ∅ w τ_p ∨
       ∃ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
-        EnvRead E π_y y ∧ y.IsTypedContainer ∧ y.childAt e = some c ∧
-        Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ π_y.pos = π.pos ∧
+        EnvRead E π_y y ∧ y.IsTypedContainer ∧ (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y) ∧
+        y.childAt e = some c ∧ Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ π_y.pos = π.pos ∧
         π.projs = π_y.projs ++ e :: R := by
   obtain ⟨p, P⟩ := π
   obtain ⟨root, hl', hrr⟩ : ∃ root, E.lookup p = some root ∧
@@ -456,23 +635,25 @@ theorem Env.killStep_or_typedContainer {Δ : TyVarCtx} {K : BC.LftCtx} {E : Env}
       Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → P = Q ++ R →
       HasType D Δ (K.kill α) ∅ w τ_p ∨
         ∃ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
-          EnvRead E π_y y ∧ y.IsTypedContainer ∧ y.childAt e = some c ∧
-          Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ π_y.pos = p ∧ P = π_y.projs ++ e :: R := by
+          EnvRead E π_y y ∧ y.IsTypedContainer ∧ (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y) ∧
+          y.childAt e = some c ∧ Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ π_y.pos = p ∧
+          P = π_y.projs ++ e :: R := by
     intro Q R c Α inside hQ hf hR hP
     obtain ⟨Α', hwfc⟩ := hwfr.read hQ hD
-    rcases hR.forgetAlong_cover with hFA | ⟨Q', e, R', y, d, rfl, hy, hyd, hyf, hdR⟩
-    · exact .inl (Forgettable.forgetAlong_mutBorrow hD hf hwfc (hlv hQ) hFA hR)
-    · rcases Value.forgetBlocked_cases hyd hyf with ⟨name, rfl⟩ | htc
-      · obtain ⟨Α'', hwfy⟩ := hwfr.read (hQ.append hy) hD
-        obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
-        obtain ⟨hα₀, -⟩ := Value.Frozen.read hfz hdR
-        exact absurd hα₀ hfr
-      · exact .inr ⟨⟨p, Q ++ Q'⟩, y, e, d, R', .base hl' (hQ.append hy), htc, hyd, hdR, rfl,
-          by simp [hP]⟩
+    rcases Forgettable.killStep_or_blocked hD hf hwfc (hlv hQ) ((hval _ hmem).read hQ) hR with
+      hk | ⟨Q', e, R', y, d, rfl, hy, hyd, hdR, ⟨name, rfl⟩ |
+        ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl⟩⟩
+    · exact .inl hk
+    · obtain ⟨Α'', hwfy⟩ := hwfr.read (hQ.append hy) hD
+      obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
+      obtain ⟨hα₀, -⟩ := Value.Frozen.read hfz hdR
+      exact absurd hα₀ hfr
+    · exact .inr ⟨⟨p, Q ++ Q'⟩, _, e, d, R', .base hl' (hQ.append hy), .inr rfl,
+        .inl rfl, hyd, hdR, rfl, by simp [hP]⟩
   cases b with
   | anon => exact hforget (Q := []) (.base rfl rfl) (hanon hmem rfl) hrr rfl
   | named x =>
-      rcases hrr.visibleAlong_cover with hvis | ⟨Q, e, R, y, c, rfl, hy, hyc, hyv, hcR⟩
+      rcases hrr.visibleAlong_cover' with hvis | ⟨Q, e, R, y, c, rfl, hQv, hy, hyc, hyv, hcR⟩
       · exact absurd ⟨x, root', hget, hvis⟩ hnv
       have hQc : Read root' (Q ++ [e]) c := hy.append (Read.cons_iff.mpr ⟨c, hyc, .base rfl rfl⟩)
       have hP : Q ++ e :: R = (Q ++ [e]) ++ R := by simp
@@ -484,22 +665,26 @@ theorem Env.killStep_or_typedContainer {Δ : TyVarCtx} {K : BC.LftCtx} {E : Env}
       · obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
         obtain ⟨hα₀, -⟩ := Value.Frozen.read hfz hcR
         exact absurd hα₀ hfr
-      · exact .inr ⟨⟨p, Q⟩, y, e, c, R, .base hl' hy, htc, hyc, hcR, rfl, rfl⟩
+      · exact .inr ⟨⟨p, Q⟩, y, e, c, R, .base hl' hy, htc,
+          .inr ⟨x, root', hget, hQv.upToFolded⟩, hyc, hcR, rfl, rfl⟩
       · exact hforget hQc hwfy.2.2.2.2.1 hcR hP
       · exact hforget hQc (hwfy.2.2.2.2.2.2.2.1 rfl).2.2 hcR hP
       · exact hforget hQc hwfy.2.2.2.2.1 hcR hP
       · exact hforget hQc hwfy.1 hcR hP
 
-/-- The borrows of `Ω` below a path `π_w` that lie below a typed container: the open part of the
-    re-typing of the content a `ReorgEnd` step moves (G-R2 for a folded field, CE-A1 for an
-    anchored one, the decomposition of the stored typing of a PMB/CMB/ARL/ARB content). -/
+/-- The borrows of `Ω` below a path `π_w` that lie below an anchored ADT value, or below a typed
+    container at a position visible up to folded values: the open part of the re-typing of the
+    content a `ReorgEnd` step moves (CE-A1 for an anchored value; G-R2 for a folded field; a
+    PMB/CMB/ARL/ARB content BC sees). PMB/CMB contents inside a forgettable context are re-typed
+    (`Forgettable.killStep_or_blocked`). -/
 def Env.TypedContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (X : List Lifetime) (Ω : Env) (π_w : Path) : Prop :=
   ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
     EnvRead Ω (π_w ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π_w ++ S) →
     (α₀ ∈ X ∨ (Ω.OutsideCurFrame (π_w ++ S) ∧ α₀ ∉ Γ.frozen)) →
-    EnvRead Ω π_y y → y.IsTypedContainer → y.childAt e = some c →
+    EnvRead Ω π_y y → y.IsTypedContainer → (y.IsAnchored ∨ Ω.VisiblePathUpToFolded π_y) →
+    y.childAt e = some c →
     Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → π_y.pos = (π_w ++ S).pos →
     (π_w ++ S).projs = π_y.projs ++ e :: R →
     (α = none ∨ Ω.InsideFoldedNotHiding (π_w ++ S) α₀ ∨
@@ -513,8 +698,9 @@ def Env.TypedContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     dead; a borrow inside a folded value not hiding its initial lifetime, and any borrow below a
     typed container, are `Env.TypedContainerBelow`. -/
 theorem Env.FrozenKillStepsKeepBelow.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {Ω : Env} {π_w : Path} {ad : Bool} (hD : D.WellFormed)
+    {X : List Lifetime} {Ω : Env} {π_w : Path} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
     (hwfb : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅ ad)
+    (hval : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ Ω.hidden, η ∈ (Γ.extend X []).live)
     (hanon : Env.AnonDroppable D Δ (Γ.extend X []) Ω)
     (hXfr : ∀ a ∈ X, a ∉ Γ.frozen)
@@ -527,10 +713,10 @@ theorem Env.FrozenKillStepsKeepBelow.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rcases hcond with h | h
     · exact hXfr α₀ h
     · exact h.2
-  have hres' := fun π_y y e c R h₁ h₂ h₃ h₄ h₅ h₆ =>
-    hres S ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hcond h₁ h₂ h₃ h₄ h₅ h₆
-  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv hfr with hk |
-    ⟨π_y, y, e, c, R, h₁, h₂, h₃, h₄, h₅, h₆⟩
+  have hres' := fun π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆ =>
+    hres S ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hcond h₁ h₂ h₀ h₃ h₄ h₅ h₆
+  rcases Env.killStep_or_typedContainer hD hwfb hval hlive hanon hr hnv hfr with hk |
+    ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
   · obtain ⟨Α, hv⟩ : ∃ Α, (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α true := by
       cases hr with
       | base hl hrd =>
@@ -541,7 +727,7 @@ theorem Env.FrozenKillStepsKeepBelow.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨fun ha => ?_, fun _ => HasType.kill_le hk hv.1⟩
     rcases ha with rfl | hi | ⟨hd, -⟩
     · exact hk
-    · obtain ⟨⟨fp, Q⟩, k, S₀, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, -, hrf, -, hυ, -⟩ := id hi
+    · obtain ⟨⟨fp, Q⟩, k, S₀, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrf, -, hυ, -⟩ := id hi
       have hr' : EnvRead Ω ⟨fp, Q ++ PathElem.field k :: S₀⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
         obtain ⟨wp, Wp⟩ := π_w
         change fp = wp at hpos
@@ -552,11 +738,11 @@ theorem Env.FrozenKillStepsKeepBelow.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨m, hm, hmr⟩ := EnvRead.split hr'
       obtain rfl := EnvRead.det hm hrf
       obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hmr
-      exact (hres' ⟨fp, Q⟩ _ (PathElem.field k) d S₀ hrf (.inl rfl) hd hdr hpos hQ).1
-        (.inr (.inl hi))
+      exact (hres' ⟨fp, Q⟩ _ (PathElem.field k) d S₀ hrf (.inl rfl) (.inr hvf) hd hdr hpos
+        hQ).1 (.inr (.inl hi))
     · unfold HasType at hk ⊢
       exact hk.mono (BC.Ctx.Le.kill_dead hd)
-  · exact hres' π_y y e c R h₁ h₂ h₃ h₄ h₅ h₆
+  · exact hres' π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆
 
 /-- **T-cur outside the current frame, up to typed containers** (`reports/bc3-r15w1-fksexit.md`
     Milestone 4): a tracked mutable borrow whose current lifetime `a` is dead in
@@ -569,8 +755,8 @@ theorem Env.SimInvariant.houter {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hres : ∀ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems) (ℓ : LoanId)
       (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-      EnvRead Ω π_y y → y.IsTypedContainer → y.childAt e = some c →
-      Read c R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      EnvRead Ω π_y y → y.IsTypedContainer → (y.IsAnchored ∨ Ω.VisiblePathUpToFolded π_y) →
+      y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       Ω.OutsideCurFrame π_y → α₀ ∉ Γ.frozen →
       BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a) →
       BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α₀ →
@@ -594,58 +780,19 @@ theorem Env.SimInvariant.houter {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
   have hkill : BC.Ctx.Le (K.kill (some a)) Ξ := BC.Ctx.Le.kill_of_dead hle hd
-  obtain ⟨p, P⟩ := π_b
-  obtain ⟨root, hl', hrr⟩ : ∃ root, Ω.lookup p = some root ∧
-      Read root P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
-    cases hr with
-    | base hl hrd => exact ⟨_, hl, hrd⟩
-  obtain ⟨⟨b, root'⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl'
-  change root' = root at hroot
-  subst hroot
-  have hmem : (b, root') ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hwfr : root'.WellFormed D Δ K ∅ := hwf.bindingsWf _ hmem
-  have hlive : ∀ {Q : PathElems} {c : Value}, Read root' Q c → ∀ η ∈ c.hidden, η ∈ K.live :=
-    fun hQ η hη => (BC.LftCtx.extend_nil_live _ _ η).2
-      (Or.inr (List.mem_flatMap.mpr ⟨(b, root'), hmem, hQ.hidden_subset η hη⟩))
-  /- The borrow below a forgettable value read at `Q` in the root. -/
-  have hforget : ∀ {Q R : PathElems} {c : Value} {Α : BC.LftSet} {inside : Bool},
-      Read root' Q c → Forgettable D Δ K Α inside c →
-      Read c R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → HasType D Δ Ξ ∅ w τ_p := by
-    intro Q R c Α inside hQ hf hR
-    obtain ⟨Α', hwfc⟩ := hwfr.read hQ hD
-    rcases hR.forgetAlong_cover with hFA | ⟨Q', e, R', y, d, rfl, hy, hyd, hyf, hdR⟩
-    · unfold HasType
-      exact (Forgettable.forgetAlong_mutBorrow hD hf hwfc (hlive hQ) hFA hR).mono hkill
-    · rcases Value.forgetBlocked_cases hyd hyf with ⟨name, rfl⟩ | htc
-      · obtain ⟨Α'', hwfy⟩ := hwfr.read (hQ.append hy) hD
-        obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
-        have hmb := (Value.Frozen.read hfz hdR)
-        obtain ⟨hα₀, -⟩ := hmb
-        rw [BC.LftCtx.extend_nil_frozen] at hα₀
-        exact absurd hα₀ hfr
-      · exact hres ⟨p, Q ++ Q'⟩ y e d R' ℓ α₀ a τ_p_0 τ_p w (.base hl' (hQ.append hy)) htc hyd
-          hdR hout hfr hd hl
-  cases b with
-  | anon =>
-      exact hforget (Q := []) (.base rfl rfl) (hanon hmem rfl) hrr
-  | named x =>
-      rcases hrr.visibleAlong_cover with hvis | ⟨Q, e, R, y, c, rfl, hy, hyc, hyv, hcR⟩
-      · exact absurd ⟨x, root', hget, hvis⟩ hnv
-      have hQc : Read root' (Q ++ [e]) c := hy.append (Read.cons_iff.mpr ⟨c, hyc, .base rfl rfl⟩)
-      obtain ⟨Α'', hwfy⟩ := hwfr.read hy hD
-      rcases Value.visibleBlocked_cases hyc hyv with
-        ⟨name, rfl⟩ | htc | ⟨α₀', α', τ_f, τs, rfl⟩ |
-          ⟨ℓ', α₀', α', τ_p', vis, β₀, β, τ_f, τs, rfl⟩ | ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ |
-          ⟨τ, rfl⟩
-      · obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
-        obtain ⟨hα₀, -⟩ := Value.Frozen.read hfz hcR
-        rw [BC.LftCtx.extend_nil_frozen] at hα₀
-        exact absurd hα₀ hfr
-      · exact hres ⟨p, Q⟩ y e c R ℓ α₀ a τ_p_0 τ_p w (.base hl' hy) htc hyc hcR hout hfr hd hl
-      · exact hforget hQc hwfy.2.2.2.2.1 hcR
-      · exact hforget hQc (hwfy.2.2.2.2.2.2.2.1 rfl).2.2 hcR
-      · exact hforget hQc hwfy.2.2.2.2.1 hcR
-      · exact hforget hQc hwfy.1 hcR
+  have hlive : ∀ η ∈ Ω.hidden, η ∈ K.live :=
+    fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr hη)
+  have hfrK : α₀ ∉ K.frozen := by
+    rw [BC.LftCtx.extend_nil_frozen]
+    exact hfr
+  rcases Env.killStep_or_typedContainer hD hwf.bindingsWf hwf.allLive hlive hanon hr hnv hfrK with
+    hk | ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, -⟩
+  · unfold HasType at hk ⊢
+    exact hk.mono hkill
+  · refine hres π_y y e c R ℓ α₀ a τ_p_0 τ_p w h₁ h₂ h₀ h₃ h₄ ?_ hfr hd hl
+    unfold Env.OutsideCurFrame at hout ⊢
+    rw [h₅]
+    exact hout
 
 /-! ### The closing End -/
 
@@ -1611,22 +1758,23 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω_f := by
   classical
   set Ξ := (Γ.killSet Alpha).extend Ω.hidden []
-  /- TODO(selfref): (1) T-cur outside the current frame for a borrow below a typed container
-     (PMB/CMB/ARL/ARB content, folded or anchored field; `Env.SimInvariant.houter` covers every
-     forgettable context, `reports/bc3-r15w1-fksexit.md` Milestone 4).
+  /- TODO(selfref): (1) T-cur outside the current frame for a borrow below an anchored ADT value
+     or below a typed container BC sees up to folded values (`Env.SimInvariant.houter` covers
+     every forgettable context, PMB/CMB contents inside one included).
      (2) The moving rules (give-backs MB/PMB/CMB/VML, MB/PMB/RB-Cyclic, RB-Activate, CRB return
-     and mut-return) are proven but for the moved borrows below a typed container
-     (`Env.TypedContainerBelow` below the written path; every other moved borrow is re-typed from
-     the forgettability of its context, `Env.FrozenKillStepsKeepBelow.of_state`).
-     For (1) and (2) the typed containers are: a folded field (W clause; G-R2 at a
-     type-parameter position), an anchored one (G-anchor ⊂ CE-A1, owner decision W2/W4 or fix (i),
-     `reports/bc3-gframe.md` §2.3), a PMB/CMB/ARL/ARB content (decomposition of its stored typing
-     `has_type(v, τ_c)` with `forgetbc(τ_c)`, gframe §1.3 step 3). -/
+     and mut-return) are proven but for the moved borrows of `Env.TypedContainerBelow` below the
+     written path (every other moved borrow is re-typed from the forgettability of its context,
+     `Env.FrozenKillStepsKeepBelow.of_state`, through PMB/CMB contents by
+     `Forgettable.killStep_or_blocked`).
+     For (1) and (2) the remaining containers are: an anchored value (G-anchor ⊂ CE-A1, owner
+     decision, `reports/bc3-gframe.md` §2.3); a folded field at a position visible up to folded
+     values (W clause; G-R2 at a type-parameter position); a PMB/CMB/ARL/ARB content at such a
+     position (no forgettability fact: its stored view is BC's). -/
   have hopen :
       (∀ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems) (ℓ : LoanId)
         (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-        EnvRead Ω π_y y → y.IsTypedContainer → y.childAt e = some c →
-        Read c R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+        EnvRead Ω π_y y → y.IsTypedContainer → (y.IsAnchored ∨ Ω.VisiblePathUpToFolded π_y) →
+        y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
         Ω.OutsideCurFrame π_y → α₀ ∉ Γ.frozen → BC.LftDead Ξ (some a) → BC.LftLive Ξ α₀ →
         HasType D Δ Ξ ∅ w τ_p) ∧
       (∀ (s t : Env) (π_l : Path) (v_l : Value), Env.WellFormed D Δ Ξ s true →
@@ -1654,7 +1802,8 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
   /- The facts of the state the trace reaches next: the source of the next step, or its end. -/
   have tfacts : ∀ t, ReorgEnd.Checked D Δ Ξ t Ω_f → (∀ a, a ∈ t.hidden ↔ a ∈ Ω.hidden) →
       (∀ p ∈ t.bindings, p.2.WellFormed D Δ Ξ ∅ true) ∧ Env.AnonDroppable D Δ Ξ t ∧
-        ∀ a ∈ t.hidden, a ∉ (Γ.killSet Alpha).frozen := by
+        (∀ a ∈ t.hidden, a ∉ (Γ.killSet Alpha).frozen) ∧
+        ∃ Γv, ∀ p ∈ t.bindings, p.2.AllValidLifetimes Γv := by
     intro t ht hh
     have hfz : ∀ {Γ₀ : BC.LftCtx} {A₀ : Finset Lifetime},
         Ξ = (Γ₀.killSet A₀).extend t.hidden [] → (Γ.killSet Alpha).frozen = (Γ₀.killSet A₀).frozen :=
@@ -1664,10 +1813,11 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hof : ∀ {Γ₀ : BC.LftCtx} {A₀ : Finset Lifetime} {Ω_r : BC.Env},
         Ξ = (Γ₀.killSet A₀).extend t.hidden [] → Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r t →
         (∀ p ∈ t.bindings, p.2.WellFormed D Δ Ξ ∅ true) ∧ Env.AnonDroppable D Δ Ξ t ∧
-          ∀ a ∈ t.hidden, a ∉ (Γ.killSet Alpha).frozen := by
+          (∀ a ∈ t.hidden, a ∉ (Γ.killSet Alpha).frozen) ∧
+          ∃ Γv, ∀ p ∈ t.bindings, p.2.AllValidLifetimes Γv := by
       intro Γ₀ A₀ Ω_r heq hri
       refine ⟨fun p hp => heq ▸ hri.wellFormed.bindingsWf p hp, heq ▸ hri.anonDroppable,
-        fun a ha hfr => ?_⟩
+        fun a ha hfr => ?_, _, hri.allValid⟩
       rw [hfz heq] at hfr
       exact Env.HiddenWfEnd.not_live_killSet hri.hiddenWf A₀ a ha
         ((Γ₀.killSet A₀).frozenLive hfr)
@@ -1689,11 +1839,11 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine ih hh' ?_
         have hctx : Ξ = (Γ.killSet Alpha).extend s.hidden [] :=
           BC.LftCtx.extend_nil_congr _ fun a => (hh a).symm
-        obtain ⟨hwft, hanont, hfrt⟩ := tfacts t hrest hh'
+        obtain ⟨hwft, hanont, hfrt, Γv, hvalt⟩ := tfacts t hrest hh'
         rw [hctx] at hwft hanont
         have hgive : ∀ π_l v_l, EnvRead s π_l v_l → v_l.IsMovingSite →
             Env.FrozenKillStepsKeepBelow D Δ (Γ.killSet Alpha) s.hidden t π_l :=
-          fun π_l v_l hl hg => Env.FrozenKillStepsKeepBelow.of_state hD hwft
+          fun π_l v_l hl hg => Env.FrozenKillStepsKeepBelow.of_state hD hwft hvalt
             (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr ((hhs η).mp hη))) hanont
             (fun a ha => hfrt a ((hhs a).mpr ha))
             (hopen.2 s t π_l v_l hwfs hh hri hf hstep hl hg)

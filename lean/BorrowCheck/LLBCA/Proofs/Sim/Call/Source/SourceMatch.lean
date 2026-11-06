@@ -61,7 +61,8 @@ theorem source_match_folded
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-          FrameTransport E.outFrames E'.outFrames := by
+          FrameTransport E.outFrames E'.outFrames ∧
+          ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ E Γ E' := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha
   have ha₀ := ha.substSymbols η.symm
@@ -97,11 +98,11 @@ theorem source_match_folded
     (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha)
     (access_toBCWithSymbols_closed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
-  obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
+  obtain ⟨E', href, hi', hb', hv', hf', hk'⟩ :=
     refinePlace_frameTransport hD hi hv ha₀ hd hex hp hwrite
   have hout := env_layout_substSymbols hlayout η
   rw [env_substSymbols_perm_symm] at hout
-  refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩
+  refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf', hk'⟩
   simpa only [Env.toBCWithSymbols, hb'] using hout
 
 /-- Eval-Match on a scrutinee without hidden lifetimes: nothing is revealed or renamed

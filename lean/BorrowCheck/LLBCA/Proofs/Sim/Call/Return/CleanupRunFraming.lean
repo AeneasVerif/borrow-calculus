@@ -40,6 +40,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hsim : Env.SimInvariant D Δ Γ [] Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -63,6 +64,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checked (by rw [hctxB]; exact hsbatch)
+      (by rw [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
   have hctxH : (Γ.killSet Alpha).extend Ω_h.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
     (BC.LftCtx.extend_nil_congr _
       (Env.HiddenWfEnd.reorgEnd_selfref hhard.toReorgEnd hibatch.hiddenWf).1).trans hctxB
@@ -140,7 +142,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hi := hinv.toReorgInvariant hgroup hall hend
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
-    cleanup_run_framed hf hi (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
+    cleanup_run_framed hf hi hinv (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
   obtain ⟨Ω', hmetadata, hw', hd', hc', hhw', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
@@ -152,7 +154,8 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosed hmetadata)
+    Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
+      hsteps hnone hclosed hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩
 
 end BorrowCheck.LLBCA.Call

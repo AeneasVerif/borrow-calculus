@@ -349,6 +349,920 @@ theorem Subtype.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     · have h := hhas j hj₀ hj'
       simpa only [HasType, List.getElem_set, if_neg (Ne.symm hjk)] using h
 
+/-! ### Well-formedness of the lowered fold -/
+
+/-- A lowering along a `Value.LowerAlong` path keeps the layout of the value it is written in:
+    the BC views have the same shape (`BC.Value.LowerCur.shape_eq`). -/
+theorem Write.compatType_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {ad : Bool} {v out : Value} {P : PathElems} {ℓ : LoanId} {α₀ g : Lifetime}
+    {τ_p_0 τ_p : BC.Value} {v_c : Value} {τ : BC.Value}
+    (hr : Read v P (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
+    (hw : Write v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out) (hl : v.LowerAlong P)
+    (hwf : v.WellFormed D Δ Γ Α ad) (hc : CompatType D v τ) : CompatType D out τ := by
+  have hlow : BC.Value.LowerCur g (fun _ _ => True) false v.toBC out.toBC :=
+    Write.toBC_lowerCur hr hw hl trivial
+  have hbc : BC.Value.WellFormed D Δ.toBC v.toBC := hwf.bcWellFormed.toBC_layout.toWF
+  unfold CompatType at hc ⊢
+  exact (BC.Compat.ofShape (hlow.wellFormed hbc) hbc hlow.shape_eq).trans hc
+
+/-- **Lowering keeps well-formedness along a `Value.LowerAlong` path**, at every index and
+    mode: a mutable borrow's clause asks `α ≤ α₀`, which `∅` satisfies, and the containers on
+    the path only read the layout of what changes. -/
+theorem Write.wellFormed_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v out : Value} {P : PathElems} {ℓ : LoanId} {α₀ g : Lifetime}
+    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hr : Read v P (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
+    (hw : Write v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out) (hl : v.LowerAlong P) :
+    ∀ {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α ad → out.WellFormed D Δ Γ Α ad := by
+  generalize hn : Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c = n at hw
+  induction hw with
+  | base hp hout =>
+      intro Α ad hwf
+      subst hp hout hn
+      have he := Read.det hr (.base rfl rfl)
+      subst he
+      obtain ⟨-, h2, h3, h4, h5⟩ := hwf
+      exact ⟨.deadLe .empty, h2, h3, h4, h5⟩
+  | var hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | derefMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | cyclicMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | pinnedMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | virtualMutLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | bot hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | activatedResBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | cyclicResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | derefBox hv hp hout _ ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      exact ih hrc hl hn hwf
+  | fakeMutLoan hv hp hout _ ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      exact ih hrc hl hn hwf
+  | shrLoan hv hp hout _ ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      exact ⟨hwf.1, ih hrc hl hn hwf.2⟩
+  | @fieldTuple v₀ v_n out₀ v_i v_i' vs i projs Pi hv hget hp hout _ ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨u, hu, hlu⟩ := hl
+      rw [hget, Option.some.injEq] at hu
+      subst hu
+      obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
+      have hwf_i := Values.WellFormed.get hwf i hi
+      rw [hvalue] at hwf_i
+      exact Values.WellFormed.set hwf hi (ih hrc hlu hn hwf_i)
+  | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hget hp hout hinner
+      ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      cases cons with
+      | false => simp [Value.LowerAlong] at hl
+      | true =>
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt, hget, Option.some.injEq] at hc
+          subst hc
+          obtain ⟨u, hu, hlu⟩ := hl
+          rw [hget, Option.some.injEq] at hu
+          subst hu
+          obtain ⟨hf, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
+          obtain ⟨T_d, hd, h1, h2, h3, h4, h5, h6, hlenυ, hcompat, hhas, hwfυs, hwfa⟩ := hwf
+          have hwf_f := Values.WellFormed.get hwfυs f hf
+          rw [hvalue] at hwf_f
+          refine ⟨T_d, hd, h1, h2, h3, h4, h5, h6, ?_, ?_, fun h => absurd h (by simp),
+            Values.WellFormed.set hwfυs hf (ih hrc hlu hn hwf_f), hwfa⟩
+          · simpa using hlenυ
+          · intro k hk hk'
+            by_cases hkf : k = f
+            · subst hkf
+              have h := hcompat k (by simpa using hk) hk'
+              rw [hvalue] at h
+              rw [List.getElem_set_self]
+              exact Write.compatType_lowerAlong hrc (hn ▸ hinner) hlu hwf_f h
+            · rw [List.getElem_set_ne (Ne.symm hkf)]
+              exact hcompat k (by simpa using hk) hk'
+  | @ifThenElse source v_n target v₀ v₀' s b τ_i_0 τ projs Pi hv hp hout hinner ih =>
+      intro Α ad hwf
+      subst hv hp hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨hcw, h2, hcompat, h4, h5⟩ := hwf
+      exact ⟨ih hrc hl hn hcw, h2, Write.compatType_lowerAlong hrc (hn ▸ hinner) hl hcw hcompat,
+        h4, h5⟩
+
+/-- **The lowered fold is well formed**, at an index `Α` that is not an enclosing shared loan
+    of lifetime `g`: the field `k` by `Write.wellFormed_lowerAlong`, its layout by
+    `Write.compatType_lowerAlong`, its declared typing by `HasType.lowerCur`. -/
+theorem Value.WellFormed.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ Γ₁ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
+    {υ υ' : Value} {S : PathElems} {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {v_c : Value}
+    (hwf : (Value.adt T n false (some αs) τs υs ηs ζ φ).WellFormed D Δ Γ Α ad)
+    (hk : υs[k]? = some υ)
+    (hr : Read υ S (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
+    (hw : Write υ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) υ') (hl : υ.LowerAlong S)
+    (hlive : BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ v_c.toBC τ_p)
+    (hg : g ∈ (Γ.kill ζ).live) (hu : (Γ.kill ζ).Unconstrained g) (hΑ : some g ∉ Α)
+    (hτf : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes Γ₁)
+    (hg₁ : g ∉ Γ₁.live) :
+    (Value.adt T n false (some αs) τs (υs.set k υ') ηs ζ φ).WellFormed D Δ Γ Α ad := by
+  obtain ⟨hf, hvalue⟩ := List.getElem?_eq_some_iff.mp hk
+  obtain ⟨T_d, hd, h1, h2, h3, h4, h5, h6, hlenυ, hcompat, hhas, hwfυs, hwfa⟩ := hwf
+  have hwf_k := Values.WellFormed.get hwfυs k hf
+  rw [hvalue] at hwf_k
+  have hlow : BC.Value.LowerCur g (fun p c => BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ c p) false
+      υ.toBC υ'.toBC := Write.toBC_lowerCur hr hw hl hlive
+  refine ⟨T_d, hd, h1, h2, h3, h4, h5, h6, ?_, ?_, ?_,
+    Values.WellFormed.set hwfυs hf (Write.wellFormed_lowerAlong hr hw hl hwf_k), hwfa⟩
+  · simpa using hlenυ
+  · intro j hj hj'
+    by_cases hjk : j = k
+    · subst hjk
+      have h := hcompat j (by simpa using hj) hj'
+      rw [hvalue] at h
+      rw [List.getElem_set_self]
+      exact Write.compatType_lowerAlong hr hw hl hwf_k h
+    · rw [List.getElem_set_ne (Ne.symm hjk)]
+      exact hcompat j (by simpa using hj) hj'
+  · intro hcons j hj hj'
+    by_cases hjk : j = k
+    · subst hjk
+      have h := hhas hcons j (by simpa using hj) hj'
+      rw [hvalue] at h
+      rw [List.getElem_set_self]
+      simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at h ⊢
+      exact HasType.lowerCur hD h hwf_k hlow hg hu hΑ
+        (hτf T_d hd _ (List.getElem_mem _)) hg₁
+    · rw [List.getElem_set_ne (Ne.symm hjk)]
+      exact hhas hcons j (by simpa using hj) hj'
+
+/-- A read along a pin path is a read along a writable path. -/
+theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong P)
+    (hr : Read v P r) : WriteRead v P r := by
+  induction P generalizing v with
+  | nil =>
+      have he := Read.det hr (.base rfl rfl)
+      subst he
+      exact .base rfl rfl
+  | cons e P ih =>
+      obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+      obtain ⟨c', hc', hrc⟩ := Read.cons_iff.mp hr
+      rw [Value.pinChildAt_childAt hc] at hc'
+      cases hc'
+      have hw := ih hpc hrc
+      unfold Value.pinChildAt at hc
+      split at hc
+      next vs i => exact .fieldTuple rfl hc rfl hw
+      next => cases hc; exact .derefMutBorrow rfl rfl hw
+      next => cases hc; exact .fakeMutLoan rfl rfl hw
+      next => cases hc; exact .shrLoan rfl rfl hw
+      next => cases hc; exact .resLoan rfl rfl hw
+      next => cases hc; exact .derefBox rfl rfl hw
+      next => exact .fieldAdt rfl hc rfl hw
+      next => cases hc; exact .ifThenElse rfl rfl hw
+      next => cases hc
+
+/-! ### The kill-steps of the lowered environment -/
+
+/-- **`frozen_kill_steps` across the lowering of a borrow's current lifetime** along a pin path:
+    the lowered borrow is dead and asks for the live form (`hlive`); every other borrow is read
+    unchanged, with the same visibility and folded ancestors (the lowered borrow keeps its
+    children and its kind), except a strict ancestor borrow, whose content keeps its BC view
+    (`hanc`: the lowering happens inside a folded value below it). -/
+theorem Env.FrozenKillSteps.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hfks : Env.FrozenKillSteps D Δ Γ Ω) {π : Path} {root : Value}
+    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hl : Ω.lookup π.pos = some root)
+    (hm : Read root π.projs (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
+    (hpa : root.PinAlong π.projs)
+    (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
+    (hhid : Ω'.hidden = Ω.hidden)
+    (hlive : HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_p)
+    (hanc : ∀ (R S : PathElems) (ℓ' : LoanId) (a₀ : Lifetime) (a : Option Lifetime)
+      (p₀ p : BC.Value) (w₀ w : Value), π.projs = R ++ .deref :: S →
+      Read root R (.mutBorrow ℓ' a₀ a p₀ p w₀) →
+      Write w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC) :
+    Env.FrozenKillSteps D Δ Γ Ω' := by
+  have hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := .base hl hm
+  have hrnew : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := hw.read_written
+  have hc : ∀ e, (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).childAt e =
+      (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).childAt e := by
+    intro e
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  have hvc : ∀ e, (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).visibleChildAt e =
+      (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).visibleChildAt e := by
+    intro e
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  have huc : ∀ e, (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).upToFoldedChildAt e =
+      (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).upToFoldedChildAt e := by
+    intro e
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  have hout' : ∀ ρ : Path, (Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ) := by
+    intro ρ
+    obtain ⟨-, -, hΩ'⟩ := hw
+    unfold Env.OutsideCurFrame
+    rw [hΩ', Env.curFrame_bindings_length_update]
+  have hπself : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
+    intro e S he
+    have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
+    simp at h'
+  have hbelowVis : ∀ (e : PathElem) (S : PathElems),
+      Ω.VisiblePath (π ++ (e :: S)) → Ω'.VisiblePath (π ++ (e :: S)) := by
+    intro e S h
+    obtain ⟨hπv, hv⟩ := (hr.visiblePath_append (e :: S)).mp h
+    refine (hrnew.visiblePath_append (e :: S)).mpr ⟨(hw.visiblePath_iff π hπself).mpr hπv, ?_⟩
+    obtain ⟨c, hce, hcv⟩ := Value.visibleAlong_cons.mp hv
+    exact Value.visibleAlong_cons.mpr ⟨c, (hvc e) ▸ hce, hcv⟩
+  have hbelowIFH : ∀ (e : PathElem) (S : PathElems) (a₀ : Lifetime),
+      Ω.InsideFoldedHiding (π ++ (e :: S)) a₀ → Ω'.InsideFoldedHiding (π ++ (e :: S)) a₀ := by
+    intro e S a₀ h
+    rcases Env.InsideFoldedHiding.append_cases hr h with hi | ⟨b, e', S', r, hT, hrb, hf⟩
+    · exact ((hw.insideFoldedHiding_iff π hπself).mpr hi).append (e :: S)
+    · cases b with
+      | nil =>
+          obtain ⟨_, _, _, _, _, _, _, _, he, _⟩ := hf
+          rw [Read.det hrb (.base rfl rfl)] at he
+          cases he
+      | cons e₀ b' =>
+          obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hrb
+          have hrb' : Read (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) (e₀ :: b') r :=
+            Read.cons_iff.mpr ⟨c, (hc e₀) ▸ hce, hcs⟩
+          rw [hT]
+          exact Env.InsideFoldedHiding.of_read hrnew hrb' hf
+  have hbelowIFNH : ∀ (e : PathElem) (S : PathElems) (a₀ : Lifetime),
+      Ω'.InsideFoldedNotHiding (π ++ (e :: S)) a₀ →
+        Ω.InsideFoldedNotHiding (π ++ (e :: S)) a₀ := by
+    intro e S a₀ h
+    obtain ⟨⟨ρp, Q⟩, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrQ, hη, hυ, hvυ⟩ := h
+    have hw₁ := hw
+    obtain ⟨hl₁, hwv, hΩ'⟩ := hw₁
+    rename_i root₁ out
+    have hroot : root₁ = root := Option.some.inj (hl₁.symm.trans hl)
+    subst hroot
+    obtain ⟨πp, πP⟩ := π
+    change ρp = πp at hpos
+    change πP ++ e :: S = Q ++ PathElem.field k :: S' at hQ
+    subst hpos
+    rcases List.append_eq_append_iff.mp hQ with ⟨a', hQa, hrest⟩ | ⟨c', hπc, hc'⟩
+    · cases a' with
+      | nil =>
+          simp only [List.append_nil] at hQa
+          subst hQa
+          have he := EnvRead.det hrQ hrnew
+          cases he
+      | cons a₁ a'' =>
+          simp only [List.cons_append, List.cons.injEq] at hrest
+          obtain ⟨rfl, rfl⟩ := hrest
+          subst hQa
+          rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hrQ with
+            ⟨hρ, -⟩ | hrQ₀ | ⟨e₁, S₁, y, -, hS₁, -⟩
+          · have h := congrArg (fun ρ : Path => ρ.projs.length) hρ
+            simp at h
+          · refine ⟨⟨ρp, πP ++ e :: a''⟩, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl,
+              by simp, ?_, hrQ₀, hη, hυ, hvυ⟩
+            have hvf' : Ω'.VisiblePathUpToFolded ((⟨ρp, πP⟩ : Path) ++ (e :: a'')) := hvf
+            obtain ⟨hπv, hnv'⟩ := (hrnew.visiblePathUpToFolded_append (e :: a'')).mp hvf'
+            refine (hr.visiblePathUpToFolded_append (e :: a'')).mpr
+              ⟨(hw.visiblePathUpToFolded_iff _ hπself).mp hπv, ?_⟩
+            obtain ⟨c, hce, hcv⟩ := Value.visibleAlongUpToFolded_cons.mp hnv'
+            exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, (huc e).trans hce, hcv⟩
+          · have h := congrArg List.length hS₁
+            simp at h
+    · cases c' with
+      | nil =>
+          simp only [List.append_nil, List.nil_append] at hπc hc'
+          subst hπc
+          have he := EnvRead.det hrQ hrnew
+          cases he
+      | cons c₀ c'' =>
+          simp only [List.cons_append, List.cons.injEq] at hc'
+          obtain ⟨rfl, rfl⟩ := hc'
+          subst hπc
+          obtain ⟨y, y', hry, hwy, hwQ⟩ :=
+            Write.split (π₀ := Q) (π₁ := PathElem.field k :: c'') hwv
+          have hy' : y' = .adt T n false αs τs υs ηs ζ φ := by
+            cases hrQ with
+            | base hlx hrx =>
+                subst hΩ'
+                rw [Env.lookup_update_self hl] at hlx
+                cases hlx
+                exact Read.det hwQ.readback hrx
+          subst hy'
+          cases hwy with
+          | @fieldAdt _ _ _ υ_f υ' T' n' cons' αs' τs' υs₀ ηs' ζ' φ' f projs Pi hv hget hp hout
+              hinner =>
+              injection hp with hf hPi
+              injection hf with hf
+              subst hf hPi hv
+              injection hout with hT hn hcons hαs hτs hυs hηs hζ hφ
+              subst hT hn hcons hαs hτs hηs hζ hφ hυs
+              obtain ⟨hk, -⟩ := List.getElem?_eq_some_iff.mp hget
+              have hυe : υ = υ' := by
+                rw [List.getElem?_set_self hk] at hυ
+                exact (Option.some.inj hυ).symm
+              subst hυe
+              have hrov : Read υ_f c'' (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := by
+                obtain ⟨m, hm₁, hm₂⟩ := hm.split
+                have := hm₁.det hry
+                subst this
+                obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hm₂
+                simp only [Value.childAt, hget, Option.some.injEq] at hce
+                subst hce
+                exact hcs
+              have hq : ∀ (e' : PathElem) (S'' : PathElems),
+                  (⟨ρp, Q⟩ : Path) ≠ (⟨ρp, Q ++ PathElem.field k :: c''⟩ : Path) ++ (e' :: S'') := by
+                intro e' S'' he'
+                have h := congrArg (fun ρ : Path => ρ.projs.length) he'
+                simp at h
+              obtain ⟨hvc'', hvnv⟩ := (Read.visibleAlong_append hinner.readback (e :: S)).mp hvυ
+              have hvc₀ := (Write.visibleAlong_iff hinner c'' (fun e' S'' h => by
+                have := congrArg List.length h
+                simp at this)).mp hvc''
+              obtain ⟨c, hce, hcv⟩ := Value.visibleAlong_cons.mp hvnv
+              have hvov : (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).VisibleAlong (e :: S) :=
+                Value.visibleAlong_cons.mpr ⟨c, (hvc e).trans hce, hcv⟩
+              exact ⟨⟨ρp, Q⟩, k, c'' ++ e :: S, T, n, αs, τs, υs₀, ηs, ζ, φ, υ_f, rfl, by simp,
+                (hw.visiblePathUpToFolded_iff _ hq).mp hvf, .base hl hry, hη, hget,
+                (Read.visibleAlong_append hrov (e :: S)).mpr ⟨hvc₀, hvov⟩⟩
+          | base hp => cases hp
+          | var _ hp | derefBox _ hp | derefMutBorrow _ hp | cyclicMutBorrow _ hp
+          | pinnedMutBorrow _ hp | virtualMutLoan _ hp | fakeMutLoan _ hp | bot _ hp
+          | shrLoan _ hp | activatedResBorrow _ hp | resLoan _ hp | activatedResLoan _ hp
+          | cyclicResLoan _ hp | ifThenElse _ hp => cases hp
+          | fieldTuple _ _ _ hout => cases hout
+  unfold Env.FrozenKillSteps
+  rw [hhid]
+  rintro π_b ℓ' a₀ a p₀ p w ⟨hx, hnv, hcond, hfold⟩
+  have hcond₀ : a₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ a₀ ∉ Γ.frozen) :=
+    hcond.imp_right fun h => ⟨(hout' _).mp h.1, h.2⟩
+  rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with
+    ⟨_, he⟩ | hx₀ | ⟨e, S, y, hpos, hS, hy, hwy, _⟩
+  · injection he with _ _ ha _ hp hw'
+    subst ha hp hw'
+    exact ⟨fun _ => hlive, fun h => absurd rfl h⟩
+  · by_cases hbelow : ∃ (e : PathElem) (S : PathElems), π_b = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hbelow
+      obtain ⟨hn, hs⟩ := hfks _ ℓ' a₀ a p₀ p w ⟨hx₀, fun h => hnv (hbelowVis e S h), hcond₀,
+        hfold.imp_right fun hn hi => hn (hbelowIFH e S a₀ hi)⟩
+      exact ⟨fun hα => hn (hα.imp_right (hbelowIFNH e S a₀)), hs⟩
+    · simp only [not_exists] at hbelow
+      obtain ⟨hn, hs⟩ := hfks _ ℓ' a₀ a p₀ p w ⟨hx₀,
+        fun h => hnv ((hw.visiblePath_iff _ hbelow).mpr h), hcond₀,
+        hfold.imp_right fun hn hi => hn ((hw.insideFoldedHiding_iff _ hbelow).mpr hi)⟩
+      exact ⟨fun hα => hn (hα.imp_right (hw.insideFoldedNotHiding_iff _ hbelow).mp), hs⟩
+  · obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwy
+    have hρ : ∀ (e' : PathElem) (S' : PathElems), π_b ≠ π ++ (e' :: S') := by
+      intro e' S' he'
+      have h := congrArg Path.projs he'
+      simp only [Path.append_projs] at h
+      rw [h] at hS
+      have := congrArg List.length hS
+      simp at this
+    have hread₀ : Read root π_b.projs (.mutBorrow ℓ' a₀ a p₀ p w₀) := by
+      cases hy with
+      | base hly hry =>
+          rw [hpos, hl] at hly
+          cases hly
+          exact hry
+    have hto₀ : w.toBC = w₀.toBC := hanc _ S ℓ' a₀ a p₀ p w₀ w hS hread₀ hw₀
+    obtain ⟨hn₀, hs₀⟩ := hfks _ ℓ' a₀ a p₀ p w₀ ⟨hy, fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h),
+      hcond₀, hfold.imp_right fun hn hi => hn ((hw.insideFoldedHiding_iff _ hρ).mpr hi)⟩
+    refine ⟨fun ha => ?_, fun ha => ?_⟩
+    · unfold HasType
+      rw [hto₀]
+      exact hn₀ (ha.imp_right (hw.insideFoldedNotHiding_iff _ hρ).mp)
+    · unfold HasType
+      rw [hto₀]
+      exact hs₀ ha
+
+/-! ### The lowering step -/
+
+theorem Value.LowerAlong.child {v c : Value} {e : PathElem} {P : PathElems}
+    (h : v.LowerAlong (e :: P)) (hc : v.childAt e = some c) : c.LowerAlong P := by
+  unfold Value.LowerAlong at h
+  split at h
+  next heq => cases heq
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      obtain ⟨u, hu, hl⟩ := h
+      simp only [Value.childAt, hu, Option.some.injEq] at hc
+      exact hc ▸ hl
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      obtain ⟨u, hu, hl⟩ := h
+      simp only [Value.childAt, hu, Option.some.injEq] at hc
+      exact hc ▸ hl
+  next heq =>
+      injection heq with he hP
+      subst he hP
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
+  next => exact h.elim
+
+/-- No mutable borrow is crossed by a `Value.LowerAlong` path. -/
+theorem Value.LowerAlong.not_mutBorrow {v : Value} {A B : PathElems} {e : PathElem}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hl : v.LowerAlong (A ++ e :: B)) (hr : Read v A (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    False := by
+  induction A generalizing v with
+  | nil =>
+      have he := Read.det hr (.base rfl rfl)
+      subst he
+      simp [Value.LowerAlong] at hl
+  | cons a A ih =>
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      exact ih (Value.LowerAlong.child hl hc) hrc
+
+/-- A prefix of a pin path is a pin path. -/
+theorem Value.PinAlong.prefix {v : Value} {A B : PathElems} (h : v.PinAlong (A ++ B)) :
+    v.PinAlong A := by
+  induction A generalizing v with
+  | nil => trivial
+  | cons a A ih =>
+      obtain ⟨c, hc, hp⟩ := Value.pinAlong_cons.mp h
+      exact Value.pinAlong_cons.mpr ⟨c, hc, ih hp⟩
+
+/-- **Lowering a live borrow's current lifetime inside a folded value** (policy P before the pin
+    of an exposed borrow, G1): at the pin path `π = Q ++ [field k] ++ S` of a named binding, the
+    borrow `MB(ℓ, α₀, g, …)` sits in the field `k` of the folded value at `Q`, along a
+    `Value.LowerAlong` path; `g` is hidden, distinct from the anchor, not an enclosing shared
+    loan, and absent from the declared field types; the borrow's content is below its promise
+    (live form). Rewriting the current lifetime to `∅` is a Reorg-Subtype keeping `sim_inv` and
+    the BC view. -/
+theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    {π : Path} {x : String} {root : Value} {Q S : PathElems} {k : Nat}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value}
+    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hget : Ω.bindings[π.pos]? = some (.named x, root))
+    (hπ : π.projs = Q ++ .field k :: S)
+    (hF : Read root Q (.adt T n false (some αs) τs υs ηs ζ φ))
+    (hk : υs[k]? = some υ)
+    (hrS : Read υ S (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c)) (hlS : υ.LowerAlong S)
+    (hpa : root.PinAlong π.projs)
+    (hg : g ∈ Ω.hidden) (hζ : ζ ≠ some g)
+    (hΑ : some g ∉ Value.alphaAt (Γ.extend Ω.hidden []) ∅ root Q)
+    (hτf : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes Γ₁)
+    (hg₁ : g ∉ Γ₁.live)
+    (hlive : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p) :
+    ∃ out, Write root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out ∧
+      Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
+      (Ω.update π.pos out).toBC = Ω.toBC ∧ (Ω.update π.pos out).hidden = Ω.hidden := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
+  have hD := hwf.declsWf
+  set Γe := Γ.extend Ω.hidden [] with hΓe
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+  have hmem₀ : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hrwf : root.WellFormed D Δ Γe ∅ := hwf.bindingsWf _ hmem₀
+  have hrval : root.AllValidLifetimes Γe := hwf.allLive _ hmem₀
+  have hrvalid : root.loanSet ⊆ Ω.loanSet := Env.loanSet_subset_of_mem_bindings hmem₀
+  -- the borrow and the writes
+  have hm : Read root π.projs (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := by
+    rw [hπ]
+    exact hF.append (.fieldAdt rfl hk rfl hrS)
+  obtain ⟨υ', hwS⟩ := read_write_exists hrS (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)
+  obtain ⟨out, hwfull⟩ := read_write_exists hm (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)
+  have hwF' : Write (.adt T n false (some αs) τs υs ηs ζ φ) (.field k :: S)
+      (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) (.adt T n false (some αs) τs (υs.set k υ') ηs ζ φ) :=
+    .fieldAdt rfl hk rfl rfl hwS
+  have hwQ : Write root Q (.adt T n false (some αs) τs (υs.set k υ') ηs ζ φ) out := by
+    have h := hwfull
+    rw [hπ] at h
+    obtain ⟨F₀, F₀', hrF₀, hwF₀, hwQ₀⟩ := Write.split h
+    have := hrF₀.det hF
+    subst this
+    rw [Write.det hwF₀ hwF'] at hwQ₀
+    exact hwQ₀
+  have hto' : (Value.adt T n false (some αs) τs (υs.set k υ') ηs ζ φ).toBC =
+      (Value.adt T n false (some αs) τs υs ηs ζ φ).toBC := by
+    simp only [Value.toBC]
+  -- the lowering context
+  have hgΓ : g ∉ Γ.live := hinv.hiddenWf.not_live g hg
+  have hgΓe : g ∈ Γe.live := (BC.LftCtx.extend_nil_live Γ _ g).mpr (.inr hg)
+  have hu₀ : Γe.Unconstrained g := BC.LftCtx.Unconstrained.extend_nil hgΓ _
+  have hgk : g ∈ (Γe.kill ζ).live := hu₀.live_kill hgΓe hζ
+  have huk : (Γe.kill ζ).Unconstrained g := hu₀.kill ζ
+  have hlivek : BC.Subtype D Δ.toBC (Γe.kill ζ) ∅ v_c.toBC τ_p :=
+    BC.Subtype.mono (BC.Ctx.Le.kill_self Γe ζ) hlive
+  -- the node subtyping, its well-formedness and validity
+  have hFwf := hrwf.read_at hF hD
+  have hFvalid : (Value.adt T n false (some αs) τs υs ηs ζ φ).loanSet ⊆ Ω.loanSet :=
+    hF.loanSet_subset.trans hrvalid
+  have hsubF := Subtype.lowerFolded hD hFwf hFvalid hk hrS hwS hlS hlivek hgk huk hΑ hτf hg₁
+  have hmval : (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).AllValidLifetimes Γe :=
+    hrval.read hm
+  have hnval : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).AllValidLifetimes Γe := by
+    obtain ⟨h1, -, h3, h4, h5⟩ := hmval
+    exact ⟨h1, trivial, h3, h4, h5⟩
+  have hFval := hrval.read hF
+  have hnv : (Value.adt T n false (some αs) τs (υs.set k υ') ηs ζ φ).AllValidLifetimes Γe :=
+    hFval.write hwF' hnval
+  have hpaQ : root.PinAlong Q := Value.PinAlong.prefix (hπ ▸ hpa)
+  have hwr : WriteRead root Q (.adt T n false (some αs) τs υs ηs ζ φ) := hpaQ.writeRead hF
+  have hrsub : Subtype D Δ Γe ∅ Ω.loanSet root out :=
+    hwr.subtype_write hD hnv hwQ hrwf hrvalid hsubF
+      (fun _ _ => by rw [hto']; exact .refl rfl) hrval
+  have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
+  obtain ⟨hmb, hsb⟩ := hrsub.linked (hwf.mutBorrowLinkedH_of_envRead hread)
+    (hwf.sharedBorrowLinkedH_of_envRead hread)
+  have hrto : out.toBC = root.toBC := hwQ.toBC_congr hF hto'
+  have hinit : out.initLfts ⊆ root.initLfts := fun a ha => by
+    rcases Finset.mem_union.mp (hwQ.initLfts_subset_new ha) with h | h
+    · exact h
+    · simp [Value.initLfts] at h
+  have hwfOut : out.WellFormed D Δ Γe ∅ :=
+    Value.WellFormed.write_pinAlong_at hwQ hto'
+      (fun h => Value.WellFormed.lowerFolded hD h hk hrS hwS hlS hlivek hgk huk hΑ hτf hg₁)
+      hrwf hF hpaQ
+  -- the kill-steps of the lowered environment
+  have hew : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) (Ω.update π.pos out) :=
+    .base hl hwfull rfl
+  have hhid : (Ω.update π.pos out).hidden = Ω.hidden :=
+    EnvWrite.hidden_eq hew (.base hl hm) (by simp only [Value.hidden])
+  have hfks : Env.FrozenKillSteps D Δ Γ (Ω.update π.pos out) := by
+    refine Env.FrozenKillSteps.lowerAt hinv.frozenKillSteps.1 hl hm hpa hew hhid hlive ?_
+    intro R S' ℓ' a₀ a p₀ p w₀ w hRS hrR hw₀
+    rw [hπ] at hRS
+    rcases List.append_eq_append_iff.mp hRS with ⟨a', hRa, hrest⟩ | ⟨c', hQc, hc'⟩
+    · cases a' with
+      | nil => simp at hrest
+      | cons a₁ a'' =>
+          simp only [List.cons_append, List.cons.injEq] at hrest
+          obtain ⟨rfl, rfl⟩ := hrest
+          exfalso
+          rw [hRa] at hrR
+          obtain ⟨m, hm₁, hm₂⟩ := hrR.split
+          have := hm₁.det hF
+          subst this
+          obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hm₂
+          simp only [Value.childAt, hk, Option.some.injEq] at hce
+          subst hce
+          exact Value.LowerAlong.not_mutBorrow hlS hcs
+    · cases c' with
+      | nil =>
+          simp only [List.nil_append, List.cons.injEq] at hc'
+          exact absurd hc'.1 (by simp)
+      | cons c₀ c'' =>
+          simp only [List.cons_append, List.cons.injEq] at hc'
+          obtain ⟨rfl, rfl⟩ := hc'
+          rw [hQc] at hF
+          obtain ⟨m, hm₁, hm₂⟩ := hF.split
+          have := hm₁.det hrR
+          subst this
+          obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hm₂
+          simp only [Value.childAt, Option.some.injEq] at hce
+          subst hce
+          obtain ⟨F₁, F₁', hrF₁, hwF₁, hw₁⟩ := Write.split (π₀ := c'') hw₀
+          have := hrF₁.det hcs
+          subst this
+          rw [Write.det hwF₁ hwF'] at hw₁
+          exact hw₁.toBC_congr hcs hto'
+  obtain ⟨hr₁, hinv₁, hto₁⟩ :=
+    hinv.subtypeNamed hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks
+  exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
+
+/-! ### Policy P's loop: the weight of the mutable borrows -/
+
+mutual
+/-- The mutable borrows of a value, a live one counting twice: a lowering and a pin each
+    decrease it. -/
+def Value.mbWeight : Value → Nat
+  | .mutBorrow _ _ α _ _ v => v.mbWeight + (if α = none then 1 else 2)
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
+  | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
+  | .bot none _ | .fnPtr .. => 0
+  | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ v
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v
+  | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
+  | .activatedResLoan _ _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
+  | .bot (some v) _ => v.mbWeight
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.mbWeight vs
+
+def Values.mbWeight : List Value → Nat
+  | [] => 0
+  | v :: vs => v.mbWeight + Values.mbWeight vs
+end
+
+theorem Values.mbWeight_set :
+    ∀ {vs : List Value} {i : Nat} {x y : Value}, vs[i]? = some y →
+      Values.mbWeight (vs.set i x) + y.mbWeight = Values.mbWeight vs + x.mbWeight
+  | [], _, _, _, h => by simp at h
+  | v :: vs, 0, x, y, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      simp only [List.set_cons_zero, Values.mbWeight]
+      omega
+  | v :: vs, i + 1, x, y, h => by
+      simp only [List.getElem?_cons_succ] at h
+      have ih := Values.mbWeight_set (x := x) h
+      simp only [List.set_cons_succ, Values.mbWeight]
+      omega
+
+/-- A write replaces the weight of the node it overwrites. -/
+theorem Write.mbWeight_eq {w w' nv ov : Value} {P : PathElems} (hw : Write w P nv w') :
+    Read w P ov → w'.mbWeight + ov.mbWeight = w.mbWeight + nv.mbWeight := by
+  induction hw with
+  | base hP hout =>
+      intro hr
+      subst hP hout
+      have h := hr.det (.base rfl rfl)
+      subst h
+      omega
+  | var hv hP hout hinner ih | derefBox hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih
+  | bot hv hP hout hinner ih | shrLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih | resLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih | cyclicResLoan hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih (hr.after_child rfl)
+      simp only [Value.mbWeight]
+      omega
+  | derefMutBorrow hv hP hout hinner ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih (hr.after_child rfl)
+      simp only [Value.mbWeight]
+      omega
+  | @fieldTuple v v_n out v_i v_i' vs i projs Pi hv hlookup hP hout hinner ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih (hr.after_child hlookup)
+      have hs := Values.mbWeight_set (x := v_i') hlookup
+      simp only [Value.mbWeight]
+      omega
+  | @fieldAdt v v_n out υ_f υ' T n cons αs τs υs ηs ζ φ f projs Pi hv hlookup hP hout hinner
+      ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih (hr.after_child hlookup)
+      have hs := Values.mbWeight_set (x := υ') hlookup
+      simp only [Value.mbWeight]
+      omega
+
+/-- The weight of the mutable borrows of an environment. -/
+def Env.mbWeight (Ω : Env) : Nat :=
+  (Ω.bindings.map fun q => q.2.mbWeight).sum
+
+private theorem sum_map_set' {f : BC.Binder × Value → Nat} :
+    ∀ {l : List (BC.Binder × Value)} {i : Nat} {x y : BC.Binder × Value}, l[i]? = some y →
+      ((l.set i x).map f).sum + f y = (l.map f).sum + f x
+  | [], _, _, _, h => by simp at h
+  | a :: l, 0, x, y, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      simp only [List.set_cons_zero, List.map_cons, List.sum_cons]
+      omega
+  | a :: l, i + 1, x, y, h => by
+      simp only [List.getElem?_cons_succ] at h
+      have ih := sum_map_set' (f := f) (x := x) h
+      simp only [List.set_cons_succ, List.map_cons, List.sum_cons]
+      omega
+
+/-- A write lowering the weight of the overwritten node lowers the environment's. -/
+theorem Env.mbWeight_update_lt {Ω : Env} {π : Path} {b : BC.Binder} {root out ov nv : Value}
+    (hget : Ω.bindings[π.pos]? = some (b, root)) (hr : Read root π.projs ov)
+    (hw : Write root π.projs nv out) (hlt : nv.mbWeight < ov.mbWeight) :
+    (Ω.update π.pos out).mbWeight < Ω.mbWeight := by
+  have hc := hw.mbWeight_eq hr
+  unfold Env.mbWeight
+  rw [Env.bindings_update Ω π.pos out hget]
+  have hs : ((Ω.bindings.set π.pos (b, out)).map fun q => q.2.mbWeight).sum +
+      root.mbWeight = (Ω.bindings.map fun q => q.2.mbWeight).sum + out.mbWeight :=
+    sum_map_set' hget
+  omega
+
+/-- A write keeps the pin path it is written along. -/
+theorem Write.pinAlong {v nv out : Value} {P : PathElems} (hw : Write v P nv out)
+    (hpa : v.PinAlong P) : out.PinAlong P := by
+  induction hw with
+  | base hp => subst hp; trivial
+  | var hv hp | pinnedMutBorrow hv hp | cyclicMutBorrow hv hp | virtualMutLoan hv hp
+  | bot hv hp | activatedResBorrow hv hp | activatedResLoan hv hp | cyclicResLoan hv hp =>
+      subst hv hp
+      exact (hpa.not_none rfl).elim
+  | derefBox hv hp hout _ ih | derefMutBorrow hv hp hout _ ih | fakeMutLoan hv hp hout _ ih
+  | shrLoan hv hp hout _ ih | ifThenElse hv hp hout _ ih =>
+      subst hv hp hout
+      obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+      simp only [Value.pinChildAt, Option.some.injEq] at hc
+      subst hc
+      exact Value.pinAlong_cons.mpr ⟨_, rfl, ih hpc⟩
+  | @resLoan v₀ v_n out₀ v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ_f τs projs Pi hv hp hout _ ih =>
+      subst hv hp hout
+      cases res with
+      | false => exact (hpa.not_none rfl).elim
+      | true =>
+          obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+          simp only [Value.pinChildAt, Option.some.injEq] at hc
+          subst hc
+          exact Value.pinAlong_cons.mpr ⟨_, rfl, ih hpc⟩
+  | fieldTuple hv hget hp hout _ ih =>
+      subst hv hp hout
+      obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+      simp only [Value.pinChildAt, hget, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨hi, -⟩ := List.getElem?_eq_some_iff.mp hget
+      exact Value.pinAlong_cons.mpr ⟨_, by simp [Value.pinChildAt, hi], ih hpc⟩
+  | fieldAdt hv hget hp hout _ ih =>
+      subst hv hp hout
+      obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+      simp only [Value.pinChildAt, hget, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨hi, -⟩ := List.getElem?_eq_some_iff.mp hget
+      exact Value.pinAlong_cons.mpr ⟨_, by simp [Value.pinChildAt, hi], ih hpc⟩
+
+/-! ### Side conditions of the lowering from the state -/
+
+/-- A live unconstrained lifetime that no lifetime of the BC view mentions is not an enclosing
+    shared loan along a visible path. -/
+theorem Value.alphaAt_not_mem {Γ : BC.LftCtx} {g : Lifetime} (hu : Γ.Unconstrained g)
+    (hg : g ∈ Γ.live) :
+    ∀ (P : PathElems) (v : Value) (Α : BC.LftSet), v.VisibleAlong P →
+      (∀ b ∈ v.toBC.lifetimes, b ≠ g) → some g ∉ Α → some g ∉ Value.alphaAt Γ Α v P := by
+  intro P
+  induction P with
+  | nil => intro v Α _ _ hΑ; simpa [Value.alphaAt] using hΑ
+  | cons e P ih =>
+      intro v Α hv hlt hΑ
+      obtain ⟨c, hc, hvc⟩ := Value.visibleAlong_cons.mp hv
+      have hrc : Read v [e] c :=
+        Read.cons_iff.mpr ⟨c, Value.visibleChildAt_childAt hc, .base rfl rfl⟩
+      have hsub := Read.toBC_lifetimes_subset hrc
+        (Value.visibleAlong_cons.mpr ⟨c, hc, Value.visibleAlong_nil c⟩)
+      have hltc : ∀ b ∈ c.toBC.lifetimes, b ≠ g := fun b hb => hlt b (hsub hb)
+      unfold Value.visibleChildAt at hc
+      split at hc
+      next vs i =>
+          simp only [Value.alphaAt, hc]
+          exact ih c Α hvc hltc hΑ
+      next =>
+          cases hc
+          exact ih c _ hvc hltc (hu.not_mem_filterLe hg hΑ _)
+      next =>
+          cases hc
+          exact ih c Α hvc hltc hΑ
+      next vis ℓ α _ =>
+          cases hc
+          simp only [Value.alphaAt]
+          refine ih c _ hvc hltc ?_
+          cases vis with
+          | false => simpa using hΑ
+          | true =>
+              simp only [if_true, Finset.mem_insert, not_or]
+              refine ⟨fun he => ?_, hΑ⟩
+              subst he
+              exact hlt g (by simp [Value.toBC, BC.Value.lifetimes]) rfl
+      next =>
+          cases hc
+          exact ih c _ hvc hltc (hu.not_mem_filterLe hg hΑ _)
+      next =>
+          cases hc
+          exact ih c Α hvc hltc hΑ
+      next vs i =>
+          simp only [Value.alphaAt, hc]
+          exact ih c Α hvc hltc hΑ
+      next =>
+          cases hc
+          exact ih c Α hvc hltc hΑ
+      next => cases hc
+
+/-- A live mutable borrow with a hidden initial lifetime, at a pin path `π` of a named binding,
+    in a field of an unanchored folded value at a visible position, not hiding the initial
+    lifetime, along a `Value.LowerAlong` path, and in the scope of the live form of
+    `frozen_kill_steps`: policy P lowers then pins it (`Env.LowerableLiveAt.lowerLive`). -/
+def Env.LowerableLiveAt (Ω : Env) (π : Path) : Prop :=
+  ∃ (x : String) (root : Value) (Q S : PathElems) (k : Nat) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    (φ : Bool) (υ : Value) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+    Ω.bindings[π.pos]? = some (.named x, root) ∧ π.projs = Q ++ .field k :: S ∧
+    root.VisibleAlong Q ∧ Read root Q (.adt T n false (some αs) τs υs ηs none φ) ∧
+    υs[k]? = some υ ∧ Read υ S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v_c) ∧ υ.LowerAlong S ∧
+    root.PinAlong π.projs ∧ α₀ ∈ Ω.hidden ∧ α₀ ∉ ηs ∧
+    ¬ Ω.VisiblePath π ∧ ¬ Ω.InsideFoldedHiding π α₀ ∧ Ω.InsideFoldedNotHiding π α₀
+
+/-- Some live mutable borrow is `Env.LowerableLiveAt`. -/
+def Env.LowerableLive (Ω : Env) : Prop := ∃ π, Ω.LowerableLiveAt π
+
+/-- **Policy P's lowering of a lowerable live borrow**, its side conditions derived from
+    `sim_inv`: the current lifetime is the hidden initial one (local well-formedness `a ≤ α₀`,
+    `α₀` unconstrained, `a` live); the header of the fold and the enclosing shared loans are in
+    the BC view of a named binding, hence avoid the hidden lifetimes (`hidden_wf`), so the
+    declared field types are valid in `Γ ∪ {η⃗, ∅}`; the fold is unanchored; the live form is
+    `frozen_kill_steps`'. Returns the lowered environment, the borrow now dead at the same path. -/
+theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {π : Path} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlow : Ω.LowerableLiveAt π) :
+    ∃ (x : String) (root out : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
+      (v_c : Value),
+      Ω.bindings[π.pos]? = some (.named x, root) ∧
+      Read root π.projs (.mutBorrow ℓ α₀ (some α₀) τ_p_0 τ_p v_c) ∧ root.PinAlong π.projs ∧
+      Write root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out ∧
+      BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p ∧
+      Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
+      (Ω.update π.pos out).toBC = Ω.toBC ∧ (Ω.update π.pos out).hidden = Ω.hidden := by
+  obtain ⟨x, root, Q, S, k, T, n, αs, τs, υs, ηs, φ, υ, ℓ, α₀, a, τ_p_0, τ_p, v_c, hget, hπ,
+    hQv, hF, hk, hrS, hlS, hpa, hα₀, hηs, hnv, hnIFH, hIFNH⟩ := hlow
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
+  have hD := hwf.declsWf
+  have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+  have hmem₀ : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hrwf : root.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ := hwf.bindingsWf _ hmem₀
+  have hrval : root.AllValidLifetimes (Γ.extend Ω.hidden []) := hwf.allLive _ hmem₀
+  have hm : Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v_c) := by
+    rw [hπ]
+    exact hF.append (.fieldAdt rfl hk rfl hrS)
+  -- the current lifetime is the initial one
+  have hα₀Γ : α₀ ∉ Γ.live := hhw.not_live α₀ hα₀
+  have hu : (Γ.extend Ω.hidden []).Unconstrained α₀ := BC.LftCtx.Unconstrained.extend_nil hα₀Γ _
+  have hα₀e : α₀ ∈ (Γ.extend Ω.hidden []).live :=
+    (BC.LftCtx.extend_nil_live Γ _ α₀).mpr (.inr hα₀)
+  have ha : a = α₀ := by
+    obtain ⟨hle, -⟩ := hrwf.read_at hm hD
+    obtain ⟨-, halive, -⟩ := hrval.read hm
+    rcases BC.LftLe.of_le_unconstrained hu hle with h | h
+    · exact Option.some.inj h
+    · cases h with
+      | mem hn => exact absurd halive hn
+  subst ha
+  -- the BC view of the fold avoids the hidden lifetimes
+  have hnh : ∀ b ∈ (Value.adt T n false (some αs) τs υs ηs none φ).toBC.lifetimes,
+      b ∉ Ω.hidden := fun b hb =>
+    hhw.not_mem_named hmem₀ b (Read.toBC_lifetimes_subset hF hQv hb)
+  have hΑ : some a ∉ Value.alphaAt (Γ.extend Ω.hidden []) ∅ root Q :=
+    Value.alphaAt_not_mem hu hα₀e Q root ∅ hQv
+      (fun b hb he => hhw.not_mem_named hmem₀ b hb (he ▸ hα₀)) (by simp)
+  have hFbc : (Value.adt T n false (some αs) τs υs ηs none φ).toBC.AllValidLifetimes
+      (Γ.extend ηs []) := by
+    have h := toBC_allLive ((hrwf.read_at hF hD).weak hD) (hrval.read hF) rfl
+    exact h.mono_on fun b hb hlive =>
+      (BC.LftCtx.extend_nil_live Γ ηs b).mpr (.inl
+        (((BC.LftCtx.extend_nil_live Γ Ω.hidden b).mp hlive).resolve_right (hnh b hb)))
+  have hτf : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes (Γ.extend ηs []) := by
+    intro T_d hT τ hτ
+    simp only [Value.toBC] at hFbc
+    obtain ⟨hαs, hτs⟩ := BC.Value.AllValidLifetimes_adt.mp hFbc
+    refine BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => ?_) hτs n (fun γ hγ => ?_) hτ
+    · exact BC.LftLiveOptV_ofOpt.mp
+        (hαs _ (List.mem_flatMap.mpr ⟨α, hα, List.mem_singleton_self _⟩))
+    · obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+      exact (BC.LftCtx.extend_nil_live Γ ηs η).mpr (.inr hη)
+  have hg₁ : a ∉ (Γ.extend ηs []).live := fun h =>
+    ((BC.LftCtx.extend_nil_live Γ ηs a).mp h).elim hα₀Γ hηs
+  have hlive : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p :=
+    (hinv.frozenKillSteps.1 π ℓ a (some a) τ_p_0 τ_p v_c
+      ⟨.base hl hm, hnv, .inl hα₀, .inr hnIFH⟩).1 (.inr hIFNH)
+  obtain ⟨out, hw, hr₁, hinv₁, hto₁, hhid₁⟩ :=
+    hinv.lowerLive hget hπ hF hk hrS hlS hpa hα₀ (by simp) hΑ hτf hg₁ hlive
+  exact ⟨x, root, out, ℓ, a, τ_p_0, τ_p, v_c, hget, hm, hpa, hw, hlive, hr₁, hinv₁, hto₁, hhid₁⟩
+
 end BorrowCheck.LLBCA
 
 end

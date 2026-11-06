@@ -788,13 +788,13 @@ theorem reveal_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       Ω'.UnfoldedPath π ∧
       (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
       (∀ υ ∈ υs', ∀ a ∈ υ.initLfts, a ∈ Ω'.hidden → a ∈ γs) ∧
-      Ω'.outFrames = Ω.outFrames ∧
+      Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
       (∀ Γ₀ : BC.LftCtx,
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   by_cases hH : (∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs) ∧
       (∀ υ ∈ υs, ∀ a ∈ υ.initLfts, a ∈ Ω.hidden → a ∈ γs)
-  · exact ⟨Ω, υs, φ, .refl, hinv, rfl, hp, hm, hu, hH.1, hH.2, rfl, fun _ h => h⟩
+  · exact ⟨Ω, υs, φ, .refl, hinv, rfl, hp, hm, hu, hH.1, hH.2, rfl, fun _ h => h, fun _ h => h⟩
   · /- TODO(selfref): the exposed fields mention a lifetime hidden by another folded value
        (`reports/bc3-r10w2-unfold.md`, Checkpoint 3: a field of declared type `&∅ mut τ`
        holding a live `&δ mut` with `δ` hidden elsewhere; `sim_inv` allows it). Policy P,
@@ -811,7 +811,8 @@ theorem reveal_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
        below the unconstrained `α₀` and a declared one), for the second conclusion, with the
        analogous case analysis of the other initial lifetimes (shared borrows: current `∅` after
        the fit; loans and reserved borrows: open). These steps rewrite the binding of `π` only
-       (current frame, outer frames untouched) and create no `var` payload. -/
+       (current frame, outer frames untouched), keep the headers of the folded values (no new
+       hidden lifetime) and create no `var` payload. -/
     sorry
 
 end BorrowCheck.LLBCA

@@ -373,7 +373,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
             BC.Value.AllValidLifetimes.ofUnfoldStep hlold
           obtain ⟨hname, hindex, hlenArgs, hhead, hlenOld, holdfields⟩ :=
             hold.structural_componentsRec hD hciw hcicl holdlive
-          simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC]
+          simp only [Value.cyclicSnapshot, List.isEmpty_nil, Bool.true_or, Bool.and_true,
+            Bool.or_true, Value.toBC]
           refine .cons rfl rfl hlenArgs hhead
             (by simp only [List.length_map, SnapTable.realizeFields_length,
               Values.cyclicSnapshot_length, hlenV]) ?_

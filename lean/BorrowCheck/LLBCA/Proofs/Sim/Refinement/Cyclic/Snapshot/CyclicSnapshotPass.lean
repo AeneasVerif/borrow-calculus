@@ -206,12 +206,12 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
   | adt T n cons αs τs vs =>
       cases cons with
       | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis,
+          simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis,
             SnapTable.realizeFields_of_not bases _ (.inl rfl)]
           refine hlist A vs (fun i hi => ?_)
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           exact Value.cyclicSnapshot_spineVis bases A vs[i]
-      | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
+      | false => simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
   | ifThenElse _ _ c =>
       simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
         Value.cyclicSnapshot_spineVis bases A c

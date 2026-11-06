@@ -113,19 +113,20 @@ theorem callee_reorg_realization
     | refl =>
         intro hs hw E ν hn ha hi hb hv hf
         exact ⟨⟨E.toBCWithSymbols ν, .refl, hb,
-          E, ν, .refl, hi, hn, ha, rfl, hv, .refl _⟩, hs, hw⟩
+          E, ν, .refl, hi, hn, ha, rfl, hv, .refl _, fun _ _ => .refl _ _⟩, hs, hw⟩
     | @tail b c hpre hstep ih =>
         intro hs hws E ν hn ha hi hb hv hframe
-        obtain ⟨⟨B, hbc, hbB, E_i, ν_i, hrt, hi_i, hn_i, ha_i, hbi, hv_i, hf_i⟩,
+        obtain ⟨⟨B, hbc, hbB, E_i, ν_i, hrt, hi_i, hn_i, ha_i, hbi, hv_i, hf_i, hk_i⟩,
           hs_i, hw_i⟩ := ih hs hws E ν hn ha hi hb hv hframe
         rw [← hbi] at hbB
-        obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f⟩ :=
+        obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f, hk_f⟩ :=
           callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf
             hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
             (hframe.trans hf_i) hstep
         rw [hbi] at hbc'
         refine ⟨⟨C, hbc.trans hbc', hbC,
-          E_f, ν_f, hrt.trans hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_i.trans hf_f⟩,
+          E_f, ν_f, hrt.trans hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_i.trans hf_f,
+          fun L hL => (hk_i L hL).trans (hk_f L fun _ ha => (Reorg.keepsFrozen hrt).1 _ (hL ha))⟩,
           ?_, LLBCA.Call.directReorg_wellFormed_full hD hstep hw_i⟩
         intro α hα
         rw [directReorg_frozen_eq hstep]

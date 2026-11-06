@@ -215,6 +215,7 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
     {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (hD : D.WellFormed)
     (hbindings : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Ξ ∅ true)
+    (hall : Env.EndableOrNoHard D Δ Ξ Ξ Ω) (hdrop : Env.AnonDroppable D Δ Ξ Ω)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
@@ -254,6 +255,7 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       p.2.WellFormed D Δ Ξ ∅ true) ∧
     (∀ p ∈ Ω₂.bindings,
       p.2.WellFormed D Δ Ξ ∅ true) ∧
+    Env.EndableOrNoHard D Δ Ξ Ξ Ω₂ ∧ Env.AnonDroppable D Δ Ξ Ω₂ ∧
     BC.Subtype D Δ.toBC Ξ ∅
       (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
@@ -263,9 +265,10 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       b.Frozen Ξ →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen Ξ :=
     fun hfrozen => (hb.not_frozen hα₀ hfrozen).elim
-  have hbindings₁ : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
-    have h := hwrite_b.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD (EndFieldCtx.self _)
-      (by rw [hk0]; exact hbindings) hborrow
+  have hdeadNoHard : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn Ξ := trivial
+  have hpres₁ := hwrite_b.endWrite_preserves_transport_side (Γ := Ξ) (Alpha := ∅) (Γh := Ξ) hD
+      (EndFieldCtx.self _) (by rw [hk0]; exact hbindings) (by rw [hk0]; exact hall)
+      (by rw [hk0]; exact hdrop) hborrow
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
@@ -274,10 +277,21 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
         (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
         (by rw [hk0]; exact hborrowBack) hf)
-      (by rw [hk0]; exact hdeadEnd) (fun _ => by rw [hk0]; exact hborrowFrozen₀)
+      (by rw [hk0]; exact hdeadEnd) (fun _ => hdeadNoHard)
+      (fun _ _ => hdeadNoHard.hardCovered) hborrowBack (fun _ _ => hdeadNoHard.hardCovered)
+      (by rw [hk0]; exact hborrowFrozen₀)
       (fun hΓe => (by rw [hk0]; exact hborrowBack :
         BC.Subtype D Δ.toBC (Ξ.killSet ∅) ∅ _ _).mono hΓe.ctxLe) hval hdeadVal
       (by rw [hk0]; exact hhidΞ)
+  have hbindings₁ : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
+    have h := hpres₁.bindingsWf
+    rwa [hk0] at h
+  have hall₁ : Env.EndableOrNoHard D Δ Ξ Ξ Ω₁ := by
+    have h : Env.EndableOrNoHard D Δ (Ξ.killSet ∅) Ξ Ω₁ := fun {_} {_} hm => hpres₁.endable hm
+    rwa [hk0] at h
+  have hdrop₁ : Env.AnonDroppable D Δ Ξ Ω₁ := by
+    have h : Env.AnonDroppable D Δ (Ξ.killSet ∅) Ω₁ :=
+      fun {_} {_} hm hb => hpres₁.anonDroppable hm hb
     rwa [hk0] at h
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
@@ -392,9 +406,11 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
     have h := ((hwrite_b.hidden_perm hborrow).mem_iff (a := x)).1
       (List.mem_append.2 (Or.inl hx))
     simpa [Value.hidden] using h)
-  have hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
-    have h := hwrite_l.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD (EndFieldCtx.self _)
-      (by rw [hk0]; exact hbindings₁) hloan₁
+  have hloanDying : ¬ (Value.mutLoan vis ℓ α₀ α_l τ_f τs).HardHeadLive Ξ :=
+    fun h => hα₀.not_live h
+  have hpres₂ := hwrite_l.endWrite_preserves_transport_side (Γ := Ξ) (Alpha := ∅) (Γh := Ξ) hD
+      (EndFieldCtx.self _) (by rw [hk0]; exact hbindings₁) (by rw [hk0]; exact hall₁)
+      (by rw [hk0]; exact hdrop₁) hloan₁
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
@@ -402,20 +418,31 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
         exact hfakeWf)
       (fun {_} hΓe {_} {_} hside hf =>
         hloanForget hΓe (by simpa only [ForgetSide, hk0] using hside) hf)
-      (by rw [hk0]; exact hfakeEnd) (fun _ => by rw [hk0]; exact hloanFrozen)
+      (by rw [hk0]; exact hfakeEnd)
+      (fun h => (hloanDying h.hardHeadLive).elim) (fun h _ => (hloanDying h).elim) hloanBack
+      (fun _ hk => (hk.elim rfl).elim) (by rw [hk0]; exact hloanFrozen)
       (fun hΓe => (by rw [hk0]; exact hloanBack :
         BC.Subtype D Δ.toBC (Ξ.killSet ∅) ∅ _ _).mono hΓe.ctxLe) hvalid₁
       (Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) hnewVal)
       (by rw [hk0]; exact hhid₁)
+  have hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
+    have h := hpres₂.bindingsWf
     rwa [hk0] at h
-  exact ⟨hbindings₁, hbindings₂, hloanBack⟩
+  have hall₂ : Env.EndableOrNoHard D Δ Ξ Ξ Ω₂ := by
+    have h : Env.EndableOrNoHard D Δ (Ξ.killSet ∅) Ξ Ω₂ := fun {_} {_} hm => hpres₂.endable hm
+    rwa [hk0] at h
+  have hdrop₂ : Env.AnonDroppable D Δ Ξ Ω₂ := by
+    have h : Env.AnonDroppable D Δ (Ξ.killSet ∅) Ω₂ :=
+      fun {_} {_} hm hb => hpres₂.anonDroppable hm hb
+    rwa [hk0] at h
+  exact ⟨hbindings₁, hbindings₂, hall₂, hdrop₂, hloanBack⟩
 
 /-- A give-back (`ReorgEnd-MutableBorrow-Kill` or `ReorgEnd-PinnedMutableBorrow-Kill`) preserves
     the phase invariant, given the facts on the written dead borrow. As every
     `ReorgEnd` step of `Reorg-EndLifetimes`, it decides deadness in
     `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`: its premises and the local facts of the written values are
-    given in `Ξ`, the BC ending of the target in `kill(Γ, Α)`; endability and droppability come
-    from `Env.ReorgInvariant.killSide_selfref`. -/
+    given in `Ξ`, the BC ending of the target in `kill(Γ, Α)`; endability and droppability are
+    transported in `Ξ` and lowered (`Env.ReorgInvariant.endableOrNoHard_lower`). -/
 theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
@@ -485,8 +512,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
     have h := hvalid₂.read hwrite_l.read_written
     rwa [BC.LftCtx.extend_nil_congr Γ hhidMem] at h
   obtain ⟨hdeadWf, hdeadEnd, hdata_b, hdeadVal⟩ := hfacts
-  obtain ⟨hbindings₁, hbindings₂, hdata_l⟩ :=
-    Env.preserve_giveBack_local_dead hD hinv.wellFormed.bindingsWf hinv.allValid
+  obtain ⟨hbindings₁, hbindings₂, hallΞ₂, hdropΞ₂, hdata_l⟩ :=
+    Env.preserve_giveBack_local_dead hD hinv.wellFormed.bindingsWf hinv.endableOrNoHardΞ
+      hinv.anonDroppable hinv.allValid
       hborrow hb hloan hdisj hα₀ hdeadWf hdeadEnd hdata_b hdeadVal hwrite_b htoRestored
       hrestoredWf hrestoredEndable hα_l hwrite_l hnewVal hliveΞ
   have hsourceWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
@@ -621,7 +649,12 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
   have hnosb₂ : Ω₂.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₂.hidden []) := by
     rw [hctx]
     exact Env.giveBack_noHardShrBorrow hborrow hb hwrite_b hwrite_l hlinks hnosb
-  obtain ⟨hendable₂, hdrop₂⟩ := hinv.killSide_selfref hstep
+  have hendable₂ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ :=
+    hinv.endableOrNoHard_lower hhidMem hhw' hbindings₂ hallΞ₂
+  have hdrop₂ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ := by
+    rw [hctx]
+    exact hdropΞ₂
   exact ⟨⟨hinv.group, hendable₂,
     hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hdrop₂,
@@ -652,8 +685,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
 /-- A give-back (`ReorgEnd-MutableBorrow-Kill`) preserves the phase invariant. As every
     `ReorgEnd` step of `Reorg-EndLifetimes`, it decides deadness in
     `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`: its premises and the local facts of the written values are
-    given in `Ξ`, the BC ending of the target in `kill(Γ, Α)`; endability and droppability come
-    from `Env.ReorgInvariant.killSide_selfref`. -/
+    given in `Ξ`, the BC ending of the target in `kill(Γ, Α)`; endability and droppability are
+    transported in `Ξ` and lowered (`Env.ReorgInvariant.preserve_giveBack_dead_of`). -/
 theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}

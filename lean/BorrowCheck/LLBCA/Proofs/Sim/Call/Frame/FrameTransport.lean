@@ -190,7 +190,8 @@ theorem reorganization_endLifetimes_frameTransport_of
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω'.outFrames :=
+      FrameTransport Ω.outFrames Ω'.outFrames ∧
+      ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
 
 theorem reorganization_endLifetimes_frameTransport
@@ -207,7 +208,8 @@ theorem reorganization_endLifetimes_frameTransport
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω'.outFrames :=
+      FrameTransport Ω.outFrames Ω'.outFrames ∧
+      ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
 

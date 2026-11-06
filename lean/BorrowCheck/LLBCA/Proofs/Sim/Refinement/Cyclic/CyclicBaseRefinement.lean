@@ -261,7 +261,7 @@ theorem EnvWrite.refine_cyclicBase
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite)⟩
+            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
         exact hvalid.write hwrite.eraseHidden.eraseCyclicSets
@@ -458,7 +458,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite)⟩
+            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob⟩
       refine ⟨.cyclic hp, hpayloads, ?_⟩
       rw [Env.bindings_update _ _ _ hget]
       apply List.forall₂_iff_get.mpr

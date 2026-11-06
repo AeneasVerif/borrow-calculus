@@ -62,13 +62,23 @@ theorem Value.cyclicSnapshot_constructor
     BC.SharedSubtype D Δ.toBC Γ
       ((Value.adt T c cons αs τs vs ηs ζ φ).cyclicSnapshot bases true Α).toBC
       (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
+  have hη : ηs = [] := by
+    obtain ⟨T_d', hT', -, -, -, -, hcons, hnc, -⟩ := hw
+    cases cons with
+    | true => exact (hcons rfl).1
+    | false =>
+        obtain rfl := hT.unique hT'
+        exact List.eq_nil_of_length_eq_zero ((hnc rfl).1.trans (by rw [hex]; rfl))
+  subst hη
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw.to_allowDead hb (fun _ => rfl)
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
   have hd := hr.toBC_sharedSubtype hD hw hw'
   have hfold := BC.SubtypeM.transRule hd hs
-  simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] at hfold ⊢
+  simp only [Value.cyclicSnapshot, List.isEmpty_nil, Bool.true_or, Bool.and_true, Bool.or_true,
+    Value.toBC] at hfold ⊢
   exact BC.SharedSubtype.constructor_target hfold hD hT hex (by
-    simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using (hw'.weak hD).toBCWF)
+    simpa only [Value.cyclicSnapshot, List.isEmpty_nil, Bool.true_or, Bool.and_true,
+      Bool.or_true, Value.toBC] using (hw'.weak hD).toBCWF)
 
 /-- Source retained typing and the actual indexed future chain recover every
     selected future as a shared bound on the retained BC image, in `Γ ∪ {hidden(Ω), ∅}`. -/

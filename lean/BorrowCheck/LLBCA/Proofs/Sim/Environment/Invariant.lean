@@ -1257,27 +1257,28 @@ def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
   | _ => True
 
 /-- Every node of `v` whose head has a hard lifetime dead in `Γh` lies below a node
-    whose BC view is a subtype, in `Γ`, of an endable type with valid lifetimes (an endable
+    whose BC view is a subtype, in `Γh`, of an endable type with valid lifetimes (an endable
     source). The value written at the destination of `Eval-CallPtr-Body-Return`
     has this shape: it is below the visible output type, all of whose lifetimes
-    are live. The heads are checked in `Γh = Γ ∪ {hidden(Ω), ∅}` during lifetime ending,
-    where the hidden lifetimes never die. -/
-inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) : Value → Prop
+    are live. The heads and the covers are stated in `Γh`, which is
+    `kill(Γ, Α) ∪ {hidden(Ω), ∅}` during lifetime ending, where `endable_dying` is checked and
+    the hidden lifetimes never die (a Lean-only proof device). -/
+inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : LftCtx) : Value → Prop
   | source : ∀ {v : Value} {T : BC.Value},
-      BC.Subtype D Δ.toBC Γ ∅ v.toBC T →
-      T.Endable D Δ.toBC Γ →
-      T.AllValidLifetimes Γ →
-      HardCovered D Δ Γ Γh v
+      BC.Subtype D Δ.toBC Γh ∅ v.toBC T →
+      T.Endable D Δ.toBC Γh →
+      T.AllValidLifetimes Γh →
+      HardCovered D Δ Γh v
   | node : ∀ {v : Value},
       v.HardHeadLive Γh →
-      (∀ e c, v.childAt e = some c → HardCovered D Δ Γ Γh c) →
-      HardCovered D Δ Γ Γh v
-  /- A value whose BC view is forgettable in `Γ` (the contents of a `⊥`, of a hidden loan,
+      (∀ e c, v.childAt e = some c → HardCovered D Δ Γh c) →
+      HardCovered D Δ Γh v
+  /- A value whose BC view is forgettable in `Γh` (the contents of a `⊥`, of a hidden loan,
      reached by forgettability, `Reorg/ForgetReach.lean`): `endable_dying` holds of it by
      forgettability, through the `forgettable` case of the endable sources. -/
   | forgettable : ∀ {v : Value} {Α : BC.LftSet} {inside : Bool},
-      BC.Forgettable D Δ.toBC Γ Α inside v.toBC →
-      HardCovered D Δ Γ Γh v
+      BC.Forgettable D Δ.toBC Γh Α inside v.toBC →
+      HardCovered D Δ Γh v
   /- A mutable borrow covered by its kill-step (`frozen_kill_steps`, or the decomposition of an
      enclosing forgettability, `Forgettable.killSteps`): `endable_dying` asks exactly that of it
      when its initial lifetime dies; its content is covered on its own. -/
@@ -1285,8 +1286,8 @@ inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) :
       {τ_p_0 τ_p : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p →
-      HardCovered D Δ Γ Γh w →
-      HardCovered D Δ Γ Γh v
+      HardCovered D Δ Γh w →
+      HardCovered D Δ Γh v
   /- A reserved borrow covered by its kill-step and the forgettability of its latest promise
      (`reports/bc3-assess-res-fks.md`, `Forgettable.forgetAlong_resBorrow`): the two facts
      `endable_dying` asks of it when its initial lifetimes die. -/
@@ -1295,14 +1296,14 @@ inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) :
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f →
       BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs) →
-      HardCovered D Δ Γ Γh v
+      HardCovered D Δ Γh v
   /- The same for a cyclic reserved borrow (`Forgettable.forgetAlong_cyclicResBorrow`). -/
   | cyclicResKillStep : ∀ {v : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {Α : BC.LftSet},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f →
       BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs) →
-      HardCovered D Δ Γ Γh v
+      HardCovered D Δ Γh v
 
 /-- The values a kill-step can cover: mutable, reserved and cyclic reserved borrows. -/
 def Value.isKillShape : Value → Bool
@@ -1311,10 +1312,10 @@ def Value.isKillShape : Value → Bool
 
 /-- The coverage of a node by its own kill-step: the `killStep`, `resKillStep` and
     `cyclicResKillStep` cases of `Value.HardCovered`. -/
-def Value.KillStepCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) (v : Value) : Prop :=
+def Value.KillStepCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : LftCtx) (v : Value) : Prop :=
   (∃ (w : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value),
     v = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧
-    BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p ∧ w.HardCovered D Δ Γ Γh) ∨
+    BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p ∧ w.HardCovered D Δ Γh) ∨
   (∃ (res : Bool) (ℓ : LoanId) (α₀ α β₀ : Lifetime) (β : Option Lifetime)
     (τ_p τ_f_0 τ_f : BC.Value) (τs : List BC.Value) (Α : BC.LftSet),
     v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f ∧
@@ -1326,8 +1327,8 @@ def Value.KillStepCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) (v 
     BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f ∧
     BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs))
 
-theorem Value.KillStepCovered.isKillShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
-    {v : Value} (h : v.KillStepCovered D Δ Γ Γh) : v.isKillShape = true := by
+theorem Value.KillStepCovered.isKillShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : LftCtx}
+    {v : Value} (h : v.KillStepCovered D Δ Γh) : v.isKillShape = true := by
   rcases h with ⟨_, _, _, _, _, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ |
     ⟨_, _, _, _, _, _, _, _, _, rfl, -⟩
   · rfl
@@ -1335,8 +1336,8 @@ theorem Value.KillStepCovered.isKillShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
   · rfl
 
 /-- A value that no kill-step covers. -/
-theorem Value.KillStepCovered.elim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
-    {v : Value} (hs : v.isKillShape = false) (h : v.KillStepCovered D Δ Γ Γh) : False := by
+theorem Value.KillStepCovered.elim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : LftCtx}
+    {v : Value} (hs : v.isKillShape = false) (h : v.KillStepCovered D Δ Γh) : False := by
   rw [h.isKillShape] at hs
   cases hs
 
@@ -1366,8 +1367,8 @@ theorem Value.NoHardPendingIn.childAt {Γ : LftCtx} {v c : Value} {e : PathElem}
     (h : v.NoHardPendingIn Γ) (hc : v.childAt e = some c) : c.NoHardPendingIn Γ :=
   h.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
 
-theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
-    {v : Value} (h : v.NoHardPendingIn Γh) : v.HardCovered D Δ Γ Γh := by
+theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : LftCtx}
+    {v : Value} (h : v.NoHardPendingIn Γh) : v.HardCovered D Δ Γh := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       subst hsize
@@ -1376,11 +1377,11 @@ theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
 
 /-- A rewrite of the head of a node that keeps its children and the liveness of its
     hard lifetimes keeps it covered through its children. -/
-theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
+theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : LftCtx}
     {old new : Value} (hhead : old.HardHeadLive Γh → new.HardHeadLive Γh)
     (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c) :
-    old.HardHeadLive Γh → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γ Γh) →
-      new.HardCovered D Δ Γ Γh :=
+    old.HardHeadLive Γh → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+      new.HardCovered D Δ Γh :=
   fun hh hc => .node (hhead hh) fun e c h => hc e c (hch e c h)
 
 /-- The relaxed endability of the lifetime-ending pipeline: every named binding
@@ -1391,12 +1392,12 @@ theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : Lft
     (`Value.HardCovered`). The last two options are used when ending the fresh
     lifetime of `Eval-CallPtr-Body-Return`, where caller memory need not be
     endable: the binding receiving the output is covered by the output's BC
-    supertype, the visible output type. The hard heads are checked in `Γh`, which is
-    `Γ ∪ {hidden(Ω), ∅}` in the lifetime-ending pipeline. -/
+    supertype, the visible output type. The hard heads and their covers are stated in `Γh`,
+    which is `Γ ∪ {hidden(Ω), ∅}` in the lifetime-ending pipeline. -/
 def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
     (.named x, v) ∈ Ω.curFrame.bindings →
-      v.Endable D Δ Γ ∨ v.NoHardPendingIn Γh ∨ v.HardCovered D Δ Γ Γh
+      v.Endable D Δ Γ ∨ v.NoHardPendingIn Γh ∨ v.HardCovered D Δ Γh
 
 theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx} {Ω : Env}
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Γh Ω :=

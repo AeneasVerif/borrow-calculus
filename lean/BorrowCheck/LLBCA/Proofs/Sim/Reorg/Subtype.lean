@@ -3738,22 +3738,24 @@ theorem RetargetedBindings.exposed_invisible {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     by the retargeting of a source whose pins are done (`Env.HiddenDeadPinned`) was live in the
     source, or at a position the pins do not reach (below a virtual mutable loan, an activated
     reserved borrow or loan, an inactive reserved loan, a bottom, …): the G1 cases that need a
-    lowering of the current lifetime first, and the reveals. -/
-def Env.ExposedUnpinned (pins : Value → PathElems → Prop) (Ω : Env) (π' : Path) (ℓ : LoanId)
-    (α₀ : Lifetime) : Prop :=
+    lowering of the current lifetime first, and the reveals. A live one is not at a position
+    `low` admits (the borrows policy P lowers then pins, `Env.LowerableLiveAt`). -/
+def Env.ExposedUnpinned (pins : Value → PathElems → Prop) (low : Path → Prop) (Ω : Env)
+    (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) : Prop :=
   ∃ (x : String) (root : Value) (P : PathElems) (α₁ : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value), Ω.bindings[π'.pos]? = some (.named x, root) ∧
     Read root P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath ⟨π'.pos, P⟩ ∧
-    (α₁ ≠ none ∨ ¬ pins root P)
+    ((α₁ ≠ none ∧ ¬ low ⟨π'.pos, P⟩) ∨ ¬ pins root P)
 
 theorem RetargetedBindings.exposedUnpinned {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
     {pins : Value → PathElems → Prop} (hpin : Ω.HiddenDeadPinned pins)
+    {low : Path → Prop} (hlow : ∀ ρ, ¬ low ρ)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
     (hr : EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w')) (hvis : Ω'.VisiblePath π')
     (hex : Env.ExposedBorrow Ω ℓ α₀) (hα₀ : α₀ ∈ Ω'.hidden) :
-    Env.ExposedUnpinned pins Ω π' ℓ α₀ := by
+    Env.ExposedUnpinned pins low Ω π' ℓ α₀ := by
   obtain ⟨x, v', htgt, -⟩ := hvis
   have hrd : Read v' π'.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') := by
     cases hr with
@@ -3763,10 +3765,10 @@ theorem RetargetedBindings.exposedUnpinned {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         exact hrd
   obtain ⟨root, P, α₁, τ₁, w, hsrc, hrP, hnv⟩ := hbindings.exposed_invisible htgt hrd hex
   refine ⟨x, root, P, α₁, τ_p_0, τ₁, w, hsrc, hrP, hnv, ?_⟩
-  by_contra hc
-  simp only [not_or, not_not] at hc
-  obtain ⟨rfl, hpa⟩ := hc
-  exact hpin ⟨π'.pos, P⟩ x root ℓ α₀ τ_p_0 τ₁ w hsrc hrP hpa (hhid _ hα₀)
+  by_cases hα₁ : α₁ = none
+  · subst hα₁
+    exact .inr fun hpa => hpin ⟨π'.pos, P⟩ x root ℓ α₀ τ_p_0 τ₁ w hsrc hrP hpa (hhid _ hα₀)
+  · exact .inl ⟨hα₁, hlow _⟩
 
 /-- **`hidden_pinned` of a well-formed target from the source's, up to the exposed borrows.**
     Every initial lifetime BC sees other than that of a dead mutable borrow shows in a BC view
@@ -3801,12 +3803,12 @@ theorem Env.HiddenPinned.of_exposed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       `RetargetedBindings.exposed_invisible`). On the Reorg-Subtype route
       (`reorganization_subtype_sim`) policy P's pins come first (`pin_hidden_dead_aux`), so only
       `Env.ExposedUnpinned` remains (`RetargetedBindings.exposedUnpinned_hidden`): the source
-      borrow was live (lower its current lifetime to `∅` inside the folded value first,
-      `Env.SimInvariant.subtypeInsideFolded`; the Subtype-Adt step and the declared field typing
-      are `Subtype.lowerFolded` (`BC.Subtype.lowerCur_top`, `LowerExposed.lean`) for a borrow
-      outside borrow currents; missing: the well-formedness of the lowered fold at its `Α`,
-      the kill-steps of the lowered environment, and the loop of `pin_hidden_dead_aux`) or
-      below a content the pins do not reach (the reveals). The other retargetings (`Env.exists_retargeted_subtype(_withCurFrame)`:
+      borrow was live and not `Env.LowerableLiveAt` (policy P lowers then pins those,
+      `pin_hidden_dead_aux`, `Env.LowerableLiveAt.lowerLive`, `LowerExposed.lean`, its side
+      conditions derived from `sim_inv`): below another borrow's current or an active reserved
+      loan, in a fold read at a position BC does not see, or in an anchored fold (CE-A1) —
+      or below a content the pins do not reach (the reveals). The other
+      retargetings (`Env.exists_retargeted_subtype(_withCurFrame)`:
       call entries, loops, Step.lean's unfold route) still need every exposed borrow;
     * the kill-steps of the borrows of `Env.RetargetResidual` (anonymous bindings are covered by
       `Env.AnonForgetCovered`):
@@ -4069,16 +4071,18 @@ theorem RetargetedBindings.exposedUnpinned_hidden {Δ : TyVarCtx} {Γ : BC.LftCt
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
     {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
     (hr : EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w')) (hvis : Ω'.VisiblePath π')
-    {pins : Value → PathElems → Prop} (_ : Env.ExposedUnpinned pins Ω π' ℓ α₀) :
+    {pins : Value → PathElems → Prop} {low : Path → Prop}
+    (_ : Env.ExposedUnpinned pins low Ω π' ℓ α₀) :
     α₀ ∉ Ω'.hidden :=
   hbindings.pinFacts_selfref.1.not_hidden_of_visible hr hvis
 
-/-- `Env.exists_retargeted_subtype` from a source whose pins are done (`Env.HiddenDeadPinned`):
-    `hidden_pinned` of the target is open only at the borrows `Env.ExposedUnpinned`. -/
+/-- `Env.exists_retargeted_subtype` from a source whose pins are done (`Env.HiddenDeadPinned`)
+    and whose live borrows at no position `low` admits: `hidden_pinned` of the target is open
+    only at the borrows `Env.ExposedUnpinned`. -/
 theorem Env.exists_retargeted_subtype_pinned {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {pins : Value → PathElems → Prop}
-    (hpin : Ω.HiddenDeadPinned pins)
+    (hpin : Ω.HiddenDeadPinned pins) {low : Path → Prop} (hlow : ∀ ρ, ¬ low ρ)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
     (hall : BC.Env.AllValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
@@ -4093,7 +4097,7 @@ theorem Env.exists_retargeted_subtype_pinned {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hbindings.simInvariant hD hinv hfrozen hview hcur fun hhid _ _ _ _ _ _ hr hvis _ hex ha => ?_,
     hto⟩
   exact hbindings.exposedUnpinned_hidden hr hvis
-    (hbindings.exposedUnpinned hpin hhid hr hvis hex ha) ha
+    (hbindings.exposedUnpinned hpin hlow hhid hr hvis hex ha) ha
 
 /-- The checked construction changes only the current frame's bindings,
     retaining the exact original tail, not merely its frame-marker shape. -/

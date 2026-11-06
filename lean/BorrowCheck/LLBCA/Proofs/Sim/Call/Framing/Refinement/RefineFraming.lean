@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PreparationCarry
 
 @[expose] public section
 
@@ -20,7 +21,8 @@ theorem physical_view_frameTransport
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω_l.outFrames := by
+      FrameTransport Ω.outFrames Ω_l.outFrames ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
     halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
@@ -58,7 +60,7 @@ theorem physical_view_frameTransport
   have hframe : FrameTransport Ω.outFrames Ω_l.outFrames := by
     rw [hout]
     exact FrameTransport.refl _
-  exact ⟨Ω_l, href, hi, hbc, hv, hframe⟩
+  exact ⟨Ω_l, href, hi, hbc, hv, hframe, fun _ _ => href.killCarry_of_outFrames hout⟩
 
 theorem physical_view_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
@@ -74,7 +76,7 @@ theorem physical_view_framed
       Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
-  obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
+  obtain ⟨Ω_l, he, hi, hb, hv, hf, -⟩ :=
     physical_view_frameTransport hT hex hinv hvars h
   exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
 
@@ -104,7 +106,8 @@ theorem finish_constructor_frameTransport
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω_l.outFrames := by
+      FrameTransport Ω.outFrames Ω_l.outFrames ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
@@ -123,7 +126,8 @@ theorem finish_constructor_frameTransport
   have hframe : FrameTransport Ω.outFrames Ω_l.outFrames := by
     rw [hout]
     exact (preparation_frameTransport h).outFrames
-  exact ⟨Ω_l, h.refinement.trans href, hi, houtputs.trans hbc, hv, hframe⟩
+  exact ⟨Ω_l, h.refinement.trans href, hi, houtputs.trans hbc, hv, hframe,
+    fun _ _ => (h.preparation.killCarry hinv).trans (href.killCarry_of_outFrames hout)⟩
 
 theorem finish_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
@@ -153,7 +157,7 @@ theorem finish_constructor_supported
       Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
-  obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
+  obtain ⟨Ω_l, he, hi, hb, hv, hf, -⟩ :=
     finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
       hacc hD hT hc hex hwr hready hchosen
   exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
@@ -177,7 +181,8 @@ theorem refinePlace_frameTransport
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω_l.outFrames := by
+      FrameTransport Ω.outFrames Ω_l.outFrames ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
   rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hex hinv hvars hphysical
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
@@ -266,7 +271,7 @@ theorem refinePlace_framed
       Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
-  obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
+  obtain ⟨Ω_l, he, hi, hb, hv, hf, -⟩ :=
     refinePlace_frameTransport hD hinv hvars hacc hT hex hpl hwr
   exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
 

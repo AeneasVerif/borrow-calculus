@@ -96,7 +96,14 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha x ((hhidMem x).1 hx)
   have hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     (Env.WellFormed.extend_hidden_iff hX₂).mp (by rw [hctx₂]; exact hwf₂H)
-  obtain ⟨hendable₂, hdrop₂⟩ := hinv.killSide_selfref hstep
+  obtain ⟨hallΞ₂, hdropΞ₂⟩ := hinv.resBorrow_activation_killSide hloan hborrow hdead hdisj hw hto hl
+    hwLoan hwBorrow
+  have hendable₂ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ :=
+    hinv.endableOrNoHard_lower hhidMem hhw₂ hlocal hallΞ₂
+  have hdrop₂ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ := by
+    rw [hctx₂]
+    exact hdropΞ₂
   have hLoanImage :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).toBC =

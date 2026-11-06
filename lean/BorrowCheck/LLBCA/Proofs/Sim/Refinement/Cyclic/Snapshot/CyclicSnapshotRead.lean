@@ -129,7 +129,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
       | field i =>
           simp only [Value.childAt] at hc
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt,
-            hc, SnapTable.realizeFields_of_not bases _ (.inr (.inl rfl))]
+            hc, Bool.false_and, SnapTable.realizeFields_of_not bases _ (.inr (.inl rfl))]
           exact Values.cyclicSnapshot_lookup hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 

@@ -423,6 +423,37 @@ theorem Env.CyclicRepr.write_current_image
       subst old'
       exact hi.update_both hget hget' htarget
 
+/-- Every node decreases ordinarily onto itself. -/
+theorem CyclicRepr.OrdinaryBases.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (v : Value) : CyclicRepr.OrdinaryBases D Δ Γ v v where
+  cml h := ⟨_, _, h, .refl rfl⟩
+  rb h := ⟨_, h, .refl rfl⟩
+  crb h := ⟨_, _, h, .refl rfl⟩
+  adt h hd := by
+    rw [Read.det hd h]
+    exact .refl rfl
+
+/-- Every binding of `Ω` decreases ordinarily onto the binding at the same position of `Ω'`. -/
+def Env.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (v v' : Value), Ω.lookup i = some v → Ω'.lookup i = some v' →
+    CyclicRepr.OrdinaryBases D Δ Γ v v'
+
+/-- Updating one binding with an ordinary decrease of its value. -/
+theorem Env.OrdinaryBases.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {v w : Value} (hlook : Ω.lookup i = some v)
+    (hob : CyclicRepr.OrdinaryBases D Δ Γ v w) : Env.OrdinaryBases D Δ Γ Ω (Ω.update i w) := by
+  intro j u u' hu hu'
+  by_cases hij : i = j
+  · subst hij
+    rw [hlook] at hu
+    rw [Env.lookup_update_self hlook] at hu'
+    cases hu
+    cases hu'
+    exact hob
+  · rw [Env.lookup_update_ne hij, hu] at hu'
+    cases hu'
+    exact .refl u
+
 /-- A checked cyclic preparation, restricted by actual equal binding images.
     This is proof-only bookkeeping, not an extra semantic generator. -/
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
@@ -432,6 +463,7 @@ structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
+  ordinaryBases : Env.OrdinaryBases D Δ (Γ.extend Ω.hidden []) Ω Ω'
 
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -444,7 +476,7 @@ theorem CyclicPreparation.of_root
     (hvis : CyclicRepr.SpineVis v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
   refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw) (.refl rfl),
-    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_⟩
+    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
     simp only at heq
@@ -455,6 +487,8 @@ theorem CyclicPreparation.of_root
     simp only at heq
     subst old
     exact Env.SpineVis.update hget hvis
+  · rw [hw.root_eq hlook]
+    exact Env.OrdinaryBases.update hlook hob
 
 theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

@@ -49,6 +49,7 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
+        (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv)
@@ -62,11 +63,12 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
+      (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ Ω') ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   let P := fun E : Env => FrameTransport Ω.outFrames E.outFrames ∧
-    ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
+    (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ E) ∧ ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω_i.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
@@ -76,19 +78,23 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hP
-    rcases hchooseRv hbc hsymrv hi hP.2 with ⟨Ω', v, he, hi', hb, ht, hout, hv, hp⟩ | habort
-    · exact Or.inl ⟨Ω', v, he, hi', hp, hb, ht, hP.1.trans hout, hv⟩
+    rcases hchooseRv hbc hsymrv hi hP.2.2 with
+      ⟨Ω', v, he, hi', hb, ht, hout, hk, hv, hp⟩ | habort
+    · exact Or.inl ⟨Ω', v, he, hi', hp, hb, ht, hP.1.trans hout,
+        fun L Ξ => (hP.2.1 L Ξ).trans (hk L Ξ), hv⟩
     · exact Or.inr habort
   have hfinish : ∀ {Ω_i Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω_i → P (Env.consAnon v Ω_i) →
       Place Γ Ω_i p .mut old π → EnvWrite Ω_i π v Ω' → P (Ω'.pushAnon old) := by
     intro Ω_i Ω' p v old π hi hP hp hw
-    obtain ⟨hout, hv⟩ := assign_write_framed hi hP.2 hp hw
-    exact ⟨hP.1.trans (.of_outFrames_eq hout), hv⟩
+    obtain ⟨hout, hv⟩ := assign_write_framed hi hP.2.2 hp hw
+    exact ⟨hP.1.trans (.of_outFrames_eq hout), fun L Ξ => (hP.2.1 L Ξ).trans
+      (Env.KillCarry.of_outFrames_eq hout (EnvWrite.store_hidden_mem (place_envRead hp) hw)), hv⟩
   rcases assign_sim_realization_of_namespace hinj hchoose hfinish rfl hsym
       hinv.core.wellFormedAndLive.declsWf
-      hinv Out hbc ⟨FrameTransport.refl _, hvars⟩ with ⟨Ω', he, hi, hm, hout, hv⟩ | habort
-  · exact Or.inl ⟨Ω', he, hi, hm, hout, hv⟩
+      hinv Out hbc ⟨FrameTransport.refl _, fun _ _ => Env.KillCarry.refl _ _, hvars⟩ with
+    ⟨Ω', he, hi, hm, hout, hk, hv⟩ | habort
+  · exact Or.inl ⟨Ω', he, hi, hm, hout, hk, hv⟩
   · exact Or.inr habort
 
 /-- Extend the input namespace only on finite required support, then realize
@@ -112,6 +118,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols η) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
+      (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ Ω') ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
@@ -130,6 +137,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
+        (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv := by
@@ -137,9 +145,9 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [rvalueWithSymbols_eq_self] at hbc
     exact rvalue_sim_framed_of_permutation η hf hcs hty hbc hsymrv hi hv
   rcases assign_sim_framed_of_namespace η.injective hchoose hsym hinv hvars hbcη with
-    ⟨Ω', he, hi, hm, hout, hv⟩ | habort
+    ⟨Ω', he, hi, hm, hout, hk, hv⟩ | habort
   · exact Or.inl
-      ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hv⟩
+      ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hk, hv⟩
   · exact Or.inr habort
 
 theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -155,6 +163,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC (.assign p rv) Out) :
     (∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
+      (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ Ω') ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
@@ -167,6 +176,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
+        (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv := by
@@ -179,8 +189,8 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.toBCWithSymbols_id, statementWithSymbols,
       rvalueWithSymbols_eq_self] using hbc
   rcases assign_sim_framed_of_namespace Function.injective_id hchoose hsym hinv hvars hbc₀
-    with ⟨Ω', he, hi, hm, hout, hv⟩ | habort
-  · exact Or.inl ⟨Ω', he, hi, hout, hv⟩
+    with ⟨Ω', he, hi, hm, hout, hk, hv⟩ | habort
+  · exact Or.inl ⟨Ω', he, hi, hout, hk, hv⟩
   · exact Or.inr habort
 
 end BorrowCheck.LLBCA.Call

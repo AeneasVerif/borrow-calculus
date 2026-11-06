@@ -459,6 +459,122 @@ theorem Env.KillStepsOutside.outFrames_of_write {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · have hle : Ω.curFrame.bindings.length ≤ π.pos := by omega
     exact hstep _ (hr.outFrames_of_ge hle) (hw.outFrames_of_ge hle)
 
+/-! ### From the state of the caller's frames -/
+
+/-- **The kill-steps outside the current frame from the state** (G-frame in the caller's
+    context, `reports/bc3-gframe.md` §1.3): when the bindings of `E` are well formed in the
+    reference context `K = Γ ∪ {X, ∅}`, with valid lifetimes, live hidden lifetimes and droppable
+    anonymous bindings, every tracked borrow has its kill-step at its current lifetime
+    (`Env.killStep_or_typedContainer`), hence both forms; what remains is the borrows below an
+    anchored value or a typed container visible up to folded values (`hres`). Every step that
+    keeps these facts (the moving rules writing into the caller's frames, MB-Keep included) keeps
+    `Env.KillStepsOutside`. -/
+theorem Env.KillStepsOutside.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {E : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
+    (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅ ad)
+    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
+    (hlive : ∀ η ∈ E.hidden, η ∈ (Γ.extend X []).live)
+    (hanon : Env.AnonDroppable D Δ (Γ.extend X []) E)
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value)
+      (R : PathElems),
+      EnvRead E π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
+      E.OutsideCurFrame π_b → α₀ ∈ F → α₀ ∉ Γ.frozen →
+      EnvRead E π_y y → y.IsTypedContainer → (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y) →
+      y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → π_y.pos = π_b.pos →
+      π_b.projs = π_y.projs ++ e :: R →
+      ((α = none ∨ E.InsideFoldedNotHiding π_b α₀) → HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+      (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)) :
+    Env.KillStepsOutside D Δ Γ F X E := by
+  intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr _
+  set K := Γ.extend X []
+  have hfrK : α₀ ∉ K.frozen := by
+    rw [BC.LftCtx.extend_nil_frozen]
+    exact hfr
+  have hres' := fun π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆ =>
+    hres π_b ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hout hF hfr h₁ h₂ h₀ h₃ h₄ h₅ h₆
+  rcases Env.killStep_or_typedContainer hD hwfb hval hlive hanon hr hnv hfrK with hk |
+    ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
+  · obtain ⟨Α, hv⟩ : ∃ Α, (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α true := by
+      cases hr with
+      | base hl hrd =>
+          obtain ⟨⟨b, root⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
+          change root = _ at hroot
+          subst hroot
+          exact (hwfb _ (List.mem_of_getElem? hget)).read hrd hD
+    refine ⟨fun ha => ?_, fun _ => HasType.kill_le hk hv.1⟩
+    rcases ha with rfl | hi
+    · exact hk
+    · obtain ⟨⟨fp, Q⟩, k, S₀, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrf, -, hυ, -⟩ := id hi
+      have hr' : EnvRead E ⟨fp, Q ++ PathElem.field k :: S₀⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+        obtain ⟨bp, bP⟩ := π_b
+        change fp = bp at hpos
+        subst hpos
+        change bP = Q ++ PathElem.field k :: S₀ at hQ
+        rwa [hQ] at hr
+      obtain ⟨m, hm, hmr⟩ := EnvRead.split hr'
+      obtain rfl := EnvRead.det hm hrf
+      obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hmr
+      exact (hres' ⟨fp, Q⟩ _ (PathElem.field k) d S₀ hrf (.inl rfl) (.inr hvf) hd hdr hpos
+        hQ).1 (.inr hi)
+  · exact hres' π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆
+
+/-- **MB-Keep on a tracked caller borrow, from the state**: the live form `hkeep` of
+    `Env.KillStepsOutside.mutBorrowKeep` follows from the kill-step at the current lifetime,
+    dead in `K`, under the state facts of `Env.KillStepsOutside.of_state` (up to its residual). -/
+theorem Env.KillStepsOutside.keep_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {X : List Lifetime} {E : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
+    (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅ ad)
+    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
+    (hlive : ∀ η ∈ E.hidden, η ∈ (Γ.extend X []).live)
+    (hanon : Env.AnonDroppable D Δ (Γ.extend X []) E) {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hr : EnvRead E π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hd : BC.LftDead (Γ.extend X []) α)
+    (hnv : ¬ E.VisiblePath π) (hfr : α₀ ∉ Γ.frozen)
+    (hres : ∀ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
+      EnvRead E π_y y → y.IsTypedContainer → (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y) →
+      y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) → π_y.pos = π.pos →
+      π.projs = π_y.projs ++ e :: R → HasType D Δ (Γ.extend X []) ∅ v_c τ_p) :
+    HasType D Δ (Γ.extend X []) ∅ v_c τ_p := by
+  have hfrK : α₀ ∉ (Γ.extend X []).frozen := by
+    rw [BC.LftCtx.extend_nil_frozen]
+    exact hfr
+  rcases Env.killStep_or_typedContainer hD hwfb hval hlive hanon hr hnv hfrK with hk |
+    ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
+  · unfold HasType at hk ⊢
+    exact hk.mono (BC.Ctx.Le.kill_dead hd)
+  · exact hres π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆
+
+/-- **`Env.KillStepsOutside.of_state` for the caller's frames of a callee state**: the valid
+    lifetimes and the liveness of the hidden lifetimes come from the callee's own state (`Ω`'s
+    bindings valid in some `Γv`, `X = hidden(Ω)`); the well-formedness and droppability of the
+    caller's bindings in `K = Γ ∪ {X, ∅}` are the remaining premises. -/
+theorem Env.KillStepsOutside.outFrames_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {F : Finset Lifetime} {Ω : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
+    (hval : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv)
+    (hwfb : ∀ p ∈ Ω.outFrames.bindings, p.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ ad)
+    (hanon : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω.outFrames)
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value)
+      (R : PathElems),
+      EnvRead Ω.outFrames π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.outFrames.VisiblePath π_b →
+      Ω.outFrames.OutsideCurFrame π_b → α₀ ∈ F → α₀ ∉ Γ.frozen →
+      EnvRead Ω.outFrames π_y y → y.IsTypedContainer →
+      (y.IsAnchored ∨ Ω.outFrames.VisiblePathUpToFolded π_y) →
+      y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → π_y.pos = π_b.pos →
+      π_b.projs = π_y.projs ++ e :: R →
+      ((α = none ∨ Ω.outFrames.InsideFoldedNotHiding π_b α₀) →
+        HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
+      (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)) :
+    Env.KillStepsOutside D Δ Γ F Ω.hidden Ω.outFrames :=
+  Env.KillStepsOutside.of_state hD hwfb
+    (fun p hp => hval p (Env.mem_bindings_of_mem_outFrames hp))
+    (fun η hη => by
+      obtain ⟨p, hp, hη'⟩ := List.mem_flatMap.mp hη
+      exact (BC.LftCtx.extend_nil_live _ _ η).2
+        (Or.inr (List.mem_flatMap.mpr ⟨p, Env.mem_bindings_of_mem_outFrames hp, hη'⟩)))
+    hanon hres
+
 end BorrowCheck.LLBCA
 
 end

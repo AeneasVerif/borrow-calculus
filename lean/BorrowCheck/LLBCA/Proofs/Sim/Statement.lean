@@ -519,7 +519,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact BC.LftCtx.extend_nil_nil Γ
           have hwrite := hwrites c _ hget
           rw [hγ, List.map_nil] at hwrite
-          obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf'⟩ :=
+          obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf', -⟩ :=
             hbranch (Ωs c) hexc hwrite
           have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
             blockWithSymbols_congr b₀

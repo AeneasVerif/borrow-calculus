@@ -949,18 +949,18 @@ private theorem Value.AnnotationsWf.child {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 
 /-- One step of `Value.HardCovered.write`: a node rebuilt around one rewritten child,
     with the same head and a BC image below the old one, stays covered. -/
-private theorem Value.HardCovered.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.LftCtx}
+private theorem Value.HardCovered.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {n n' c c' : Value} {e : PathElem}
-    (hsrc : BC.Subtype D Δ.toBC Γ ∅ n'.toBC n.toBC)
+    (hsrc : BC.Subtype D Δ.toBC Γh ∅ n'.toBC n.toBC)
     (hhead : n.HardHeadLive Γh → n'.HardHeadLive Γh)
     (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
     (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
-    (hc : c.HardCovered D Δ Γ Γh → c'.HardCovered D Δ Γ Γh)
+    (hc : c.HardCovered D Δ Γh → c'.HardCovered D Δ Γh)
     (hmb : ∀ {w : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value}, n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p →
-      c'.HardCovered D Δ Γ Γh → n'.HardCovered D Δ Γ Γh)
-    (hn : n.HardCovered D Δ Γ Γh) : n'.HardCovered D Δ Γ Γh := by
+      c'.HardCovered D Δ Γh → n'.HardCovered D Δ Γh)
+    (hn : n.HardCovered D Δ Γh) : n'.HardCovered D Δ Γh := by
   cases hn with
   | source hsub hend hvalid => exact .source (hsrc.trans hsub) hend hvalid
   | forgettable hf => exact .forgettable (BC.Forgettable.of_subtype hsrc.of_empty_alpha hf)
@@ -992,20 +992,19 @@ private theorem Value.HardCovered.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh 
 /-- **Writes keep a value covered by endable sources**, when the written value is
     BC-below the one it replaces and is itself covered whenever the replaced value is
     covered through its children. -/
-theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.LftCtx}
+theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {old : Value} :
     ∀ {root root' : Value} {P : PathElems} {new : Value}, Write root P new root' →
-      BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC →
       BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC →
-      (old.HardHeadLive Γh → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γ Γh) →
-        new.HardCovered D Δ Γ Γh) →
-      (¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γ Γh → new.HardCovered D Δ Γ Γh) →
-      Read root P old → root.AnnotationsWf D Δ.toBC → root.HardCovered D Δ Γ Γh →
-      root'.HardCovered D Δ Γ Γh := by
+      (old.HardHeadLive Γh → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+        new.HardCovered D Δ Γh) →
+      (¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh → new.HardCovered D Δ Γh) →
+      Read root P old → root.AnnotationsWf D Δ.toBC → root.HardCovered D Δ Γh →
+      root'.HardCovered D Δ Γh := by
   intro root root' P new hw
   induction hw with
   | base hP hout =>
-      intro hback _ hnew hnewKill hread _ hcov
+      intro hback hnew hnewKill hread _ hcov
       subst hP hout
       cases hread with
       | base _ h =>
@@ -1048,7 +1047,7 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
       | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
       | ifThenElse _ hP => cases hP
   | var hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.var rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1056,10 +1055,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | var => exact absurd rfl he
           | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .var) rfl) hc) (fun h => by cases h) hcov
   | derefBox hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.derefBox rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1067,10 +1066,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | deref => exact absurd rfl he
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .deref) rfl) hc) (fun h => by cases h) hcov
   | derefMutBorrow hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.derefMutBorrow rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1078,15 +1077,15 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | deref => exact absurd rfl he
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .deref) rfl) hc)
         (fun h hk hc' => by
           cases h
           exact .killStep rfl
-            (((Value.write_subtype_back (Α := ∅) (hread.after_child rfl) hw hbackH
+            (((Value.write_subtype_back (Α := ∅) (hread.after_child rfl) hw hback
               (hann.child (e := .deref) rfl)).mono (BC.Ctx.Le.kill_self Γh _)).trans hk) hc') hcov
   | pinnedMutBorrow hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.pinnedMutBorrow rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1094,10 +1093,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | deref => exact absurd rfl he
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .deref) rfl) hc) (fun h => by cases h) hcov
   | cyclicMutBorrow hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.cyclicMutBorrow rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1105,10 +1104,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | cycle => exact absurd rfl he
           | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .cycle) rfl) hc) (fun h => by cases h) hcov
   | virtualMutLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.virtualMutLoan rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1116,10 +1115,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | fakeMutLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.fakeMutLoan rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1127,10 +1126,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | bot hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.bot rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1138,10 +1137,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | bot => exact absurd rfl he
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .bot) rfl) hc) (fun h => by cases h) hcov
   | shrLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.shrLoan rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1149,10 +1148,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | activatedResBorrow hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.activatedResBorrow rfl rfl rfl hw) hback hann) id rfl
@@ -1161,10 +1160,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | resLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.resLoan rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1172,10 +1171,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | activatedResLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.activatedResLoan rfl rfl rfl hw) hback hann) id rfl
@@ -1184,10 +1183,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | cyclicResLoan hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.cyclicResLoan rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1195,10 +1194,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .loan) rfl) hc) (fun h => by cases h) hcov
   | @fieldTuple _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       have hlt := (List.getElem?_eq_some_iff.mp hi).1
       exact Value.HardCovered.step
@@ -1211,10 +1210,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
               have hji : i ≠ j := fun hij => he (by rw [hij])
               simpa only [Value.childAt, List.getElem?_set_ne hji] using h
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child (e := .field i) hi)
+        (fun hc => ih hback hnew hnewKill (hread.after_child (e := .field i) hi)
           (hann.child (e := .field i) hi) hc) (fun h => by cases h) hcov
   | @fieldAdt _ _ _ _ _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       have hlt := (List.getElem?_eq_some_iff.mp hi).1
       exact Value.HardCovered.step
@@ -1227,10 +1226,10 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
               have hji : i ≠ j := fun hij => he (by rw [hij])
               simpa only [Value.childAt, List.getElem?_set_ne hji] using h
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child (e := .field i) hi)
+        (fun hc => ih hback hnew hnewKill (hread.after_child (e := .field i) hi)
           (hann.child (e := .field i) hi) hc) (fun h => by cases h) hcov
   | ifThenElse hv hP hout hw ih =>
-      intro hback hbackH hnew hnewKill hread hann hcov
+      intro hback hnew hnewKill hread hann hcov
       subst hv hP hout
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.ifThenElse rfl rfl rfl hw) hback hann) id rfl rfl
@@ -1238,7 +1237,7 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : BC.Lf
           cases e' with
           | ifThenElse => exact absurd rfl he
           | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h)
-        (fun hc => ih hback hbackH hnew hnewKill (hread.after_child rfl)
+        (fun hc => ih hback hnew hnewKill (hread.after_child rfl)
           (hann.child (e := .ifThenElse) rfl) hc) (fun h => by cases h) hcov
 
 /-- Writing a value whose BC image is *above* the one it replaces raises the BC
@@ -2323,11 +2322,11 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
       new.NoHardPendingIn Γh)
     (hnewCovered :
       old.HardHeadLive Γh →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha) Γh) →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+      new.HardCovered D Δ Γh)
     (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
-    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ (Γ.killSet Alpha) Γh →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
+      new.HardCovered D Δ Γh)
     (hnewFrozen :
       PathElem.var ∈ π.projs →
       old.Frozen (Γ.killSet Alpha) →
@@ -2437,8 +2436,8 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                     hroot | hroot
                   · exact Or.inr (Or.inl
                       (hroot.write (hnewNoHard (hroot.read hreadValue)) hwriteValue))
-                  · exact Or.inr (Or.inr (Value.HardCovered.write hwriteValue (hnewSubtype hKU)
-                      hbackH hnewCovered hnewKill hreadValue hsourceWf.annotationsWf hroot))
+                  · exact Or.inr (Or.inr (Value.HardCovered.write hwriteValue hbackH
+                      hnewCovered hnewKill hreadValue hsourceWf.annotationsWf hroot))
               · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
                   (List.getElem?_eq_none (by omega))] at hp
                 exact hall hp
@@ -2614,11 +2613,11 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       new.NoHardPendingIn Γh)
     (hnewCovered :
       old.HardHeadLive Γh →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha) Γh) →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+      new.HardCovered D Δ Γh)
     (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
-    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ (Γ.killSet Alpha) Γh →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
+      new.HardCovered D Δ Γh)
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
     (hnewSubtype : ∀ {Γe : BC.LftCtx}, EndFieldCtx (Γ.killSet Alpha) U Γe →
       BC.Subtype D Δ.toBC Γe ∅ new.toBC old.toBC)
@@ -2676,11 +2675,11 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       new.NoHardPendingIn Γh)
     (hnewCovered :
       old.HardHeadLive Γh →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha) Γh) →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+      new.HardCovered D Δ Γh)
     (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
-    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ (Γ.killSet Alpha) Γh →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
+      new.HardCovered D Δ Γh)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -2715,11 +2714,11 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
       new.NoHardPendingIn Γh)
     (hnewCovered :
       old.HardHeadLive Γh →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha) Γh) →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+      new.HardCovered D Δ Γh)
     (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
-    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ (Γ.killSet Alpha) Γh →
-      new.HardCovered D Δ (Γ.killSet Alpha) Γh)
+    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
+      new.HardCovered D Δ Γh)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))

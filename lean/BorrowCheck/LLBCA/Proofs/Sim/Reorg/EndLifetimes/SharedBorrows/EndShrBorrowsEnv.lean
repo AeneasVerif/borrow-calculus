@@ -647,44 +647,43 @@ private theorem Value.HardHeadLive.endHardShrBorrows {Γ Ξ : BC.LftCtx} {v : Va
 
 /-- Ending the hard shared borrows keeps a value covered by endable sources: an
     endable source stays one, since the ended value is BC-below the original. -/
-private theorem Value.HardCovered.endHardShrBorrows {Δ : TyVarCtx} {Γ Γh Ξ : BC.LftCtx}
-    (hD : D.WellFormed) (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
+private theorem Value.HardCovered.endHardShrBorrows {Δ : TyVarCtx} {Γh Ξ : BC.LftCtx}
+    (hD : D.WellFormed)
     (hdeadH : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γh (some α))
-    {v : Value} (hcov : v.HardCovered D Δ Γ Γh) :
-    ∀ {Α : BC.LftSet} {allowDead : Bool}, v.WellFormed D Δ Γ Α allowDead →
-      ∀ {ΑH : BC.LftSet} {allowDeadH : Bool}, v.WellFormed D Δ Γh ΑH allowDeadH →
+    {v : Value} (hcov : v.HardCovered D Δ Γh) :
+    ∀ {ΑH : BC.LftSet} {allowDeadH : Bool}, v.WellFormed D Δ Γh ΑH allowDeadH →
       ∀ {Γv : BC.LftCtx}, v.AllValidLifetimes Γv →
-      (v.endHardShrBorrows Ξ).HardCovered D Δ Γ Γh := by
+      (v.endHardShrBorrows Ξ).HardCovered D Δ Γh := by
   induction hcov with
   | source hsub hend hvalid =>
-      intro Α allowDead hwf ΑH allowDeadH _ Γv hval
-      exact .source ((Value.endHardShrBorrows_result hD hdead hwf hval).subtypeBack.trans hsub)
+      intro ΑH allowDeadH hwfH Γv hval
+      exact .source ((Value.endHardShrBorrows_result hD hdeadH hwfH hval).subtypeBack.trans hsub)
         hend hvalid
   | forgettable hf =>
-      intro Α allowDead hwf ΑH allowDeadH _ Γv hval
+      intro ΑH allowDeadH hwfH Γv hval
       exact .forgettable (BC.Forgettable.of_subtype
-        (Value.endHardShrBorrows_result hD hdead hwf hval).subtypeBack.of_empty_alpha hf)
+        (Value.endHardShrBorrows_result hD hdeadH hwfH hval).subtypeBack.of_empty_alpha hf)
   | node hh _ ih =>
-      intro Α allowDead hwf ΑH allowDeadH hwfH Γv hval
+      intro ΑH allowDeadH hwfH Γv hval
       refine .node (hh.endHardShrBorrows (Ξ := Ξ)) fun e c' h => ?_
       rw [Value.childAt_endHardShrBorrows] at h
       obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
       have hr : Read _ [e] c := Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
-      exact ih e c hc (hwf.read_at hr hD) (hwfH.read_at hr hD) (hval.read hr)
+      exact ih e c hc (hwfH.read_at hr hD) (hval.read hr)
   | killStep hv hk _ ih =>
-      intro Α allowDead hwf ΑH allowDeadH hwfH Γv hval
+      intro ΑH allowDeadH hwfH Γv hval
       subst hv
       simp only [Value.endHardShrBorrows]
       have hres := Value.endHardShrBorrows_result hD hdeadH hwfH.2.2.2.1 hval.2.2.2.2
       exact .killStep rfl ((hres.subtypeBack.mono (BC.Ctx.Le.kill_self _ _)).trans hk)
-        (ih hwf.2.2.2.1 hwfH.2.2.2.1 hval.2.2.2.2)
+        (ih hwfH.2.2.2.1 hval.2.2.2.2)
   | resKillStep hv hk hf =>
-      intro Α allowDead _ ΑH allowDeadH _ Γv _
+      intro ΑH allowDeadH _ Γv _
       subst hv
       simp only [Value.endHardShrBorrows]
       exact .resKillStep rfl hk hf
   | cyclicResKillStep hv hk hf =>
-      intro Α allowDead _ ΑH allowDeadH _ Γv _
+      intro ΑH allowDeadH _ Γv _
       subst hv
       simp only [Value.endHardShrBorrows]
       exact .cyclicResKillStep rfl hk hf
@@ -1556,8 +1555,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
           (Env.mem_bindings_of_mem_curFrame hsource)))
         (hinv.allValid _ (Env.mem_bindings_of_mem_curFrame hsource)))
     · exact Or.inr (Or.inl (hnoHard.endHardShrBorrows))
-    · exact Or.inr (Or.inr (hcov.endHardShrBorrows hinv.wellFormed.declsWf hdeadK hdead
-        (hwfK (hinv.wellFormed.bindingsWf _ (Env.mem_bindings_of_mem_curFrame hsource)))
+    · exact Or.inr (Or.inr (hcov.endHardShrBorrows hinv.wellFormed.declsWf hdead
         (hinv.wellFormed.bindingsWf _ (Env.mem_bindings_of_mem_curFrame hsource))
         (hinv.allValid _ (Env.mem_bindings_of_mem_curFrame hsource))))
   have hdrop :

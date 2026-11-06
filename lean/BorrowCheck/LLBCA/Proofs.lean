@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing
 public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed
 public import BorrowCheck.LLBCA.Proofs.Typing.StrictViewBorrows
 public import BorrowCheck.LLBCA.Proofs.Typing.InvisibleBorrows
+public import BorrowCheck.LLBCA.Proofs.Typing.ArbContentsKept
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks

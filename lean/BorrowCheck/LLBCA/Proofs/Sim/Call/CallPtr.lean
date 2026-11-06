@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
@@ -9,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.FieldLive
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
@@ -37,7 +39,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
-      OutcomeFrame Γ₀ Ω out
+      OutcomeFrame D Δ Γ.frozen Γ₀ Γ Ω out
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -740,7 +742,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
-      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
+      (∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
+      ∀ L, L ⊆ (Γ.freshBelow γ).frozen → Env.KillCarry D Δ L (Γ.freshBelow γ) Ω'' Γ Ω_fin := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbols ∪ S)
   have hinput : Ω''.toBCWithSymbols η = Ω''.toBCWithSymbols ν' :=
@@ -759,11 +762,11 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     bcEnv_exists_endLifetimes (D := D) hD ((Γ.freshBelow γ).killSet {γ}) Ω''.toBC
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
         image_bindings_wellFormedF hi.core.wellFormedAndLive id)
-  obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
+  obtain ⟨Ω_e, hre, hie, htoe, hve, hfe, hke⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.noOutliveFrozen_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
-  rw [hctx] at hre hie
+  rw [hctx] at hre hie hke
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe, ← hk]
     refine envSubtype_endLifetimes hD (BC.EndCtx.of_killSet _ _) ?_ ?_
@@ -783,10 +786,12 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive)
   refine ⟨Ω_e.withCurFrame bs, hre.trans hrw, hiw,
     ⟨η, fun s hs => hη s (Finset.mem_union_right _ hs), ?_⟩, ?_,
-    envSubtype_preserves_var_frozen hs hve⟩
+    envSubtype_preserves_var_frozen hs hve, fun L hL => ?_⟩
   · simp only [Env.toBCWithSymbols, hb, env_substSymbols_perm_symm]
   · rw [hout]
     exact hfe
+  · exact (hke L hL).trans (Env.KillCarry.of_outFrames_eq hout fun a ha => by
+      rwa [EnvSubtype.hidden_eq hs] at ha)
 
 
 /-- `Value.HardHeadLive` in the intersection of two contexts. -/
@@ -832,9 +837,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.NoHardPendingIn.hardHeadsLive {Γ : BC.Lf
     both. -/
 private theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.hardCovered_inter
     {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
+    {A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
     {v : Value} (hA : v.HardHeadsLive A) (hB : v.HardHeadsLive B) :
-    v.HardCovered D Δ Γ C := by
+    v.HardCovered D Δ C := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       subst hsize
@@ -843,14 +848,14 @@ private theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.hardCovered_inter
 
 /-- One step of `Value.HardCovered.of_write_noHard`. -/
 private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ A B C : BC.LftCtx} {n n' c c' : Value} {e : PathElem}
+    {A B C : BC.LftCtx} {n n' c c' : Value} {e : PathElem}
     (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
     (hn : n.HardHeadsLive A) (hnB : n'.NoHardPendingIn B)
     (hhead : n.HardHeadLive A → n'.HardHeadLive A)
     (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
     (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
-    (hc : c.HardHeadsLive A → c'.NoHardPendingIn B → c'.HardCovered D Δ Γ C) :
-    n'.HardCovered D Δ Γ C := by
+    (hc : c.HardHeadsLive A → c'.NoHardPendingIn B → c'.HardCovered D Δ C) :
+    n'.HardCovered D Δ C := by
   refine .node (Value.HardHeadLive.inter hl (hhead hn.hardHeadLive) hnB.hardHeadLive)
     fun e' c'' h => ?_
   by_cases he : e' = e
@@ -865,9 +870,9 @@ private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     gives a value covered by endable sources, when the result has no hard head in `B` and the
     heads are checked in a context `C` containing the lifetimes live in both. -/
 private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) :
-    ∀ {u w u' : Value} {P : PathElems}, Write u P w u' → w.HardCovered D Δ Γ C →
-      u.HardHeadsLive A → u'.NoHardPendingIn B → u'.HardCovered D Δ Γ C := by
+    {A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) :
+    ∀ {u w u' : Value} {P : PathElems}, Write u P w u' → w.HardCovered D Δ C →
+      u.HardHeadsLive A → u'.NoHardPendingIn B → u'.HardCovered D Δ C := by
   intro u w u' P hwrite
   induction hwrite with
   | base hP hout =>
@@ -1197,8 +1202,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               have hsubX : BC.EnvSubtype D Δ.toBC (Γ.freshBelow γ) (Ωr.toBCWithSymbols ν') Ω' := by
                 rw [himgr]
                 exact hwidenFn (himgr ▸ image_bindings_wellFormedF hir.core.wellFormedAndLive ν')
-              obtain ⟨hframeR, hvarsR⟩ := hframe_c
-              obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
+              obtain ⟨hframeR, hvarsR, hkc_c⟩ := hframe_c
+              obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin, hkfin⟩ :=
                 callPtr_return protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
                   (by
                     /- every named binding of the caller's frame has no hard head dead in `Γ`,
@@ -1293,9 +1298,38 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                         have h := BC.Subtype.mono
                           (BC.Ctx.Le.killSet_self (Γ.freshBelow γ) {γ}) hsubχ
                         rwa [BC.LftCtx.killSet_freshBelow hfresh.1] at h
-                      exact .source hsubΓ
-                        (BC.Value.AllLiveLifetimes.endable _ (hcwf.2.substSymbols χ) hlT)
-                        hlT.allValid)
+                      /- the cover is stated in `Γ ∪ {hidden(Ωr), ∅}`: neither side mentions a
+                         hidden lifetime, all their lifetimes being live in `Γ.freshBelow γ` -/
+                      have hXnl : ∀ x ∈ Ωr.hidden, x ∉ (Γ.freshBelow γ).live := fun x hx =>
+                        hir.hiddenWf.not_live x (by simpa [Env.consAnonList] using hx)
+                      have hfree : ∀ x ∈ Ωr.hidden, x ∉ w.toBC.lifetimes := by
+                        intro x hx hm
+                        rw [← value_lifetimes_substSymbols ν, heq] at hm
+                        rcases BC.Value.mem_substDecl_lifetimes _ hm with h | ⟨τ, hτ, hmτ⟩
+                        · obtain ⟨α, hα, hαx⟩ := List.mem_map.mp h
+                          cases hαx
+                          exact hXnl x hx (hlγ x hα)
+                        · rw [hinst] at hτ
+                          obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ
+                          rcases BC.allLifetimes_replaceDead
+                              (BC.Value.lifetimes_subset_allLifetimes _ hmτ) with h | ⟨-, hnd⟩
+                          · subst h
+                            exact hXnl _ hx hγlive
+                          · exact hXnl x hx (by_contra fun hn => hnd (BC.LftDead.mem hn))
+                      have hTfree : ∀ x ∈ Ωr.hidden, x ∉ (τ_out.substSymbols χ).lifetimes :=
+                        fun x hx hm => hXnl x hx
+                          (Finset.mem_insert_of_mem (BC.Value.lifetimes_allLive hlT.allValid x hm))
+                      obtain ⟨⟨Xw, hwW, -⟩, -⟩ := hPv
+                      have hwL := (hwW.weak hD).toBCWF.toL
+                      have hcw := (hwW.weak hD).toBC_closed
+                      have hlTX : (τ_out.substSymbols χ).AllLiveLifetimes
+                          (Γ.extend Ωr.hidden []) :=
+                        hlT.mono fun _ h => BC.LftCtx.live_extend_nil h
+                      exact .source
+                        (BC.Subtype.extend_nil_of_not_mem hD hfree hTfree hwL hcw
+                          ((hsubΓ.closed_iff hD).mp hcw) hsubΓ)
+                        (BC.Value.AllLiveLifetimes.endable _ (hcwf.2.substSymbols χ) hlTX)
+                        hlTX.allValid)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
                 .callPtrBodyReturn (σ := σ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
@@ -1309,7 +1343,26 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 exact Set.mem_singleton _
               refine ⟨.state .unit Γ Ω_fin, hrule, ⟨hifin, η, η.injective, hmemOut⟩,
                 ⟨η, η.injective, fun s hs => (hηagree s hs).trans (hagree' s hs), hmemOut⟩,
-                ⟨?_, hvarsfin⟩⟩
+                ⟨?_, hvarsfin, ?_⟩⟩
+              swap
+              · /- the operand keeps the frames below the caller and adds no hidden lifetime;
+                   the call through the pointer carries as the inner call; the end of `γ`
+                   afterwards carries by `callPtr_return` -/
+                have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
+                  simpa only [Env.consAnonList_nil] using hi.hiddenWf.not_live
+                have hX' : ∀ x ∈ Ω.hidden, x ∉ (Γ.addLive γ).live := fun x hx hl => by
+                  rcases Finset.mem_insert.mp hl with rfl | hl
+                  · exact hγX hx
+                  · exact hX x hx hl
+                have hpre_k : Env.KillCarry D Δ Γ.frozen Γ Ω (Γ.freshBelow γ) (Ωl 1) :=
+                  ((Env.KillCarry.addLive hi hfresh hγX).trans
+                    (Env.KillCarry.of_ctxLe (Ξ := Γ.addLive γ) (Ξ' := Γ.freshBelow γ)
+                      ⟨fun _ hc => .assum (Finset.mem_union_left _ hc), fun _ hx => .mem hx⟩
+                      hX' hX')).trans
+                  (Env.KillCarry.of_outFrames_eq hframes₁ fun a ha =>
+                    EvalOp.hidden_mem heop (fun _ h => h) a
+                      (by rw [Env.hidden_consAnon]; exact List.mem_append_right _ ha))
+                exact (hpre_k.trans hkc_c).trans (hkfin _ (Finset.Subset.refl _))
               rw [← hframes₁]
               exact hframeR.trans hframefin
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs

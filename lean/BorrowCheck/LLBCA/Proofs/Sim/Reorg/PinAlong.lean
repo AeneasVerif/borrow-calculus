@@ -812,6 +812,118 @@ theorem Value.WellFormed.write_pinAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       rw [hc]
       exact hcompat
 
+/-- `Value.WellFormed.write_pinAlong` with the node's well-formedness asked only at the index
+    the write reaches it at (`Value.alphaAt`). -/
+theorem Value.WellFormed.write_pinAlong_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {w w' nt old : Value} {P : PathElems}
+    (hwrite : Write w P nt w') (hto : nt.toBC = old.toBC) :
+    ∀ {Α : BC.LftSet} {ad : Bool},
+      (old.WellFormed D Δ Γ (Value.alphaAt Γ Α w P) ad →
+        nt.WellFormed D Δ Γ (Value.alphaAt Γ Α w P) ad) →
+      w.WellFormed D Δ Γ Α ad → Read w P old → w.PinAlong P →
+      w'.WellFormed D Δ Γ Α ad := by
+  induction hwrite with
+  | base hP hout =>
+      intro Α ad hnode hwf hread _
+      subst hP hout
+      have h := hread.det (.base rfl rfl)
+      subst h
+      exact hnode hwf
+  | var hv hP _ _ _ | cyclicMutBorrow hv hP _ _ _ | pinnedMutBorrow hv hP _ _ _
+  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | activatedResBorrow hv hP _ _ _
+  | activatedResLoan hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
+      intro Α ad _ _ _ hpa
+      subst hv hP
+      exact (hpa.not_none rfl).elim
+  | derefBox hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      exact ih hto (by simpa only [Value.alphaAt] using hnode) hwf hr' hp'
+  | derefMutBorrow hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨hle, hcompat, hsub, hcw, hτ⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨hle, ?_, hsub, ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp', hτ⟩
+      unfold CompatType at hcompat ⊢
+      rw [hc]
+      exact hcompat
+  | shrLoan hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨hvis, hcw⟩ := hwf
+      exact ⟨hvis, ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp'⟩
+  | @resLoan v v_n out v_c v'_c res vis ℓ α₀ α τ_p β₀ β τ_f τs projs Pi hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      cases res with
+      | false => exact (hpa.not_none rfl).elim
+      | true =>
+          obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+          obtain ⟨h1, h2, h3, hcw, hcompat, h6, h7, -, h9, h10, h11, h12⟩ := hwf
+          have hc := hinner.toBC_congr hr' hto
+          refine ⟨h1, h2, h3, ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp', ?_, h6, h7, fun h => absurd h (by simp),
+            h9, h10, h11, h12⟩
+          unfold CompatType at hcompat ⊢
+          rw [hc]
+          exact hcompat
+  | fieldTuple hv hlookup hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread hlookup
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hwf_i := Values.WellFormed.get hwf _ hi
+      rw [hget] at hwf_i
+      exact Values.WellFormed.set hwf hi (ih hto (by simpa only [Value.alphaAt, hlookup] using hnode) hwf_i hr' hp')
+  | @fieldAdt v v_n out υ_f υ' T n cons αs τs υs ηs ζ φ f projs Pi hv hlookup hP hout hinner
+      ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread hlookup
+      obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨T_d, hd, h1, h2, h3, h4, h5, h6, hlenυ, hcompat, hhas, hwfυs, hwfa⟩ := hwf
+      have hwf_f := Values.WellFormed.get hwfυs f hf
+      rw [hget] at hwf_f
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨T_d, hd, h1, h2, h3, h4, h5, h6, ?_, ?_, ?_,
+        Values.WellFormed.set hwfυs hf (ih hto (by simpa only [Value.alphaAt, hlookup] using hnode) hwf_f hr' hp'), hwfa⟩
+      · simpa using hlenυ
+      · intro k hk hk'
+        by_cases hkf : k = f
+        · subst hkf
+          have h := hcompat k (by simpa using hk) hk'
+          rw [hget] at h
+          rw [List.getElem_set_self]
+          unfold CompatType at h ⊢
+          rw [hc]
+          exact h
+        · rw [List.getElem_set_ne (Ne.symm hkf)]
+          exact hcompat k (by simpa using hk) hk'
+      · intro hcons k hk hk'
+        by_cases hkf : k = f
+        · subst hkf
+          have h := hhas hcons k (by simpa using hk) hk'
+          rw [hget] at h
+          rw [List.getElem_set_self]
+          unfold HasType at h ⊢
+          rw [hc]
+          exact h
+        · rw [List.getElem_set_ne (Ne.symm hkf)]
+          exact hhas hcons k (by simpa using hk) hk'
+  | ifThenElse hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨hcw, h2, hcompat, h4, h5⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp', h2, ?_, h4, h5⟩
+      unfold CompatType at hcompat ⊢
+      rw [hc]
+      exact hcompat
+
 /-! ### Reads around a write along a pin path -/
 
 /-- **Reads after a write that keeps the children of the written node**, along a pin path: a

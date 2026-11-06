@@ -824,7 +824,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (fun hΓe => hback.mono (hΓe.ctxLe_empty)) hendable_r (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
-          exact (hα₀.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hfrozen.1)).elim) hvalid₁
+          exact (hα₀.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hfrozen.1)).elim)
+        (fun _ => by simpa only [Value.NoHardPendingIn] using hhard_r)
+        (fun _ _ => Value.NoHardPendingIn.hardCovered
+          (by simpa only [Value.NoHardPendingIn] using hhard_r))
+        (fun _ hk => (hk.elim rfl).elim) hvalid₁
         htarget₁
         (hinv.wellFormed.envRead_no_var_of_not_frozen hread
           (fun hf => (BC.LftDead.of_extend_nil hα₀).not_live ((Γ.killSet Alpha).frozenLive hf.1)))
@@ -931,7 +935,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
             hendable_r hold) (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
-          exact (hα₀.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hfrozen.1)).elim) hvalid₁
+          exact (hα₀.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hfrozen.1)).elim)
+        (fun _ => by simpa only [Value.NoHardPendingIn] using hhard_r)
+        (fun _ _ => Value.NoHardPendingIn.hardCovered
+          (by simpa only [Value.NoHardPendingIn] using hhard_r))
+        (fun _ hk => (hk.elim rfl).elim) hvalid₁
         htarget₁
         (hinv.wellFormed.envRead_no_var_of_not_frozen hread
           (fun hf => (BC.LftDead.of_extend_nil hα₀).not_live ((Γ.killSet Alpha).frozenLive hf.1)))
@@ -1312,10 +1320,22 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
         rfl
         (BC.Subtype.forgettable_leftRecCS hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
-    have hbindings₁ :
-        ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
-      have h := EnvWrite.endWrite_bindingsWf (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
-        hD (EndFieldCtx.self _) (by rw [hk0]; exact hinv.wellFormed.bindingsWf) hborrow hwrite_b
+    /- The kill side: the write transported in `Ξ` with the endability of the source lifted
+       there (`Env.ReorgInvariant.endableOrNoHardΞ`). The borrow's head dies; its kill-step cover
+       moves to the retained value, whose dying loan becomes a cyclic one. -/
+    have hcmlCov : v.HardCovered D Δ
+        ((Γ.killSet Alpha).extend Ω.hidden []) →
+        v'_c.HardCovered D Δ
+          ((Γ.killSet Alpha).extend Ω.hidden []) := fun hcov =>
+      Value.HardCovered.write hwriteInner hcmlSub
+        (fun h _ => (hα₀.not_live h).elim) (fun _ hk => (hk.elim rfl).elim) hreadInner
+        hvWf.annotationsWf hcov
+    have hpresB := EnvWrite.endWrite_preserves_transport_side
+        (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
+        (Γh := (Γ.killSet Alpha).extend Ω.hidden [])
+        hD (EndFieldCtx.self _) (by rw [hk0]; exact hinv.wellFormed.bindingsWf)
+        (by rw [hk0]; exact hinv.endableOrNoHardΞ) (by rw [hk0]; exact hinv.anonDroppable)
+        hborrow hwrite_b
         (fun {mode} hm => by
           have hmt : mode = true := hm rfl
           subst hmt
@@ -1323,11 +1343,37 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           exact hcmbWfAt)
         (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget hD (by rw [hk0]; exact hcmbWf) hcmbValid
           hborrowWf (by rw [hk0]; exact hcmbSub) hf)
-        (by rw [hk0]; exact hcmbEnd) (fun _ => by rw [hk0]; exact hcmbFrozen)
+        (by rw [hk0]; exact hcmbEnd) (fun h => (hα₀.not_live h.1).elim)
+        (fun h _ => (hα₀.not_live h).elim) hcmbSub
+        (fun _ hk => by
+          rcases hk with ⟨w, _, _, _, _, _, heq, -, hw⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨⟩, -⟩ |
+            ⟨_, _, _, _, _, _, _, _, _, ⟨⟩, -⟩
+          injection heq with _ _ _ _ _ hw'
+          subst hw'
+          exact .node trivial fun e c hc => by
+            cases e with
+            | cycle =>
+                simp only [Value.childAt, Option.some.injEq] at hc
+                subst hc
+                exact hcmlCov hw
+            | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc)
+        (by rw [hk0]; exact hcmbFrozen)
         (fun hΓe => hcmbSub.mono hΓe.ctxLe_empty) hinv.allValid hcmbValid
         (by
           rw [hk0]
           exact fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx))
+    have hbindings₁ :
+        ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
+      have h := hpresB.bindingsWf
+      rwa [hk0] at h
+    have hallΞ₁ : Env.EndableOrNoHard D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := by
+      have h : Env.EndableOrNoHard D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅)
+          ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := fun {_} {_} hm => hpresB.endable hm
+      rwa [hk0] at h
+    have hdropΞ₁ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := by
+      have h : Env.AnonDroppable D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Ω₁ :=
+        fun {_} {_} hm hb => hpresB.anonDroppable hm hb
       rwa [hk0] at h
     obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.reorgEnd_selfref (.single hstep) hinv.hiddenWf
     have hctx₁ : (Γ.killSet Alpha).extend Ω₁.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
@@ -1440,7 +1486,12 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hnosb₁ : Ω₁.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₁.hidden []) := by
       rw [hctx₁]
       exact hnosb₁Ξ
-    obtain ⟨hendable₁, hdrop₁⟩ := hinv.killSide_selfref hstep
+    have hendable₁ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+        ((Γ.killSet Alpha).extend Ω₁.hidden []) Ω₁ :=
+      hinv.endableOrNoHard_lower hhidMem hhw₁ hbindings₁ hallΞ₁
+    have hdrop₁ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω₁.hidden []) Ω₁ := by
+      rw [hctx₁]
+      exact hdropΞ₁
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
       ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
@@ -1970,10 +2021,22 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
     exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
       rfl
       (BC.Subtype.forgettable_leftRecCS hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
-  have hbindings₁ :
-      ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
-    have h := EnvWrite.endWrite_bindingsWf (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
-      hD (EndFieldCtx.self _) (by rw [hk0]; exact hinv.wellFormed.bindingsWf) hborrow hwrite_b
+  /- The kill side: the write transported in `Ξ` with the endability of the source lifted
+     there (`Env.ReorgInvariant.endableOrNoHardΞ`). A pinned borrow has no hard head; its
+     content's cover moves to the retained value, whose dying loan becomes a cyclic one. -/
+  have hcmlCov : v.HardCovered D Δ
+      ((Γ.killSet Alpha).extend Ω.hidden []) →
+      v'_c.HardCovered D Δ
+        ((Γ.killSet Alpha).extend Ω.hidden []) := fun hcov =>
+    Value.HardCovered.write hwriteInner hcmlSub
+      (fun h _ => (hα₀.not_live h).elim) (fun _ hk => (hk.elim rfl).elim) hreadInner
+      hvWf.annotationsWf hcov
+  have hpresB := EnvWrite.endWrite_preserves_transport_side
+      (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
+      (Γh := (Γ.killSet Alpha).extend Ω.hidden [])
+      hD (EndFieldCtx.self _) (by rw [hk0]; exact hinv.wellFormed.bindingsWf)
+      (by rw [hk0]; exact hinv.endableOrNoHardΞ) (by rw [hk0]; exact hinv.anonDroppable)
+      hborrow hwrite_b
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
@@ -1981,11 +2044,33 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
         exact hcmbWfAt)
       (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget hD (by rw [hk0]; exact hcmbWf) hcmbValid
         hborrowWf (by rw [hk0]; exact hcmbSub) hf)
-      (by rw [hk0]; exact hcmbEnd) (fun _ => by rw [hk0]; exact hcmbFrozen)
+      (by rw [hk0]; exact hcmbEnd) (fun h => (hα₀.not_live h.1).elim)
+      (fun _ hch => by
+        exact .node trivial fun e c hc => by
+          cases e with
+          | cycle =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact hcmlCov (hch .deref v rfl)
+          | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc)
+      hcmbSub (fun h _ => (h trivial).elim)
+      (by rw [hk0]; exact hcmbFrozen)
       (fun hΓe => hcmbSub.mono hΓe.ctxLe_empty) hinv.allValid hcmbValid
       (by
         rw [hk0]
         exact fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx))
+  have hbindings₁ :
+      ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
+    have h := hpresB.bindingsWf
+    rwa [hk0] at h
+  have hallΞ₁ : Env.EndableOrNoHard D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := by
+    have h : Env.EndableOrNoHard D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅)
+        ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := fun {_} {_} hm => hpresB.endable hm
+    rwa [hk0] at h
+  have hdropΞ₁ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω₁ := by
+    have h : Env.AnonDroppable D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Ω₁ :=
+      fun {_} {_} hm hb => hpresB.anonDroppable hm hb
     rwa [hk0] at h
   obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.reorgEnd_selfref (.single hstep) hinv.hiddenWf
   have hctx₁ : (Γ.killSet Alpha).extend Ω₁.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
@@ -2042,7 +2127,12 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
   have hnosb₁ : Ω₁.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₁.hidden []) := by
     rw [hctx₁]
     exact hnosb₁Ξ
-  obtain ⟨hendable₁, hdrop₁⟩ := hinv.killSide_selfref hstep
+  have hendable₁ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω₁.hidden []) Ω₁ :=
+    hinv.endableOrNoHard_lower hhidMem hhw₁ hbindings₁ hallΞ₁
+  have hdrop₁ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω₁.hidden []) Ω₁ := by
+    rw [hctx₁]
+    exact hdropΞ₁
   exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), τ_c, v'_c,
     ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv, hwrite_b.read_written,
     hvalid₁, hlt, htarget₁,

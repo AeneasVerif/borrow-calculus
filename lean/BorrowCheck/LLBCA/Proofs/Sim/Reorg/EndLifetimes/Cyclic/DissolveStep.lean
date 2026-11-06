@@ -147,13 +147,16 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     have hle := Value.hardCountIn_le_of_forall hclean
     have hz := Value.hardCountIn_eq_zero_iff_noHard.mpr (hcurNoHard hβ₀)
     omega
-  have hlocal := Env.preserve_cyclicResBorrow_local
-    (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅) hinv.wellFormed.declsWf
+  obtain ⟨hlocal, hallΞ₂, hdropΞ₂⟩ := Env.preserve_cyclicResBorrow_local
+    (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
+    (Γh := (Γ.killSet Alpha).extend Ω.hidden []) hinv.wellFormed.declsWf
     (fun α hα => by rw [hk0]; exact ((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hα)
-    (by rw [hk0]; exact hinv.wellFormed.bindingsWf) hinv.allValid
+    (by rw [hk0]; exact hinv.wellFormed.bindingsWf)
+    (by rw [hk0]; exact hinv.endableOrNoHardΞ)
+    (by rw [hk0]; exact hinv.anonDroppable) hinv.allValid
     hloan hborrow hdisj hto (by rw [hk0]; exact hwout) hwLoan hwBorrow hnoVar hlout
-    (by rw [hk0]; exact hliveΞ)
-  rw [hk0] at hlocal
+    (by rw [hk0]; exact hliveΞ) houtNoHard
+  rw [hk0] at hlocal hallΞ₂ hdropΞ₂
   have hreserved := Env.resolveReserved_reservedPairs hwfH
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks hliveΞ
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
@@ -232,7 +235,12 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha x ((hhidMem x).1 hx)
   have hwk₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     (Env.WellFormed.extend_hidden_iff hX₂).mp (by rw [hctx₂]; exact hw₂)
-  obtain ⟨hendable₂, hdrop₂⟩ := hinv.killSide_selfref hstep
+  have hendable₂ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ :=
+    hinv.endableOrNoHard_lower hhidMem hhw₂ hlocal hallΞ₂
+  have hdrop₂ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ := by
+    rw [hctx₂]
+    exact hdropΞ₂
   exact ⟨Ω₂, out, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     { group := hinv.group
       endable := hendable₂
@@ -505,7 +513,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     omega
   obtain ⟨hinv₂, hnosb₂⟩ :=
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
-      hsequence hto_r hwf_r hendable_r hlinks_r hwrite_l
+      hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
       hstep hvalid₂ htarget₂
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/

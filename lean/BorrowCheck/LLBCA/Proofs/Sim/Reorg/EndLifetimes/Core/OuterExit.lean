@@ -470,6 +470,18 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       have heq := EnlargeCyclicSets.cyclicSetsEq he
       exact ⟨Env.OuterFramesFrozen.of_cyclicSetsEq hF heq, hC.of_cyclicSetsEq heq⟩
 
+/-- `Env.OuterFramesFrozen.reorgEnd_exit`, together with the absence of cycle entries at visible
+    outer paths. -/
+theorem Env.OuterFramesFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
+    (hsteps : ReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω') :
+    Env.OuterFramesFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
+  induction hsteps with
+  | refl => exact ⟨h, hclosed.outerCycleFree⟩
+  | tail _ hstep ih => exact hstep.outerFramesFrozen hgroup ih.1 ih.2
+
 /-- **The *outer frames are frozen* invariant at the exit of the runtime phase of
     `Reorg-EndLifetimes`.** It holds at phase entry together with `closed_cycles`; every runtime
     step keeps it, along with the absence of cycle entries at visible outer paths
@@ -480,12 +492,8 @@ theorem Env.OuterFramesFrozen.reorgEnd_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
     (hsteps : ReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω') :
-    Env.OuterFramesFrozen Γ Ω' := by
-  have key : Env.OuterFramesFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
-    induction hsteps with
-    | refl => exact ⟨h, hclosed.outerCycleFree⟩
-    | tail _ hstep ih => exact hstep.outerFramesFrozen hgroup ih.1 ih.2
-  exact key.1
+    Env.OuterFramesFrozen Γ Ω' :=
+  (h.reorgEnd_exit_cycleFree hgroup hclosed hsteps).1
 
 end BorrowCheck.LLBCA
 

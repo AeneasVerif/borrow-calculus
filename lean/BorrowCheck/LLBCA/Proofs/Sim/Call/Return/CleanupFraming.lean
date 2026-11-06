@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.NamedCleanupFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndCarry
 
 @[expose] public section
 
@@ -15,6 +16,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hsim : Env.SimInvariant D Δ Γ [] Ω)
     (houter : Env.OuterFramesFrozen Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -23,7 +25,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
+      ∀ L, Env.KillCarry D Δ L (Γ.killSet Alpha) Ω (Γ.killSet Alpha) Ω' := by
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
   have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
     (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
@@ -44,6 +47,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     ReorgEnd.outerFramesFrozen_cycleFree hinv.group hbatch houter hclosed.outerCycleFree
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checked (by rw [hctxB]; exact hsbatch)
+      (by rw [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
   have hctxH : (Γ.killSet Alpha).extend Ω_h.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
     (BC.LftCtx.extend_nil_congr _
       (Env.HiddenWfEnd.reorgEnd_selfref hhard.toReorgEnd hibatch.hiddenWf).1).trans hctxB
@@ -79,7 +83,12 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rwa [hctxC, hhidE, hctxH] at h
   have hchecked := hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
   have hframe := (ReorgEnd.Checked.namedOuterFrame hinv.group hchecked hFbatch hCbatch).1
-  exact ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
-    hvf, hbatchFrame.trans hframe⟩
+  refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
+    hvf, hbatchFrame.trans hframe, fun L => ?_⟩
+  obtain ⟨hkb, hhb⟩ := Env.KillCarry.shrEnvEnd (D := D) (Δ := Δ) (L := L)
+    (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω)
+    fun _ _ _ _ _ _ hr =>
+      (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
+  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked)
 
 end BorrowCheck.LLBCA.Call

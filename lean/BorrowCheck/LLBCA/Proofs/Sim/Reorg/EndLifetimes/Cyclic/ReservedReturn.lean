@@ -379,7 +379,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l) true)
     (hlF : v_f.AllValidLifetimes (Γ.extend Ω.hidden []))
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
-    ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
+    (∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true) ∧
+      Env.EndableOrNoHard D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        ((Γ.killSet Alpha).extend Ω.hidden []) Ω' ∧
+      Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω' := by
   classical
   have hD := hinv.wellFormed.declsWf
   have hk0 := BC.LftCtx.killSet_empty ((Γ.killSet Alpha).extend Ω.hidden [])
@@ -470,9 +473,13 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         split
         · trivial
         · exact hlLoan.2.1
-  have h := hwrite.endWrite_bindingsWf (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅) hD
+  have hloanDying : ¬ (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).HardHeadLive
+      ((Γ.killSet Alpha).extend Ω.hidden []) := fun h => hdead.not_live h
+  have h := hwrite.endWrite_preserves_transport_var (Γ := (Γ.killSet Alpha).extend Ω.hidden [])
+    (Alpha := ∅) (Γh := (Γ.killSet Alpha).extend Ω.hidden []) hD
     (EndFieldCtx.self _)
-    (by rw [hk0]; exact hinv.wellFormed.bindingsWf) hloan
+    (by rw [hk0]; exact hinv.wellFormed.bindingsWf) (by rw [hk0]; exact hinv.endableOrNoHardΞ)
+    (by rw [hk0]; exact hinv.anonDroppable) hloan
     (fun {mode} hm _ => by
       have he : mode = true := hm rfl
       subst mode
@@ -483,6 +490,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       rw [hk0] at hside
       exact hforget hΓe hside hf)
     (by rw [hk0]; exact hendable)
+    (fun h => (hloanDying h.hardHeadLive).elim) (fun h _ => (hloanDying h).elim) hback
+    (fun _ hk => (hk.elim rfl).elim)
     (fun _ hf => by
       rw [hk0] at hf
       exact (hdead.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hf.1)).elim)
@@ -490,7 +499,13 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     (fun x hx => by
       rw [hk0]
       exact (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx))
-  rwa [hk0] at h
+  have hbw := h.bindingsWf
+  have hall : Env.EndableOrNoHard D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅)
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω' := fun {_} {_} hm => h.endable hm
+  have hdrop : Env.AnonDroppable D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Ω' :=
+    fun {_} {_} hm hb => h.anonDroppable hm hb
+  rw [hk0] at hbw hall hdrop
+  exact ⟨hbw, hall, hdrop⟩
 
 end BorrowCheck.LLBCA
 

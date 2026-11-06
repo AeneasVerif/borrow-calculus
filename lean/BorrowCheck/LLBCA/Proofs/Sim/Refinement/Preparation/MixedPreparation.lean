@@ -70,6 +70,26 @@ theorem MatchPreparation.refinement
   | cyclic h => exact h.refinement
   | trans h₁ h₂ ih₁ ih₂ => exact ih₁.trans ih₂
 
+/-- Every binding decreases ordinarily onto its cyclic snapshot
+    (`Value.cyclicSnapshot_ordinaryBases`). -/
+theorem Env.OrdinaryBases.cyclicSnapshotPrefix
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {bases : SnapTable}
+    (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases) (n : Nat) :
+    Env.OrdinaryBases D Δ (Γ.extend Ω.hidden []) Ω (Ω.cyclicSnapshotPrefix bases n) := by
+  intro i v v' hv hv'
+  obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hv
+  simp only at heq
+  subst old
+  unfold Env.lookup at hv'
+  rw [Env.cyclicSnapshotPrefix_bindings, hget] at hv'
+  simp only [Option.map_some, Option.some.injEq] at hv'
+  subst hv'
+  split
+  · exact (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf
+      (hΩ.bindingsWf _ (List.mem_of_getElem? hget)) (hΩ.snapshot_bounds htable hv)).1
+  · exact .refl v
+
 /-- Construct a genuine cyclic component of mixed preparation at any binding.
     The returned table records the previous retained images for subsequent
     finite-observation arguments. -/
@@ -94,7 +114,10 @@ theorem MatchPreparation.snapshot
     (hΩ.snapshot_bounds htable hlook)
   exact ⟨bases, .cyclic ⟨.step hstep (.refl rfl), Env.CyclicRepr.update hget hr,
     himages, Env.curFrame_bindings_length_update _ _ _,
-    Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅)⟩, htable, hinv'⟩
+    Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅),
+    Env.OrdinaryBases.update hlook (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf
+      (hΩ.bindingsWf _ (List.mem_of_getElem? hget)) (hΩ.snapshot_bounds htable hlook)).1⟩,
+    htable, hinv'⟩
 
 theorem MatchPreparation.frameLength
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -116,8 +139,10 @@ theorem MatchPreparation.snapshot_all
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, htable, hr, hi, hv, himages, hframe, hbc⟩ :=
     hinv.cyclicSnapshot_refines
-  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe, Ω.cyclicSnapshotPrefix_spineVis bases _⟩,
-    htable, hi⟩
+  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe, Ω.cyclicSnapshotPrefix_spineVis bases _,
+    Env.OrdinaryBases.cyclicSnapshotPrefix hΩ htable _⟩, htable, hi⟩
 
 theorem MatchPreparation.of_snapshotTables
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -135,7 +160,9 @@ theorem MatchPreparation.of_snapshotTables
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hprep : MatchPreparation D Δ Γ source (source.cyclicSnapshot bases) :=
         .cyclic ⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _,
-          source.cyclicSnapshotPrefix_spineVis bases _⟩
+          source.cyclicSnapshotPrefix_spineVis bases _,
+          Env.OrdinaryBases.cyclicSnapshotPrefix
+            (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive) hs _⟩
       exact .trans hprep (ih hi)
 
 /-- Old shared observations survive arbitrary finite mixed preparation, even

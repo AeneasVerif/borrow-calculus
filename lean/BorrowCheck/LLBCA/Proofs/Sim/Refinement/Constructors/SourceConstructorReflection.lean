@@ -547,7 +547,8 @@ private theorem source_constructor_reflection_exact
                 simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil,
                   BC.LftCtx.kill] at hlenV htypes
                 have hn : vs.length = fields.length := hlenV.trans hlen
-                simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte]
+                simp only [Value.cyclicSnapshot, Value.toBC, List.isEmpty_nil, Bool.true_or,
+                  Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte]
                 refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
                   (by simpa only [List.length_map, SnapTable.realizeFields_length,
                     Values.cyclicSnapshot_length] using hn) ?_

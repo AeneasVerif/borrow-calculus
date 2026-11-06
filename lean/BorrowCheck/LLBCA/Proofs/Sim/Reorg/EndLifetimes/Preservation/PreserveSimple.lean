@@ -138,9 +138,9 @@ private structure SimpleLocal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γe : BC.LftCtx)
     Forgettable D Δ Γe Α inside old → Forgettable D Δ Γe Α inside new
   endable : old.Endable D Δ Γe → new.Endable D Δ Γe
   noHard : old.NoHardPendingIn Γe → new.NoHardPendingIn Γe
-  covered : ∀ {Γs : BC.LftCtx}, old.HardHeadLive Γe →
-    (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γs Γe) →
-    new.HardCovered D Δ Γs Γe
+  covered : old.HardHeadLive Γe →
+    (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γe) →
+    new.HardCovered D Δ Γe
   frozen : old.Frozen Γe → new.Frozen Γe
   sub : ∀ {Α : BC.LftSet}, old.WellFormed D Δ Γe Α true → Subtype D Δ Γe Α Λ old new
   back : BC.Subtype D Δ.toBC Γe ∅ new.toBC old.toBC
@@ -165,8 +165,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hstep : DirectSimpleEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω')
     (hkill : ¬ old.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
-      old.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) →
-      new.HardCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []))
+      old.KillStepCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []) →
+      new.HardCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []))
     (hloc : ∀ {Γe : BC.LftCtx}, BC.Ctx.Le ((Γ.killSet Alpha).extend Ω.hidden []) Γe →
       Γe.frozen = (Γ.killSet Alpha).frozen → SimpleLocal D Δ Γe Ω.loanSet old new) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
