@@ -798,6 +798,17 @@ theorem Value.LowerAlong.child {v c : Value} {e : PathElem} {P : PathElems}
       exact hc ▸ h
   next => exact h.elim
 
+/-- A `Value.LowerAlong` path continues below a node it reads. -/
+theorem Value.LowerAlong.of_read {v w : Value} {A B : PathElems} (h : v.LowerAlong (A ++ B))
+    (hr : Read v A w) : w.LowerAlong B := by
+  induction A generalizing v with
+  | nil =>
+      obtain rfl : w = v := Read.det hr (.base rfl rfl)
+      simpa using h
+  | cons e A ih =>
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      exact ih (Value.LowerAlong.child h hc) hrc
+
 /-- No mutable borrow is crossed by a `Value.LowerAlong` path. -/
 theorem Value.LowerAlong.not_mutBorrow {v : Value} {A B : PathElems} {e : PathElem}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
@@ -904,6 +915,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
   have hrsub : Subtype D Δ Γe ∅ Ω.loanSet root out :=
     hwr.subtype_write hD hnv hwQ hrwf hrvalid hsubF
       (fun _ _ => by rw [hto']; exact .refl rfl) hrval
+      (Env.hiddenLive_of_lookup hl Γ)
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
   obtain ⟨hmb, hsb⟩ := hrsub.linked (hwf.mutBorrowLinkedH_of_envRead hread)
     (hwf.sharedBorrowLinkedH_of_envRead hread)
@@ -959,8 +971,59 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
           subst this
           rw [Write.det hwF₁ hwF'] at hw₁
           exact hw₁.toBC_congr hcs hto'
+  -- `outer_revealed_covered`: the lowered borrow sits in a field of the folded value at `Q`, at
+  -- a path BC does not see; a cover above it keeps its forgettability (`BC.Forgettable.lowerCur`)
+  have hFwrite : ∀ (R c' : PathElems) (x x' : Value), Q = R ++ c' → Read root R x →
+      Write x (c' ++ .field k :: S) (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) x' →
+      x'.toBC = x.toBC := by
+    intro R c' x x' hQ hx hwx
+    rw [hQ] at hF
+    obtain ⟨x₀, hx₀, hx₀F⟩ := hF.split
+    obtain rfl : x₀ = x := Read.det hx₀ hx
+    obtain ⟨F₁, F₁', hF₁, hwF₁, hwc'⟩ := Write.split hwx
+    obtain rfl : F₁ = _ := Read.det hF₁ hx₀F
+    rw [Write.det hwF₁ hwF'] at hwc'
+    exact hwc'.toBC_congr hx₀F hto'
+  have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update π.pos out) := by
+    have h₀ : Env.OuterRevealedCovered D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
+    refine h₀.swap_of hl hm hwfull (.inl ?_) (fun e => by cases e <;> rfl)
+      (fun e _ => by cases e <;> rfl) (by simp [Value.hardInitLfts]) ?_ (fun a => by rw [hhid])
+    · intro hv
+      rw [hπ] at hv
+      have h' := Value.visibleAlong_append_read hv hF
+      simp [Value.VisibleAlong] at h'
+    · intro R T x x' Α inside hRT hx hwx hf
+      rw [hπ] at hRT
+      rcases List.append_eq_append_iff.mp hRT with ⟨a', hRa, hrest⟩ | ⟨c', hQc, hT⟩
+      · cases a' with
+        | nil =>
+            simp only [List.nil_append] at hrest
+            subst hrest
+            rw [hFwrite R [] x x' (by simpa using hRa.symm) hx (by simpa using hwx)]
+            exact hf
+        | cons a₁ a'' =>
+            simp only [List.cons_append, List.cons.injEq] at hrest
+            obtain ⟨rfl, rfl⟩ := hrest
+            rw [hRa] at hx
+            obtain ⟨F₂, hF₂, hF₂x⟩ := hx.split
+            obtain rfl : F₂ = _ := Read.det hF₂ hF
+            obtain ⟨c, hc, hcx⟩ := Read.cons_iff.mp hF₂x
+            simp only [Value.childAt, hk, Option.some.injEq] at hc
+            subst hc
+            obtain ⟨x₁, hx₁, hx₁T⟩ := hrS.split
+            obtain rfl : x₁ = x := Read.det hx₁ hcx
+            have hlow := Write.toBC_lowerCur
+              (L := fun p c => BC.Subtype D Δ.toBC Γe ∅ c p) hx₁T hwx
+              (Value.LowerAlong.of_read hlS hx₁) hlive
+            have hxw : x₁.toBC.WellFormed D Δ.toBC :=
+              ((hrwf.read_at hx hD).weak hD).toBCWF
+            exact BC.Forgettable.lowerCur hD hlow hxw (BC.Ctx.Le.refl _) hf
+      · subst hT
+        rw [hFwrite R c' x x' hQc hx hwx]
+        exact hf
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
-    hinv.subtypeNamed hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks
+    hinv.subtypeNamed hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks horc
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/

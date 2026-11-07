@@ -845,6 +845,10 @@
 #let ppinnedlinks(d, dl, g, o) = $#box[#raw("pinned_links")$(#d, #dl, #g, #o)$]$
 /// Kill-steps of the borrows in contents that BC cannot update: frozen_kill_steps(𝒟, Δ, Γ, Ω)
 #let pfrozenkillsteps(d, dl, g, o) = $#box[#raw("frozen_kill_steps")$(#d, #dl, #g, #o)$]$
+/// Hard initial lifetimes of a node: hard_lfts(v)
+#let phardlfts(v) = $#box[#raw("hard_lfts")$(#v)$]$
+/// Forgettable covers of the revealed lifetimes in outer contents: outer_revealed_covered(𝒟, Δ, Γ, Ω)
+#let pouterrevealed(d, dl, g, o) = $#box[#raw("outer_revealed_covered")$(#d, #dl, #g, #o)$]$
 
 #let avbox(v) = $#kw("Box") #v$
 

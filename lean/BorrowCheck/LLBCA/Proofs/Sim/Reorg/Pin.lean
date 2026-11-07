@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinAlong
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinsPending
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 
 /-!
 # Reorg-PinDeadMutableBorrow keeps the simulation invariant
@@ -502,7 +503,9 @@ theorem Write.ownInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     binding, pinning a dead mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}` is an
     LLBCα reorganization that keeps `sim_inv` with pins pending and the BC view. The pin makes
     the paths below it invisible: a pending dead mutable borrow there (visible, with a hidden
-    initial lifetime) needs the live form of `frozen_kill_steps`, `hnest`. -/
+    initial lifetime) needs the live form of `frozen_kill_steps`, `hnest`. The pinned path is in
+    the current frame or invisible (`hloc`): a pin at a visible outer path would make a typed
+    container whose content `outer_revealed_covered` does not cover. -/
 theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
@@ -512,6 +515,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     (hpa : root.PinAlong π.projs)
     (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω')
+    (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs)
     (hnest : ∀ (π_b : Path) (ℓ' : LoanId) (a₀ : Lifetime) (p₀ p : BC.Value) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ' a₀ none p₀ p w) → Ω.VisiblePath π_b → a₀ ∈ Ω.hidden →
         HasType D Δ (Γ.extend Ω.hidden []) ∅ w p) :
@@ -564,8 +568,16 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     rw [h] at hS
     have := congrArg List.length hS
     simp at this
-  refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    Env.toBC_update_of_toBC hl hto⟩
+  have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update π.pos root') := by
+    have hhid' : ∀ a, a ∈ (Ω.update π.pos root').hidden ↔ a ∈ Ω.hidden := fun a => by
+      rw [hhid]
+    rcases hloc with hlt | hnv
+    · exact hinv.outerRevealedCovered.envWrite_of_lt hw hlt hhid'
+    · exact hinv.outerRevealedCovered.swap hl hm hwr (.inl hnv) (fun e => (hc e).symm)
+        (fun e _ => by cases e with | _ => rfl) (by simp [Value.hardInitLfts])
+        (by simp [Value.toBC]) hhid'
+  refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_,
+    horc⟩, Env.toBC_update_of_toBC hl hto⟩
   · -- anonymous bindings are untouched
     simp only [Env.consAnonList, hhid]
     intro b v hv hb
@@ -790,8 +802,8 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         exact hs₀ ha
 
 /-- **Reorg-PinDeadMutableBorrow is simulated**: at a pin path of a named binding, pinning a dead
-    mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}` is an LLBCα reorganization that
-    keeps `sim_inv` and the BC view. -/
+    mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}`, in the current frame or at an
+    invisible path, is an LLBCα reorganization that keeps `sim_inv` and the BC view. -/
 theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
@@ -800,10 +812,11 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω')
+    (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hpin : Ω.HiddenPinned := hinv.hiddenPinned
-  obtain ⟨hreorg, hinv', hto⟩ := hinv.toPending.pinDeadMutBorrow hget hm hpa hsub hw
+  obtain ⟨hreorg, hinv', hto⟩ := hinv.toPending.pinDeadMutBorrow hget hm hpa hsub hw hloc
     (fun _ _ _ _ _ _ hr hv ha => absurd ha (hpin.not_hidden_of_visible hr hv))
   refine ⟨hreorg, hinv'.toSimInvariant ?_, hto⟩
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]

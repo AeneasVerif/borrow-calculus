@@ -394,7 +394,10 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact hb
   refine ⟨⟨hw', by rw [hhid]; exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
-    fun x v hm => hhid ▸ h.hiddenPinned x v (hnamed x v hm), hpl, hfks⟩
+    fun x v hm => hhid ▸ h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
+    h.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
+      rw [Env.outFrames_consAnonList] at hq ⊢
+      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])⟩
   exact h.core.outerFrozen.consAnonList (fun q hq => popFrame_outer_subset Ω hq)
 
 /-- At a fixed lifetime context, popping retains the full invariant and

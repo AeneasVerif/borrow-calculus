@@ -165,7 +165,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (hwf.mutBorrowLinkedH_of_envRead hread)
       (hwf.sharedBorrowLinkedH_of_envRead hread) hread.loanSet_subset
       (BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftCtx.live_extend_nil h) hvalid)
-      hwf.declsWf
+      hwf.declsWf (hread.hiddenLive _)
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
@@ -178,6 +178,9 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (houter.shrink (fun p hp => by
       rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp))
     (Env.curFrame_bindings_length_update Ω i out)
+    (Env.OuterRevealedCovered.envWrite_of_lt (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
+      (.base hlook (.base rfl rfl) rfl) hi (fun a => by
+        simp only [hb.hidden_eq]))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -272,7 +275,12 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
           (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
           (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
-      hsel.1, hsel.2.1, hsel.2.2⟩
+      hsel.1, hsel.2.1, hsel.2.2,
+      Env.OuterRevealedCovered.consAnonList (held := []) (held' := [out]) hinv.outerRevealedCovered
+        (fun q hq => by
+          rwa [Env.outFrames_bindings_update_of_lt _ _ _
+            (Env.lt_curFrame_length_of_findVarPos hfind)] at hq)
+        (Env.mem_hidden_movePlace hr hwr rfl rfl)⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr
       (Value.ClosedCycles.bot (by simp))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu

@@ -55,7 +55,8 @@ theorem fields_hidden_of_declared {Γ : BC.LftCtx} {X : List Lifetime} (hD : D.W
 
 /-- **The fit step.** A Reorg-Subtype inside the folded value at a writable pin path, fitting
     its fields to the declared field types, keeps `sim_inv` and the BC view, and leaves no
-    lifetime hidden by another folded value in the fields' BC views. The premise `hin`
+    lifetime hidden by another folded value in the fields' BC views. The folded value is in the
+    current frame (`hcur`: a reveal goes through a mutable place). The premise `hin`
     (`frozen_kill_steps` at and below the folded value after the fit) is the one the retargeting
     of the fields must provide (`RetargetedBindings.pinFacts_selfref`, w3). -/
 theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -76,6 +77,7 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Value.adt T n false (some αs) τs υs ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad →
       (Value.adt T n false (some αs) τs υs' ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
+    (hcur : π.pos < Ω.curFrame.bindings.length)
     (hT : D.HasTypeDecl T T_d)
     (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hfit : ∀ υ ∈ υs', υ.toBC ∈ T_d.fieldTypes n αs τs (ηs.map some)) :
@@ -83,7 +85,7 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Ω.update π.pos out).toBC = Ω.toBC ∧
       ∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ (Ω.update π.pos out).hidden → a ∈ ηs := by
   obtain ⟨hr, hinv', hto⟩ :=
-    hinv.subtypeInsideFolded hget hwr hpa hw hsub hnv hnode hin
+    hinv.subtypeInsideFolded hget hwr hpa hw hsub hnv hnode hin hcur
   have hcons : Env.consAnonList [] (Ω.update π.pos out) = Ω.update π.pos out := by
     simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ (Ω.update π.pos out) := hcons ▸ hinv'.hiddenWf

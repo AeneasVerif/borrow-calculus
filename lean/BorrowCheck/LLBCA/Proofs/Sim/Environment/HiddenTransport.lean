@@ -458,6 +458,16 @@ theorem EnvRead.hidden_subset {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω
   cases h with
   | base hl hr => exact fun η hη => Env.mem_hidden_of_lookup hl η (hr.hidden_subset η hη)
 
+/-- The hidden lifetimes of a binding of `Ω` are live in `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem Env.hiddenLive_of_lookup {Ω : Env} {i : Nat} {w : Value} (hl : Ω.lookup i = some w)
+    (Γ : LftCtx) : w.HiddenLive (Γ.extend Ω.hidden []) :=
+  fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (Env.mem_hidden_of_lookup hl η hη))
+
+/-- The hidden lifetimes of a value read in `Ω` are live in `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem EnvRead.hiddenLive {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
+    (Γ : LftCtx) : v.HiddenLive (Γ.extend Ω.hidden []) :=
+  fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (h.hidden_subset η hη))
+
 theorem Env.mem_hidden_update {Ω : Env} {i : Nat} {w : Value} :
     ∀ η ∈ (Ω.update i w).hidden, η ∈ Ω.hidden ∨ η ∈ w.hidden := by
   intro η hη
@@ -1379,6 +1389,114 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
       | true =>
           simp only [Value.toBC, BC.Value.lifetimes]
           exact lifetimes_foldl_set_visible hget (ih (hread.after_child hget))
+
+/-! ### `outer_revealed_covered` from the current state
+
+`Env.OuterRevealedCovered` exempts the hidden lifetimes. A lifetime hidden by a binding other than
+the outer root it is read in is live and unconstrained in `Γ ∪ {hidden(Ω), ∅}`; such a lifetime
+is covered by the state alone (`reports/bc3-assess-outer-bot.md` §2). This is what a step that
+reveals a hidden lifetime (Reorg-Unfold) or drops one (a current-frame subtyping) needs. -/
+
+/-- TODO(selfref): `reports/bc3-assess-outer-bot.md` §2, the inversion lemmas. Below a typed
+    container `y` at a visible path of a named outer binding `root`, a node `u` other than a
+    mutable borrow, read along a path crossing no forgettability source, with a hard initial
+    lifetime `a` hidden by a binding other than `root` (so `a` is live and unconstrained in
+    `Ξ = Γ ∪ {hidden(Ω), ∅}`, `hidden_wf`), has an ancestor-or-self `w` below `y` whose BC
+    view is forgettable in `Ξ`. Missing, in this order:
+    (1) the BC view of `u` mentions `a`: local well-formedness (`Value.WellFormed`, `α₀ ≤ α`
+        for an ML, RB and RL, `α₀ ≤ β₀` for an RB) and the liveness of the currents
+        (`Value.AllValidLifetimes`) force the current lifetime to be `a`; a cyclic reserved
+        borrow lies inside its loan's content (`Env.ClosedCycles`), a forgettability source;
+    (2) the stored type of `y` does not mention `a`: `hidden_wf` for the named view of `root`
+        gives it for `τ_c` (PMB, CMB) and for the stored arguments of a folded `y`; the field
+        types of a folded `y` are built from those and from `y`'s own hidden lifetimes, which do
+        not contain `a` (`a ∉ root.hidden`); an anchored `y` is below a bottom (`anchors_hidden`)
+        hence never at a visible path;
+    (3) the inversion of the content typing (`has_type(Ξ, ∅, v_c, τ_c)`, or the field typing of a
+        folded `y`) along the path of `u`: a view mentioning a live unconstrained `a` reaches an
+        `a`-free type only through Subtype-Bot (Subtype-MutableLoan needs `a ≤ β`, hence
+        `β = a`; Dead-Left needs `a` dead), whose premise is the forgettability of an
+        ancestor-or-self, possibly through Forgettable-Subtype at a type argument (§1.3). -/
+theorem Env.OuterRevealedCovered.hidden_elsewhere {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hcc : Env.ClosedCycles Ω) {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem}
+    {R : PathElems} {y c u : Value}
+    (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings)
+    (hvis : root.VisibleAlong Q₀) (hy : Read root Q₀ y) (hct : y.IsContentContainer)
+    (hyc : y.childAt e = some c) (hu : Read c R u) (hfree : root.ForgetFreeAlong (Q₀ ++ e :: R))
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    {a : Lifetime} (ha : a ∈ u.hardInitLfts) (hah : a ∈ Ω.hidden) (hroot : a ∉ root.hidden) :
+    ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
+      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC := by
+  sorry
+
+/-- The hard initial lifetimes of a node with valid lifetimes are live. -/
+theorem Value.AllValidLifetimes.hardInitLfts_live {Γ : BC.LftCtx} {u : Value}
+    (h : Value.AllValidLifetimes Γ u) : ∀ a ∈ u.hardInitLfts, BC.LftLive Γ a := by
+  intro a ha
+  cases u with
+  | mutLoan => simp only [Value.hardInitLfts, Finset.mem_singleton] at ha; exact ha ▸ h.1
+  | resLoan res =>
+      cases res with
+      | true =>
+          simp only [Value.hardInitLfts, if_true, Finset.mem_insert, Finset.mem_singleton] at ha
+          rcases ha with rfl | rfl
+          · exact h.1
+          · exact h.2.2.1
+      | false =>
+          simp only [Value.hardInitLfts, Bool.false_eq_true, if_false,
+            Finset.mem_singleton] at ha
+          exact ha ▸ h.2.2.1
+  | resBorrow =>
+      simp only [Value.hardInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
+      rcases ha with rfl | rfl
+      · exact h.1
+      · exact h.2.2.1
+  | cyclicResLoan => simp only [Value.hardInitLfts, Finset.mem_singleton] at ha; exact ha ▸ h.1
+  | cyclicResBorrow => simp only [Value.hardInitLfts, Finset.mem_singleton] at ha; exact ha ▸ h.1
+  | bot o => cases o with | _ => simp [Value.hardInitLfts] at ha
+  | _ => simp [Value.hardInitLfts] at ha
+
+/-- **`outer_revealed_covered` holds vacuously when every live lifetime is frozen**: the hard
+    initial lifetimes of every node are live in `Γ ∪ {hidden(Ω), ∅}` (`Env.AllValidLifetimes`),
+    hence frozen or hidden. This is the state right after `freeze_all` (Eval-Call). -/
+theorem Env.OuterRevealedCovered.of_live_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hal : Env.AllValidLifetimes Γ Ω) (hfr : Γ.live ⊆ Γ.frozen) :
+    Env.OuterRevealedCovered D Δ Γ Ω := by
+  intro x root Q₀ e R y c u hmem _ hy _ hyc hu _ _ ⟨a, ha, hfz, hh⟩
+  have hroot := hal _ (Env.mem_bindings_of_mem_outFrames hmem)
+  have hu' := Value.AllValidLifetimes.read hroot (hy.append (Read.cons_iff.mpr ⟨c, hyc, hu⟩))
+  rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 (hu'.hardInitLfts_live a ha) with hl | hl
+  · exact absurd (hfr hl) hfz
+  · exact absurd hl hh
+
+theorem Env.hidden_of_mem_bindings {Ω : Env} {b : BC.Binder} {v : Value} (hm : (b, v) ∈ Ω.bindings)
+    {a : Lifetime} (ha : a ∈ v.hidden) : a ∈ Ω.hidden :=
+  List.mem_flatMap.mpr ⟨(b, v), hm, ha⟩
+
+/-- **A step that keeps the outer frames and may drop or reveal hidden lifetimes keeps
+    `outer_revealed_covered`**: a dropped or revealed hidden lifetime was hidden by a binding other
+    than the outer root (which the step keeps), so `Env.OuterRevealedCovered.hidden_elsewhere`
+    covers it in the source; the covers move to the target context, a weakening. -/
+theorem Env.OuterRevealedCovered.of_outFrames_reveal {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hcc : Env.ClosedCycles Ω)
+    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    (hle : BC.Ctx.Le (Γ.extend Ω.hidden []) (Γ'.extend Ω'.hidden [])) :
+    Env.OuterRevealedCovered D Δ Γ' Ω' := by
+  intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
+  have hmem₀ := hout _ hmem
+  by_cases hah : a ∈ Ω.hidden
+  · have hroot : a ∉ root.hidden := fun hr =>
+      hh (Env.hidden_of_mem_bindings (Env.mem_bindings_of_mem_outFrames hmem) hr)
+    obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ := Env.OuterRevealedCovered.hidden_elsewhere hwf
+      hhw hcc hmem₀ hvis hy hct hyc hu hfree hmb ha hah hroot
+    exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
+  · obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
+      h x root Q₀ e R y c u hmem₀ hvis hy hct hyc hu hfree hmb
+        ⟨a, ha, fun hf => hfz (hfrozen hf), hah⟩
+    exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
 
 end BorrowCheck.LLBCA
 

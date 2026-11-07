@@ -163,7 +163,7 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left
-    hdead hinv.allValid hinv.wellFormed hend
+    hdead hinv.allValid hinv.wellFormed hinv.hiddenWf hend
   exact ⟨Env.endHardShrBorrows_reorg hdeadΞ Ω, hinv.endHardShrTarget hend',
     Env.endHardShrBorrows_noHardShr,
     endHardShrBorrows_var_frozen

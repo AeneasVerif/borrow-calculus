@@ -3243,9 +3243,9 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
   have htoValid : ∀ {w : Value} {Α' : BC.LftSet} {ad : Bool},
       (∀ γ ∈ Α', BC.LftLiveOpt Γ₀ γ) →
       w.WellFormed D Δ (Γ.killSet Alpha) Α' ad →
+      w.HiddenLive (Γ.killSet Alpha) →
       w.WellFormed D Δ (Γ.killSet Alpha) (BC.LftSet.validIn (Γ.killSet Alpha) Α') ad :=
-    fun hl h => h.change_alpha
-      (BC.LftSet.dead_or_le_validIn' _) (Value.HiddenLive.unthreaded _ _)
+    fun _ h hHL => h.change_alpha (BC.LftSet.dead_or_le_validIn' _) hHL
   induction hend generalizing Α allowDead with
     | ifThenElse hs ht hi hi₀ ho ih =>
         subst_vars
@@ -3320,7 +3320,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.endLifetime_free_eq_self hnone.2.1] at hb'
         refine ⟨hb', ?_,
           subtypeSequence.endLifetimesCtx hD hctx hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
-          ih hH (hΑvalid _) (htoValid hvalid.2.2.1 hcWf) hnone.2.2 hvalid.2.2.2.1,
+          ih hH (hΑvalid _) (htoValid hvalid.2.2.1 hcWf hH) hnone.2.2 hvalid.2.2.2.1,
           Forgettable.endLifetimesTerminal hD hΑempty hcWf.bcWellFormed ((hcWf).weak hD) hnone.2.2 hforget hc
             hvalid.2.2.2.1 hH,
           hf.wf_fwd hD hfWf,
@@ -3532,7 +3532,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             BC.LftDead (Γ.endLifetimes Alpha) β := by
           simpa [BC.endLifetime_ofOpt_eq_self hnone.1] using hdead
         have hcurrentWf :=
-          ih hH (hΑvalid _) (htoValid hvalid.2.1 hwf.2.2.2.1) hnone.2 hvalid.2.2.2.2.2.2
+          ih hH (hΑvalid _) (htoValid hvalid.2.1 hwf.2.2.2.1 hH) hnone.2 hvalid.2.2.2.2.2.2
         /- A cyclic mutable borrow is a dead borrow whose retained value is
            typed at `τ_c`, so the typing is transported along `hc`. -/
         have htype :=

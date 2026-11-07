@@ -357,6 +357,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
     (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) true)
+    (hhw : Env.HiddenWfEnd Γ Alpha Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
     BC.Env.EndLifetimes D (Γ.killSet Alpha)
       (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).toBC target := by
@@ -368,11 +369,11 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         (fun α h => (BC.LftCtx.extend_nil_live _ _ α).2 (Or.inl h))
         Ω.curFrame.bindings
         (fun p hp => hvalid p (Env.mem_bindings_of_mem_curFrame hp))
-        (fun p hp =>
-          (hwf.bindingsWf p (Env.mem_bindings_of_mem_curFrame hp)).mono hwf.declsWf
-            (BC.Ctx.Le.extend_nil _ _) (by rw [BC.LftCtx.extend_nil_frozen]) nofun
-            -- P8 debt (`.unthreaded`) (S2 (c)), lowering to `kill(Γ, Α)` kills the hidden lifetimes.
-            (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη))
+        (fun ⟨b, w⟩ hp =>
+          (hwf.bindingsWf (b, w) (Env.mem_bindings_of_mem_curFrame hp)).lower_extend_nil
+            hwf.declsWf (Env.HiddenWfEnd.not_live_killSet hhw Alpha)
+            (fun η hη => List.mem_flatMap.mpr ⟨(b, w), Env.mem_bindings_of_mem_curFrame hp, hη⟩)
+            (hhw.2.2.2.1 b w (Env.mem_bindings_of_mem_curFrame hp)))
         targets hend
 
 end BorrowCheck.LLBCA

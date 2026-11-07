@@ -72,11 +72,22 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {source target : Value} {τs : List BC.Value}
     (hwf : source.WellFormed D Δ Γ Α allowDead)
-    (hseq : subtypedValSequence D Δ Γ Α Λ source τs target) :
+    (hseq : subtypedValSequence D Δ Γ Α Λ source τs target) (hHL : source.HiddenLive Γ) :
     SequenceLinks D Δ Γ Λ source target := by
   have hwf : source.WellFormed D Δ Γ Α true := hwf.to_allowDead
   obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
     subtypedValSequence.exists_chain hseq
+  have hHLChain : ∀ i (hi : i < vl.length), vl[i].HiddenLive Γ := by
+    intro i
+    induction i with
+    | zero => intro _; rw [hfirst]; exact hHL
+    | succ i ihi =>
+        intro hi
+        exact fun η hη => ihi (by omega) η ((hsubs i (by omega)).hidden_subset η hη)
+  have hHLGetD : ∀ i, i < τs.length → (vl[i]?.getD default).HiddenLive Γ := by
+    intro i hi
+    have hiv : i < vl.length := by omega
+    simpa only [List.getElem?_eq_getElem hiv, Option.getD_some] using hHLChain i hiv
   have hwfChain : ∀ i (hi : i < vl.length),
       vl[i].WellFormed D Δ Γ Α true := by
     intro i
@@ -84,10 +95,8 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     | zero => intro _; rw [hfirst]; exact hwf
     | succ i ihi =>
         intro hi
-        -- P8 debt (`.unthreaded`), `subtypedValSequence.links` has ten callers that do not thread
-        -- `HiddenLive`; it is supplied explicitly here and below.
         exact Value.WellFormed.subtype hD (ihi (by omega))
-          (hsubs i (by omega)) (Value.HiddenLive.unthreaded _ _)
+          (hsubs i (by omega)) (hHLChain i (by omega))
   have hwfGetD : ∀ i, i < τs.length →
       (vl[i]?.getD default).WellFormed D Δ Γ Α true := by
     intro i hi
@@ -101,13 +110,13 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
   exact {
     mutLoanTargets := Value.MutLoanTargets.chain
       hfirst' hlast' (fun i hi =>
-        (hsubs' i hi).mutLoanTargets hD (hwfGetD i hi) (Value.HiddenLive.unthreaded _ _))
+        (hsubs' i hi).mutLoanTargets hD (hwfGetD i hi) (hHLGetD i hi))
     mutLoanOrigins := Value.MutLoanOrigins.chain
       hfirst' hlast' (fun i hi =>
-        (hsubs' i hi).mutLoanOrigins hD (hwfGetD i hi) (Value.HiddenLive.unthreaded _ _))
+        (hsubs' i hi).mutLoanOrigins hD (hwfGetD i hi) (hHLGetD i hi))
     mutBorrowTargets := Value.MutBorrowTargets.chain
       hfirst' hlast' (fun i hi =>
-        (hsubs' i hi).mutBorrowTargets hD (hwfGetD i hi) (Value.HiddenLive.unthreaded _ _))
+        (hsubs' i hi).mutBorrowTargets hD (hwfGetD i hi) (hHLGetD i hi))
     mutBorrowOrigins := Value.MutBorrowOrigins.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowOrigins)
     sharedLoanTargets := Value.SharedLoanTargets.chain
@@ -119,7 +128,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
           (fun i hi => (hsubs' i hi).sharedLoanOriginsOrFresh)
     sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
       hfirst' hlast' (fun i hi =>
-        (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
+        (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi) (hHLGetD i hi))
     cyclicLinks := Value.CyclicLinks.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
     reservedRecords := hseq.reservedRecords
@@ -504,7 +513,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hvalidOut, hclean_f,
-      hsequence.links hinv.wellFormed.declsWf hvalueWf⟩⟩
+      hsequence.links hinv.wellFormed.declsWf hvalueWf (hborrow.hiddenLive _)⟩⟩
 
 /-- `Env.ReorgInvariant.restore_mutBorrow_at` for a pinned mutable borrow, whose loan is given by
     `pinned_links`. -/
@@ -571,7 +580,7 @@ theorem Env.ReorgInvariant.restore_pinnedMutBorrow_at {Δ : TyVarCtx}
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hvalidOut, hclean_f,
-      hsequence.links hinv.wellFormed.declsWf hvalueWf⟩⟩
+      hsequence.links hinv.wellFormed.declsWf hvalueWf (hborrow.hiddenLive _)⟩⟩
 
 /-- The index-existential form of `Env.ReorgInvariant.restore_mutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
@@ -639,7 +648,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
-    hsequence.links hinv.wellFormed.declsWf hwf.1⟩
+    hsequence.links hinv.wellFormed.declsWf hwf.1 (hread.hiddenLive _)⟩
 
 /-- The deterministic form of `Env.ReorgInvariant.restore_virtualMutLoan`. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
@@ -729,7 +738,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
       v_c.toBC (τ_f :: τs) := ⟨(hfuture hloan).of_empty_alpha, hwLoan.2.2.1⟩
   have hlLoan := hinv.allValid.read hloan
   have hroot := hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
-  obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (Value.HiddenLive.unthreaded _ _))
+  obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (hborrow.hiddenLive _))
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh
     rfl (hinv.allValid.read hborrow).2.2.2.2
@@ -741,7 +750,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan,
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
-    hs.links hinv.wellFormed.declsWf hwCurrent⟩
+    hs.links hinv.wellFormed.declsWf hwCurrent (hborrow.hiddenLive _)⟩
 
 /-- The virtual-loan hard-ending caller already supplies this no-hard current
     certificate; its original and checking lifetime contexts stay separate. -/
@@ -761,7 +770,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
     ⟨htype, hw.2.2.2.1⟩
   have hl := hinv.allValid.read hread
   have hroot := hread.append (.virtualMutLoan rfl rfl (.base rfl rfl))
-  obtain ⟨out, hs, ht, hw', hl', hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (Value.HiddenLive.unthreaded _ _))
+  obtain ⟨out, hs, ht, hw', hl', hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (hread.hiddenLive _))
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hw.1 hnh rfl
     hl.2.2.1
@@ -771,7 +780,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
       · exact hl.2.2.2.1
       · exact hl.2.2.2.2 τ hτ) hseq
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw', hl', hc,
-    hs.links hinv.wellFormed.declsWf hw.1⟩
+    hs.links hinv.wellFormed.declsWf hw.1 (hread.hiddenLive _)⟩
 
 end BorrowCheck.LLBCA
 

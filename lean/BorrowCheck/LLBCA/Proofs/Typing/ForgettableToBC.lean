@@ -253,12 +253,25 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           subst hc
           cases hφ : φ with
           | true =>
-              /- TODO(selfref): P15. False as stated: a value folded by
+              /- TODO(selfref): P15 / S4. False as stated: a value folded by
                  Reorg-Forget-MutableBorrow (`φ`) carries no BC evidence for the forgettability
                  of its folded type (Forgettable-Adt guards that premise by `¬φ`), and BC's
                  Forgettable-Adt needs the declared forget clause, which the folded constructor
-                 never had to satisfy. Route (R3): restate `Forgettable.toBC` for `φ`-free
-                 values and replace its BC round-trip consumers (`ViewUpdatePreserve`). -/
+                 never had to satisfy (`reports/bc3-assess-s4-beta.md`).
+                 Re-routed off this lemma (§2): the endable evidence of the lifetime-ending
+                 schedule (`Value.EndableEvidence`, `killCovered_or_source`, `FoldEvidence`)
+                 and the reserved endable gate (`HasType.reservedEndableGate`).
+                 Genuine residual (§3, §5): `forget_BC(τ_c)` of Forgettable-CyclicMutableBorrow
+                 for `ReorgEnd-MutableBorrow-Cyclic` (`HardStep.lean`, `hcmbForget`) ONLY when the
+                 dying loan's path in the borrowed value crosses a bottom (the fold anchors below a
+                 bottom need not be dead, so `Forgettable.mutLoanLatest_of_read` stops there);
+                 bottom-free paths use the loan chain, and the PMB→CMB step inverts the PMB.
+                 Proof-only round trips still using it, among others: `CyclicSnapshotLocal`
+                 (ARL snapshot annotation: its typing is at the snapshot index, not the forget
+                 index;
+                 also the `resLoan`/`mutBorrow` snapshots), `ViewUpdatePreserve`, `Strictify`,
+                 `ReadForgettable`, `ForgetReach`, `DissolveValue`, `EndShrBorrowsInvariant`,
+                 `Preserve`, `ReservedActivation`. -/
               sorry
           | false =>
               -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`

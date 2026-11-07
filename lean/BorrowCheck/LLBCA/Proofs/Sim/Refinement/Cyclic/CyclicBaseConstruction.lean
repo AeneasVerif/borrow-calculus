@@ -458,8 +458,8 @@ theorem Write.rebase_cyclicBase_forgettable
                 have hh := hf i hi
                 rw [he] at hh
                 simpa only [List.getElem_set_self] using
-                  ih hr (BC.Subtype.mono hle hs) (Value.WellFormed.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hD hle hfr hback hsv)
-                    (Value.WellFormed.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hD hle hfr hback htv)
+                  ih hr (BC.Subtype.mono hle hs) (Value.WellFormed.mono (hrev := fun η _ hl => (hlive η).mpr hl) hD hle hfr hback hsv)
+                    (Value.WellFormed.mono (hrev := fun η _ hl => (hlive η).mpr hl) hD hle hfr hback htv)
                     (fun x hx => (hlive x).mpr (hhv x hx)) hh rfl
               · simpa [List.getElem_set, Ne.symm heq] using hf j hj'
           | nil =>

@@ -183,7 +183,15 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
   induction hread generalizing π Α with
   | @ifThenElse source current target s b τ_i_0 τ P Q hv hP hi ih =>
       subst hv; subst hP
-      have hsource := hevidence.toSource hwfK.declsWf hwf hvalid
+      rcases hevidence.forgettable_or_source hwfK.declsWf hwf hvalid with
+        ⟨Αf, inside, Γf, hle', hf⟩ | hsource
+      · cases hf with
+        | ifThenElse htarget hc _ =>
+            injection htarget
+            subst_vars
+            exact ih (henv.append (.ifThenElse rfl rfl (.base rfl rfl))) hwf.1 hvalid.1
+              (.forgettable rfl hle' hc)
+        | _ => simp only [reduceCtorEq] at *
       have hchildren := BCValueEndableSource_childSources
         hwfK.declsWf hwf.toBC (by simpa only [Value.toBC, BC.Value.Closed] using
             (hwf.weak hwfK.declsWf).toBC_closed) hsource
@@ -203,7 +211,14 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
       cases res with
       | false => exact .forgettable rfl hle ((hwf.2.2.2.2.2.2.2.1 rfl).2.2)
       | true =>
-          have hs := hevidence.toSource hwfK.declsWf hwf hvalid
+          rcases hevidence.forgettable_or_source hwfK.declsWf hwf hvalid with
+            ⟨Αf, inside, Γf, hle', hf⟩ | hs
+          · cases hf with
+            | resLoan htarget _ hfc _ =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hle' hfc
+            | _ => simp only [reduceCtorEq] at *
           have hc := BCValueEndableSource_childSources hwfK.declsWf hwf.toBC (by simpa
               only [Value.toBC, BC.Value.Closed] using (hwf.weak
               hwfK.declsWf).toBC_closed) hs
@@ -218,7 +233,14 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
   | @activatedResLoan source result current α β p c f P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResLoan rfl rfl (.base rfl rfl))
-      have hs := hevidence.toSource hwfK.declsWf hwf hvalid
+      rcases hevidence.forgettable_or_source hwfK.declsWf hwf hvalid with
+        ⟨Αf, inside, Γf, hle', hf⟩ | hs
+      · cases hf with
+        | activatedResLoan htarget _ hfl =>
+            injection htarget
+            subst_vars
+            exact ih henv' hwf.2.2.1 hvalid.2.2.1 (.forgettable rfl hle' hfl)
+        | _ => simp only [reduceCtorEq] at *
       have hm := BC.Value.WellFormed.resLoan_iff.mp hwf.2.1
       have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
           (.mutLoan β f) (.resLoan α p c β f) :=
@@ -229,7 +251,14 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
   | @activatedResBorrow source result current α β p f P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResBorrow rfl rfl (.base rfl rfl))
-      have hs := hevidence.toSource hwfK.declsWf hwf hvalid
+      rcases hevidence.forgettable_or_source hwfK.declsWf hwf hvalid with
+        ⟨Αf, inside, Γf, hle', hf⟩ | hs
+      · cases hf with
+        | activatedResBorrow htarget _ hfb =>
+            injection htarget
+            subst_vars
+            exact ih henv' hwf.2.1 hvalid.2.2.1 (.forgettable rfl hle' hfb)
+        | _ => simp only [reduceCtorEq] at *
       have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
           (.mutBorrow β f p) (.resBorrow α p β f) :=
         .transRule (.resBorrowRight (α := none) rfl rfl)

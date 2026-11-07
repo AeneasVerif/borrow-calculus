@@ -57,11 +57,15 @@ def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
 @[typst "jcheckedrefine" [true, true, true, false, false]]
 inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
+  /-- A subtyping of a binding of the current frame only: at an outer binding, Subtype-Adt could
+      raise a field of a folded value above every forgettable view, breaking
+      `outer_revealed_covered` (`reports/bc3-assess-orc-subtype.md` §2.1). -/
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
       Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
+      i < Ω.curFrame.bindings.length →
       DirectRefine D Δ Γ Ω Ω'
   | initial : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}

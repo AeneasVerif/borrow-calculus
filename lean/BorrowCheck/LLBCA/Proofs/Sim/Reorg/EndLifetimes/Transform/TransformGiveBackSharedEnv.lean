@@ -532,7 +532,9 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         hwrite_l.read_written.append
           (Read.givenBack_inner_intro htarget),
         hle, hsteps.toSharedTransform hwf.declsWf
-          (hinnerWf.to_allowDead hwf.declsWf)⟩
+          (hinnerWf.to_allowDead hwf.declsWf) fun η hη =>
+            hhidLive η ((hborrow.append (hb.read_deref (hinnerRead.append
+              (.shrLoan rfl rfl (.base rfl rfl))))).hidden_subset η hη)⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside
           hwf.declsWf (hwf.bindingsWf_of_live hhidLive) hborrow hborrowTransform

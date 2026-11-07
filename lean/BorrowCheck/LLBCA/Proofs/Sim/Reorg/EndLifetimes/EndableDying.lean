@@ -9,7 +9,7 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 namespace BorrowCheck.LLBCA
 
 open private BCValueEndableSource BCValueChildSources BCValueEndableSource_childSources
-  Value.EndableEvidence Value.EndableEvidence.toSource
+  Value.EndableEvidence
   Env.ReorgInvariant.pending_resLoan_current
   Env.ReorgInvariant.pending_resBorrow_return Env.ReorgInvariant.pending_cyclicResBorrow_return
   Env.ReorgInvariant.killSet_hidden
@@ -64,10 +64,13 @@ private theorem Env.ReorgInvariant.headSource
     (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a))
     (hnh : v.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
       BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a)
-    (hks : v.isKillShape = false) :
+    (hks : v.isKillShape = false) (hcf : v.ContentFreeHead) :
     BCValueEndableSource D Δ (Γ.extend Ω.hidden []) (Γ.extend Ω.hidden [])
-      (Alpha.filter (· ∉ Ω.hidden)) v.toBC :=
-  (hinv.killCovered_or_source hfacts hr hd hnh).resolve_left fun hk => hk.elim hks
+      (Alpha.filter (· ∉ Ω.hidden)) v.toBC := by
+  rcases hinv.killCovered_or_source hfacts hr hd hnh with hk | hs | ⟨Αf, inside, Γf, hle, hf⟩
+  · exact (hk.elim hks).elim
+  · exact hs
+  · exact Forgettable.headSource_ofBC (by rwa [← hinv.killSet_hidden] at hle) hf hcf
 
 /-- An endable source in `Ξh`, as `endable_dying` asks. -/
 private theorem Env.ReorgInvariant.endableSourceH
@@ -93,7 +96,7 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     cases heq
     rw [BC.LftCtx.kill_eq_of_dead hd] at hk
     simp only [Value.toBC, BCValueDeadBorrow]
-    exact fun _ => hk)
+    exact fun _ => hk) (fun hle hfg => hfg.mutBorrow_deadBorrow hle)
   simp only [Value.toBC, BCValueDeadBorrow] at hdb
   exact hdb (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
 
@@ -120,7 +123,7 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       intro hd
       obtain ⟨π, hr⟩ := hr
-      have hs := hinv.headSource hfacts hr hd (fun h => h) rfl
+      have hs := hinv.headSource hfacts hr hd (fun h => h) rfl trivial
       cases vis with
       | true =>
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf
@@ -166,11 +169,35 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
       refine ⟨fun hd => ?_, fun hd => hinv.pending_resBorrow_return hfacts hr hd⟩
-      rcases hinv.killCovered_or_source hfacts hr hd (fun h => h.1) with hk | hs
+      rcases hinv.killCovered_or_source hfacts hr hd (fun h => h.1) with hk | hs |
+        ⟨Αf, inside, Γf, hle, hfg⟩
       · rcases hk with ⟨_, _, _, _, _, _, ⟨⟩, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, heq, -, hf⟩ |
           ⟨_, _, _, _, _, _, _, _, _, ⟨⟩, -⟩
         cases heq
         exact .inl ⟨_, .refl rfl, .inr hf.change_alpha_inside⟩
+      rotate_left
+      · -- Forgettable-ReservedBorrow's BC premise forgets the latest promise (S4)
+        have hD := hinv.wellFormed.declsWf
+        have hwbc := (hwf.weak hD).toBCWF
+        cases hfg with
+        | resBorrow htarget hbc =>
+            cases htarget
+            cases res with
+            | false =>
+                simp only [Value.toBC] at hwbc
+                have hf' := (BC.Forgettable.mutBorrow_inv' hD hwbc.toL hwbc.closed hbc).2.mono hle
+                rw [← hinv.killSet_hidden] at hf'
+                exact hinv.endableSourceH
+                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed.resBorrow_iff] at hwbc
+                have hmb := BC.Value.WellFormed.mutBorrow_iff.mpr
+                  ⟨hwbc.1.symm, hwbc.2.2.1, hwbc.2.1, hwbc.2.2.2.2⟩
+                have hf' := (BC.Forgettable.mutBorrow_inv' hD hmb.toL hmb.closed hbc).2.mono hle
+                rw [← hinv.killSet_hidden] at hf'
+                exact hinv.endableSourceH
+                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+        | _ => simp only [reduceCtorEq] at *
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       cases res with
@@ -189,11 +216,19 @@ private theorem Value.endableDying_of_read
       obtain ⟨π, hr⟩ := hr
       intro hd
       refine ⟨hinv.pending_cyclicResBorrow_return hfacts hr hd, ?_⟩
-      rcases hinv.killCovered_or_source hfacts hr hd (fun h => h) with hk | hs
+      rcases hinv.killCovered_or_source hfacts hr hd (fun h => h) with hk | hs |
+        ⟨Αf, inside, Γf, hle, hfg⟩
       · rcases hk with ⟨_, _, _, _, _, _, ⟨⟩, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨⟩, -⟩ |
           ⟨_, _, _, _, _, _, _, _, _, heq, -, hf⟩
         cases heq
         exact .inl ⟨_, .refl rfl, .inr hf.change_alpha_inside⟩
+      rotate_left
+      · have hs' := Forgettable.headSource_ofBC (Γv := Γ.extend Ω.hidden [])
+          (by rwa [← hinv.killSet_hidden] at hle) hfg trivial
+        have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
+          ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs'
+        simp only [Value.toBC, BCValueChildSources] at hc
+        exact hinv.endableSourceH hc
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       simp only [Value.toBC, BCValueChildSources] at hc
@@ -207,7 +242,20 @@ private theorem Value.endableDying_of_read
       · obtain ⟨hres, hd⟩ := h
         subst hres
         exact hinv.pending_resLoan_current hfacts hr hd
-      · have hs := hinv.headSource hfacts hr hd (fun h => h.2) rfl
+      · rcases hinv.killCovered_or_source hfacts hr hd (fun h => h.2) with hk | hs |
+          ⟨Αf, inside, Γf, hle, hfg⟩
+        · exact (hk.elim rfl).elim
+        rotate_left
+        · -- Forgettable-ReservedLoan's BC premise forgets the latest future (S4)
+          cases hfg with
+          | resLoan htarget _ _ hbc =>
+              cases htarget
+              have hf' := (BC.Forgettable.subtype (.mutLoanRight rfl rfl (.refl rfl)) hbc).mono hle
+              rw [← hinv.killSet_hidden] at hf'
+              cases res <;> (try cases vis) <;>
+                exact hinv.endableSourceH
+                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+          | _ => simp only [reduceCtorEq] at *
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
         cases res with
@@ -235,7 +283,7 @@ private theorem Value.endableDying_of_read
         (EnvRead.child hr (.cyclicResLoan rfl rfl (.base rfl rfl))) hwf.2.2.2.1
       obtain ⟨π, hr⟩ := hr
       refine ⟨fun hd => ?_, hrest⟩
-      have hs := hinv.headSource hfacts hr hd (fun h => h) rfl
+      have hs := hinv.headSource hfacts hr hd (fun h => h) rfl trivial
       cases vis with
       | true =>
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf

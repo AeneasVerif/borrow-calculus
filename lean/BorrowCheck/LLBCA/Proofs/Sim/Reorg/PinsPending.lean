@@ -46,6 +46,7 @@ structure Env.SimInvariantPending (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   hiddenPinnedPending : Ω.HiddenPinnedPending
   pinnedLinks : Env.PinnedLinks D Δ Γ Ω
   frozenKillSteps : Env.FrozenKillSteps D Δ Γ Ω
+  outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ Ω
 
 /-- A node contributes its own initial lifetimes to `init_lfts`. -/
 theorem Value.ownInitLfts_subset_initLfts (N : Value) : N.ownInitLfts ⊆ N.initLfts := by
@@ -98,14 +99,14 @@ theorem Env.HiddenPinnedPending.hiddenPinned {Ω : Env} (hp : Ω.HiddenPinnedPen
 theorem Env.SimInvariant.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω) : Env.SimInvariantPending D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, Env.HiddenPinned.pending h.hiddenPinned,
-    h.pinnedLinks, h.frozenKillSteps.1⟩
+    h.pinnedLinks, h.frozenKillSteps.1, h.outerRevealedCovered⟩
 
 /-- `sim_inv` once `hidden_pinned` holds again. -/
 theorem Env.SimInvariantPending.toSimInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
-    Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps⟩
+    Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered⟩
 
 /-- **`hidden_pinned` up to the pending pins holds statelessly** (`reports/bc3-assess-fks-phase.md`
     §2.3): in a well-formed, valid environment satisfying `hidden_wf` and `outer_frozen`, a

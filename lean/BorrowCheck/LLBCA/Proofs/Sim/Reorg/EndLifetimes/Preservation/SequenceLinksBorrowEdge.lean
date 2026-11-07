@@ -11,7 +11,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {allowDead : Bool}
     {source target : Value}
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    (hwfSource : source.WellFormed D Δ Γ Α allowDead)
+    (hwfSource : source.WellFormed D Δ Γ Α allowDead) (hHL : source.HiddenLive Γ)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :
@@ -56,7 +56,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨Α_c, hwfCurrent⟩ := hwfSource.read hsource
       obtain ⟨R₀, vis₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
         hsteps.mutLoanOrigin hD
-          ⟨_, hwfCurrent.2.2.2.1⟩ hinner
+          ⟨_, hwfCurrent.2.2.2.1⟩ (fun η hη => hHL η (hsource.hidden_subset η hη)) hinner
       exact .mutLoan hsource hsourceInner
   | @mutBorrow Q R α₀ β₀ α β τ_p_0 τ'_p_0 τ_p τ'_p
       current inner houter hinner =>

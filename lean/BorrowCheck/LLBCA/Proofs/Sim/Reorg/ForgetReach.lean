@@ -293,16 +293,6 @@ theorem Forgettable.forgetAlong_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       exact Forgettable.forgetAlong_mutBorrow hD hfc (hwf.read_at hr1)
         (fun η hη => hlive η (hr1.hidden_subset η hη)) hcP hrd
 
-/-- The child of a value at a path element that local well-formedness declares forgettable:
-    the content of a bottom, of a cyclic reserved loan, of a virtual mutable loan, and of a
-    reserved loan that is no longer reserved. -/
-def Value.forgetSourceAt : Value → PathElem → Option Value
-  | .bot (some v) _, .bot => some v
-  | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => some v
-  | .virtualMutLoan _ _ v _ _, .loan => some v
-  | .resLoan false _ _ _ _ v _ _ _ _ _, .loan => some v
-  | _, _ => none
-
 theorem Value.childAt_of_forgetSourceAt {v c : Value} {e : PathElem}
     (h : v.forgetSourceAt e = some c) : v.childAt e = some c := by
   cases v with

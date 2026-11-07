@@ -155,7 +155,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     (by rw [hk0]; exact hinv.endableOrNoHardΞ)
     (by rw [hk0]; exact hinv.anonDroppable) hinv.allValid
     hloan hborrow hdisj hto (by rw [hk0]; exact hwout) hwLoan hwBorrow hnoVar hlout
-    (by rw [hk0]; exact hliveΞ) houtNoHard
+    (by rw [hk0]; exact hliveΞ)
+    (by
+      rw [hk0]
+      intro η hη
+      rw [hsequence.hidden_eq] at hη
+      exact hloan.hiddenLive _ η hη)
+    (by rw [hk0]; exact hsequence.anchorsDead (hloan.anchorsContained hinv.hiddenWf.2.2.2.2).1)
+    houtNoHard
   rw [hk0] at hlocal hallΞ₂ hdropΞ₂
   have hreserved := Env.resolveReserved_reservedPairs hwfH
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks hliveΞ

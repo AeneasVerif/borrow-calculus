@@ -22,6 +22,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' ∧
+      ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -83,7 +85,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rwa [hctxC, hhidE, hctxH] at h
   have hchecked := hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
   have hframe := (ReorgEnd.Checked.namedOuterFrame hinv.group hchecked hFbatch hCbatch).1
-  refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
+  refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
     hvf, hbatchFrame.trans hframe, fun L => ?_⟩
   obtain ⟨hkb, hhb⟩ := Env.KillCarry.shrEnvEnd (D := D) (Δ := Δ) (L := L)
     (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω)

@@ -74,7 +74,10 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
   have hh : wrapperLLBCAEnv.hidden = [] := by
     simp [wrapperLLBCAEnv, LLBCA.Env.hidden, LLBCA.Env.bindings, LLBCA.Value.hidden]
   refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
-    wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
+    wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_,
+    fun x v Q₀ e R y c u hp => by
+      simp [wrapperLLBCAEnv, LLBCA.Env.consAnonList, LLBCA.Env.outFrames, LLBCA.Env.bindings]
+        at hp⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm

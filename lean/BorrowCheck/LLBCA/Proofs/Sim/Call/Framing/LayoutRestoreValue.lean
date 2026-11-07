@@ -29,8 +29,10 @@ namespace BorrowCheck.LLBCA
 def erasedType : BC.Value := .tuple []
 
 mutual
-/-- Proof-only: `v` with every stored BC type replaced by `erasedType` (the payload of a `var`
-    is kept as is). Two values with the same erasure differ in their stored BC types only. -/
+/-- Proof-only: `v` with every stored BC type replaced by `erasedType`, except inside the typed
+    containers (pinned and cyclic mutable borrows, folded values), whose contents are kept as
+    they are, as is the payload of a `var`. Two values with the same erasure differ in their
+    stored BC types only, and only outside the typed containers. -/
 def Value.eraseTypes : Value → Value
   | .lit s l => .lit s l
   | .var n v => .var n v
@@ -40,9 +42,9 @@ def Value.eraseTypes : Value → Value
   | .deadMutBorrow α _ _ _ _ => .deadMutBorrow α erasedType erasedType erasedType erasedType
   | .cyclicMutLoan vis ℓ Α_c α _ _ => .cyclicMutLoan vis ℓ Α_c α erasedType []
   | .cyclicMutBorrow ℓ Α_c β _ _ _ _ c =>
-      .cyclicMutBorrow ℓ Α_c β erasedType erasedType erasedType erasedType c.eraseTypes
+      .cyclicMutBorrow ℓ Α_c β erasedType erasedType erasedType erasedType c
   | .pinnedMutBorrow ℓ α₀ _ _ _ c =>
-      .pinnedMutBorrow ℓ α₀ erasedType erasedType erasedType c.eraseTypes
+      .pinnedMutBorrow ℓ α₀ erasedType erasedType erasedType c
   | .virtualMutLoan α₀ α c _ _ => .virtualMutLoan α₀ α c.eraseTypes erasedType []
   | .fakeMutLoan α c => .fakeMutLoan α c.eraseTypes
   | .shrLoan vis ℓ α c => .shrLoan vis ℓ α c.eraseTypes
@@ -60,7 +62,8 @@ def Value.eraseTypes : Value → Value
   | .cyclicResLoan vis ℓ Α_c β₀ β _ _ c =>
       .cyclicResLoan vis ℓ Α_c β₀ β erasedType [] c.eraseTypes
   | .box c => .box c.eraseTypes
-  | .adt T n cons αs _ vs ηs ζ φ => .adt T n cons αs [] (Values.eraseTypes vs) ηs ζ φ
+  | .adt T n true αs _ vs ηs ζ φ => .adt T n true αs [] (Values.eraseTypes vs) ηs ζ φ
+  | .adt T n false αs _ vs ηs ζ φ => .adt T n false αs [] vs ηs ζ φ
   | .bot none _ => .bot none erasedType
   | .bot (some c) _ => .bot (some c.eraseTypes) erasedType
   | .fnPtr f _ _ _ => .fnPtr f [] erasedType erasedType
@@ -107,15 +110,16 @@ end
 mutual
 theorem Value.hidden_eraseTypes : ∀ v : Value, v.eraseTypes.hidden = v.hidden
   | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => by
+  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .adt _ _ false _ _ _ _ _ _ => by
       simp only [Value.eraseTypes, Value.hidden]
-  | .mutBorrow _ _ _ _ _ c | .cyclicMutBorrow _ _ _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ c
+  | .mutBorrow _ _ _ _ _ c
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
   | .activatedResBorrow _ _ _ _ c | .resLoan _ _ _ _ _ c _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ _ c | .box c
   | .bot (some c) _ | .ifThenElse _ _ c _ _ => by
       simp only [Value.eraseTypes, Value.hidden, Value.hidden_eraseTypes c]
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ true _ _ vs _ _ _ => by
       simp only [Value.eraseTypes, Value.hidden, Values.hidden_eraseTypes vs]
 
 theorem Values.hidden_eraseTypes :
@@ -131,15 +135,15 @@ theorem Value.anchorsHidden_eraseTypes :
     ∀ v : Value, v.eraseTypes.AnchorsHidden ↔ v.AnchorsHidden
   | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .bot (some _) _
-  | .fnPtr .. => by
+  | .fnPtr .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .adt _ _ false _ _ _ _ _ _ => by
       simp only [Value.eraseTypes, Value.AnchorsHidden]
-  | .mutBorrow _ _ _ _ _ c | .cyclicMutBorrow _ _ _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ c
+  | .mutBorrow _ _ _ _ _ c
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
   | .activatedResBorrow _ _ _ _ c | .resLoan _ _ _ _ _ c _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ _ c | .box c
   | .ifThenElse _ _ c _ _ => by
       simp only [Value.eraseTypes, Value.AnchorsHidden, Value.anchorsHidden_eraseTypes c]
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ true _ _ vs _ _ _ => by
       simp only [Value.eraseTypes, Value.AnchorsHidden, Values.anchorsHidden_eraseTypes vs]
 
 theorem Values.anchorsHidden_eraseTypes :
@@ -157,22 +161,21 @@ theorem Value.eraseTypes_eq_var {v : Value} {n : String} {x : Value}
   | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | cyclicResLoan | box | fnPtr | ifThenElse =>
       simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | _ => simp [Value.eraseTypes] at h
   | bot o τ =>
       cases o with
       | none => simp [Value.eraseTypes] at h
       | some c => simp [Value.eraseTypes] at h
 
-/-- Away from a `var`, the children of the erasure are the erasures of the children. -/
-theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x) (e : PathElem) :
+/-- Away from a `var` and the typed containers, the children of the erasure are the erasures of
+    the children. -/
+theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x)
+    (hc : ¬ v.IsContentContainer) (e : PathElem) :
     v.eraseTypes.childAt e = (v.childAt e).map Value.eraseTypes := by
   cases v with
   | var n x => exact absurd rfl (hv n x)
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | fnPtr =>
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
   | tuple vs =>
       cases e with
       | field i =>
@@ -180,24 +183,15 @@ theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x) (e :
             List.getElem?_map]
       | deref | loan | bot | var | cycle | ifThenElse => rfl
   | adt T n cons αs τs vs ηs ζ φ =>
-      cases e with
-      | field i =>
-          simp only [Value.eraseTypes, Value.childAt, Values.eraseTypes_eq_map,
-            List.getElem?_map]
-      | deref | loan | bot | var | cycle | ifThenElse => rfl
-  | mutBorrow | pinnedMutBorrow | box =>
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
-  | cyclicMutBorrow =>
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
-  | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan =>
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
-  | ifThenElse =>
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+      cases cons with
+      | false => simp [Value.IsContentContainer] at hc
+      | true =>
+          cases e with
+          | field i =>
+              simp only [Value.eraseTypes, Value.childAt, Values.eraseTypes_eq_map,
+                List.getElem?_map]
+          | deref | loan | bot | var | cycle | ifThenElse => rfl
+  | pinnedMutBorrow | cyclicMutBorrow => simp [Value.IsContentContainer] at hc
   | bot o τ =>
       cases o with
       | none =>
@@ -206,6 +200,28 @@ theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x) (e :
       | some c =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | _ =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+
+/-- The children of the erasure of a typed container are its children. -/
+theorem Value.childAt_eraseTypes_container {v : Value} (hc : v.IsContentContainer)
+    (e : PathElem) : v.eraseTypes.childAt e = v.childAt e := by
+  cases v with
+  | adt T n cons =>
+      cases cons with
+      | false => cases e with | _ => rfl
+      | true => simp [Value.IsContentContainer] at hc
+  | pinnedMutBorrow | cyclicMutBorrow => cases e with | _ => rfl
+  | _ => simp [Value.IsContentContainer] at hc
+
+/-- The erasure keeps the typed containers. -/
+theorem Value.isContentContainer_eraseTypes (v : Value) :
+    v.eraseTypes.IsContentContainer ↔ v.IsContentContainer := by
+  cases v with
+  | adt T n cons => cases cons with | _ => simp [Value.eraseTypes, Value.IsContentContainer]
+  | bot o => cases o with | _ => simp [Value.eraseTypes, Value.IsContentContainer]
+  | _ => simp [Value.eraseTypes, Value.IsContentContainer]
 
 /-- **A `var` payload of a value is one of every value with the same erasure.** -/
 theorem Read.var_of_eraseTypes {n : String} {x : Value} :
@@ -226,10 +242,21 @@ theorem Read.var_of_eraseTypes {n : String} {x : Value} :
           subst hv
           exact hwv n' x' (Value.eraseTypes_eq_var (by simpa [Value.eraseTypes] using he))
         obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+        by_cases hct : w.IsContentContainer
+        · have hct' : v.IsContentContainer := by
+            rw [← Value.isContentContainer_eraseTypes, ← he, Value.isContentContainer_eraseTypes]
+            exact hct
+          have hcv : v.childAt e = some c := by
+            rw [← Value.childAt_eraseTypes_container hct', ← he,
+              Value.childAt_eraseTypes_container hct, hc]
+          exact ⟨e :: P, Read.cons_iff.mpr ⟨c, hcv, hrc⟩⟩
+        have hct' : ¬ v.IsContentContainer := by
+          rw [← Value.isContentContainer_eraseTypes, ← he, Value.isContentContainer_eraseTypes]
+          exact hct
         have hcv : v.eraseTypes.childAt e = some c.eraseTypes := by
-          rw [← he, Value.childAt_eraseTypes hwv, hc]
+          rw [← he, Value.childAt_eraseTypes hwv hct, hc]
           rfl
-        rw [Value.childAt_eraseTypes hvv] at hcv
+        rw [Value.childAt_eraseTypes hvv hct'] at hcv
         obtain ⟨c', hc', hce⟩ := Option.map_eq_some_iff.mp hcv
         obtain ⟨P', hr'⟩ := Read.var_of_eraseTypes hce.symm hrc
         exact ⟨e :: P', Read.cons_iff.mpr ⟨c', hc', hr'⟩⟩
@@ -1250,20 +1277,21 @@ theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Ω : Env} {v : Value} {u : BC.Value}
     (hwf : v.WellFormed D Δ Γ Α) (hval : v.AllValidLifetimes Γ)
     (hmb : v.MutBorrowLinked D Δ Γ Ω) (hsb : v.SharedBorrowLinked D Δ Γ Ω)
-    (hle : BC.Value.LayoutEquivalent D v.toBC u) :
+    (hle : BC.Value.LayoutEquivalent D v.toBC u) (hHL : v.HiddenLive Γ) :
     ∃ t, (∀ Λ, Subtype D Δ Γ Α Λ v t) ∧ t.toBC = u ∧ t.AllValidLifetimes Γ ∧
       t.WellFormed D Δ Γ Α ∧ t.MutLoanLinked D Δ Γ ∧ t.MutBorrowLinked D Δ Γ Ω ∧
       t.SharedBorrowLinked D Δ Γ Ω ∧ t.initLfts = v.initLfts ∧ t.hidden = v.hidden ∧
       (v.AnchorsHidden → t.AnchorsHidden) ∧
-      ∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x) := by
+      (∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x)) ∧
+      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ t = w.strictView := by
   obtain ⟨w, hs, hto, hvw, hew⟩ := Value.relayout hD v Α u hwf hval hle
-  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hD hwf (hs ∅)
+  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅) hHL
   obtain ⟨hstrict, hsv⟩ := Value.strictify hD hwP hvw ((hs ∅).strictIslands hwf.strictIslands)
   have hsub : ∀ Λ, Subtype D Δ Γ Α Λ v w.strictView :=
     fun Λ => .transRule (hs Λ) (hsv (Λ ∪ v.loanSet))
   obtain ⟨hmb', hsb'⟩ := (hsub ∅).linked hmb hsb
   refine ⟨w.strictView, hsub, (Value.strictView_toBC w).trans hto, Value.strictView_allLive hvw,
-    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_⟩
+    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_, w, hew, rfl⟩
   · rw [Value.initLfts_strictView, ← Value.initLfts_eraseTypes w, hew,
       Value.initLfts_eraseTypes]
   · rw [Value.hidden_strictView, ← Value.hidden_eraseTypes w, hew, Value.hidden_eraseTypes]

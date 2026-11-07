@@ -715,9 +715,18 @@ theorem call_frozen_induction_step
                 return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
                   hmove_out_rt hi_r hbottoms_raw hget_out himage_r
               have hd_r' : ∀ bv ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false bv.2 :=
-                fun bv hbv => (hd_r bv hbv).mono (BC.Ctx.Le.extend_nil Γ_b _)
-                  -- P8 debt (`.unthreaded`) (S2 (c)), lowering out of `Γ_b ∪ {hidden(Ω), ∅}`.
-                  (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
+                fun bv hbv => by
+                  have hm' := Env.mem_bindings_of_mem_curFrame hbv
+                  exact (hd_r bv hbv).lower
+                    (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+                      (Or.inr (List.mem_flatMap.mpr ⟨bv, by
+                        simp only [Env.bindings_consAnonList]
+                        exact List.mem_append_right _ hm', hη⟩)))
+                    (hi_r.hiddenWf.2.2.2 bv.1 bv.2 (by
+                      simp only [Env.bindings_consAnonList]
+                      exact List.mem_append_right _ hm')).anchorsDead
+                    (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mp hc)
+                    (fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inl hx))
               have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
                 hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
                   (by

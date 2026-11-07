@@ -9,29 +9,6 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
-    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
-    (hw₁ : w.WellFormed D Δ Γ Α ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
-    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w :=
-  transportForgettableBackward hD hw₁ hval he (hf.toBC hw₀)
-    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
-    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)
-
-/-- `forget_image` at `inside = true`, where the index is inert, so the two
-    values may be well formed at arbitrary indices. -/
-private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
-    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
-    (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
-    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
-    Forgettable D Δ Γ Α true w :=
-  (transportForgettableBackward hD hw₁ hval he
-    (((hf.change_alpha_inside (Α' := Α₀)).toBC hw₀).change_alpha_inside)
-    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
-    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)).change_alpha_inside
-
 mutual
 /-- Remove only strict-mode hidden empty shared wrappers. Bodies whose model
     WF is intrinsically permissive, and fixed CRL bodies, remain untouched. -/
@@ -190,6 +167,75 @@ private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | nil => trivial
   | cons v vs ih => exact ⟨h v (by simp), ih (fun w hw => h w (List.mem_cons_of_mem v hw))⟩
 
+/-- Strictification preserves LLBCα forgettability directly: it only drops hidden empty shared
+    wrappers, whose `Forgettable-SharedLoan` premise is the payload's at the same index, and keeps
+    every BC image (`Value.strictView_toBC`). -/
+theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {v : Value} (h : Forgettable D Δ Γ Α inside v) :
+    Forgettable D Δ Γ Α inside v.strictView := by
+  induction h with
+  | var hv hc => subst hv; simp only [Value.strictView]; exact .var rfl hc
+  | lit hv => subst hv; simp only [Value.strictView]; exact .lit rfl
+  | deadMutBorrow hv hbc => subst hv; simp only [Value.strictView]; exact .deadMutBorrow rfl hbc
+  | mutLoan hv hbc => subst hv; simp only [Value.strictView]; exact .mutLoan rfl hbc
+  | cyclicMutLoan hv hbc => subst hv; simp only [Value.strictView]; exact .cyclicMutLoan rfl hbc
+  | cyclicMutBorrow hv hs hbc =>
+      subst hv; simp only [Value.strictView]; exact .cyclicMutBorrow rfl hs hbc
+  | pinnedMutBorrow hv hs hbc =>
+      subst hv; simp only [Value.strictView]; exact .pinnedMutBorrow rfl hs hbc
+  | virtualMutLoan hv hbc _ ih =>
+      subst hv; simp only [Value.strictView]; exact .virtualMutLoan rfl hbc ih
+  | fakeMutLoan hv ha _ ih => subst hv; simp only [Value.strictView]; exact .fakeMutLoan rfl ha ih
+  | @shrLoan Γ Α inside v v_inner vis ℓ β hv hvis _ ih =>
+      subst hv
+      cases vis with
+      | false =>
+          cases β with
+          | none => simpa only [Value.strictView, Bool.false_eq_true, ↓reduceIte] using ih
+          | some b => simp only [Value.strictView]; exact .shrLoan rfl hvis ih
+      | true => simp only [Value.strictView]; exact .shrLoan rfl hvis ih
+  | shrBorrow hv => subst hv; simp only [Value.strictView]; exact .shrBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.strictView]; exact .deadShrBorrow rfl
+  | resBorrow hv hf => subst hv; simp only [Value.strictView]; exact .resBorrow rfl hf
+  | activatedResBorrow hv hf _ ih =>
+      subst hv; simp only [Value.strictView]; exact .activatedResBorrow rfl hf ih
+  | cyclicResBorrow hv hf => subst hv; simp only [Value.strictView]; exact .cyclicResBorrow rfl hf
+  | resLoan hv ht _ hbc ih =>
+      subst hv
+      simp only [Value.strictView]; exact .resLoan rfl
+        (by simpa only [Value.strictView_toBC] using ht) ih hbc
+  | activatedResLoan hv hf _ ih =>
+      subst hv; simp only [Value.strictView]; exact .activatedResLoan rfl hf ih
+  | cyclicResLoan hv hf => subst hv; simp only [Value.strictView]; exact .cyclicResLoan rfl hf
+  | box hv _ ih => subst hv; simp only [Value.strictView]; exact .box rfl ih
+  | @bot Γ Α inside v v_inner τ hv =>
+      subst hv
+      cases v_inner with
+      | none => simp only [Value.strictView]; exact .bot rfl
+      | some c => simp only [Value.strictView]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.strictView]; exact .fnPtr rfl
+  | @tuple Γ Α inside v vs hv _ ih =>
+      subst hv
+      simp only [Value.strictView, strictView_list_map]
+      refine .tuple rfl ?_
+      intro i hi
+      have hi' : i < vs.length := by simpa using hi
+      simpa using ih i hi'
+  | mutBorrow hv hsub _ ih =>
+      subst hv
+      simp only [Value.strictView]; exact .mutBorrow rfl
+        (by simpa only [Value.strictView_toBC] using hsub) ih
+  | @adt Γ Α inside v T T_d n cons αs? τs vs ηs ζ φ Γ_h hv hd hshape hlenτ hn hlenvs hclause hΓh _ ih =>
+      subst hv
+      simp only [Value.strictView, strictView_list_map]
+      refine .adt rfl hd hshape hlenτ hn
+        (by simpa using hlenvs) hclause hΓh ?_
+      intro k hk
+      have hk' : k < vs.length := by simpa using hk
+      simpa using ih k hk'
+  | ifThenElse he _ ht ih =>
+      subst he; simp only [Value.strictView]; exact .ifThenElse rfl ih ht
+
 /-- Strictification keeps the original BC image and is a real local subtype.
     Its fixed-owner premise is derived from an original strict source, not
     added to a semantic invariant. -/
@@ -229,9 +275,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
-          have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
-            (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
-            hw.2.2.2.2.1.of_empty_alpha).change_alpha_inside
+          have hf : Forgettable D Δ Γ ∅ true c.strictView := hw.2.2.2.2.1.strictView
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
@@ -268,8 +312,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
-              forget_image_inside hD hw.2.2.2.1 hc
-                (Value.strictView_allLive hl.2.2.2.2.1) c.strictView_toBC hfc⟩
+              hfc.strictView⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1
@@ -299,8 +342,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | none => exact ⟨hw, fun Λ => .refl rfl⟩
           | some c =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.1 hl hi rfl
-              have hf := forget_image hD hw.2.2.1 hc (Value.strictView_allLive hl)
-                c.strictView_toBC hw.1
+              have hf := hw.1.strictView
               have hcompat : CompatType D c.strictView τ := by
                 simpa only [CompatType, Value.strictView_toBC] using hw.2.1
               exact ⟨⟨hf, hcompat, hc, hw.2.2.2⟩,

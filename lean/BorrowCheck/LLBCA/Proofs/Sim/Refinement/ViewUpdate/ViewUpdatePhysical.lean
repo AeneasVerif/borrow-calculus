@@ -57,7 +57,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs [] none φ))
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs [] none φ))
-    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ)) :
+    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ))
+    (hHL : (Value.adt T c false αs τs vs [] none φ).HiddenLive Γ) :
     Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs [] none φ)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   have hex := hwf.adt_ctorExists_nil hT
@@ -110,6 +111,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)
             (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
+            (fun η hη => hHL η (by
+              simp only [Value.hidden, List.nil_append]
+              exact Values.mem_hidden_of_getElem hiSource hη))
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
         intro j hj hjSource hjTarget hjOut
         by_cases hji : j < i

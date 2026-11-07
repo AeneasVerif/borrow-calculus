@@ -96,7 +96,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have houter : Env.OuterFramesFrozen Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
-  obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe, hkf⟩ :=
+  obtain ⟨Ω_f, hsteps, hchecked, hif, hnone, hclosedf, hvf, hframe, hkf⟩ :=
     cleanup_run_caller_framed hf hi hinv houter hclosed hvars
   have hFf : Env.OuterFramesFrozen Γ Ω_f :=
     Env.OuterFramesFrozen.reorgEnd_exit hgroup houter hclosed hsteps
@@ -117,15 +117,25 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hf' := hFf.endLifetimes hif.group hnone hmetadata
-  obtain ⟨hdrop, hout, hbc, hvout⟩ :=
+  have hdeadΞ : ∀ α, ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α →
+      BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α) :=
+    fun _ hα => BC.LftDead.mem hα
+  obtain ⟨hdrop, hpend, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf'
+      (hif.pinnedLinks_endLifetimes hmetadata)
+      (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
+        hmetadata) hv'
+      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' hsteps hnone hclosedf hmetadata)
+  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁⟩ :=
+    end_pins_framed hpend
+      (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata) hvout
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
       hsteps hnone hclosedf hmetadata)
-  refine ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,
+  refine ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto'), hv₁,
     (hframe.trans hmetaFrame).trans ?_, fun L _ => ?_⟩
-  · rw [dropDeadHidden_outFrames Ω']
+  · rw [hout₁, dropDeadHidden_outFrames Ω']
     exact FrameTransport.dropDeadHidden Ω'.outFrames
   · have hwff : ∀ p ∈ Ω_f.bindings,
         p.2.WellFormed D Δ ((Γ.killSet Alpha).extend Ω_f.hidden []) ∅ true :=
@@ -139,6 +149,7 @@ theorem reorganization_endLifetimes_caller_framed_of
           | mem hn => exact hn hl
     exact ((hctx.trans (hkf L)).trans
       (Env.KillCarry.endLifetimes hD hwff hnone hmetadata)).trans
-      (Env.KillCarry.dropDeadHidden Ω')
+      ((Env.KillCarry.dropDeadHidden Ω').trans
+        (Env.KillCarry.of_outFrames_eq hout₁ fun a ha => by rwa [hhid₁] at ha))
 
 end BorrowCheck.LLBCA.Call

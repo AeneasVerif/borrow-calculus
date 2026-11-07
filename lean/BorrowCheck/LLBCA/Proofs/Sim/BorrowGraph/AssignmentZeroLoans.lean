@@ -26,38 +26,39 @@ private theorem Value.ClosedCycles.not_cyclicLoan {vis : Bool} {ℓ : LoanId}
 theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {v : Value} (hD : D.WellFormed)
     (hm : v.StructMoveable D Δ Γ) (hwf : v.WellFormed D Δ Γ ∅ true)
-    (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles) : v.zeroLoans = [] := by
-  revert hm hwf hal hc
+    (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles) (hHL : v.HiddenLive Γ) :
+    v.zeroLoans = [] := by
+  revert hm hwf hal hc hHL
   apply Value.rec
     (motive_1 := fun v => v.StructMoveable D Δ Γ →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ → v.ClosedCycles →
-      v.zeroLoans = [])
+      v.HiddenLive Γ → v.zeroLoans = [])
     (motive_2 := fun vs => ∀ v ∈ vs, v.StructMoveable D Δ Γ →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ → v.ClosedCycles →
-      v.zeroLoans = [])
+      v.HiddenLive Γ → v.zeroLoans = [])
     (motive_3 := fun v? => ∀ v, v? = some v → v.StructMoveable D Δ Γ →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ → v.ClosedCycles →
-      v.zeroLoans = [])
+      v.HiddenLive Γ → v.zeroLoans = [])
     (t := v)
   case resLoan | cyclicResLoan => intros; simp_all only [Value.StructMoveable]
   case resBorrow | cyclicResBorrow => intros; rfl
   case activatedResLoan =>
-    intro α p c β f v ih hm hwf hal hc
+    intro α p c β f v ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.2.2.1 hal.2.2.1
-      (hc.read_without_cycle (.activatedResLoan rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.activatedResLoan rfl rfl (.base rfl rfl)) (by simp)) hHL
   case activatedResBorrow =>
-    intro α p β f v ih hm hwf hal hc
+    intro α p β f v ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.2.1 hal.2.2.1
-      (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp)) hHL
   case lit => intros; rfl
   case fnPtr => intros; rfl
   case ifThenElse =>
-    intro s b v τ_i_0 τ ih hm hwf hal hc
+    intro s b v τ_i_0 τ ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.1 hal.1
-      (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp)) hHL
   case box => intros; rfl
   case mutBorrow => intros; rfl
   case cyclicMutBorrow => intros; rfl
@@ -66,49 +67,52 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutLoan => intros; simp_all only [Value.StructMoveable]
   case virtualMutLoan => intros; simp_all only [Value.StructMoveable]
   case cyclicMutLoan =>
-    intro vis ℓ Α_c α τ_f τs hm hwf hal hc
+    intro vis ℓ Α_c α τ_f τs hm hwf hal hc hHL
     exact False.elim hc.not_cyclicLoan
   case var =>
-    intro name v ih hm hwf hal hc
+    intro name v ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.choose_spec.2.1 hal
-      (hc.read_without_cycle (.var rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.var rfl rfl (.base rfl rfl)) (by simp)) hHL
   case fakeMutLoan =>
-    intro α v ih hm hwf hal hc
+    intro α v ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     exact ih hm.2 hwf hal.2
-      (hc.read_without_cycle (.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp)) hHL
   case shrLoan =>
-    intro vis ℓ α v ih hm hwf hal hc
+    intro vis ℓ α v ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
-    have hw : v.WellFormed D Δ Γ ∅ true := hwf.2.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (by
+    have hw : v.WellFormed D Δ Γ ∅ true := hwf.2.change_alpha_of_hidden (by
       intro β hβ
       rcases hm with ⟨rfl, hm⟩
       split at hβ
       · have heq : β = none := by simpa using hβ
         subst β
-        exact .empty
-      · simp at hβ)
+        exact .inl .empty
+      · simp at hβ) (by
+      intro η _ hη _
+      rcases hm with ⟨rfl, hm⟩
+      split at hη
+      · simp at hη
+      · simp at hη)
     exact ih hm.2 hw hal.2
-      (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
+      (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp)) hHL
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc
+    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc hHL
     rfl
   case deadShrBorrow =>
-    intro α τ₀ τ hm hwf hal hc
+    intro α τ₀ τ hm hwf hal hc hHL
     rfl
   case bot =>
-    intro v τ ih hm hwf hal hc
+    intro v τ ih hm hwf hal hc hHL
     cases v with
     | none => rfl
     | some v =>
-        have hsm := hwf.1.structMoveable_of_wellFormed hD hwf.2.2.1 hal
-          -- P8 debt (`.unthreaded`), `StructMoveable.zeroLoans` does not thread `HiddenLive`.
-          (Value.HiddenLive.unthreaded _ _)
+        have hsm := hwf.1.structMoveable_of_wellFormed hD hwf.2.2.1 hal hHL
         exact ih v rfl hsm hwf.2.2.1 hal
-          (hc.read_without_cycle (.bot rfl rfl (.base rfl rfl)) (by simp))
+          (hc.read_without_cycle (.bot rfl rfl (.base rfl rfl)) (by simp)) hHL
   case tuple =>
-    intro vs ih hm hwf hal hc
+    intro vs ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     apply Values.zeroLoans_eq_nil_iff.mpr
     intro v hv
@@ -117,8 +121,9 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Values.AllValidLifetimes.get hal i hi)
       (hc.read_without_cycle
         (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+      (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη))
   case adt =>
-    intro T n cons αs τs vs ηs ζ φ ih hm hwf hal hc
+    intro T n cons αs τs vs ηs ζ φ ih hm hwf hal hc hHL
     simp only [Value.StructMoveable] at hm
     apply Values.zeroLoans_eq_nil_iff.mpr
     intro v hv
@@ -127,17 +132,18 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       (hc.read_without_cycle
         (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+      (fun η hη => hHL η (List.mem_append_right ηs (Values.mem_hidden_of_getElem hi hη)))
   case nil => simp
   case cons =>
-    intro v vs ih iht w hw hm hwf hal hc
+    intro v vs ih iht w hw hm hwf hal hc hHL
     rcases List.mem_cons.mp hw with rfl | hw
-    · exact ih hm hwf hal hc
-    · exact iht w hw hm hwf hal hc
+    · exact ih hm hwf hal hc hHL
+    · exact iht w hw hm hwf hal hc hHL
   case none => simp
   case some =>
-    intro v ih w heq hm hwf hal hc
+    intro v ih w heq hm hwf hal hc hHL
     cases heq
-    exact ih hm hwf hal hc
+    exact ih hm hwf hal hc hHL
 
 theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (hm : Moveable D Δ Ω v)
@@ -201,14 +207,19 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hc.read_without_cycle (.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp))
   | shrLoan hv hα hno hm ih =>
       subst hv
-      have hw := hwf.2.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (by
+      have hw := hwf.2.change_alpha_of_hidden (Α' := ∅) (by
         intro β hβ
         subst hα
         split at hβ
         · have heq : β = none := by simpa using hβ
           subst β
-          exact .empty
-        · simp at hβ)
+          exact .inl .empty
+        · simp at hβ) (by
+        intro η _ hη _
+        subst hα
+        split at hη
+        · simp at hη
+        · simp at hη)
       exact ih hw hal.2
         (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
   | cyclicMutLoan hv hα hr hw hb hm ih =>

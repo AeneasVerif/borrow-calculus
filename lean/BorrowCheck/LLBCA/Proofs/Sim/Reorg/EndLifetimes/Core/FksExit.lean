@@ -509,7 +509,7 @@ theorem Forgettable.forgetAlong_read {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
       exact Forgettable.forgetAlong_read hD hfd (hwf.read_at hr1)
         (fun η hη => hlive η (hr1.hidden_subset η hη)) hdQ hrd
 
-private theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
+theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
     (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) :
@@ -522,7 +522,7 @@ private theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
       exact hbc.change_alpha_inside
   | _ => subst_vars; simp_all
 
-private theorem Forgettable.cyclicMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
+theorem Forgettable.cyclicMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
     (h : Forgettable D Δ K Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :

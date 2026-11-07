@@ -715,7 +715,16 @@ theorem assign_sim_realization_of_namespace
                       ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.1,
                     (Env.selfrefFields_assign hlook_dest hread_dest hwrite_new hvisDest hcurDest
                       hheld₁
-                      ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.2⟩
+                      ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.2,
+                    hinv₁.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
+                        change q ∈ (Ω₁.update i_l out_new).outFrames.bindings at hq
+                        rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
+                          hclosed₁.tail_consAnon (EnvWrite.base hlook_new hwrite_new rfl)] at hq
+                        exact hq)
+                      (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])⟩
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

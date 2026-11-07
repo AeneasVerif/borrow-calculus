@@ -2434,6 +2434,119 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     exact ⟨fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hn (hα.imp_right hnh)),
       fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hs hα)⟩
 
+theorem Value.isContentContainer_of_expandFn {s : SymbolId} {c : Bool} {y : Value}
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ)
+    (h : (y.expandFn s c).IsContentContainer) : y.IsContentContainer := by
+  cases y with
+  | ifThenElse s' b w τ_i_0 τ =>
+      by_cases hs : s' = s
+      · subst hs
+        exact absurd rfl (hy b w τ_i_0 τ)
+      · simp [Value.expandFn, Ne.symm hs, Value.IsContentContainer] at h
+  | bot o τ => cases o with | _ => simp_all [Value.expandFn, Value.IsContentContainer]
+  | adt T n cons =>
+      cases cons with
+      | _ => simp_all [Value.expandFn, Value.IsContentContainer]
+  | _ => simp_all [Value.expandFn, Value.IsContentContainer]
+
+theorem Value.hardInitLfts_expandFn {s : SymbolId} {c : Bool} {u : Value}
+    (hu : ∀ b w τ_i_0 τ, u ≠ .ifThenElse s b w τ_i_0 τ) :
+    (u.expandFn s c).hardInitLfts = u.hardInitLfts := by
+  cases u with
+  | ifThenElse s' b w τ_i_0 τ =>
+      by_cases hs : s' = s
+      · subst hs
+        exact absurd rfl (hu b w τ_i_0 τ)
+      · simp [Value.expandFn, Ne.symm hs, Value.hardInitLfts]
+  | bot o τ => cases o with | _ => simp [Value.expandFn, Value.hardInitLfts]
+  | _ => simp [Value.expandFn, Value.hardInitLfts]
+
+theorem Value.forgetSourceAt_none_of_expandFn {s : SymbolId} {c : Bool} {v : Value}
+    {e : PathElem} (hv : ∀ b w τ_i_0 τ, v ≠ .ifThenElse s b w τ_i_0 τ)
+    (h : (v.expandFn s c).forgetSourceAt e = none) : v.forgetSourceAt e = none := by
+  cases v with
+  | ifThenElse s' b w τ_i_0 τ => rfl
+  | bot o τ =>
+      cases o with | _ => cases e with | _ => simp_all [Value.expandFn, Value.forgetSourceAt]
+  | resLoan res =>
+      cases res with | _ => cases e with | _ => simp_all [Value.expandFn, Value.forgetSourceAt]
+  | _ => cases e with | _ => simp_all [Value.expandFn, Value.forgetSourceAt]
+
+/-- A path whose translation crosses no forgettability source after simplification crosses
+    none before it: the removed guard conditionals are no sources. -/
+theorem Value.ForgetFreeAlong.of_expandFn {s : SymbolId} {c : Bool} {v y : Value}
+    {P : PathElems} (h : Read v P y)
+    (hv : (v.expandFn s c).ForgetFreeAlong (Value.trProjs s v P)) : v.ForgetFreeAlong P := by
+  induction P generalizing v with
+  | nil => trivial
+  | cons e P ih =>
+      obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard] at hv
+            simp only [Value.expandFn, ↓reduceIte] at hv
+            refine ⟨rfl, fun d hd => ?_⟩
+            simp only [Value.childAt, Option.some.injEq] at hd
+            subst hd
+            exact ih hr hv
+        | _ => simp [Value.childAt] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw] at hv
+        obtain ⟨hfs, hch⟩ := hv
+        refine ⟨Value.forgetSourceAt_none_of_expandFn hne hfs, fun d hd => ?_⟩
+        obtain rfl : w = d := Option.some.inj (hw.symm.trans hd)
+        exact ih hr (hch _ (by rw [Value.childAt_expand s c v e hne, hw]; rfl))
+
+/-- **Simplification keeps `outer_revealed_covered`**: it removes guard conditionals only, so a
+    read of the target is the image of a read of the source along the translated path, with the
+    same heads; the covers are mapped by `BC.Forgettable.expandRec`. -/
+theorem Env.OuterRevealedCovered.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {s : SymbolId} {c : Bool} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hwal : Env.WellFormedAndLive D Δ Γ Ω) (hg : Ω.GuardsAgree s c) :
+    Env.OuterRevealedCovered D Δ Γ (Ω.expandFn s c) := by
+  have hD := hwal.declsWf
+  intro x r' Q₀' e R' y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
+  rw [Env.expand_outFrames, Env.expand_bindings] at hmem
+  obtain ⟨⟨b, r⟩, hq, he⟩ := List.mem_map.mp hmem
+  obtain ⟨hb, rfl⟩ := Prod.mk.inj he
+  have hmem₀ : (BC.Binder.named x, r) ∈ Ω.outFrames.bindings := by
+    simp only at hb
+    rw [← hb]
+    exact hq
+  obtain ⟨Q₀, y, hy, rfl, hyng, htrQ⟩ := Read.of_expand_tr hy'
+  have hvis₀ : r.VisibleAlong Q₀ := Value.VisibleAlong.of_expandFn hy (htrQ ▸ hvis)
+  have hct₀ := Value.isContentContainer_of_expandFn hyng hct
+  rw [Value.childAt_expand s c y e hyng] at hyc
+  obtain ⟨d, hyd, rfl⟩ := Option.map_eq_some_iff.mp hyc
+  obtain ⟨R, u, hu₀, rfl, hung, htrR⟩ := Read.of_expand_tr hu
+  have hfree₀ : r.ForgetFreeAlong (Q₀ ++ e :: R) := by
+    apply Value.ForgetFreeAlong.of_expandFn (hy.append (Read.cons_iff.mpr ⟨d, hyd, hu₀⟩))
+    rw [Value.trProjs_append hy, Value.trProjs_cons_of_ne hyng hyd, htrQ, htrR]
+    exact hfree
+  have hmb₀ : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
+    intro ℓ α₀ α τ_p_0 τ_p w hu'
+    subst hu'
+    exact hmb ℓ α₀ α (τ_p_0.expandFn s c) (τ_p.expandFn s c) (w.expandFn s c)
+      (by simp [Value.expandFn])
+  rw [Value.hardInitLfts_expandFn hung] at ha
+  rw [Env.hidden_expandFn] at hh
+  obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
+    h x r Q₀ e R y d u hmem₀ hvis₀ hy hct₀ hyd hu₀ hfree₀ hmb₀ ⟨a, ha, hfz, hh⟩
+  obtain ⟨i, hri⟩ := Env.OuterRevealedCovered.envRead hmem₀ hy hyd hw₁
+  have hgw : w.GuardsAgree s c := hg.read hri
+  obtain ⟨Αw, hwfw⟩ := hwal.toWellFormed.wellFormed_read hri
+  refine ⟨Value.trProjs s d R₁, Value.trProjs s w R₂, w.expandFn s c, ?_, hw₁.expandFn, Α,
+    inside, ?_⟩
+  · rw [← htrR, hR, Value.trProjs_append hw₁]
+  · rw [Env.hidden_expandFn, Value.toBC_expand s c w hgw]
+    exact BC.Forgettable.expandRec hD s c hf (hwfw.weak hD).toBCWF.toL
+      (hwfw.weak hD).toBC_closed
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -2446,7 +2559,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨hof, hhp, hpl, hfks⟩ :=
     Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen
       ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps.1⟩
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -2477,6 +2590,8 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · rw [Env.consAnonList_nil]; exact hhp
   · rw [Env.consAnonList_nil]; exact hpl
   · rw [Env.consAnonList_nil]; exact Env.frozenKillStepsHeld_zero.mpr hfks
+  · rw [Env.consAnonList_nil]
+    exact (Env.consAnonList_nil Ω ▸ hinv.outerRevealedCovered).expandFn hwal hg
 
 end BorrowCheck.LLBCA
 

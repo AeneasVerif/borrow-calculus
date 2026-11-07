@@ -52,7 +52,8 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
     {Γ Γ' : BC.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true) :
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true)
+    (hHL : source.HiddenLive Γ') :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true := by
   induction hsteps with
   | refl =>
@@ -61,19 +62,18 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
       obtain ⟨Α₀, hwf⟩ := hwf
       exact ⟨Α₀ ∪ Α₁, Value.WellFormed.subtype_of_le hD hΓΓ'
         (hwf.mono_alpha Finset.subset_union_left)
-        (hsub.mono_alpha Finset.subset_union_right)
-        -- P8 debt (`.unthreaded`), the `SubtypeSteps` chains do not thread `HiddenLive`.
-        (Value.HiddenLive.unthreaded _ _)⟩
+        (hsub.mono_alpha Finset.subset_union_right) hHL⟩
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-      exact ih₁₂ (ih₀₁ hwf)
+      exact ih₁₂ (ih₀₁ hwf hHL) (fun η hη => hHL η (h₀₁.hidden_subset η hη))
 
 private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead) :
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead)
+    (hHL : source.HiddenLive Γ') :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true :=
-  hsteps.wellFormed_of_le_true hD hΓΓ' (hwf.imp fun _ hw => hw.to_allowDead)
+  hsteps.wellFormed_of_le_true hD hΓΓ' (hwf.imp fun _ hw => hw.to_allowDead) hHL
 
 private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
@@ -83,6 +83,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
+    (hHL : source.HiddenLive Γwf)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ := by
@@ -93,13 +94,11 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       obtain ⟨Α₀, hwf⟩ := hwf
       exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ'
         (hwf.mono_alpha Finset.subset_union_left)
-        (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
-        -- P8 debt (`.unthreaded`), the `SubtypeSteps` chains do not thread `HiddenLive`.
-        (Value.HiddenLive.unthreaded _ _)
+        (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right) hHL
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-      have hview₁ := ih₀₁ hwf hview
-      have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf
-      exact ih₁₂ hwf₁ hview₁
+      have hview₁ := ih₀₁ hwf hHL hview
+      have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf hHL
+      exact ih₁₂ hwf₁ (fun η hη => hHL η (h₀₁.hidden_subset η hη)) hview₁
 
 /-- Shared-view preservation along a chain of subtyping steps, under a context
     weakening. `hwf` is existential in `Α` for the reason recorded on
@@ -112,11 +111,12 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
+    (hHL : source.HiddenLive Γwf)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ :=
   hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hWfΓ'
-    (hwf.imp fun _ hw => hw.to_allowDead) hview
+    (hwf.imp fun _ hw => hw.to_allowDead) hHL hview
 end BorrowCheck.LLBCA
 
 end

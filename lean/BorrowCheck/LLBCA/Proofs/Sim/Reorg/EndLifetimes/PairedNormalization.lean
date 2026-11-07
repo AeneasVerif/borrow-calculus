@@ -51,10 +51,12 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     (Env.WellFormed.extend_hidden_iff (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)).mpr
       hinv.wellFormed
   have hwCurrent : current.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hD).2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hD).2.2.2.1.to_empty_alpha
+      (hHL := (hloan.append (.resLoan rfl rfl (.base rfl rfl))).hiddenLive _)
       (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hlinks := subtypedValSequence.links hD
     (hwCurrent.mono_alpha (Finset.empty_subset _)) hs
+    ((hloan.append (.resLoan rfl rfl (.base rfl rfl))).hiddenLive _)
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   have hkillLive : ∀ {a : Lifetime}, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a :=
     fun h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h)
@@ -77,8 +79,14 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)
   have hnosb₂ : Ω₂.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
+  have hrHL : returned.HiddenLive ((Γ.killSet Alpha).extend Ω.hidden []) := by
+    intro η hη
+    rw [hs.hidden_eq] at hη
+    exact (hloan.append (.resLoan rfl rfl (.base rfl rfl))).hiddenLive _ η hη
+  have hrAD : returned.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) :=
+    hs.anchorsDead (hloan.resLoan_anchorsDead hinv.hiddenWf.2.2.2.2 hdead)
   have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
-    hwLoan hwBorrow
+    hrHL hrAD hwLoan hwBorrow
   have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
@@ -97,7 +105,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
   have hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     (Env.WellFormed.extend_hidden_iff hX₂).mp (by rw [hctx₂]; exact hwf₂H)
   obtain ⟨hallΞ₂, hdropΞ₂⟩ := hinv.resBorrow_activation_killSide hloan hborrow hdead hdisj hw hto hl
-    hwLoan hwBorrow
+    hrHL hrAD hwLoan hwBorrow
   have hendable₂ : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
       ((Γ.killSet Alpha).extend Ω₂.hidden []) Ω₂ :=
     hinv.endableOrNoHard_lower hhidMem hhw₂ hlocal hallΞ₂
@@ -279,14 +287,14 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
   have hlBorrow := hinv.allValid.read hborrow
   have hrCurrent := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hcurWf : current.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    hwLoan.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+    hwLoan.2.2.2.1.to_empty_alpha (hHL := hrCurrent.hiddenLive _) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_b)))
   have hseq : subtypeSequence D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
       (BC.LftSet.filterLe ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_b))
       current.toBC (p_b :: ts_b) :=
     ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (Value.HiddenLive.unthreaded _ _)) hD
+  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := hrCurrent.hiddenLive _) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by
@@ -308,7 +316,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto
     (Value.hardCountIn_le_of_forall hc) hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
-    subtypedValSequence.links hD hcurWfA hs, hwL, hwB, hsteps, hi, hn, hm⟩
+    subtypedValSequence.links hD hcurWfA hs (hrCurrent.hiddenLive _), hwL, hwB, hsteps, hi, hn, hm⟩
 
 private theorem EnvWrite.resLoan_current_read
     {Ω Ω' : Env} {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}

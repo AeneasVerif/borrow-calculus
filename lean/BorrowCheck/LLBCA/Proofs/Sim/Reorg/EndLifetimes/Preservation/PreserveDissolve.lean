@@ -122,6 +122,7 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf : restored.WellFormed D Δ Ξ (Ω.alphaAt Ξ π_l) true)
+    (hrestoredHL : restored.HiddenLive Ξ) (hrestoredAD : restored.AnchorsDead Ξ)
     (hrestoredEndable :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).Endable D Δ Ξ → restored.Endable D Δ Ξ)
     (hrestoredNoHard : restored.NoHardPendingIn Ξ)
@@ -179,7 +180,8 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
         exact fun _ => hdeadWf)
       (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
         (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
-        (by rw [hk0]; exact hborrowBack) hf)
+        (by rw [hk0]; exact hborrowBack) (fun _ h => by simp [Value.hidden] at h)
+        (by simp [Value.AnchorsDead]) hf)
       (by rw [hk0]; exact hdeadEnd) (fun _ => hdeadNoHard)
       (fun _ _ => hdeadNoHard.hardCovered) hborrowBack (fun h _ => (h trivial).elim)
       (by rw [hk0]; exact hborrowFrozen)
@@ -222,10 +224,17 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
     intro Γe hΓe Α' inside hside hf
     have hle : BC.Ctx.Le Ξ Γe := hk0 ▸ hΓe.ctxLe
+    have hHLE : restored.HiddenLive Γe := by
+      have h := hΓe.hiddenLive (v := restored)
+      rw [hk0] at h
+      exact h hrestoredHL
+    have hADE : restored.AnchorsDead Γe := by
+      have h := hΓe.anchorsDead (v := restored)
+      rw [hk0] at h
+      exact h hrestoredAD
     have hrestoredWfE : restored.WellFormed D Δ Γe (Ω.alphaAt Ξ π_l) true :=
       hrestoredWf.mono hD hle (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx) nofun
-        -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
-        (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
+        (fun η hη _ => hHLE η hη)
     simp only [ForgetSide, hk0] at hside
     have hloanWf := Env.wellFormed_read_at hbindings hloan hD
     obtain ⟨hbcInner, hallow⟩ :=
@@ -235,13 +244,13 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ : Forgettable D Δ Γe (Ω.alphaAt Ξ π_l) true restored :=
-          transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hrestoredWfE hrestoredVal
+          transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD hrestoredWfE hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · exact hfrozen.elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
-          (hrestoredWfE.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun β hβ => (hretarget β hβ).imp hle.lftDead
+        exact transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD
+          (hrestoredWfE.change_alpha (hHL := hHLE) (fun β hβ => (hretarget β hβ).imp hle.lftDead
             fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hrestoredVal
           htoRestored hbcInner
     cases vis with
@@ -401,19 +410,26 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     unfold Env.AllValidLifetimes at h ⊢
     exact fun p hp =>
       Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) (h p hp)
+  have hrestoredHL : restored.HiddenLive ((Γ.killSet Alpha).extend Ω.hidden []) := fun η hη => by
+    rw [hsequence.hidden_eq] at hη
+    exact hborrow.hiddenLive _ η hη
+  have hrestoredAD : restored.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) :=
+    hsequence.anchorsDead (hborrow.anchorsContained hinv.hiddenWf.2.2.2.2).1
   obtain ⟨hbindings₁, hbindings₂, hallΞ₂, hdropΞ₂, hdata_b, hdata_l⟩ :=
     Env.preserve_dissolve_local_dead hD hinv.wellFormed.bindingsWf hinv.endableOrNoHardΞ
       hinv.anonDroppable hinv.allValid
-      hborrow hloan hdisj hwrite_b htoRestored hrestoredWf hrestoredEndable hrestoredNoHard
-      hwrite_l hnewVal
-      hliveΞ
+      hborrow hloan hdisj hwrite_b htoRestored hrestoredWf hrestoredHL hrestoredAD
+      hrestoredEndable hrestoredNoHard hwrite_l hnewVal hliveΞ
   have hborrowWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hD
   have hcorr :=
     Env.DissolveCorrEnv.dissolve hwfΞ hborrow hloan hdisj hwrite_b hwrite_l hlinks
   have hdata : Value.DissolveData D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω.loanSet ℓ τ_f τs
       v_c restored (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l) true :=
     { retainedWf := ⟨_, hborrowWf.2.2.2.1⟩
+      retainedHL := fun η hη => hborrow.hiddenLive _ η hη
       restoredWf := hrestoredWf
+      restoredHL := hrestoredHL
+      restoredAD := hrestoredAD
       sequence := hsequence
       restoredToBC := htoRestored
       restoredFrozen := by
@@ -594,6 +610,7 @@ theorem Env.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     (hnoVar : PathElem.var ∉ π_b.projs)
     (houtVal : out.AllValidLifetimes (Γv.extend Ω.hidden []))
     (hhidK : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (houtHL : out.HiddenLive (Γ.killSet Alpha)) (houtAD : out.AnchorsDead (Γ.killSet Alpha))
     (houtNoHard : BC.LftLive Γh β₀ → out.NoHardPendingIn Γh) :
     (∀ q ∈ Ω₂.bindings, q.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
       Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Γh Ω₂ ∧
@@ -689,9 +706,10 @@ theorem Env.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         apply Forgettable.mutBorrow rfl
         · simpa only [HasType, hto] using hs
         · have houtVal' : out.AllValidLifetimes (Γv.extend Ω.hidden []) := houtVal
-          exact (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD
+          exact (transportForgettableBackward (hHL := hΓe.hiddenLive houtHL)
+            (hanc := hΓe.anchorsDead houtAD) hD
             (Value.WellFormed.mono (allowDead := true) hD hΓe.ctxLe (fun _ hx => hΓe.2.1 ▸ hx)
-              (fun h => absurd h (by simp)) hwout (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) houtVal' hto
+              (fun h => absurd h (by simp)) hwout (fun η _ hl => hΓe.2.2.1 η hl)) houtVal' hto
             hc.change_alpha_inside).change_alpha_inside
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv | mutLoan hv | cyclicMutLoan hv

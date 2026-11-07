@@ -46,14 +46,15 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks⟩ := h
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc⟩ := h
   have hhid : (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω).hidden =
       (Env.consAnonList [] Ω).hidden := by
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   refine ⟨⟨?_, by rw [← hhid]; exact hanon, ?_⟩, ?_, hacyc.tail_consAnonList, ?_,
-    hpin', hlinks', hfks'⟩
+    hpin', hlinks', hfks',
+    horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp) (fun a => by rw [hhid])⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
   · exact hfrozen.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)

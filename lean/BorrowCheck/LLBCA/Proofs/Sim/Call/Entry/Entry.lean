@@ -313,7 +313,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · exact HasType.mono hle
             (hinv.frozenKillSteps.2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀ (Or.inl hα) hfold' h)
   refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1,
-    Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2⟩
+    Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2,
+    by simpa only [Env.consAnonList_nil] using
+      Env.OuterRevealedCovered.of_live_frozen htLive
+        (fun a ha => Finset.mem_union_left _ ha)⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · rw [Env.consAnonList_nil, hhidT]

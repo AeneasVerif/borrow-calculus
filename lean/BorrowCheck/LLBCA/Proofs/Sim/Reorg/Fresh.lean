@@ -2972,6 +2972,29 @@ theorem Env.HiddenWf.addLive {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hαX :
     rw [hdisj] at this
     simp at this
 
+/-- `outer_revealed_covered` survives adding a fresh live lifetime: it occurs in no BC view
+    of the environment, nor, after `Forgettable.change_alpha`, in the enclosing set. -/
+private theorem Env.OuterRevealedCovered.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime} (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
+    (hwl : Env.WellFormedAndLive D Δ Γ Ω) (h : Env.OuterRevealedCovered D Δ Γ Ω) :
+    Env.OuterRevealedCovered D Δ (Γ.addLive α) Ω := by
+  intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+  obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
+    h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+  have hfreshH : (Γ.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfresh hαX
+  obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
+  obtain ⟨Αw, hwf⟩ := hwl.toWellFormed.wellFormed_read hr
+  have hnot : α ∉ w.toBC.lifetimes := BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH
+    (toBC_allLive (hwf.weak hwl.declsWf) (hwl.allLive_read hr) rfl)
+  refine ⟨R₁, R₂, w, hR, hw₁, Α.filter (· ≠ some α), inside, ?_⟩
+  rw [BC.LftCtx.addLive_extend_nil Γ α Ω.hidden]
+  refine BC.Forgettable.addLive hwl.declsWf (fun β hβ => (Finset.mem_filter.mp hβ).2) hwf.toBC
+    hnot hwf.toBC_closed (hf.change_alpha fun β hβ => ?_)
+  by_cases hb : β = some α
+  · subst hb
+    exact .inl (.mem hfreshH.1)
+  · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
+
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -2985,7 +3008,8 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
        alone and only grows `Γ`). -/
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) h.core.outerFrozen⟩,
     h.closedCycles, h.borrowDepAcyclic, Env.HiddenWf.addLive hαX h.hiddenWf,
-    h.hiddenPinned, hlinks.1, Env.frozenKillStepsHeld_zero.mpr hlinks.2⟩
+    h.hiddenPinned, hlinks.1, Env.frozenKillStepsHeld_zero.mpr hlinks.2,
+    Env.OuterRevealedCovered.addLive hfresh hαX h.core.wellFormedAndLive h.outerRevealedCovered⟩
 where
   hlinks : Env.PinnedLinks D Δ (Γ.addLive α) Ω ∧ Env.FrozenKillSteps D Δ (Γ.addLive α) Ω := by
     have hw := h.core.wellFormedAndLive

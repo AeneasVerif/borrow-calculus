@@ -968,6 +968,54 @@ theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hlt, _⟩ := hi
   exact absurd hlt (Nat.not_lt_zero _)
 
+/-- The child of a value at a path element that local well-formedness declares forgettable:
+    the content of a bottom, of a cyclic reserved loan, of a virtual mutable loan, and of a
+    reserved loan that is no longer reserved. -/
+def Value.forgetSourceAt : Value → PathElem → Option Value
+  | .bot (some v) _, .bot => some v
+  | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => some v
+  | .virtualMutLoan _ _ v _ _, .loan => some v
+  | .resLoan false _ _ _ _ v _ _ _ _ _, .loan => some v
+  | _, _ => none
+
+/-- `Q` crosses no forgettability source from `v` on. -/
+def Value.ForgetFreeAlong : Value → PathElems → Prop
+  | _, [] => True
+  | v, e :: P => v.forgetSourceAt e = none ∧ ∀ c, v.childAt e = some c → c.ForgetFreeAlong P
+
+/-- The hard initial lifetimes of a node: those whose liveness `Value.HardHeadLive` asks. -/
+def Value.hardInitLfts : Value → Finset Lifetime
+  | .mutLoan _ _ α₀ _ _ _ => {α₀}
+  | .resLoan res _ α₀ _ _ _ _ β₀ _ _ _ => if res then {α₀, β₀} else {β₀}
+  | .resBorrow _ _ α₀ _ _ _ β₀ _ _ _ => {α₀, β₀}
+  | .cyclicResLoan _ _ _ β₀ _ _ _ _ => {β₀}
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => {β₀}
+  | _ => ∅
+
+/-- The typed containers whose content is typed against stored types and never subtyped: the
+    pinned and cyclic mutable borrows and the folded ADT values. -/
+def Value.IsContentContainer : Value → Prop
+  | .pinnedMutBorrow .. | .cyclicMutBorrow .. => True
+  | .adt _ _ false _ _ _ _ _ _ => True
+  | _ => False
+
+/-- `outer_revealed_covered(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values):
+    below a typed container `y` at a visible path of a named binding outside the current frame,
+    a node `u` other than a mutable borrow, read along a path crossing no forgettability source,
+    with a hard initial lifetime neither frozen nor hidden, has an ancestor-or-self `w` strictly
+    below `y` whose BC view is forgettable in `Γ ∪ {hidden(Ω), ∅}`. Such a lifetime was hidden
+    at the call and revealed by a callee (`reports/bc3-assess-outer-bot.md` §2). -/
+def Env.OuterRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (x : String) (root : Value) (Q₀ : PathElems) (e : PathElem) (R : PathElems)
+    (y c u : Value),
+    (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
+    root.VisibleAlong Q₀ → Read root Q₀ y → y.IsContentContainer → y.childAt e = some c →
+    Read c R u → root.ForgetFreeAlong (Q₀ ++ e :: R) →
+    (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (∃ a ∈ u.hardInitLfts, a ∉ Γ.frozen ∧ a ∉ Ω.hidden) →
+    ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
+      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC
+
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. With no held
@@ -992,6 +1040,73 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (`Env.FrozenKillStepsHeld`); with no held values it is `frozen_kill_steps`
       (`Env.frozenKillStepsHeld_zero`). -/
   frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
+  /-- `outer_revealed_covered(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential
+      values). -/
+  outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω)
+
+/-- `outer_revealed_covered` only reads the named bindings of the outer frames: it survives a step
+    that keeps them, does not unfreeze nor unhide a lifetime, and weakens
+    `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem Env.OuterRevealedCovered.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhid : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden ∨ a ∈ Γ'.frozen)
+    (hle : BC.Ctx.Le (Γ.extend Ω.hidden []) (Γ'.extend Ω'.hidden [])) :
+    Env.OuterRevealedCovered D Δ Γ' Ω' := by
+  intro x root Q₀ e R y c u hmem hvis hy hyc hc hu hfree hmb ⟨a, ha, hfz, hh⟩
+  obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ := h x root Q₀ e R y c u (hout _ hmem) hvis hy hyc hc
+    hu hfree hmb ⟨a, ha, fun hfz' => hfz (hfrozen hfz'), fun hh' => by
+      rcases hhid a hh' with h' | h'
+      · exact hh h'
+      · exact hfz h'⟩
+  exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
+
+/-- `Env.OuterRevealedCovered.of_outFrames` in the same context, with the same hidden
+    lifetimes. -/
+theorem Env.OuterRevealedCovered.of_outFrames_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ Ω' :=
+  h.of_outFrames hout subset_rfl (fun a ha => .inl ((hhid a).mpr ha))
+    (by rw [BC.LftCtx.extend_nil_congr Γ hhid]; exact BC.Ctx.Le.refl _)
+
+/-- `Env.OuterRevealedCovered.of_outFrames_hidden` with held values. -/
+theorem Env.OuterRevealedCovered.consAnonList {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held held' : List Value} {Ω Ω' : Env}
+    (h : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω))
+    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
+    (hhid : ∀ a, a ∈ (Env.consAnonList held' Ω').hidden ↔ a ∈ (Env.consAnonList held Ω).hidden) :
+    Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held' Ω') :=
+  h.of_outFrames_hidden (fun q hq => by
+    rw [Env.outFrames_consAnonList] at hq ⊢
+    exact hout q hq) hhid
+
+/-- A read inside a binding is an environment read. -/
+theorem Env.envRead_of_mem_bindings {Ω : Env} {b : Binder} {root v : Value} {P : PathElems}
+    (hmem : (b, root) ∈ Ω.bindings) (hr : Read root P v) : ∃ i, EnvRead Ω ⟨i, P⟩ v := by
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hmem
+  exact ⟨i, .base (by simp [Env.lookup, hi]) hr⟩
+
+/-- The covering read of `outer_revealed_covered` is an environment read. -/
+theorem Env.OuterRevealedCovered.envRead {Ω : Env} {x : String} {root y c w : Value}
+    {Q₀ R₁ : PathElems} {e : PathElem}
+    (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) (hy : Read root Q₀ y)
+    (hyc : y.childAt e = some c) (hw : Read c R₁ w) :
+    ∃ i, EnvRead Ω ⟨i, Q₀ ++ e :: R₁⟩ w :=
+  Env.envRead_of_mem_bindings (Env.mem_bindings_of_mem_outFrames hmem)
+    (hy.append (Read.cons_iff.mpr ⟨c, hyc, hw⟩))
+
+/-- `outer_revealed_covered` survives a write in the current frame that keeps the hidden
+    lifetimes. -/
+theorem Env.OuterRevealedCovered.envWrite_of_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {π : Path} {v : Value} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hw : EnvWrite Ω π v Ω') (hlt : π.pos < Ω.curFrame.bindings.length)
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ Ω' := by
+  obtain ⟨-, -, rfl⟩ := hw
+  exact h.of_outFrames_hidden (fun p hp => by
+    rwa [Env.outFrames_bindings_update_of_lt _ _ _ hlt] at hp) hhid
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**

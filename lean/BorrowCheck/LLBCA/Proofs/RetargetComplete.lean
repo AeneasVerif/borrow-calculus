@@ -32,9 +32,9 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →
-      D.WellFormed →
+      D.WellFormed → v.HiddenLive Γ →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
-  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD
+  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
@@ -42,8 +42,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
-      -- P8 debt (`.unthreaded`), `BC.Subtype.retargetValue` does not thread `HiddenLive`.
-      (Value.HiddenLive.unthreaded _ _)
+      hHL
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

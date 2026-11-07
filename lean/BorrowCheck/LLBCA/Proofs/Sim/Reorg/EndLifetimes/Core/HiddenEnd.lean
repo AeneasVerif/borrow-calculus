@@ -640,6 +640,37 @@ theorem EnvRead.anchorsContained {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Va
       subst hv
       exact hinner.anchorsContained (hall _ _ (List.mem_of_getElem? hget))
 
+/-- The content of a reserved loan read in an environment with contained fold anchors has dead
+    fold anchors once the loan's initial lifetime is dead. -/
+theorem EnvRead.resLoan_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {p_l f_l : BC.Value}
+    {ts_l : List BC.Value} {current : Value}
+    (hr : EnvRead Ω π (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
+    (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
+    (hdead : BC.LftDead Γ (some α₀)) : current.AnchorsDead Γ := by
+  have h := (hr.anchorsContained hall).1
+  rwa [BC.LftCtx.kill_eq_of_dead hdead] at h
+
+/-- The content of a mutable borrow read in an environment with contained fold anchors has dead
+    fold anchors once the borrow's initial lifetime is dead. -/
+theorem EnvRead.mutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_0 τ : BC.Value} {v : Value}
+    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_0 τ v))
+    (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
+    (hdead : BC.LftDead Γ (some α₀)) : v.AnchorsDead Γ := by
+  have h := (hr.anchorsContained hall).1
+  rwa [BC.LftCtx.kill_eq_of_dead hdead] at h
+
+/-- The content of a pinned mutable borrow read in an environment with contained fold anchors
+    has dead fold anchors once the borrow's initial lifetime is dead. -/
+theorem EnvRead.pinnedMutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId}
+    {α₀ : Lifetime} {τ_0 τ τ_c : BC.Value} {v : Value}
+    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_0 τ τ_c v))
+    (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
+    (hdead : BC.LftDead Γ (some α₀)) : v.AnchorsDead Γ := by
+  have h := (hr.anchorsContained hall).1
+  rwa [BC.LftCtx.kill_eq_of_dead hdead] at h
+
 
 /-- A read below a child of a value read in the environment is a read of that child. -/
 theorem EnvRead.child_read {Ω : Env} {π : Path} {c content r : Value} {e : PathElem}
@@ -674,6 +705,19 @@ theorem EnvRead.anchorsDead_of_not_bot {Ξ : BC.LftCtx} {Ω : Env} {π : Path} {
       simp only at hv
       subst hv
       exact hinner.anchorsDead hbot (hall _ _ (List.mem_of_getElem? hget))
+
+/-- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §3). A value
+    read during Reorg-EndLifetimes has its fold anchors dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`.
+    Proved for reads without bottoms (`hidden_wf_end`, `EnvRead.anchorsDead_of_not_bot`). **Open
+    below a bottom**: `anchors_dead` stops at bottoms and `anchors_contained` only constrains the
+    contents of MB, PMB, RL, CMB and CRL, so a fold anchor below a bottom outside such a content is
+    unconstrained by the invariant. -/
+theorem EnvRead.anchorsDead_end {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {π : Path}
+    {v : Value} (hhw : Env.HiddenWfEnd Γ Alpha Ω) (hr : EnvRead Ω π v) :
+    v.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) := by
+  by_cases hbot : PathElem.bot ∈ π.projs
+  · sorry
+  · exact hr.anchorsDead_of_not_bot hbot hhw.2.2.2.1
 
 theorem BC.LftVar.freeLifetimes_ofOpt_sub {α β : Option Lifetime} (h : α = none ∨ α = β) :
     BC.LftVar.freeLifetimes (BC.LftVar.ofOpt α) ⊆ BC.LftVar.freeLifetimes (BC.LftVar.ofOpt β) := by

@@ -654,7 +654,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       | shrLoan hv hguard hinner =>
           cases hv
           simpa only [Value.dropDeadHidden]
-            using Forgettable.dropDeadHidden w (hinner.of_shrLoan_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun h => nomatch h))
+            using Forgettable.dropDeadHidden w (by simpa only [Bool.false_eq_true, ↓reduceIte] using hinner)
       | _ => simp only [reduceCtorEq] at *
   | .shrLoan false _ (some _) w, Α, inside, h => by
       cases h with
@@ -1368,37 +1368,12 @@ theorem Env.OuterFramesFrozen.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
   rw [Value.toBC_dropDeadHidden, Value.initLfts_dropDeadHidden]
   exact hfrozen x w hq
 
-/-- **The closing step of `Reorg-EndLifetimes`.**
-
-    One `Reorg-Subtype` that drops every hidden shared loan of the empty
-    lifetime. It lands at the *strict* well-formedness mode and leaves the BC
-    view untouched, which is what `Env.ReorgInvariant`'s pinned
-    `Ω.toBC = Ω'_r` needs. -/
-theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
-    (hdrop : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
-    (hclosed : Env.ClosedCycles Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
-    (hhidden : Env.HiddenWf Γ Ω)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω) :
-    ∃ Ω' : Env,
-      Reorg D Δ Γ Ω Γ Ω' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧
-      Ω'.toBC = Ω.toBC := by
-  have hbindings := Env.dropDeadHidden_retargets hwf
-  have hh := Env.hidden_dropDeadHidden Ω
-  refine ⟨Ω.dropDeadHidden,
-    Reorg.single (DirectReorg.subtype rfl
-      (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
-      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
-    hbindings.simInvariant_of_permissive hD hwf hdrop hclosed hacyc
-      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden,
-    Env.toBC_dropDeadHidden Ω⟩
-
-/-- `Env.dropDeadHidden_sim` with pins pending: the closing drop re-establishes `sim_inv` up to
-    the pins of the dead mutable borrows with a hidden initial lifetime that the phase's
-    give-backs left visible (CE-A2-MB, `reports/bc3-cea2mb.md`), which `end_pins_aux` performs. -/
+/-- **The closing step of `Reorg-EndLifetimes`.** One `Reorg-Subtype` that drops every hidden
+    shared loan of the empty lifetime. It lands at the *strict* well-formedness mode and leaves
+    the BC view untouched, which is what `Env.ReorgInvariant`'s pinned `Ω.toBC = Ω'_r` needs.
+    It re-establishes `sim_inv` up to the pins of the dead mutable borrows with a hidden
+    initial lifetime that the phase's give-backs left visible (CE-A2-MB,
+    `reports/bc3-cea2mb.md`), which `end_pins_aux` performs. -/
 theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
@@ -1408,7 +1383,8 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     (hhidden : Env.HiddenWf Γ Ω)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
-    (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden) :
+    (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
+    (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariantPending D Δ Γ Ω' ∧
@@ -1420,7 +1396,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     hbindings.simInvariantPending_of_permissive hD hwf hdrop hclosed hacyc
-      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden hpl hfks,
+      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden hpl hfks horc,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

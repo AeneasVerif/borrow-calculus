@@ -207,6 +207,21 @@ theorem Env.giveBack_pinnedMutBorrow_facts {Δ : TyVarCtx}
   simp only [Value.toBC]
   exact .refl rfl
 
+/-- The content of a given-back borrow read during Reorg-EndLifetimes has its hidden lifetimes
+    live and its fold anchors dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}` once the borrow's initial
+    lifetime is dead there. -/
+theorem Value.GiveBackBorrow.content_fold {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {current b : Value}
+    (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p current b) (hborrow : EnvRead Ω π b)
+    (hhw : Env.HiddenWfEnd Γ Alpha Ω)
+    (hα₀ : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀)) :
+    current.HiddenLive ((Γ.killSet Alpha).extend Ω.hidden []) ∧
+      current.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) := by
+  cases hb with
+  | mutBorrow α => exact ⟨hborrow.hiddenLive _, hborrow.mutBorrow_anchorsDead hhw.2.2.2.2 hα₀⟩
+  | pinned τ_c =>
+      exact ⟨hborrow.hiddenLive _, hborrow.pinnedMutBorrow_anchorsDead hhw.2.2.2.2 hα₀⟩
+
 /-- The local facts of a give-back, decided in a context `Ξ` (in the phase,
     `kill(Γ, Α) ∪ {hidden(Ω), ∅}`): the well-formedness of the bindings after each of the two
     writes, and the BC subtypings of the written values. The given-back borrow is ordinary or
@@ -241,6 +256,7 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
       restored.WellFormed D Δ Ξ (Ω.alphaAt Ξ π_l) true)
+    (hrestoredHL : restored.HiddenLive Ξ) (hrestoredAD : restored.AnchorsDead Ξ)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ Ξ →
@@ -276,7 +292,8 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
         exact fun _ => hdeadWf)
       (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
         (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
-        (by rw [hk0]; exact hborrowBack) hf)
+        (by rw [hk0]; exact hborrowBack) (fun _ h => by simp [Value.hidden] at h)
+        (by simp [Value.AnchorsDead]) hf)
       (by rw [hk0]; exact hdeadEnd) (fun _ => hdeadNoHard)
       (fun _ _ => hdeadNoHard.hardCovered) hborrowBack (fun _ _ => hdeadNoHard.hardCovered)
       (by rw [hk0]; exact hborrowFrozen₀)
@@ -378,24 +395,31 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
     obtain ⟨hbcInner, hallow⟩ :=
       bcForgettable_mutLoanLatest_inside_inv (α := some α_l) hD
         hloanWf.2.2.2.1 hloanWf.2.2.2.2 (Forgettable.mutLoan_inv hf)
+    have hHLE : restored.HiddenLive Γe := by
+      have h := hΓe.hiddenLive (v := restored)
+      rw [hk0] at h
+      exact h hrestoredHL
+    have hADE : restored.AnchorsDead Γe := by
+      have h := hΓe.anchorsDead (v := restored)
+      rw [hk0] at h
+      exact h hrestoredAD
     have hrestoredWfE : restored.WellFormed D Δ Γe (Ω.alphaAt Ξ π_l) true :=
       hrestoredWf.mono hD hle (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx) nofun
-        -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
-        (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
+        (fun η hη _ => hHLE η hη)
     have hrestoredForget :
         Forgettable D Δ Γe Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
             Forgettable D Δ Γe (Ω.alphaAt Ξ π_l) true restored :=
-          transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hrestoredWfE hrestoredVal
+          transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD hrestoredWfE hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live (Ξ.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
-          (hrestoredWfE.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
+        exact transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD
+          (hrestoredWfE.change_alpha (hHL := hHLE)
             (fun β hβ => (hretarget β hβ).imp hle.lftDead
               fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hrestoredVal
           htoRestored hbcInner
@@ -514,11 +538,16 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
     have h := hvalid₂.read hwrite_l.read_written
     rwa [BC.LftCtx.extend_nil_congr Γ hhidMem] at h
   obtain ⟨hdeadWf, hdeadEnd, hdata_b, hdeadVal⟩ := hfacts
+  obtain ⟨hcurHL, hcurAD⟩ := hb.content_fold hborrow hinv.hiddenWf hα₀
+  have hrestoredHL : restored.HiddenLive ((Γ.killSet Alpha).extend Ω.hidden []) := by
+    intro η hη
+    rw [hsequence.hidden_eq] at hη
+    exact hcurHL η hη
   obtain ⟨hbindings₁, hbindings₂, hallΞ₂, hdropΞ₂, hdata_l⟩ :=
     Env.preserve_giveBack_local_dead hD hinv.wellFormed.bindingsWf hinv.endableOrNoHardΞ
       hinv.anonDroppable hinv.allValid
       hborrow hb hloan hdisj hα₀ hdeadWf hdeadEnd hdata_b hdeadVal hwrite_b htoRestored
-      hrestoredWf hrestoredEndable hα_l hwrite_l hnewVal hliveΞ
+      hrestoredWf hrestoredHL (hsequence.anchorsDead hcurAD) hrestoredEndable hα_l hwrite_l hnewVal hliveΞ
   have hsourceWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hloanWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hborrowShared :=
@@ -527,8 +556,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       htoCore hsourceWf hdeadWf
   have hloanShared :=
     Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis) hD hloanWf
-      ((hb.content_wf hsourceWf).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
-        fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)) hrestoredWf
+      ((hb.content_wf hsourceWf).change_alpha (hHL := hcurHL)
+        fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)) hcurHL hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →

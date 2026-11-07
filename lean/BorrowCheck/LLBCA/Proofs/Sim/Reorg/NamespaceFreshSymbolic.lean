@@ -281,7 +281,10 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
     hinv.core.outerFrozen.envWrite hr hw
-      (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2⟩
+      (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
+    hinv.outerRevealedCovered.envWrite_of_lt hw (by simp [Env.curFrame, Env.bindings])
+      (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -937,7 +940,12 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Env.visiblePath_of_mutable hfind hm hu hn)
         ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
       refine ⟨Ω.update π.pos out, hew,
-        ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2⟩⟩
+        ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
+          hinv.outerRevealedCovered.envWrite_of_lt hew
+            (Env.lt_curFrame_length_of_findVarPos hfind)
+            (fun a => by
+              rw [Env.consAnonList_nil, Env.consAnonList_nil,
+                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])⟩⟩
       rotate_left 5
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
@@ -1518,7 +1526,7 @@ private theorem namespaceRegression_invariant :
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1563,6 +1571,8 @@ private theorem namespaceRegression_invariant :
       · exact trivial
       · exact trivial
       · exact trivial
+  · intro x root Q₀ e R y c u hmem
+    simp [namespaceRegressionEnv, Env.outFrames, Env.bindings] at hmem
 
 /-- A nested mutable-place regression with visible support `{2}`, a hidden
     physical ID `0` whose source image is the requested fresh BC ID `1`, and

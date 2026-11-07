@@ -97,8 +97,16 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       have hew₂ : EnvWrite (Ω.update π.pos out) π
           (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
           ((Ω.update π.pos out).update π.pos out₂) := .base hl₁ hw₂ rfl
+      have hloc₁ : π.pos < (Ω.update π.pos out).curFrame.bindings.length ∨
+          ¬ out.VisibleAlong π.projs := by
+        obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+          -, hnv, -, -⟩ := hπ
+        refine .inr fun hv => hnv ⟨x, root, hget,
+          (Write.visibleAlong_iff hw π.projs (fun e S he => ?_)).mp hv⟩
+        have := congrArg List.length he
+        simp at this
       obtain ⟨hr₂, hinv₂, hto₂⟩ := hinv₁.pinDeadMutBorrow hget₁ hm₁ (hw.pinAlong hpa)
-        (by rw [hhid₁]; exact hlive) hew₂
+        (by rw [hhid₁]; exact hlive) hew₂ hloc₁
       have hlt₁ : (Ω.update π.pos out).mbWeight < Ω.mbWeight :=
         Env.mbWeight_update_lt hget hm hw (by simp [Value.mbWeight])
       have hlt₂ : ((Ω.update π.pos out).update π.pos out₂).mbWeight <
@@ -120,6 +128,7 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
         (Ω.update π.pos out) := .base hl hwv rfl
     obtain ⟨hr₁, hinv₁, hto₁⟩ := hinv.pinDeadMutBorrow hget hrr hpa hsub hw
+      (.inr fun hv => hnv ⟨x, root, hget, hv⟩)
     have hlt' : (Ω.update π.pos out).mbWeight < Ω.mbWeight :=
       Env.mbWeight_update_lt hget hrr hwv (by simp [Value.mbWeight])
     obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hpin₂, hlow₂⟩ := ih _ (hn ▸ hlt') _ rfl hinv₁

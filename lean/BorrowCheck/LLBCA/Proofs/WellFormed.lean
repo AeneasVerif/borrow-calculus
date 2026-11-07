@@ -3419,6 +3419,252 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               fun hc' k hk hk' => (htype hc' k hk hk').mono (hΓΓ'.kill _),
               listKey vs (fun η hη => hrev η (List.mem_append_right _ hη)) hvs hvsSize, hwfa⟩
   exact key (sizeOf v + 1) hDeadBack hrev hwf (Nat.lt_succ_self _)
+
+/-- **Lowering well-formedness** (permissive mode) from `S` to a context `T` with fewer live
+    lifetimes and more stored constraints, retargeting the enclosing shared-loan set in `T`.
+    The hidden lifetimes of `v` are live in `S` and its fold anchors are dead in `S` (outside
+    bottoms). The fields of an ADT value are checked in the ambient context, so no revival
+    happens outside the Forgettable premises; those at `∅` lower by `Forgettable.lower`. The
+    Forgettable premise of a bottom is lowered by `Forgettable.lower` and
+    `Forgettable.change_alpha_of_hidden` when its content has dead anchors and no hidden lifetime
+    of `Α` is lost; otherwise by `hbot`. -/
+theorem Value.WellFormed.lower {D : BC.DeclCtx} {Δ : TyVarCtx} {S T : LftCtx}
+    (hD : D.WellFormed) (hc : S.constraints ⊆ T.constraints) (hl : T.live ⊆ S.live)
+    (hfr : S.frozen ⊆ T.frozen)
+    (hbot : ∀ {Α Α' : BC.LftSet} {inside : Bool} {w : Value}, BC.AlphaRetarget T Α Α' →
+      w.HiddenLive S →
+      ¬ (w.AnchorsDead S ∧ ∀ η ∈ w.hidden, some η ∈ Α → η ∉ T.live → some η ∈ Α') →
+      Forgettable D Δ S Α inside w → Forgettable D Δ T Α' inside w)
+    {Α Α' : BC.LftSet} {v : Value}
+    (hwf : v.WellFormed D Δ S Α true) (hΑ : BC.AlphaRetarget T Α Α')
+    (hHL : v.HiddenLive S) (hanc : v.AnchorsDead S) :
+    v.WellFormed D Δ T Α' true := by
+  have hle : BC.Ctx.Le S T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
+  have hfilt : ∀ {μ : Option Lifetime} {Α Α' : BC.LftSet}, BC.AlphaRetarget T Α Α' →
+      BC.AlphaRetarget T (BC.LftSet.filterLe S μ Α) (BC.LftSet.filterLe T μ Α') := by
+    intro μ Α Α' hΑ β hβ
+    rcases BC.LftSet.filterLe_ctxLe_retarget hle β hβ with hdead | ⟨γ, hγ, hβγ⟩
+    · exact Or.inl hdead
+    · rcases BC.LftSet.filterLe_retarget hΑ γ hγ with hdead | ⟨δ, hδ, hγδ⟩
+      · exact Or.inl (hdead.leDead hβγ)
+      · exact Or.inr ⟨δ, hδ, hβγ.trans hγδ⟩
+  have lowerF : ∀ {Α Α' : BC.LftSet} {inside : Bool} {w : Value}, BC.AlphaRetarget T Α Α' →
+      w.HiddenLive S → Forgettable D Δ S Α inside w → Forgettable D Δ T Α' inside w := by
+    intro Α Α' inside w hΑ hHLw hf
+    by_cases hgood : w.AnchorsDead S ∧
+        ∀ η ∈ w.hidden, some η ∈ Α → η ∉ T.live → some η ∈ Α'
+    · exact (hf.lower hHLw hgood.1 hc hl).change_alpha_of_hidden
+        (fun β hβ => Or.inr (hΑ β hβ))
+        (fun η hη hm hn => Or.inr (hgood.2 η hη hm hn))
+    · exact hbot hΑ hHLw hgood hf
+  /- Outside bottoms (`b = false`) the anchors are dead, and a premise at `∅` lowers directly. -/
+  have lowerZ : ∀ {b inside : Bool} {w : Value}, (b = false → w.AnchorsDead S) →
+      w.HiddenLive S → Forgettable D Δ S ∅ inside w → Forgettable D Δ T ∅ inside w := by
+    intro b inside w hanc hHLw hf
+    cases b with
+    | false => exact hf.lower hHLw (hanc rfl) hc hl
+    | true => exact lowerF BC.AlphaRetarget.same hHLw hf
+  have key : ∀ n, ∀ {b : Bool} {v : Value} {Α Α' : BC.LftSet},
+      v.WellFormed D Δ S Α true → BC.AlphaRetarget T Α Α' →
+      v.HiddenLive S → (b = false → v.AnchorsDead S) →
+      sizeOf v < n → v.WellFormed D Δ T Α' true := by
+    intro n
+    induction n with
+    | zero =>
+        intro b v Α Α' hwf hΑ hHL hanc hsize
+        omega
+    | succ n ih =>
+        intro b v Α Α' hwf hΑ hHL hanc hsize
+        cases v with
+        | lit q lv => trivial
+        | fnPtr f τs τ_fn τ_fn_0 =>
+            exact (Value.WellFormed.fnPtr_mono hD hle (fun h => absurd h (by simp)) hwf
+              ).change_alpha_of_hidden (Α' := Α') hΑ (fun _ hη => by simp [Value.hidden] at hη)
+        | ifThenElse s b w τ_i_0 τ =>
+            exact ⟨ih hwf.1 hΑ hHL hanc (by simp at hsize; omega), hwf.2.1, hwf.2.2.1,
+              hwf.2.2.2.1.mono hle, hwf.2.2.2.2⟩
+        | var name w =>
+            obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ, hforget, hcopy⟩ := hwf
+            exact ⟨τ, hlookup, ih hwfInner hΑ hHL hanc (by simp_all; omega),
+              (htype.mono hle).retarget_alpha hΑ, hvalueFrozen.mono hfr, hwfτ,
+              fun hconstraint => lowerZ hanc hHL (hforget hconstraint), hcopy⟩
+        | tuple vs =>
+            have listKey : ∀ vs : List Value,
+                Values.WellFormed D Δ S Α vs true → (∀ η ∈ Values.hidden vs, η ∈ S.live) →
+                (b = false → Values.AnchorsDead S vs) → sizeOf vs < n + 1 →
+                Values.WellFormed D Δ T Α' vs true := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ _ _; trivial
+              | cons w ws ihTail =>
+                  intro hws hh ha hsz
+                  exact ⟨ih hws.1 hΑ (fun η hη => hh η (List.mem_append_left _ hη))
+                      (fun hb => (ha hb).1) (by simp at hsz; omega),
+                    ihTail hws.2 (fun η hη => hh η (List.mem_append_right _ hη))
+                      (fun hb => (ha hb).2) (by simp at hsz ⊢; omega)⟩
+            exact listKey vs hwf hHL hanc (by
+              simp only [Value.tuple.sizeOf_spec] at hsize; omega)
+        | mutLoan _ _ _ _ _ _ =>
+            exact ⟨hle.lftLe hwf.1, fun hvis => hle.lftDead (hwf.2.1 hvis),
+              (hwf.2.2.1.mono hle).retarget_alpha hΑ, hwf.2.2.2.1, hwf.2.2.2.2⟩
+        | mutBorrow _ _ _ _ _ w =>
+            exact ⟨hle.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hle,
+              ih hwf.2.2.2.1 (hfilt hΑ) hHL hanc (by simp_all; omega), hwf.2.2.2.2⟩
+        | resLoan =>
+            obtain ⟨ha, hb, hab, hcw, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            exact ⟨hle.lftLe ha, hle.lftLe hb, hle.lftLe hab,
+              ih hcw (hfilt hΑ) hHL hanc (by simp at hsize; omega), hcp, hpf,
+              (hs.mono hle).retarget_alpha hΑ,
+              fun hv => ⟨hle.lftDead (hh hv).1, (hh hv).2.1.mono hle,
+                lowerZ hanc hHL (hh hv).2.2⟩,
+              fun hv => hle.lftDead (hvis hv), hp, hf, hts⟩
+        | resBorrow =>
+            obtain ⟨ha, hb, hab, hres, hs, hcw, hpin, hp, hf, hts⟩ := hwf
+            exact ⟨hle.lftLe ha, hle.lftLe hb, hle.lftLe hab,
+              fun hr => hle.lftDead (hres hr),
+              (hs.mono hle).retarget_alpha (hfilt hΑ), hcw, hpin.mono hle, hp, hf, hts⟩
+        | activatedResLoan =>
+            exact ⟨hle.lftDead hwf.1, hwf.2.1,
+              ih hwf.2.2.1 hΑ hHL hanc (by simp at hsize; omega),
+              (hwf.2.2.2.mono hle).retarget_alpha hΑ⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.1, ih hwf.2.1 hΑ hHL hanc (by simp at hsize; omega),
+              (hwf.2.2.mono hle).retarget_alpha hΑ⟩
+        | cyclicResLoan =>
+            exact ⟨hle.lftLe hwf.1, fun hv => hle.lftDead (hwf.2.1 hv),
+              (hwf.2.2.1.mono hle).retarget_alpha hΑ,
+              ih hwf.2.2.2.1 BC.AlphaRetarget.same hHL hanc (by simp at hsize; omega),
+              lowerZ hanc hHL hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩
+        | cyclicResBorrow =>
+            exact ⟨hle.lftLe hwf.1,
+              (CyclicCover.mono hle (fun h => absurd h (by simp)) hwf.2.1).retarget (hfilt hΑ),
+              hwf.2.2.1, hwf.2.2.2.1.mono hle,
+              (hwf.2.2.2.2.1.mono hle).retarget_alpha (hfilt hΑ),
+              hwf.2.2.2.2.2⟩
+        | deadMutBorrow _ _ _ _ _ =>
+            exact ⟨hwf.1, hle.lftDead hwf.2.1, hwf.2.2.1, hwf.2.2.2.1,
+              hwf.2.2.2.2.1.mono hle, hwf.2.2.2.2.2.1.mono hle, hwf.2.2.2.2.2.2⟩
+        | cyclicMutLoan _ _ _ _ _ _ =>
+            exact ⟨fun hvis => hle.lftDead (hwf.1 hvis),
+              (CyclicCover.mono hle (fun h => absurd h (by simp)) hwf.2.1).retarget hΑ,
+              (hwf.2.2.1.mono hle).retarget_alpha hΑ, hwf.2.2.2.1, hwf.2.2.2.2⟩
+        | cyclicMutBorrow _ _ _ _ _ _ _ w =>
+            exact ⟨hwf.1, hle.lftDead hwf.2.1, hwf.2.2.1.mono hle,
+              ih hwf.2.2.2.1 BC.AlphaRetarget.same hHL hanc (by simp_all; omega),
+              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hle,
+              hwf.2.2.2.2.2.2.2.1.mono hle, hwf.2.2.2.2.2.2.2.2⟩
+        | pinnedMutBorrow _ _ _ _ _ w =>
+            exact ⟨hwf.1.mono hle, hwf.2.1, hwf.2.2.1.mono hle,
+              ih hwf.2.2.2.1 (hfilt hΑ) hHL hanc (by simp_all; omega), hwf.2.2.2.2⟩
+        | virtualMutLoan α₀ _ w _ _ =>
+            exact ⟨ih hwf.1 hΑ hHL hanc (by simp_all; omega), hle.lftLe hwf.2.1,
+              (hwf.2.2.1.mono (hle.kill _)).retarget_alpha (hΑ.kill (some α₀)),
+              (hwf.2.2.2.1.mono hle).retarget_alpha hΑ,
+              lowerZ hanc hHL hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
+        | fakeMutLoan α w =>
+            change w.WellFormed D Δ S Α true at hwf
+            have hwSize : sizeOf w < n := by
+              have hwBound : sizeOf w + 1 ≤ sizeOf (Value.fakeMutLoan α w) := by
+                simp only [Value.fakeMutLoan.sizeOf_spec]
+                omega
+              omega
+            exact ih (v := w) hwf hΑ hHL hanc hwSize
+        | shrLoan vis ℓ α w =>
+            have hwSize : sizeOf w < n := by
+              have hwBound : sizeOf w + 1 ≤ sizeOf (Value.shrLoan vis ℓ α w) := by
+                simp only [Value.shrLoan.sizeOf_spec]
+                omega
+              omega
+            refine ⟨fun hvis => ?_, ih hwf.2 ?_ hHL hanc hwSize⟩
+            · rcases hwf.1 hvis with hdead | ⟨γ, hγ, hαγ, hnd⟩
+              · exact Or.inl ⟨hdead.1, hle.lftDead hdead.2⟩
+              · by_cases hdγ : BC.LftDead T γ
+                · exact Or.inl ⟨rfl, BC.LftDead.leDead hdγ (hle.lftLe hαγ)⟩
+                · rcases hΑ γ hγ with hdeadγ | ⟨δ, hδ, hγδ⟩
+                  · exact absurd hdeadγ hdγ
+                  · exact Or.inr ⟨δ, hδ, (hle.lftLe hαγ).trans hγδ,
+                      fun hdδ => hdγ (BC.LftDead.leDead hdδ hγδ)⟩
+            · cases vis with
+              | false => exact hΑ
+              | true => exact hΑ.insert_le (BC.LftLe.refl rfl)
+        | shrBorrow _ _ _ _ _ =>
+            exact ⟨hle.lftLe hwf.1, hwf.2.1.mono hle, hwf.2.2.1, hwf.2.2.2⟩
+        | deadShrBorrow _ _ _ =>
+            exact ⟨hle.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hle, hwf.2.2.2⟩
+        | box w =>
+            change w.WellFormed D Δ S Α true at hwf
+            have hwSize : sizeOf w < n := by
+              have hwBound : sizeOf w + 1 ≤ sizeOf (Value.box w) := by
+                simp only [Value.box.sizeOf_spec]
+                omega
+              omega
+            exact ih (v := w) hwf hΑ hHL hanc hwSize
+        | bot wopt _ =>
+            cases wopt with
+            | none => exact hwf
+            | some w =>
+                have hHLw : w.HiddenLive S := hHL
+                exact ⟨lowerF hΑ hHLw hwf.1, hwf.2.1,
+                  ih (b := true) hwf.2.2.1 hΑ hHLw (fun h => absurd h (by simp))
+                    (by simp_all; omega), hwf.2.2.2⟩
+        | adt T' n? cons αs τs vs ηs ζ φ =>
+            simp only [Value.WellFormed] at hwf ⊢
+            obtain ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat, htype, hvs, hwfa⟩ :=
+              hwf
+            have listKey : ∀ vs : List Value,
+                Values.WellFormed D Δ S Α vs true → (∀ η ∈ Values.hidden vs, η ∈ S.live) →
+                (b = false → Values.AnchorsDead S vs) → sizeOf vs < n + 1 →
+                Values.WellFormed D Δ T Α' vs true := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ _ _; trivial
+              | cons w ws ihTail =>
+                  intro hws hh ha hsz
+                  exact ⟨ih hws.1 hΑ (fun η hη => hh η (List.mem_append_left _ hη))
+                      (fun hb => (ha hb).1) (by simp at hsz; omega),
+                    ihTail hws.2 (fun η hη => hh η (List.mem_append_right _ hη))
+                      (fun hb => (ha hb).2) (by simp at hsz ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            exact ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat,
+              fun hc' k hk hk' => ((htype hc' k hk hk').mono (hle.kill _)).retarget_alpha
+                (hΑ.kill ζ),
+              listKey vs hvs (fun η hη => hHL η (List.mem_append_right _ hη)) (fun hb => (hanc hb).2)
+                hvsSize,
+              hwfa⟩
+  exact key (sizeOf v + 1) (b := false) hwf hΑ hHL (fun _ => hanc) (Nat.lt_succ_self _)
+
+/-- **Lowering out of the hidden lifetimes.** A value well formed in `K ∪ {X, ∅}`, whose hidden
+    lifetimes are among `X` (dead in `K`) and whose fold anchors are dead there (outside
+    bottoms), is well formed in `K`: `Value.WellFormed.lower`, the only open case being the
+    Forgettable premises of the bottom contents (the residual `sorry` below). -/
+theorem Value.WellFormed.lower_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
+    {X : List Lifetime} {Α : BC.LftSet} {v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ (K.extend X []) Α true) (hX : ∀ x ∈ X, x ∉ K.live)
+    (hHL : ∀ η ∈ v.hidden, η ∈ X) (hanc : v.AnchorsDead (K.extend X [])) :
+    v.WellFormed D Δ K Α true := by
+  have hc : (K.extend X []).constraints ⊆ K.constraints := by
+    intro c hc'
+    simpa [BC.LftCtx.extend, BC.LftCtx.killSet] using hc'
+  have hfr : (K.extend X []).frozen ⊆ K.frozen := by
+    intro a ha
+    simpa [BC.LftCtx.extend, BC.LftCtx.killSet] using ha
+  have hl : K.live ⊆ (K.extend X []).live :=
+    fun a ha => (BC.LftCtx.extend_nil_live K X a).2 (Or.inl ha)
+  refine hwf.lower hD hc hl hfr ?_ BC.AlphaRetarget.same
+    (fun η hη => (BC.LftCtx.extend_nil_live K X η).2 (Or.inr (hHL η hη))) hanc
+  intro Α₁ Α₂ inside w hΑ hHLw hbad hf
+  /- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §2.2, S2 (c)), the bottom contents. Reached
+     only below a bottom (outside, `hanc` gives dead anchors and the premises sit at `∅`), when
+     `w` has an anchor live in `K ∪ {X, ∅}` (a hidden `ζ ∈ X`: `anchors_dead` stops at bottoms)
+     or a hidden `η ∈ X` of `Α₁` dropped from `Α₂` (an MB/PMB/RL of initial lifetime `η` with
+     `some η ∈ Α`: `filter_{K∪{X,∅},η}(Α) = {η}`, `filter_{K,η}(Α) = ∅`). In both cases a fold of
+     `w` revives a lifetime killed by the lowering, in its field context
+     `K ∪ {η⃗, ζ ≤ η⃗}`: the lost anchor constraint `ζ ≤ η` (T1/T2 of the report) or the lost
+     justifier `η` of a hidden shared loan. False in general without a below-bottom
+     anchor invariant (`reports/bc3-assess-hwfend-bottom.md`). -/
+  sorry
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : subtypeSequence D Δ Γ Α τ_f τs) :

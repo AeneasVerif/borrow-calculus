@@ -27,7 +27,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid : (Env.consAnonList [Value.lit none lv'] Ω).hidden =
       (Env.consAnonList [Value.lit q lv] Ω).hidden := by
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks⟩ := h
+  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc⟩ := h
   have hself := Env.selfrefFields_replace_lit (lv' := lv') ⟨hpin, hlinks, hfks⟩
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using
@@ -35,7 +35,8 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨?_, by rw [hhid]; exact hanon,
       houter.consAnonList (held' := [.lit none lv']) (fun _ hp => hp)⟩, ?_,
     Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
-      ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit, ?_, hself.1, hself.2.1, hself.2.2⟩
+      ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit, ?_, hself.1, hself.2.1, hself.2.2,
+    horc.consAnonList (held' := [.lit none lv']) (fun _ hp => hp) (fun a => by rw [hhid])⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar (head := Value.lit none lv') hwBase (Or.inl ⟨lv', rfl⟩)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
@@ -275,7 +276,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     change a ∈ (Env.consAnon v Ω').hidden
     rw [Env.hidden_consAnon] at hm ⊢
     simpa only [Value.hidden] using hm
-  obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhw, hpinV, hlinksV, hfksV⟩ := hi
+  obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   have hhw' : Env.HiddenWf Γ (Env.consAnon (.box v) Ω') :=
     Env.HiddenWf.consAnon_congr (v := v) (by simpa [Env.consAnonList] using hhw)
@@ -285,7 +286,9 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       houter.consAnonList (held' := [.box v]) (fun _ hp => hp)⟩,
       ?_, EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
         (wf_consAnon_box hw).toWellFormed, by simpa [Env.consAnonList] using hhw',
-      hself.1, hself.2.1, hself.2.2⟩,
+      hself.1, hself.2.1, hself.2.2,
+      horcV.consAnonList (held' := [.box v]) (fun _ hp => hp)
+        (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])⟩,
     hb, ?_, hout, ?_, hheld⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hw
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList

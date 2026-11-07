@@ -157,7 +157,12 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         hhw.writePlace_selfref (w := v) (place_envRead hpl) (hpl.cycleFreePath hclosed) hnb hwl
           (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
           (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
-      hself.1, hself.2.1, hself.2.2⟩,
+      hself.1, hself.2.1, hself.2.2,
+      Env.OuterRevealedCovered.of_outFrames_hidden (Ω := Ω) hinv₀.outerRevealedCovered
+        (fun q hq => by
+          change q ∈ (Ω₁.pushAnon v).outFrames.bindings at hq
+          rwa [show (Ω₁.pushAnon v).outFrames = Ω₁.outFrames from rfl, hout] at hq)
+        (fun a => by simpa only [Env.consAnonList_nil] using hhidPush a)⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

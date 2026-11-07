@@ -91,6 +91,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
       (vl.get ⟨i + 1, by rw [hlen]; omega⟩).toBC =
         views.get ⟨i, hi⟩)
     (hsteps : ∀ {ad : Bool} (i : Nat), (hi : i < views.length) →
+      (vl.get ⟨i, by rw [hlen]; omega⟩).HiddenLive Γwf →
       Value.WellFormed D Δ Γwf Αw
         (vl.get ⟨i, by rw [hlen]; omega⟩) ad →
       SharedSubtypeVT D Δ Γ'
@@ -144,7 +145,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
     | succ k ih =>
         by_cases heq : k + 1 = j + 1
         · simpa [heq] using hanchor
-        · exact hsteps k (by omega)
+        · exact hsteps k (by omega) (hHLs k (by omega))
             (hwfs k (by omega))
             (ih (by omega) (by omega))
   have hfinal := hafter views.length (by omega) (Nat.le_refl _)
@@ -169,6 +170,7 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
       (vl.get ⟨i + 1, by rw [hlen]; omega⟩).toBC =
         views.get ⟨i, hi⟩)
     (hsteps : ∀ {ad : Bool} (i : Nat), (hi : i < views.length) →
+      (vl.get ⟨i, by rw [hlen]; omega⟩).HiddenLive Γwf →
       Value.WellFormed D Δ Γwf Α
         (vl.get ⟨i, by rw [hlen]; omega⟩) ad →
       SharedSubtypeVT D Δ Γ'
@@ -1565,7 +1567,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           cases heqτs
           have hsharedMid := SharedSubtypeVT.chain_from_stored_view_retarget hD (by exact hHL)
             hlen hfirst hlast hsubs htos
-            (fun i hi _ hsharedi =>
+            (fun i hi _ _ hsharedi =>
               ih i hi (fuel + 1) Γ' τ hsize hΓΓ' hWfΓ'
                 Αw hret (hHLs i (Nat.le_of_lt hi)) (hwfs i (Nat.le_of_lt hi)) hsharedi)
             hΓwf hret hwf.1 hmem

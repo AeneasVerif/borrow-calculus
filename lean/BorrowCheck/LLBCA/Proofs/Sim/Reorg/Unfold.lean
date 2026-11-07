@@ -547,7 +547,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     unfold_frozenKillSteps (hcons ▸ hinv.frozenKillSteps.1) hr hw
       (Env.visiblePath_of_mutable hpos hm hu hn) hcurπ hmemH hγnh hext
   have hcons' : ∀ Ω₀ : Env, Env.consAnonList [] Ω₀ = Ω₀ := fun _ => by simp [Env.consAnonList]
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hcons']
     exact hwf'
   · rw [hcons']
@@ -566,6 +566,12 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     exact hlinks'
   · rw [hcons']
     exact Env.frozenKillStepsHeld_zero.mpr hfks
+  · rw [hcons']
+    exact Env.OuterRevealedCovered.of_outFrames_reveal (hcons ▸ hinv.outerRevealedCovered) hwf hhw
+      hcc (fun q hq => by
+        rwa [Env.outFrames_bindings_update_of_lt Ω π.pos root'
+          (Env.lt_curFrame_length_of_findVarPos hpos)] at hq)
+      (fun a ha => by rwa [BC.LftCtx.extend_nil_frozen]) (by rw [hext]; exact BC.Ctx.Le.refl _)
 
 /-! ### Match places reached without shared loans -/
 

@@ -141,7 +141,18 @@ theorem restore_call_return_framed
     exact Value.Frozen.mono hf (hv b hb hr)
   have ho : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω_r.popFrame) :=
     call_outerFrozen hframe houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho (hkill.popFrame.mono_hidden hX) hi
+  /- TODO(selfref): the carried caller copy of `outer_revealed_covered`
+     (`reports/bc3-assess-outer-bot.md` §3, row Body-Return): the hard initial lifetimes frozen in
+     the callee's context `Γ_b` but not in the caller's `Γ` are caller lifetimes, covered in the
+     caller before the call and dropped by the callee's invariant (they are frozen there). Missing:
+     an `Env.CallerRevealedCovered` hypothesis carried from the call like `hkill`
+     (`Env.CallerKillSteps`, through `FrameTransport`, `KillCarry`, `PreparationCarry` and
+     `EndCarry`), and the lemma that the callee's steps keep an outer cover `w` forgettable (they
+     only give back into revealed loans below `w`, row Reorg-EndLifetimes). -/
+  have hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen
+      (Env.consAnonList held Ω_r.popFrame).hidden (Env.consAnonList held Ω_r.popFrame) := by
+    sorry
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho (hkill.popFrame.mono_hidden hX) hrev hi
   refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

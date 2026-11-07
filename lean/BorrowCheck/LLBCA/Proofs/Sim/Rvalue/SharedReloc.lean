@@ -1663,7 +1663,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               hfreshValue hnoBot hnoVar (hpath old hlook) (hsupport old hlook) hwfRoot
           have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
             write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
-              (Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hwf.declsWf hwfRoot hrootSub)
+              (Value.WellFormed.subtype (hHL := hrootRead.hiddenLive _) hwf.declsWf hwfRoot hrootSub)
               hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.write
@@ -1759,7 +1759,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               hfreshValue hnoBot hnoVar (hunfolded old hlook) (hsupport old hlook) hwfRoot
           have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
             write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
-              (Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hwf.declsWf hwfRoot hrootSub)
+              (Value.WellFormed.subtype (hHL := hrootRead.hiddenLive _) hwf.declsWf hwfRoot hrootSub)
               hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.write
@@ -1808,6 +1808,30 @@ theorem Env.OuterFramesFrozen.write_place_shared
           obtain ⟨rfl, rfl⟩ := hpath
           exact hfrozen.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind)
+
+/-- `outer_revealed_covered` across a write through a `.noShrDeref` place (current frame) followed
+    by the push of an anonymous binding, when the hidden lifetimes are kept. -/
+theorem Env.OuterRevealedCovered.write_place_shared {Δ : TyVarCtx} {Γ Γp : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v new w : Value} {π : Path}
+    (h : Env.OuterRevealedCovered D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γp Ω p .noShrDeref v π) (hwrite : EnvWrite Ω π new Ω')
+    (hhid : ∀ a, a ∈ (Env.consAnon w Ω').hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ (Env.consAnon w Ω') := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread⟩ :=
+        placeEval_shared_read (hclosed.root hlook) hpe rfl
+      cases hwrite with
+      | @base old out hlook' hwriteValue hΩ =>
+          subst hΩ
+          simp only [List.nil_append] at hpath
+          obtain ⟨rfl, rfl⟩ := hpath
+          refine h.of_outFrames_hidden (fun q hq => ?_) hhid
+          rw [show (Env.consAnon w (Ω.update _ out)).outFrames = (Ω.update _ out).outFrames from
+            Env.outFrames_consAnonList [w] _,
+            Env.outFrames_bindings_update_of_lt _ _ _
+              (Env.lt_curFrame_length_of_findVarPos hfind)] at hq
+          exact hq
 
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ Γp : LftCtx} {Ω Ω' : Env}

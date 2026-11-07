@@ -876,7 +876,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw),
     Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_,
     by simpa [Env.consAnonList] using hhw', hsel.1, hsel.2.1,
-    by simpa [Env.consAnonList] using hsel.2.2⟩
+    by simpa [Env.consAnonList] using hsel.2.2,
+    Env.OuterRevealedCovered.consAnonList (held := []) (held' := []) hinv.outerRevealedCovered
+      (fun q hq => by rwa [Env.outFrames_write_place hp hinv.closedCycles hw] at hq)
+      (fun a => by simp only [Env.consAnonList, hhid])⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω

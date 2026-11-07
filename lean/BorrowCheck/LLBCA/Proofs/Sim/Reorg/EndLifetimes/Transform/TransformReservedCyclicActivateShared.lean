@@ -134,7 +134,8 @@ private theorem cyclicActivation_sharedLoan_target
       (by intro he; cases he)
     have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
     have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
-      (Env.wellFormed_read_at hbw hloan hwf.declsWf).2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
+      (Env.wellFormed_read_at hbw hloan hwf.declsWf).2.2.2.1.to_empty_alpha
+        (hHL := fun η hη => hhidLive η (hloan.hidden_subset η hη))
         (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
     obtain ⟨inner', ht, hrel⟩ := hcut.sharedLoanTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
@@ -186,7 +187,8 @@ theorem Env.activateCyclic_wellFormed
     (hforget : Forgettable D Δ Γ ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ)
     {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv)
-    (hhidLive' : ∀ x ∈ Ω'.hidden, x ∈ Γ.live) : Env.WellFormed D Δ Γ Ω' true := by
+    (hhidLive' : ∀ x ∈ Ω'.hidden, x ∈ Γ.live) (hcutAD : cut.AnchorsDead Γ) :
+    Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
     have h := hwf.bindingsWf
@@ -194,7 +196,12 @@ theorem Env.activateCyclic_wellFormed
   have hΓ' : Γ.extend Ω'.hidden [] = Γ := BC.LftCtx.extend_nil_of_live hhidLive'
   have hwLoan := Env.wellFormed_read_at hbw hloan hwf.declsWf
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
-    hwLoan.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+    hwLoan.2.2.2.1.to_empty_alpha (hHL := fun η hη => hhidLive η (hloan.hidden_subset η hη))
+      (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+  have hcutHL : cut.HiddenLive Γ := fun η hη => by
+    rcases hcut.hidden_subset η hη with h | h
+    · exact hhidLive η (hloan.hidden_subset η h)
+    · cases res_b <;> simp [Value.hidden] at h
   have hwBorrow := hwCurrent.read_at hborrow
   have hlocalCut : Value.SharedTransform D Δ Γ
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
@@ -218,7 +225,7 @@ theorem Env.activateCyclic_wellFormed
           · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
-  have hforgetCut := transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hwCut hlCut hto (hforget.toBC hwCurrent)
+  have hforgetCut := transportForgettableBackward (hanc := hcutAD) (hHL := hcutHL) hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)

@@ -697,7 +697,14 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     · cases he
     · exact hml
     · simp [Value.mutableSpineHead] at hy
+  have horc : Env.OuterRevealedCovered D Δ (Γ.killSet γs.toFinset) (Ω.update π.pos root') :=
+    Env.OuterRevealedCovered.of_outFrames (Ω := Ω) hinv.outerRevealedCovered
+      (fun q hq => by rwa [Env.outFrames_bindings_update_of_lt Ω π.pos root' hlt] at hq)
+      (by rw [hh.kill_frozen, hh.base_frozen])
+      (fun a ha => .inl ((hmemH a).mpr (.inl ha)))
+      (by rw [hextK]; exact BC.Ctx.Le.refl _)
   exact ⟨hreorg, ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw', hpin', hlinks',
-    Env.frozenKillStepsHeld_zero.mpr (hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn))⟩⟩
+    Env.frozenKillStepsHeld_zero.mpr (hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn)),
+    horc⟩⟩
 
 end BorrowCheck.LLBCA

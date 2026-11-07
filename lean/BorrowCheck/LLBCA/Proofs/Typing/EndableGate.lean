@@ -9,32 +9,19 @@ public import BorrowCheck.LLBCA.Reorganization
 
 namespace BorrowCheck.LLBCA
 
-theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {p f : BC.Value}
-    {c : Value} {ts : List BC.Value}
-    (hD : D.WellFormed)
-    (hw : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WellFormed D Δ Γ Α true)
-    {Γv : BC.LftCtx} (hval : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).AllValidLifetimes Γv)
-    (he : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).Endable D Δ Γ)
-    (hd : BC.LftDead Γ α) :
-    HasType D Δ Γ ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
-  cases res with
-  | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
-  | true =>
-      have hmb : (BC.Value.mutBorrow α p c.toBC).WellFormedL D Δ.toBC :=
-        BC.Value.WellFormedL.mutBorrow_iff.mpr
-          ⟨hw.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.2.2.1.toL, hw.2.2.2.1.toBC⟩
-      simp only [Value.Endable] at he
-      have hmbc : (BC.Value.mutBorrow α p c.toBC).Closed := by lcv_close
-      obtain ⟨ht, hf⟩ := ((he.2 trivial).2 hd).mutBorrow_selfBot_currentRec hD hmb hmbc
-      exact ⟨by simpa only [HasType, BC.LftCtx.kill_eq_of_dead hd] using ht,
-        Forgettable.of_toBC_inside hD hw.2.2.2.1 hval.2.2.2.2.1 rfl hf⟩
-
-theorem HasType.reservedEndableGate {α : Option Lifetime} {p : BC.Value} {c : Value}
-    {Αw : BC.LftSet} (hw : c.WellFormed D Δ Γ Αw true)
-    (ht : HasType D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
-    BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α p c.toBC) (.bot (.mutBorrow α p c.toBC)) :=
-  ht.mutBorrow_selfBot (hf.toBC hw)
+/-- **The reserved endable gate at another current lifetime**, from the gate at a dead current
+    lifetime (Endable-ReservedLoan): its BC facts `kill(Γ, α) ⊢ toBC(c) ≤ p` and
+    `forget(Γ, ∅, true, toBC(c))` are read off the old gate directly, with no round trip
+    through LLBCα forgettability (S4, `reports/bc3-assess-s4-beta.md` §2.2). -/
+theorem HasType.reservedEndableGate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {α α' : Option Lifetime} {p : BC.Value} {c : Value}
+    (hD : D.WellFormed) (hmb : (BC.Value.mutBorrow α p c.toBC).WellFormedL D Δ.toBC)
+    (hmbc : (BC.Value.mutBorrow α p c.toBC).Closed) (hd : BC.LftDead Γ α)
+    (hgate : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α p c.toBC) (.bot (.mutBorrow α p c.toBC))) :
+    BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α' p c.toBC) (.bot (.mutBorrow α' p c.toBC)) := by
+  obtain ⟨ht, hf⟩ := hgate.mutBorrow_selfBot_currentRec hD hmb hmbc
+  rw [BC.LftCtx.kill_eq_of_dead hd] at ht
+  exact ht.mutBorrow_selfBot hf
 
 end BorrowCheck.LLBCA
 

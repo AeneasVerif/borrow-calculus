@@ -360,7 +360,10 @@ private theorem return_sharedLoan_target
     obtain ⟨Α_i, hwi⟩ := hcutShared.targetWf
     obtain ⟨π', hr'⟩ := hwrite.returned_read ht
     exact ⟨π', visible', b, inner', hr', hle,
-      hcutShared.trans (hsteps.toSharedTransform hwf.declsWf hwi)⟩
+      hcutShared.trans (hsteps.toSharedTransform hwf.declsWf hwi fun η hη => by
+        rcases hcut.hidden_subset η (hcutRead.hidden_subset η hη) with h | h
+        · exact hhidLive η ((hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))).hidden_subset η h)
+        · simp [Value.hidden] at h)⟩
   · obtain ⟨inner', hr', hs⟩ := hwrite.sharedLoanTarget_outside hwf.declsWf hbw hloan
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
     exact ⟨π, visible, a, inner', hr', .refl rfl, hs⟩
@@ -422,7 +425,7 @@ end SharedTargets
 private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ Γ Α true)
-    (h : subtypedValSequence D Δ Γ Α Λ source ts target) :
+    (h : subtypedValSequence D Δ Γ Α Λ source ts target) (hHL : source.HiddenLive Γ) :
     target.WellFormed D Δ Γ Α true := by
   induction ts generalizing Λ source with
   | nil =>
@@ -431,7 +434,8 @@ private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       exact hw
   | cons t ts ih =>
       obtain ⟨next, hs, ht, -, hrest⟩ := h
-      exact ih (hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hD hs) hrest
+      exact ih (hw.subtype (hHL := hHL) hD hs) hrest
+        (fun η hη => hHL η (hs.hidden_subset η hη))
 
 private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {f : BC.Value} {ts : List BC.Value}
@@ -475,13 +479,18 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hwLoan := Env.wellFormed_read_at hbw hloan hwf.declsWf
   have hwBorrow := hwLoan.2.2.2.1.read_at hborrow
   have hlocalCut := Value.SharedTransform.cut_cyclicResBorrow hwBorrow hdead
-  have hwP := sequence_return_wf hD hwCut hseqP
+  have hcutHL : cut.HiddenLive Γ := fun η hη => by
+    rcases hcut.hidden_subset η hη with h | h
+    · exact hhidLive η (hloan.hidden_subset η h)
+    · simp [Value.hidden] at h
+  have hwP := sequence_return_wf hD hwCut hseqP hcutHL
   have hviews : ∀ σ ∈ f_l :: ts_l, SharedSubtypeVT D Δ Γ v_f σ :=
     sequence_return_views hD hwP.of_empty_alpha
       (htypeF.mono_alpha (Finset.empty_subset _)) hwLoan.2.2.1 hseqF
   have hlocalRoot := Value.SharedTransform.return_cyclicResLoan (β'_l := β'_l) hD hwLoan hwF htoF hviews
-  have hlinksP := subtypedValSequence.links hD hwCut hseqP
+  have hlinksP := subtypedValSequence.links hD hwCut hseqP hcutHL
   have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF
+    (fun η hη => hcutHL η (by rwa [hseqP.hidden_eq] at hη))
   have hlinks := hlinksP.compose hlinksF
   intro π_b k a₀ initial b t hr
   exact Env.sbToSl_of_live_targets

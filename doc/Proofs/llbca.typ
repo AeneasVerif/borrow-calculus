@@ -4734,6 +4734,29 @@ $
 $#phiddenpinned($Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ are conjuncts of the simulation invariant.
 
+*Outer revealed lifetimes:* a callee may reveal a lifetime that its caller hides, which BC then
+sees in the caller's memory only below a forgettable bottom. Let
+$#phardlfts($v$)$ be the initial lifetimes whose liveness Reorg-EndLifetimes asks of the node $v$:
+${alpha_0}$ for an ML, ${alpha_0, beta_0}$ for an RB and for an RL with $#kw("res") = #lltrue$,
+${beta_0}$ for an RL with $#kw("res") = #llfalse$, a CRL and a CRB, and $emptyset$ otherwise. A
+path _crosses no forgettability source_ when it enters no content of a bottom, of a VML, of a CRL
+or of a reserved loan with $#kw("res") = #llfalse$. Below a pinned or cyclic mutable borrow or
+a folded ADT value at a visible path outside the current frame, a node with a hard initial lifetime
+neither frozen nor hidden has an ancestor-or-self below the container whose BC view is forgettable:
+$
+  & #pouterrevealed($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
+    forall pi_y thin y thin e thin pi thin u. \
+  & quad #jread($Omega$, $pi_y$, $y$) and pi_y "is visible in" Omega "and lies outside the current frame"
+    and y in {#kw("PMB"), #kw("CMB"), "folded ADT value"} \
+  & quad and #jread($Omega$, $pi_y pconcat [e] pconcat pi$, $u$)
+    and pi_y pconcat [e] pconcat pi "crosses no forgettability source" and u "is not an MB" \
+  & quad and (exists a in #phardlfts($u$). thin a in.not Gamma.#kw("frozen") union {#phidden($Omega$)}) \
+  & quad arrow.r.double exists pi_1 thin pi_2 thin w thin Alpha thin #kw("inside"). thin
+    pi = pi_1 pconcat pi_2 and #jread($Omega$, $pi_y pconcat [e] pconcat pi_1$, $w$) \
+  & quad quad and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$, $Alpha$, $#kw("inside")$, $#tobc($w$)$)
+$
+It is a conjunct of the simulation invariant.
+
 *During lifetime ending:* a give-back may expose the content of a bottom, whose fold anchors
 are dead until the closing End of Reorg-EndLifetimes resets them:
 $
@@ -5124,6 +5147,8 @@ optional values, and environments.
     caption: [#llbca environment refinement],
   ) <fig-llbca-refinement>
 ]
+
+In the proofs' checked refinement $#jcheckedrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$, a subtyping step $v <: v'$ rewrites only a binding $i$ of the current frame: $i < |#ebindings($#ecurframe($Omega$)$)|$.
 
 = Statement evaluation <sec-llbca-statements>
 
@@ -5674,7 +5699,16 @@ practice: we end $gamma$).
 == Simulation of BC <sec-llbca-bc-sim>
 
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
-invariant, not stated in this document,
+invariant. It is the conjunction of: the local well-formedness of the bindings of $Omega$, the
+links between its loans and borrows and the validity of its lifetimes, in
+$#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$; the forgettability of its anonymous
+bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
+borrow-dependency cycle that crosses no pointer indirection; and, from
+@sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
+$#phiddenpinned($Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
+$#pouterrevealed($cal(D)$, $Delta$, $Gamma$, $Omega$)$.
+We write
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
 for the set of symbolic identifiers occurring in it. An #llbca outcome simulates a BC outcome set $#kw("Out")$ when:

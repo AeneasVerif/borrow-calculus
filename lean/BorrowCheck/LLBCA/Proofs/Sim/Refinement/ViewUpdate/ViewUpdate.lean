@@ -1417,7 +1417,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           | some β => exact absurd rfl ((hlenη rfl).2.2 (by simp))
         subst hζ
         obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb⟩ :=
-          Value.retargetFoldedAdt hD hΩh hT hr hwf hal
+          Value.retargetFoldedAdt hD hΩh hT hr hwf hal (hr.hiddenLive _)
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto
         exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.getD_some],
           hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc⟩

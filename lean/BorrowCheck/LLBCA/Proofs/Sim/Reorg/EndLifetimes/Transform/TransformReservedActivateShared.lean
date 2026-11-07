@@ -276,7 +276,8 @@ private theorem activation_sharedLoan_target
     rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, inner',
       Env.activateReserved_returned_read hwBorrow ht,
-      hle, hsteps.toSharedTransform hwf.declsWf hwi⟩
+      hle, hsteps.toSharedTransform hwf.declsWf hwi fun η hη =>
+        hhidLive η ((hr.append (.shrLoan rfl rfl (.base rfl rfl))).hidden_subset η hη)⟩
   · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.sharedLoanTarget_outside hwf.declsWf hbw
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow

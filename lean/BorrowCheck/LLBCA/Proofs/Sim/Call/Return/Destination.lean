@@ -135,7 +135,15 @@ theorem store_held_result
                   Env.HiddenWf.assign hinv.hiddenWf hlook hread.toRead hwrite_new
                     (BC.PathElems.bot_not_mem_toLLBCA Pi)
                     (hinv.hiddenWf.held_toBC_of_valid hval),
-                  hself.1, hself.2.1, hself.2.2⟩
+                  hself.1, hself.2.1, hself.2.2,
+                  hinv.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
+                      change q ∈ (Ω.update i_l new).outFrames.bindings at hq
+                      rw [Env.outFrames_write_place hp hclosed.tail_consAnon hwrite] at hq
+                      exact hq)
+                    (fun a => by
+                      change a ∈ ((Ω.update i_l new).pushAnon old).hidden ↔
+                        a ∈ (Env.consAnon v Ω).hidden
+                      rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩

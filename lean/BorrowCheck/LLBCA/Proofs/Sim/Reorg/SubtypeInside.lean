@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
 /-!
 # Reorg-Subtype at a named binding that keeps its BC view
@@ -21,8 +22,13 @@ variable {D : BC.DeclCtx}
 
 /-- **A view-preserving Reorg-Subtype at a named binding keeps `sim_inv`.** The new value `out`
     of the named binding `x` is an LLBCα subtype of the old one with the same BC view and no new
-    initial lifetime; it is valid, well formed and linked; `frozen_kill_steps` holds of the
-    result. -/
+    initial lifetime; it is valid, well formed and linked; `frozen_kill_steps` and
+    `outer_revealed_covered` hold of the result. The latter is not a consequence of the
+    subtyping when `x` is outside the current frame: Subtype-Adt subtypes the fields of a folded
+    value pointwise, which can raise a cover above every forgettable view
+    (`reports/bc3-assess-orc-subtype.md` §2.1); each caller supplies it
+    (`Env.SimInvariant.subtypeAt`: current frame; `Env.SimInvariant.lowerLive`:
+    `BC.Forgettable.lowerCur`). -/
 theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} {x : String} {old out : Value}
@@ -33,7 +39,8 @@ theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     (hmutOut : out.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
-    (hfks : Env.FrozenKillSteps D Δ Γ (Ω.update i out)) :
+    (hfks : Env.FrozenKillSteps D Δ Γ (Ω.update i out))
+    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -87,7 +94,7 @@ theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       exact ⟨old, hmem₀, hinit⟩
   refine ⟨Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval),
-    ⟨hcore, hcc, hacyc, hhw3, hhp, hpl, Env.frozenKillStepsHeld_zero.mpr hfks⟩,
+    ⟨hcore, hcc, hacyc, hhw3, hhp, hpl, Env.frozenKillStepsHeld_zero.mpr hfks, horc⟩,
     Env.toBC_update_of_toBC hl hto⟩
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly
@@ -175,7 +182,8 @@ theorem Env.FrozenKillSteps.write_sameView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
 /-- **A view-preserving Reorg-Subtype at a node of a named binding keeps `sim_inv`.** The node
     `old`, read along a writable path `π` of a named binding, is replaced by an LLBCα subtype
     `new` with the same BC view, at least as well formed, and with no initial lifetime that the
-    binding does not already have; `frozen_kill_steps` is given at and below `π`. Typical use:
+    binding does not already have; `frozen_kill_steps` is given at and below `π`, and `π` is in
+    the current frame (a reveal goes through a mutable place). Typical use:
     `old` is a folded ADT value and `new` the same value with its fields subtyped (policy P
     before an exposure). -/
 theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -191,7 +199,8 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hnode : ∀ Α ad, old.WellFormed D Δ (Γ.extend Ω.hidden []) Α ad →
       new.WellFormed D Δ (Γ.extend Ω.hidden []) Α ad)
     (hinit : new.initLfts ⊆ root.initLfts)
-    (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π) :
+    (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
+    (hcur : π.pos < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -203,6 +212,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hrsub : Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet root out :=
     hwr.subtype_write hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub
       (fun _ _ => by rw [hto]; exact .refl rfl) hrval
+      (Env.hiddenLive_of_lookup hl Γ)
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
   obtain ⟨hmb, hsb⟩ := hrsub.linked (hwf.mutBorrowLinkedH_of_envRead hread)
     (hwf.sharedBorrowLinkedH_of_envRead hread)
@@ -216,15 +226,19 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hheq : (Ω.update π.pos out).hidden = Ω.hidden :=
     (RetargetedBindings.updateNamed hwf hget rfl hrsub (hrval.write hw hnv) hwfOut hmb
       hsb).hidden_eq
+  have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update π.pos out) :=
+    (by simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered :
+      Env.OuterRevealedCovered D Δ Γ Ω).envWrite_of_lt (.base hl hw rfl) hcur
+      (fun a => by rw [hheq])
   exact hinv.subtypeNamed hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto
-    hrinit (hinv.frozenKillSteps.1.write_sameView hl hwr.toRead hw hto hheq hin)
+    hrinit (hinv.frozenKillSteps.1.write_sameView hl hwr.toRead hw hto hheq hin) horc
 
 /-- **Reorg-Subtype inside a folded value keeps `sim_inv`** (policy P before Reorg-Unfold, the
     Eval-Match reveals and the exposure G1, `reports/bc3-r10w2-unfold.md` Checkpoint 3). The
     folded value at the writable pin path `π` of a named binding keeps its header (constructor,
     lifetime and type arguments, hidden lifetimes, anchor), hence its BC view, and its fields
-    are replaced by an LLBCα subtype; the new value is at least as well formed and valid, and
-    `frozen_kill_steps` holds at and below `π`. Composed with `Env.SimInvariant.pinDeadMutBorrow`
+    are replaced by an LLBCα subtype; the new value is at least as well formed and valid,
+    `frozen_kill_steps` holds at and below `π`, and `π` is in the current frame. Composed with `Env.SimInvariant.pinDeadMutBorrow`
     (which accepts folded-field paths), this gives the order lower → pin → fit. -/
 theorem Env.SimInvariant.subtypeInsideFolded {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -242,7 +256,8 @@ theorem Env.SimInvariant.subtypeInsideFolded {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hnode : ∀ Α ad,
       (Value.adt T n false αs τs υs ηs ζ φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad →
       (Value.adt T n false αs τs υs' ηs ζ φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad)
-    (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π) :
+    (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
+    (hcur : π.pos < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC :=
   hinv.subtypeAt hget hwr hpa hw hsub hnv
@@ -250,7 +265,7 @@ theorem Env.SimInvariant.subtypeInsideFolded {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       cases αs with
       | none => simp only [Value.toBC]
       | some a => simp only [Value.toBC]) hnode
-    (by simp [Value.initLfts]) hin
+    (by simp [Value.initLfts]) hin hcur
 
 end BorrowCheck.LLBCA
 
