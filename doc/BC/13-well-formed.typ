@@ -38,15 +38,15 @@ $
   & quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and #pwellformed($cal(D)$, $Delta$, $tau_c$) \
 #pwellformed($cal(D)$, $Delta$, $#tshrb($alpha^?$, $tau$)$) &::=
   #pwellformed($cal(D)$, $Delta$, $tau$) \
-#pwellformed($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pwellformed($cal(D)$, $Delta$, $tau$) \
-#pwellformed($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) &::=
   #jcompat($cal(D)$, $tau_p$, $tau_f$) and \
   &quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and
     #pwellformed($cal(D)$, $Delta$, $tau_f$) \
+#pwellformed($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
+#pwellformed($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) &::=
   #jcompat($cal(D)$, $tau_p$, $tau_c$) and \

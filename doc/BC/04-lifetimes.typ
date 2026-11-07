@@ -29,7 +29,7 @@ These judgements are defined about _optional_ lifetimes: we note $emptyset$ the
 empty lifetime (which is a dead lifetime), $alpha$ for a non-empty lifetime, and $alpha^?$ for
 an optional lifetime, that is a lifetime that may be empty.
 We define $Gamma tack.r alpha^? >= beta^?$ as $Gamma tack.r beta^? <= alpha^?$, and $Gamma tack.r alpha^? = beta^?$
-as $Gamma tack.r alpha^? >= beta^? and Gamma tack.r beta^? <= alpha^?$.
+as $Gamma tack.r alpha^? <= beta^? and Gamma tack.r beta^? <= alpha^?$.
 The relation $<=$ trivially defines a partial order, while $=$ is an equivalence relation.
 
 The lifetime constraint judgement is defined as follows:
@@ -45,7 +45,7 @@ The lifetime constraint judgement is defined as follows:
     ) $,
     $ #nrule(
       name: [Lft-Assum],
-      $(alpha <= beta) in Gamma$,
+      $(alpha <= beta) in Gamma.#kw("constraints")$,
       $Gamma tack.r alpha <= beta$,
     ) $,
     $ #nrule(
@@ -136,13 +136,13 @@ $
       and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$) \
   #jallvalid($Gamma$, $#tshrb($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$) \
   #jallvalid($Gamma$, $#tmutl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
   #jallvalid($Gamma$, $#tshrl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$) \
   #jallvalid($Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
     &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
@@ -273,8 +273,7 @@ We refer the reader to the mechanization for the precise definitions. // nit-ok:
 including the lifetimes appearing in the lifetime constraints of function pointers, and
 ignoring layout annotations (bottom annotations and the type arguments of unfolded
 constructors); we define
-$#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen") union
-#plfts($Gamma.#kw("constraints")$)$.
+$#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen")$.
 
 *Freshness:* we define what it means for $#ov($beta$)$ to be $n$ fresh lifetimes
 (given the set of lifetimes $X$):

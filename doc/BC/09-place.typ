@@ -59,10 +59,19 @@ We can only project fields of constructors (we can not access the fields of a fo
         $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-MutableLoan],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, $#tmutl[$alpha^?$][$tau$]$,
+        $P$, $k$, $tau'$, $#ploan :: Pi$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, $#tshrl[$rho^?$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
+      $#jplacetyg($Gamma$, $#tshrl[$alpha^?$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $,
+    [],
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
       $#jlftlive($Gamma$, $alpha^?$)$,
@@ -73,23 +82,16 @@ We can only project fields of constructors (we can not access the fields of a fo
       $#jplacetyg($Gamma$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
         $P$, $k$, $tau$, $#ploan :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Enter-MutableLoan],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, $#tmutl[$alpha^?$][$tau$]$,
-        $P$, $k$, $tau'$, $#ploan :: Pi$)$,
-    ) $,
+    ) $),
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      $#jplacetyg($Gamma$, $tau_i$, $P$, $k$, $tau'$, $Pi$)$,
+      $i < #ov($tau_i$).#kw("length") quad #jplacetyg($Gamma$, $tau_i$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacetyg($Gamma$, $(#ov($tau_i$))$, $.i :: P$, $k$, $tau'$, $.i :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Cons],
-      $#jplacetyg($Gamma$, $tau_i$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau_i$)$), $#pconsfield($Tau$, $n$, $i$) :: P$, $k$, $tau'$, $.f :: Pi$)$,
+      $f < #ov($upsilon_f$).#kw("length") quad #jplacetyg($Gamma$, $upsilon_f$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$), $#pconsfield($Tau$, $n$, $f$) :: P$, $k$, $tau'$, $.f :: Pi$)$,
     ) $,
   ),
   caption: [Place evaluation rules],

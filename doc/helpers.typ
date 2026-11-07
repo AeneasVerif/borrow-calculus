@@ -112,7 +112,7 @@
 #let dlftemptyargs(td) = $#ov($emptyset$)$
 // The free lifetime denoted by a lifetime of a type: an implicit coercion.
 #let lftfree(a) = a
-#let symbof(t) = $#kw("symbols") (#t)$
+#let symbof(t) = $#kw("symbolic_ids") (#t)$
 
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$
@@ -504,15 +504,6 @@
 
 /// LLBC^alpha moveable predicate (takes the environment)
 #let pamoveable(dctx, delta, omega, t) = $#box[#raw("moveable")$(#dctx, #delta, #omega, #t)$]$
-
-/// is_loan predicate
-#let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
-
-/// is_borrow predicate
-#let pisborrow(t) = $#box[#raw("is_borrow")$(#t)$]$
-
-/// is_box predicate
-#let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
 
 /// is_shared_loan(v): v is a shared loan
 #let pissharedloan(v) = $#box[#raw("is_shared_loan")$(#v)$]$

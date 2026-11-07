@@ -82,6 +82,10 @@ declaration_. We write $#dlookup($cal(D)$, $Tau$) = T_d$ to state that
 looking up $Tau$ in $cal(D)$ gives type declaration $T_d$.
 Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "name")$: the name of $T_d$.
+- $#dfield($T_d$, "lifetimes")$: the lifetimes bound in $T_d$, and
+  $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
+- $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
+  $#dvariance($T_d$, "typeVars", $i$)$ for the variance of type variable of index $i$.
 - $#dfield($T_d$, "constructors")$: the constructors of $T_d$;
   $#dat($T_d$, "constructors", $n$)$ is its $n$-th constructor, for which we use
   the shorthand $#dcons($T_d$, $n$)$. Given a constructor $#dcons($T_d$, $n$)$ we
@@ -93,10 +97,13 @@ Given a type declaration $T_d$ we write:
   Constructor and field names are used for presentation only (and pretty-printing
   in the Lean mechanization): in the rules and // nit-ok: mechanization-in-reference
   definitions, constructors and fields are referred to by index.
-- $#dfield($T_d$, "lifetimes")$: the lifetimes bound in $T_d$, and
-  $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
-- $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
-  $#dvariance($T_d$, "typeVars", $i$)$ for the variance of type variable of index $i$.
+- $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
+- $#dfield($T_d$, "forget")$: the (mandatory) forget clauses of $T_d$;
+  $#dat($T_d$, "forget", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Forget")) in #dfield($T_d$, "forget")$
+  states whether the type variable of index $i$ must satisfy #kw("Forget").
+- $#dfield($T_d$, "call")$: the (mandatory) callability clauses of $T_d$;
+  $#dat($T_d$, "call", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Call")) in #dfield($T_d$, "call")$
+  states whether the type variable of index $i$ is marked #kw("Call").
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$, which we model as a
   vector of booleans $C$ with one entry per type variable: $C[i]$ states whether the
   type variable of index $i$ is named by a moveability clause, i.e., must be
@@ -104,13 +111,6 @@ Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "copy")$: the optional copy clause of $T_d$, modeled likewise:
   $C[i]$ states whether the type variable of index $i$ must be copyable for the ADT
   to be copyable.
-- $#dfield($T_d$, "call")$: the (mandatory) callability clauses of $T_d$;
-  $#dat($T_d$, "call", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Call")) in #dfield($T_d$, "call")$
-  states whether the type variable of index $i$ is marked #kw("Call").
-- $#dfield($T_d$, "forget")$: the (mandatory) forget clauses of $T_d$;
-  $#dat($T_d$, "forget", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Forget")) in #dfield($T_d$, "forget")$
-  states whether the type variable of index $i$ must satisfy #kw("Forget").
-- $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
 
 We write $#dtyvarctx($T_d$)$ for the type-variable context of $T_d$: it binds
 the type variables of $T_d$, carrying the #kw("Forget") constraints of its forget
@@ -168,9 +168,10 @@ _consistent_ when:
 A type declaration $T_d$ has _well-formed constructors_ if every declared field
 of every constructor is well formed at the binders of $T_d$:
 $
-forall #dcons($T_d$, $n$), thin forall i, quad
+forall n < #dfield($T_d$, "constructors").#kw("length"), thin
+  forall k < #dcons($T_d$, $n$).#kw("fields").#kw("length"), quad
   #pwellformed($cal(D)$, $#dtyvarctx($T_d$)$,
-    $#dconsfield($T_d$, $n$, $i$)$),
+    $#dconsfield($T_d$, $n$, $k$)$),
 $
 
 == Well-formed variance conditions
@@ -202,7 +203,7 @@ not bound by the ADT) when doing the variance check:
 $
   #pwfvarlft($T_d$, $emptyset$, $q$) &::= top \
   #pwfvarlft($T_d$, $alpha$, $q$) &::= alpha in.not #dfield($T_d$, "lifetimes")
-    or (exists i. thin #dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") and q <= #kw("variance"))
+    or (exists i < #dfield($T_d$, "lifetimes").#kw("length"), thin #dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") and q <= #kw("variance"))
 $
 In the constraints of a function pointer, the longer lifetime of a constraint is
 checked at the polarity of the function pointer and the shorter one at the reverse
@@ -225,7 +226,8 @@ their declared variance. The variance $p$ is the current _polarity_.
     ) $,
     $ #nrule(
       name: [WfVariance-Var],
-      $#dat($T_d$, "typeVars", $i$) = a^#kw("variance")
+      $i < #dfield($T_d$, "typeVars").#kw("length")
+        quad #dat($T_d$, "typeVars", $i$) = a^#kw("variance")
         quad p <= #kw("variance")$,
       $#pwfvariance($cal(D)$, $p$, $T_d$, $a$)$,
     ) $,
@@ -249,12 +251,6 @@ their declared variance. The variance $p$ is the current _polarity_.
       $#pwfvariance($cal(D)$, $p$, $T_d$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
-      name: [WfVariance-MutLoan],
-      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
-        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tmutl($alpha^?$, $tau$)$)$,
-    ) $,
-    $ #nrule(
       name: [WfVariance-ReservedBorrow],
       $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
         quad #pwfvarlft($T_d$, $beta^?$, $p$)$,
@@ -262,6 +258,18 @@ their declared variance. The variance $p$ is the current _polarity_.
       $#pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
       $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [WfVariance-MutLoan],
+      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
+        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tmutl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [WfVariance-SharedLoan],
+      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
+        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-ReservedLoan],
@@ -272,12 +280,6 @@ their declared variance. The variance $p$ is the current _polarity_.
         quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau_f$)$,
       $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
-    ) $,
-    $ #nrule(
-      name: [WfVariance-SharedLoan],
-      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
-        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Box],
@@ -375,13 +377,14 @@ $
 & #pfnvars($cal(D)$, $tau_"lit"$) = #pfnvars($cal(D)$, $a$) = #pfnvars($cal(D)$, $#tbot($tau$)$)
   = #pfnvars($cal(D)$, $#tsymb($s$, $tau_"lit"$)$) = emptyset \
 & #pfnvars($cal(D)$, $(#ov($tau_i$))$) = union.big_i #pfnvars($cal(D)$, $tau_i$) \
-& #pfnvars($cal(D)$, $#tbox($tau$)$) = #pfnvars($cal(D)$, $#tshrb($alpha^?$, $tau$)$)
-  = #pfnvars($cal(D)$, $#tmutl($alpha^?$, $tau$)$)
-  = #pfnvars($cal(D)$, $#tshrl($alpha^?$, $tau$)$) = #pfnvars($cal(D)$, $tau$) \
+& #pfnvars($cal(D)$, $#tbox($tau$)$) = #pfnvars($cal(D)$, $tau$) \
 & #pfnvars($cal(D)$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
   = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_c$) \
+& #pfnvars($cal(D)$, $#tshrb($alpha^?$, $tau$)$) = #pfnvars($cal(D)$, $tau$) \
 & #pfnvars($cal(D)$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
   = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_f$) \
+& #pfnvars($cal(D)$, $#tmutl($alpha^?$, $tau$)$)
+  = #pfnvars($cal(D)$, $#tshrl($alpha^?$, $tau$)$) = #pfnvars($cal(D)$, $tau$) \
 & #pfnvars($cal(D)$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
   = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_c$) union #pfnvars($cal(D)$, $tau_f$) \
 & #pfnvars($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$)
@@ -398,8 +401,11 @@ $
 ]
 We require that every such type variable be marked #kw("Call"):
 $
-forall n thin k. quad #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.eq
-  {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "call", $j$)}
+forall n < #dfield($T_d$, "constructors").#kw("length"), thin
+  forall k < #dcons($T_d$, $n$).#kw("fields").#kw("length"), quad
+  #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.eq \
+  {#dat($T_d$, "typeVars", $j$) | j < #dfield($T_d$, "typeVars").#kw("length")
+    and #dat($T_d$, "call", $j$)}
 $
 
 == Well-formed type declaration

@@ -154,10 +154,18 @@ enough.
   in the conclusion): use `τ_fn` directly in the conclusion.
 - Index bounds, quantifiers and length equalities are explicit **in the
   reference too**: if Lean needs `i < T_d.typeVars.length` or
-  `τs.length = τs'.length`, the reference writes `i < |…|` / `|τ⃗| = |τ⃗'|`; a
-  reference premise mentioning `τ_k` writes its quantifier `∀ k < |τ⃗|`.
-  Sequences indexed by position are written with their bounds, e.g.
-  `(op_0, …, op_(n-1))` with `∀ i < n` and environments `Ω_i` / `Ω_(i+1)`.
+  `τs.length = τs'.length`, the reference writes `i < |…|` / `|τ⃗| = |τ⃗'|`, and
+  every index has its quantifier. The *bound* of a quantifier is left
+  implicit when the quantified index is the index of a vector `τ⃗_i` that
+  occurs in the same rule or definition (e.g. `∀ i. τ_i ≤ τ'_i` with `(τ⃗_i)`
+  in the conclusion: `i` ranges over the indices of `τ⃗_i`). Otherwise the
+  bound is explicit: e.g. `∀ i < n` when the rule writes the sequence
+  `(op_0, …, op_(n-1))` with environments `Ω_i` / `Ω_(i+1)`, `∀ k < |T_d.C_n.fields|`
+  when `k` ranges over the fields of a declaration, `i < |τ⃗_i|` when `i` is not
+  bound by a quantifier (e.g. a projected field index).
+- Length equalities that share a vector are grouped into one chain, e.g.
+  `|τ⃗_k| = |τ⃗'_k| = |τ⃗''_k|` rather than `|τ⃗_k| = |τ⃗''_k|` and
+  `|τ⃗_k| = |τ⃗'_k|`, or `|τ⃗_j| = |τ⃗'_j| = |T_d.typeVars|`.
 - Substitutions are named as in the reference: when the reference writes
   `σ = {…}` and `σ(T_d.C_n.fields[k])`, Lean defines the substitution `σ` (a
   `Subst`) and applies it, rather than an ad-hoc helper computing the

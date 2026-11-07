@@ -119,6 +119,7 @@ We give the rules for statement evaluation below.
       name: [Eval-Match-Cons],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
         tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+        quad l < #ov($#dcons($Tau$, $n_l$) arrow.r b_l$).#kw("length")
         quad n_l = n$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$, $b_l$, $#kw("Out")_l$)
         quad #kw("Out")_l subset.eq #kw("Out")$,
@@ -130,14 +131,16 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Match-Adt],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$, $pi$)$,
+        $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$, $pi$)$,
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k, thin #jwrite($Omega$, $pi$,
-        tcons($Tau$, $n_k$, $#ov($tau$)$,
-          $(#dfieldtypes($T_d$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$))$),
+        tcons($Tau$, $n_k$, $#ov($tau_j$)$,
+          $(#tsubst($sigma$, $#dfield(dcons($T_d$, $n_k$), "fields")$))$),
         $Omega_k$)
         and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
           $b_k$, $#kw("Out")_k$) and #kw("Out")_k subset.eq #kw("Out")$,
@@ -182,9 +185,9 @@ We give the rules for statement evaluation below.
         #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau_j$)$,
-      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+      $forall k, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
-      $forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+      $forall k, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
         $upsilon_k$,
         tsubst($sigma$, $#dat($f_d$, "inputs", $k$).#kw("type")$))$,
       $tau_"out" = #tsubst($sigma$, $#dfield($f_d$, "output")$)
@@ -210,10 +213,10 @@ We give the rules for statement evaluation below.
         quad Gamma tack.r #topen($#ov($alpha_i$)$, $cal(C)$)$,
       $forall k. thin #jalllive($Gamma$, $tau'_k$)
         quad #jalllive($Gamma$, $tau'_"out"$)$,
-      $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length")$,
-      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+      $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
+      $forall k, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)
-        quad forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        quad forall k, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
         $upsilon_k$, $tau'_k$)$,
       $#jplaceg($Gamma$, $Omega_m$, $p$, $#kmut$,
           $tau_"dest"$, $pi_"dest"$)$,
@@ -331,7 +334,9 @@ $
   #pexpand($s$, $b$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
     &::= #tfnptr($n$, $cal(C)$, $#ov($tau'_k$)$, $tau'$) quad "where" \
   & quad #pfreshv($n$, $#ov($beta$)$, $#plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$) \
-  & quad tau'_k = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau_k$)$)$) \
+  & quad #ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length") \
+  & quad forall k. thin
+    tau'_k = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau_k$)$)$) \
   & quad tau' = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau$)$)$) \
   #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \

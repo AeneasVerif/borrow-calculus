@@ -32,21 +32,23 @@ An ADT is copyable only if its declaration has a copy clause (@sec-type-declarat
       $#pcopyable($cal(D)$, $Delta$, $#tshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
-      name: [Copyable-Tuple],
-      $forall i. quad #pcopyable($cal(D)$, $Delta$, $tau_i$)$,
-      $#pcopyable($cal(D)$, $Delta$, $(#ov($tau_i$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Copyable-Loan],
+      name: [Copyable-SharedLoan],
       $#pcopyable($cal(D)$, $Delta$, $tau$)$,
       $#pcopyable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copyable-Tuple],
+      $forall i. quad #pcopyable($cal(D)$, $Delta$, $tau_i$)$,
+      $#pcopyable($cal(D)$, $Delta$, $(#ov($tau_i$))$)$,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Copyable-Symbolic],
       $$,
       $#pcopyable($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$)$,
-    ) $,
-    grid.cell(colspan: 2,
+    ) $),
+    grid.cell(colspan: 4,
     $ #nrule(
       name: [Copyable-IfThenElse],
       $#pcopyable($cal(D)$, $Delta$, $tau_0$) quad #pcopyable($cal(D)$, $Delta$, $tau_1$)$,
@@ -101,6 +103,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
+      $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad #jcopy($cal(D)$, $Delta$, $tau_i$, $tau'_i$)$,
       $#jcopy($cal(D)$, $Delta$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
@@ -141,6 +144,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Copy-Cons],
+      $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
       $forall k. quad #jcopy($cal(D)$, $Delta$, $upsilon_k$, $upsilon'_k$)$,
       $#jcopy($cal(D)$, $Delta$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$),
         tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon'_k$)$))$,
@@ -154,28 +158,6 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
 A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear behind a pointer indirection (a borrow _or_ a box).
 
 Shared borrows with the empty lifetime are not copyable.
-
-*Definition ($#box[#raw("is_loan")]$):*
-$
-&#pisloan($#tmutl($alpha^?$, $tau$)$) = #kw("true") \
-&#pisloan($#tshrl($alpha^?$, $tau$)$) = #kw("true") \
-&#pisloan($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) = #kw("true") \
-&#pisloan($\_$) = #kw("false")
-$
-
-*Definition ($#box[#raw("is_borrow")]$):*
-$
-&#pisborrow($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
-&#pisborrow($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
-&#pisborrow($#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
-&#pisborrow($\_$) = #kw("false")
-$
-
-*Definition ($#box[#raw("is_box")]$):*
-$
-&#pisbox($#tbox($tau$)$) = #kw("true") \
-&#pisbox($\_$) = #kw("false")
-$
 
 *Definition (moveable):*
 $
@@ -192,6 +174,7 @@ $
 &#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$) = \
 &quad exists T_d, C. thin #dlookup($cal(D)$, $Tau$) = T_d and
   #dfield($T_d$, "move") = #psome($C$) and \
+&quad quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length") and \
 &quad quad forall j. thin C[j] arrow.r.double #pmoveable($cal(D)$, $Delta$, $tau_j$) \
 &#pmoveable($cal(D)$, $Delta$,
   tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)) =
@@ -250,8 +233,8 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Tuple],
-      $forall i. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
+      $forall i < n, quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_i$, $o p_i$, $tau_i$, $Omega_(i+1)$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $(o p_0, ..., o p_(n-1))$, $(tau_0, ..., tau_(n-1))$, $Omega_n$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -259,15 +242,16 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
       $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
+      $forall j. quad #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
+      $m = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall k < m, quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$, $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad #jcompat($cal(D)$,
+      $forall k < m, quad #jcompat($cal(D)$,
         tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
-        $#dcons($Tau$, $n$) chevron.l #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
-        tcons($Tau$, $n$, $#ov($tau_j$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
+        $#dcons($Tau$, $n$) chevron.l #ov($tau_j$) chevron.r (o p_0, ..., o p_(m-1))$,
+        tcons($Tau$, $n$, $#ov($tau_j$)$, $(upsilon_0, ..., upsilon_(m-1))$), $Omega_m$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],
