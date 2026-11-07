@@ -47,7 +47,7 @@ theorem CyclicRepr.of_write
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | pinnedMutBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩

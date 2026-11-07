@@ -58,7 +58,7 @@ def Value.reservedRecords : Value → List ReservedRecord
   | .cyclicResBorrow ℓ Α_c b₀ _ _ f p _ => [([], ⟨3, ℓ, [b₀], p, none, Α_c, f⟩)]
   | .var _ c => ReservedRecords.prefix .var c.reservedRecords
   | .ifThenElse _ _ c _ _ => ReservedRecords.prefix .ifThenElse c.reservedRecords
-  | .box c | .mutBorrow _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ c =>
+  | .box c | .mutBorrow _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ _ c =>
       ReservedRecords.prefix .deref c.reservedRecords
   | .cyclicMutBorrow _ _ _ _ _ _ _ c => ReservedRecords.prefix .cycle c.reservedRecords
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
@@ -371,7 +371,7 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
       | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 t c =>
           exact ReservedRecords.prefix_read (fun hr => .cyclicMutBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | pinnedMutBorrow ℓ a₀ τ_p_0 p t c =>
+      | pinnedMutBorrow ℓ a₀ β_c τ_p_0 p t c =>
           exact ReservedRecords.prefix_read (fun hr => .pinnedMutBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | virtualMutLoan a₀ α c f ts =>
@@ -482,7 +482,7 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     intro ℓ _ α p₀ p t₀ t c ih
     exact ih.prefix .cycle
   case pinnedMutBorrow =>
-    intro ℓ a₀ p₀ p t c ih
+    intro ℓ a₀ β_c p₀ p t c ih
     exact ih.prefix .deref
   case virtualMutLoan =>
     intro a₀ α c f ts ih

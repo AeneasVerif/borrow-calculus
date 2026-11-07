@@ -355,7 +355,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
   case h_18 | h_19 | h_20 | h_22 => exact .none
   case h_23 | h_24 => exact .none
   case h_25 =>
-      obtain ⟨rfl, -, -, -, -, hc⟩ := h
+      obtain ⟨rfl, -, -, -, -, -, hc⟩ := h
       exact .some ⟨rfl, hc⟩
   case h_26 => cases h
 

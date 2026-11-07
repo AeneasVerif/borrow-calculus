@@ -26,7 +26,7 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
   | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
   | .ifThenElse s b v _ _ => .conditional s b :: v.namespaceAtoms
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => vs.flatMap Value.namespaceAtoms
-  | .var _ v | .box v | .mutBorrow _ _ _ _ _ v | .pinnedMutBorrow _ _ _ _ _ v
+  | .var _ v | .box v | .mutBorrow _ _ _ _ _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
   | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _
@@ -176,7 +176,7 @@ private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
           exact namespaceRead_prepend (.cyclicMutBorrow rfl rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega)
               (by simpa only [Value.namespaceAtoms] using ha) rfl)
-      | pinnedMutBorrow ℓ α₀ τ_p_0 p c inner =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c inner =>
           exact namespaceRead_prepend (.pinnedMutBorrow rfl rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega)
               (by simpa only [Value.namespaceAtoms] using ha) rfl)
@@ -1281,9 +1281,10 @@ private theorem Value.AllValidLifetimes.inter {Γ₁ Γ₂ Γ₃ : BC.LftCtx}
               hb h.2.2.2.1 h'.2.2.2.1, hb h.2.2.2.2.1 h'.2.2.2.2.1,
               hb h.2.2.2.2.2.1 h'.2.2.2.2.2.1,
               ih v (by simp at hsize; omega) h.2.2.2.2.2.2 h'.2.2.2.2.2.2⟩
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-            exact ⟨hlive _ h.1 h'.1, hb h.2.1 h'.2.1, hb h.2.2.1 h'.2.2.1,
-              hb h.2.2.2.1 h'.2.2.2.1, ih v (by simp at hsize; omega) h.2.2.2.2 h'.2.2.2.2⟩
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+            exact ⟨hlive _ h.1 h'.1, ho h.2.1 h'.2.1, hb h.2.2.1 h'.2.2.1,
+              hb h.2.2.2.1 h'.2.2.2.1, hb h.2.2.2.2.1 h'.2.2.2.2.1,
+              ih v (by simp at hsize; omega) h.2.2.2.2.2 h'.2.2.2.2.2⟩
         | virtualMutLoan α₀ α v τ_f τs =>
             exact ⟨hlive _ h.1 h'.1, hlive _ h.2.1 h'.2.1,
               ih v (by simp at hsize; omega) h.2.2.1 h'.2.2.1, hb h.2.2.2.1 h'.2.2.2.1,
@@ -1880,10 +1881,10 @@ private theorem BindingRetargets.envRead_pinnedMutBorrow_target {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
-    ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
-      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π' : Path) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v'_c) ∧
       BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ'_p τ_p := by
   cases hread with
   | @base source hlook hinner =>
@@ -1898,18 +1899,18 @@ private theorem BindingRetargets.envRead_pinnedMutBorrow_target {Δ : TyVarCtx}
         rfl
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
-      obtain ⟨Q', τ'_p, τ'_c, v'_c, htarget, _, hsub⟩ :=
+      obtain ⟨Q', β'_c, τ'_p, τ'_c, v'_c, htarget, _, hsub⟩ :=
         hrel.2.2.1.pinnedMutBorrowTargets.read hinner
-      exact ⟨⟨π.pos, Q'⟩, τ'_p, τ'_c, v'_c, EnvRead.base htargetLook htarget, hsub⟩
+      exact ⟨⟨π.pos, Q'⟩, β'_c, τ'_p, τ'_c, v'_c, EnvRead.base htargetLook htarget, hsub⟩
 
 private theorem BindingRetargets.envRead_pinnedMutBorrow_origin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
-    ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
-      EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π₀ : Path) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ β'_c τ_p_0 σ_p σ_c w_c) ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   cases hread with
@@ -1925,9 +1926,9 @@ private theorem BindingRetargets.envRead_pinnedMutBorrow_origin {Δ : TyVarCtx}
         rfl
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
-      obtain ⟨Q₀, β₀, σ_p, σ_c, w_c, hsource, htrace⟩ :=
+      obtain ⟨Q₀, β₀, β'_c, σ_p, σ_c, w_c, hsource, htrace⟩ :=
         hrel.2.2.1.pinnedMutBorrowOrigin hinner
-      exact ⟨⟨π.pos, Q₀⟩, β₀, σ_p, σ_c, w_c, EnvRead.base hsourceLook hsource, rfl, htrace⟩
+      exact ⟨⟨π.pos, Q₀⟩, β₀, β'_c, σ_p, σ_c, w_c, EnvRead.base hsourceLook hsource, rfl, htrace⟩
 
 /-- The target of a pinned mutable borrow, at the same position and borrow trace, with its
     promised view and the BC image of its content below the source ones. -/
@@ -1935,10 +1936,10 @@ private theorem BindingRetargets.envRead_pinnedMutBorrow_targetC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
-    ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
-      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π' : Path) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v'_c) ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs ∧
       BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ'_p τ_p ∧
@@ -1956,9 +1957,9 @@ private theorem BindingRetargets.envRead_pinnedMutBorrow_targetC {Δ : TyVarCtx}
         rfl
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
-      obtain ⟨Q', τ'_p, τ'_c, v'_c, htarget, htrace, hsubp, hsubc⟩ :=
+      obtain ⟨Q', β'_c, τ'_p, τ'_c, v'_c, htarget, htrace, hsubp, hsubc⟩ :=
         hrel.2.2.1.pinnedMutBorrowTargets.readC hinner
-      exact ⟨⟨π.pos, Q'⟩, τ'_p, τ'_c, v'_c, EnvRead.base htargetLook htarget, rfl, htrace,
+      exact ⟨⟨π.pos, Q'⟩, β'_c, τ'_p, τ'_c, v'_c, EnvRead.base htargetLook htarget, rfl, htrace,
         hsubp, hsubc⟩
 
 /-- **`pinned_links` is transported along a retargeting**: a pinned mutable borrow of the target
@@ -1974,10 +1975,10 @@ theorem RetargetedBindings.pinnedLinks (hD : D.WellFormed) {Δ : TyVarCtx} {Γ :
     exact BindingRetargets.hidden_flatMap h
   apply Env.PinnedLinksAt.toPinnedLinks_of_hidden (Ω := Ω) _ (fun a => by rw [heq])
   refine hpl.at.transport ?_ ?_
-  · intro π ℓ α₀ τ_p_0 τ_p τ_c v_c hr
-    obtain ⟨π₀, β₀, σ_p, σ_c, w_c, hr₀, hpos₀, htrace₀⟩ :=
+  · intro π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
+    obtain ⟨π₀, β₀, β₀_c, σ_p, σ_c, w_c, hr₀, hpos₀, htrace₀⟩ :=
       BindingRetargets.envRead_pinnedMutBorrow_origin h hr
-    obtain ⟨π₁, τ₁_p, τ₁_c, v₁_c, hr₁, hpos₁, htrace₁, hsubp, hsubc⟩ :=
+    obtain ⟨π₁, β₁_c, τ₁_p, τ₁_c, v₁_c, hr₁, hpos₁, htrace₁, hsubp, hsubc⟩ :=
       BindingRetargets.envRead_pinnedMutBorrow_targetC h hr₀
     have hπ : π₁ = π := EnvRead.pinnedMutBorrow_paths_eq_of_trace hr hr₁
       (hpos₁.trans hpos₀).symm (htrace₁.trans htrace₀)
@@ -1985,9 +1986,9 @@ theorem RetargetedBindings.pinnedLinks (hD : D.WellFormed) {Δ : TyVarCtx} {Γ :
     obtain ⟨pos, P⟩ := π₁
     have he := EnvRead.det hr hr₁
     simp only [Value.pinnedMutBorrow.injEq] at he
-    obtain ⟨-, rfl, -, rfl, rfl, rfl⟩ := he
-    exact ⟨π₀, σ_p, σ_c, w_c, hr₀, hsubp, hsubc⟩
-  · intro π ℓ α₀ τ_p_0 τ_p τ_c v_c π_l vis α_l τ_f τs _ hl
+    obtain ⟨-, rfl, -, -, rfl, rfl, rfl⟩ := he
+    exact ⟨π₀, β₀_c, σ_p, σ_c, w_c, hr₀, hsubp, hsubc⟩
+  · intro π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c π_l vis α_l τ_f τs _ hl
     obtain ⟨π_l', vis', β, τs', hl', -⟩ :=
       BindingRetargets.envRead_mutLoan_target hD
         (fun p hp => (hwf.bindingsWf p hp).to_allowDead) h hl
@@ -2486,8 +2487,7 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       (α_b' : Option Lifetime) (τ_p_0' τ_p' : BC.Value)
       (v_c' : Value),
       (EnvRead Ω' π_b' (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c') ∨
-        ∃ τ_c', α_b' = none ∧
-          EnvRead Ω' π_b' (.pinnedMutBorrow ℓ α_b₀ τ_p_0' τ_p' τ_c' v_c')) ∧
+        ∃ τ_c', EnvRead Ω' π_b' (.pinnedMutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' τ_c' v_c')) ∧
       relatedMutb D Δ (Γ.extend Ω.hidden []) α_l₀ α_b₀
         τ_f τ_p' := by
   obtain ⟨π_l, vis, α_l, τs, hloan, hposLoan,
@@ -2496,7 +2496,7 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_c,
       hborrow, hrelated⟩ :=
     hwf.mlToMbH hloan
-  rcases hborrow with hborrow | ⟨τ_c, hαn, hborrow⟩
+  rcases hborrow with hborrow | ⟨τ_c, hborrow⟩
   · obtain ⟨π_b', α_b', τ_p', v_c',
         hborrow', hposBorrow, _, hbranchesBorrow, _,
         hpromise, _⟩ :=
@@ -2506,9 +2506,9 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       hrelated.1,
       BC.Subtype.trans
         hpromise hrelated.2⟩
-  · obtain ⟨π_b', τ_p', τ_c', v_c', hborrow', hpromise⟩ :=
+  · obtain ⟨π_b', α_b', τ_p', τ_c', v_c', hborrow', hpromise⟩ :=
       BindingRetargets.envRead_pinnedMutBorrow_target h hborrow
-    exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p', v_c', Or.inr ⟨τ_c', hαn, hborrow'⟩,
+    exact ⟨π_b', α_b₀, α_b', τ_p_0, τ_p', v_c', Or.inr ⟨τ_c', hborrow'⟩,
       hrelated.1, BC.Subtype.trans hpromise hrelated.2⟩
 
 private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -2852,9 +2852,9 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     intro π ℓ v hread hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
       ⟨α₀, α, τ_p_0, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     rotate_right
-    · obtain ⟨π₀, β₀, σ_p, σ_c, w₀, hsource, hpos, htrace⟩ :=
+    · obtain ⟨π₀, β₀, β₀_c, σ_p, σ_c, w₀, hsource, hpos, htrace⟩ :=
         BindingRetargets.envRead_pinnedMutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
@@ -2884,10 +2884,10 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     rw [← htrace, ← htrace']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p_0, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨α'₀, α', τ'_p_0, τ'_p, w', rfl⟩ | ⟨Α_c', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, w', rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
     · simp [Value.borrowKindIdx] at hsame
@@ -2896,7 +2896,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · simp [Value.borrowKindIdx] at hsame
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨α'₀, α', τ'_p_0, τ'_p, w', rfl⟩ | ⟨Α_c', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, w', rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
@@ -2905,7 +2905,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · simp [Value.borrowKindIdx] at hsame
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
@@ -2915,7 +2915,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · simp [Value.borrowKindIdx] at hsame
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
@@ -2925,7 +2925,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · simp [Value.borrowKindIdx] at hsame
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
@@ -3196,10 +3196,10 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
               hwf.2.2.1.mono hΓΓ', hperm hwf.2.2.2.1 (by simpa only [Value.hidden] using hrv),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hΓΓ',
               hwf.2.2.2.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.2.2.2⟩
-        | pinnedMutBorrow _ _ _ _ _ v =>
+        | pinnedMutBorrow _ _ _ _ _ _ v =>
             exact ⟨hwf.1.mono hΓΓ', hwf.2.1, hwf.2.2.1.mono hΓΓ',
               hfilt (by simpa only [Value.hidden] using hrv) (hperm hwf.2.2.2.1 (by simpa only [Value.hidden] using hrv)),
-              hwf.2.2.2.2⟩
+              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hΓΓ'.lftDead hwf.2.2.2.2.2.2⟩
         | virtualMutLoan _ _ v _ _ =>
             exact ⟨ih hIdx hval.2.2.1 hwf.1 (by simpa only [Value.hidden] using hrv) (by simp_all; omega),
               hΓΓ'.lftLe hwf.2.1,
@@ -3888,6 +3888,28 @@ theorem RetargetedBindings.coreFacts_of_shrink (hD : D.WellFormed)
   intro ℓ n hcycle
   exact hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc hcycle
 
+/-- A retargeting keeps the contained fold anchors: each binding is subtyped
+    (`Subtype.anchors`), and the hidden lifetimes only shrink. -/
+theorem RetargetedBindings.anchorsContained {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Λ : Finset LoanId} (hbindings : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hac : Env.AnchorsContained Γ Ω) :
+    Env.AnchorsContained Γ Ω' := by
+  have key : ∀ {source target : List (Binder × Value)},
+      List.Forall₂ (BindingRetargets D Δ Γ Ω) source target →
+      (∀ p ∈ source, p.2.AnchorsContained (Γ.extend Ω.hidden [])) →
+      ∀ p ∈ target, p.2.AnchorsContained (Γ.extend Ω.hidden []) := by
+    intro source target h
+    induction h with
+    | nil => intro _ p hp; simp at hp
+    | cons hhead _ ih =>
+        intro hs p hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact hhead.2.2.1.anchors.2 (hs _ (List.mem_cons_self ..))
+        · exact ih (fun q hq => hs q (List.mem_cons_of_mem _ hq)) p hp
+  intro b v hv
+  exact (key hbindings.forall₂ (fun p hp => hac p.1 p.2 hp) (b, v) hv).ctxLe
+    (BC.Ctx.Le.extend_nil_subset Γ hhid)
+
 /-- **A retargeting from a source satisfying `sim_inv`.** The single entry point of the
     retargetings whose source carries the simulation invariant (the refinement and view-update
     writes, the return output): `pinned_links` is transported from the source's, and
@@ -3922,7 +3944,8 @@ theorem RetargetedBindings.simInvariant_of_sim (hD : D.WellFormed)
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
       hinv.core.anonDroppable hfks hhid hcur
       fun π' ℓ α₀ α τ_p_0 τ_p w' hr hvis hprem hex _ =>
-        hfksR π' ℓ α₀ α τ_p_0 τ_p w' ⟨hr, hvis, hprem, hex⟩), horc⟩
+        hfksR π' ℓ α₀ α τ_p_0 τ_p w' ⟨hr, hvis, hprem, hex⟩), horc,
+    hbindings.anchorsContained hhid hinv.anchorsContained⟩
 
 /-- `RetargetedBindings.simInvariant_of_sim` for a retargeting that keeps the hidden lifetimes. -/
 theorem RetargetedBindings.simInvariant_of_sim_hiddenEq (hD : D.WellFormed)
@@ -3964,6 +3987,7 @@ theorem RetargetedBindings.simInvariantPending_of_permissive (hD : D.WellFormed)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillSteps D Δ Γ Ω')
     (horc : Env.OuterRevealedCovered D Δ Γ Ω')
+    (hac : Env.AnchorsContained Γ Ω)
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.SimInvariantPending D Δ Γ Ω' := by
@@ -3977,7 +4001,8 @@ theorem RetargetedBindings.simInvariantPending_of_permissive (hD : D.WellFormed)
       hval hhidden' hfrozen
   exact ⟨hcore, hclosed', hacyc', hhidden'',
     Env.HiddenPinnedPending.of_wf hcore.wellFormedAndLive hhidden'' hfrozen,
-    hbindings.pinnedLinks hD hwf hpl, hfks, horc⟩
+    hbindings.pinnedLinks hD hwf hpl, hfks, horc,
+    hbindings.anchorsContained (fun a ha => (hhid a).mp ha) hac⟩
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -4019,7 +4044,8 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
       (BC.Ctx.Le.extend_nil_subset Γ hhid) (hrev := fun η hη _ => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (List.mem_flatMap.mpr ⟨_, hm, hη⟩))), hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
       hinv.borrowDepAcyclic, hconsΩ'₀ ▸ hhidden', hconsΩ'₀ ▸ hhp, hconsΩ'₀ ▸ hpl,
-    by rw [hconsΩ'₀]; exact Env.frozenKillStepsHeld_zero.mpr hfks, by rw [hconsΩ'₀]; exact horc⟩
+    by rw [hconsΩ'₀]; exact Env.frozenKillStepsHeld_zero.mpr hfks, by rw [hconsΩ'₀]; exact horc,
+    by rw [hconsΩ'₀]; exact hbindings.anchorsContained hhid (hconsΩ₀ ▸ hinv.anchorsContained)⟩
   have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
   have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles

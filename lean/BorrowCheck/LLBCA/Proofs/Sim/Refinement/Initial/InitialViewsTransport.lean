@@ -155,7 +155,7 @@ theorem InitialViews.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn =>
           cases e with

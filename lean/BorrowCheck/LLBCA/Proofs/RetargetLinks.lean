@@ -929,8 +929,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
               by simp [hbranches], hγδ, hsub'⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc hHL hwfS
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc hHL hwfS
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -1776,8 +1776,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hδγ, hsub₀⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc hHL hwfS
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc hHL hwfS
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -2607,8 +2607,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsub'⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc hHL hwfS
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc hHL hwfS
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -3364,8 +3364,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
               by simp [hbranches]⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -3430,18 +3430,18 @@ theorem Subtype.mutBorrowOrigin {Δ : TyVarCtx}
     with the same loan and initial view, reached through the same borrow trace. -/
 structure Value.PinnedMutBorrowOrigins
     (source target : Value) : Prop where
-  read : ∀ {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+  read : ∀ {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
-    Read target Q (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
-      Read source Q₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧
+    Read target Q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+      Read source Q₀ (.pinnedMutBorrow ℓ β₀ β'_c τ_p_0 σ_p σ_c w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
 
 private theorem Value.PinnedMutBorrowOrigins.refl {v : Value} :
     v.PinnedMutBorrowOrigins v := by
   constructor
-  intro Q ℓ α₀ τ_p_0 τ_p τ_c v_c hread
-  exact ⟨Q, α₀, τ_p, τ_c, v_c, hread, rfl⟩
+  intro Q ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hread
+  exact ⟨Q, α₀, β_c, τ_p, τ_c, v_c, hread, rfl⟩
 
 private theorem Value.PinnedMutBorrowOrigins.trans
     {v₀ v₁ v₂ : Value}
@@ -3449,12 +3449,12 @@ private theorem Value.PinnedMutBorrowOrigins.trans
     (h₁₂ : v₁.PinnedMutBorrowOrigins v₂) :
     v₀.PinnedMutBorrowOrigins v₂ := by
   constructor
-  intro Q₂ ℓ α₀ α τ_p_0 τ_p v_c hread₂
-  obtain ⟨Q₁, β₀, β, σ_p, w_c, hread₁, hbranches₁₂⟩ :=
+  intro Q₂ ℓ α₀ β_c α τ_p_0 τ_p v_c hread₂
+  obtain ⟨Q₁, β₀, β'_c, β, σ_p, w_c, hread₁, hbranches₁₂⟩ :=
     h₁₂.read hread₂
-  obtain ⟨Q₀, γ₀, γ, ρ_p, u_c, hread₀, hbranches₀₁⟩ :=
+  obtain ⟨Q₀, γ₀, γ_c, γ, ρ_p, u_c, hread₀, hbranches₀₁⟩ :=
     h₀₁.read hread₁
-  exact ⟨Q₀, γ₀, γ, ρ_p, u_c, hread₀,
+  exact ⟨Q₀, γ₀, γ_c, γ, ρ_p, u_c, hread₀,
     hbranches₀₁.trans hbranches₁₂⟩
 
 theorem Value.PinnedMutBorrowOrigins.chain
@@ -3489,32 +3489,32 @@ theorem Value.PinnedMutBorrowOrigins.chain
 private theorem Value.PinnedMutBorrowOrigins.loanWrap {S T c c' : Value}
     (hS : S.childAt .loan = some c)
     (hT : ∀ e, T.childAt e = if e = .loan then some c' else none)
-    (hroot : ∀ ℓ α₀ α p₀ p v, T ≠ .pinnedMutBorrow ℓ α₀ α p₀ p v)
+    (hroot : ∀ ℓ α₀ β_c α p₀ p v, T ≠ .pinnedMutBorrow ℓ α₀ β_c α p₀ p v)
     (h : c.PinnedMutBorrowOrigins c') : S.PinnedMutBorrowOrigins T := by
   constructor
-  intro Q ℓ α₀ α p₀ p v hr
+  intro Q ℓ α₀ β_c α p₀ p v hr
   rcases hr.single_child (Value.single_child_of_equations hT) with ⟨hQ, he⟩ | ⟨Q, rfl, hi⟩
-  · exact (hroot _ _ _ _ _ _ he).elim
-  · obtain ⟨Q', β₀, β, p', v', hr', hb⟩ := h.read hi
-    exact ⟨.loan :: Q', β₀, β, p', v', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb⟩
+  · exact (hroot _ _ _ _ _ _ _ he).elim
+  · obtain ⟨Q', β₀, _, β, p', v', hr', hb⟩ := h.read hi
+    exact ⟨.loan :: Q', β₀, _, β, p', v', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb⟩
 
 private theorem Value.PinnedMutBorrowOrigins.loanLeft {S c T : Value}
     (hS : S.childAt .loan = some c) (h : c.PinnedMutBorrowOrigins T) : S.PinnedMutBorrowOrigins T := by
   constructor
-  intro Q ℓ α₀ α p₀ p v hr
-  obtain ⟨Q', β₀, β, p', v', hr', hb⟩ := h.read hr
-  exact ⟨.loan :: Q', β₀, β, p', v', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb⟩
+  intro Q ℓ α₀ β_c α p₀ p v hr
+  obtain ⟨Q', β₀, _, β, p', v', hr', hb⟩ := h.read hr
+  exact ⟨.loan :: Q', β₀, _, β, p', v', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb⟩
 
 private theorem Value.PinnedMutBorrowOrigins.loanRight {S T c : Value}
     (hT : ∀ e, T.childAt e = if e = .loan then some c else none)
-    (hroot : ∀ ℓ α₀ α p₀ p v, T ≠ .pinnedMutBorrow ℓ α₀ α p₀ p v)
+    (hroot : ∀ ℓ α₀ β_c α p₀ p v, T ≠ .pinnedMutBorrow ℓ α₀ β_c α p₀ p v)
     (h : S.PinnedMutBorrowOrigins c) : S.PinnedMutBorrowOrigins T := by
   constructor
-  intro Q ℓ α₀ α p₀ p v hr
+  intro Q ℓ α₀ β_c α p₀ p v hr
   rcases hr.single_child (Value.single_child_of_equations hT) with ⟨hQ, he⟩ | ⟨Q, rfl, hi⟩
-  · exact (hroot _ _ _ _ _ _ he).elim
-  · obtain ⟨Q', β₀, β, p', v', hr', hb⟩ := h.read hi
-    exact ⟨Q', β₀, β, p', v', hr', hb⟩
+  · exact (hroot _ _ _ _ _ _ _ he).elim
+  · obtain ⟨Q', β₀, _, β, p', v', hr', hb⟩ := h.read hi
+    exact ⟨Q', β₀, _, β, p', v', hr', hb⟩
 
 theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -3527,17 +3527,17 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     intros
     subst_vars
     constructor
-    intro Q ℓ α₀ α p₀ p c hr
+    intro Q ℓ α₀ β_c α p₀ p c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
   case ifThenElse =>
     intros
     subst_vars
     rename_i ih
     constructor
-    intro Q ℓ α₀ α p₀ p c hr
+    intro Q ℓ α₀ β_c α p₀ p c hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
-    obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hi
-    exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
+    obtain ⟨Q₀, β₀, _, β, p₀, c₀, hr₀, hb⟩ := ih.read hi
+    exact ⟨.ifThenElse :: Q₀, β₀, _, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
   case resLoan =>
     intros
     subst_vars
@@ -3574,7 +3574,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     intros
     subst_vars
     constructor
-    intro Q ℓ α₀ α p₀ p c hr
+    intro Q ℓ α₀ β_c α p₀ p c hr
     cases Q with
     | nil => have he := hr.det (.base rfl rfl); cases he
     | cons e Q =>
@@ -3610,7 +3610,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3623,9 +3623,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.deref :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.deref :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.derefMutBorrow rfl rfl hread₀,
               by simp [hbranches]⟩
         | loan => simp [Value.childAt] at hchild
@@ -3638,7 +3638,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ γ pin σ_p w hread
+    intro Q ℓ α₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3660,7 +3660,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3681,7 +3681,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ γ pin σ_p w hread
+    intro Q ℓ α₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3703,7 +3703,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3725,7 +3725,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3739,9 +3739,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.virtualMutLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -3752,7 +3752,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3766,9 +3766,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.fakeMutLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -3778,23 +3778,23 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
     obtain ⟨hfirst', hlast', ih'⟩ :=
       listChain_getD hlen hfirst hlast ih
     have hchain : inner.PinnedMutBorrowOrigins target :=
       Value.PinnedMutBorrowOrigins.chain hfirst' hlast' ih'
-    obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+    obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
       hchain.read hread
-    exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+    exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
       Read.virtualMutLoan rfl rfl hread₀, hbranches⟩
   case fakeMutLoanDeadLeft =>
     intro Α Λ source target inner α hsource hdead hinner ih
     subst source
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
-    obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
+    obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
       ih.read hread
-    exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+    exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
       Read.fakeMutLoan rfl rfl hread₀, hbranches⟩
   case shrLoan =>
     intro Α Λ source target inner inner' vis vis' ℓ α β
@@ -3802,7 +3802,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3816,9 +3816,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.shrLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -3828,10 +3828,10 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
       hsource hdead hinner ih
     subst source
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
-    obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+    intro Q k γ₀ β_c γ pin σ_p w hread
+    obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
       ih.read hread
-    exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
+    exact ⟨.loan :: Q₀, δ₀, _, δ, ρ_p, u,
       Read.shrLoan rfl rfl hread₀, hbranches⟩
   case box =>
     intro Α Λ source target inner inner'
@@ -3839,7 +3839,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3852,9 +3852,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.deref :: Q₀, β₀, β, σ_p, u,
+            exact ⟨.deref :: Q₀, β₀, _, β, σ_p, u,
               Read.derefBox rfl rfl hread₀,
               by simp [hbranches]⟩
         | loan => simp [Value.childAt] at hchild
@@ -3867,7 +3867,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3887,9 +3887,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
               List.getElem?_eq_some_iff.mp hchild
             subst child
             have hiSource : i < vs.length := by omega
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
               (ih i hiSource).read hread
-            exact ⟨.field i :: Q₀, β₀, β, σ_p, u,
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
               Read.fieldTuple rfl
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
@@ -3899,7 +3899,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3919,9 +3919,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
               List.getElem?_eq_some_iff.mp hchild
             subst child
             have hiSource : i < vs.length := by omega
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
               (ih i hiSource).read hread
-            exact ⟨.field i :: Q₀, β₀, β, σ_p, u,
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
               Read.fieldAdt rfl
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
@@ -3931,7 +3931,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3946,9 +3946,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | bot =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩
+            exact ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
@@ -3957,7 +3957,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3978,7 +3978,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ α₀ α pin τ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -3993,9 +3993,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | bot =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.bot :: Q₀, β₀, β, σ_p, u,
+            exact ⟨.bot :: Q₀, β₀, _, β, σ_p, u,
               Read.bot rfl rfl hread₀, hbranches⟩
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
@@ -4005,7 +4005,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -4019,9 +4019,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨Q₀, δ₀, _, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -4032,7 +4032,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q ℓ γ₀ γ pin σ_p w hread
+    intro Q ℓ γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -4046,9 +4046,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨Q₀, δ₀, _, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -4059,7 +4059,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -4073,9 +4073,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨Q₀, δ₀, _, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
@@ -4091,7 +4091,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
        sub-result is reflexivity rather than an induction hypothesis. -/
     have ih : Value.PinnedMutBorrowOrigins v_c v_c := Value.PinnedMutBorrowOrigins.refl
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -4107,28 +4107,28 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | cycle =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.cycle :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.cycle :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.cyclicMutBorrow rfl rfl hread₀,
               by simp [hbranches]⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
        sub-result is reflexivity rather than an induction hypothesis. -/
     have ih : Value.PinnedMutBorrowOrigins v_c v_c := Value.PinnedMutBorrowOrigins.refl
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
         injection heq with hℓ hα₀ hp₀ hp hc hw
         subst_vars
-        exact ⟨[], γ₀, τ_p, τ_c, w, Read.base rfl rfl, rfl⟩
+        exact ⟨[], γ₀, _, τ_p, τ_c, w, Read.base rfl rfl, rfl⟩
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
@@ -4140,9 +4140,9 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
-            obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
+            obtain ⟨Q₀, δ₀, _, δ, ρ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
-            exact ⟨.deref :: Q₀, δ₀, δ, ρ_p, u,
+            exact ⟨.deref :: Q₀, δ₀, _, δ, ρ_p, u,
               Read.pinnedMutBorrow rfl rfl hread₀,
               by simp [hbranches]⟩
         | field _ => simp [Value.childAt] at hchild
@@ -4155,7 +4155,7 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
     subst source
     subst target
     constructor
-    intro Q k γ₀ γ pin σ_p w hread
+    intro Q k γ₀ β_c γ pin σ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -4168,11 +4168,11 @@ theorem Subtype.pinnedMutBorrowOrigins {Δ : TyVarCtx}
 theorem Subtype.pinnedMutBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v')
-    {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
-    (hread : Read v' Q (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
-    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
-      Read v Q₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧
+    (hread : Read v' Q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) :
+    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (β_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+      Read v Q₀ (.pinnedMutBorrow ℓ β₀ β_c τ_p_0 σ_p σ_c w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q :=
   hsub.pinnedMutBorrowOrigins.read hread
 
@@ -4924,8 +4924,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
                 hfresh (Finset.mem_insert_of_mem hmem))
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -5785,8 +5785,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     subst source
     subst target
     exact (Value.CyclicLinks.refl (v := v_c)).wrap (e := .deref)

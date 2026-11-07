@@ -391,7 +391,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀,
         hc₀.symm.trans (hc₀c.trans hc), wellFormed_expand hD s b hwc₀⟩,
         .mutBorrow rfl rfl hp hc⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
       obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp₀, hwp₀⟩ := hw
       have hp := (metadata_compat s b tp hwp.toV).symm
       have hc := (metadata_compat s b tc hwc.toV).symm
@@ -401,7 +401,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨⟨hp.symm.trans (hpc.trans hc), hchild.symm.trans (hvc.trans hc),
         hnew, wellFormed_expand hD s b hwp, wellFormed_expand hD s b hwc,
         hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀⟩,
-        .mutBorrow (α := none) (β := none) rfl rfl hp hc⟩
+        .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan α₀ α v tf ts =>
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
       have hc := (metadata_compat s b tf hw.2.2.1.toV).symm
@@ -799,7 +799,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       have hc := (weak_compat hD s b v hw.2.2.1).2.toShape
       simp only [Value.expandFn, WeakHeads.loan, WeakHeads.borrow, ← hc]
       trivial
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
       simp only [Value.expandFn, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b tp hw.2.2.2.1.toV).toShape]
       trivial

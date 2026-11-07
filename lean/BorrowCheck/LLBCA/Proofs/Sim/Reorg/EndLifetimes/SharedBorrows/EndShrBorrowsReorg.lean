@@ -344,10 +344,10 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
           omega) current rfl).cyclicMutBorrow ℓ β τ_p_0 τ_p τ_c_0 τ_c
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current =>
         have hc := ih (sizeOf current) (by simp at hsize ⊢; omega) current rfl
         simpa only [Value.endHardShrBorrows] using hc.wrap
-          (fun w => Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w)
+          (fun w => Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w)
           (fun hr => .pinnedMutBorrow rfl rfl hr) (fun hw => .pinnedMutBorrow rfl rfl rfl hw)
     | var name inner =>
         exact (ih (sizeOf inner) (by

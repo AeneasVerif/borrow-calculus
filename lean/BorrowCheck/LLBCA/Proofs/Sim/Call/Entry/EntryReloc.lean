@@ -25,7 +25,7 @@ private theorem borrow_nonempty {v : Value} {ℓ : LoanId}
   rcases Value.mutBorrowId_eq_some_iff.mp h with
     ⟨α₀, α, τ₀, τ, w, rfl⟩ | ⟨Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
     ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩ |
-    ⟨α₀, τ_p₀, τ_p, τ_c, w, rfl⟩
+    ⟨α₀, β_c, τ_p₀, τ_p, τ_c, w, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -97,7 +97,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π_b, β₀, β, τ_p₀, τ_p, v, hb, hrel⟩ := h.mlToMbH hr₀
     rw [hΩ]
     exact ⟨rootPath ρ π_b, β₀, β, τ_p₀, τ_p, v,
-      hb.imp hfwd (Exists.imp fun _ h => ⟨h.1, hfwd h.2⟩), hrel⟩
+      hb.imp hfwd (Exists.imp fun _ h => hfwd h), hrel⟩
   · intro π ℓ α₀ α τ₀ τ v hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
     obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hrel⟩ := h.mbToMlH hr₀

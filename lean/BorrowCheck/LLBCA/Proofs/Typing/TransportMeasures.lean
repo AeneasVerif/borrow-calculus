@@ -36,7 +36,8 @@ noncomputable def Value.transportWork : Value → Nat
   | .deadMutBorrow α _ p _ c => 1 + 3 * sizeOf α + sizeOf p + sizeOf c
   | .cyclicMutLoan _ _ _ α f ts => 1 + 3 * sizeOf α + bcValueWork f + bcListWork ts
   | .cyclicMutBorrow _ _ β _ p _ c v => 1 + 3 * sizeOf β + sizeOf p + sizeOf c + v.transportWork
-  | .pinnedMutBorrow _ α₀ _ p c v => 1 + 3 * sizeOf α₀ + sizeOf p + sizeOf c + v.transportWork
+  | .pinnedMutBorrow _ α₀ β _ p c v =>
+      1 + 3 * sizeOf α₀ + 3 * sizeOf β + sizeOf p + sizeOf c + v.transportWork
   | .virtualMutLoan α₀ α v f ts =>
       1 + 3 * sizeOf α₀ + 3 * sizeOf α + v.transportWork + bcValueWork f + bcListWork ts + ts.length
   | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + 3 * sizeOf α + v.transportWork
@@ -81,7 +82,7 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .deadMutBorrow _ _ _ _ _ => True
   | .cyclicMutLoan _ _ _ α _ _ => α ∉ Alpha.image some
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.NoHardPending Alpha
-  | .pinnedMutBorrow _ α₀ _ _ _ v => α₀ ∉ Alpha ∧ v.NoHardPending Alpha
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v => α₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .virtualMutLoan α₀ α v _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ v.NoHardPending Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.NoHardPending Alpha
   | .shrBorrow _ α₀ _ _ _ => α₀ ∉ Alpha
@@ -116,7 +117,7 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .deadMutBorrow _ _ _ _ _ => 0
   | .cyclicMutLoan _ _ _ α _ _ => if α ∈ Alpha.image some then 1 else 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.hardCount Alpha
-  | .pinnedMutBorrow _ α₀ _ _ _ v => (if α₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v => (if α₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .virtualMutLoan α₀ α v _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.hardCount Alpha
@@ -199,7 +200,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
             omega) rfl
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, and_assoc]
-      | mutBorrow ℓ α₀ α p₀ p w | pinnedMutBorrow ℓ α₀ p₀ p c w | virtualMutLoan α₀ α w f ts
+      | mutBorrow ℓ α₀ α p₀ p w | pinnedMutBorrow ℓ α₀ _ p₀ p c w | virtualMutLoan α₀ α w f ts
       | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, hw, and_assoc]

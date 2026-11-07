@@ -203,17 +203,44 @@ theorem Env.CallerKillSteps.empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     {X : List Lifetime} {Ω : Env} : Env.CallerKillSteps D Δ Γ ∅ X Ω :=
   fun _ _ _ _ _ _ _ _ _ _ hF => absurd hF (Finset.notMem_empty _)
 
+/-- The carried covers of the frames below the current one are carried covers of the frames below
+    any deeper frame. -/
+theorem Env.RevealPayload.iterate_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
+    {F : Finset Lifetime} {Ω : Env} (h : Env.RevealPayload D Δ G F Ω) (k : Nat) :
+    Env.RevealPayload D Δ G F (Env.outFrames^[k] Ω) := by
+  intro x root Q₀ e R y c u hmem
+  refine h x root Q₀ e R y c u ?_
+  rw [← Function.iterate_succ_apply' Env.outFrames, Function.iterate_succ_apply] at hmem
+  exact Env.mem_bindings_of_mem_iterate_outFrames k hmem
+
 /-- **The carry across a substitution of lifetimes compatible with the context** (it identifies
     only equal lifetimes) keeping the hidden lifetimes apart, from `Ξ` to `σ(Ξ)`. A tracked
-    borrow comes from a tracked one, or has its initial lifetime in `N`, for which the kill-steps
-    are given (`hnew`). -/
+    borrow (node) comes from a tracked one, or has its initial (hard initial) lifetime in `N`, for
+    which the kill-steps (`hnew`) and the covers (`hnewR`) are given. -/
 theorem Env.KillCarry.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) [hc : LftSubstCompat σ Ξ.thaw]
     (hsep : LftSubstSep σ Ω.hidden) (N : Finset Lifetime)
     (hpre : ∀ a, a ∉ N → σ a ∈ L → σ a = a)
-    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N Ω.hidden (Env.outFrames^[k + 1] Ω)) :
+    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N Ω.hidden (Env.outFrames^[k + 1] Ω))
+    (hnewR : ∀ k, Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) N (Env.outFrames^[k + 1] Ω)) :
     Env.KillCarry D Δ L Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) := by
-  intro k F hF h
+  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
+  swap
+  · have hcG : LftSubstCompat σ (Ξ.thaw.extend Ω.hidden []) :=
+      LftSubstCompat.extend_sep (fun c hc => absurd hc List.not_mem_nil) hsep
+    have hctx : BC.LftCtx.substLifetimesTight σ (Ξ.thaw.extend Ω.hidden []) =
+        (BC.LftCtx.substLifetimesTight σ Ξ.thaw).extend (Ω.hidden.map σ) [] :=
+      LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
+        (fun c hc => absurd hc List.not_mem_nil) hsep
+    have h' := (h.union (hnewR k)).substCompat σ (F := F) (fun a ha => by
+      by_cases haN : a ∈ N
+      · exact Finset.mem_union_right _ haN
+      · refine Finset.mem_union_left _ ?_
+        rw [← hpre a haN (hF ha)]
+        exact ha)
+    rw [hctx, BC.LftCtx.substLifetimesTight_thaw] at h'
+    rw [Env.hidden_substLifetimes, Env.iterate_outFrames_substLifetimes]
+    exact h'
   have h' := (h.union (hnew k)).substCompat σ hsep (F := F) (fun a ha => by
       by_cases haN : a ∈ N
       · exact Finset.mem_union_right _ haN
@@ -233,11 +260,14 @@ theorem Env.KillCarry.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
     Env.KillCarry D Δ L Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) :=
   have : LftSubstCompat σ Ξ.thaw := LftSubstCompat.of_injective hinj
   Env.KillCarry.substCompat σ (fun _ _ _ he => hinj he) ∅
-    (fun _ _ ha => hinj (hfix _ ha)) fun _ => Env.CallerKillSteps.empty
+    (fun _ _ ha => hinj (hfix _ ha)) (fun _ => Env.CallerKillSteps.empty)
+    fun _ => Env.RevealPayload.empty
 
 /-- **The carry across a collapse** (Reorg-CollapseLifetimes of `α` onto `β`, `Γ ⊢ α = β`, `α`
-    not frozen, neither hidden). The kill-steps follow the collapse morphism; a borrow becoming
-    tracked had the initial lifetime `α`, and the step's own invariant gives its kill-step. -/
+    not frozen, neither hidden). The kill-steps and the covers follow the collapse morphism; a
+    borrow (a node) becoming tracked had the (hard) initial lifetime `α`, and the step's own
+    invariant gives its kill-step (its cover, from `outer_revealed_covered`: the transfer of
+    `reports/bc3-hcs-design-v16.md` §5.10). -/
 theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ : BC.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime} (hmap : σ α = β)
     (heq : BC.LftEq Γ (some α) (some β)) (hnot : α ∉ Γ.frozen) (hfix : ∀ a ≠ α, σ a = a)
@@ -248,9 +278,16 @@ theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Life
   have : LftSubstCompat σ Γ.thaw := LftSubstCompat.of_collapse hmap heq' hfix
   obtain ⟨hfixH, hpreH⟩ := collapse_fixesHidden hmap hfix hαH hβH
   refine Env.KillCarry.substCompat σ (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη)))
-    {α} (fun a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) fun k => ?_
-  have h := Env.SimInvariant.callerKillSteps_thaw hinv {α} (k + 1)
-  rwa [Finset.sdiff_eq_self_of_disjoint (Finset.disjoint_singleton_left.mpr hnot)] at h
+    {α} (fun a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) (fun k => ?_)
+    fun k => ?_
+  · have h := Env.SimInvariant.callerKillSteps_thaw hinv {α} (k + 1)
+    rwa [Finset.sdiff_eq_self_of_disjoint (Finset.disjoint_singleton_left.mpr hnot)] at h
+  · have horc : Env.OuterRevealedCovered D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
+    exact ((horc.revealPayload fun a ha => by
+        obtain rfl := Finset.mem_singleton.mp ha
+        exact ⟨hnot, hαH⟩).iterate_outFrames (k + 1)).mono
+      (BC.Ctx.Le.extend_thaw Γ Ω.hidden) (Finset.Subset.refl _)
 
 /-- **The carry of `Eval-Call-Body-Return`**, from the carry of the body one frame deeper. The
     arguments keep the outer frames and add no hidden lifetime, the callee's entry has the
@@ -276,13 +313,26 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
     (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live) :
     Env.KillCarry D Δ Γ.frozen Γ Ω Γ Ω'' := by
-  intro k F hF h
+  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
+  swap
+  · have h_e : Env.RevealPayload D Δ (Γ_e.thaw.extend Ω_e.hidden []) F
+        (Env.outFrames^[k + 1 + 1] Ω_e) := by
+      rw [Env.iterate_outFrames_succ, he_out, Env.iterate_outFrames_succ, hargs_out]
+      rw [Env.iterate_outFrames_succ] at h
+      exact h.mono (BC.Ctx.Le.thaw_extend_mono hentry
+        (fun a ha => hargs_hid a (he_hid a ha)) he_live he_live') (Finset.Subset.refl _)
+    have h_b := hbody.2 (k + 1) F (hF.trans fun _ ha => Γ.frozenLive ha) h_e
+    rw [Env.iterate_outFrames_succ, hfin_out, popFrame_outFrames, hr_out,
+      Env.outFrames_eq_of_afterCurFrame hrest_out]
+    rw [Env.iterate_outFrames_succ, Env.iterate_outFrames_succ] at h_b
+    exact h_b.mono (BC.Ctx.Le.thaw_extend_mono hreturn
+      (fun a ha => hrest_hid ▸ hfin_hid a ha) hfin_live hfin_live') (Finset.Subset.refl _)
   have h_e : Env.CallerKillSteps D Δ Γ_e.thaw F Ω_e.hidden (Env.outFrames^[k + 1 + 1] Ω_e) := by
     rw [Env.iterate_outFrames_succ, he_out, Env.iterate_outFrames_succ, hargs_out]
     rw [Env.iterate_outFrames_succ] at h
     exact h.mono_ctx (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha))
       he_live he_live') fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
-  have h_b := hbody (k + 1) F (hF.trans fun _ ha => Γ.frozenLive ha) h_e
+  have h_b := hbody.1 (k + 1) F (hF.trans fun _ ha => Γ.frozenLive ha) h_e
   rw [Env.iterate_outFrames_succ, hfin_out, popFrame_outFrames, hr_out,
     Env.outFrames_eq_of_afterCurFrame hrest_out]
   rw [Env.iterate_outFrames_succ, Env.iterate_outFrames_succ] at h_b

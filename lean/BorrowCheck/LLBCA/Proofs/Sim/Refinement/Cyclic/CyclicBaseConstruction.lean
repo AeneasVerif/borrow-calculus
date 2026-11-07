@@ -76,7 +76,7 @@ theorem Write.refine_cyclicBase_repr
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | pinnedMutBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hread.after_child rfl) rfl⟩

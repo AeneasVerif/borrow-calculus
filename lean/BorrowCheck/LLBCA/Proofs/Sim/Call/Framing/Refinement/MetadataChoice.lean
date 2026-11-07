@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealExitCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 
 @[expose] public section
@@ -40,9 +41,10 @@ theorem iterate_outFrames_dropDeadHidden (k : Nat) (Ω : Env) :
 /-- **The carry across the closing drop of the dead hidden loans.** -/
 theorem Env.KillCarry.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} (Ω : Env) : Env.KillCarry D Δ L Ξ Ω Ξ Ω.dropDeadHidden := by
-  intro k F _ hk
-  rw [Env.hidden_dropDeadHidden, iterate_outFrames_dropDeadHidden]
-  exact Env.KillStepsOutside.dropDeadHidden hk
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩ <;>
+    rw [Env.hidden_dropDeadHidden, iterate_outFrames_dropDeadHidden]
+  · exact Env.KillStepsOutside.dropDeadHidden hk
+  · exact hk.dropDeadHidden
 
 theorem Env.EndRel.iterate_outFrames {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.EndRel D Ξ Ω Ω') (k : Nat) :
@@ -60,8 +62,12 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Ξ.extend Ω.hidden []) ∅ allowDead)
     (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') :
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  intro k F _ hk
-  rw [hend.hidden_eq]
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩ <;> rw [hend.hidden_eq]
+  swap
+  · exact hk.endRel hD (Env.EndRel.iterate_outFrames hend.endRel (k + 1))
+      (fun p hp => hwf p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
+      (fun p hp => hnone p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
+      (BC.Ctx.Le.thaw_extend Ξ Ω.hidden) (BC.Ctx.Le.extend_thaw Ξ Ω.hidden)
   refine Env.KillStepsOutside.endRel hD hk (Env.EndRel.iterate_outFrames hend.endRel (k + 1))
     (fun _ hd => lftDead_of_end (fun _ h => h) hd) ?_
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr
@@ -126,7 +132,8 @@ theorem reorganization_endLifetimes_caller_framed_of
       (hif.pinnedLinks_endLifetimes hmetadata)
       (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
         hmetadata) hv'
-      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' hsteps hnone hclosedf hmetadata)
+      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosedf hmetadata)
+      (hif.anchorsContained_finish hmetadata)
   obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁⟩ :=
     end_pins_framed hpend
       (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata) hvout

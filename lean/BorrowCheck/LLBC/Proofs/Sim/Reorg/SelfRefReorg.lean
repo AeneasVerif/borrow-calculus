@@ -53,8 +53,8 @@ def Value.layoutSubst (ρ g : Lifetime → Lifetime) : Value → Value
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c β (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (fixBC ρ g τ_c_0)
         (fixBC ρ g τ_c) (v.layoutSubst ρ g)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (fixBC ρ g τ_c) (v.layoutSubst ρ g)
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (fixBC ρ g τ_c) (v.layoutSubst ρ g)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.layoutSubst ρ g) (fixBC ρ g τ_f) (τs.map (fixBC ρ g))
   | .fakeMutLoan α v => .fakeMutLoan α (v.layoutSubst ρ g)
@@ -168,7 +168,7 @@ theorem Value.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, 
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, fixBC_substLifetimes hg]
       rw [Value.rename_eq_layoutSubst hg v]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, fixBC_substLifetimes hg]
       rw [Value.rename_eq_layoutSubst hg v]
   | virtualMutLoan α₀ α v τ_f τs =>
@@ -796,7 +796,7 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
       exact ⟨fc hp hcw hpc, CompatType.layoutSubst_fix hD hv hv' hcw hc, hv', fw hp, fw hcw,
         fc hp hp₀ hpp, fw hp₀, fc hc₀ hcw hcc, fw hc₀⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hpc, hc, hv, hp, hcw, hpp, hp₀⟩ := hw
       have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
@@ -940,7 +940,7 @@ theorem Env.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     obtain ⟨v₀, h₀, hv⟩ := EnvRead.layoutSubst_inv ρ g hr
     obtain ⟨tf₀, ts₀, rfl, rfl, rfl⟩ := Value.layoutSubst_eq_mutLoan hv
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := h.mlToMb h₀
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · have hb' := EnvRead.layoutSubst ρ g hb
       simp only [Value.layoutSubst] at hb'
       have hwl := h.read h₀
@@ -952,7 +952,7 @@ theorem Env.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hwl := h.read h₀
       have hwb := h.read hb
       simp only [Value.WeakWellFormed] at hwl hwb
-      exact ⟨π_b, β₀, β, _, _, _, Or.inr ⟨_, hβ, hb'⟩, Compat.fixBC hD ρ g hwl.1 hwb.2.2.2.1 hc⟩
+      exact ⟨π_b, β₀, β, _, _, _, Or.inr ⟨_, hb'⟩, Compat.fixBC hD ρ g hwl.1 hwb.2.2.2.1 hc⟩
   · intro π ℓ β₀ β tp₀ tp vc' hr
     obtain ⟨v₀, h₀, hv⟩ := EnvRead.layoutSubst_inv ρ g hr
     obtain ⟨tp₀', tp', vc, rfl, rfl, rfl, rfl⟩ := Value.layoutSubst_eq_mutBorrow hv
@@ -1709,10 +1709,11 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
         renameBC_congr τ_c_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ_c (fun x hx => h x (by simp [Value.lifetimes, hx])),
         Value.rename_congr u hw.2.2.1 (fun x hx => h x (by simp [Value.lifetimes, hx]))]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u =>
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.rename,
         h α₀ (by simp [Value.lifetimes]),
+        optMap_congr (α := β_c) (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ_p_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ_p (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ_c (fun x hx => h x (by simp [Value.lifetimes, hx])),

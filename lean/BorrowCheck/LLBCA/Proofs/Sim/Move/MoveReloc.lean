@@ -99,7 +99,7 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
   | pinnedMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, ih hal.2.2.2.2 hnt⟩
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, ih hal.2.2.2.2.2 hnt⟩
   | virtualMutLoan hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -1372,10 +1372,10 @@ theorem reloc_in_pinnedMutBorrow {Ω : Env} {v w0 w' : Value}
     (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
     (hread : EnvRead (Env.consAnon v (Ω.update i w')) π
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current)) :
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current)) :
     ∃ source current₀,
       Relocated i Pi source π ∧
-      EnvRead Ω source (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current₀) := by
+      EnvRead Ω source (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current₀) := by
   obtain ⟨pos, projs⟩ := π
   cases pos with
   | zero =>
@@ -1662,7 +1662,7 @@ theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p₀, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
     ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩ |
-    ⟨α₀, τ_p₀, τ_p, τ_c, w, rfl⟩
+    ⟨α₀, β_c, τ_p₀, τ_p, τ_c, w, rfl⟩
   · obtain ⟨source, current₀, hrel, hsrc⟩ :=
       reloc_in_mutBorrow hlook hreadV hwrite hread
     exact ⟨source, _, hrel, hsrc, rfl⟩
@@ -1796,7 +1796,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             obtain ⟨source_b, α_b₀, α_b, τ_p_0, τ_p, current,
                 hborrowSource, hrelated⟩ :=
               hwf.mlToMbH hloanSource
-            rcases hborrowSource with hborrowSource | ⟨τ_c, hα, hborrowSource⟩
+            rcases hborrowSource with hborrowSource | ⟨τ_c, hborrowSource⟩
             · obtain ⟨π_b, current', hrel_b, hborrow⟩ :=
                 reloc_out_mutBorrow hlook hreadV
                   (EnvWrite.base hlook hwrite rfl) hborrowSource
@@ -1805,7 +1805,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 reloc_out_simple hlook hreadV
                   (EnvWrite.base hlook hwrite rfl)
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrowSource
-              exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inr ⟨τ_c, hα, hborrow⟩, hrelated⟩
+              exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inr ⟨τ_c, hborrow⟩, hrelated⟩
           · rw [hΩ]
             intro π_b ℓ α_b₀ α_b τ_p_0 τ_p current hborrow
             obtain ⟨source_b, current₀, hrel_b, hborrowSource⟩ :=

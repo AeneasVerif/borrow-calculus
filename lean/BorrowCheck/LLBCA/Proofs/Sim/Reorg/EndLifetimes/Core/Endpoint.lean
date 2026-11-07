@@ -507,6 +507,18 @@ theorem DirectSimpleEnd.endTargetOf
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
           (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
+  | pinnedMutBorrowReset hread hmem hwrite =>
+      /- ReorgEnd-PinnedMutableBorrow-Reset: BC sees `&β mut (τ_p | τ_c)` with `β` dead
+         become `&∅ mut (τ_p | τ_c)`, which `jend` reaches the same way. -/
+      have hdead := hΞ _ (BC.LftDead.iff_not_liveNonempty.mpr (fun h => hmem h.valid))
+      exact BC.Env.EndLifetimes.write_left_llbca
+        hend hread hwrite (by
+        intro target hold
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
+          hold.mutBorrow_inv
+        exact .mutBorrowDead rfl
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
   | cyclicMutBorrowKeep hread hmem hwrite =>
       /- A cyclic mutable borrow's BC image is a mutable borrow at its stored
          lifetime, so dropping that lifetime to `∅` is the same BC move as for a

@@ -17,7 +17,7 @@ private def Value.returnObservations : Value → List ReturnObservation
   | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
   | .ifThenElse s b child _ _ => .conditional s b :: child.returnObservations
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => vs.flatMap Value.returnObservations
-  | .var _ child | .box child | .mutBorrow _ _ _ _ _ child | .pinnedMutBorrow _ _ _ _ _ child
+  | .var _ child | .box child | .mutBorrow _ _ _ _ _ child | .pinnedMutBorrow _ _ _ _ _ _ child
   | .cyclicMutBorrow _ _ _ _ _ _ _ child | .virtualMutLoan _ _ child _ _
   | .fakeMutLoan _ child | .shrLoan _ _ _ child | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
@@ -100,7 +100,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           exact returnObservation_prepend (e := .cycle) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
-      | pinnedMutBorrow k α₀ τ_p_0 p c child =>
+      | pinnedMutBorrow k α₀ β_c τ_p_0 p c child =>
           exact returnObservation_prepend (e := .deref) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
@@ -341,7 +341,7 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.returnObservations, List.Subset.refl]
   | shrBorrowKeep hr hd hl hw | shrLoan hr hd hw
   | mutBorrowKeep hr hd hl hw | fakeMutLoan hr hd hw
-  | cyclicMutBorrowKeep hr hw | cyclicMutLoan hr hd hw
+  | cyclicMutBorrowKeep hr hw | cyclicMutLoan hr hd hw | pinnedMutBorrowReset hr hd hw
   | resBorrowKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw
   | resLoanKeep hr hd hl hw | activatedResBorrow hr hα hβ hw
   | activatedResLoan hr hα hβ hw =>

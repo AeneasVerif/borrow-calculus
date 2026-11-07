@@ -392,8 +392,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization before the call introduces the lifetimes and constraints
       needed (in practice: a fresh lifetime `γ`), the type arguments are
       instantiated by replacing all their dead lifetimes (in particular `∅`)
-      with this single `γ` (`replace_dead(Γ₀, γ, τ_j)`, as in BC's
-      `Subtype-FnPtr`), and a reorganization after the call goes back to the
+      with this single `γ` (`replace_dead(Γ₀, γ, ρ(τ_j))`, as in BC's
+      `Subtype-FnPtr`), after a visible-anchor collapse `ρ` of `(Γ₀, Ω_r)`
+      (`Env.VisibleAnchorCollapse`), and a reorganization after the call goes back to the
       original lifetime context `Γ`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
@@ -405,7 +406,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
+       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {ρ : Lifetime → Lifetime} {m : Nat}
+      {Ω_c Ω_e : Env}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -418,8 +420,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
+      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.applyTy a = BC.Value.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -462,7 +465,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization, and `Ωs (k + 1)` the reference `Ω_k` (`Ωs 1` is `Ω_0`,
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
+      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {ρ : Lifetime → Lifetime}
+      {m : Nat}
       {Ω_c Ω_e : Env} {τs : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
@@ -476,8 +480,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
+      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.applyTy a = BC.Value.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))

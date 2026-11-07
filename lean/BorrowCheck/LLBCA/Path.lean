@@ -107,9 +107,9 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .cycle :: Pi →
       Read v_c Pi v' →
       Read v projs v'
-  | pinnedMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c : BC.Value} {projs Pi : PathElems},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
@@ -188,6 +188,21 @@ inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
       Read v₀ π.projs v →
       EnvRead Ω π v
 
+/-- A fold anchor of `Ω`: a folded value of `Ω` with fold anchor `ζ` relates `ζ` to each
+    lifetime `η` of its hidden list (`doc/Proofs/llbca.typ`, Eval-CallPtr). -/
+def Env.AnchorPair (Ω : Env) (ζ η : Lifetime) : Prop :=
+  ∃ π T n αs τs vs ηs φ, EnvRead Ω π (.adt T n false αs τs vs ηs (some ζ) φ) ∧ η ∈ ηs
+
+/-- `va_collapse(ρ, Γ, Ω)`: `ρ` is a visible-anchor collapse of `(Γ, Ω)`: it maps every lifetime
+    reached from a live lifetime of `Γ` along the fold anchors of `Ω` to a live lifetime of `Γ`,
+    not hidden in `Ω`, from which it is so reached, and every other lifetime to itself
+    (`doc/Proofs/llbca.typ`, Eval-CallPtr). -/
+@[typst "pvacollapse" [true, true, true] false]
+def Env.VisibleAnchorCollapse (ρ : Lifetime → Lifetime) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ η, ((∃ ζ ∈ Γ.live, Relation.TransGen (Env.AnchorPair Ω) ζ η) →
+      ρ η ∈ Γ.live ∧ ρ η ∉ Ω.hidden ∧ Relation.TransGen (Env.AnchorPair Ω) (ρ η) η) ∧
+    ((¬ ∃ ζ ∈ Γ.live, Relation.TransGen (Env.AnchorPair Ω) ζ η) → ρ η = η)
+
 @[rules "Path write rules", "Write", typst "jwritety" [false, true, true, true]]
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v v_n out : Value} {projs : PathElems},
@@ -223,11 +238,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v'_c →
       Write v_c Pi v_n v'_c →
       Write v projs v_n out
-  | pinnedMutBorrow : ∀ {v v_n out v_cur v'_cur : Value} {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {v v_n out v_cur v'_cur : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c : BC.Value} {projs Pi : PathElems},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_cur →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_cur →
       projs = .deref :: Pi →
-      out = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v'_cur →
+      out = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v'_cur →
       Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
@@ -368,8 +383,8 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
   /-- PlaceProj-Deref-PinnedMutableBorrow: only shared reads (BC never dereferences
       `&∅ mut`). -/
   | derefPinnedMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {P Q : Projs} {k : Capa},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {P Q : Projs} {k : Capa},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       P = Proj.deref :: Q →
       (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
@@ -524,9 +539,9 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
         (π ++ [PathElem.deref]) v_c Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | derefPinnedMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {P Q : Projs},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       P = Proj.deref :: Q →
       OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
         (π ++ [PathElem.deref]) v_c Q Α' π' →

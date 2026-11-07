@@ -36,8 +36,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w
   | pinnedMutBorrow : ∀ {v v_c : Value} {w w_c : LLBC.Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       ToLLBC D Δ v_c w_c →
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w

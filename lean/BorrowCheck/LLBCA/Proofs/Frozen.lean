@@ -38,7 +38,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .virtualMutLoan _ _ v _ _ => v.MutLoansLive Γ
   | .cyclicMutLoan _ _ _ _ _ _ => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.MutLoansLive Γ
-  | .pinnedMutBorrow _ _ _ _ _ v => v.MutLoansLive Γ
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.MutLoansLive Γ
   | .fakeMutLoan _ v => v.MutLoansLive Γ
   | .shrLoan _ _ _ v => v.MutLoansLive Γ
   | .shrBorrow _ _ _ _ _ => True
@@ -164,14 +164,14 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             cases β with
             | none => trivial
             | some β => exact hlive β h.1
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-            exact ⟨hlive α₀ h.1,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+            exact ⟨hlive α₀ h.1, liveOpt_mono hlive h.2.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2.1,
+              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2.2.1,
               ih v (by
                 simp [Value.pinnedMutBorrow.sizeOf_spec] at hsize ⊢
-                omega) h.2.2.2.2⟩
+                omega) h.2.2.2.2.2⟩
         | virtualMutLoan α₀ α v τ_f τs =>
             exact ⟨hlive α₀ h.1, hlive α h.2.1,
               ih v (by

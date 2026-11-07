@@ -247,6 +247,18 @@ theorem Env.KillStepsOutside.cyclicMutBorrowKeep (h : Env.KillStepsOutside D Δ 
   simp only [Value.toBC]
   exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
 
+/-- ReorgEnd-PinnedMutableBorrow-Reset, with the dropped current lifetime dead in `K`. -/
+theorem Env.KillStepsOutside.pinnedMutBorrowReset (h : Env.KillStepsOutside D Δ Γ F X Ω)
+    {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
+    (hd : BC.LftDead (Γ.extend X []) β)
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω') :
+    Env.KillStepsOutside D Δ Γ F X Ω' := by
+  refine h.write_lower hr hw leaf_shape (fun _ => ?_) (by intros; simp_all)
+  simp only [Value.toBC]
+  exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+
 theorem Env.KillStepsOutside.cyclicMutLoan (h : Env.KillStepsOutside D Δ Γ F X Ω)
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}

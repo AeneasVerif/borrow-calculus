@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
@@ -16,6 +17,7 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
 public import BorrowCheck.BC.Proofs.HR.CallPtrInst
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.FnPtrCollapse
 
 @[expose] public section
 
@@ -46,7 +48,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc⟩ := h
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   have hhid : (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω).hidden =
       (Env.consAnonList [] Ω).hidden := by
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
@@ -54,7 +56,11 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   refine ⟨⟨?_, by rw [← hhid]; exact hanon, ?_⟩, ?_, hacyc.tail_consAnonList, ?_,
     hpin', hlinks', hfks',
-    horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp) (fun a => by rw [hhid])⟩
+    horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp) (fun a => by rw [hhid]),
+    Env.AnchorsContained.of_subset hac (fun a => by rw [hhid])
+      (fun b v hm => ⟨b, by
+        simp only [Env.consAnonList, Env.bindings_consAnon]
+        exact List.mem_cons_of_mem _ hm⟩)⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
   · exact hfrozen.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)
@@ -116,37 +122,6 @@ private theorem replaceDead_endDead (Γ : BC.LftCtx) (γ : Lifetime) (τ : BC.Va
   by_cases h : BC.LftDead Γ α
   · simp only [BC.LftCtx.substDead, h, if_true, BC.LftDead.empty]
   · simp only [h, if_false]
-
-/-- The held function pointer of Eval-CallPtr, its dead type arguments erased to `∅` and its
-    pinned type ended as by EndValue-FnPtr, is well formed and valid in `Γ`. The invariant gives
-    the pointer only in `Γ ∪ {X, ∅}`: its type arguments and pinned type may mention hidden
-    names (`foo::<&'g u32>` with an unused type parameter, then a Reorg-Fold hiding `'g`),
-    which are dead in `Γ`. Its BC view `τ_fn` is valid in `Γ` and is kept; the erasure does not
-    change the instantiation of the call (`replaceDead_endDead`). -/
-private theorem held_fnPtr_erase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
-    (hD : D.WellFormed)
-    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ (Γ.extend X []) ∅)
-    (hτfn : τ_fn.AllValidLifetimes Γ) :
-    (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
-        (τ_fn_0.endDeadLifetimes Γ)).WellFormed D Δ Γ ∅ ∧
-      (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
-        (τ_fn_0.endDeadLifetimes Γ)).AllValidLifetimes Γ := by
-  have hw₁ : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ ∅ true :=
-    (hwf.to_allowDead hD).mono hD (BC.Ctx.Le.extend_nil Γ X)
-      (by rw [BC.LftCtx.extend_nil_frozen]) (fun h => absurd h (by simp))
-      (fun η hη _ => by simp [Value.hidden] at hη)
-  obtain ⟨-, -, -, -, -, -, -, -, -, hwτ, hwfs, -, -, -, -, -, -, hw₀, -⟩ := id hw₁
-  have hτ : BC.Value.EndLifetimes D Γ τ_fn τ_fn := by
-    have h := BC.Value.EndLifetimes.endDead hD Γ hwτ
-    rwa [endDead_self_of_valid hτfn] at h
-  have hτ₀ := BC.Value.EndLifetimes.endDead hD Γ hw₀
-  have hall : (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
-      (τ_fn_0.endDeadLifetimes Γ)).AllValidLifetimes Γ := by
-    refine ⟨fun τ hτm => ?_, hτfn, hτ₀.allValid_right⟩
-    obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hτm
-    exact (BC.Value.EndLifetimes.endDead hD Γ (hwfs τ' hτ')).allValid_right
-  exact ⟨(hw₁.fnPtr_endDead hD hτ hτ₀).fnPtr_toStrict hD hall, hall⟩
 
 /-- The erased value of a named binding is valid in `Γ ∪ {hidden(Ω), ∅}`. -/
 private theorem named_erasedValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -339,7 +314,9 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     are typed against the signature of `f` instantiated with some lifetimes `lγ` live
     in `Γ.freshBelow γ` and with the `replace_dead` instances
     `τs_i = replace_dead(Γ.freshBelow γ, γ, τ⃗_v)` of the type arguments (LLBCα change
-    G-2), so BC `Eval-Call` applies to the instantiated function. The final BC
+    G-2; the simulation passes the pointer collapsed along a visible-anchor collapse `ρ`,
+    `Value.WellFormed.fnPtr_collapse`, so that `τs_i` is Eval-CallPtr's
+    `replace_dead(Γ.freshBelow γ, γ, ρ(τ⃗_v))`, LLBCα change L6), so BC `Eval-Call` applies to the instantiated function. The final BC
     environment, where the output has the instantiated signature's type, widens to the
     one of `Eval-CallPtr`, where it has the visible output type. The lifetimes `lγ` are
     the arguments `κ^?⃗` of the function-pointer well-formedness opened at the lifetimes
@@ -1037,8 +1014,9 @@ private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCt
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
     `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
     live lifetimes (`Γ.freshBelow γ`), the call of `f` instantiated with the
-    `replace_dead` instances of the stored type arguments is simulated there, and `γ` is
-    ended after the call (`callPtr_return`). -/
+    `replace_dead` instances of the stored type arguments, collapsed along a visible-anchor
+    collapse `ρ` (LLBCα change L6; lemma FPB, `Value.WellFormed.fnPtr_collapse`), is simulated
+    there, and `γ` is ended after the call (`callPtr_return`). -/
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
@@ -1099,7 +1077,15 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             BC.Value.AllValidLifetimes.monoLive (fun _ h => Finset.mem_insert_of_mem h)
               ((allValidLifetimes_substSymbols ν Γ τ_fn).mp (hτfn ▸ evalOp_value_allValid hop
                 (hstart ▸ Env.SimInvariant.image_allValid hi ν)))
-          obtain ⟨hwfE, hvalidE⟩ := held_fnPtr_erase hD hwfv hτfnv
+          -- L6: the type arguments are read through a visible-anchor collapse `ρ` of `Ω`
+          obtain ⟨ρ, hρ, hρmv, hρlive⟩ := Env.visibleAnchorCollapse_exists
+            (Γ := Γ.freshBelow γ) (Ω := Ω) (fun x hx hxh => by
+              rcases Finset.mem_insert.mp hx with rfl | hx
+              · exact hγX hxh
+              · exact hi.hiddenWf.not_live x hxh hx)
+          obtain ⟨hwfE, hvalidE⟩ := Value.WellFormed.fnPtr_collapse hD
+            (fun η hne => EvalOp.hidden_superset_fnPtr heop rfl η (hρmv η hne)) hρlive
+            (fun x hx => hinv₁.hiddenWf.not_live x hx) hwfv hvalidv hτfnv
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
               w.Frozen Γ₀ := by
@@ -1118,8 +1104,16 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             intro τ hτ
             rw [hinst] at hτ
             obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
-            rw [BC.Value.replaceDead, BC.Value.symbols_mapOptLifetimes]
+            rw [BC.Value.replaceDead, BC.Value.symbols_mapOptLifetimes,
+              BC.Value.substLifetimes_eq_mapOpt, BC.Value.symbols_mapOptLifetimes]
             exact hsymv τ₀ h₀
+          have hinstρ : τs_i = (τs_v.map (BC.Value.substLifetimes ρ)).map
+              (BC.Value.replaceDead (Γ.freshBelow γ) γ) := by
+            rw [hinst, List.map_map]
+            rfl
+          have hρget : ∀ (j : Nat) (τ : BC.Value), τs_v[j]? = some τ →
+              (τs_v.map (BC.Value.substLifetimes ρ))[j]? = some (τ.substLifetimes ρ) :=
+            fun j τ h => by rw [List.getElem?_map, h]; rfl
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
             hcall hLower (Γ := Γ.freshBelow γ) (protectedSymbols := protectedSymbols) hinj
               hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall
@@ -1133,7 +1127,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               rename_i f_d n'' σ Γ₁ mC Ω_c Ω_e ΩsC υsC
               obtain rfl : n' = n'' := Nat.succ.inj hn
               obtain ⟨hlenτP, hσlftP, hσtyP, hαsEq, hτsEq⟩ :=
-                callPtr_inst_facts hinst hlγ hlenα hσlft hlenτ hσty
+                callPtr_inst_facts hinstρ hlγ hlenα hσlft hlenτ hσty
               have hwargsP : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a) := by
                 intro a ha
                 apply hwargs
@@ -1152,9 +1146,12 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 rw [hαsEq, hτsEq]
                 exact hfreshC
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) out :=
-                .callPtrBodyStop (σ := σ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
-                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs hlenτP
-                  hσlftP hσtyP (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
+                .callPtrBodyStop (σ := σ) (ρ := ρ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
+                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs
+                  (by simpa using hlenτP)
+                  hσlftP hρ
+                  (fun j a τ h₁ h₂ => hσtyP j a _ h₁ (hρget j τ h₂))
+                  (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
                   (hcons f_d hdecl σ hσlft) hfreshP hΓ₁ hentry hΩe hbody hstop
               refine ⟨out, hrule, ?_, ?_, ?_⟩
               · cases out with
@@ -1179,7 +1176,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               obtain rfl : n' = n'' := Nat.succ.inj hn
               subst ho
               obtain ⟨hlenτP, hσlftP, hσtyP, hαsEq, hτsEq⟩ :=
-                callPtr_inst_facts hinst hlγ hlenα hσlft hlenτ hσty
+                callPtr_inst_facts hinstρ hlγ hlenα hσlft hlenτ hσty
               have hwargsP : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a) := by
                 intro a ha
                 apply hwargs
@@ -1334,9 +1331,12 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                         hlTX.allValid)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
-                .callPtrBodyReturn (σ := σ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
-                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs hlenτP
-                  hσlftP hσtyP (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
+                .callPtrBodyReturn (σ := σ) (ρ := ρ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
+                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs
+                  (by simpa using hlenτP)
+                  hσlftP hρ
+                  (fun j a τ h₁ h₂ => hσtyP j a _ h₁ (hρget j τ h₂))
+                  (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
                   (hcons f_d hdecl σ hσlft) hfreshP hΓ₁ hentry hΩe hbody hle hplace hwiden
                   hwriteO hover hmove hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ''
                   hpost rfl

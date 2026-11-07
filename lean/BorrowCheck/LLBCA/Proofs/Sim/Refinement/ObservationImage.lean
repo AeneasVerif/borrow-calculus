@@ -431,9 +431,9 @@ theorem Value.no_opaque_observation
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) (by simpa using hw.2.1)
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c inner =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c inner =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) BC.LftDead.empty
+      exact (hs.observation_source ho hl) (by simpa using hw.2.2.2.2.2.2)
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) (by simpa using hw.1)

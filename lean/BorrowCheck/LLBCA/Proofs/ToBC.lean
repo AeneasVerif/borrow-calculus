@@ -58,8 +58,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .cyclicMutLoan false ℓ Α_c α τ_f τs → τ = latestFuture τ_f τs → P)
     (cyclicMutBorrow : ∀ {ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
-    (pinnedMutBorrow : ∀ {ℓ α₀ τ_p_0 τ_p τ_c inner},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner → τ = .mutBorrow none τ_p τ_c → P)
+    (pinnedMutBorrow : ∀ {ℓ α₀ β τ_p_0 τ_p τ_c inner},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c inner → τ = .mutBorrow β τ_p τ_c → P)
     (fakeMutLoan : ∀ {α inner τ_inner},
       v = .fakeMutLoan α inner → inner.toBC = τ_inner → τ = .mutLoan α τ_inner → P)
     (shrLoanVisible : ∀ {ℓ α inner τ_inner},
@@ -142,7 +142,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       | true => exact cyclicMutLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
       exact cyclicMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
       exact pinnedMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | virtualMutLoan α₀ α inner τ_f τs =>
       exact virtualMutLoan rfl (by simpa only [Value.toBC] using h.symm)
@@ -381,9 +381,9 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       have hα := sizeOf_lift_le α
       simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
-      simp only [Value.toBC, Value.pinnedMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec,
-        Option.none.sizeOf_spec]
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
+      have hβ := sizeOf_lift_le β_c
+      simp only [Value.toBC, Value.pinnedMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
   | virtualMutLoan α₀ α inner τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs

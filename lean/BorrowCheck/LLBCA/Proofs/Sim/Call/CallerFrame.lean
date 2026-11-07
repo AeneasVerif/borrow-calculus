@@ -282,7 +282,7 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
       | activatedResLoan α p c β f w =>
@@ -358,7 +358,7 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c w =>
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
       | activatedResLoan α p c β f w =>

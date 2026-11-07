@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
@@ -633,7 +634,7 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ π r₀, ConditionalEnvPath cut π ρ ∧ EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
       ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
-      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, p₀, p, c, v, rfl⟩
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, _, p₀, p, c, v, rfl⟩
     · obtain ⟨π, c₀, he, hr⟩ := backMb hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
@@ -702,11 +703,11 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π vis ℓ a₀ a f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMbH hr₀
-    rcases hr' with hr' | ⟨τ_c, hb, hr'⟩
+    rcases hr' with hr' | ⟨τ_c, hr'⟩
     · obtain ⟨ρ, c', _, hr''⟩ := forwardMb hr'
       exact ⟨ρ, b₀, b, p₀, p, c', Or.inl hr'', hrel⟩
     · obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
-      exact ⟨ρ, b₀, b, p₀, p, c, Or.inr ⟨τ_c, hb, hr''⟩, hrel⟩
+      exact ⟨ρ, b₀, b, p₀, p, c, Or.inr ⟨τ_c, hr''⟩, hrel⟩
   · rw [hhid]
     intro π ℓ a₀ a p₀ p c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backMb hr
@@ -879,7 +880,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     by simpa [Env.consAnonList] using hsel.2.2,
     Env.OuterRevealedCovered.consAnonList (held := []) (held' := []) hinv.outerRevealedCovered
       (fun q hq => by rwa [Env.outFrames_write_place hp hinv.closedCycles hw] at hq)
-      (fun a => by simp only [Env.consAnonList, hhid])⟩
+      (fun a => by simp only [Env.consAnonList, hhid]),
+    Env.AnchorsContained.envWrite (Ω' := Ω') (show Env.AnchorsContained Γ Ω from hinv.anchorsContained) hw hr
+      (fun a => by rw [hhid]) ((hr.anchorsContained (show Env.AnchorsContained Γ Ω from
+        hinv.anchorsContained)) : v.AnchorsContained _) (fun _ h => h)⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω

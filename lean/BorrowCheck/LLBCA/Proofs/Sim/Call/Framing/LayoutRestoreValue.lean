@@ -43,8 +43,8 @@ def Value.eraseTypes : Value → Value
   | .cyclicMutLoan vis ℓ Α_c α _ _ => .cyclicMutLoan vis ℓ Α_c α erasedType []
   | .cyclicMutBorrow ℓ Α_c β _ _ _ _ c =>
       .cyclicMutBorrow ℓ Α_c β erasedType erasedType erasedType erasedType c
-  | .pinnedMutBorrow ℓ α₀ _ _ _ c =>
-      .pinnedMutBorrow ℓ α₀ erasedType erasedType erasedType c
+  | .pinnedMutBorrow ℓ α₀ β_c _ _ _ c =>
+      .pinnedMutBorrow ℓ α₀ β_c erasedType erasedType erasedType c
   | .virtualMutLoan α₀ α c _ _ => .virtualMutLoan α₀ α c.eraseTypes erasedType []
   | .fakeMutLoan α c => .fakeMutLoan α c.eraseTypes
   | .shrLoan vis ℓ α c => .shrLoan vis ℓ α c.eraseTypes
@@ -878,17 +878,17 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               hval.2.2.2.2.1, (hc.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2⟩,
             by simp only [Value.eraseTypes]⟩
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-          obtain ⟨-, -, -, -, hwfp, hwfc⟩ := hwf
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+          obtain ⟨-, -, -, -, hwfp, hwfc, -⟩ := hwf
           simp only [Value.toBC] at hle
           obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
           have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
           have hsc := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfc hc).2 Γ ∅ .regular).1
-          exact ⟨.pinnedMutBorrow ℓ α₀ τ_p_0 p' c' c,
-            fun Λ => .pinnedMutBorrow rfl rfl hsp hsc,
+          exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ_p_0 p' c' c,
+            fun Λ => .pinnedMutBorrow rfl rfl (BC.LftLe.refl rfl) hsp hsc,
             by simp only [Value.toBC],
-            ⟨hval.1, hval.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.1,
-              (hc.allValidLifetimes Γ).mp hval.2.2.2.1, hval.2.2.2.2⟩,
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
+              (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1, hval.2.2.2.2.2⟩,
             by simp only [Value.eraseTypes]⟩
       | virtualMutLoan α₀ α c τ_f τs =>
           obtain ⟨-, -, hty, hseq, hforget, hwff, hwfs⟩ := hwf

@@ -49,7 +49,7 @@ def Value.Exposed : Value → Prop
   | .deadMutBorrow _ _ _ _ _ => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.Exposed
-  | .pinnedMutBorrow _ _ _ _ _ v => v.Exposed
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.Exposed
   | .virtualMutLoan _ _ v _ _ => v.Exposed
   | .fakeMutLoan _ v => v.Exposed
   | .shrLoan _ _ _ v => v.Exposed
@@ -298,12 +298,13 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         ((hc.sound hD (hs.weak hD).2.2.2.2.1).retarget_alpha
           (BC.AlphaRetarget.filterLe_dead hs.2.1))
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       refine ⟨_, .refl rfl, ?_, hs⟩
       simp only [Value.toBC] at he ⊢
-      obtain ⟨c', rfl, hc⟩ := BC.SnapErasure.inv_mutBorrow (α := none) he
+      obtain ⟨c', rfl, hc⟩ := he.inv_mutBorrow
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (by simpa only [BC.LftSet.filterLe] using hc.sound hD hs.2.2.2.2.2)
+        ((hc.sound hD hs.2.2.2.2.2.1).retarget_alpha
+          (BC.AlphaRetarget.filterLe_dead hs.2.2.2.2.2.2))
   | activatedResLoan α p c β f u =>
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -1538,7 +1539,7 @@ theorem Value.Exposed.of_childAt {v : Value}
   | box c => exact hchild .deref c rfl
   | mutBorrow ℓ α₀ α τ_0 τ c => exact hchild .deref c rfl
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c => exact hchild .cycle c rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c => exact hchild .deref c rfl
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c => exact hchild .deref c rfl
   | virtualMutLoan α₀ α c τ_f τs => exact hchild .loan c rfl
   | fakeMutLoan α c => exact hchild .loan c rfl
   | shrLoan vis ℓ α c => exact hchild .loan c rfl

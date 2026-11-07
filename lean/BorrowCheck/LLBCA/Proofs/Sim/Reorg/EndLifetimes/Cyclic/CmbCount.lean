@@ -37,7 +37,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cmbCount
-  | .pinnedMutBorrow _ _ _ _ _ v => v.cmbCount
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.cmbCount
   | .deadMutBorrow _ _ _ _ _ => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => 1 + v.cmbCount
@@ -296,7 +296,7 @@ private noncomputable def Value.cmbCountAt
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
-      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
+      | .pinnedMutBorrow _ _ _ _ _ _ v, .deref => v.cmbCountAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P

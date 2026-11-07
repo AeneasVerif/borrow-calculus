@@ -220,6 +220,12 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
+  | @pinnedMutBorrowReset π ℓ α₀ β τ_p_0 τ_p τ_c v_c hr hd hw =>
+      refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
+      have he : β = none := none_of_dead hgroup hd
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+      subst he
+      exact ⟨rfl, rfl⟩
   | cyclicMutLoan hr hd hw =>
       exact FrameTransport.outFrames_of_envWrite hF hC hr hw fun _ hvcf =>
         absurd (not_cycleEntry hvcf) (by simp [Value.isCycleEntry])
@@ -227,8 +233,12 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact FrameTransport.outFrames_of_envWrite hF hC hb hw fun hold _ =>
         (frozen_not_dead hgroup (hold (by simp [Value.initLfts])) hd).elim
   | pinnedMutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
-      have h₁ := FrameTransport.outFrames_of_envWrite hF hC hb hw₁ fun _ _ =>
-        ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
+      have h₁ := FrameTransport.outFrames_of_envWrite hF hC hb hw₁ fun hold _ => by
+        have he := none_of_dead hgroup (BC.LftDead.of_extend_nil hlocal.2.2.2.2.2.2)
+          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        subst he
+        exact ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
           simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
@@ -239,8 +249,12 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         ((hw₁.read_disjoint hdisj).mpr hl) hw₂ fun hold _ =>
           (frozen_not_dead hgroup (hold (by simp [Value.initLfts])) hd).elim)
   | pinnedMutBorrowCyclic hb hl hd hα hwv hw =>
-      exact FrameTransport.outFrames_of_envWrite hF hC hb hw fun _ _ =>
-        ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
+      exact FrameTransport.outFrames_of_envWrite hF hC hb hw fun hold _ => by
+        have he := none_of_dead hgroup (BC.LftDead.of_extend_nil hlocal.2.2.2.2.2.2)
+          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        subst he
+        exact ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src
       Ω₁ Α_l P_src hb hl hdisj hw₁ hsrc hout hseq hw₂ =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
@@ -378,7 +392,7 @@ theorem Value.endHardShrBorrows_namedView (Ξ : BC.LftCtx) :
       simp [Value.endHardShrBorrows]
   | .activatedResLoan _ _ _ _ _ _ | .activatedResBorrow _ _ _ _ _
   | .var _ _ | .cyclicMutBorrow _ _ _ _ _ _ _ _
-  | .pinnedMutBorrow _ _ _ _ _ _ | .virtualMutLoan _ _ _ _ _ | .bot (some _) _ => fun _ => by
+  | .pinnedMutBorrow _ _ _ _ _ _ _ | .virtualMutLoan _ _ _ _ _ | .bot (some _) _ => fun _ => by
       simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts]
   | .cyclicResLoan vis _ _ _ _ _ _ _ => fun _ => by
       cases vis with

@@ -182,14 +182,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       hw.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case pinnedMutBorrow =>
-    intro Α Λ v v' ℓ α₀ p₀ p p' c c' inner hv hv' hp hc hw
+    intro Α Λ v v' ℓ α₀ β_c β'_c p₀ p p' c c' inner hv hv' hβ hp hc hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.2.1
     have hpc := (hp.wf_compat hD hwp).symm
     have hcc := hc.wf_compat hD hw.2.2.2.2.1
     exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hw.2.1.trans hcc, hw.2.2.1,
       hwp, hc.wf_fwd hD hw.2.2.2.2.1, hpc.symm.trans hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
-      by simp only [Value.toBC]; exact BC.Compat.mutBorrow (α := none) (β := none) rfl rfl hpc hcc⟩
+      by simp only [Value.toBC]; exact BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case deadMutBorrow =>
     intro Α Λ v v' α β p₀ p p' c₀ c c' hv hv' ha hp hc hw
     subst v; subst v'

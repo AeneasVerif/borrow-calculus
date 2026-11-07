@@ -497,7 +497,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         clear hsub₀ hmv₀
         have hsub := hstf.toSubtype
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
-          fun hf => Forgettable.structMoveable hD hwf hal hHL (Forgettable.of_toBC hD hwf hal hto hf)
+          fun hf => Forgettable.structMoveable hD hwf hal hHL
+            (Forgettable.of_toBC hD hwf hal hto hf hHL hanc.anchorsDead)
         apply Value.toBC_cases hto
         case fnPtr =>
             intros
@@ -775,7 +776,9 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · exact Forgettable.structMoveable hD (Values.WellFormed.get hvs k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 (Forgettable.of_toBC hD (Values.WellFormed.get hvs k hk)
-                  (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg)
+                  (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg
+                  (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
+                  (Values.AnchorsHidden.get hanc.2 k hk).anchorsDead)
         case adt =>
             intros
             rename_i T n αs τs vs ηs ζ φ hv hτ
@@ -868,7 +871,9 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.adt_values k hk)
                 (Values.AllValidLifetimes.get hal.2.2.2 k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.adt_values k hk)
-                  (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hforg)
+                  (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hforg
+                  (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
+                  (Values.AnchorsHidden.get hanc.2 k hk).anchorsDead)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hanc hHL hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
@@ -907,7 +912,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .tuple vs => Values.cyclicMutLoanCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
-  | .pinnedMutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.cyclicMutLoanCount
   | .deadMutBorrow _ _ _ _ _ => 0
   | .fnPtr .. => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 1
@@ -938,7 +943,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
       | .ifThenElse _ _ v _ _, .ifThenElse => v.cyclicMutLoanCountAt P
       | .box v, .deref => v.cyclicMutLoanCountAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
-      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
+      | .pinnedMutBorrow _ _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle => v.cyclicMutLoanCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cyclicMutLoanCountAt P
       | .fakeMutLoan _ v, .loan => v.cyclicMutLoanCountAt P
@@ -1613,7 +1618,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         | .deadMutBorrow _ _ _ _ _ =>
             exact .deadMutBorrow rfl
         | .cyclicMutBorrow _ _ _ _ _ _ _ _ => exact .cyclicMutBorrow rfl
-        | .pinnedMutBorrow _ _ _ _ _ _ => exact .pinnedMutBorrow rfl
+        | .pinnedMutBorrow _ _ _ _ _ _ _ => exact .pinnedMutBorrow rfl
         | .shrBorrow _ _ _ _ _ => exact .shrBorrow rfl
         | .deadShrBorrow _ _ _ =>
             exact .deadShrBorrow rfl

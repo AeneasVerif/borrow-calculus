@@ -101,14 +101,15 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
-  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
+  | .pinnedMutBorrow _ α₀ β τ_p_0 τ_p τ_c v =>
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.Compat D τ_p τ_c ∧
       HasType D Δ Γ ∅ v τ_c ∧
       /- As for the cyclic mutable borrow, `Subtype-PinnedMutableBorrow`
          leaves the content fixed, so it is checked permissively. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      BC.LftDead Γ β
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -332,7 +333,7 @@ def Value.AnchorsHidden : Value → Prop
   | .deadMutBorrow .. => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.AnchorsHidden
-  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsHidden
+  | .pinnedMutBorrow _ _ _ _ _ _ v_cur => v_cur.AnchorsHidden
   | .virtualMutLoan _ _ v _ _ => v.AnchorsHidden
   | .fakeMutLoan _ v => v.AnchorsHidden
   | .shrLoan _ _ _ v => v.AnchorsHidden
@@ -384,7 +385,7 @@ def Value.AnchorsDead (Γ : LftCtx) : Value → Prop
   | .deadMutBorrow .. => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
-  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
+  | .pinnedMutBorrow _ _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
   | .virtualMutLoan _ _ v _ _ => v.AnchorsDead Γ
   | .fakeMutLoan _ v => v.AnchorsDead Γ
   | .shrLoan _ _ _ v => v.AnchorsDead Γ
@@ -422,7 +423,7 @@ def Value.AnchorsContained (Γ : LftCtx) : Value → Prop
   | .deadMutBorrow .. => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.AnchorsDead Γ ∧ v_c.AnchorsContained Γ
-  | .pinnedMutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v_c => v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
   | .virtualMutLoan _ _ v _ _ => v.AnchorsContained Γ
   | .fakeMutLoan _ v => v.AnchorsContained Γ
   | .shrLoan _ _ _ v => v.AnchorsContained Γ

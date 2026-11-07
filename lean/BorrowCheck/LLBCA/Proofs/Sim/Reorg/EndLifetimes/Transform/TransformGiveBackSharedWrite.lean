@@ -903,12 +903,12 @@ private theorem Value.SharedTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
     (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p τ_c : BC.Value) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source) τ →
-      SharedSubtypeVT D Δ Γ' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) τ := by
+      SharedSubtypeVT D Δ Γ' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) τ →
+      SharedSubtypeVT D Δ Γ' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source) σ →
-      CompatType D (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) σ := by
+      CompatType D (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) σ →
+      CompatType D (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) σ := by
     intro σ hcompat
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
@@ -957,12 +957,12 @@ theorem Value.SharedTransform.pinnedMutBorrow {Δ : TyVarCtx}
     (h : Value.SharedTransform D Δ Γ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p τ_c : BC.Value)
     (hsourceWf :
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source).WellFormed D Δ Γ Α true)
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source)
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) := {
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source)
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by simp only [Value.toBC]
@@ -975,7 +975,7 @@ theorem Value.SharedTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target, π, .base hP rfl,
+        exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target, π, .base hP rfl,
           fun _ => ⟨⟨Α, htargetWf⟩,
             fun hview => h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
               (BC.Ctx.Le.refl Γ) hview⟩⟩
@@ -2066,7 +2066,7 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
       exact (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1
         hreadInner hlocal).mutBorrow hD ℓ α₀ α τ_p_0 τ_p
           hsourceWf htargetWf
-  | @pinnedMutBorrow source new target v_cur v'_cur ℓ α₀ τ_p_0 τ_p τ_c
+  | @pinnedMutBorrow source new target v_cur v'_cur ℓ α₀ β_c τ_p_0 τ_p τ_c
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source

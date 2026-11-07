@@ -1114,18 +1114,17 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst u
       exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
   case pinnedMutBorrow =>
-    intro Α Λ v v' ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c vi hv hv' hp hc hm w hr hweak
+    intro Α Λ v v' ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c vi hv hv' hβ hp hc hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c vi)
-        (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c vi) := .pinnedMutBorrow rfl rfl hp hc
-    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow none τ_p τ_c) (.mutBorrow none τ'_p τ'_c) :=
-      .mutBorrow (α := none) (β := none) rfl rfl (BC.LftLe.refl rfl) hp
-        (hc.mono_alpha (Finset.empty_subset _))
-    have hw₀ : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
+    have hparent : Subtype D Δ Γ Α Λ (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c vi)
+        (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c vi) := .pinnedMutBorrow rfl rfl hβ hp hc
+    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow β_c τ_p τ_c) (.mutBorrow β'_c τ'_p τ'_c) :=
+      .mutBorrow rfl rfl hβ hp (hc.mono_alpha (Finset.empty_subset _))
+    have hw₀ : (BC.Value.mutBorrow β_c τ_p τ_c).WellFormed D Δ.toBC := by
       simpa only [Value.toBC] using hm.root.layout.bcWf
     have hw₁ := hb.wf_fwd hD hw₀
     have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
-    have hr' : ToLLBC D Δ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c vi) w := by
+    have hr' : ToLLBC D Δ (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c vi) w := by
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨wi, rfl, hri⟩ := hr
       exact .pinnedMutBorrow rfl hri rfl

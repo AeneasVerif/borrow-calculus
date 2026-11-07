@@ -540,23 +540,23 @@ def Env.KillCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (�
       Env.CallerKillStepsBelow D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k + 1] Ω') π'
 
 /-- **The carry across a step made of one lowering write**, given the clauses below it. -/
-theorem Env.KillCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.KillStepsCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new.toBC old.toBC)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π) :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk =>
+    Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk =>
   (hk.iterate_write (k + 1) hr hw hsub (fun π' hp hq _ => hin k F hF hk π' hp hq)).mono_hidden hhid
 
 /-- **The carry across a step made of two lowering writes**, the first one writing no mutable
     borrow, given the clauses below the second one. -/
-theorem Env.KillCarry.two_writes {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+theorem Env.KillStepsCarry.two_writes {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
     {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value} (hr₀ : EnvRead Ω π₀ old₀)
     (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hsub₀ : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new₀.toBC old₀.toBC)
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new₁.toBC old₁.toBC)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π₁) :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk => by
+    Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk => by
   have h₁ := hk.iterate_write (k + 1) hr₀ hw₀ hsub₀ (fun _ _ _ hw' => .of_noMutBorrow hw' hno₀)
   refine (h₁.iterate_write (k + 1) hr₁ hw₁ hsub₁ (fun π' hp hq _ => ?_)).mono_hidden hhid
   exact hin k F hF hk π' (by rw [← EnvWrite.outOffset_eq hw₀ (k + 1)]; exact hp) hq

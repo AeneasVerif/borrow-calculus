@@ -191,7 +191,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-PinnedMutableBorrow],
       $#toLLBC($v_c$, $w_c$)$,
-      $#toLLBC($#avpmb($ell$, $alpha_0$, $tau_(p,0)$, $tau_p$, $tau_c$, $v_c$)$,
+      $#toLLBC($#avpmb($ell$, $alpha_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $tau_c$, $v_c$)$,
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(

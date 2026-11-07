@@ -37,7 +37,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v =>
       v.operandLayout D Δ
   | .mutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
-  | .pinnedMutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
+  | .pinnedMutBorrow _ _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
   | .cyclicMutBorrow _ _ α _ τ_p _ τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst
   | .deadMutBorrow α _ τ_p _ τ_c =>
@@ -235,7 +235,7 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       refine ⟨.mutBorrow none τ_l τ_l, ?_, .mutBorrow (α := none) (β := none) rfl rfl hc hc⟩
       simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime] at hl ⊢
       simp [hl]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       obtain ⟨τ_l, hl, hc⟩ :=

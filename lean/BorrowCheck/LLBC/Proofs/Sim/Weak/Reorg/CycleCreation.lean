@@ -61,7 +61,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   · intro π vis₁ k γ₀ γ sf ss ht
     obtain ⟨π₀, hsLoan, hrel⟩ := Env.cyclicPair_mutLoanOrigin hb hinner hw ht
     obtain ⟨π_b₀, δ₀, δ, sp₀, sp, current, hsBorrow, hc⟩ := hs.mlToMb hsLoan
-    rcases hsBorrow with hsBorrow | ⟨τ_c, hδ, hsBorrow⟩
+    rcases hsBorrow with hsBorrow | ⟨τ_c, hsBorrow⟩
     · have hne : π_b₀ ≠ π_b := by
         intro he
         subst π_b₀
@@ -78,7 +78,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         cases hb.det hsBorrow
       obtain ⟨π', current', htBorrow, hrel'⟩ :=
         Env.cyclicPair_pinnedMutBorrowTarget hb hr hinner hw hsBorrow hne
-      exact ⟨π', δ₀, δ, sp₀, sp, current', Or.inr ⟨τ_c, hδ, htBorrow⟩, hc⟩
+      exact ⟨π', δ₀, δ, sp₀, sp, current', Or.inr ⟨τ_c, htBorrow⟩, hc⟩
   · intro π k γ₀ γ sp₀ sp current ht
     obtain ⟨π₀, oldCurrent, hsBorrow, hrel⟩ :=
       Env.cyclicPair_mutBorrowOrigin hb hinner hw ht

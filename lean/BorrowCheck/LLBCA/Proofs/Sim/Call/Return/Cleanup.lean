@@ -201,6 +201,9 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
       Forgettable D Δ (Γ_b.extend (Env.consAnonList held Ω_r).hidden []) ∅ false p.2 :=
     current_droppable_of_binding_bottoms (Ω := Ω_r) hinv.core.wellFormedAndLive.declsWf hw
       hval hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
+      (fun p hp η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+        (Or.inr (List.mem_flatMap.mpr ⟨p, mem_consAnonList_of_mem hp, hη⟩)))
+      (fun p hp => (hinv.hiddenWf.2.2.2 p.1 p.2 (mem_consAnonList_of_mem hp)).anchorsDead)
   have hinv' := popFrame_invariant_held hinv hd
   refine ⟨hd, hinv', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
   apply scope_pop_of_entry

@@ -79,7 +79,7 @@ theorem Env.WeakWellFormed.heads_transport_unpin
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
-    rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+    rcases hbr with hbr | ⟨τ_c, hbr⟩
     · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
       have hb' := hb'.eq_of_left (by simp [WeakHeads.borrow])
       obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
@@ -89,8 +89,8 @@ theorem Env.WeakWellFormed.heads_transport_unpin
           (hf.symm.trans (hc.toShape.trans hp.symm))⟩
     · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
       rcases hb' with hb' | ⟨hk, hb'⟩
-      · obtain ⟨δ₀, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
-        exact ⟨π_b, δ₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hbr'⟩,
+      · obtain ⟨δ₀, δ, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+        exact ⟨π_b, δ₀, δ, tp₀', tp', vc', Or.inr ⟨tc', hbr'⟩,
           BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
             (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
             (hf.symm.trans (hc.toShape.trans hp.symm))⟩
@@ -161,9 +161,9 @@ theorem Env.WeakWellFormed.heads_transport_unpin
 /-- Unpinning a pinned mutable borrow whose loan is present: the mutable borrow with the same
     content and promise keeps weak well-formedness. -/
 theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π π_l : Path} {ℓ : LoanId} {α₀ α_l₀ α_l : Lifetime} {vis : Bool}
+    {Ω Ω' : Env} {π π_l : Path} {ℓ : LoanId} {α₀ α_l₀ α_l : Lifetime} {β_c : Option Lifetime} {vis : Bool}
     {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs))
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
@@ -171,24 +171,24 @@ theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hnew : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).WeakWellFormed D Δ :=
     ⟨hold.2.1.trans hold.1.symm, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.2.1,
       hold.2.2.2.2.2.2⟩
-  have hc : BC.Compat D (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c).toBC
+  have hc : BC.Compat D (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c).toBC
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow (α := none) (β := none) rfl rfl (.refl rfl) hold.2.1.symm
-  have hchildren : ∀ e, (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c).childAt e =
+    exact .mutBorrow rfl rfl (.refl rfl) hold.2.1.symm
+  have hchildren : ∀ e, (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c).childAt e =
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).childAt e := by
     intro e
     cases e with
     | var | deref | loan | bot | cycle | field | ifThenElse => rfl
   have hheads : WeakHeads.UnpinRel ℓ τ_p.shape
-      (WeakHeads.borrow (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+      (WeakHeads.borrow (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
       (WeakHeads.borrow (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) :=
     Or.inr ⟨rfl, rfl⟩
   have hloan : ∃ (π_l : Path) (vis : Bool) (α₀ α : Lifetime) (τ_f : BC.Value)
       (τs : List BC.Value), EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧
         τ_f.shape = τ_p.shape := by
     obtain ⟨π_b, β₀, β, σ_p_0, σ_p, w, hbr, hcompat⟩ := hs.mlToMb hl
-    rcases hbr with hbr | ⟨σ_c, -, hbr⟩
+    rcases hbr with hbr | ⟨σ_c, hbr⟩
     · have hpath := hs.borrowUnique hr hbr rfl rfl
       subst hpath
       cases hr.det hbr
@@ -208,11 +208,11 @@ theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     exact hw.read_heads_rel (R := WeakHeads.UnpinRel ℓ τ_p.shape) (fun b => Or.inl rfl)
       hs.declsWf hs.tyVarsWf hs.bindingsWf hr hc hchildren ⟨rfl, hheads⟩ hread
 
-theorem Read.pointer_leaf_pinnedMutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
+theorem Read.pointer_leaf_pinnedMutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {tp₀ tp tc τ : BC.Value} {P : PathElems} {r : Value}
-    (h : Read (.pinnedMutBorrow ℓ α₀ tp₀ tp tc (.bot none τ)) P r)
+    (h : Read (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc (.bot none τ)) P r)
     (hp : r.loanId ≠ none ∨ r.mutBorrowId ≠ none) :
-    r = .pinnedMutBorrow ℓ α₀ tp₀ tp tc (.bot none τ) := by
+    r = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc (.bot none τ) := by
   cases P with
   | nil => exact h.det (.base rfl rfl)
   | cons e P =>
@@ -232,7 +232,7 @@ theorem Env.WeakWellFormed.pinnedMutBorrow_giveBack
     {β : Option Lifetime} {tp₀ tp tc tf : BC.Value} {ts : List BC.Value}
     {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ tp₀ tp tc vc))
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc vc))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp (vc.sharedCore D) tc) Ω₁)
@@ -267,10 +267,10 @@ theorem Env.WeakWellFormed.pinnedMutBorrow_giveBack
 theorem Env.WeakWellFormed.create_cyclic_pair_pinned
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_b : Path} {P_l : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α_l : Lifetime} {β : Option Lifetime} {tp₀ tp tc tf : BC.Value} {ts : List BC.Value}
+    {α₀ α_l : Lifetime} {β_c : Option Lifetime} {β : Option Lifetime} {tp₀ tp tc tf : BC.Value} {ts : List BC.Value}
     {vc vc' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ tp₀ tp tc vc))
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc vc))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: P_l)) (.mutLoan vis ℓ α₀ α_l tf ts))
     (hinner : Write vc P_l (.cyclicMutLoan vis ℓ Α_c β tf ts) vc')
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) tc vc') Ω') :

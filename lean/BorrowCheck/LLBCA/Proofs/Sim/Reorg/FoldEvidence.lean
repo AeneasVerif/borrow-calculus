@@ -384,14 +384,14 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
       subst_vars
       have henv' := henv.append
         (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
-      refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2
+      refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2
         (Value.EndableEvidence.of_hasType (hwf.2.2.1.mono hle) (BC.SubtypeM.refl rfl) ?_)
       cases hevidence with
       | endable heq hend =>
           subst_vars
-          simp only [Value.Endable] at hend
-          exact Or.inl ⟨∅, _, .refl rfl, (BC.Value.Endable_mutBorrow (α := none)).mp hend |>.2,
-            hvalid.2.2.2.1⟩
+          simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hend
+          exact Or.inl ⟨∅, _, .refl rfl, BC.Value.Endable_mutBorrow.mp hend |>.2,
+            hvalid.2.2.2.2.1⟩
       | forgettable heq hle' hforget =>
           subst_vars
           cases hforget with
@@ -402,7 +402,7 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
           | _ => simp only [reduceCtorEq] at *
       | source heq hsource =>
           subst_vars
-          exact BCValueEndableSource_mutBorrow_current (α := none)
+          exact BCValueEndableSource_mutBorrow_current
             hwfK.declsWf
             (by simpa [Value.toBC] using hwf.toBC)
             (by simpa [Value.toBC, BC.Value.Closed] using (hwf.weak hwfK.declsWf).toBC_closed)

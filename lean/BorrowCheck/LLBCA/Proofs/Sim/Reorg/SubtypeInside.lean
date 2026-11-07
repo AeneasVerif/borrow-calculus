@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
@@ -94,7 +95,9 @@ theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       exact ⟨old, hmem₀, hinit⟩
   refine ⟨Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval),
-    ⟨hcore, hcc, hacyc, hhw3, hhp, hpl, Env.frozenKillStepsHeld_zero.mpr hfks, horc⟩,
+    ⟨hcore, hcc, hacyc, hhw3, hhp, hpl, Env.frozenKillStepsHeld_zero.mpr hfks, horc,
+      Env.AnchorsContained.update hinv.anchorsContained hl (fun a => by rw [hheq])
+        hsub.anchors.2⟩,
     Env.toBC_update_of_toBC hl hto⟩
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly

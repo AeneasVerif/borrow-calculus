@@ -192,9 +192,9 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
         (Value.EndLifetimes.refl_of_valid hD hw.2.2.1 hl.2.2.2.2.2.2)
   | pinnedMutBorrow =>
       exact .pinnedMutBorrow rfl rfl
-        (bc_end_self hD hl.2.1 hw.2.2.2.2.2.2) (bc_end_self hD hl.2.2.1 hw.2.2.2.1)
-        (bc_end_self hD hl.2.2.2.1 hw.2.2.2.2.1)
-        (Value.EndLifetimes.refl_of_valid hD hw.2.2.1 hl.2.2.2.2)
+        (bc_end_self hD hl.2.2.1 hw.2.2.2.2.2.2) (bc_end_self hD hl.2.2.2.1 hw.2.2.2.1)
+        (bc_end_self hD hl.2.2.2.2.1 hw.2.2.2.2.1)
+        (Value.EndLifetimes.refl_of_valid hD hw.2.2.1 hl.2.2.2.2.2)
   | virtualMutLoan =>
       exact .virtualMutLoan rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.1 hl.2.2.1)
         (bc_end_self hD hl.2.2.2.1 hw.2.2.1) rfl

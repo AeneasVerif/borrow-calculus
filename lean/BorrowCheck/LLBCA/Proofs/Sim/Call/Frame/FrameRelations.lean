@@ -196,7 +196,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.hidden_eraseHiddenLoanLifetimes :
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Value.hidden_eraseHiddenLoanLifetimes v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Value.hidden_eraseHiddenLoanLifetimes v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by

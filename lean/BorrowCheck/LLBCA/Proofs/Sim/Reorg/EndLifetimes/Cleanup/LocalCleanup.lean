@@ -130,6 +130,11 @@ private theorem DirectSimpleEnd.singleton_inv
       obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv
       exact ⟨v', .step hr hw (fun hread hwrite => by
         exact .deadMutBorrow hread hmem hwrite), hΩ⟩
+  | pinnedMutBorrowReset hread hmem hwrite =>
+      obtain ⟨hpos, hr⟩ := hread.singleton_inv
+      obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv
+      exact ⟨v', .step hr hw (fun hread hwrite => by
+        exact .pinnedMutBorrowReset hread hmem hwrite), hΩ⟩
   | deadShrBorrow hread hmem hwrite =>
       obtain ⟨hpos, hr⟩ := hread.singleton_inv
       obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv

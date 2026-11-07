@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -181,7 +182,7 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π vis ℓ α₀ α f fs hr
     obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hwf.mlToMbH (back (by simp) hr)
     exact ⟨π', β₀, β, p₀, p, v, hr'.imp (forward (by simp))
-      (Exists.imp fun _ h => ⟨h.1, forward (by simp) h.2⟩), hrel⟩
+      (Exists.imp fun _ h => forward (by simp) h), hrel⟩
   · rw [hhid]
     intro π ℓ α₀ α p₀ p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hwf.mbToMlH (back (by simp) hr)
@@ -284,7 +285,12 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
     hinv.outerRevealedCovered.envWrite_of_lt hw (by simp [Env.curFrame, Env.bindings])
       (fun a => by
-        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])⟩
+        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])]),
+    Env.AnchorsContained.envWrite hinv.anchorsContained hw hr
+      (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
+      trivial
+      (fun _ _ => trivial)⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -468,12 +474,12 @@ private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathEle
     | ifThenElse hs hp ho => cases ho
 
 private theorem Write.leaf_pinnedMutBorrow_back {v out old new : Value} {P Q : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {p₀ p τ_c : BC.Value} {c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {p₀ p τ_c : BC.Value} {c : Value}
     (hw : Write v P new out) (hr : Read v P old)
     (hleaf : ∀ e, new.childAt e = none)
-    (hne : ∀ c, Value.pinnedMutBorrow ℓ α₀ p₀ p τ_c c ≠ new)
-    (hread : Read out Q (.pinnedMutBorrow ℓ α₀ p₀ p τ_c c)) :
-    ∃ c₀, Read v Q (.pinnedMutBorrow ℓ α₀ p₀ p τ_c c₀) := by
+    (hne : ∀ c, Value.pinnedMutBorrow ℓ α₀ β_c p₀ p τ_c c ≠ new)
+    (hread : Read out Q (.pinnedMutBorrow ℓ α₀ β_c p₀ p τ_c c)) :
+    ∃ c₀, Read v Q (.pinnedMutBorrow ℓ α₀ β_c p₀ p τ_c c₀) := by
   rcases hw.leaf_read_origin hr hleaf hread with ⟨he, hv⟩ |
     ⟨before, hb, he | ⟨S, hS, hP, hi⟩⟩
   · exact (hne c hv).elim
@@ -599,18 +605,18 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     update_read_family_forward (F := Value.mutBorrow ℓ a₀ a p₀ p) hl
       (fun h => hb.leaf_mutBorrow_back hm'.toRead
         (by intro e; simp [Value.childAt]) (by intro c; simp) h) hr
-  have backPmb {π : Path} {ℓ : LoanId} {a₀ : Lifetime}
+  have backPmb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {β_c : Option Lifetime}
       {p₀ p τ_c : BC.Value} {c : Value}
-      (hr : EnvRead (Ω.update i out) π (.pinnedMutBorrow ℓ a₀ p₀ p τ_c c)) :
-      ∃ c₀, EnvRead Ω π (.pinnedMutBorrow ℓ a₀ p₀ p τ_c c₀) :=
-    update_read_family (F := Value.pinnedMutBorrow ℓ a₀ p₀ p τ_c) hl
+      (hr : EnvRead (Ω.update i out) π (.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c c)) :
+      ∃ c₀, EnvRead Ω π (.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c c₀) :=
+    update_read_family (F := Value.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c) hl
       (fun h => hw.leaf_pinnedMutBorrow_back hm.toRead
         (by intro e; simp [Value.childAt]) (by intro c; simp) h) hr
-  have forwardPmb {π : Path} {ℓ : LoanId} {a₀ : Lifetime}
+  have forwardPmb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {β_c : Option Lifetime}
       {p₀ p τ_c : BC.Value} {c : Value}
-      (hr : EnvRead Ω π (.pinnedMutBorrow ℓ a₀ p₀ p τ_c c)) :
-      ∃ c', EnvRead (Ω.update i out) π (.pinnedMutBorrow ℓ a₀ p₀ p τ_c c') :=
-    update_read_family_forward (F := Value.pinnedMutBorrow ℓ a₀ p₀ p τ_c) hl
+      (hr : EnvRead Ω π (.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c c)) :
+      ∃ c', EnvRead (Ω.update i out) π (.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c c') :=
+    update_read_family_forward (F := Value.pinnedMutBorrow ℓ a₀ β_c p₀ p τ_c) hl
       (fun h => hb.leaf_pinnedMutBorrow_back hm'.toRead
         (by intro e; simp [Value.childAt]) (by intro c; simp) h) hr
   have backRl {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
@@ -644,7 +650,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ r₀, EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
       ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
-      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, p₀, p, τ_c, c, rfl⟩
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, _, p₀, p, τ_c, c, rfl⟩
     · obtain ⟨c₀, hr₀⟩ := backMb hr
       exact ⟨_, hr₀, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
@@ -712,11 +718,11 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · rw [hΓ]
     intro π vis ℓ a₀ a f fs hr
     obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMbH (back (by simp) (by simp) hr)
-    rcases hr' with hr' | ⟨τ_c, hb', hr'⟩
+    rcases hr' with hr' | ⟨τ_c, hr'⟩
     · obtain ⟨c', hr''⟩ := forwardMb hr'
       exact ⟨π', b₀, b, p₀, p, c', .inl hr'', hrel⟩
     · obtain ⟨c', hr''⟩ := forwardPmb hr'
-      exact ⟨π', b₀, b, p₀, p, c', .inr ⟨τ_c, hb', hr''⟩, hrel⟩
+      exact ⟨π', b₀, b, p₀, p, c', .inr ⟨τ_c, hr''⟩, hrel⟩
   · rw [hΓ]
     intro π ℓ a₀ a p₀ p c hr
     obtain ⟨c₀, hr₀⟩ := backMb hr
@@ -945,7 +951,12 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Env.lt_curFrame_length_of_findVarPos hfind)
             (fun a => by
               rw [Env.consAnonList_nil, Env.consAnonList_nil,
-                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])⟩⟩
+                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])]),
+          Env.AnchorsContained.envWrite hinv.anchorsContained hew (.base hl hread)
+            (fun a => by
+              rw [Env.consAnonList_nil, Env.consAnonList_nil,
+                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
+            trivial (fun _ _ => trivial)⟩⟩
       rotate_left 5
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
@@ -1520,13 +1531,14 @@ private theorem namespaceRegression_invariant :
     simp [namespaceRegressionEnv, Env.consAnonList, Env.hidden, Env.bindings, Value.hidden]
   have hlinks : Env.PinnedLinks .empty .empty .empty
       (Env.consAnonList [] namespaceRegressionEnv) := by
-    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
   have hfks : Env.FrozenKillSteps .empty .empty .empty
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
+    ?_⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1573,6 +1585,12 @@ private theorem namespaceRegression_invariant :
       · exact trivial
   · intro x root Q₀ e R y c u hmem
     simp [namespaceRegressionEnv, Env.outFrames, Env.bindings] at hmem
+  · intro b v hm
+    have hm' : (b, v) ∈ [(BC.Binder.named "x", Value.box (.lit none ⟨true, .bool true⟩)),
+        (BC.Binder.named "visible", Value.lit (some (⟨1⟩, true)) ⟨false, .bool true⟩),
+        (BC.Binder.anon, Value.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)] := hm
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm'
+    rcases hm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> trivial
 
 /-- A nested mutable-place regression with visible support `{2}`, a hidden
     physical ID `0` whose source image is the requested fresh BC ID `1`, and

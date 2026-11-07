@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
@@ -120,12 +121,12 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
           (fun hr => hhid (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono hΓ,
         h.2.2.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.2.2⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       exact ⟨h.1.mono hΓ, h.2.1, h.2.2.1.mono hΓ,
         (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.pinnedMutBorrow rfl rfl hr))
           (fun hr => hhid (.pinnedMutBorrow rfl rfl hr))
           h.2.2.2.1).change_alpha (hHL := hHL' (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
-          (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
+          (filterLe_ctx_restore hΓ), h.2.2.2.2.1, h.2.2.2.2.2.1, hΓ.lftDead h.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τ_f τs =>
       exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.virtualMutLoan rfl rfl hr))
           (fun hr => hhid (.virtualMutLoan rfl rfl hr)) h.1,
@@ -329,10 +330,10 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
         (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩, h.hiddenPinned, ?_, ?_,
-    ?_⟩
-  · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe hle⟩
+  · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
-      h.pinnedLinks π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+      h.pinnedLinks π_b ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr
     exact ⟨π_l, vis, α_l, τ_f, τs, hl, BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
   · /- The borrows outside the current frame whose initial lifetime is frozen in `Γ` (the
        callee's context) but not in `Γ'` (the caller's) keep the kill-steps carried across the

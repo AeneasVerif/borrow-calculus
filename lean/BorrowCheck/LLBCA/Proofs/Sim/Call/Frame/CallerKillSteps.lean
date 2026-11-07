@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.EvalStatement
@@ -1052,49 +1053,6 @@ theorem Env.CallerKillSteps.cyclicRepr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx
 
 /-! ### The carry across a realized step -/
 
-/-- Proof-only: `Γ` with no frozen lifetime. The carry types the kill-steps in the step's own
-    context; the tracked initial lifetimes are given by a set, not by the frozen set. -/
-def _root_.BorrowCheck.BC.LftCtx.thaw (Γ : BC.LftCtx) : BC.LftCtx where
-  live := Γ.live
-  frozen := ∅
-  constraints := Γ.constraints
-  frozenLive := Finset.empty_subset _
-  liveValid := Γ.liveValid
-
-theorem BC.Ctx.Le.thaw_self (Γ : BC.LftCtx) : BC.Ctx.Le Γ Γ.thaw :=
-  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
-
-theorem BC.Ctx.Le.of_thaw (Γ : BC.LftCtx) : BC.Ctx.Le Γ.thaw Γ :=
-  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
-
-theorem BC.Ctx.Le.thaw {Γ Γ' : BC.LftCtx} (h : BC.Ctx.Le Γ Γ') : BC.Ctx.Le Γ.thaw Γ'.thaw :=
-  (BC.Ctx.Le.of_thaw Γ).trans (h.trans (BC.Ctx.Le.thaw_self Γ'))
-
-/-- `Γ ∪ {X, ∅}` and `thaw(Γ) ∪ {X, ∅}` have the same live lifetimes and constraints. -/
-theorem BC.Ctx.Le.extend_thaw (Γ : BC.LftCtx) (X : List Lifetime) :
-    BC.Ctx.Le (Γ.extend X []) (Γ.thaw.extend X []) := by
-  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.mem fun hl => hx ?_⟩
-  · have h : c ∈ Γ.constraints := BC.LftCtx.mem_extend_nil_constraints.mp hc
-    exact BC.LftCtx.mem_extend_nil_constraints (Γ := Γ.thaw) |>.mpr h
-  · have h := (BC.LftCtx.extend_nil_live Γ.thaw X x).1 hl
-    exact (BC.LftCtx.extend_nil_live Γ X x).2 h
-
-theorem BC.Ctx.Le.thaw_extend (Γ : BC.LftCtx) (X : List Lifetime) :
-    BC.Ctx.Le (Γ.thaw.extend X []) (Γ.extend X []) := by
-  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.mem fun hl => hx ?_⟩
-  · have h : c ∈ Γ.thaw.constraints := BC.LftCtx.mem_extend_nil_constraints.mp hc
-    exact BC.LftCtx.mem_extend_nil_constraints (Γ := Γ) |>.mpr h
-  · have h := (BC.LftCtx.extend_nil_live Γ X x).1 hl
-    exact (BC.LftCtx.extend_nil_live Γ.thaw X x).2 h
-
-/-- A weakening of the step's context, with fewer hidden lifetimes, none of them live. -/
-theorem BC.Ctx.Le.thaw_extend_mono {Γ Γ' : BC.LftCtx} {X Y : List Lifetime}
-    (h : BC.Ctx.Le Γ Γ') (hYX : ∀ a ∈ Y, a ∈ X) (hY : ∀ x ∈ Y, x ∉ Γ.live)
-    (hY' : ∀ x ∈ Y, x ∉ Γ'.live) :
-    BC.Ctx.Le (Γ.thaw.extend X []) (Γ'.thaw.extend Y []) :=
-  (BC.Ctx.Le.extend_nil_subset Γ.thaw hYX).trans
-    (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.thaw h) hY hY')
-
 /-- The caller kill-steps in the context's own form give them in its thawed form, for the
     initial lifetimes it does not freeze. -/
 theorem Env.CallerKillSteps.thaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1107,15 +1065,22 @@ theorem Env.CallerKillSteps.thaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     current one; deeper: below nested callers), for every set `F` of tracked initial lifetimes in
     `L`. They are typed in the step's own context, thawed (`Ξ.thaw ∪ {hidden(Ω), ∅}`), and
     converted to the caller's context once, at the return (`Env.KillCarry.callBodyReturn`). -/
-def Env.KillCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
+def Env.KillStepsCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
     Env.CallerKillSteps D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k + 1] Ω) →
     Env.CallerKillSteps D Δ Ξ'.thaw F Ω'.hidden (Env.outFrames^[k + 1] Ω')
 
+/-- Proof-only: **the obligations of the frames below a caller that a callee's invariant drops are
+    carried from `Ω` in `Ξ` to `Ω'` in `Ξ'`**: the caller kill-steps (`Env.KillStepsCarry`) and
+    the covers of `outer_revealed_covered` (`Env.RevealCarry`), for the tracked lifetimes `L`. -/
+def Env.KillCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
+    (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
+  Env.KillStepsCarry D Δ L Ξ Ω Ξ' Ω' ∧ Env.RevealCarry D Δ L Ξ Ω Ξ' Ω'
+
 theorem Env.KillCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     (Ξ : BC.LftCtx) (Ω : Env) : Env.KillCarry D Δ L Ξ Ω Ξ Ω :=
-  fun _ _ _ h => h
+  ⟨fun _ _ _ h => h, Env.RevealCarry.refl Ξ Ω⟩
 
 theorem Env.KillCarry.of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Ω' = Ω) : Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
@@ -1125,13 +1090,13 @@ theorem Env.KillCarry.of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetim
 theorem Env.KillCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} (h₁ : Env.KillCarry D Δ L Ξ Ω Ξ₁ Ω₁)
     (h₂ : Env.KillCarry D Δ L Ξ₁ Ω₁ Ξ₂ Ω₂) : Env.KillCarry D Δ L Ξ Ω Ξ₂ Ω₂ :=
-  fun k F hF h => h₂ k F hF (h₁ k F hF h)
+  ⟨fun k F hF h => h₂.1 k F hF (h₁.1 k F hF h), h₁.2.trans h₂.2⟩
 
 /-- A carry for a larger set of kept lifetimes is one for a smaller set. -/
 theorem Env.KillCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.KillCarry D Δ L Ξ Ω Ξ' Ω') (hL : L' ⊆ L) :
     Env.KillCarry D Δ L' Ξ Ω Ξ' Ω' :=
-  fun k F hF => h k F (hF.trans hL)
+  ⟨fun k F hF => h.1 k F (hF.trans hL), h.2.mono hL⟩
 
 /-- **The carry across a step keeping the context and the outer frames** and not adding hidden
     lifetimes (writes and retargetings in the current frame, `pushAnon`, loop entry). -/
@@ -1139,7 +1104,7 @@ theorem Env.KillCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Fins
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) :
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  intro k F _ h
+  refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_eq hout hhid⟩
   rw [Function.iterate_succ_apply, hout]
   rw [Function.iterate_succ_apply] at h
   exact h.mono_hidden hhid
@@ -1150,7 +1115,8 @@ theorem Env.KillCarry.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifeti
     {Ξ Ξ' : BC.LftCtx} {Ω : Env}
     (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω.hidden [])) :
     Env.KillCarry D Δ L Ξ Ω Ξ' Ω :=
-  fun _ _ _ h => h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
+  ⟨fun _ _ _ h => h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩,
+    Env.RevealCarry.of_ctx hle⟩
 
 /-- **The carry across a step keeping the outer frames**, the new context weakening the old one
     around the hidden lifetimes. -/
@@ -1158,7 +1124,7 @@ theorem Env.KillCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Fin
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
     (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden [])) :
     Env.KillCarry D Δ L Ξ Ω Ξ' Ω' := by
-  intro k F _ h
+  refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_ctx hout hle⟩
   rw [Function.iterate_succ_apply, hout]
   rw [Function.iterate_succ_apply] at h
   exact h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
@@ -1254,10 +1220,11 @@ theorem Env.KillCarry.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Life
     {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
     Env.KillCarry D Δ L Ξ Ω Ξ (Ω.expandFn s c) := by
-  intro k F _ h
-  rw [Env.hidden_expandFn, Env.iterate_outFrames_expandFn]
-  obtain ⟨hgk, hwkk⟩ := Env.iterate_outFrames_reads (D := D) (Δ := Δ) (k + 1) hg hwk
-  exact h.expandFn hD hgk hwkk
+  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_⟩ <;>
+    rw [Env.hidden_expandFn, Env.iterate_outFrames_expandFn] <;>
+    obtain ⟨hgk, hwkk⟩ := Env.iterate_outFrames_reads (D := D) (Δ := Δ) (k + 1) hg hwk
+  · exact h.expandFn hD hgk hwkk
+  · exact h.expandFn hD hgk hwkk
 
 /-- The kill-steps of the step's own invariant (`frozen_kill_steps`, the disjunct outside the
     current frame), at every depth, thawed: the borrows whose initial lifetime is not frozen. -/

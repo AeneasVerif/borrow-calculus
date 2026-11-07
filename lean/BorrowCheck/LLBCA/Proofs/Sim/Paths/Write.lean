@@ -880,8 +880,14 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldAdt => simp_all
       · /- `toBC`'s hidden-ML case: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
-        rcases hhidden with ⟨_, _, _, _, hnone, -⟩ | hhidden
-        · cases hnone
+        rcases hhidden with ⟨_, _, _, _, rfl⟩ | hhidden
+        · /- No `WriteRead` rule enters a pinned mutable borrow. -/
+          cases hread with
+          | base h _ => simp at h
+          | ifThenElse h _ _ | derefBox h _ _ | derefMutBorrow h _ _ | shrLoan h _ _
+          | fakeMutLoan h _ _ | resLoan h _ _ | activatedResLoan h _ _
+          | activatedResBorrow h _ _ | virtualBottom h _ _ => simp at h
+          | fieldTuple h _ _ _ | fieldAdt h _ _ _ => simp at h
         exact (writeRead_hidden_elim hguard hhidden hread himage trivial).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
       rcases hk with hk | hk

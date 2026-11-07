@@ -36,7 +36,7 @@ def Value.toBC : Value → BC.Value
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow β τ_p τ_c
-  | .pinnedMutBorrow _ _ τ_p_0 τ_p τ_c _ => .mutBorrow none τ_p τ_c
+  | .pinnedMutBorrow _ _ β _ τ_p τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan true _ α v => .shrLoan α v.toBC
@@ -93,7 +93,7 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p_0 τ_c_0
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
+  | .pinnedMutBorrow ℓ α₀ _ τ_p_0 τ_p τ_c v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
   | .deadShrBorrow α τ₀ τ => .shrBorrow α τ₀
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan (some α₀) τ_f

@@ -130,13 +130,13 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨τs₀, he, -⟩ := hrel.invert_back
     rw [he] at hl₀
     obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMbH hl₀
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
       exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inl hb', hpair⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
-      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hβ, hb'⟩, hpair⟩
+      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hb'⟩, hpair⟩
   · rw [hhid]
     intro π ℓ α₀ α τ_p_0 τ_p c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb

@@ -127,13 +127,13 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
       obtain ⟨tp', vc', rfl, htp, hchild⟩ := hRb.invert
       exact ⟨π_b, β₀, β, tp₀, tp', vc', .inl hb', htf.symm.trans (hc.trans htp)⟩
     · obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
       obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
-      exact ⟨π_b, β₀, β, tp₀, tp', vc', .inr ⟨tc', hβ, hb'⟩, htf.symm.trans (hc.trans htp)⟩
+      exact ⟨π_b, β₀, β, tp₀, tp', vc', .inr ⟨tc', hb'⟩, htf.symm.trans (hc.trans htp)⟩
   · intro π ℓ β₀ β tp₀' tp vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tp₀, vc₀, rfl, htp, hchild⟩ := hR₀.invert_back

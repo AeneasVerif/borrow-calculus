@@ -33,8 +33,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     | .cyclicMutBorrow ℓ _ α tp₀ tp tc₀ tc u =>
         ∃ Α'_c tp' tc' u', w = .cyclicMutBorrow ℓ Α'_c α tp₀ tp' tc₀ tc' u' ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
-    | .pinnedMutBorrow ℓ α₀ tp₀ tp tc u =>
-        ∃ tp' tc' u', w = .pinnedMutBorrow ℓ α₀ tp₀ tp' tc' u' ∧
+    | .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc u =>
+        ∃ tp' tc' u', w = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp' tc' u' ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
     | .virtualMutLoan α₀ α u τ _ =>
         ∃ u' τ' ts', w = .virtualMutLoan α₀ α u' τ' ts' ∧
@@ -127,8 +127,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     | .cyclicMutBorrow ℓ _ α tp₀ tp' tc₀ tc' u' =>
         ∃ Α_c tp tc u, v = .cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc u ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
-    | .pinnedMutBorrow ℓ α₀ tp₀ tp' tc' u' =>
-        ∃ tp tc u, v = .pinnedMutBorrow ℓ α₀ tp₀ tp tc u ∧
+    | .pinnedMutBorrow ℓ α₀ β_c tp₀ tp' tc' u' =>
+        ∃ tp tc u, v = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc u ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
     | .virtualMutLoan α₀ α u' τ' _ =>
         ∃ u τ ts, v = .virtualMutLoan α₀ α u τ ts ∧

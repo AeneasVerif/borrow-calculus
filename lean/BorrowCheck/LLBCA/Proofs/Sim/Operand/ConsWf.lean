@@ -302,11 +302,11 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       envRead_cons_to_stack' hread (by simp)
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hEb, hrel⟩ :=
       hwf.mlToMbH hread_s
-    rcases hEb with hEb | ⟨τ_c, hα, hEb⟩
+    rcases hEb with hEb | ⟨τ_c, hEb⟩
     · obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
       exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inl hEb', hrel⟩
     · obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
-      exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inr ⟨τ_c, hα, hEb'⟩, hrel⟩
+      exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inr ⟨τ_c, hEb'⟩, hrel⟩
   · rw [hΩ]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=

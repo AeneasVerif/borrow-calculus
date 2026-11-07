@@ -115,7 +115,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen.2.2.2.2.2
-        | pinnedMutBorrow _ _ _ _ _ inner =>
+        | pinnedMutBorrow _ _ _ _ _ _ inner =>
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen.2.2.2.2
@@ -236,11 +236,11 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2.2.2.2 rfl⟩
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
-        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current =>
+        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2.1,
           ih (sizeOf current) (by
             simp at hsize ⊢
-            omega) hvalid.2.2.2.2 rfl⟩
+            omega) hvalid.2.2.2.2.2 rfl⟩
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hvalid
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         exact hvalid
@@ -364,7 +364,7 @@ theorem Value.endHardShrBorrows_subtypeBack {Δ : TyVarCtx}
         simpa only [Value.endHardShrBorrows, Value.toBC] using
           BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (hcurrent.mono_alpha (Finset.empty_subset _))
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current =>
         exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
     | virtualMutLoan α₀ α inner τ_f τs =>
         exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
@@ -696,14 +696,14 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current =>
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢
-          omega) hwf.2.2.2.1 hval.2.2.2.2 hHL rfl
+          omega) hwf.2.2.2.1 hval.2.2.2.2.2 hHL rfl
         have htype :=
           HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.1
         have htargetWf :
-            (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
+            (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
           ⟨hwf.1, hwf.2.1, htype, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf,

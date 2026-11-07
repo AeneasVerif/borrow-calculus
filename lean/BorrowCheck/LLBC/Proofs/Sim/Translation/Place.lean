@@ -159,7 +159,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .derefMutBorrow rfl rfl ht, hout⟩
-  | @derefPinnedMutBorrow π π' v v_c w ℓ α₀ τ₀ τ τ_c P Q k hv hP hk hp ih =>
+  | @derefPinnedMutBorrow π π' v v_c w ℓ α₀ β_c τ₀ τ τ_c P Q k hv hP hk hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
       subst hP

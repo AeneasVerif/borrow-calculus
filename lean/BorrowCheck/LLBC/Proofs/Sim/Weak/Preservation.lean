@@ -194,17 +194,17 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun hwrite he => (RawRelocation.write_mutLoan_backward hwrite he).elim)
       subst before
       obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hs_b, ht⟩ := hs.1.mlToMb hsource
-      rcases hs_b with hs_b | ⟨τ_c, hβ, hs_b⟩
+      rcases hs_b with hs_b | ⟨τ_c, hs_b⟩
       · obtain ⟨π_b, u, hb, vc', he⟩ :=
           RawRelocation.forward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
             hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_mutBorrow_forward
         subst u
         exact ⟨π_b, β₀, β, tp₀, tp, vc', Or.inl hb, ht⟩
       · obtain ⟨π_b, u, hb, vc', he⟩ :=
-          RawRelocation.forward (K := fun u => ∃ c, u = .pinnedMutBorrow ℓ β₀ tp₀ tp τ_c c)
+          RawRelocation.forward (K := fun u => ∃ c, u = .pinnedMutBorrow ℓ β₀ β tp₀ tp τ_c c)
             hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_pinnedMutBorrow_forward
         subst u
-        exact ⟨π_b, β₀, β, tp₀, tp, vc', Or.inr ⟨τ_c, hβ, hb⟩, ht⟩
+        exact ⟨π_b, β₀, β, tp₀, tp, vc', Or.inr ⟨τ_c, hb⟩, ht⟩
     · intro π_b ℓ β₀ β tp₀ tp vc hb
       obtain ⟨ρ_b, before, hrel, hsource, vc₀, he⟩ :=
         RawRelocation.backward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
@@ -448,7 +448,7 @@ private theorem Env.WeakWellFormed.cons_ownerFree
     obtain ⟨ρ_l, he, hs_l⟩ := read_added_noId Value.loanId hloan rfl hl
     obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
     exact ⟨shiftPath ρ_b, β₀, β, tp₀, tp, vc,
-      hb.imp read_added (fun ⟨τ_c, hβ, h⟩ => ⟨τ_c, hβ, read_added h⟩), ht⟩
+      hb.imp read_added (fun ⟨τ_c, h⟩ => ⟨τ_c, read_added h⟩), ht⟩
   · intro π_b ℓ β₀ β tp₀ tp vc hb
     obtain ⟨ρ_b, he, hs_b⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b
@@ -528,11 +528,11 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   · intro π_l vis ℓ α₀ α τ ts hl
     obtain ⟨ρ_l, hrel_l, hs_l⟩ := hback hl (by intro he; subst agg; simp [Value.loanId] at hloan)
     obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨π_b, hrel_b, hb'⟩ := OperandPreservation.stack_read_pack_corr hfields hb
       exact ⟨π_b, β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
     · obtain ⟨π_b, hrel_b, hb'⟩ := OperandPreservation.stack_read_pack_corr hfields hb
-      exact ⟨π_b, β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hβ, hb'⟩, ht⟩
+      exact ⟨π_b, β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hb'⟩, ht⟩
   · intro π_b ℓ β₀ β tp₀ tp vc hb
     obtain ⟨ρ_b, hrel_b, hs_b⟩ := hback hb (by intro he; subst agg; simp [Value.mutBorrowId] at hborrow)
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b

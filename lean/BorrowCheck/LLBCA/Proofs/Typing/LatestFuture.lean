@@ -134,9 +134,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC]
           exact .mutBorrow rfl hal.1 hal.2.2.2.1 hal.2.2.2.2.2.1
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           simp only [Value.toBC]
-          exact .mutBorrow (α := none) rfl trivial hal.2.2.1 hal.2.2.2.1
+          exact .mutBorrow rfl hal.2.1 hal.2.2.2.1 hal.2.2.2.2.1
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC]
           exact .mutLoan (α := some α) rfl hal.2.1

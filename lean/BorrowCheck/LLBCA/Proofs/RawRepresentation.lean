@@ -199,7 +199,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         hnew, hp.wf_fwd hD hw.2.2.2.1,
         hc.wf_fwd hD hw.2.2.2.2.1,
         hp.symm.trans hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
-        .mutBorrow (α := none) (β := none) rfl rfl hp hc⟩
+        .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan hv hr hc ht hw' =>
       subst v; subst w
       simp only [Value.toBC]

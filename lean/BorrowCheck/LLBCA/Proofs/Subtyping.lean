@@ -79,7 +79,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case pinnedMutBorrow =>
     intros
     subst_vars
-    exact .pinnedMutBorrow rfl rfl (by assumption) (by assumption)
+    exact .pinnedMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
   case cyclicMutLoan =>
     intros
     subst_vars
@@ -332,10 +332,10 @@ theorem Forgettable.recFixed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
       motive Α inside v)
     (pinnedMutBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
-      BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ none Α) true τ_c →
+      {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c →
+      BC.Subtype D Δ.toBC (Γ.kill β_c) ∅ τ_c τ_p →
+      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ β_c Α) true τ_c →
       motive Α inside v)
     (virtualMutLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value}
       {β₀ β : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},

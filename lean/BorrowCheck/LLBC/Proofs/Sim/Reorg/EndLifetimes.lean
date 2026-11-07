@@ -497,7 +497,7 @@ theorem Value.noLifetimeFor.read {Γ : BC.LftCtx} {v u : Value} {P : PathElems}
   | derefBox hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h
   | derefMutBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2.2
   | cyclicMutBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
-  | pinnedMutBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
+  | pinnedMutBorrow hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2.2
   | virtualMutLoan hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2.2
   | fakeMutLoan hv hp hr ih => subst hv; simp only [Value.noLifetimeFor] at h; exact ih h.2
   | activatedResBorrow hv hp hr ih | activatedResLoan hv hp hr ih | cyclicResLoan hv hp hr ih =>
@@ -669,9 +669,8 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | pinnedMutBorrow hv hv' hp₀ hp hc he ih =>
       intro h
       subst hv; subst hv'
-      simpa only [Value.toBC] using
-        (BC.Value.EndLifetimes.mutBorrowDead rfl rfl .empty hp hc :
-          (BC.Value.mutBorrow none _ _).EndLifetimes D Γ (.mutBorrow none _ _))
+      simp only [Value.noLifetimeFor] at h
+      simpa only [Value.toBC] using end_mutBorrow_stable h.2.1 hp hc
   | virtualMutLoan hv hv' he ht hlen hes ih =>
       intro h
       subst hv; subst hv'
@@ -944,7 +943,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact ⟨vi, rfl, he⟩
   | pinnedMutBorrow hv hv' hp₀ hp hc he =>
       subst hv; subst hv'
-      rename_i vi vi' ℓ α₀ τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
+      rename_i vi vi' ℓ α₀ β_c τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
       have hh : e = .deref ∧ u' = vi' := by unfold Value.childAt at hg; grind
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
@@ -1400,7 +1399,7 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
           latest_subst]
   | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c v =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c v =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
   | virtualMutLoan α₀ α v τ ts =>
       simp [rename_free, Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
@@ -1476,7 +1475,7 @@ theorem Value.childAt_substLifetimes (σ : Lifetime → Lifetime) (v : Value) (e
       | var => rfl
       | cycle | ifThenElse => rfl
       | field i => rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       simp only [Value.substLifetimes]
       cases e with
       | deref => rfl
@@ -1838,7 +1837,7 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       exact ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2.1, h.2.2.substLifetimes hD σ⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c v =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       exact ⟨bc_lifetime_wfFull σ h.1, bc_lifetime_wfFull σ h.2.1, h.2.2.substLifetimes hD σ⟩

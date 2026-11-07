@@ -21,7 +21,7 @@ inductive Value.GiveBackBorrow (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : 
   | mutBorrow (α : Option Lifetime) :
       Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source (.mutBorrow ℓ α₀ α τ_p_0 τ_p source)
   | pinned (τ_c : BC.Value) :
-      Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source)
+      Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source)
 
 theorem Value.GiveBackBorrow.childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {source b : Value} (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source b) (e : PathElem) :
@@ -91,9 +91,9 @@ theorem Write.pinnedMutBorrow_ancestor
     {τ_p_0 τ_p τ_c : BC.Value} {current : Value}
     (hS : S ≠ [])
     (hwrite : Write source S new
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current)) :
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current)) :
     ∃ sourceCurrent,
-      source = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c sourceCurrent := by
+      source = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c sourceCurrent := by
   cases hwrite with
   | ifThenElse hv hp ho hi => cases ho
   | var hv hP hout hinner => cases hout
@@ -154,9 +154,9 @@ theorem Write.pinnedMutBorrow_target
     {τ_p_0 τ_p τ_c : BC.Value} {sourceCurrent target : Value}
     (hS : S ≠ [])
     (hwrite : Write
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c sourceCurrent) S new target) :
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c sourceCurrent) S new target) :
     ∃ targetCurrent,
-      target = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c targetCurrent := by
+      target = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c targetCurrent := by
   cases hwrite with
   | ifThenElse hv hp ho hi => cases hv
   | var hv hP hout hinner => cases hv
@@ -415,14 +415,14 @@ theorem EnvWrite.mutBorrowTarget_outside
 theorem EnvWrite.pinnedMutBorrowTarget_outside
     {Ω Ω' : Env} {p q : Path} {new : Value}
     (hwrite : EnvWrite Ω p new Ω')
-    {ℓ : LoanId} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {sourceCurrent : Value}
     (hread : EnvRead Ω q
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c sourceCurrent))
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c sourceCurrent))
     (hnotInside : ¬ Path.IsPrefix p q) :
     ∃ targetCurrent,
       EnvRead Ω' q
-        (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c targetCurrent) := by
+        (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c targetCurrent) := by
   rcases Classical.em (Path.IsPrefix q p) with
     hancestor | hancestor
   · obtain ⟨S, hprojs⟩ := hancestor.2
@@ -1163,15 +1163,15 @@ private theorem Env.giveBack_pinnedMutBorrowTarget {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    {ℓ : LoanId} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime} {β_c : Option Lifetime}
     {σ_p_0 σ_p σ_c : BC.Value} {current : Value}
     (hread : EnvRead Ω π
-      (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c current))
+      (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c current))
     (hnotOuter : π ≠ π_b)
     (hb : Value.GiveBackBorrow ℓ₀ α₀ τ_p_0 τ_p source b := by giveBack_borrow) :
-    ∃ π' σ'_p σ'_c current',
+    ∃ π' β'_c σ'_p σ'_c current',
       EnvRead Ω₂ π'
-        (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ'_p σ'_c current') ∧
+        (.pinnedMutBorrow ℓ γ₀ β'_c σ_p_0 σ'_p σ'_c current') ∧
       BC.Subtype D Δ.toBC Γ ∅ σ'_p σ_p := by
   by_cases hprefix : Path.IsPrefix π_b π
   · obtain ⟨S, hprojs⟩ := hprefix.2
@@ -1207,10 +1207,10 @@ private theorem Env.giveBack_pinnedMutBorrowTarget {Δ : TyVarCtx}
               subst e
               simp only [if_true, Option.some.injEq] at hchild
               subst child
-              obtain ⟨R', σ'_p, σ'_c, current', htarget, _, hpromise⟩ :=
+              obtain ⟨R', β'_c, σ'_p, σ'_c, current', htarget, _, hpromise⟩ :=
                 hlinks.pinnedMutBorrowTargets.read hinner
               exact ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
-                σ'_p, σ'_c, current',
+                β'_c, σ'_p, σ'_c, current',
                 hwrite_l.read_written.append
                   (Read.givenBack_inner_intro htarget),
                 hpromise⟩
@@ -1226,7 +1226,7 @@ private theorem Env.giveBack_pinnedMutBorrowTarget {Δ : TyVarCtx}
     obtain ⟨targetCurrent, hborrow₂⟩ :=
       hwrite_l.pinnedMutBorrowTarget_outside
         hborrow₁ hnotLoanPrefix
-    exact ⟨π, σ_p, σ_c, targetCurrent, hborrow₂, .refl rfl⟩
+    exact ⟨π, β_c, σ_p, σ_c, targetCurrent, hborrow₂, .refl rfl⟩
 
 private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1360,7 +1360,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
         (δ : Option Lifetime) (σ_p_0 σ_p : BC.Value)
         (current : Value),
         (EnvRead Ω₂ π' (.mutBorrow ℓ δ₀ δ σ_p_0 σ_p current) ∨
-          ∃ τ_c, δ = none ∧ EnvRead Ω₂ π' (.pinnedMutBorrow ℓ δ₀ σ_p_0 σ_p τ_c current)) ∧
+          ∃ τ_c, EnvRead Ω₂ π' (.pinnedMutBorrow ℓ δ₀ δ σ_p_0 σ_p τ_c current)) ∧
         relatedMutb D Δ Γ γ₀ δ₀ σ_f σ_p := by
   intro π vis ℓ γ₀ γ σ_f σs htargetLoan
   obtain ⟨sourceLoan, vis_s, γ_s, σs_s, hsourceLoan,
@@ -1370,7 +1370,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
   obtain ⟨sourceBorrow, δ₀, δ, σ_p_0, σ_p, sourceCurrent,
       hsourceBorrow, hrelated⟩ :=
     hwf.mlToMb hsourceLoan
-  rcases hsourceBorrow with hsourceBorrow | ⟨τ_c', hδ, hpinned⟩
+  rcases hsourceBorrow with hsourceBorrow | ⟨τ_c', hpinned⟩
   rotate_left
   · have hnotOuter : sourceBorrow ≠ π_b := by
       intro heq
@@ -1381,11 +1381,11 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
       subst ℓ
       exact Env.giveBack_no_outer_mutLoan hwf hborrow hloan hdisj
         hwrite_b hwrite_l hlinks htargetLoan
-    obtain ⟨targetBorrow, σ'_p, σ'_c, targetCurrent, htargetBorrow, hpromise⟩ :=
+    obtain ⟨targetBorrow, δ', σ'_p, σ'_c, targetCurrent, htargetBorrow, hpromise⟩ :=
       Env.giveBack_pinnedMutBorrowTarget hborrow hloan hdisj
         hwrite_b hwrite_l hlinks hpinned hnotOuter
-    exact ⟨targetBorrow, δ₀, δ, σ_p_0, σ'_p, targetCurrent,
-      .inr ⟨σ'_c, hδ, htargetBorrow⟩, hrelated.1, BC.Subtype.trans hpromise hrelated.2⟩
+    exact ⟨targetBorrow, δ₀, δ', σ_p_0, σ'_p, targetCurrent,
+      .inr ⟨σ'_c, htargetBorrow⟩, hrelated.1, BC.Subtype.trans hpromise hrelated.2⟩
   have hnotOuter : sourceBorrow ≠ π_b := by
     intro heq
     subst sourceBorrow
@@ -2209,11 +2209,11 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
 /-- A write strictly below a pinned mutable borrow goes through its content. -/
 theorem Write.pinnedMutBorrow_target_inner
     {new target : Value} {S : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
     (hS : S ≠ [])
-    (hwrite : Write (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) S new target) :
+    (hwrite : Write (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) S new target) :
     ∃ R v'_c, S = .deref :: R ∧
-      target = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v'_c ∧
+      target = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v'_c ∧
       Write v_c R new v'_c := by
   cases hwrite with
   | ifThenElse hv hp ho hi => cases hv
@@ -2252,11 +2252,11 @@ theorem EnvWrite.pinnedMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
        of the loan's path, never at `∅`. -/
     (hnewSubtype :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω q (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hnotInside : ¬ Path.IsPrefix p q) :
     ∃ v'_c,
-      EnvRead Ω' q (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v'_c) ∧
+      EnvRead Ω' q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v'_c) ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'_c.toBC v_c.toBC := by
   rcases Classical.em (Path.IsPrefix q p) with hancestor | hancestor
   · obtain ⟨S, hprojs⟩ := hancestor.2
@@ -2301,7 +2301,7 @@ theorem EnvWrite.pinnedMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
                   cases htailRead with
                   | ifThenElse hv hp hi => cases hv
                   | pinnedMutBorrow hv hP hinner =>
-                      injection hv with _ _ _ _ _ hvv
+                      injection hv with _ _ _ _ _ _ hvv
                       subst hvv
                       simp only [List.cons.injEq] at hP
                       rw [← hP.2] at hinner
@@ -2791,10 +2791,10 @@ theorem EnvWrite.returnBorrow_pinnedMutBorrowOrigin
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hwrite : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
-    {ℓ : LoanId} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime} {β_c : Option Lifetime}
     {σ_p_0 σ_p σ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω₁ π (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c v_c)) :
-    ∃ w_c, EnvRead Ω π (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c w_c) := by
+    (hread : EnvRead Ω₁ π (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c)) :
+    ∃ w_c, EnvRead Ω π (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c w_c) := by
   rcases hwrite.read_cases hread with
     ⟨hdisj, hsource⟩ |
     ⟨S, hπ, hnew⟩ |
@@ -2820,12 +2820,12 @@ private theorem Env.giveBack_pinnedMutBorrowOriginTrace {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    {ℓ : LoanId} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime} {β_c : Option Lifetime}
     {σ_p_0 σ_p σ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω₂ π (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c v_c))
+    (hread : EnvRead Ω₂ π (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c))
     (hb : Value.GiveBackBorrow ℓ₀ α₀ τ_p_0 τ_p source b := by giveBack_borrow) :
-    ∃ π₀ δ₀ θ_p θ_c w_c,
-      EnvRead Ω π₀ (.pinnedMutBorrow ℓ δ₀ σ_p_0 θ_p θ_c w_c) ∧
+    ∃ π₀ δ₀ β'_c θ_p θ_c w_c,
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ δ₀ β'_c σ_p_0 θ_p θ_c w_c) ∧
       Env.GivenBackTrace π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -2833,12 +2833,12 @@ private theorem Env.giveBack_pinnedMutBorrowOriginTrace {Δ : TyVarCtx}
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · obtain ⟨w_c, hsource₀⟩ :=
       hwrite_b.returnBorrow_pinnedMutBorrowOrigin hsource
-    exact ⟨π, γ₀, σ_p, σ_c, w_c, hsource₀, .same rfl⟩
+    exact ⟨π, γ₀, _, σ_p, σ_c, w_c, hsource₀, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
-    obtain ⟨R₀, δ₀, θ_p, θ_c, w_c, hsource, htrace⟩ :=
+    obtain ⟨R₀, δ₀, δ_c, θ_p, θ_c, w_c, hsource, htrace⟩ :=
       hlinks.pinnedMutBorrowOrigins.read hinner
-    refine ⟨π_b ++ (.deref :: R₀), δ₀, θ_p, θ_c, w_c,
+    refine ⟨π_b ++ (.deref :: R₀), δ₀, δ_c, θ_p, θ_c, w_c,
       hborrow.append (hb.read_deref hsource),
       .moved rfl hπ ?_⟩
     cases vis_l with
@@ -2848,7 +2848,7 @@ private theorem Env.giveBack_pinnedMutBorrowOriginTrace {Δ : TyVarCtx}
     subst old
     obtain ⟨w'_c, hsource₀⟩ :=
       hwrite_b.returnBorrow_pinnedMutBorrowOrigin hold
-    exact ⟨π, γ₀, σ_p, σ_c, w'_c, hsource₀, .same rfl⟩
+    exact ⟨π, γ₀, _, σ_p, σ_c, w'_c, hsource₀, .same rfl⟩
 
 /-- The origin of a pinned mutable borrow after a give-back is never the ended borrow itself. -/
 private theorem Env.giveBack_pinnedOrigin_ne
@@ -2858,8 +2858,8 @@ private theorem Env.giveBack_pinnedOrigin_ne
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l returned Ω₂)
-    {ℓ : LoanId} {γ₀ : Lifetime} {σ_p_0 σ_p σ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω₂ π (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c v_c))
+    {ℓ : LoanId} {γ₀ : Lifetime} {β_c : Option Lifetime} {σ_p_0 σ_p σ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω₂ π (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c))
     (htrace : Env.GivenBackTrace π_b π_l π₀ π) : π₀ ≠ π_b := by
   rintro rfl
   cases htrace with
@@ -2868,7 +2868,7 @@ private theorem Env.giveBack_pinnedOrigin_ne
       have hr₁ := (EnvWrite.read_disjoint hwrite_l hdisj).mp hread
       have hinside :
           Read (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) []
-            (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c v_c) :=
+            (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c) :=
         (hwrite_b.read_append (π' := [])).mp (by simpa using hr₁)
       have heq := Read.det hinside (.base rfl rfl)
       simp at heq
@@ -3206,7 +3206,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     · rw [Value.giveBackBorrowKind_reserved hd₀, Value.giveBackBorrowKind_reserved hd, hf]
   have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω₂ π v → v.mutBorrowId = some ℓ →
-      (∀ α₀ τ_p₀ τ_p τ_c w, v ≠ .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) →
+      (∀ α₀ β_c τ_p₀ τ_p τ_c w, v ≠ .pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w) →
       ∃ (π₀ : Path) (v₀ : Value),
         EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some ℓ ∧
         v₀.giveBackBorrowKind = v.giveBackBorrowKind := by
@@ -3214,7 +3214,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
       ⟨γ₀, γ, σ_p_0, σ_p, w, rfl⟩ | ⟨A, γ, _, σ_p, _, σ_c, w, rfl⟩ |
       ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
-      ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, rfl⟩
     · obtain ⟨π₀, δ₀, δ, θ_p, w₀, hsource, _⟩ :=
         Env.giveBack_mutBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread
       exact ⟨π₀, _, hsource, rfl, rfl⟩
@@ -3224,17 +3224,17 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
       exact ⟨π₀, _, hsource, rfl, rfl⟩
     · exact reservedPullback hread rfl (by simp [ReservedDescriptor.Side])
     · exact reservedPullback hread rfl (by simp [ReservedDescriptor.Side])
-    · exact absurd rfl (hnp _ _ _ _ _)
-  have pinned : ∀ {π π' : Path} {ℓ : LoanId} {v' : Value} {α₀ : Lifetime}
+    · exact absurd rfl (hnp _ _ _ _ _ _)
+  have pinned : ∀ {π π' : Path} {ℓ : LoanId} {v' : Value} {α₀ : Lifetime} {β_c : Option Lifetime}
       {τ_p₀ τ_p τ_c : BC.Value} {w : Value},
-      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) → EnvRead Ω₂ π' v' →
+      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w) → EnvRead Ω₂ π' v' →
       v'.mutBorrowId = some ℓ → π' = π := by
-    intro π π' ℓ v' α₀ τ_p₀ τ_p τ_c w hread hread' hid'
-    obtain ⟨π₀, δ₀, θ_p, θ_c, w_c, hsource, hret⟩ :=
+    intro π π' ℓ v' α₀ β_c τ_p₀ τ_p τ_c w hread hread' hid'
+    obtain ⟨π₀, δ₀, _, θ_p, θ_c, w_c, hsource, hret⟩ :=
       Env.giveBack_pinnedMutBorrowOriginTrace hborrow hwrite_b hwrite_l hlinks hread
-    by_cases hp' : ∃ α'₀ τ'_p₀ τ'_p τ'_c w', v' = .pinnedMutBorrow ℓ α'₀ τ'_p₀ τ'_p τ'_c w'
-    · obtain ⟨α'₀, τ'_p₀, τ'_p, τ'_c, w', rfl⟩ := hp'
-      obtain ⟨π₀', δ'₀, θ'_p, θ'_c, w'_c, hsource', hret'⟩ :=
+    by_cases hp' : ∃ α'₀ β_c τ'_p₀ τ'_p τ'_c w', v' = .pinnedMutBorrow ℓ α'₀ β_c τ'_p₀ τ'_p τ'_c w'
+    · obtain ⟨α'₀, β'_c, τ'_p₀, τ'_p, τ'_c, w', rfl⟩ := hp'
+      obtain ⟨π₀', δ'₀, _, θ'_p, θ'_c, w'_c, hsource', hret'⟩ :=
         Env.giveBack_pinnedMutBorrowOriginTrace hborrow hwrite_b hwrite_l hlinks hread'
       have hsourceEq : π₀' = π₀ := hwf.borrowUnique hsource hsource' rfl rfl
       subst hsourceEq
@@ -3250,18 +3250,18 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
       rcases Value.mutBorrowId_eq_some_iff.mp hid' with
         ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
         ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-        ⟨_, _, _, _, _, rfl⟩
+        ⟨_, _, _, _, _, _, rfl⟩
       · simp [Value.giveBackBorrowKind] at hkind'
       · simp [Value.giveBackBorrowKind] at hkind'
       · simp [Value.giveBackBorrowKind] at hkind'
       · simp [Value.giveBackBorrowKind] at hkind'
-      · exact absurd rfl (hp' _ _ _ _ _)
+      · exact absurd rfl (hp' _ _ _ _ _ _)
   intro π π' ℓ v v' hread hread' hid hid'
-  by_cases hp : ∃ α₀ τ_p₀ τ_p τ_c w, v = .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w
-  · obtain ⟨_, _, _, _, _, rfl⟩ := hp
+  by_cases hp : ∃ α₀ β_c τ_p₀ τ_p τ_c w, v = .pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w
+  · obtain ⟨_, _, _, _, _, _, rfl⟩ := hp
     exact pinned hread hread' hid'
-  by_cases hp' : ∃ α₀ τ_p₀ τ_p τ_c w, v' = .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w
-  · obtain ⟨_, _, _, _, _, rfl⟩ := hp'
+  by_cases hp' : ∃ α₀ β_c τ_p₀ τ_p τ_c w, v' = .pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w
+  · obtain ⟨_, _, _, _, _, _, rfl⟩ := hp'
     exact (pinned hread' hread hid).symm
   push Not at hp hp'
   obtain ⟨π₀, v₀, hsource, hid₀, hkind⟩ := pullback hread hid hp
@@ -3275,50 +3275,50 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨γ₀, γ, σ_p_0, σ_p, w, rfl⟩ | ⟨A, γ, _, σ_p, _, σ_c, w, rfl⟩ |
     ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
-    ⟨_, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, rfl⟩
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
       ⟨_, a₀', a', p', ts', b₀', b', f'₀, f', rfl⟩ | ⟨A', b₀', b', f'₀, f', p', ts', rfl⟩ |
-      ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, rfl⟩
     · exact Env.giveBack_mbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hb hread hread'
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
-    · exact absurd rfl (hp' _ _ _ _ _)
+    · exact absurd rfl (hp' _ _ _ _ _ _)
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
       ⟨_, a₀', a', p', ts', b₀', b', f'₀, f', rfl⟩ | ⟨A', b₀', b', f'₀, f', p', ts', rfl⟩ |
-      ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact Env.giveBack_cmbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hb hread hread'
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
-    · exact absurd rfl (hp' _ _ _ _ _)
+    · exact absurd rfl (hp' _ _ _ _ _ _)
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
       ⟨_, a₀', a', p', ts', b₀', b', f'₀, f', rfl⟩ | ⟨A', b₀', b', f'₀, f', p', ts', rfl⟩ |
-      ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact Env.reservedReturn_unique hwf false (hborrow.append (hb.read_deref (.base rfl rfl))) hwrite_b hwrite_l hrecords
         hread hread' rfl rfl (by simp [ReservedDescriptor.Side])
         (by simp [ReservedDescriptor.Side]) rfl
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
-    · exact absurd rfl (hp' _ _ _ _ _)
+    · exact absurd rfl (hp' _ _ _ _ _ _)
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
       ⟨_, a₀', a', p', ts', b₀', b', f'₀, f', rfl⟩ | ⟨A', b₀', b', f'₀, f', p', ts', rfl⟩ |
-      ⟨_, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact Env.reservedReturn_unique hwf false (hborrow.append (hb.read_deref (.base rfl rfl))) hwrite_b hwrite_l hrecords
         hread hread' rfl rfl (by simp [ReservedDescriptor.Side])
         (by simp [ReservedDescriptor.Side]) rfl
-    · exact absurd rfl (hp' _ _ _ _ _)
-  · exact absurd rfl (hp _ _ _ _ _)
+    · exact absurd rfl (hp' _ _ _ _ _ _)
+  · exact absurd rfl (hp _ _ _ _ _ _)
 
 /-! ### The cyclic cross-links across a give-back -/
 private theorem Value.hasType_of_subtype_toBC {Δ : TyVarCtx}
@@ -3460,8 +3460,8 @@ theorem Env.giveBack_pinnedLoans {Δ : TyVarCtx} {allowDead : Bool}
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     (hpin : Env.PinnedLoans Ω)
     (hb : Value.GiveBackBorrow ℓ₀ α₀ τ_p_0 τ_p source b := by giveBack_borrow) : Env.PinnedLoans Ω₂ := by
-  intro π ℓ γ₀ σ_p_0 σ_p σ_c v_c hread
-  obtain ⟨π₀, δ₀, θ_p, θ_c, w_c, hsource, htrace⟩ :=
+  intro π ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c hread
+  obtain ⟨π₀, δ₀, _, θ_p, θ_c, w_c, hsource, htrace⟩ :=
     Env.giveBack_pinnedMutBorrowOriginTrace hborrow hwrite_b hwrite_l hlinks hread
   obtain ⟨π_m, vis, ε₀, ε, σ_f, σs, hml⟩ := hpin hsource
   have hnotOuter : π_m ≠ π_l := by
@@ -3509,22 +3509,22 @@ private theorem Env.giveBack_pinnedMutBorrowTargetC {Δ : TyVarCtx} {allowDead :
         (if vis_l then Value.fakeMutLoan β target else target).toBC
         (Value.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs).toBC)
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Λ source target)
-    {ℓ : LoanId} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime} {β_c : Option Lifetime}
     {σ_p_0 σ_p σ_c : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ γ₀ σ_p_0 σ_p σ_c v_c))
+    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c))
     (hneq : π ≠ π_b)
     (hb : Value.GiveBackBorrow ℓ₀ α₀ τ_p_0 τ_p source b := by giveBack_borrow) :
-    ∃ π' θ_p θ_c v'_c,
-      EnvRead Ω₂ π' (.pinnedMutBorrow ℓ γ₀ σ_p_0 θ_p θ_c v'_c) ∧
+    ∃ π' β'_c θ_p θ_c v'_c,
+      EnvRead Ω₂ π' (.pinnedMutBorrow ℓ γ₀ β'_c σ_p_0 θ_p θ_c v'_c) ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ θ_p σ_p ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'_c.toBC v_c.toBC := by
   by_cases hprefix : Path.IsPrefix π_b π
   · obtain ⟨R, -, hinner⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hneq
-    obtain ⟨R', θ_p, θ_c, v'_c, htarget, -, hp, hc⟩ :=
+    obtain ⟨R', β'_c, θ_p, θ_c, v'_c, htarget, -, hp, hc⟩ :=
       hlinks.pinnedMutBorrowTargets.readC hinner
     exact ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
-      θ_p, θ_c, v'_c,
+      β'_c, θ_p, θ_c, v'_c,
       hwrite_l.read_written.append (Read.givenBack_inner_intro htarget), hp, hc⟩
   · obtain ⟨v₁_c, hread₁, hsub₁⟩ :=
       hwrite_b.pinnedMutBorrowTarget_subtype hD hbindingsWf
@@ -3538,7 +3538,7 @@ private theorem Env.giveBack_pinnedMutBorrowTargetC {Δ : TyVarCtx} {allowDead :
     obtain ⟨v₂_c, hread₂, hsub₂⟩ :=
       hwrite_l.pinnedMutBorrowTarget_subtype hD hbindingsWf₁
         hloan₁ hdata_l hread₁ hnotLoanPrefix
-    exact ⟨π, σ_p, σ_c, v₂_c, hread₂, .refl rfl, BC.Subtype.trans hsub₂ hsub₁⟩
+    exact ⟨π, β_c, σ_p, σ_c, v₂_c, hread₂, .refl rfl, BC.Subtype.trans hsub₂ hsub₁⟩
 
 /-- A give-back keeps `pinned_links`, given the unicity of borrows afterwards. -/
 theorem Env.giveBack_pinnedLinksAt {Δ : TyVarCtx} {allowDead : Bool}
@@ -3576,25 +3576,25 @@ theorem Env.giveBack_pinnedLinksAt {Δ : TyVarCtx} {allowDead : Bool}
     (hpin : Env.PinnedLinksAt D Δ (Γ.killSet Alpha) Ω)
     (hb : Value.GiveBackBorrow ℓ₀ α₀ τ_p_0 τ_p source b := by giveBack_borrow) :
     Env.PinnedLinksAt D Δ (Γ.killSet Alpha) Ω₂ := by
-  have hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+  have hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value},
-      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
-        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧ π₀ ≠ π_b := by
-    intro π ℓ γ₀ σ_p_0 σ_p σ_c v_c hr
-    obtain ⟨π₀, δ₀, θ_p, θ_c, w_c, hsource, htrace⟩ :=
+      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β₀ : Lifetime) (β_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ β_c τ_p_0 σ_p σ_c w_c) ∧ π₀ ≠ π_b := by
+    intro π ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c hr
+    obtain ⟨π₀, δ₀, _, θ_p, θ_c, w_c, hsource, htrace⟩ :=
       Env.giveBack_pinnedMutBorrowOriginTrace hborrow hwrite_b hwrite_l hlinks hr
-    exact ⟨π₀, δ₀, θ_p, θ_c, w_c, hsource,
+    exact ⟨π₀, δ₀, _, θ_p, θ_c, w_c, hsource,
       Env.giveBack_pinnedOrigin_ne hdisj hwrite_b hwrite_l hr htrace⟩
-  have hloanT : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+  have hloanT : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value} {π_l' : Path} {vis : Bool} {α_l : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value},
-      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
       EnvRead Ω π_l' (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       ∃ (π'' : Path) (vis' : Bool) (α_l' : Lifetime) (τs' : List BC.Value),
         EnvRead Ω₂ π'' (.mutLoan vis' ℓ α₀ α_l' τ_f τs') := by
-    intro π ℓ γ₀ σ_p_0 σ_p σ_c v_c π_m vis α_m τ_f τs hr hml
-    obtain ⟨π₀, β₀, θ_p, θ_c, w_c, hsource, hne⟩ := hback hr
+    intro π ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c π_m vis α_m τ_f τs hr hml
+    obtain ⟨π₀, β₀, _, θ_p, θ_c, w_c, hsource, hne⟩ := hback hr
     have hnotOuter : π_m ≠ π_l := by
       intro heq
       subst heq
@@ -3606,19 +3606,19 @@ theorem Env.giveBack_pinnedLinksAt {Δ : TyVarCtx} {allowDead : Bool}
       Env.giveBack_mutLoanTarget hborrow hloan hdisj hwrite_b hwrite_l hlinks hml hnotOuter
     exact ⟨π', vis', δ, δs, hml'⟩
   refine hpin.transport ?_ hloanT
-  intro π ℓ γ₀ σ_p_0 σ_p σ_c v_c hr
-  obtain ⟨π₀, δ₀, θ_p, θ_c, w_c, hsource, htrace⟩ :=
+  intro π ℓ γ₀ β_c σ_p_0 σ_p σ_c v_c hr
+  obtain ⟨π₀, δ₀, _, θ_p, θ_c, w_c, hsource, htrace⟩ :=
     Env.giveBack_pinnedMutBorrowOriginTrace hborrow hwrite_b hwrite_l hlinks hr
   have hne := Env.giveBack_pinnedOrigin_ne hdisj hwrite_b hwrite_l hr htrace
-  obtain ⟨π', τ'_p, τ'_c, v'_c, hr', hp, hv⟩ :=
+  obtain ⟨π', β'_c, τ'_p, τ'_c, v'_c, hr', hp, hv⟩ :=
     Env.giveBack_pinnedMutBorrowTargetC hD hwf.bindingsWf hbindingsWf₁ hborrow hloan
       hwrite_b hdata_b hdisj hwrite_l hdata_l hlinks hsource hne
   have hπ : π' = π := huniq hr hr' rfl rfl
   subst hπ
   have hval := EnvRead.det hr hr'
-  injection hval with _ hα _ hτp _ hvc
+  injection hval with _ hα _ _ hτp _ hvc
   subst hα hτp hvc
-  exact ⟨π₀, θ_p, θ_c, w_c, hsource, hp, hv⟩
+  exact ⟨π₀, _, θ_p, θ_c, w_c, hsource, hp, hv⟩
 
 end BorrowCheck.LLBCA
 

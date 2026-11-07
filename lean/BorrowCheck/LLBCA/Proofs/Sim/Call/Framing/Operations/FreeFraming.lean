@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
@@ -112,6 +113,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     exact h a (by simpa only [BC.Value.lifetimes] using ha)
   have hforget_v : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v :=
     Forgettable.of_toBC_extend_nil hD hwf_v hal_box hvis hto_v hdrop
+      ((place_envRead hpl).hiddenLive Γ)
+      ((place_envRead hpl).anchorsDead_of_hiddenWf hhw hnb)
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
@@ -162,7 +165,14 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         (fun q hq => by
           change q ∈ (Ω₁.pushAnon v).outFrames.bindings at hq
           rwa [show (Ω₁.pushAnon v).outFrames = Ω₁.outFrames from rfl, hout] at hq)
-        (fun a => by simpa only [Env.consAnonList_nil] using hhidPush a)⟩,
+        (fun a => by simpa only [Env.consAnonList_nil] using hhidPush a),
+      by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
+        Env.AnchorsContained.writePush (w := v) (show Env.AnchorsContained Γ Ω from
+          hinv₀.anchorsContained) (place_envRead hpl) hwl trivial (fun _ _ => trivial)
+          ((place_envRead hpl).anchorsContained (show Env.AnchorsContained Γ Ω from
+            hinv₀.anchorsContained)) (fun a => by
+              simpa [Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using
+                hhidPush a)⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

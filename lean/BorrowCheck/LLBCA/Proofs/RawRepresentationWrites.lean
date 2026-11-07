@@ -69,7 +69,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.2.1) rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
       exact .pinnedMutBorrow rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>

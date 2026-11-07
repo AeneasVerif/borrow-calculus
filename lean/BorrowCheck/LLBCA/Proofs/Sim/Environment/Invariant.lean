@@ -88,7 +88,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
         (τ_p_0 τ_p : BC.Value) (v_cur : Value),
         (EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∨
-          ∃ τ_c, α_b = none ∧ EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ τ_p_0 τ_p τ_c v_cur)) ∧
+          ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ α_b τ_p_0 τ_p τ_c v_cur)) ∧
         relatedMutb D Δ (Γ.extend Ω.hidden []) α_l₀ α_b₀ τ_f τ_p
   /-- Every mutable borrow has a matching mutable loan (`relatedMutb`). -/
   mbToMlH : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
@@ -316,7 +316,7 @@ theorem Value.AnchorsHidden.anchorsDead {Γ : LftCtx} : ∀ {v : Value},
   | .tuple vs, h => Values.AnchorsHidden.anchorsDead (vs := vs) h
   | .mutLoan .., _ => trivial
   | .mutBorrow _ _ _ _ _ v, h => Value.AnchorsHidden.anchorsDead (v := v) h
-  | .pinnedMutBorrow _ _ _ _ _ v, h => Value.AnchorsHidden.anchorsDead (v := v) h
+  | .pinnedMutBorrow _ _ _ _ _ _ v, h => Value.AnchorsHidden.anchorsDead (v := v) h
   | .deadMutBorrow .., _ => trivial
   | .cyclicMutLoan .., _ => trivial
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h => Value.AnchorsHidden.anchorsDead (v := v) h
@@ -363,7 +363,7 @@ theorem Env.WellFormed.mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
         (τ_p_0 τ_p : BC.Value) (v_cur : Value),
         (EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∨
-          ∃ τ_c, α_b = none ∧ EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ τ_p_0 τ_p τ_c v_cur)) ∧
+          ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ α_b τ_p_0 τ_p τ_c v_cur)) ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p := by
   obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := h.mlToMbH hr
   exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel.1, hrel.2.mono (BC.Ctx.Le.extend_nil Γ _)⟩
@@ -876,7 +876,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ res_b α₀ α τ_p τs β₀ β τ_f₀ τ_f,
         v = .resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f₀ τ_f) ∨
       (∃ Α_c β₀ β τ_f₀ τ_f τ_p τs, v = .cyclicResBorrow ℓ Α_c β₀ β τ_f₀ τ_f τ_p τs) ∨
-      (∃ α₀ τ_p₀ τ_p τ_c w, v = .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) := by
+      (∃ α₀ β_c τ_p₀ τ_p τ_c w, v = .pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w) := by
   cases v with
   | lit => simp [Value.mutBorrowId]
   | ifThenElse => simp [Value.mutBorrowId]
@@ -905,18 +905,18 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
 
 /-- `Value.mutBorrowId_eq_some_iff` for a value that is not a pinned mutable borrow. -/
 theorem Value.mutBorrowId_eq_some_of_not_pinned {v : Value} {ℓ : LoanId}
-    (h : v.mutBorrowId = some ℓ) (hn : ∀ α₀ τ_p₀ τ_p τ_c w, v ≠ .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) :
+    (h : v.mutBorrowId = some ℓ) (hn : ∀ α₀ β_c τ_p₀ τ_p τ_c w, v ≠ .pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w) :
       (∃ α₀ α τ_p₀ τ_p w, v = .mutBorrow ℓ α₀ α τ_p₀ τ_p w) ∨
       (∃ Α_c β τ_p_0 τ_p τ_c_0 τ_c w, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w) ∨
       (∃ res_b α₀ α τ_p τs β₀ β τ_f₀ τ_f,
         v = .resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f₀ τ_f) ∨
       (∃ Α_c β₀ β τ_f₀ τ_f τ_p τs, v = .cyclicResBorrow ℓ Α_c β₀ β τ_f₀ τ_f τ_p τs) := by
-  rcases Value.mutBorrowId_eq_some_iff.mp h with h1 | h2 | h3 | h4 | ⟨a, b, c, d, w, rfl⟩
+  rcases Value.mutBorrowId_eq_some_iff.mp h with h1 | h2 | h3 | h4 | ⟨a, b, c, d, e, w, rfl⟩
   · exact Or.inl h1
   · exact Or.inr (Or.inl h2)
   · exact Or.inr (Or.inr (Or.inl h3))
   · exact Or.inr (Or.inr (Or.inr h4))
-  · exact (hn a b c d w rfl).elim
+  · exact (hn a b c d e w rfl).elim
 
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
@@ -983,9 +983,11 @@ def Value.ForgetFreeAlong : Value → PathElems → Prop
   | _, [] => True
   | v, e :: P => v.forgetSourceAt e = none ∧ ∀ c, v.childAt e = some c → c.ForgetFreeAlong P
 
-/-- The hard initial lifetimes of a node: those whose liveness `Value.HardHeadLive` asks. -/
+/-- The hard initial lifetimes of a node: those whose liveness `Value.HardHeadLive` asks, and
+    `α₀` of a virtual mutable loan (asked by `no_lifetime_for`). -/
 def Value.hardInitLfts : Value → Finset Lifetime
   | .mutLoan _ _ α₀ _ _ _ => {α₀}
+  | .virtualMutLoan α₀ _ _ _ _ => {α₀}
   | .resLoan res _ α₀ _ _ _ _ β₀ _ _ _ => if res then {α₀, β₀} else {β₀}
   | .resBorrow _ _ α₀ _ _ _ β₀ _ _ _ => {α₀, β₀}
   | .cyclicResLoan _ _ _ β₀ _ _ _ _ => {β₀}
@@ -1016,6 +1018,12 @@ def Env.OuterRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω 
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
       ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC
 
+/-- Contained fold anchors of an environment: `anchors_contained(Γ ∪ {hidden(Ω), ∅}, v)` for every
+    binding `(b, v)` of `Ω` (`doc/Proofs/llbca.typ`, § Self-referential values, *Contained fold
+    anchors*). -/
+def Env.AnchorsContained (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained (Γ.extend Ω.hidden [])
+
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. With no held
@@ -1043,6 +1051,9 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `outer_revealed_covered(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential
       values). -/
   outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω)
+  /-- Contained fold anchors (`doc/Proofs/llbca.typ`, § Self-referential values, *Contained fold
+      anchors*). -/
+  anchorsContained : Env.AnchorsContained Γ (Env.consAnonList held Ω)
 
 /-- `outer_revealed_covered` only reads the named bindings of the outer frames: it survives a step
     that keeps them, does not unfreeze nor unhide a lifetime, and weakens
@@ -1524,16 +1535,17 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCt
     `Env.ReorgInvariant.pinnedLinks` gives through `Reorg-EndLifetimes`, where
     `ReorgEnd-PinnedMutableBorrow-Kill` consumes the loan. -/
 def Env.PinnedLoans (Ω : Env) : Prop :=
-  ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
-    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+  ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs)
 
 /-- `pinned_links` with its typings stated in a fixed context `Ξ`: `Env.PinnedLinks D Δ Γ Ω` is
     `Env.PinnedLinksAt D Δ (Γ ∪ {hidden(Ω), ∅}) Ω`. -/
 def Env.PinnedLinksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : LftCtx) (Ω : Env) : Prop :=
-  ∀ ⦃π_b : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p τ_c : BC.Value⦄ ⦃v_c : Value⦄,
-    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+  ∀ ⦃π_b : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃β_c : Option Lifetime⦄ ⦃τ_p_0 τ_p τ_c : BC.Value⦄
+    ⦃v_c : Value⦄,
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
       BC.Subtype D Δ.toBC Ξ ∅ τ_p τ_f ∧
@@ -1541,16 +1553,16 @@ def Env.PinnedLinksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : LftCtx) (Ω : Env) 
 
 theorem Env.PinnedLinks.at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Env.PinnedLinks D Δ Γ Ω) : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω :=
-  fun _ _ _ _ _ _ _ hr => h _ _ _ _ _ _ _ hr
+  fun _ _ _ _ _ _ _ _ hr => h _ _ _ _ _ _ _ _ hr
 
 theorem Env.PinnedLinksAt.toPinnedLinks {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω) :
     Env.PinnedLinks D Δ Γ Ω :=
-  fun _ _ _ _ _ _ _ hr => h hr
+  fun _ _ _ _ _ _ _ _ hr => h hr
 
 theorem Env.PinnedLinksAt.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {Ω : Env} (h : Env.PinnedLinksAt D Δ Ξ Ω) : Env.PinnedLoans Ω := by
-  intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
   obtain ⟨π_l, vis, α_l, τ_f, τs, hl, -, -⟩ := h hr
   exact ⟨π_l, vis, α₀, α_l, τ_f, τs, hl⟩
 
@@ -1567,22 +1579,22 @@ theorem Env.PinnedLinksAt.toPinnedLinks_of_hidden {D : BC.DeclCtx} {Δ : TyVarCt
     the origin's) and a target map for the loans of the pinned borrows that survive. -/
 theorem Env.PinnedLinksAt.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {Ω Ω' : Env} (h : Env.PinnedLinksAt D Δ Ξ Ω)
-    (horigin : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (horigin : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value},
-      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ (π₀ : Path) (σ_p σ_c : BC.Value) (w_c : Value),
-        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 σ_p σ_c w_c) ∧
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 σ_p σ_c w_c) ∧
         BC.Subtype D Δ.toBC Ξ ∅ τ_p σ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v_c.toBC w_c.toBC)
-    (hloan : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (hloan : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value} {π_l : Path} {vis : Bool} {α_l : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value},
-      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       ∃ (π_l' : Path) (vis' : Bool) (α_l' : Lifetime) (τs' : List BC.Value),
         EnvRead Ω' π_l' (.mutLoan vis' ℓ α₀ α_l' τ_f τs')) :
     Env.PinnedLinksAt D Δ Ξ Ω' := by
-  intro π ℓ α₀ τ_p_0 τ_p τ_c v_c hr
-  obtain ⟨π₀, σ_p, σ_c, w_c, hr₀, hp, hv⟩ := horigin hr
+  intro π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
+  obtain ⟨π₀, β'_c, σ_p, σ_c, w_c, hr₀, hp, hv⟩ := horigin hr
   obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hpf, ht⟩ := h hr₀
   obtain ⟨π_l', vis', α_l', τs', hl'⟩ := hloan hr hl
   exact ⟨π_l', vis', α_l', τ_f, τs', hl', BC.Subtype.trans hp hpf, BC.Subtype.trans hv ht⟩
@@ -1591,34 +1603,34 @@ theorem Env.PinnedLinksAt.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCt
     the unicity of borrows after the step. -/
 theorem Env.pinnedOrigin_of_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {Ω Ω' : Env}
-    (hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value},
-      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
-        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c))
-    (hfwd : ∀ {π₀ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ β'_c τ_p_0 σ_p σ_c w_c))
+    (hfwd : ∀ {π₀ : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value},
-      EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
-        EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π' : Path) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+        EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v'_c) ∧
         BC.Subtype D Δ.toBC Ξ ∅ τ'_p τ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v'_c.toBC v_c.toBC)
     (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π) :
-    ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
-      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ (π₀ : Path) (σ_p σ_c : BC.Value) (w_c : Value),
-        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 σ_p σ_c w_c) ∧
+    ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 σ_p σ_c w_c) ∧
         BC.Subtype D Δ.toBC Ξ ∅ τ_p σ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v_c.toBC w_c.toBC := by
-  intro π ℓ α₀ τ_p_0 τ_p τ_c v_c hr
-  obtain ⟨π₀, β₀, σ_p, σ_c, w_c, hr₀⟩ := hback hr
-  obtain ⟨π', τ'_p, τ'_c, v'_c, hr', hp, hv⟩ := hfwd hr₀
+  intro π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
+  obtain ⟨π₀, β₀, β'_c, σ_p, σ_c, w_c, hr₀⟩ := hback hr
+  obtain ⟨π', β''_c, τ'_p, τ'_c, v'_c, hr', hp, hv⟩ := hfwd hr₀
   have hπ : π' = π := huniq hr hr' rfl rfl
   subst hπ
   have hval := EnvRead.det hr hr'
-  injection hval with _ hα _ hτp _ hvc
+  injection hval with _ hα _ _ hτp _ hvc
   subst hα hτp hvc
-  exact ⟨π₀, σ_p, σ_c, w_c, hr₀, hp, hv⟩
+  exact ⟨π₀, β'_c, σ_p, σ_c, w_c, hr₀, hp, hv⟩
 
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.

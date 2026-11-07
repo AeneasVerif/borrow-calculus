@@ -27,7 +27,7 @@ def Value.deadMbCount : Value → Nat
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
   | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ | .fnPtr .. => 0
-  | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ v
+  | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
@@ -58,7 +58,7 @@ theorem Values.deadMbCount_set :
 /-- A pin removes exactly one dead mutable borrow. -/
 theorem Write.deadMbCount_pin {w w' nv : Value} {P : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
-    (hw : Write w P nv w') (hnv : nv = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) :
+    (hw : Write w P nv w') (hnv : nv = .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) :
     Read w P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → w'.deadMbCount + 1 = w.deadMbCount := by
   induction hw with
   | base hP hout =>
@@ -124,7 +124,7 @@ theorem EnvWrite.deadMbCount_pin {Ω Ω' : Env} {π : Path} {b : BC.Binder} {roo
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (hget : Ω.bindings[π.pos]? = some (b, root))
     (hr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
     Ω'.deadMbCount < Ω.deadMbCount := by
   obtain ⟨hl, hwv, hΩ⟩ := hw
   rename_i root₀ out
@@ -391,8 +391,8 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
         (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
         (hcw.weak hD).toBCWF.toL (hcw.weak hD).toBC_closed hτ.closed
         (hsubΓ.mono hh.ctxLe_base)
-    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
-    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
+    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
         (Ω.update π.pos out) := .base hl hwv rfl
     obtain ⟨hr₁, hinv₁, hto₁⟩ :=
       hinv.pinDeadMutBorrow hget hrr (.of_visibleAlong hva) hsub hw (.inl hlt)

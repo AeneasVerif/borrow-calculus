@@ -114,8 +114,8 @@ theorem Value.rename_id : ∀ v : Value, v.rename id = v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.rename, renameBC_id, Value.rename_id v, optMap_id, optMap_id_fun,
         Finset.image_id]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
-      simp only [Value.rename, renameBC_id, Value.rename_id v, id]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.rename, renameBC_id, Value.rename_id v, optMap_id, id]
   | .virtualMutLoan _ _ v _ _ => by
       simp only [Value.rename, renameBC_id, renameBCs_id, Value.rename_id v, id]
   | .fakeMutLoan _ v => by simp only [Value.rename, Value.rename_id v, optMap_id]

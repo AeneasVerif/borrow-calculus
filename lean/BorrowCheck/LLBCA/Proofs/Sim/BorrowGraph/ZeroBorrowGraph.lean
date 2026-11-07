@@ -22,7 +22,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
-  | .pinnedMutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
+  | .pinnedMutBorrow ℓ _ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
   | .adt _ _ _ _ _ vs _ _ _ => Values.BorrowBound R vs
   | .virtualMutLoan _ _ v _ _ => v.BorrowBound R
@@ -84,7 +84,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
   | mutBorrow id α₀ α τ_p current
   | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
-  | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c current =>
+  | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c current =>
       cases hid
       exact h.1
   | lit q l
@@ -167,7 +167,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro v ih h
     exact ih (fun hr => h (.derefBox rfl rfl hr))
   case pinnedMutBorrow =>
-    intro ℓ α₀ τ_p_0 τ_p τ_c v ih h
+    intro ℓ α₀ β_c τ_p_0 τ_p τ_c v ih h
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.pinnedMutBorrow rfl rfl hr))⟩
   case mutBorrow =>

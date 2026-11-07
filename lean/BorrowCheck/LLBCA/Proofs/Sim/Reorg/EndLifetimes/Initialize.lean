@@ -256,8 +256,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
       have hlinks : Env.PinnedLinks D Δ Γ Ω := by simpa [Env.consAnonList] using hinv.pinnedLinks
       have hle := BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
         (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
-      intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
-      obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hlinks _ _ _ _ _ _ _ hr
+      intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
+      obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hlinks _ _ _ _ _ _ _ _ hr
       exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hle, ht.mono hle⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}

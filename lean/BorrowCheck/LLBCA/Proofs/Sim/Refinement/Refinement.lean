@@ -4,6 +4,7 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicAnchors
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
@@ -119,7 +120,8 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hacyc' : (Ω.update i v').BorrowDepAcyclic)
     (hsel : (Ω.update i v').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillSteps D Δ Γ (Ω.update i v'))
-    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i v')) :
+    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i v'))
+    (hac' : Env.AnchorsContained Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -130,7 +132,8 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid := hcheck.hidden_eq hlook
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => by rw [hhid]; exact (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simpa only [Env.consAnonList_nil] using horc⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simpa only [Env.consAnonList_nil] using horc,
+    by simpa only [Env.consAnonList_nil] using hac'⟩
   rotate_left 5
   · simpa only [Env.consAnonList_nil] using hsel.1
   · simpa only [Env.consAnonList_nil] using hsel.2.1
@@ -326,6 +329,8 @@ theorem DirectRefine.initial_preserves
       hinv.selfref_nil)
     (Env.OuterRevealedCovered.checkedView hinv hlook hcheck (.inl ⟨Pi, ℓ, α₀, τ₀, τ'₀, τ, α,
       hread, hsub, hwrite⟩))
+    (Env.AnchorsContained.update (show Env.AnchorsContained Γ Ω from hinv.anchorsContained) hlook (fun a => by rw [hhid])
+      (hwrite.anchorsContained hread trivial (fun _ _ => trivial)))
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -383,6 +388,8 @@ theorem DirectRefine.current_preserves
       hinv.selfref_nil)
     (Env.OuterRevealedCovered.checkedView hinv hlook hcheck (.inr (.inl ⟨Pi, ℓ, α₀, τ₀, τ, τ', α,
       hspine, hsub, hwrite⟩)))
+    (Env.AnchorsContained.update (show Env.AnchorsContained Γ Ω from hinv.anchorsContained) hlook (fun a => by rw [hhid])
+      (hwrite.anchorsContained hspine.read_target trivial (fun _ _ => trivial)))
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -437,6 +444,10 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (henv.borrowDepAcyclic hinv.borrowDepAcyclic) hsel
     (Env.OuterRevealedCovered.checkedView hinv hlook hcheck (.inr (.inr ⟨hrel, hpairs, hob,
       hinit⟩)))
+    (Env.AnchorsContained.update (show Env.AnchorsContained Γ Ω from hinv.anchorsContained) hlook (fun a => by rw [hhid])
+      (hrel.anchorsContained (Value.WellFormed.cons_anchor hwf.declsWf (by
+        obtain ⟨b', old, hget', hwfv, -⟩ := hcheck
+        exact hwfv))))
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

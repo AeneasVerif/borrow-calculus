@@ -83,8 +83,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-PinnedMutableBorrow -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c → Moveable D Δ Ω v
+      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}

@@ -934,9 +934,13 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact (ha.not_from_blocked (by
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
-  | pinnedMutBorrow ℓ a₀ τ_p_0 τ_p τ_c child =>
-      exact (ha.not_from_blocked (by
-        simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+  | pinnedMutBorrow ℓ a₀ β_c τ_p_0 τ_p τ_c child =>
+      cases β_c with
+      | some b => exact (hw.2.2.2.2.2.2.not_live hl.2.1).elim
+      | none =>
+          exact (ha.not_from_blocked (by
+            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_none])).elim
   | box child =>
       simp only [Value.toBC] at ha hwrite
       cases ha with

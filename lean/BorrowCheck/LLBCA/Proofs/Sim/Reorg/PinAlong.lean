@@ -254,7 +254,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {α₀ : Lifetime} {τ_
 private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     v = .mutBorrow ℓ α₀ none τ_p_0 τ_p v_c →
-      SharedSubtypeVT D Δ Γ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) τ := by
+      SharedSubtypeVT D Δ Γ (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) τ := by
   induction h with
   | mutBorrow hv hτ hge hcompat hin =>
       intro he
@@ -270,7 +270,7 @@ private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : 
       subst he
       refine .bot hτ ?_
       unfold CompatType at hc ⊢
-      rw [show (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).toBC =
+      rw [show (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).toBC =
         (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC by simp [Value.toBC]]
       exact hc
   | mutLoanRight hτ _ ih => exact fun he => .mutLoanRight hτ (ih he)
@@ -287,16 +287,17 @@ private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : 
       cases hv
 
 private theorem pin_toBC {v v' : Value} {S : PathElems}
-    (hr : Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hw : Write v S (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) v') :
+    (hr : Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
+    (hw : Write v S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) v') :
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp [Value.toBC])
 
 private theorem SharedSubtypeVT.pin_combine {Γ : BC.LftCtx} {c : Value} {τ : BC.Value}
     (hc : SharedSubtypeVT D Δ Γ c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
-      Write c S (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) c' → SharedSubtypeVT D Δ Γ c' τ)
+      Write c S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) c' → SharedSubtypeVT D Δ Γ c' τ)
     {S : PathElems} {c' : Value} (hr : Read c S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hw : Write c S (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) c') : SharedSubtypeVT D Δ Γ c' τ := by
+    (hw : Write c S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) c') : SharedSubtypeVT D Δ Γ c' τ := by
   by_cases hS : S = []
   · subst hS
     cases hw with
@@ -311,7 +312,7 @@ private theorem SharedSubtypeVT.pin_combine {Γ : BC.LftCtx} {c : Value} {τ : B
 private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
-      Write v S (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) v' → SharedSubtypeVT D Δ Γ v' τ := by
+      Write v S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) v' → SharedSubtypeVT D Δ Γ v' τ := by
   induction h with
   | lit hv =>
       intro S v' hS hr hw
@@ -682,7 +683,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
 /-- Shared views survive the pin of a dead mutable borrow anywhere inside the value. -/
 theorem SharedSubtypeVT.pin {Γ : BC.LftCtx} {v v' : Value} {τ : BC.Value}
     {S : PathElems} (h : SharedSubtypeVT D Δ Γ v τ) (hr : Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hw : Write v S (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) v') : SharedSubtypeVT D Δ Γ v' τ :=
+    (hw : Write v S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) v') : SharedSubtypeVT D Δ Γ v' τ :=
   pin_combine h (fun hS hr hw => h.pin_aux hS hr hw) hr hw
 
 end SharedSubtype
@@ -694,13 +695,13 @@ theorem Value.WellFormed.pin_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     {Α : BC.LftSet} {ad : Bool}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (h : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).WellFormed D Δ Γ Α ad) (hD : D.WellFormed) :
-    (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).WellFormed D Δ Γ Α ad := by
+    (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).WellFormed D Δ Γ Α ad := by
   obtain ⟨_, hcompat, hle, hcw, hτ⟩ := h
   have hcw' : v_c.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true := by
     cases ad with
     | false => exact hcw.mono_allowDead hD
     | true => exact hcw
-  exact ⟨hle, BC.Compat.symm hcompat, .refl rfl, hcw', hτ, (hcw.weak hD).toBCWF⟩
+  exact ⟨hle, BC.Compat.symm hcompat, .refl rfl, hcw', hτ, (hcw.weak hD).toBCWF, .empty⟩
 
 /-- **A write along a pin path keeps well-formedness** when the written node keeps the BC view
     and the well-formedness of the node it replaces. -/

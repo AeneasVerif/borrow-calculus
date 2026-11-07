@@ -100,8 +100,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c
         (v.cyclicSnapshot bases true (BC.LftSet.filterLe bases.ctx (some α₀) A))
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden A) τ_f τs

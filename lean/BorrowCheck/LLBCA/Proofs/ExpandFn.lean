@@ -35,8 +35,8 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
         (τ_c.expandFn s b) (expandFn s b v)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c.expandFn s b)
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c.expandFn s b)
         (expandFn s b v)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (expandFn s b v) (τ_f.expandFn s b)

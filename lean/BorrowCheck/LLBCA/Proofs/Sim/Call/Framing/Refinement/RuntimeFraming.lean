@@ -99,10 +99,11 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         optional_fixed h.1.1.1.1.1.2, substLifetimes_fixed τ_p_0 h.1.1.1.1.2,
         substLifetimes_fixed τ_p h.1.1.1.2, substLifetimes_fixed τ_c_0 h.1.1.2,
         substLifetimes_fixed τ_c h.1.2, runtimeValue_substLifetimes_fixed v h.2]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_singleton,
         or_imp, forall_and, forall_eq] at h
-      simp only [Value.substLifetimes, h.1.1.1.1, substLifetimes_fixed τ_p_0 h.1.1.1.2,
+      simp only [Value.substLifetimes, h.1.1.1.1.1, optional_fixed h.1.1.1.1.2,
+        substLifetimes_fixed τ_p_0 h.1.1.1.2,
         substLifetimes_fixed τ_p h.1.1.2, substLifetimes_fixed τ_c h.1.2,
         runtimeValue_substLifetimes_fixed v h.2]
   | virtualMutLoan α₀ α v τ_f τs =>

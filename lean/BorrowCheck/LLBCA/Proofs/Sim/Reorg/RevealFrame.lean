@@ -76,7 +76,7 @@ theorem Value.Frozen.substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ Γ' : BC
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.2.1,
         Value.Frozen.substLifetimes_perm ρ hρ v h.2.2.2.2.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ v, h => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v, h => by
       simp only [Value.substLifetimes, Value.Frozen] at h ⊢
       exact h.1.elim
   | .virtualMutLoan _ _ v _ τs, h => by

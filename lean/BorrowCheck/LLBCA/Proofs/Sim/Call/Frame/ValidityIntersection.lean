@@ -117,11 +117,11 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
         runtime_valid_intersection v hΓ.2.2.2.2.2.2 hΞ.2.2.2.2.2.2⟩
-  | pinnedMutBorrow ℓ α₀ τp_0 τp τc v =>
-      exact ⟨live_intersection hΓ.1 hΞ.1,
-        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
-        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
-        runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+  | pinnedMutBorrow ℓ α₀ β_c τp_0 τp τc v =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2.2.2 hΞ.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τf τs =>
       exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
         runtime_valid_intersection v hΓ.2.2.1 hΞ.2.2.1,

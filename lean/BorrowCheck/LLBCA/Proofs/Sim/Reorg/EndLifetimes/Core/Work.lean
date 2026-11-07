@@ -249,10 +249,10 @@ private theorem ToBC.sizeOf_le_transportWork
           have hαs := sizeOf_coe_opt_le α
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
-          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec,
-            Option.none.sizeOf_spec]
+          have hβs := sizeOf_coe_opt_le β_c
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
       | virtualMutLoan α₀ α inner τ_f τs =>
           have hα₀s := sizeOf_coe_lft_le α₀
@@ -344,7 +344,7 @@ private noncomputable def Value.transportWorkAt
       | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
-      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
+      | .pinnedMutBorrow _ _ _ _ _ _ v, .deref => v.transportWorkAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.transportWorkAt P
       | .virtualMutLoan _ _ v _ _, .loan =>

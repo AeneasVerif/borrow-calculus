@@ -162,7 +162,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | box v
   | mutBorrow id α₀ α τ_p v
   | deadMutBorrow α τ_p τ_c v
-  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c v
+  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c v
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
@@ -314,7 +314,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
       | lit l
       | box v
       | mutBorrow id α₀ α τ_p v
-      | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c v
+      | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c v
       | shrBorrow id α₀ τ₀ α τ | fnPtr f τs τ_fn => simp [Value.zeroLoans] at hmem
   exact aux (sizeOf v) v le_rfl h
 
@@ -358,7 +358,7 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .ifThenElse _ _ v _ _ => v.ownerZeroKeys
-  | .mutBorrow ℓ _ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ _ _ v | .pinnedMutBorrow ℓ _ _ _ _ v
+  | .mutBorrow ℓ _ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ _ _ v | .pinnedMutBorrow ℓ _ _ _ _ _ v
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
@@ -507,7 +507,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           · exact ⟨[], _, v, .base rfl rfl, rfl, rfl⟩
           · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) h rfl
             exact ⟨.cycle :: P, w, d, .cyclicMutBorrow rfl rfl hr, hc, hz⟩
-      | pinnedMutBorrow id α₀ τ_p_0 p c v =>
+      | pinnedMutBorrow id α₀ β_c τ_p_0 p c v =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
           · exact ⟨[], _, v, .base rfl rfl, rfl, rfl⟩
@@ -647,7 +647,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
           obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, htrace⟩ :=
             hsub.cyclicLinks.borrowOrigin hinner
           exact ⟨⟨π.pos, Q₀⟩, _, inner, .base hlook₀ hread₀, rfl, rfl⟩
-      | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c inner =>
+      | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c inner =>
           have hm := hinner.ownerZeroKeys_mem hid
           rw [hsub.ownerZeroKeys] at hm
           obtain ⟨Q, w, c, hr₀, hc, hz⟩ := Value.ownerZeroKeys_read hm

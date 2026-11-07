@@ -73,11 +73,12 @@ inductive Value where
   | cyclicMutBorrow :
       LoanId → BC.LftSet → Option Lifetime → BC.Value → BC.Value → BC.Value → BC.Value →
         Value → Value
-  /-- Pinned mutable borrow `PMB ℓ α₀ τ_(p,0) (τ_p | τ_c) v_cur`: a borrow that BC sees as
-      dead (`&∅ mut (τ_p | τ_c)`) and whose content `v_cur` is no longer subtyped: BC's
-      current view `τ_c` is stored apart, so that `v_cur` keeps its kill-step. -/
+  /-- Pinned mutable borrow `PMB ℓ α₀ β? τ_(p,0) (τ_p | τ_c) v_cur`: a borrow that BC sees as
+      dead (`&β? mut (τ_p | τ_c)`, `β?` dead and nonempty only during lifetime-ending
+      reorganization) and whose content `v_cur` is no longer subtyped: BC's current view `τ_c`
+      is stored apart, so that `v_cur` keeps its kill-step. -/
   | pinnedMutBorrow :
-      LoanId → Lifetime → BC.Value → BC.Value → BC.Value → Value → Value
+      LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → BC.Value → Value → Value
   /-- Virtual mutable loan `VML α₀ α v τ_f τs`. -/
   | virtualMutLoan :
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
@@ -163,7 +164,7 @@ def Value.loans : Value → List LoanId
   | .deadMutBorrow _ _ _ _ _ => []
   | .cyclicMutLoan _ ℓ _ _ _ _ => [ℓ]
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v_cur => ℓ :: v_cur.loans
-  | .pinnedMutBorrow ℓ _ _ _ _ v_cur => ℓ :: v_cur.loans
+  | .pinnedMutBorrow ℓ _ _ _ _ _ v_cur => ℓ :: v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
   | .shrLoan _ ℓ _ v => ℓ :: v.loans
@@ -201,7 +202,7 @@ def Value.hidden : Value → List Lifetime
   | .deadMutBorrow .. => []
   | .cyclicMutLoan .. => []
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.hidden
-  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.hidden
+  | .pinnedMutBorrow _ _ _ _ _ _ v_cur => v_cur.hidden
   | .virtualMutLoan _ _ v _ _ => v.hidden
   | .fakeMutLoan _ v => v.hidden
   | .shrLoan _ _ _ v => v.hidden
@@ -251,7 +252,7 @@ def Value.loanId : Value → Option LoanId
 def Value.mutBorrowId : Value → Option LoanId
   | .mutBorrow ℓ _ _ _ _ _ => some ℓ
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ _ => some ℓ
-  | .pinnedMutBorrow ℓ _ _ _ _ _ => some ℓ
+  | .pinnedMutBorrow ℓ _ _ _ _ _ _ => some ℓ
   | .resBorrow _ ℓ _ _ _ _ _ _ _ _ => some ℓ
   | .cyclicResBorrow ℓ _ _ _ _ _ _ _ => some ℓ
   | _ => none
@@ -288,8 +289,9 @@ def Value.lifetimes : Value → Finset Lifetime
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪
         τ_c_0.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
-  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
-      {α₀} ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
+  | .pinnedMutBorrow _ α₀ β τ_p_0 τ_p τ_c v =>
+      {α₀} ∪ optionalLifetimeSet β ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪
+        v.lifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪
         v.lifetimes ∪ τ_f.lifetimes ∪
@@ -353,8 +355,9 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪
         τ_c_0.allLifetimes ∪ τ_c.allLifetimes ∪ v.allLifetimes
-  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
-      {α₀} ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪ v.allLifetimes
+  | .pinnedMutBorrow _ α₀ β τ_p_0 τ_p τ_c v =>
+      {α₀} ∪ optionalLifetimeSet β ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪
+        τ_c.allLifetimes ∪ v.allLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪ v.allLifetimes ∪ τ_f.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
@@ -409,7 +412,7 @@ def Value.symbols : Value → Finset SymbolId
       τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c_0.symbols ∪ τ_c.symbols
   | .cyclicMutBorrow _ _ _ τ_p_0 τ_p τ_c_0 τ_c v =>
       τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c_0.symbols ∪ τ_c.symbols ∪ v.symbols
-  | .pinnedMutBorrow _ _ τ_p_0 τ_p τ_c v =>
+  | .pinnedMutBorrow _ _ _ τ_p_0 τ_p τ_c v =>
       τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c.symbols ∪ v.symbols
   | .virtualMutLoan _ _ v τ_f τs =>
       v.symbols ∪ τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
@@ -452,8 +455,8 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.substSymbols σ) (τ_p.substSymbols σ)
         (τ_c_0.substSymbols σ) (τ_c.substSymbols σ) (v.substSymbols σ)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ (τ_p_0.substSymbols σ) (τ_p.substSymbols σ)
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β (τ_p_0.substSymbols σ) (τ_p.substSymbols σ)
         (τ_c.substSymbols σ) (v.substSymbols σ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.substSymbols σ) (τ_f.substSymbols σ)
@@ -560,10 +563,10 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       BC.Value.Expand s b τ_c τ'_c →
       Expand s b v_c v'_c →
       Expand s b v v'
-  | pinnedMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c : BC.Value} {v_c v'_c : Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
-      v' = .pinnedMutBorrow ℓ α₀ τ'_p_0 τ'_p τ'_c v'_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      v' = .pinnedMutBorrow ℓ α₀ β τ'_p_0 τ'_p τ'_c v'_c →
       BC.Value.Expand s b τ_p_0 τ'_p_0 →
       BC.Value.Expand s b τ_p τ'_p →
       BC.Value.Expand s b τ_c τ'_c →
@@ -921,7 +924,7 @@ attribute [typst "avmb" [true, true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true, true]] Value.deadMutBorrow
 attribute [typst "avcml" [true, true, true, true, true, true]] Value.cyclicMutLoan
 attribute [typst "avcmb" [true, true, true, true, true, true, true, true]] Value.cyclicMutBorrow
-attribute [typst "avpmb" [true, true, true, true, true, true]] Value.pinnedMutBorrow
+attribute [typst "avpmb" [true, true, true, true, true, true, true]] Value.pinnedMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
 attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan

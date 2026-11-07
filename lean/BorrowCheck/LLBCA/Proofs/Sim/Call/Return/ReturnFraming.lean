@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Pop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.ReturnReorg
 
 @[expose] public section
@@ -124,6 +125,7 @@ theorem restore_call_return_framed
     (hexact : Ω_r.outFrames.toBC = saved.toBC)
     (houter : Env.OuterFramesFrozen Γ (Env.consAnonList args saved))
     {X : List Lifetime} (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen X Ω_r.outFrames)
+    (hrevc : Env.RevealPayload D Δ (Γ.extend X []) (Γ_b.frozen \ Γ.frozen) Ω_r.outFrames)
     (hX : ∀ a ∈ (Env.consAnonList held Ω_r.popFrame).hidden, a ∈ X)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings,
@@ -141,17 +143,14 @@ theorem restore_call_return_framed
     exact Value.Frozen.mono hf (hv b hb hr)
   have ho : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω_r.popFrame) :=
     call_outerFrozen hframe houter
-  /- TODO(selfref): the carried caller copy of `outer_revealed_covered`
-     (`reports/bc3-assess-outer-bot.md` §3, row Body-Return): the hard initial lifetimes frozen in
-     the callee's context `Γ_b` but not in the caller's `Γ` are caller lifetimes, covered in the
-     caller before the call and dropped by the callee's invariant (they are frozen there). Missing:
-     an `Env.CallerRevealedCovered` hypothesis carried from the call like `hkill`
-     (`Env.CallerKillSteps`, through `FrameTransport`, `KillCarry`, `PreparationCarry` and
-     `EndCarry`), and the lemma that the callee's steps keep an outer cover `w` forgettable (they
-     only give back into revealed loans below `w`, row Reorg-EndLifetimes). -/
+  /- The carried caller copy of `outer_revealed_covered` (`reports/bc3-hcs-design-v16.md` §5.10):
+     the hard initial lifetimes frozen in the callee's context `Γ_b` but not in the caller's `Γ`
+     are caller lifetimes, whose covers the callee's invariant drops; they are carried step by step
+     through the callee body (`Env.RevealCarry`, within `Env.KillCarry`), with a transfer from the
+     callee's own invariant at a collapse onto a frozen name (`Env.KillCarry.collapse`). -/
   have hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen
-      (Env.consAnonList held Ω_r.popFrame).hidden (Env.consAnonList held Ω_r.popFrame) := by
-    sorry
+      (Env.consAnonList held Ω_r.popFrame).hidden (Env.consAnonList held Ω_r.popFrame) :=
+    hrevc.callerRevealedCovered (by rw [Env.outFrames_consAnonList, popFrame_outFrames]) hX
   have hi' := return_restore_held hΓ hcon hty hvΓ ho (hkill.popFrame.mono_hidden hX) hrev hi
   refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩
   rw [popFrame_outFrames]

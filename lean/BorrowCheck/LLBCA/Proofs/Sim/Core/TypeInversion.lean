@@ -282,7 +282,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
     (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
     (∃ ℓ Α_c τ_p_0 τ_c_0 v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
-    (∃ ℓ α₀ τ_p_0 v_c, α = none ∧ v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) ∨
+    (∃ ℓ α₀ τ_p_0 v_c, v = .pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) := by
@@ -310,12 +310,11 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     subst hα
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, promise₀, current₀, inner, hv⟩))
   case pinnedMutBorrow =>
-    intro ℓ α₀ promise₀ promise current inner hv hτ
+    intro ℓ α₀ β_c promise₀ promise current inner hv hτ
     obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
-    simp only [BC.LftVar.monadLift_eq_ofOpt] at hα
-    cases α with
-    | none => exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, promise₀, inner, rfl, hv⟩)))
-    | some a => simp [BC.LftVar.ofOpt] at hα
+    simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
+    subst hα
+    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, promise₀, inner, hv⟩)))
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩))))

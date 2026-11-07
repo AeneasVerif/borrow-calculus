@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryRoots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
@@ -285,10 +286,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · simp [Value.initLfts] at hi
       · exact hinv.hiddenPinned x v (by rw [hsb]; exact List.mem_append_right _ hΩ)
     · change Env.PinnedLinks D Δ Γ.freeze target
-      intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+      intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
       obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
       obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
-        hinv.pinnedLinks π₀ ℓ α₀ τ_p_0 τ_p τ_c v_c hr₀
+        hinv.pinnedLinks π₀ ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr₀
       rw [hhidT]
       exact ⟨rootPath (entryRoot locals.length args.length) π_l, vis, α_l, τ_f, τs, hfwd hl,
         BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
@@ -312,11 +313,30 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · exact HasType.mono hle (hn (Or.inr h))
         · exact HasType.mono hle
             (hinv.frozenKillSteps.2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀ (Or.inl hα) hfold' h)
+  -- the callee frame adds bottoms only; the context is frozen, with the same dead lifetimes
+  have hacT : Env.AnchorsContained Γ.freeze (Env.consAnonList [] target) := by
+    have hle : BC.Ctx.Le (Γ.extend source.hidden []) (Γ.freeze.extend source.hidden []) :=
+      BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live
+    have hac : Env.AnchorsContained Γ source := hinv.anchorsContained
+    have hsrc : ∀ w ∈ args ++ Ω.bindings.map Prod.snd,
+        w.AnchorsContained (Γ.freeze.extend source.hidden []) := by
+      rw [← hsource]
+      intro w hw
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hw
+      exact (hac p.1 p.2 hp).ctxLe hle
+    rw [Env.consAnonList_nil]
+    intro b v hm
+    rw [hhidT]
+    refine entry_forall (locals := locals) (out := out) hsrc (fun w hw => ?_) trivial v ?_
+    · obtain ⟨p, -, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hw)
+      trivial
+    · rw [← htarget]
+      exact List.mem_map.mpr ⟨(b, v), hm, rfl⟩
   refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1,
     Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2,
     by simpa only [Env.consAnonList_nil] using
       Env.OuterRevealedCovered.of_live_frozen htLive
-        (fun a ha => Finset.mem_union_left _ ha)⟩
+        (fun a ha => Finset.mem_union_left _ ha), hacT⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · rw [Env.consAnonList_nil, hhidT]

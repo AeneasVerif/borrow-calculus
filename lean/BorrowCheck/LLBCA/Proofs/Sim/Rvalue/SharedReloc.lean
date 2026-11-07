@@ -269,7 +269,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv (α := some _) hwfW.fnPtrShaped htoW with
         ⟨k, α₀, τ₀, current, rfl, htoCurrent⟩ |
-        ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | ⟨_, _, _, _, hαn, -⟩ | hhidden
+        ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | ⟨_, _, _, _, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa (fun a ha => hnh a (by simp [BC.Value.lifetimes, ha])) current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -295,7 +295,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
            well-formedness and live by `Value.AllValidLifetimes`. -/
         exact (hwfW.2.1.not_live halW.1).elim
-      · cases hαn
+      · exact (hwfW.2.2.2.2.2.2.not_live halW.2.1).elim
       · exact
           (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden (fun hr => hr.not_mutBorrow hwfW halW hlocalW)).elim

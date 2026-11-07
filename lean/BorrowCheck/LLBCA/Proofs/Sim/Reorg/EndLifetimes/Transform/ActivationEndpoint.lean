@@ -10,7 +10,7 @@ def Value.activationEndpoint : Value → Option Value
   | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.resBorrow ..) | v@(.cyclicResBorrow ..) => some v
   | .mutBorrow k a₀ a p₀ p c => some (.mutBorrow k a₀ a p₀ p (.bot none c.toBC))
   | .cyclicMutBorrow k Α_c a p₀ p t₀ t c => some (.cyclicMutBorrow k Α_c a p₀ p t₀ t (.bot none c.toBC))
-  | .pinnedMutBorrow k a₀ p₀ p t c => some (.pinnedMutBorrow k a₀ p₀ p t (.bot none c.toBC))
+  | .pinnedMutBorrow k a₀ β_c p₀ p t c => some (.pinnedMutBorrow k a₀ β_c p₀ p t (.bot none c.toBC))
   | .shrLoan vis k a c => some (.shrLoan vis k a (.bot none c.toBC))
   | .resLoan res k a₀ a p c vis b₀ b f ts => some (.resLoan res k a₀ a p (.bot none c.toBC) vis b₀ b f ts)
   | .cyclicResLoan vis k Α_c b₀ b f ts c => some (.cyclicResLoan vis k Α_c b₀ b f ts (.bot none c.toBC))
@@ -88,15 +88,15 @@ theorem Value.activationEndpoint_mutBorrow {v c : Value} {k : LoanId}
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
 
 theorem Value.activationEndpoint_pinnedMutBorrow {v c : Value} {k : LoanId}
-    {a₀ : Lifetime} {p₀ p t : BC.Value}
-    (he : v.activationEndpoint = (Value.pinnedMutBorrow k a₀ p₀ p t c).activationEndpoint) :
-    ∃ c', v = .pinnedMutBorrow k a₀ p₀ p t c' ∧ c'.toBC = c.toBC := by
+    {a₀ : Lifetime} {β_c : Option Lifetime} {p₀ p t : BC.Value}
+    (he : v.activationEndpoint = (Value.pinnedMutBorrow k a₀ β_c p₀ p t c).activationEndpoint) :
+    ∃ c', v = .pinnedMutBorrow k a₀ β_c p₀ p t c' ∧ c'.toBC = c.toBC := by
   cases v with
   | ifThenElse => cases he
   | pinnedMutBorrow =>
       simp only [activationEndpoint, Option.some.injEq, Value.pinnedMutBorrow.injEq,
         Value.bot.injEq, true_and] at he
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow

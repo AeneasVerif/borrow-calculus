@@ -349,20 +349,20 @@ theorem MatchPreparation.read_mutBorrow
 
 theorem MatchPreparation.read_pinnedMutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {promise₀ promise current : BC.Value} {v : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ promise₀ promise current v)) :
-    ∃ w, EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ promise₀ promise current w) := by
+    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current v)) :
+    ∃ w, EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current w) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .pinnedMutBorrow ℓ α₀ promise₀ promise current c) :
-      ∃ c, w = .pinnedMutBorrow ℓ α₀ promise₀ promise current c := by
+      (hp : ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c) :
+      ∃ c, w = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨c', rfl, hc⟩ := h.invert
     exact ⟨c', rfl⟩
   have hc {Γ_s v w} (h : CyclicRepr D Δ Γ_s v w)
-      (hp : ∃ c, v = .pinnedMutBorrow ℓ α₀ promise₀ promise current c) :
-      ∃ c, w = .pinnedMutBorrow ℓ α₀ promise₀ promise current c := by
+      (hp : ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c) :
+      ∃ c, w = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨c', rfl, hc⟩ := h.invert
     exact ⟨c', rfl⟩
@@ -371,9 +371,9 @@ theorem MatchPreparation.read_pinnedMutBorrow
 
 theorem PlaceEval.pinnedMutBorrow_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {promise₀ promise current : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {promise₀ promise current : BC.Value}
     {child out : Value} {Q : Projs}
-    (h : PlaceEval Γ Ω pre (.pinnedMutBorrow ℓ α₀ promise₀ promise current child)
+    (h : PlaceEval Γ Ω pre (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current child)
       (.deref :: Q) .immut out π) :
     PlaceEval Γ Ω (pre ++ [PathElem.deref]) child Q .immut out π := by
   cases h with

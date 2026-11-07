@@ -71,7 +71,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
       exact ⟨succPath σ, β₀, β, tp₀, tp, vc,
-        hb.imp read_succ (fun ⟨τ_c, hβ, h⟩ => ⟨τ_c, hβ, read_succ h⟩), ht⟩
+        hb.imp read_succ (fun ⟨τ_c, h⟩ => ⟨τ_c, read_succ h⟩), ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
@@ -129,7 +129,7 @@ theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
       exact ⟨succPath σ, β₀, β, tp₀, tp, vc,
-        hb.imp read_succ (fun ⟨τ_c, hβ, h⟩ => ⟨τ_c, hβ, read_succ h⟩), ht⟩
+        hb.imp read_succ (fun ⟨τ_c, h⟩ => ⟨τ_c, read_succ h⟩), ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
@@ -168,11 +168,11 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
-      rcases hb with hb | ⟨τ_c, hβ, hb⟩
+      rcases hb with hb | ⟨τ_c, hb⟩
       · obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
         exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
       · obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
-        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hβ, hb'⟩, ht⟩
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hb'⟩, ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
@@ -205,11 +205,11 @@ theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
-      rcases hb with hb | ⟨τ_c, hβ, hb⟩
+      rcases hb with hb | ⟨τ_c, hb⟩
       · obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
         exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
       · obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
-        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hβ, hb'⟩, ht⟩
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hb'⟩, ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_fnPtr_tail hl (by intro he; cases he)

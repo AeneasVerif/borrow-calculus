@@ -199,12 +199,12 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall.2.2.2.2.2.2 hnone.2 rfl
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
-          omega) hall.2.2.2.2 hnone.2 rfl
+          omega) hall.2.2.2.2.2 hnone.2.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
@@ -393,7 +393,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside_pinned {Ω : Env} {π_l π_b : Path}
     {τ_f τ_p_0 τ_p τ_c : BC.Value}
     {τs : List BC.Value} {v_c : Value}
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
-    (hborrow : EnvRead Ω π_b (.pinnedMutBorrow ℓ_b α_b₀ τ_p_0 τ_p τ_c v_c)) :
+    (hborrow : EnvRead Ω π_b (.pinnedMutBorrow ℓ_b α_b₀ β_c τ_p_0 τ_p τ_c v_c)) :
     Path.Disjoint π_l π_b ∨
       Path.IsPrefix (π_b ++ [PathElem.deref]) π_l := by
   obtain ⟨pos_l, P_l⟩ := π_l
@@ -425,7 +425,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside_pinned {Ω : Env} {π_l π_b : Path}
       · -- the loan is reachable from the borrow: the first step is `deref`
         subst hQ
         obtain ⟨w, hw, hinner⟩ := EnvRead.split hloan
-        obtain rfl : w = Value.pinnedMutBorrow ℓ_b α_b₀ τ_p_0 τ_p τ_c v_c :=
+        obtain rfl : w = Value.pinnedMutBorrow ℓ_b α_b₀ β_c τ_p_0 τ_p τ_c v_c :=
           EnvRead.det hw hborrow
         cases Q with
         | nil =>
@@ -521,10 +521,10 @@ theorem Env.ReorgInvariant.restore_pinnedMutBorrow_at {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hα₀ : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀))
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -555,7 +555,7 @@ theorem Env.ReorgInvariant.restore_pinnedMutBorrow_at {Δ : TyVarCtx}
       (fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ))
       (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hborrow.hidden_subset η hη)))
   have hvalueValid :=
-    (hinv.allValid.read hborrow).2.2.2.2
+    (hinv.allValid.read hborrow).2.2.2.2.2
   have hroot :=
     hborrow.append
       (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))

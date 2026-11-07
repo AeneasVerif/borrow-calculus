@@ -230,7 +230,7 @@ theorem Value.hidden_cyclicSnapshot (bases : SnapTable) (hidden : Bool) (A : BC.
       simp only [Value.cyclicSnapshot, Value.hidden, ih c (by simp at hv; omega) _ _]
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
       simp only [Value.cyclicSnapshot, Value.hidden, ih c (by simp at hv; omega) _ _]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       simp only [Value.cyclicSnapshot, Value.hidden, ih c (by simp at hv; omega) _ _]
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.cyclicSnapshot, Value.hidden, ih c (by simp at hv; omega) _ _]
@@ -650,7 +650,7 @@ theorem Value.cyclicSnapshot_frozen
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1,
         c.cyclicSnapshot_frozen bases true _
           (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))) hf.2.2.2.2.2⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
         c.cyclicSnapshot_frozen bases true _
           (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl))) hf.2.2.2.2⟩
@@ -1580,9 +1580,9 @@ theorem Value.cyclicSnapshot_wellFormed_of
         (hr.toBC_subtype_empty (hs.child (e := .cycle) rfl hv.2.2.2.1 hbc true).1
           (hv.2.2.2.1.weak hD)).trans hv.2.2.1
       exact ⟨hv.1, hv.2.1, ht, hc, hv.2.2.2.2⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       have hbc := hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl))
-      have hlt := Value.sizeOf_childAt (v := .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c)
+      have hlt := Value.sizeOf_childAt (v := .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c)
         (e := .deref) rfl
       have hc := c.cyclicSnapshot_wellFormed_of true hD hv.2.2.2.1 hbc (fun _ => rfl)
         (hs.mono hlt)
@@ -1984,8 +1984,8 @@ theorem Value.cyclicSnapshot_repr_of
         hw.2.2.2.1
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .cycle) rfl))⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-      exact ⟨rfl, rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of true hD hv.2.2.2.1
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of true hD hv.2.2.2.1
         hw.2.2.2.1
         (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .deref) rfl))⟩
@@ -2113,7 +2113,7 @@ theorem Value.cyclicSnapshot_exposed (bases : SnapTable) (A : BC.LftSet) (v : Va
   | box c => exact c.cyclicSnapshot_exposed bases A
   | mutBorrow ℓ α₀ α τ_0 τ c => exact c.cyclicSnapshot_exposed bases _
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c => exact c.cyclicSnapshot_exposed bases _
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c => exact c.cyclicSnapshot_exposed bases _
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c => exact c.cyclicSnapshot_exposed bases _
   | virtualMutLoan α₀ α c τ_f τs => exact c.cyclicSnapshot_exposed bases A
   | fakeMutLoan α c => exact c.cyclicSnapshot_exposed bases A
   | shrLoan vis ℓ α c => exact c.cyclicSnapshot_exposed bases _

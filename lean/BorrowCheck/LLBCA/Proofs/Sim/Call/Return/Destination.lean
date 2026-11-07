@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.HeldRestoreAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
@@ -55,9 +56,18 @@ theorem store_held_result
           exact Or.inr (List.mem_of_getElem? hq))
         rw [hvalue] at hroot
         exact hroot.mutRead hread
+      obtain ⟨q, hq, hvalue⟩ := Option.map_eq_some_iff.mp hlook
+      have hqmem : q ∈ (Env.consAnonList [v] Ω).bindings := by
+        simp only [Env.consAnonList, Env.consAnon, Env.bindings_cons_binding, List.mem_cons]
+        exact Or.inr (List.mem_of_getElem? hq)
+      have hrq : Read q.2 (BC.PathElems.toLLBCA Pi) old := by
+        rw [hvalue]
+        exact hread.toRead
       have hforget : Forgettable D Δ (Γ.extend (Env.consAnonList [v] Ω).hidden []) ∅ false old :=
         Forgettable.of_toBC_extend_nil hD hw_old hal_old
           (BC.EnvAccess.not_mem_hidden hinv.hiddenWf hacc) hto_old hdrop
+          (Read.hiddenLive_of_binding hqmem hrq)
+          (Read.anchorsDead_of_binding hinv.hiddenWf hqmem hrq hnb)
       have hc : Compat D v old := by
         simpa only [Compat, hto, hto_old] using hcompat
       have hp : Place Γ Ω p .mut old ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=
@@ -143,7 +153,9 @@ theorem store_held_result
                     (fun a => by
                       change a ∈ ((Ω.update i_l new).pushAnon old).hidden ↔
                         a ∈ (Env.consAnon v Ω).hidden
-                      rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])⟩
+                      rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]),
+                  Env.AnchorsContained.assign hinv.anchorsContained hinv.hiddenWf hlook
+                    hread.toRead hwrite_new⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩

@@ -175,6 +175,9 @@ theorem DirectReorgEnd.var_payload_property_of_closed
   | mutBorrowKeep hr hd hl hw =>
       exact step hr hw (fun hf => frozen_not_dead hd hf.2.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
+  | pinnedMutBorrowReset hr hd hw =>
+      exact step hr hw (fun hf => hf.1.elim)
+        (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | mutBorrowKill hb hl hd hdead hstatus hwb hs hos hseq hwl =>
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hdead hf.1)
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hdead hf.1)
@@ -218,7 +221,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       case isFalse =>
         rw [Call.sequence_varPayloads hseq] at hm
         exact hb.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
-  | @pinnedMutBorrowCyclic π Q vis ℓ A α₀ α_l α'_l p₀ p c f ts current current' hb hl hd hstatus
+  | @pinnedMutBorrowCyclic π Q vis ℓ A α₀ α_l β_c α'_l p₀ p c f ts current current' hb hl hd hstatus
       hw hwb =>
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => hf.1)
       have hi : Read current Q (.mutLoan vis ℓ α₀ α_l f ts) := by

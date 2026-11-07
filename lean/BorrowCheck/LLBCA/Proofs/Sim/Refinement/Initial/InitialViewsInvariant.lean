@@ -86,13 +86,13 @@ theorem Env.InitialViews.wellFormed
     have heq := hrel.loan_eq rfl (fun _ => rfl)
     subst old
     obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMbH hl₀
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
       exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inl hb', hpair⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
-      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hβ, hb'⟩, hpair⟩
+      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hb'⟩, hpair⟩
   · rw [hctx]
     intro π ℓ α₀ α τ_p_0 τ_p c hb
     cases hb with

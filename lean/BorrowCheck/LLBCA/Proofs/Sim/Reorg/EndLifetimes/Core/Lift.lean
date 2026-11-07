@@ -156,13 +156,13 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwv
       exact ⟨.cyclicMutBorrow ℓ (BC.LftSet.validIn Ξ Α_c) α tp₀' tp' tc₀' tc' v',
         .cyclicMutBorrow rfl rfl hp₀ hp hc₀ hc hv⟩
-  | pinnedMutBorrow ℓ α₀ tp₀ tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc v =>
       obtain ⟨-, -, hwv, hwp, hwc, -, hwp₀⟩ := hwf
       obtain ⟨tp₀', hp₀⟩ := bc_end hD Ξ hwp₀
       obtain ⟨tp', hp⟩ := bc_end hD Ξ hwp
       obtain ⟨tc', hc⟩ := bc_end hD Ξ hwc
       obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwv
-      exact ⟨.pinnedMutBorrow ℓ α₀ tp₀' tp' tc' v',
+      exact ⟨.pinnedMutBorrow ℓ α₀ β_c tp₀' tp' tc' v',
         .pinnedMutBorrow rfl rfl hp₀ hp hc hv⟩
   | virtualMutLoan α₀ α v tf ts =>
       obtain ⟨hwv, -, hwtf, hwts⟩ := hwf
@@ -364,8 +364,9 @@ private theorem Value.EndLifetimes.toBCAux
       exact .mutBorrow_valid hnone.1 hp hc
   | pinnedMutBorrow hsource htarget _ hp hc hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
-      exact BC.Value.EndLifetimes.mutBorrow_valid (α := none) trivial hp hc
+      exact .mutBorrow_valid hnone.2.1 hp hc
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -871,15 +872,18 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         exact ⟨.cyclicMutBorrow ℓ (BC.LftSet.validIn Ξ Α_c) β τ'_p_0 τ'_p τ'_c_0 τ'_c w,
           .cyclicMutBorrow rfl rfl hp₀ hp hc₀ hc hw,
           by simp [Value.toBC]⟩
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current =>
         simp only [Value.toBC] at hend
         obtain ⟨τ'_p, τ'_c, hout, hp, hc⟩ :=
-          BC.Value.EndLifetimes.mutBorrow_inv (α := none) hend
-        rw [BC.LftCtx.endLft_none] at hout
+          BC.Value.EndLifetimes.mutBorrow_inv hend
+        have hβ : BC.LftCtx.endLft Ξ β_c = β_c := by
+          simp only [Value.noLifetimeFor] at hnone
+          exact BC.LftCtx.endLft_eq_self hnone.2.1
+        rw [hβ] at hout
         subst hout
         obtain ⟨w, hw⟩ := Value.EndLifetimes.exists hD Ξ current hwf.2.2.1
         obtain ⟨τ'_p_0, hp₀⟩ := bc_end hD Ξ hwf.2.2.2.2.2.2
-        exact ⟨.pinnedMutBorrow ℓ α₀ τ'_p_0 τ'_p τ'_c w,
+        exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ'_p_0 τ'_p τ'_c w,
           .pinnedMutBorrow rfl rfl hp₀ hp hc hw,
           by simp [Value.toBC]⟩
     | virtualMutLoan α₀ α current τ_f τs =>

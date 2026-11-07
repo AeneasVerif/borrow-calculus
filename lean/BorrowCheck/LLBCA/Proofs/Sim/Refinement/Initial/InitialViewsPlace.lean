@@ -18,8 +18,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ d, w = .mutBorrow ℓ α₀ α τ₀ τ d ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
         ∃ d, w = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d ∧ InitialViews D Δ Γ c d
-    | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-        ∃ d, w = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c d ∧ InitialViews D Δ Γ c d
+    | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+        ∃ d, w = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c d ∧ InitialViews D Δ Γ c d
     | .virtualMutLoan α₀ α c τ_f τs =>
         ∃ d, w = .virtualMutLoan α₀ α d τ_f τs ∧ InitialViews D Δ Γ c d
     | .fakeMutLoan α c =>
@@ -63,7 +63,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | lit q l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | fnPtr f τs τ_fn => rfl
       | var x c | box c | mutBorrow ℓ α₀ α τ₀ τ c | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c
       | virtualMutLoan α₀ α c τ_f τs | fakeMutLoan α c | shrLoan vis ℓ α c =>
           exact ⟨_, rfl, InitialViews.refl _⟩
       | ifThenElse s b c τ_i_0 τ =>
@@ -86,8 +86,8 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .mutBorrow ℓ a₀ α p₀ p d => ∃ c, v = .mutBorrow ℓ a₀ α p₀ p c ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c β p₀ p t₀ t d =>
         ∃ c, v = .cyclicMutBorrow ℓ Α_c β p₀ p t₀ t c ∧ InitialViews D Δ Γ c d
-    | .pinnedMutBorrow ℓ a₀ p₀ p t d =>
-        ∃ c, v = .pinnedMutBorrow ℓ a₀ p₀ p t c ∧ InitialViews D Δ Γ c d
+    | .pinnedMutBorrow ℓ a₀ β_c p₀ p t d =>
+        ∃ c, v = .pinnedMutBorrow ℓ a₀ β_c p₀ p t c ∧ InitialViews D Δ Γ c d
     | .virtualMutLoan a₀ α d f ts =>
         ∃ c, v = .virtualMutLoan a₀ α c f ts ∧ InitialViews D Δ Γ c d
     | .fakeMutLoan α d => ∃ c, v = .fakeMutLoan α c ∧ InitialViews D Δ Γ c d
@@ -121,7 +121,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       cases v with
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | fnPtr => rfl
       | var x c | box c | mutBorrow ℓ a₀ α p₀ p c | cyclicMutBorrow ℓ Α_c α p₀ p t₀ t c
-      | pinnedMutBorrow ℓ a₀ p₀ p t c
+      | pinnedMutBorrow ℓ a₀ β_c p₀ p t c
       | virtualMutLoan a₀ α c f ts | fakeMutLoan α c | shrLoan vis ℓ α c
       | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ Α_c b₀ β f ts c
       | activatedResLoan α p t β f c | activatedResBorrow α p β f c =>

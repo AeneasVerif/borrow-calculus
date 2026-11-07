@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 def Value.operandNodes : Value → Nat
   | .bot none _ => 0
   | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ _ _ v
-  | .pinnedMutBorrow _ _ _ _ _ v
+  | .pinnedMutBorrow _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
@@ -36,7 +36,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v => simp [Value.operandNodes] at h
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v => simp [Value.operandNodes] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h

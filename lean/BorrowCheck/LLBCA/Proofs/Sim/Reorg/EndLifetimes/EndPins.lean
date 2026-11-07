@@ -92,7 +92,7 @@ theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
     Env.EndPinPremises D Δ Γ Ω' := by
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
@@ -101,7 +101,7 @@ theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hvis : ∀ ρ : Path, (∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S)) →
       (Ω'.VisiblePath ρ ↔ Ω.VisiblePath ρ) :=
     fun ρ hρ => hw.visiblePath_iff ρ hρ
-  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
+  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
   have hancestor : ∀ {ρ : Path} {e : PathElem} {S : PathElems},
       π.projs = ρ.projs ++ e :: S → ∀ (e' : PathElem) (S' : PathElems), ρ ≠ π ++ (e' :: S') := by
     intro ρ e S hS e' S' he'
@@ -177,8 +177,8 @@ theorem end_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
           rw [hl] at hl'
           cases hl'
           exact hr'
-    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
-    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
+    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
         (Ω.update π.pos out) := .base hl hwv rfl
     obtain ⟨hr₁, hinv₁, hto₁⟩ :=
       hinv.pinDeadMutBorrow hget hrr (.of_visibleAlong hva) hsub hw

@@ -58,9 +58,9 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.1) (ih h.2.2.2.2 hw.2.1)
   | pinnedMutBorrow hs ht hp₀ hp hc hcur ih =>
       subst_vars
-      exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.2.2)
-        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2 hw.2.2.1)
+      exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.2.2.2)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2.2 hw.2.2.1)
   | deadMutBorrow hs ht hp₀ hp hc₀ hc =>
       subst_vars
       exact .deadMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
@@ -160,8 +160,8 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
   | .var a v => .var a (v.restrictCyclicSets Γ)
   | .tuple vs => .tuple (Values.restrictCyclicSets Γ vs)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p (v.restrictCyclicSets Γ)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c (v.restrictCyclicSets Γ)
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c (v.restrictCyclicSets Γ)
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ (BC.LftSet.validIn Γ Α_c) α τ_f τs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
@@ -214,7 +214,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .cyclicMutLoan .. => rfl
@@ -321,9 +321,9 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.1) (ih h.2.2.2.2 hw.2.1)
   | pinnedMutBorrow hs ht hp₀ hp hc hcur ih =>
       subst_vars
-      exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.2.2)
-        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2 hw.2.2.1)
+      exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.2.2.2)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2.2 hw.2.2.1)
   | deadMutBorrow hs ht hp₀ hp hc₀ hc =>
       subst_vars
       exact .deadMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)

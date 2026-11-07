@@ -340,7 +340,7 @@ noncomputable def Value.alphaAt (Γ : LftCtx) : BC.LftSet → Value → PathElem
   | Α, .ifThenElse _ _ v _ _, .ifThenElse :: P => Value.alphaAt Γ Α v P
   | Α, .mutBorrow _ α₀ _ _ _ v, .deref :: P =>
       Value.alphaAt Γ (BC.LftSet.filterLe Γ (some α₀) Α) v P
-  | Α, .pinnedMutBorrow _ α₀ _ _ _ v, .deref :: P =>
+  | Α, .pinnedMutBorrow _ α₀ _ _ _ _ v, .deref :: P =>
       Value.alphaAt Γ (BC.LftSet.filterLe Γ (some α₀) Α) v P
   | _, .cyclicMutBorrow _ Α_c _ _ _ _ _ v, .cycle :: P => Value.alphaAt Γ Α_c v P
   | Α, .bot (some v) _, .bot :: P => Value.alphaAt Γ Α v P
@@ -1195,7 +1195,7 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1,
               hwf.2.2.2.1,
               hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩
-        | pinnedMutBorrow _ _ _ _ _ w => exact hwf
+        | pinnedMutBorrow _ _ _ _ _ _ w => exact hwf
         | virtualMutLoan α₀ α w τ_f τs =>
             exact ⟨ih hwf.1 (by simp_all; omega), hwf.2.1, hwf.2.2.1,
               hwf.2.2.2.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
@@ -1629,7 +1629,7 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
   | pinnedMutBorrow he0 _ _ ih =>
       subst he0
       simp only [Value.AllValidLifetimes] at hal
-      exact ih hal.2.2.2.2
+      exact ih hal.2.2.2.2.2
   | cyclicMutBorrow he0 _ _ ih =>
       subst he0
       simp only [Value.AllValidLifetimes] at hal
@@ -2085,7 +2085,7 @@ theorem Value.WellFormed.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact ⟨hwf.1, CyclicCover.retarget hwf.2.1 hΑ,
               hwf.2.2.1.retarget_alpha hΑ', hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ _ _ w => exact hwf
-        | pinnedMutBorrow _ _ _ _ _ w =>
+        | pinnedMutBorrow _ _ _ _ _ _ w =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1,
               ih hwf.2.2.2.1 (BC.LftSet.filterLe_retarget hΑ) (fun _ _ hm hn => hfilt hm hn)
                 (by simp at hsize; omega),
@@ -2308,7 +2308,7 @@ theorem Forgettable.mono_of_hidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
   | cyclicMutBorrow hv hsub hbc =>
       exact .cyclicMutBorrow hv (hsub.mono hΓΓ') (hbc.mono hΓΓ').change_alpha_inside
   | pinnedMutBorrow hv hsub hbc =>
-      exact .pinnedMutBorrow hv (hsub.mono hΓΓ') (hbc.mono hΓΓ').change_alpha_inside
+      exact .pinnedMutBorrow hv (hsub.mono (hΓΓ'.kill _)) (hbc.mono hΓΓ').change_alpha_inside
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       exact .virtualMutLoan rfl (hbc.mono hΓΓ') (ih hΓΓ' hrev)
@@ -2414,7 +2414,7 @@ theorem Forgettable.lower {Δ : TyVarCtx} {S T : LftCtx} {Α : BC.LftSet}
       exact .cyclicMutBorrow hv (hsub.mono hle) (hbc.mono hle).change_alpha_inside
   | pinnedMutBorrow hv hsub hbc =>
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
-      exact .pinnedMutBorrow hv (hsub.mono hle) (hbc.mono hle).change_alpha_inside
+      exact .pinnedMutBorrow hv (hsub.mono (hle.kill _)) (hbc.mono hle).change_alpha_inside
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
@@ -3115,7 +3115,7 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.2.1,
               ih h.2.2.2.2.2 (by simp_all; omega)⟩
-        | pinnedMutBorrow _ _ _ _ _ v =>
+        | pinnedMutBorrow _ _ _ _ _ _ v =>
             exact ⟨hopt h.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
@@ -3338,10 +3338,10 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               ih (fun h => absurd h (by simp)) hrev hwf.2.2.2.1 (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hΓΓ',
               hwf.2.2.2.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.2.2.2⟩
-        | pinnedMutBorrow _ _ _ _ _ v =>
+        | pinnedMutBorrow _ _ _ _ _ _ v =>
             exact ⟨hwf.1.mono hΓΓ', hwf.2.1, hwf.2.2.1.mono hΓΓ',
               hfilt hrev (ih (fun h => absurd h (by simp)) hrev hwf.2.2.2.1 (by simp_all; omega)),
-              hwf.2.2.2.2⟩
+              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hΓΓ'.lftDead hwf.2.2.2.2.2.2⟩
         | virtualMutLoan _ _ v _ _ =>
             exact ⟨ih hDeadBack hrev hwf.1 (by simp_all; omega),
               hΓΓ'.lftLe hwf.2.1,
@@ -3553,9 +3553,10 @@ theorem Value.WellFormed.lower {D : BC.DeclCtx} {Δ : TyVarCtx} {S T : LftCtx}
               ih hwf.2.2.2.1 BC.AlphaRetarget.same hHL hanc (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hle,
               hwf.2.2.2.2.2.2.2.1.mono hle, hwf.2.2.2.2.2.2.2.2⟩
-        | pinnedMutBorrow _ _ _ _ _ w =>
+        | pinnedMutBorrow _ _ _ _ _ _ w =>
             exact ⟨hwf.1.mono hle, hwf.2.1, hwf.2.2.1.mono hle,
-              ih hwf.2.2.2.1 (hfilt hΑ) hHL hanc (by simp_all; omega), hwf.2.2.2.2⟩
+              ih hwf.2.2.2.1 (hfilt hΑ) hHL hanc (by simp_all; omega),
+              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hle.lftDead hwf.2.2.2.2.2.2⟩
         | virtualMutLoan α₀ _ w _ _ =>
             exact ⟨ih hwf.1 hΑ hHL hanc (by simp_all; omega), hle.lftLe hwf.2.1,
               (hwf.2.2.1.mono (hle.kill _)).retarget_alpha (hΑ.kill (some α₀)),
@@ -3635,36 +3636,6 @@ theorem Value.WellFormed.lower {D : BC.DeclCtx} {Δ : TyVarCtx} {S T : LftCtx}
               hwfa⟩
   exact key (sizeOf v + 1) (b := false) hwf hΑ hHL (fun _ => hanc) (Nat.lt_succ_self _)
 
-/-- **Lowering out of the hidden lifetimes.** A value well formed in `K ∪ {X, ∅}`, whose hidden
-    lifetimes are among `X` (dead in `K`) and whose fold anchors are dead there (outside
-    bottoms), is well formed in `K`: `Value.WellFormed.lower`, the only open case being the
-    Forgettable premises of the bottom contents (the residual `sorry` below). -/
-theorem Value.WellFormed.lower_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
-    {X : List Lifetime} {Α : BC.LftSet} {v : Value} (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ (K.extend X []) Α true) (hX : ∀ x ∈ X, x ∉ K.live)
-    (hHL : ∀ η ∈ v.hidden, η ∈ X) (hanc : v.AnchorsDead (K.extend X [])) :
-    v.WellFormed D Δ K Α true := by
-  have hc : (K.extend X []).constraints ⊆ K.constraints := by
-    intro c hc'
-    simpa [BC.LftCtx.extend, BC.LftCtx.killSet] using hc'
-  have hfr : (K.extend X []).frozen ⊆ K.frozen := by
-    intro a ha
-    simpa [BC.LftCtx.extend, BC.LftCtx.killSet] using ha
-  have hl : K.live ⊆ (K.extend X []).live :=
-    fun a ha => (BC.LftCtx.extend_nil_live K X a).2 (Or.inl ha)
-  refine hwf.lower hD hc hl hfr ?_ BC.AlphaRetarget.same
-    (fun η hη => (BC.LftCtx.extend_nil_live K X η).2 (Or.inr (hHL η hη))) hanc
-  intro Α₁ Α₂ inside w hΑ hHLw hbad hf
-  /- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §2.2, S2 (c)), the bottom contents. Reached
-     only below a bottom (outside, `hanc` gives dead anchors and the premises sit at `∅`), when
-     `w` has an anchor live in `K ∪ {X, ∅}` (a hidden `ζ ∈ X`: `anchors_dead` stops at bottoms)
-     or a hidden `η ∈ X` of `Α₁` dropped from `Α₂` (an MB/PMB/RL of initial lifetime `η` with
-     `some η ∈ Α`: `filter_{K∪{X,∅},η}(Α) = {η}`, `filter_{K,η}(Α) = ∅`). In both cases a fold of
-     `w` revives a lifetime killed by the lowering, in its field context
-     `K ∪ {η⃗, ζ ≤ η⃗}`: the lost anchor constraint `ζ ≤ η` (T1/T2 of the report) or the lost
-     justifier `η` of a hidden shared loan. False in general without a below-bottom
-     anchor invariant (`reports/bc3-assess-hwfend-bottom.md`). -/
-  sorry
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : subtypeSequence D Δ Γ Α τ_f τs) :
@@ -4128,10 +4099,10 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                stored promise/current pair only. -/
             simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
             exact ⟨hwf.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.1.toL⟩
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
             /- BC sees the stored promise/current pair only. -/
             simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
-            exact ⟨hwf.2.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.toL⟩
+            exact ⟨hwf.2.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.1.toL⟩
         | virtualMutLoan α₀ α v τ_f τs =>
             simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
             rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
@@ -4368,7 +4339,7 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       BC.Compat D τ_p τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       v.BCWellFormed D Δ ∧ BC.Value.WellFormed D Δ.toBC τ_c_0
-  | .pinnedMutBorrow _ _ _ τ_p τ_c v =>
+  | .pinnedMutBorrow _ _ _ _ τ_p τ_c v =>
       BC.Compat D τ_p τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       v.BCWellFormed D Δ
@@ -4500,10 +4471,10 @@ theorem Value.BCWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Val
       obtain ⟨_, hp, hcur, _⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
       obtain ⟨_, hp, hcur, _⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      exact ⟨lftClosed_coe none, hp.closed, hcur.closed⟩
+      exact ⟨lftClosed_coe β_c, hp.closed, hcur.closed⟩
   | virtualMutLoan α₀ α v τ ts =>
       obtain ⟨_, ht, hs⟩ := h
       simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
@@ -4643,9 +4614,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
               ih hwf.2.2.2.1 (by
                 simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize
                 omega), hwf.2.2.2.2.2.2.2.2⟩
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w =>
             simp only [Value.BCWellFormed]
-            exact ⟨hwf.2.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2,
+            exact ⟨hwf.2.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2.1,
               ih hwf.2.2.2.1 (by
                 simp only [Value.pinnedMutBorrow.sizeOf_spec] at hsize
                 omega)⟩
@@ -4867,7 +4838,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
             simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
             exact ⟨hwf.1, hwf.2.1.toL, hwf.2.2.1.toL⟩
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w =>
             simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
             exact ⟨hwf.1, hwf.2.1.toL, hwf.2.2.1.toL⟩
         | virtualMutLoan α₀ α w τ_f τs =>
@@ -5061,9 +5032,8 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift]
           exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2.1⟩
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
-          simp only [Value.toBC, BCValueAllFrozenDeep]
-          exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.1⟩
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
+          exact absurd hfrozen.1 (by simp [BC.LftFrozenOpt])
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.2.1,

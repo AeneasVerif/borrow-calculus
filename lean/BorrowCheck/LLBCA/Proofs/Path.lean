@@ -859,7 +859,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | pinnedMutBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ _ _ _ hcur; subst hcur
+        rw [he0] at he0'; injection he0' with _ _ _ _ _ _ hcur; subst hcur
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -1550,7 +1550,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .var _ v, .var => some v
   | .box t, .deref => some t
   | .mutBorrow _ _ _ _ _ c, .deref => some c
-  | .pinnedMutBorrow _ _ _ _ _ c, .deref => some c
+  | .pinnedMutBorrow _ _ _ _ _ _ c, .deref => some c
   | .cyclicMutBorrow _ _ _ _ _ _ _ c, .cycle => some c
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .fakeMutLoan _ v, .loan => some v
@@ -1604,7 +1604,7 @@ theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = som
           simp only [Value.cyclicMutBorrow.sizeOf_spec]
           omega
       | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h
-  | pinnedMutBorrow ℓ α₀ τ_0 τ τ_c u =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_0 τ τ_c u =>
       cases e with
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at h

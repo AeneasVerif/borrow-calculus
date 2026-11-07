@@ -54,9 +54,9 @@ def Value.Endable
          i.e. the recursion into `τ_c` is unconditional and only the give-back
          check is guarded. -/
       (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
-  /- As for the cyclic case: BC sees a pinned mutable borrow as `&∅ mut (τ_p | τ_c)`. -/
-  | .pinnedMutBorrow _ _ _ τ_p τ_c _ =>
-      (BC.Value.mutBorrow none τ_p τ_c).Endable D Δ.toBC Γ
+  /- As for the cyclic case: BC sees a pinned mutable borrow as `&β mut (τ_p | τ_c)`. -/
+  | .pinnedMutBorrow _ _ β _ τ_p τ_c _ =>
+      (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
   | .virtualMutLoan _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .fakeMutLoan _ v =>

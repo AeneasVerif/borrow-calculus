@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
@@ -1143,14 +1144,20 @@ private theorem Value.AllValidLifetimes.endLifetimes
         BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.2.1 hc,
         ih hall.2.2.2.2.2.2 hnone.2⟩
   | pinnedMutBorrow hsource htarget hp₀ hp hc hcurrent ih =>
-      rename_i current current' ℓ α₀ τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
+      rename_i current current' ℓ α₀ β τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      exact ⟨hmap _ hall.1 hnone.1,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.1 hp₀,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hp,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hc,
-        ih hall.2.2.2.2 hnone.2⟩
+      have hβ :
+          BC.LftLiveOpt Γ' β := by
+        cases β with
+        | none => trivial
+        | some β =>
+            exact hmap _ hall.2.1 hnone.2.1
+      exact ⟨hmap _ hall.1 hnone.1, hβ,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hp₀,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.1 hc,
+        ih hall.2.2.2.2.2 hnone.2.2⟩
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
       subst_vars
@@ -1305,9 +1312,9 @@ private theorem Value.noLifetimeFor.eraseHidden {Ξ : BC.LftCtx} :
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, Value.noLifetimeFor.eraseHidden (v := w) h.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ w, h => by
+  | .pinnedMutBorrow _ _ _ _ _ _ w, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
-      exact ⟨h.1, Value.noLifetimeFor.eraseHidden (v := w) h.2⟩
+      exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseHidden (v := w) h.2.2⟩
   | .virtualMutLoan _ _ w _ _, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseHidden (v := w) h.2.2⟩
@@ -1443,9 +1450,9 @@ private theorem Value.noLifetimeFor.eraseCyclicSets {Ξ : BC.LftCtx} :
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, h => by
       simp only [Value.eraseCyclicSets, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, Value.noLifetimeFor.eraseCyclicSets (v := w) h.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ w, h => by
+  | .pinnedMutBorrow _ _ _ _ _ _ w, h => by
       simp only [Value.eraseCyclicSets, Value.noLifetimeFor] at h ⊢
-      exact ⟨h.1, Value.noLifetimeFor.eraseCyclicSets (v := w) h.2⟩
+      exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseCyclicSets (v := w) h.2.2⟩
   | .virtualMutLoan _ _ w _ _, h => by
       simp only [Value.eraseCyclicSets, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseCyclicSets (v := w) h.2.2⟩
@@ -2948,6 +2955,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
               hwf.2.2.1 hc).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | pinnedMutBorrow hsource htarget hp₀ hp hc hcurrent ih =>
+      rename_i current current' ℓ α₀ β τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
       intro Γ₀ Γ₁ hctx hH Α inside hforget hnone hwf hww hvv hΑ
       subst_vars
       simp only [Value.WeakWellFormed] at hww
@@ -2956,8 +2964,10 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       cases hforget with
       | pinnedMutBorrow hv hsub hbc =>
           cases hv
+          have hkill := hctx.kill β
+          rw [BC.endLifetime_eq_self' hnone.2.1] at hkill
           exact .pinnedMutBorrow rfl
-            (Subtype.endLifetimesCtx_alphaRec hD hctx hΑempty hsub
+            (Subtype.endLifetimesCtx_alphaRec hD hkill hΑempty hsub
               hwf.2.2.1 hc hp)
             (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑempty hbc.change_alpha_inside
               hwf.2.2.1 hc).change_alpha_inside
@@ -3549,15 +3559,16 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.AllValidLifetimes] at hvalid
-        have hcurrentWf := ih hH (hΑfilter _ _) hwf.2.2.2.1 hnone.2 hvalid.2.2.2.2
+        have hcurrentWf := ih hH (hΑfilter _ _) hwf.2.2.2.1 hnone.2.2 hvalid.2.2.2.2.2
         have htype :=
           HasType.endLifetimesCtx hD hctx hΑempty hwf.2.2.1
-            hwf.2.2.2.1.bcWellFormed hnone.2 hcurrent hc
+            hwf.2.2.2.1.bcWellFormed hnone.2.2 hcurrent hc
         exact ⟨subtypeEndWF hD hctx hwf.1 hwf.2.2.2.2.1 hp hp₀,
           hwf.2.1.endLifetimesRec hD hwf.2.2.2.2.1.toL hp hc,
           htype, hcurrentWf,
           hp.wf_fwd hD hwf.2.2.2.2.1,
-          hc.wf_fwd hD hwf.2.2.2.2.2⟩
+          hc.wf_fwd hD hwf.2.2.2.2.2.1,
+          by simpa [BC.endLifetime_ofOpt_eq_self hnone.2.1] using hctx.lftDead hwf.2.2.2.2.2.2⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
         rename_i current current' α₀ α τ_f τ'_f τs τs'
         subst_vars
@@ -4033,11 +4044,11 @@ theorem Value.EndLifetimes.mutBorrow_right_inv
       simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.pinnedMutBorrow_right_inv
-    {Ξ : BC.LftCtx} {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
+    {Ξ : BC.LftCtx} {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {current : Value}
-    (h : v.EndLifetimes D Ξ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current)) :
+    (h : v.EndLifetimes D Ξ (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current)) :
     ∃ σ_p_0 σ_p σ_c source,
-      v = .pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c source ∧
+      v = .pinnedMutBorrow ℓ α₀ β_c σ_p_0 σ_p σ_c source ∧
       source.EndLifetimes D Ξ current ∧ σ_p.EndLifetimes D Ξ τ_p := by
   cases h with
   | ifThenElse hs ht => cases ht
@@ -4325,7 +4336,7 @@ private theorem Value.noLifetimeFor_read
   | pinnedMutBorrow hv hP hinner ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      exact ih hnone.2
+      exact ih hnone.2.2
   | cyclicMutBorrow hv hP hinner ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -4647,7 +4658,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     obtain ⟨π_b, β₀, β, σ_p_0, σ_p, current,
         hborrow, hrelated⟩ :=
       hwf.mlToMbH hloan
-    rcases hborrow with hborrow | ⟨τ_c, hβ, hborrow⟩
+    rcases hborrow with hborrow | ⟨τ_c, hborrow⟩
     · obtain ⟨borrow', hborrow', hendBorrow⟩ :=
         hend.read hborrow
       cases hendBorrow with
@@ -4666,8 +4677,8 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | pinnedMutBorrow hsource htarget hp₀ hp hc hcurrent =>
           cases hsource
           subst_vars
-          exact ⟨π_b, β₀, none, _, _, _,
-            .inr ⟨_, rfl, hborrow'⟩,
+          exact ⟨π_b, β₀, _, _, _, _,
+            .inr ⟨_, hborrow'⟩,
             ⟨hrelated.1,
               subtypeEndWF hwf.declsWf hctx hrelated.2
                 (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.2.2.1 hp hf⟩⟩
@@ -5235,11 +5246,11 @@ theorem Env.ReorgInvariant.pinnedLinks_endLifetimes {Δ : TyVarCtx}
   have hK : (Γ.endLifetimes Alpha).extend Ω'.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] := by
     rw [hhid]
     rfl
-  intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
   rw [hK]
   obtain ⟨src, hsrc, hendv⟩ := Env.EndLifetimes.read_right hend hr
   obtain ⟨σ_p_0, σ_p, σ_c, w_c, rfl, hendc, hendp⟩ := hendv.pinnedMutBorrow_right_inv
-  obtain ⟨π_l, vis, α_l, σ_f, σs, hl, hsp, hty⟩ := hinv.pinnedLinks _ _ _ _ _ _ _ hsrc
+  obtain ⟨π_l, vis, α_l, σ_f, σs, hl, hsp, hty⟩ := hinv.pinnedLinks _ _ _ _ _ _ _ _ hsrc
   obtain ⟨vl', hl', hendl⟩ := Env.EndLifetimes.read hend hl
   obtain ⟨τ'_f, τs', rfl, hendf⟩ := hendl.mutLoan_left_inv
   obtain ⟨Α, hwb⟩ := hinv.wellFormed.readValue hsrc
@@ -5314,6 +5325,22 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
   exact ⟨Ω', hend, hwellFormedAndLive, hdrop', hclosed',
     (Env.HiddenWfEnd.endLifetimes ⟨hinv.hiddenWf.1, hinv.hiddenWf.2.1, hinv.hiddenWf.2.2.1,
       hinv.hiddenWf.2.2.2.1⟩ hnone hend), hto'⟩
+
+/-- **`anchors_contained` at the exit of `Reorg-EndLifetimes`**: the phase carries it in
+    `kill(Γ, Α) ∪ {hidden(Ω), ∅}` (`hidden_wf_end`), the next stable context, and the closing End
+    keeps it (`Value.EndLifetimes.anchors`) and the hidden lifetimes. -/
+theorem Env.ReorgInvariant.anchorsContained_finish {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
+    Env.AnchorsContained (Γ.endLifetimes Alpha) Ω' := by
+  intro b' v' hm
+  obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
+  obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.getElem?_left hend.2
+    (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
+  obtain ⟨-, hv⟩ := hrel
+  rw [hend.hidden_eq]
+  exact hv.anchors.2 (hinv.hiddenWf.2.2.2.2 b v (List.mem_of_getElem? hx))
 
 /-- Retain the same endpoint invariants for a supplied legal metadata-ending
 choice, allowing the caller frame to select identity metadata. -/
@@ -5447,7 +5474,7 @@ private theorem Value.EndLifetimes.toMutOrCyclicBorrow_right
       rcases hborrow with ⟨rfl, rfl⟩
       obtain ⟨_, _, _, _, _, source, rfl, -, -, -, -, -, hv⟩ := hend.cyclicMutBorrow_right_inv
       exact ⟨source, rfl, hv⟩
-  | pinnedMutBorrow ℓ₀ α₀ τ_p_0 τ_p τ_c current =>
+  | pinnedMutBorrow ℓ₀ α₀ β_c τ_p_0 τ_p τ_c current =>
       simp only [Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hborrow
       rcases hborrow with ⟨rfl, rfl⟩
       obtain ⟨_, _, _, source, rfl, hv, -⟩ := hend.pinnedMutBorrow_right_inv
@@ -5476,7 +5503,7 @@ private theorem Value.EndLifetimes.toBorrowCurrent_right
       cases Option.some.inj hborrow
       obtain ⟨_, _, _, _, _, v₀, rfl, -, -, -, -, -, hv⟩ := hend.cyclicMutBorrow_right_inv
       exact ⟨v₀, rfl, hv⟩
-  | pinnedMutBorrow k a₀ τ_p_0 p c current =>
+  | pinnedMutBorrow k a₀ β_c τ_p_0 p c current =>
       cases Option.some.inj hborrow
       obtain ⟨_, _, _, v₀, rfl, hv, -⟩ := hend.pinnedMutBorrow_right_inv
       exact ⟨v₀, rfl, hv⟩

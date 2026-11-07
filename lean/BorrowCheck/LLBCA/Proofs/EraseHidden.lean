@@ -158,7 +158,7 @@ theorem Value.eraseHidden_expand :
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -222,8 +222,9 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
   | .mutLoan _ _ _ _ _ _, h => h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ c, h =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _ c, h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1,
+        Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2.2.2⟩
   | .deadMutBorrow _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => h
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, h =>
@@ -281,7 +282,7 @@ theorem Value.toBC_eraseHidden (v : Value) :
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
-  | .pinnedMutBorrow _ _ _ _ _ c =>
+  | .pinnedMutBorrow _ _ _ _ _ _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
   | .fakeMutLoan _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
@@ -334,7 +335,7 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | .tuple vs, h => Values.WeakWellFormed.eraseHidden (vs := vs) h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.1, h.2.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ c, h =>
+  | .pinnedMutBorrow _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.2.1, h.2.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.2.1, h.2.2.2⟩

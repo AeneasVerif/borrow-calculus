@@ -791,7 +791,7 @@ private theorem read_write_smaller {v old : Value} {P : PathElems} (hr : Read v 
       intro new hs
       subst hv; subst hp
       obtain ⟨out, hw, ht⟩ := ih new hs
-      refine ⟨.pinnedMutBorrow _ _ _ _ _ out, .pinnedMutBorrow rfl rfl rfl hw, ?_⟩
+      refine ⟨.pinnedMutBorrow _ _ _ _ _ _ out, .pinnedMutBorrow rfl rfl rfl hw, ?_⟩
       simp only [Value.pinnedMutBorrow.sizeOf_spec]
       omega
   | cyclicMutBorrow hv hp h ih =>
@@ -991,7 +991,7 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       exact .mutBorrow rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       exact .mutBorrow rfl
@@ -1417,7 +1417,7 @@ theorem moveShape_bottom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ :
 def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop :=
   wrapperSafe D Δ Γ v ∧
     match v with
-    | .box u | .mutBorrow _ _ _ _ _ u | .pinnedMutBorrow _ _ _ _ _ u | .fakeMutLoan _ u
+    | .box u | .mutBorrow _ _ _ _ _ u | .pinnedMutBorrow _ _ _ _ _ _ u | .fakeMutLoan _ u
     | .bot (some u) _
     | .ifThenElse _ _ u _ _ =>
         Mutable D Δ Γ u

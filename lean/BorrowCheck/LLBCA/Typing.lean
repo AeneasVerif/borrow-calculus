@@ -26,8 +26,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p v.eraseHiddenLoanLifetimes
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v.eraseHiddenLoanLifetimes
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v.eraseHiddenLoanLifetimes
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v.eraseHiddenLoanLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α v.eraseHiddenLoanLifetimes τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v.eraseHiddenLoanLifetimes
@@ -64,8 +64,8 @@ def Value.eraseCyclicSets : Value → Value
   | .cyclicMutLoan vis ℓ _ α τ_f τs => .cyclicMutLoan vis ℓ ∅ α τ_f τs
   | .cyclicMutBorrow ℓ _ β τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ ∅ β τ_p_0 τ_p τ_c_0 τ_c v.eraseCyclicSets
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v.eraseCyclicSets
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v.eraseCyclicSets
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α v.eraseCyclicSets τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v.eraseCyclicSets

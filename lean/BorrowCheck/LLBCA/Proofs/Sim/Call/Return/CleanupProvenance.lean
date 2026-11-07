@@ -88,7 +88,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | deadMutBorrow α τ_p_0 τp τ_c_0 τc => simp [Value.endHardShrBorrows] at he
   | cyclicMutLoan vis ℓ Α_c α τf τs => simp [Value.endHardShrBorrows] at he
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τp τ_c_0 τc vc => simp [Value.endHardShrBorrows] at he
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τp τc vc => simp [Value.endHardShrBorrows] at he
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τp τc vc => simp [Value.endHardShrBorrows] at he
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
   | fakeMutLoan α v => simp [Value.endHardShrBorrows] at he
   | shrLoan vis ℓ α v => simp [Value.endHardShrBorrows] at he
@@ -163,7 +163,7 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left
-    hdead hinv.allValid hinv.wellFormed hinv.hiddenWf hend
+    hdead hinv.allValid hinv.wellFormed hend
   exact ⟨Env.endHardShrBorrows_reorg hdeadΞ Ω, hinv.endHardShrTarget hend',
     Env.endHardShrBorrows_noHardShr,
     endHardShrBorrows_var_frozen

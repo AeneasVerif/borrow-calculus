@@ -76,7 +76,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.mutLoan hl
     obtain ⟨π_b, b₀, b, tp₀, tp, vc, hborrow, hc⟩ := hs.mlToMb hs₀
-    rcases hborrow with hborrow | ⟨τ_c, hβ, hborrow⟩
+    rcases hborrow with hborrow | ⟨τ_c, hborrow⟩
     · obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
       obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
       exact ⟨π_b, d₀, d, tp₀', tp', vc', Or.inl hborrow',
@@ -84,8 +84,8 @@ theorem EnvWrite.clear_reservedBorrow_weak
           (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.1.closed
           (htf.symm.trans (hc.toShape.trans htp.symm))⟩
     · obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
-      obtain ⟨d₀, tp₀', tp', tc', vc', rfl, htp⟩ := WeakHeads.pinnedBorrow hb'
-      exact ⟨π_b, d₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hborrow'⟩,
+      obtain ⟨d₀, δ, tp₀', tp', tc', vc', rfl, htp⟩ := WeakHeads.pinnedBorrow hb'
+      exact ⟨π_b, d₀, δ, tp₀', tp', vc', Or.inr ⟨tc', hborrow'⟩,
         BC.Compat.ofShapeRec (hv.weak_value hb).1.toL (hborrow'.weak_value hb).2.2.2.1.toL
           (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.2.1.closed
           (htf.symm.trans (hc.toShape.trans htp.symm))⟩

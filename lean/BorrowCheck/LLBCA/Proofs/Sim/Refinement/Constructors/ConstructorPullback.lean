@@ -885,8 +885,8 @@ theorem SharedSubtypeVT.constructor_source
           v = .cyclicMutBorrow ℓ A α promise₀ promise current₀ current child) ∨
         (∃ ℓ A β₀ β future₀ future promise suffix,
           v = .cyclicResBorrow ℓ A β₀ β future₀ future promise suffix) ∨
-        (∃ ℓ α₀ promise₀ promise current child,
-          v = .pinnedMutBorrow ℓ α₀ promise₀ promise current child)
+        (∃ ℓ α₀ β_c promise₀ promise current child,
+          v = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current child)
     | .shrBorrow (some _) _ =>
         ∃ ℓ α₀ initial α current, v = .shrBorrow ℓ α₀ initial α current
     | .cons T c _ _ => ∃ cons αs τs fields ηs ζ φ, v = .adt T c cons αs τs fields ηs ζ φ
@@ -924,10 +924,10 @@ theorem SharedSubtypeVT.constructor_source
       | some β' => exact .inr (.inr (.inl ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, hv⟩))
   | pinnedMutBorrow hv ht hge hc hs =>
       cases ht
-      rename_i ℓ α₀ β promise₀ promise current promise' target child
+      rename_i ℓ α₀ β_c β promise₀ promise current promise' target child
       cases β with
       | none => trivial
-      | some β => exact .inr (.inr (.inr ⟨ℓ, α₀, promise₀, promise, current, child, hv⟩))
+      | some β => exact .inr (.inr (.inr ⟨ℓ, α₀, β_c, promise₀, promise, current, child, hv⟩))
   | folded hv hne hs =>
       cases τ with
       | box | tuple | mutBorrow | shrBorrow => exact absurd hs.toShape (by simp [BC.Value.shape])
@@ -1054,9 +1054,9 @@ theorem SharedSubtypeVT.mutBorrow_components
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.pmb_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime} {β_c : Option Lifetime}
     {promise₀ promise current p τ : BC.Value} {child : Value}
-    (h : SharedSubtypeVT D Δ Γ (.pinnedMutBorrow ℓ α₀ promise₀ promise current child)
+    (h : SharedSubtypeVT D Δ Γ (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current child)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
       SharedSubtypeVT D Δ Γ child τ := by
@@ -1562,7 +1562,7 @@ theorem SharedSubtypeVT.constructor_pullback
         ⟨ℓ, α₀, α, promise₀, promise, child, rfl⟩ |
         ⟨ℓ, A, α, promise₀, promise, current₀, current, child, rfl⟩ |
         ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, rfl⟩ |
-        ⟨ℓ, α₀, promise₀, promise, current, child, rfl⟩
+        ⟨ℓ, α₀, β_c, promise₀, promise, current, child, rfl⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components
         obtain ⟨ζ, hc, hs, ht⟩ :=

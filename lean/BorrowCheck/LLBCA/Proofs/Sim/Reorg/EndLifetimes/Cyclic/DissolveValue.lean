@@ -51,8 +51,8 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α τ_p_0 τ_p (Value.dissolveAt ℓ₀ v_f v)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c (Value.dissolveAt ℓ₀ v_f v)
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c (Value.dissolveAt ℓ₀ v_f v)
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       if ℓ = ℓ₀ then (if vis then .fakeMutLoan α v_f else v_f)
@@ -105,7 +105,8 @@ theorem Value.AllValidLifetimes.dissolveAt {Γ : LftCtx} {ℓ₀ : LoanId} {v_f 
   | .mutBorrow .., h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.dissolveAt hf h.2.2.2.2⟩
   | .pinnedMutBorrow .., h =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.dissolveAt hf h.2.2.2.2⟩
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1,
+        Value.AllValidLifetimes.dissolveAt hf h.2.2.2.2.2⟩
   | .deadMutBorrow .., h => h
   | .cyclicMutLoan vis ℓ _ _ _ _, h => by
       unfold Value.dissolveAt
@@ -259,7 +260,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
             exact ih (by simp at hsize ⊢; omega)
               (fun hread => hloan (.derefMutBorrow rfl rfl hread))
               (fun hread => hborrow (.derefMutBorrow rfl rfl hread))
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
             simp only [Value.dissolveAt, Value.pinnedMutBorrow.injEq,
               true_and]
             exact ih (by simp at hsize ⊢; omega)
@@ -487,18 +488,26 @@ theorem Value.Frozen.dissolveAbsent {Γ : LftCtx} {ℓ₀ : LoanId} {v : Value}
     `ForgetSide` (`Preserve.lean`): forgettability carries its own index, which
     the well-formedness index does not track.
 
-    The three disjuncts are the three ways the restored value's forgettability
-    can be obtained at the ambient forgettability index: `inside = true` makes
-    the index inert; an *absent* loan makes the obligation vacuous; otherwise
-    `Α_l` is subsumed by `Α`, which is `Value.WellFormed.change_alpha`'s
-    premise. The forgettable descent preserves it: `Forgettable-MutableBorrow`
-    and `Forgettable-Box` move the index to `inside = true`;
-    `Forgettable-SharedLoan` only enlarges `Α`; every other recursive value
-    premise keeps `(Α, inside)`. -/
+    The disjuncts are the ways the restored value's forgettability can be
+    obtained at the ambient forgettability index: `inside = true` makes the index
+    inert; an *absent* loan makes the obligation vacuous; `Α_l` is subsumed by
+    `Α`, which is `Value.WellFormed.change_alpha`'s premise; or, at every
+    occurrence of the loan, `Α_l` is subsumed by the index `Value.alphaAt`
+    accumulates on the way to it (the form `Value.DissolveOcc` gives at the
+    content of a bottom, whose forgettability `Value.WellFormed` states at the
+    bottom's own index). The forgettable descent preserves it:
+    `Forgettable-MutableBorrow` and `Forgettable-Box` move the index to
+    `inside = true`; `Forgettable-SharedLoan` enlarges `Α` exactly as
+    `Value.alphaAt` does; every other recursive value premise keeps
+    `(Α, inside)`. -/
 def Value.DissolveSide (Γ : LftCtx) (ℓ₀ : LoanId) (Α_l Α : BC.LftSet)
     (inside : Bool) (v : Value) : Prop :=
   inside = true ∨ Value.DissolveAbsent ℓ₀ v ∨
-    ∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ
+    (∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ) ∨
+    ∃ Γa : LftCtx, ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
+      {τ'_f : BC.Value} {τ's : List BC.Value},
+      Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's) →
+      ∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Value.alphaAt Γa Α v Q, BC.LftLe Γ β γ
 
 theorem Value.DissolveSide.inside {Γ : LftCtx} {ℓ₀ : LoanId}
     {Α_l Α : BC.LftSet} {inside : Bool} {v : Value} (h : inside = true) :
@@ -511,32 +520,48 @@ theorem Value.DissolveSide.of_absent {Γ : LftCtx} {ℓ₀ : LoanId}
     Value.DissolveSide Γ ℓ₀ Α_l Α inside v :=
   Or.inr (Or.inl h)
 
-/-- Descent through a wrapper that keeps the forgettability index: only the
-    absence disjunct has to be transported, and it transports along the read
-    that reaches the child. -/
+/-- Descent through a wrapper that keeps the forgettability index: the absence
+    disjunct transports along the read that reaches the child, and the
+    occurrence disjunct along the same read, since the wrapper leaves
+    `Value.alphaAt` unchanged. -/
 theorem Value.DissolveSide.step {Γ : LftCtx} {ℓ₀ : LoanId}
-    {Α_l Α : BC.LftSet} {inside : Bool} {v w : Value}
+    {Α_l Α : BC.LftSet} {inside : Bool} {v w : Value} {e : PathElem}
     (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside v)
-    (hstep : ∀ (Q : PathElems) (r : Value), Read w Q r → ∃ Q', Read v Q' r) :
+    (hstep : ∀ (Q : PathElems) (r : Value), Read w Q r → Read v (e :: Q) r)
+    (halpha : ∀ (Γa : LftCtx) (Q : PathElems),
+      Value.alphaAt Γa Α v (e :: Q) = Value.alphaAt Γa Α w Q) :
     Value.DissolveSide Γ ℓ₀ Α_l Α inside w := by
-  rcases h with h | h | h
+  rcases h with h | h | h | ⟨Γa, h⟩
   · exact Or.inl h
   · refine Or.inr (Or.inl ?_)
     intro Q A vis α τ'_f τ's hread
-    obtain ⟨Q', hread'⟩ := hstep Q _ hread
-    exact h hread'
-  · exact Or.inr (Or.inr h)
+    exact h (hstep Q _ hread)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · refine Or.inr (Or.inr (Or.inr ⟨Γa, ?_⟩))
+    intro Q A vis α τ'_f τ's hread β hβ
+    rw [← halpha Γa Q]
+    exact h (hstep Q _ hread) β hβ
 
-/-- Enlarging the forgettability index, as `Forgettable-SharedLoan` does. -/
-theorem Value.DissolveSide.mono_alpha {Γ : LftCtx} {ℓ₀ : LoanId}
-    {Α_l Α Α' : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside v) (hsub : Α ⊆ Α') :
-    Value.DissolveSide Γ ℓ₀ Α_l Α' inside v := by
-  rcases h with h | h | h
+/-- Descent into the payload of a shared loan, whose index `Forgettable-SharedLoan` and
+    `Value.alphaAt` both enlarge by the loan's lifetime when it is visible. -/
+theorem Value.DissolveSide.shrLoan {Γ : LftCtx} {ℓ₀ : LoanId}
+    {Α_l Α : BC.LftSet} {inside vis : Bool} {ℓ : LoanId} {β : Option Lifetime} {w : Value}
+    (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside (.shrLoan vis ℓ β w)) :
+    Value.DissolveSide Γ ℓ₀ Α_l (if vis = true then insert β Α else Α) inside w := by
+  rcases h with h | h | h | ⟨Γa, h⟩
   · exact Or.inl h
-  · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr (fun β hβ =>
-      (h β hβ).imp_right (fun ⟨γ, hγ, hle⟩ => ⟨γ, hsub hγ, hle⟩)))
+  · refine Or.inr (Or.inl ?_)
+    intro Q A vis' α τ'_f τ's hread
+    exact h (.shrLoan rfl rfl hread)
+  · refine Or.inr (Or.inr (Or.inl fun γ hγ => (h γ hγ).imp_right fun ⟨δ, hδ, hle⟩ =>
+      ⟨δ, ?_, hle⟩))
+    cases vis with
+    | true => exact Finset.mem_insert_of_mem hδ
+    | false => exact hδ
+  · refine Or.inr (Or.inr (Or.inr ⟨Γa, ?_⟩))
+    intro Q A vis' α τ'_f τ's hread γ hγ
+    have h' := h (.shrLoan rfl rfl hread) γ hγ
+    cases vis <;> simpa only [Value.alphaAt] using h'
 
 /-! ## 4 — the rewriting preserves frozenness
 
@@ -929,11 +954,13 @@ private theorem DissolveFieldCtx.extend {Γ Γf : LftCtx} (h : DissolveFieldCtx 
 private theorem Value.DissolveSide.ctxLe {Γ Γ' : LftCtx} {ℓ₀ : LoanId} {Α_l Α : BC.LftSet}
     {inside : Bool} {v : Value} (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside v)
     (hle : BC.Ctx.Le Γ Γ') : Value.DissolveSide Γ' ℓ₀ Α_l Α inside v := by
-  rcases h with h | h | h
+  rcases h with h | h | h | ⟨Γa, h⟩
   · exact Or.inl h
   · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr fun β hβ =>
-      (h β hβ).imp hle.lftDead fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)
+  · exact Or.inr (Or.inr (Or.inl fun β hβ =>
+      (h β hβ).imp hle.lftDead fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨Γa, fun hr β hβ =>
+      (h hr β hβ).imp hle.lftDead fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩⟩))
 
 private theorem hidden_live_of_read {Γ : LftCtx} {v w : Value} {P : PathElems}
     (hhid : ∀ η ∈ v.hidden, η ∈ Γ.live) (hr : Read v P w) : ∀ η ∈ w.hidden, η ∈ Γ.live :=
@@ -985,7 +1012,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       exact .ifThenElse rfl
         (ihf (sizeOf inner) (by simp at hsize; omega) hwf.1
           (fun hr => hunique (.ifThenElse rfl rfl hr))
-          (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hc hval.1 hΓf
+          (hside.step (fun _ _ hr => .ifThenElse rfl rfl hr) fun _ _ => rfl) rfl hc hval.1 hΓf
           (hidden_live_of_read hhid (.ifThenElse rfl rfl (.base rfl rfl)))) ht
   | pinnedMutBorrow hv hs hc =>
       subst hv
@@ -1014,14 +1041,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       exact .activatedResLoan rfl ht
         (ihf (sizeOf current) (by simp at hsize; omega) hwf.2.2.1
           (fun hr => hunique (.activatedResLoan rfl rfl hr))
-          (hside.step (fun _ _ hr => ⟨_, .activatedResLoan rfl rfl hr⟩)) rfl hc hval.2.2.1 hΓf
+          (hside.step (fun _ _ hr => .activatedResLoan rfl rfl hr) fun _ _ => rfl) rfl hc hval.2.2.1 hΓf
           (hidden_live_of_read hhid (.activatedResLoan rfl rfl (.base rfl rfl))))
   | @activatedResBorrow _ Α inside source current α β p f hv ht hc =>
       subst hv
       exact .activatedResBorrow rfl ht
         (ihf (sizeOf current) (by simp at hsize; omega) hwf.2.1
           (fun hr => hunique (.activatedResBorrow rfl rfl hr))
-          (hside.step (fun _ _ hr => ⟨_, .activatedResBorrow rfl rfl hr⟩)) rfl hc hval.2.2.1 hΓf
+          (hside.step (fun _ _ hr => .activatedResBorrow rfl rfl hr) fun _ _ => rfl) rfl hc hval.2.2.1 hΓf
           (hidden_live_of_read hhid (.activatedResBorrow rfl rfl (.base rfl rfl))))
   | @var _ _ _ _ inner name hv hconstraint =>
       subst hv
@@ -1047,8 +1074,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (Values.WellFormed.get hwf i hiSource)
         (hunique.fieldTuple hiSource)
         (hside.step (fun _ _ hread =>
-          ⟨_, .fieldTuple rfl
-            (List.getElem?_eq_getElem hiSource) rfl hread⟩))
+          .fieldTuple rfl (List.getElem?_eq_getElem hiSource) rfl hread)
+          fun _ _ => by simp only [Value.alphaAt, List.getElem?_eq_getElem hiSource])
         rfl (hcomponents i hiSource) (Values.AllValidLifetimes.get hval i hiSource) hΓf
         (hidden_live_of_read hhid
           (.fieldTuple rfl (List.getElem?_eq_getElem hiSource) rfl (.base rfl rfl)))
@@ -1103,7 +1130,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           | empty => exact .empty
           | mem hn => exact .mem fun hl => hn ((hΓf.2.1 _).1 hl)
         have hrestored : Forgettable D Δ Γf Α inside v_f := by
-          rcases hside with hins | habs | hle
+          rcases hside with hins | habs | hle | ⟨Γa, hocc⟩
           · subst hins
             exact (transportForgettableBackward (hHL := hHLf) (hanc := hADf)
               hD hrestoredWf hvf
@@ -1111,6 +1138,10 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
               hbcInner.change_alpha_inside).change_alpha_inside
           · exact (habs (Q := []) (.base rfl (by rw [hℓ]))).elim
           · exact transportForgettableBackward (hanc := hADf) (hHL := hHLf) hD
+              (hrestoredWf.change_alpha hle hHLf) hvf hdata.restoredToBC hbcInner
+          · have hle : ∀ β ∈ Α_l, BC.LftDead Γf β ∨ ∃ γ ∈ Α, BC.LftLe Γf β γ := fun β hβ => by
+              simpa only [Value.alphaAt] using hocc (Q := []) (.base rfl (by rw [hℓ])) β hβ
+            exact transportForgettableBackward (hanc := hADf) (hHL := hHLf) hD
               (hrestoredWf.change_alpha hle hHLf) hvf hdata.restoredToBC hbcInner
         simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         cases vis with
@@ -1141,7 +1172,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           omega)
         hinnerWf
         (fun hread => hunique (.virtualMutLoan rfl rfl hread))
-        (hside.step (fun _ _ hread => ⟨_, .virtualMutLoan rfl rfl hread⟩))
+        (hside.step (fun _ _ hread => .virtualMutLoan rfl rfl hread) fun _ _ => rfl)
         rfl hinner hval.2.2.1 hΓf
         (hidden_live_of_read hhid (.virtualMutLoan rfl rfl (.base rfl rfl)))
   | @fakeMutLoan _ _ _ _ inner β hv hallow hinner =>
@@ -1154,24 +1185,20 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           omega)
         hwf
         (fun hread => hunique (.fakeMutLoan rfl rfl hread))
-        (hside.step (fun _ _ hread => ⟨_, .fakeMutLoan rfl rfl hread⟩))
+        (hside.step (fun _ _ hread => .fakeMutLoan rfl rfl hread) fun _ _ => rfl)
         rfl hinner hval.2 hΓf
         (hidden_live_of_read hhid (.fakeMutLoan rfl rfl (.base rfl rfl)))
   | @shrLoan _ _ _ _ inner vis ℓ β hv hallow hinner =>
       subst hv
       simp only [Value.dissolveAt]
       refine .shrLoan rfl hallow ?_
-      have hsubΑ : Α ⊆ (if vis = true then insert β Α else Α) := by
-        split
-        case isTrue => exact Finset.subset_insert _ _
-        case isFalse => exact Finset.Subset.refl _
       exact ihf (sizeOf inner)
         (by
           simp only [Value.shrLoan.sizeOf_spec] at hsize
           omega)
         hwf.2
         (fun hread => hunique (.shrLoan rfl rfl hread))
-        ((hside.step (fun _ _ hread => ⟨_, .shrLoan rfl rfl hread⟩)).mono_alpha hsubΑ)
+        hside.shrLoan
         rfl hinner hval.2 hΓf
         (hidden_live_of_read hhid (.shrLoan rfl rfl (.base rfl rfl)))
   | shrBorrow hv =>
@@ -1216,8 +1243,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (Values.WellFormed.get hwf.adt_values k hkSource)
         (hunique.fieldAdt hkSource)
         ((hside.step (fun _ _ hread =>
-          ⟨_, .fieldAdt rfl
-            (List.getElem?_eq_getElem hkSource) rfl hread⟩)).ctxLe hle)
+          .fieldAdt rfl (List.getElem?_eq_getElem hkSource) rfl hread)
+          fun _ _ => by simp only [Value.alphaAt, List.getElem?_eq_getElem hkSource]).ctxLe hle)
         rfl (hfields k hkSource) (Values.AllValidLifetimes.get hvs k hkSource) hΓh
         (hidden_live_of_read hhid
           (.fieldAdt rfl (List.getElem?_eq_getElem hkSource) rfl (.base rfl rfl)))
@@ -1442,12 +1469,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               hwf.2.2.1, hinner.1, hwf.2.2.2.2⟩, ?_⟩
           exact Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
             hunique.toUnique Α
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
               (BC.LftSet.filterLe Γ (some α₀) Α) inner :=
             fun hread => hunique (.pinnedMutBorrow rfl rfl hread)
           have hinner := ihwT (sizeOf inner) (by simp at hsize ⊢; omega)
-            hwf.2.2.2.1 hocc rfl hval.2.2.2.2
+            hwf.2.2.2.1 hocc rfl hval.2.2.2.2.2
             (hidden_live_of_read hhid (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
           have hsub₀ := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl
             hwf.2.2.2.1 hocc.toUnique ∅
@@ -1595,13 +1622,22 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 hwf.2.2.1
                 (fun hread => hunique (.bot rfl rfl hread)) rfl hval
                 (hidden_live_of_read hhid (.bot rfl rfl (.base rfl rfl)))
+              /- The content's own forgettability, transported structurally; the index side
+                 condition is the one `Value.DissolveOcc` gives at each occurrence. -/
+              have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α inner :=
+                fun hread => hunique (.bot rfl rfl hread)
               have hforget :
                   Forgettable D Δ Γ Α false
                     (Value.dissolveAt ℓ₀ v_f inner) :=
-                have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
-                transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hinner.1 hdv rfl
-                  (hinner.2.forgettable_leftRecCS
-                    (hwf.1.toBC hwf.2.2.1))
+                ihf (sizeOf inner)
+                  (by
+                    simp only [Value.bot.sizeOf_spec,
+                      Option.some.sizeOf_spec] at hsize
+                    omega)
+                  hwf.2.2.1 hocc
+                  (Or.inr (Or.inr (Or.inr ⟨Γ, fun hread β hβ => (hocc hread).2.2 β hβ⟩)))
+                  rfl hwf.1 hval (DissolveFieldCtx.refl Γ)
+                  (hidden_live_of_read hhid (.bot rfl rfl (.base rfl rfl)))
               exact ⟨⟨hforget,
                   CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1
                     hinner.2 hwf.2.1,

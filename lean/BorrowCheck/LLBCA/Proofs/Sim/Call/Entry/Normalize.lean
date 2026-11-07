@@ -52,10 +52,10 @@ private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVar
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2
-  | _, .pinnedMutBorrow _ _ _ _ _ v, h => by
+  | _, .pinnedMutBorrow _ _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
-      exact Value.endableDying_of_noLifetimeFor v h.2
+      exact Value.endableDying_of_noLifetimeFor v h.2.2
   | _, .virtualMutLoan _ _ v _ _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]

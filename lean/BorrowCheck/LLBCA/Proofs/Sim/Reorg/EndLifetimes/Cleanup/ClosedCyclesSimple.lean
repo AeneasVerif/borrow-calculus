@@ -354,6 +354,13 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
       · intro _ _ _ _ _ _ _ _ h
         cases h
         exact ⟨none, τ_p_0, τ_p, τ_c_0, τ_c, v, rfl⟩
+  | pinnedMutBorrowReset hread hdead hwrite =>
+      refine Env.closedCycles_header_write hread hwrite ?_
+        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h)
+        (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+      intro e
+      cases e with
+      | deref | loan | bot | var | cycle | field i | ifThenElse => rfl
   | fakeMutLoan hread hmem hdead hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
         (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed

@@ -572,6 +572,23 @@ theorem Env.FrozenKillStepsKeep.cyclicMutBorrowKeep (hfks : Env.FrozenKillStepsK
   simp only [Value.toBC]
   exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl)
 
+/-- ReorgEnd-PinnedMutableBorrow-Reset: the dead current view of a pinned mutable borrow is reset
+    to `∅`, which BC sees as `&β mut` becoming `&∅ mut` with `β` dead. -/
+theorem Env.FrozenKillStepsKeep.pinnedMutBorrowReset (hfks : Env.FrozenKillStepsKeep D Δ Γ Ω)
+    (hwf : Env.WellFormed D Δ (Γ.extend Ω.hidden []) Ω true)
+    {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω') :
+    Env.FrozenKillStepsKeep D Δ Γ Ω' := by
+  obtain ⟨Α, hv⟩ := hwf.readValue_ext hr
+  refine hfks.write_lower hr hw
+    (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
+      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+    (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
+  simp only [Value.toBC]
+  exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl)
+
 theorem Env.FrozenKillStepsKeep.cyclicMutLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ Ω)
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -916,10 +933,11 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKill_of_below {Δ : TyVarCtx} {Γ : BC.
     dead borrow with the same BC view. -/
 theorem Env.FrozenKillStepsKeep.pinnedMutBorrowKill_of_below {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} (hfks : Env.FrozenKillStepsKeep D Δ Γ Ω)
-    {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+    (hwf : Env.WellFormed D Δ (Γ.extend Ω.hidden []) Ω true)
+    {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {β_c : Option Lifetime} {α'_l : Option Lifetime}
     {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
-    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
     (hsplit : α'_l = some α_l ∨ α'_l = none)
     (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c) Ω₁)
@@ -928,8 +946,11 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowKill_of_below {Δ : TyVarCtx} {Γ
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hin : Env.FrozenKillStepsKeepBelow D Δ Γ Ω.hidden Ω' π_l) :
     Env.FrozenKillStepsKeep D Δ Γ Ω' := by
+  obtain ⟨Α, hv⟩ := hwf.readValue_ext hb
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ω.hidden Ω₁ :=
-    hfks.toX.write_childless hb hw₀ (fun _ => .refl (by simp only [Value.toBC]; rfl))
+    hfks.toX.write_childless hb hw₀ (fun _ => by
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl))
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun)
   have hl₁ : EnvRead Ω₁ π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := (hw₀.read_disjoint hdisj).mpr hl
   have hto := hseq.toBC_latest
@@ -1079,14 +1100,18 @@ theorem Env.FrozenKillStepsKeep.mutBorrowCyclic_of_below (hfks : Env.FrozenKillS
 /-- ReorgEnd-PinnedMutableBorrow-Cyclic: the cyclic borrow keeps the pinned borrow's BC view. -/
 theorem Env.FrozenKillStepsKeep.pinnedMutBorrowCyclic_of_below
     (hfks : Env.FrozenKillStepsKeep D Δ Γ Ω)
-    {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ : Lifetime}
+    (hwf : Env.WellFormed D Δ (Γ.extend Ω.hidden []) Ω true)
+    {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v_c v'_c : Value}
-    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) τ_c v'_c) Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hin : Env.FrozenKillStepsKeepBelow D Δ Γ Ω.hidden Ω' π_b) :
-    Env.FrozenKillStepsKeep D Δ Γ Ω' :=
-  (hfks.toX.write_le_below hb hw (fun _ => .refl (by simp only [Value.toBC]; rfl)) hin).ofX hhid
+    Env.FrozenKillStepsKeep D Δ Γ Ω' := by
+  obtain ⟨Α, hv⟩ := hwf.readValue_ext hb
+  exact (hfks.toX.write_le_below hb hw (fun _ => by
+    simp only [Value.toBC]
+    exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl)) hin).ofX hhid
 
 /-- ReorgEnd-ReservedBorrow-Activate: the reserved loan's BC view is kept by its activated /
     mutable form, which holds no mutable borrow, and the reserved borrow's by its activated /

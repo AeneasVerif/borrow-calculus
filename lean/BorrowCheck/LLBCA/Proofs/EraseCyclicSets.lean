@@ -153,7 +153,7 @@ theorem Value.eraseCyclicSets_expand :
       simp only [Value.expandFn, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
@@ -219,8 +219,9 @@ theorem Value.AllValidLifetimes.eraseCyclicSets {Γ : BC.LftCtx} :
   | .mutLoan _ _ _ _ _ _, h => h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.2.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ c, h =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.2.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _ c, h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1,
+        Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.2.2.2⟩
   | .deadMutBorrow _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => ⟨h.1, fun _ hγ => by simp at hγ, h.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, h =>
@@ -277,7 +278,7 @@ theorem Value.toBC_eraseCyclicSets (v : Value) :
       simp only [Value.eraseCyclicSets, Value.toBC]
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
-  | .pinnedMutBorrow _ _ _ _ _ c =>
+  | .pinnedMutBorrow _ _ _ _ _ _ c =>
       simp only [Value.eraseCyclicSets, Value.toBC]
   | .fakeMutLoan _ c =>
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
@@ -327,7 +328,7 @@ theorem Value.WeakWellFormed.eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | .tuple vs, h => Values.WeakWellFormed.eraseCyclicSets (vs := vs) h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1.eraseCyclicSets, Value.WeakWellFormed.eraseCyclicSets (v := c) h.2.1, h.2.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ c, h =>
+  | .pinnedMutBorrow _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1.eraseCyclicSets, Value.WeakWellFormed.eraseCyclicSets (v := c) h.2.2.1, h.2.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1.eraseCyclicSets, Value.WeakWellFormed.eraseCyclicSets (v := c) h.2.2.1, h.2.2.2⟩

@@ -572,7 +572,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @pinnedMutBorrow _ _ _ ℓ α₀ β τ_p_0 τ_p τ_c τ'_p τ'_c v_c
+  | @pinnedMutBorrow _ _ _ ℓ α₀ β_c β τ_p_0 τ_p τ_c τ'_p τ'_c v_c
       hv hσ hge hc hcur _ =>
       /- BC dereferences the view `&β mut` with a shared capability only, which
          PlaceProj-Deref-PinnedMutableBorrow accepts below `α₀`. -/
@@ -592,7 +592,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hval hacyc hVempty hCardEmpty hinner hcap v_c hcur _ rfl τ'_c rfl
               (pre ++ [PathElem.deref]) _
-              hal.2.2.2.2 halσ.unfoldStep.2.2
+              hal.2.2.2.2.2 halσ.unfoldStep.2.2
               (hread.append
                 (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl)))
               Env.ZeroReach.empty

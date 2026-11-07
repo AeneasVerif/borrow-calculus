@@ -196,7 +196,7 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, tp₀, tp, u, rfl⟩ | ⟨Α_c, α, tp₀, tp, tc₀, tc, u, rfl⟩ |
     ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩ |
-    ⟨α₀, tp₀, tp, tc, u, rfl⟩
+    ⟨α₀, _, tp₀, tp, tc, u, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
@@ -210,8 +210,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
-        obtain ⟨Q, β₀, σ_p, σ_c, w, hr', htrace⟩ := hsub.pinnedMutBorrowOrigin hr
-        exact ⟨⟨π.pos, Q⟩, .pinnedMutBorrow ℓ β₀ tp₀ σ_p σ_c w, .base hroot hr',
+        obtain ⟨Q, β₀, β_c, σ_p, σ_c, w, hr', htrace⟩ := hsub.pinnedMutBorrowOrigin hr
+        exact ⟨⟨π.pos, Q⟩, .pinnedMutBorrow ℓ β₀ β_c tp₀ σ_p σ_c w, .base hroot hr',
           rfl, rfl, rfl, htrace⟩
 
 theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

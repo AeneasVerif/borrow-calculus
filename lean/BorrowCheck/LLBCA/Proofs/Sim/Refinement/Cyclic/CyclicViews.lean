@@ -61,8 +61,8 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, rfl, rfl, ViewExt.refl, CyclicRepr.refl v⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ v =>
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, CyclicRepr.refl v⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ v =>
-      exact ⟨rfl, rfl, rfl, rfl, rfl, CyclicRepr.refl v⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ v =>
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, CyclicRepr.refl v⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   | fakeMutLoan α v => exact ⟨rfl, CyclicRepr.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨Or.inl rfl, rfl, rfl, CyclicRepr.refl v⟩
@@ -171,8 +171,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => w = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
         ∃ d, w = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d ∧ CyclicRepr D Δ Γ c d
-    | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-        ∃ d, w = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c d ∧ CyclicRepr D Δ Γ c d
+    | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+        ∃ d, w = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c d ∧ CyclicRepr D Δ Γ c d
     | .virtualMutLoan α₀ α c τ_f τs =>
         ∃ d τs', w = .virtualMutLoan α₀ α d τ_f τs' ∧ ViewExt D Δ Γ τ_f τs τs' ∧
           CyclicRepr D Δ Γ c d
@@ -270,7 +270,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨_, _, rfl, hτ, hc⟩
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_25 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
   case h_26 => cases h
 
@@ -365,7 +365,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hw
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (hc.toRaw hD hv.2.2.1 hw.2.2.2.1) rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
       exact .pinnedMutBorrow rfl (.refl rfl) (.refl rfl)
@@ -497,8 +497,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ τs, v = .mutLoan vis ℓ α₀ α τ_f τs ∧ ViewExt D Δ Γ τ_f τs σs
     | .mutBorrow ℓ α₀ α τ₀ τ d =>
         ∃ c, v = .mutBorrow ℓ α₀ α τ₀ τ c ∧ CyclicRepr D Δ Γ c d
-    | .pinnedMutBorrow ℓ α₀ τ₀ τ τc d =>
-        ∃ c, v = .pinnedMutBorrow ℓ α₀ τ₀ τ τc c ∧ CyclicRepr D Δ Γ c d
+    | .pinnedMutBorrow ℓ α₀ β_c τ₀ τ τc d =>
+        ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c τ₀ τ τc c ∧ CyclicRepr D Δ Γ c d
     | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d =>
         ∃ c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c ∧ CyclicRepr D Δ Γ c d
@@ -599,7 +599,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨_, _, rfl, hτ, hc⟩
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_25 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
   case h_26 => cases h
 
@@ -696,7 +696,7 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
   case h_25 =>
       cases e with
-      | deref => exact .some h.2.2.2.2.2
+      | deref => exact .some h.2.2.2.2.2.2
       | var | loan | cycle | bot | field | ifThenElse => exact .none
   case h_26 => cases h
 

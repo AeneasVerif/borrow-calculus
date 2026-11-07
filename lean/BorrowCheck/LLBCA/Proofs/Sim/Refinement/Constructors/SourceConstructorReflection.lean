@@ -172,9 +172,12 @@ private theorem source_constructor_reflection_exact
           simp only [BC.Value.CurrentRefinementOpaque, Value.toBC,
             Option.pure_def, Option.bind_eq_bind, Option.bind_none])
       | some a => exact (hw.2.1.not_live hv.1).elim
-  | pinnedMutBorrow ℓ a₀ τ_p_0 p c child =>
-      exact keep (by
-        simp only [BC.Value.CurrentRefinementOpaque, Value.toBC])
+  | pinnedMutBorrow ℓ a₀ β_c τ_p_0 p c child =>
+      cases β_c with
+      | none => exact keep (by
+          simp only [BC.Value.CurrentRefinementOpaque, Value.toBC,
+            Option.pure_def, Option.bind_eq_bind, Option.bind_none])
+      | some b => exact (hw.2.2.2.2.2.2.not_live hv.2.1).elim
   | shrBorrow ℓ a₀ initial α current =>
       cases α with
       | none => exact keep (by

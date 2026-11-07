@@ -46,7 +46,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
     | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v
-    | pinnedMutBorrow id β τ_p_0 τ σ v => cases hbid; exact h
+    | pinnedMutBorrow id β β_c τ_p_0 τ σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
@@ -213,6 +213,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrLoan hr hdead hw
   | mutBorrowKeep hr hdead hlive hw
   | cyclicMutBorrowKeep hr hw
+  | pinnedMutBorrowReset hr hdead hw
   | fakeMutLoan hr hdead hw =>
       apply hb.write hw hr
       · intro a hz
@@ -464,7 +465,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes]
     exact ⟨rfl, ih.2⟩
   case pinnedMutBorrow =>
-    intro ℓ α₀ τ_p_0 τ_p τ_c v ih
+    intro ℓ α₀ β_c τ_p_0 τ_p τ_c v ih
     simp only [Value.substLifetimes]
     refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
     intro t ht
@@ -644,7 +645,7 @@ theorem Value.rename_borrowBound (ρ : Lifetime → Lifetime) (v : Value)
     simp only [Value.rename]
     exact ⟨rfl, ih.2⟩
   case pinnedMutBorrow =>
-    intro ℓ α₀ τ_p_0 τ_p τ_c v ih
+    intro ℓ α₀ β_c τ_p_0 τ_p τ_c v ih
     simp only [Value.rename]
     refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
     intro t ht

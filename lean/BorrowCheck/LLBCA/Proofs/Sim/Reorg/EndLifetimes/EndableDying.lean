@@ -142,7 +142,7 @@ private theorem Value.endableDying_of_read
       obtain ⟨π, hr⟩ := hr
       exact hinv.mutBorrow_giveBack hfacts hr hd
   | .deadMutBorrow .., _, _, _ => by simp only [Value.EndableDying]
-  | .pinnedMutBorrow _ _ _ _ _ w, _, hr, hwf => by
+  | .pinnedMutBorrow _ _ _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv hfacts w
         (EnvRead.child hr (.pinnedMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1

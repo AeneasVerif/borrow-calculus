@@ -771,7 +771,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
           (shrEndSL hD hctx.endCtx hpromise
             (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
           (ih hctx hwfv.2.2.2 (by ww_close) (by hid_close) (by fh_close) hendc hendc'
-            (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2.1 hvv.2.2.2.2)
+            (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2.1 hvv.2.2.2.2.2)
       | _ => simp only [reduceCtorEq] at *
   | shrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend hwfτ hvv

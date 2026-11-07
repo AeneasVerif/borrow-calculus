@@ -440,7 +440,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst, layout_rename]
         exact .mutBorrow (α := none) rfl rfl (hc.trans hp) hc
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w_c, rfl, he⟩ := he
       obtain ⟨hpc, ht, hwv, -, hwc, -, -⟩ := hw
@@ -451,7 +451,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨.mutBorrow none τ_l τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst, layout_rename]
-        exact .mutBorrow (α := none) (β := none) rfl rfl ((hc.trans hcl).trans hcp)
+        exact .mutBorrow (α := none) rfl rfl ((hc.trans hcl).trans hcp)
           (hc.trans hcl)
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
       rw [ToLLBC.cases_iff] at he

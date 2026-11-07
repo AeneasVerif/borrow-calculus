@@ -169,7 +169,7 @@ theorem CyclicRepr.toBC_subtype_empty
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
@@ -419,7 +419,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl

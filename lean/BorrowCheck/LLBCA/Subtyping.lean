@@ -41,8 +41,8 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧ τ_p_0.AllValidLifetimes Γ ∧
       τ_p.AllValidLifetimes Γ ∧ τ_c_0.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧
       Value.AllValidLifetimes Γ v_cur
-  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v_cur =>
-      BC.LftLive Γ α₀ ∧ τ_p_0.AllValidLifetimes Γ ∧ τ_p.AllValidLifetimes Γ ∧
+  | .pinnedMutBorrow _ α₀ β τ_p_0 τ_p τ_c v_cur =>
+      BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ β ∧ τ_p_0.AllValidLifetimes Γ ∧ τ_p.AllValidLifetimes Γ ∧
       τ_c.AllValidLifetimes Γ ∧ Value.AllValidLifetimes Γ v_cur
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
@@ -144,9 +144,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-PinnedMutableBorrow -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+      {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
       {τ_p_0 τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      v = .pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v_c →
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ (some α₀) β →
       BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
@@ -531,13 +531,13 @@ inductive Forgettable :
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
       BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
       Forgettable D Δ Γ Α inside v
-  /-- Forgettable-PinnedMutableBorrow: BC's `Forgettable-MutableBorrow` at the empty
-      lifetime, on the stored current type `τ_c`. -/
+  /-- Forgettable-PinnedMutableBorrow: BC's `Forgettable-MutableBorrow` at the (dead) current
+      view `β`, on the stored current type `τ_c`. -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v v_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
-      BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ none Α) true τ_c →
+      {v v_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      BC.Subtype D Δ.toBC (Γ.kill β) ∅ τ_c τ_p →
+      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ β Α) true τ_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -748,13 +748,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
-  /-- Subtype-PinnedMutableBorrow: BC's `Subtype-MutableBorrow` at the empty lifetime; the
+  /-- Subtype-PinnedMutableBorrow: BC's `Subtype-MutableBorrow` on the (dead) current view; the
       content is unchanged. -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-      {Λ : Finset LoanId} {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {Λ : Finset LoanId} {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime} {β β' : Option Lifetime}
       {τ_p_0 τ_p τ'_p τ_c τ'_c : BC.Value} {v_c : Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
-      v' = .pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      v' = .pinnedMutBorrow ℓ α₀ β' τ_p_0 τ'_p τ'_c v_c →
+      LftGe Γ β β' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'

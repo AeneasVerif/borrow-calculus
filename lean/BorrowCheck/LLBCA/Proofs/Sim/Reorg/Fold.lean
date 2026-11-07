@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
@@ -102,7 +103,7 @@ theorem Env.WellFormedAndLive.writeAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       ∃ r₀, EnvRead Ω ρ r₀ ∧ r₀.mutBorrowId = some ℓ' := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
       ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
-      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, p₀, p, c, v, rfl⟩
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, _, p₀, p, c, v, rfl⟩
     · obtain ⟨c₀, hx₀⟩ := backMb hx
       exact ⟨_, hx₀, rfl⟩
     · exact ⟨_, backLeaf rfl hx, rfl⟩
@@ -144,10 +145,10 @@ theorem Env.WellFormedAndLive.writeAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   · rw [hext]
     intro π_l vis ℓ' a₀ a f fs hx
     obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMbH (backLeaf rfl hx)
-    rcases hb with hb | ⟨τ_c, hbn, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨c', hb'⟩ := fwdMb hb
       exact ⟨π_b, b₀, b, p₀, p, c', .inl hb', hrel⟩
-    · exact ⟨π_b, b₀, b, p₀, p, c, .inr ⟨τ_c, hbn, fwdLeaf rfl hb⟩, hrel⟩
+    · exact ⟨π_b, b₀, b, p₀, p, c, .inr ⟨τ_c, fwdLeaf rfl hb⟩, hrel⟩
   · rw [hext]
     intro π_b ℓ' a₀ a p₀ p c hx
     obtain ⟨c₀, hx₀⟩ := backMb hx
@@ -684,14 +685,14 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     have hlinks₀ : Env.PinnedLinks D Δ (hideBase Γ γs) Ω := hinv.pinnedLinks
     unfold Env.PinnedLinks at hlinks₀ ⊢
     rw [hextK]
-    intro π_b ℓ' a₀ p₀ p' t c hx
-    have hx₀ : EnvRead Ω π_b (.pinnedMutBorrow ℓ' a₀ p₀ p' t c) := by
+    intro π_b ℓ' a₀ β_c p₀ p' t c hx
+    have hx₀ : EnvRead Ω π_b (.pinnedMutBorrow ℓ' a₀ β_c p₀ p' t c) := by
       rcases EnvWrite.keep_read_back hl hmr hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, _, hwy, hy⟩
       · cases he
       · exact hx
       · rw [hwy.mutableSpineHead_eq (by simp)] at hy
         simp [Value.mutableSpineHead] at hy
-    obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty₀⟩ := hlinks₀ π_b ℓ' a₀ p₀ p' t c hx₀
+    obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty₀⟩ := hlinks₀ π_b ℓ' a₀ β_c p₀ p' t c hx₀
     refine ⟨π_l, vis, a_l, f, fs, ?_, hle, hty₀⟩
     rcases EnvWrite.keep_read_fwd hl hmr hw hc hml with ⟨_, he⟩ | hml | ⟨e, S, y, _, _, _, _, hy⟩
     · cases he
@@ -703,8 +704,14 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
       (by rw [hh.kill_frozen, hh.base_frozen])
       (fun a ha => .inl ((hmemH a).mpr (.inl ha)))
       (by rw [hextK]; exact BC.Ctx.Le.refl _)
+  -- the folded value keeps the fields, and its anchor is `∅`
+  have hac' : Env.AnchorsContained (Γ.killSet γs.toFinset) (Ω.update π.pos root') := by
+    have hac : Env.AnchorsContained (hideBase Γ γs) Ω := hinv.anchorsContained
+    intro b w hm'
+    rw [hextK]
+    exact hw.anchorsContained hr (hr.anchorsContained hac) (fun _ h => h) hac b w hm'
   exact ⟨hreorg, ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw', hpin', hlinks',
     Env.frozenKillStepsHeld_zero.mpr (hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn)),
-    horc⟩⟩
+    horc, hac'⟩⟩
 
 end BorrowCheck.LLBCA

@@ -216,9 +216,9 @@ theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
   | deref => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
   | var | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
-theorem Value.ClosedCycles.pinnedMutBorrow {ℓ : LoanId} {α₀ : Lifetime}
+theorem Value.ClosedCycles.pinnedMutBorrow {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {p₀ p c : BC.Value} {v : Value} (h : v.ClosedCycles) :
-    (Value.pinnedMutBorrow ℓ α₀ p₀ p c v).ClosedCycles := by
+    (Value.pinnedMutBorrow ℓ α₀ β_c p₀ p c v).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c' hc
   cases e with

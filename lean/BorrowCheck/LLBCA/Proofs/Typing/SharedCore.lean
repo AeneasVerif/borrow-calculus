@@ -42,10 +42,10 @@ theorem Value.sharedCore_toBC
       obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
       exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec) hshr.of_empty_alpha
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c v_c =>
-      obtain ⟨hsub, -, hty, hwv, -, -⟩ := hw
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c v_c =>
+      obtain ⟨hsub, -, hty, hwv, -, -, hdead⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow (α := some α₀) (β := none) rfl rfl (.deadLe .empty) (hsub.toSharedRec)
+      exact .mutBorrow (α := some α₀) (β := β_c) rfl rfl (.deadLe hdead) (hsub.toSharedRec)
         (BC.SubtypeM.transRule (v_c.sharedCore_toBC hD hwv) hty.toSharedRec).of_empty_alpha
   | box c =>
       simp only [Value.sharedCore, Value.toBC]
@@ -275,7 +275,7 @@ theorem Value.sharedCore_shared
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
       exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
         (.refl rfl)
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c child =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c child =>
       exact .pinnedMutBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1)
   | shrBorrow ℓ a₀ initial α current =>
@@ -422,10 +422,10 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
       dsimp only
       exact BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨by simpa using h.1, h.2.2.1, h.2.2.2.2.1⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c child =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c child =>
       dsimp only
       exact BC.Value.AllValidLifetimes_mutBorrow.mpr
-        ⟨by simpa using h.1, h.2.1, child.sharedCore_allLive h.2.2.2.2⟩
+        ⟨by simpa using h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2.2.2⟩
   | shrBorrow ℓ a₀ initial α current =>
       dsimp only
       exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨by simpa using h.1, h.2.1⟩

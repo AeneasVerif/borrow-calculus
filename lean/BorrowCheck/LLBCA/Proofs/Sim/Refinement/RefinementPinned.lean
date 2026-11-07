@@ -29,9 +29,9 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hget : Ω.bindings[i]? = some (b, v)) (hhid : v'.hidden = v.hidden)
     (hinit : v'.initLfts ⊆ v.initLfts)
     (hvis : ∀ {P : PathElems}, v.VisibleAlong P → v'.VisibleAlong P)
-    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
-      {c' : Value}, Read v' P (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c') →
-      ∃ c, Read v P (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) ∧
+    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {c' : Value}, Read v' P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c') →
+      ∃ c, Read v P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) ∧
         ∀ τ, HasType D Δ (Γ.extend Ω.hidden []) ∅ c τ →
           HasType D Δ (Γ.extend Ω.hidden []) ∅ c' τ)
     (hml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
@@ -167,9 +167,9 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       obtain ⟨hb, rfl⟩ := he
       subst hb
       exact ⟨v, List.mem_of_getElem? hget, hinit⟩
-  · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     rw [hH]
-    have hcases : ∃ c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) ∧
+    have hcases : ∃ c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) ∧
         ∀ τ, HasType D Δ (Γ.extend Ω.hidden []) ∅ c τ →
           HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ := by
       rcases hback hr with ⟨hpi, hrd⟩ | ⟨-, hr₀⟩
@@ -177,7 +177,7 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         exact ⟨c, hold hpi hrc, he⟩
       · exact ⟨v_c, hr₀, fun _ ht => ht⟩
     obtain ⟨c, hr₀, he⟩ := hcases
-    obtain ⟨π_l, vis, α_l, τ_f, τs, hl₀, hs, ht⟩ := hl π_b ℓ α₀ τ_p_0 τ_p τ_c c hr₀
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hl₀, hs, ht⟩ := hl π_b ℓ α₀ _ τ_p_0 τ_p τ_c c hr₀
     obtain ⟨τs', hl'⟩ := hmlT hl₀
     exact ⟨π_l, vis, α_l, τ_f, τs', hl', hs, he _ ht⟩
   · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
@@ -214,9 +214,9 @@ private theorem Option.Rel.exists_of_some {α β : Type} {R : α → β → Prop
   | some h => exact ⟨_, rfl, h⟩
 
 theorem InitialViews.pinnedMutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
-    (h : InitialViews D Δ Γ r (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c')) :
-    ∃ c, r = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c ∧ InitialViews D Δ Γ c c' := by
+    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (h : InitialViews D Δ Γ r (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c')) :
+    ∃ c, r = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c ∧ InitialViews D Δ Γ c c' := by
   unfold InitialViews at h
   split at h
   case h_6 =>
@@ -889,7 +889,7 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine Env.selfrefInvariants_update hget (LLBCA.InitialViews.hidden_eq hrel)
     (fun a ha => by rwa [LLBCA.InitialViews.initLfts_eq hrel] at ha)
     (fun hv => hrel.visibleAlong hv) ?_ ?_ ?_ ?_ ?_ h
-  · intro P ℓ α₀ τ_p_0 τ_p τ_c c' hr
+  · intro P ℓ α₀ β_c τ_p_0 τ_p τ_c c' hr
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr
     obtain ⟨c, rfl, hcc⟩ := hrr.pinnedMutBorrow_back
     exact ⟨c, hr₀, fun _ => hty hcc⟩
@@ -944,7 +944,7 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       obtain ⟨c, hc, -⟩ := Value.visibleAlong_cons.mp hvS
       simp [Value.visibleChildAt] at hc
     · exact (Write.visibleAlong_iff hwrite P (fun e S he => hext ⟨e, S, he⟩)).mpr hv
-  · intro P ℓ' α₀' τ_p_0 τ_p τ_c c' hr
+  · intro P ℓ' α₀' β_c τ_p_0 τ_p τ_c c' hr
     exact ⟨c', CurrentViewSpine.read_back_kept hspine hwrite hr (fun he => by cases he)
       (fun e => by simp [Value.visibleChildAt]), fun _ ht => ht⟩
   · intro P vis ℓ' α₀' α' τ_f τs hr
@@ -1274,7 +1274,7 @@ theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     fun hc => Read.cons_iff.mpr ⟨_, hc, .base rfl rfl⟩
   refine Env.selfrefInvariants_update hget hhid hinit (fun hv => hrel.visibleAlong hv)
     ?_ ?_ ?_ ?_ ?_ h
-  · intro P ℓ α₀ τ_p_0 τ_p τ_c c' hr
+  · intro P ℓ α₀ β_c τ_p_0 τ_p τ_c c' hr
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr
     obtain ⟨c, rfl, hcc⟩ := hrr.invert_back
     have hsub := hdec (hr₀.append (hderef rfl)) (hr.append (hderef rfl)) hcc

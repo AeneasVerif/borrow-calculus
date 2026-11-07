@@ -189,7 +189,7 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       exact .cyclicMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2.1) (bc_expand s b hw.2.2.2.1)
         (bc_expand s b hw.2.2.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.2.1)
         (ih' _ (by simp only [Value.cyclicMutBorrow.sizeOf_spec]; omega) hw.2.2.1)
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v₀ =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v₀ =>
       rw [Value.expandFn]
       exact .pinnedMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.1)
         (bc_expand s b hw.2.2.2.2.1)

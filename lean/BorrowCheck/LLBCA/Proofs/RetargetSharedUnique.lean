@@ -259,9 +259,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       hsource htarget hle hp hc Α' hΑ
     exact .cyclicMutBorrow hsource htarget hle hp hc
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc Α' hΑ
-    exact .pinnedMutBorrow hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc Α' hΑ
+    exact .pinnedMutBorrow hsource htarget hβ hp hc
   case cyclicMutLoan =>
     intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead Α' hΑ
@@ -1457,8 +1457,8 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hδγ, hsub⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc hwfS hHLS
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc hwfS hHLS
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -2164,8 +2164,8 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsteps⟩
         | field _ => simp [Value.childAt] at hchild
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     subst source
     subst target
     /- The retained value is unchanged by `Subtype-PinnedMutableBorrow`, so the
@@ -3092,8 +3092,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     exact ⟨out', π',
       .enterSharedLoan rfl hne hpe', hsteps⟩
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
     constructor
     intro π π_out P capa out hpe hcap pre'
     subst source
@@ -3107,9 +3107,9 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.pinnedMutBorrow (Α := Α) (Λ := Λ) rfl rfl hp hc)⟩
+          .step (.pinnedMutBorrow (Α := Α) (Λ := Λ) rfl rfl hβ hp hc)⟩
     | derefPinnedMutBorrow hv hP hallow hinner =>
-        injection hv with hℓ hα₀ hτ₀ hτp hτc hvc
+        injection hv with hℓ hα₀ hβ hτ₀ hτp hτc hvc
         subst_vars
         obtain ⟨π', hpe'⟩ := hinner.rebase (pre' ++ [PathElem.deref])
         exact ⟨out, π', .derefPinnedMutBorrow rfl rfl hallow hpe', .refl⟩
@@ -4462,8 +4462,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | fieldTuple hvalue _ _ _ => simp at hvalue
     | fieldAdt hvalue _ _ _ => simp at hvalue
   case pinnedMutBorrow =>
-    intro Α Λ source target ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c
-      hsource htarget hp hc huniq
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc huniq
     subst source
     subst target
     intro Q Q' visQ visQ' k γ γ' u u' hread hread'
@@ -4480,13 +4480,13 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | var hvalue | resLoan hvalue | activatedResLoan hvalue
     | activatedResBorrow hvalue | cyclicResLoan hvalue | ifThenElse hvalue => simp at hvalue
     | pinnedMutBorrow hvalue hQ hinner =>
-        injection hvalue with hℓ hα₀ hτ₀ hτp hτc hcurTarget
+        injection hvalue with hℓ hα₀ hβ hτ₀ hτp hτc hcurTarget
         subst_vars
         cases hread' with
         | var hvalue | resLoan hvalue | activatedResLoan hvalue
         | activatedResBorrow hvalue | cyclicResLoan hvalue | ifThenElse hvalue => simp at hvalue
         | pinnedMutBorrow hvalue' hQ' hinner' =>
-            injection hvalue' with hℓ' hα₀' hτ₀' hτp' hτc' hcurTarget'
+            injection hvalue' with hℓ' hα₀' hβ' hτ₀' hτp' hτc' hcurTarget'
             subst_vars
             have heq := huniqInner hinner hinner'
             exact congrArg (fun R => PathElem.deref :: R) heq

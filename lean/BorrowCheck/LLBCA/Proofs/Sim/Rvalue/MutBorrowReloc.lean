@@ -1114,7 +1114,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
               ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
               ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-              ⟨_, _, _, _, _, rfl⟩
+              ⟨_, _, _, _, _, _, rfl⟩
             · simp [Value.loanSet, Value.loans]
             · simp [Value.loanSet, Value.loans]
             · simp [Value.loanSet, Value.loans]
@@ -1184,7 +1184,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
               ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
               ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-              ⟨_, _, _, _, _, rfl⟩
+              ⟨_, _, _, _, _, _, rfl⟩
             · rcases mutBorrowReloc_in_mutBorrow
                   hlook hreadV
                   (EnvWrite.base hlook hwriteValue rfl)
@@ -1289,7 +1289,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             · obtain ⟨source_b, α_b₀, α_b, τ_b₀, τ_b,
                 current, hborrowSource,
                 hrelated⟩ := hwf.mlToMbH hloanSource
-              rcases hborrowSource with hborrowSource | ⟨τ_c', hαb, hborrowSource⟩
+              rcases hborrowSource with hborrowSource | ⟨τ_c', hborrowSource⟩
               · obtain ⟨π_b, current', hrel_b, hborrow⟩ :=
                   mutBorrowReloc_out_mutBorrow
                     hlook hreadV
@@ -1302,7 +1302,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                     (EnvWrite.base hlook hwriteValue rfl)
                     ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrowSource
                 exact ⟨π_b, α_b₀, α_b, τ_b₀, τ_b, current,
-                  Or.inr ⟨τ_c', hαb, hborrow⟩, hrelated⟩
+                  Or.inr ⟨τ_c', hborrow⟩, hrelated⟩
           · rw [hhid]
             intro π_b k α_b₀ α_b τ_b₀ τ_b current hborrow
             rcases mutBorrowReloc_in_mutBorrow

@@ -34,7 +34,8 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .tuple vs => 2 + Values.liveTransportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
   | .mutBorrow _ α₀ α _ p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.liveTransportWork
-  | .pinnedMutBorrow _ α₀ _ p c v => 1 + sizeOf α₀ + sizeOf p + sizeOf c + v.liveTransportWork
+  | .pinnedMutBorrow _ α₀ β _ p c v =>
+      1 + sizeOf α₀ + sizeOf β + sizeOf p + sizeOf c + v.liveTransportWork
   | .deadMutBorrow α _ p _ c => 1 + sizeOf α + sizeOf p + sizeOf c
   | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
   | .cyclicMutBorrow _ _ β _ p _ c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.liveTransportWork
@@ -80,7 +81,7 @@ def Value.resTrueCount : Value → Nat
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
   | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ | .fnPtr .. => 0
-  | .ifThenElse _ _ v _ _ | .var _ v | .mutBorrow _ _ _ _ _ v | .pinnedMutBorrow _ _ _ _ _ v
+  | .ifThenElse _ _ v _ _ | .var _ v | .mutBorrow _ _ _ _ _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResLoan _ _ _ _ _ v
@@ -438,8 +439,8 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
       | cyclicMutLoan => exact hvalid.1
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
           exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.2.2.2 rfl
-      | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
-          exact ⟨hvalid.1, ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.2 rfl⟩
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c w =>
+          exact ⟨hvalid.1, ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.2.2 rfl⟩
       | virtualMutLoan α₀ α w f ts =>
           exact ⟨hvalid.1, hvalid.2.1,
             ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.1 rfl⟩
@@ -2148,42 +2149,35 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               case pinnedMutBorrow =>
                   intros
                   rename_i hv htype
-                  /- BC sees the pinned borrow at the empty lifetime, so its
+                  /- A pinned mutable borrow carries its own dead current view, so BC's
                      `Subtype-MutableBorrow` step is mirrored in place by
-                     `Subtype-PinnedMutableBorrow` when the target keeps `∅`. -/
+                     `Subtype-PinnedMutableBorrow`, as for a cyclic mutable borrow. -/
                   injection htype with hαeq hpeq hceq
-                  have hα0 : α = none := by
-                    cases α with
-                    | none => rfl
-                    | some a => cases hαeq
-                  subst hα0
+                  simp only [BC.LftVar.monadLift_inj] at hαeq
+                  rw [eq_comm] at hαeq
+                  subst hαeq
                   subst hpeq
                   subst hceq
                   subst hv
-                  rename_i ℓ α₀ τ_p_0 inner
-                  cases β with
-                  | some γ =>
-                      -- TODO(selfref): BC may weaken `&∅ mut` to `&γ mut` for a `γ` dead in
-                      -- the subtyping context but live in `Γ'`; the pinned borrow keeps `∅`
-                      -- (Subtype-PinnedMutableBorrow), so no exact LLBCα image exists.
-                      sorry
-                  | none =>
-                      have hsubP : BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p :=
-                        hpromise.toSubtype
-                      have hsubC : BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c :=
-                        (hcurrent.retarget_alpha (alphaRetarget_filterLe_dead .empty)).toSubtype
-                      refine ⟨.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c inner,
-                        .pinnedMutBorrow rfl rfl hsubP hsubC,
-                        (by simp only [Value.toBC]; rfl),
-                        (hwf.subtype hD (Subtype.pinnedMutBorrow (Λ := Λ) rfl rfl hsubP hsubC) hHL), ?_,
-                        ⟨hvalid.1, hvalid.2.1,
-                          (by have h := hallτ'; avl_simp at h; exact h.2.1),
-                          (by have h := hallτ'; avl_simp at h; exact h.2.2),
-                          hvalid.2.2.2.2⟩,
-                        fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
-                      simp only [Value.liveTransportWork, bcValueWork,
-                        BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
-                      omega
+                  have hsubP : BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p :=
+                    hpromise.toSubtype
+                  have hsubC : BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c :=
+                    (hcurrent.retarget_alpha
+                      (alphaRetarget_filterLe_dead hwf.2.2.2.2.2.2)).toSubtype
+                  refine ⟨.pinnedMutBorrow _ _ β _ τ'_p τ'_c _,
+                    .pinnedMutBorrow rfl rfl hα hsubP hsubC, (by simp only [Value.toBC,
+                        BC.LftVar.monadLift_eq_ofOpt]),
+                    (hwf.subtype hD (Subtype.pinnedMutBorrow (Λ := Λ) rfl rfl hα hsubP hsubC) hHL),
+                    ?_,
+                    ⟨hvalid.1, (by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.2.1,
+                      (by have h := hallτ'; avl_simp at h; exact h.2.1),
+                      (by have h := hallτ'; avl_simp at h; exact h.2.2),
+                      hvalid.2.2.2.2.2⟩,
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
+                  simp only [Value.liveTransportWork, bcValueWork,
+                    BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
+                  have := sizeOf_le_coe β
+                  omega
               case cyclicResBorrow =>
                   intro ℓ Α_c β₀ γ τ_fpin τ_f τ_base τs hv htype
                   subst hv

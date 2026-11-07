@@ -623,16 +623,16 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             ih (by simp at hsz; omega) hww hv.2.2.2.2.2.2 hgw, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
             hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩
-      | pinnedMutBorrow ℓ α₀ τ_p_0 p q w =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p q w =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨hsub, hcp, hht, hww, hpw, hqw⟩ := hw
+          obtain ⟨hsub, hcp, hht, hww, hpw, hqw, hdead⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨hsub.expandRec hD s c hpw.toL (by lcv_close),
             BC.Compat.expandFn s c hpw hqw hcp,
             HasType.expandFn hD s c (hww.weak hD) hgw hht,
-            ih (by simp at hsz; omega) hww hv.2.2.2.2 hgw, hτ hpw, hτ hqw⟩
+            ih (by simp at hsz; omega) hww hv.2.2.2.2.2 hgw, hτ hpw, hτ hqw, hdead⟩
       | virtualMutLoan α₀ α w f ts =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hww, hle, hht, hseq, hforg, hfw, htw⟩ := hw
@@ -982,7 +982,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .pinnedMutBorrow rfl rfl hge
         (shr_right hD s c hc hτ.2.1 (by lcv_close))
-        (ih hw.2.2.2.1 hτ.2.2 (by lcv_close) hav.2.2.2.2 (hg.child (e := .deref) rfl))
+        (ih hw.2.2.2.1 hτ.2.2 (by lcv_close) hav.2.2.2.2.2 (hg.child (e := .deref) rfl))
   | deadMutBorrow hv ht hge hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht

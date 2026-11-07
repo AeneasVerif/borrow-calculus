@@ -152,7 +152,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       · simp only [BC.Value.shape, hτs]
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_25 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
       simp only [Value.toBC]
   case h_26 => cases h
 termination_by sizeOf v

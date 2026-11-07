@@ -14,6 +14,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndPins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 public import BorrowCheck.BC.Proofs.EndableEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedExit
 
 @[expose] public section
 
@@ -34,31 +36,70 @@ theorem Env.OuterRevealedCovered.killSet {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact h.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
     (fun a ha => .inl ha) hle
 
-/-- TODO(selfref): Reorg-EndLifetimes keeps `outer_revealed_covered`
-    (`reports/bc3-assess-outer-bot.md` §3, row Reorg-EndLifetimes): at every state of the checked
-    run after the batch of hard shared borrows, in `kill(Γ, Α)`, and at the exit after the closing
-    drop of the hidden shared loans at `∅`. The entry is `Env.OuterRevealedCovered.killSet`.
-    Missing: the transport of the forgettable ancestor `w` through the phase's moves outside the
-    current frame. A give-back into an outer container content targets a loan whose initial
-    lifetime dies, hence neither frozen nor hidden, hence a loan already below a `w`; the given-back
-    nodes land below the same `w`, which stays forgettable (Forgettable-MutableLoan:
-    `forgettable(latest)`, the given-back value is below `latest`, Forgettable-Subtype); an
-    MB-Cyclic on an outer borrow concerns a dying `α₀`, so no visible container appears; no
-    give-back reaches a visible outer loan (frozen). The ending of the metadata
-    (`Env.EndLifetimes`: dead lifetimes replaced by `∅`) and the drop of the hidden shared loans
-    at `∅` (`Env.dropDeadHidden`) keep the forgettability of `w` (the usual `∅`-replacement
-    lemma for `BC.Forgettable`, `Forgettable-SharedLoan` at a dead lifetime). -/
+/-- The closing End of Reorg-EndLifetimes keeps `outer_revealed_covered`: the dead lifetimes of
+    the covers' BC views become `∅` (`Env.OuterRevealedCovered.endLifetimes`), and the drop of the
+    hidden shared loans at `∅` removes nodes with the BC view of their content
+    (`Env.OuterRevealedCovered.dropDeadHidden`). -/
+theorem Env.OuterRevealedCovered.closingEnd {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω_f Ω' : Env} {Ω'_r : BC.Env}
+    (h : Env.OuterRevealedCovered D Δ (Γ.killSet Alpha) Ω_f)
+    (hri : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hnone : Ω_f.noLifetimeFor (Γ.killSet Alpha))
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω') :
+    Env.OuterRevealedCovered D Δ (Γ.killSet Alpha) Ω'.dropDeadHidden :=
+  (h.endLifetimes hri.wellFormed hnone hend).dropDeadHidden
+
+/-- **Reorg-EndLifetimes keeps `outer_revealed_covered`** (`reports/bc3-assess-outer-bot.md` §3,
+    row Reorg-EndLifetimes; `reports/bc3-r26w1-orc.md`, `reports/bc3-r27w1-orc.md`): at every
+    state of the checked run after the batch of hard shared borrows, in `kill(Γ, Α)`, and at the
+    exit after the closing drop of the hidden shared loans at `∅`. The entry is
+    `Env.OuterRevealedCovered.killSet` with `closed_cycles` (`Env.OuterRevealedCovered.at`: no
+    escaped cycle entry), the batch `ShrEnvEnd.outerRevealedCoveredAt`, the run
+    `ReorgEnd.Checked.outerRevealedCoveredAt`, rule by rule (`DirectReorgEnd.outerRevealedCoveredAt`,
+    with the exemption set of the phase entry and the escaped cycle entries covered, a proof-only
+    strengthening, `reports/bc3-assess-orc-cyclic.md` option B), and the exit
+    `Env.OuterRevealedCovered.closingEnd`. -/
 theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) :
     (∀ (s : Env) (Ω'_r : BC.Env), ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
         (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) s →
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r s → Env.OuterRevealedCovered D Δ (Γ.killSet Alpha) s) ∧
-    (∀ Ω_e Ω' : Env, ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω_e →
-      Ω_e.noLifetimeFor (Γ.killSet Alpha) → Ω_e.ClosedCycles →
-      Env.EndLifetimes D (Γ.killSet Alpha) Ω_e Ω' →
+    (∀ (Ω_f Ω' : Env) (Ω'_r : BC.Env), ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω_f →
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f →
+      Ω_f.noLifetimeFor (Γ.killSet Alpha) → Ω_f.ClosedCycles →
+      Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' →
       Env.OuterRevealedCovered D Δ (Γ.killSet Alpha) Ω'.dropDeadHidden) := by
-  sorry
+  classical
+  set Ξ := (Γ.killSet Alpha).extend Ω.hidden []
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hrun : ∀ s, ReorgEnd.Checked D Δ Ξ (Ω.endHardShrBorrows Ξ) s →
+      Env.OuterRevealedCovered D Δ (Γ.killSet Alpha) s := by
+    intro s hs
+    have h0 : Env.OuterRevealedCovered D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
+    have hF : Env.OuterFramesFrozen Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
+    have hcc : Ω.ClosedCycles := by simpa only [Env.consAnonList_nil] using hinv.closedCycles
+    have hC : Ω.OuterCycleFree := hcc.outerCycleFree
+    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+    have hle : BC.Ctx.Le (Γ.extend Ω.hidden []) Ξ :=
+      BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+        (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+    have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+        BC.LftLe Ξ α (some α₀) := by
+      intro ρ ℓ α₀ τ₀ α τ hr
+      obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue hr
+      exact hle.lftLe hv.1
+    obtain ⟨hb, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup
+      (Env.endHardShrBorrows_shr (fun _ h => .mem h) Ω) hF hC (fun _ => Iff.rfl)
+      ((h0.killSet hgroup hhw.not_live).at hcc) hsb
+    obtain ⟨hs', -, -, hhs⟩ := ReorgEnd.Checked.outerRevealedCoveredAt hgroup hs hFb hCb hhb hb
+    exact hs'.covered hhs
+  exact ⟨fun s _ hs _ => hrun s hs, fun Ω_f Ω' _ hs hri hnone _ hend =>
+    (hrun Ω_f hs).closingEnd hri hnone hend⟩
 
 /-- A node other than a mutable borrow whose hard head is not live has a hard initial lifetime
     that is not live. -/
@@ -210,7 +251,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
      `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
   have hendBatch :=
     BC.Env.EndLifetimes.endHardShrBorrows_left hdead hreorgInv.allValid hreorgInv.wellFormed
-      hreorgInv.hiddenWf hend
+      hend
   have hreorgInvBatch := hreorgInv.endHardShrTarget hendBatch
   have hbatchSteps :
       ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
@@ -331,7 +372,8 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     hreorgInvFin.pinnedLinks_endLifetimes hendLift,
     Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hcheckedSteps
       hreorgInvFin hendLift,
-    (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' hendingSteps hnoneFin hclosedFin hendLift,
+    (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin
+      hclosedFin hendLift,
     hto, Ω_f, hcheckedSteps, hreorgInvFin, hendLift⟩
 
 /-- TODO(selfref): V9 (`reports/bc3-cea2mb.md` §3.2 V9, §4). The premises of policy P's pins
@@ -395,7 +437,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
   have hpend := (Env.dropDeadHidden_retargets hwf').simInvariantPending_of_permissive
     hinv.core.wellFormedAndLive.declsWf hwf' hdrop' hclosed' hacyc'
     (fun a => by rw [Env.hidden_dropDeadHidden]) hhw'.dropDeadHidden hfrozen'.dropDeadHidden
-    hpl' hfks' horc'
+    hpl' hfks' horc' (hri.anchorsContained_finish hmeta)
   obtain ⟨Ω₁, hpins, hsim, hto₁, -⟩ := end_pins_aux _ Ω'.dropDeadHidden rfl hpend
     (hendable.endPinPremises hinv hgroup hend hchecked hri hmeta)
   exact ⟨Ω₁, (hreorg.trans (Reorg.single (DirectReorg.subtype rfl
@@ -421,11 +463,13 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       Ω'.toBC = Ω'_r := by
   have hwf := hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
-  obtain ⟨Ω', hreorg, hwf', hdrop', hclosed', hacyc', hhw', hfrozen', hpl', hfks', horc', hto, -⟩ :=
+  obtain ⟨Ω', hreorg, hwf', hdrop', hclosed', hacyc', hhw', hfrozen', hpl', hfks', horc', hto,
+      Ω_f, -, hri, hmeta⟩ :=
     reorganization_endLifetimes_phase hinv hgroup
       (hinv.toReorgInvariant hgroup hall hend).endable hend
   obtain ⟨Ω'', hdropStep, hpend, hto''⟩ :=
     Env.dropDeadHidden_simPending hD hwf' hdrop' hclosed' hacyc' hhw' hfrozen' hpl' hfks' horc'
+      (hri.anchorsContained_finish hmeta)
   have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp
     obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp

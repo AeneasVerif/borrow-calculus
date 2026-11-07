@@ -127,7 +127,8 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden) :
+    (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
+    (hac : Env.AnchorsContained Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
       Env.SimInvariantPending D Δ Γ Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC ∧
@@ -137,7 +138,8 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
     hretarget.simInvariantPending_of_permissive hw.declsWf hw hd hc hacyc
-      (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden hpl hfks horc,
+      (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden hpl hfks horc
+      hac,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Policy P's pins after the closing drop (`end_pins_aux`) keep the original opaque
@@ -189,7 +191,8 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hif.pinnedLinks_endLifetimes hmetadata)
       (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
         hmetadata) hv'
-      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' hsteps hnone hclosed hmetadata)
+      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosed hmetadata)
+      (hif.anchorsContained_finish hmetadata)
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp

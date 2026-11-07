@@ -331,6 +331,13 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       · exact hvcf.of_visibleChildAt rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  | pinnedMutBorrowReset hr hd hw =>
+      refine hF.envWrite_cycleFree hC hr hw fun _ _ hold hvcf => ⟨fun x hx => hold ?_, ?_⟩
+      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+        tauto
+      · exact hvcf.of_visibleChildAt rfl fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | mutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim

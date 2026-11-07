@@ -788,8 +788,8 @@
 // CMB ℓ Α_c α τ_(p,0) τ_p τ_(c,0) τ_c v_c
 #let avcmb(l, aa, a, tp0, tp, tc0, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\) thin #vc$
 
-// PMB ℓ α_0 τ_(p,0) τ_p τ_c v_c
-#let avpmb(l, a0, tp0, tp, tc, vc) = $#kw("PMB") thin #l thin #a0 thin #tp0 thin \(#tp | #tc\) thin #vc$
+// PMB ℓ α_0 β^? τ_(p,0) τ_p τ_c v_c
+#let avpmb(l, a0, b, tp0, tp, tc, vc) = $#kw("PMB") thin #l thin #a0 thin #b thin #tp0 thin \(#tp | #tc\) thin #vc$
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
@@ -831,6 +831,7 @@
 /// Well-formed hidden lifetimes: hidden_wf(Γ, Ω)
 #let phiddenwf(g, o) = $#box[#raw("hidden_wf")$(#g, #o)$]$
 #let panchorshidden(v) = $#box[#raw("anchors_hidden")$(#v)$]$
+#let pvacollapse(r, g, o) = $#box[#raw("va_collapse")$(#r, #g, #o)$]$
 /// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
 #let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
 /// Fold anchors in container contents dead with the container: anchors_contained(Γ, v)

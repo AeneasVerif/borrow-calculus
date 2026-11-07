@@ -114,8 +114,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .cyclicMutBorrow rfl
             (hH.1.mono (BC.Ctx.Le.kill_dead hwf.2.1))
             hH.2.change_alpha_inside
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
-          simp only [Value.toBC, BC.ForgetHead] at hH
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
+          simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
           exact .pinnedMutBorrow rfl hH.1 hH.2.change_alpha_inside
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hforget hH

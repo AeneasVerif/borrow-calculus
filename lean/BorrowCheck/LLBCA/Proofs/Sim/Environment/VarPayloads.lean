@@ -19,7 +19,7 @@ def varPayloads : Value → List Value
   | .tuple vs => vs.flatMap varPayloads
   | .mutLoan _ _ _ _ _ _ => []
   | .mutBorrow _ _ _ _ _ v => varPayloads v
-  | .pinnedMutBorrow _ _ _ _ _ v => varPayloads v
+  | .pinnedMutBorrow _ _ _ _ _ _ v => varPayloads v
   | .deadMutBorrow _ _ _ _ _ => []
   | .cyclicMutLoan _ _ _ _ _ _ => []
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => varPayloads v
@@ -211,7 +211,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .cycle :: P, .cyclicMutBorrow rfl rfl hr⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .deref :: P, .pinnedMutBorrow rfl rfl hr⟩

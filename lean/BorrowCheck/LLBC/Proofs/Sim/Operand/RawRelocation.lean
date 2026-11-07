@@ -79,10 +79,10 @@ theorem write_mutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.Value}
 
 
 theorem write_pinnedMutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {p₀ p c₀ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {p₀ p c₀ : BC.Value}
     (hw : Write v Q (.bot none τ) out) (hn : Q ≠ [])
-    (hv : ∃ c, v = .pinnedMutBorrow ℓ α₀ p₀ p c₀ c) :
-    ∃ c, out = .pinnedMutBorrow ℓ α₀ p₀ p c₀ c := by
+    (hv : ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c p₀ p c₀ c) :
+    ∃ c, out = .pinnedMutBorrow ℓ α₀ β_c p₀ p c₀ c := by
   obtain ⟨c, rfl⟩ := hv
   cases hw with
   | ifThenElse hv => cases hv

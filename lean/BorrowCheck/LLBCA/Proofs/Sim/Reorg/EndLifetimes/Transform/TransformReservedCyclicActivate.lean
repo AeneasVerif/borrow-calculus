@@ -330,7 +330,7 @@ include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k a₀ a f ts}, EnvRead Ω' π (.mutLoan visible k a₀ a f ts) →
       ∃ π_b b₀ b p₀ p c, (EnvRead Ω' π_b (.mutBorrow k b₀ b p₀ p c) ∨
-          ∃ τ_c, b = none ∧ EnvRead Ω' π_b (.pinnedMutBorrow k b₀ p₀ p τ_c c)) ∧
+          ∃ τ_c, EnvRead Ω' π_b (.pinnedMutBorrow k b₀ b p₀ p τ_c c)) ∧
         relatedMutb D Δ Γ a₀ b₀ f p := by
   intro π visible k a₀ a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
@@ -340,7 +340,7 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
   · have he := Value.activationEndpoint_mutLoan he
     subst before
     obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMb hs
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he) (by intro he; cases he)
       obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_mutBorrow he
@@ -348,7 +348,7 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     · obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he) (by intro he; cases he)
       obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_pinnedMutBorrow he
-      exact ⟨π', b₀, b, p₀, p, c', Or.inr ⟨τ_c, hβ, ht⟩, hrel⟩
+      exact ⟨π', b₀, b, p₀, p, c', Or.inr ⟨τ_c, ht⟩, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -371,7 +371,7 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
 include hloan hborrow hcut hto hwrite in
 /-- The cyclic activation keeps the loan of every pinned mutable borrow. -/
 theorem Env.activateCyclic_pinnedLoans (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
-  intro π k b₀ p₀ p t c hr
+  intro π k b₀ β_c p₀ p t c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
       (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -508,7 +508,7 @@ include hloan hborrow hcut hto hwrite in
     header and the BC image of its content. -/
 theorem Env.activateCyclic_pinnedLinksAt (hpin : Env.PinnedLinksAt D Δ Γ Ω) :
     Env.PinnedLinksAt D Δ Γ Ω' := by
-  intro π k b₀ p₀ p t c hr
+  intro π k b₀ β_c p₀ p t c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
       (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩

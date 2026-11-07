@@ -153,10 +153,10 @@ theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
       exact ⟨_, hv⟩
   | _ => simp_all
 
-theorem Write.hwrap_pinnedMutBorrow_source {ℓ : LoanId} {α₀ : Lifetime}
+theorem Write.hwrap_pinnedMutBorrow_source {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value}
-    (hw : Write (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) S (.shrLoan false ℓ' βw cur) w')
-    (hS : S ≠ []) : ∃ c', w' = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c' := by
+    (hw : Write (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) S (.shrLoan false ℓ' βw cur) w')
+    (hS : S ≠ []) : ∃ c', w' = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | pinnedMutBorrow hv hp hout hi =>
@@ -782,10 +782,10 @@ theorem Env.hwrap_mutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime
   · obtain ⟨c', rfl⟩ := hw.hwrap_mutBorrow_source hS
     exact ⟨ρ, c', hr'⟩
 
-theorem Env.hwrap_pinnedMutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
+theorem Env.hwrap_pinnedMutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {c : Value}
-    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c)) :
-    ∃ ρ c', EnvRead (Ω.update i out) ρ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c') := by
+    (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c)) :
+    ∃ ρ c', EnvRead (Ω.update i out) ρ (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c') := by
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, -, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr'⟩
   · obtain ⟨c', rfl⟩ := hw.hwrap_pinnedMutBorrow_source hS
@@ -1931,11 +1931,11 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := hwf.mlToMbH hr₀
-    rcases hb with hb | ⟨τ_c, hα, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨ρ, c', hb'⟩ := Env.hwrap_mutBorrow_forward hl hcur hwrite hb
       exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', .inl hb', hrel⟩
     · obtain ⟨ρ, c', hb'⟩ := Env.hwrap_pinnedMutBorrow_forward hl hcur hwrite hb
-      exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', .inr ⟨τ_c, hα, hb'⟩, hrel⟩
+      exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', .inr ⟨τ_c, hb'⟩, hrel⟩
   · rw [hhid]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_mutBorrow_origin hl hcur hwrite hr

@@ -77,7 +77,12 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_,
     fun x v Q₀ e R y c u hp => by
       simp [wrapperLLBCAEnv, LLBCA.Env.consAnonList, LLBCA.Env.outFrames, LLBCA.Env.bindings]
-        at hp⟩
+        at hp,
+    fun b v hm => by
+      simp only [LLBCA.Env.consAnonList_nil, wrapperLLBCAEnv, LLBCA.Env.bindings,
+        List.filterMap_cons, List.filterMap_nil, List.mem_singleton, Prod.mk.injEq] at hm
+      obtain ⟨-, rfl⟩ := hm
+      trivial⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
@@ -88,7 +93,7 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     intro x v hm
     simp [hh]
   · rw [LLBCA.Env.consAnonList_nil]
-    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c h
+    intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c h
     cases wrapperLLBCAEnv_read h
   · rw [LLBCA.Env.consAnonList_nil]
     refine ⟨fun π_b ℓ α₀ α τ_p_0 τ_p w h => ?_, fun π_b ℓ α₀ α τ_p_0 τ_p w h _ _ _ => ?_⟩

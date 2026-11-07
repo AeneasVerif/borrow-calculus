@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
@@ -239,7 +240,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π vis ℓ α₀ α f fs hr
     obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hw.mlToMbH (back hr)
     exact ⟨π', β₀, β, p₀, p, v,
-      hr'.imp forward (Exists.imp fun _ h => ⟨h.1, forward h.2⟩), hrel⟩
+      hr'.imp forward (Exists.imp fun _ h => forward h), hrel⟩
   · rw [hhid]
     intro π ℓ α₀ α p₀ p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMlH (back hr)
@@ -334,9 +335,9 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨b', hq⟩ := hvals b v hm
     exact hanc b' v hq
   have hpl : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω.popFrame) := by
-    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π₀, hr₀, rfl⟩ := hbw (by simp [Value.loans]) hr
-    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ hr₀
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ _ hr₀
     exact ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, hhid ▸ hsub, hhid ▸ hty⟩
   have hprem : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {w : Value},
@@ -397,7 +398,8 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     fun x v hm => hhid ▸ h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
     h.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
       rw [Env.outFrames_consAnonList] at hq ⊢
-      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])⟩
+      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid]),
+    h.anchorsContained.of_subset (fun a => by rw [hhid]) hvals⟩
   exact h.core.outerFrozen.consAnonList (fun q hq => popFrame_outer_subset Ω hq)
 
 /-- At a fixed lifetime context, popping retains the full invariant and
@@ -414,7 +416,9 @@ theorem current_droppable_of_binding_bottoms
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅)
     {Γv : BC.LftCtx} (hval : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv)
     (hd : Env.AnonDroppable D Δ (Γ.extend X []) Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ)
+    (hHL : ∀ p ∈ Ω.bindings, p.2.HiddenLive (Γ.extend X []))
+    (hanc : ∀ p ∈ Ω.bindings, p.2.AnchorsDead (Γ.extend X [])) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Γ.extend X []) ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
@@ -422,7 +426,7 @@ theorem current_droppable_of_binding_bottoms
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) ht (.bot rfl)
+      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) ht (.bot rfl) (hHL _ hm) (hanc _ hm)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
@@ -430,10 +434,13 @@ theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ)
+    (hhw : Env.HiddenWf Γ Ω) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf (fun p hp => hval p hp)
-    hd hb
+    hd hb (fun p hp η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+      (Or.inr (List.mem_flatMap.mpr ⟨p, hp, hη⟩)))
+    (fun p hp => (hhw.2.2.2 p.1 p.2 hp).anchorsDead)
 
 end BorrowCheck.LLBCA.Call
 

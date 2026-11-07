@@ -362,7 +362,8 @@ theorem SharedSubtype.fnPremAt_of {D : DeclCtx} {Δ : TyVarCtx}
     `Γ_0 = Γ.freshBelow γ`, of the signature of `f` at the arguments `κ^?⃗`, `τ⃗_v`, the
     binders `β⃗`, and let it be called at live lifetimes `α⃗` of `Γ` satisfying `open(α⃗, C)`,
     the opened components `τ'_k`, `τ'_out` having all their lifetimes live. Then, in `Γ_0`,
-    with `lγ = κ^?⃗` instantiated by `{β⃗ ↦ α⃗}` after `replace_dead(Γ_0, γ, ·)` and
+    with `lγ` read off the pin (its dead free lifetimes first replaced with a fresh `γ₂`, then
+    its binders opened at fresh `β⃗₂` and instantiated by `{γ₂ ↦ γ, δ₂ ↦ γ, β⃗₂ ↦ α⃗}`) and
     `τs_i = replace_dead(Γ_0, γ, τ⃗_v)`: the constraints of `f` hold at `lγ`, each `τ'_k` is a
     subtype of the instantiated input and the instantiated output a subtype of `τ'_out`. -/
 theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {f : String}

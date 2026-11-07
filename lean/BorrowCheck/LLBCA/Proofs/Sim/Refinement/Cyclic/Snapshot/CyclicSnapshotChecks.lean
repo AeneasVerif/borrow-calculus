@@ -153,7 +153,7 @@ theorem Value.cyclicSnapshot_toBC
       | true => simp only [Value.cyclicSnapshot, Value.toBC]
   | lit q l | var name c | mutLoan vis ℓ α₀ α τ_f τs
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c | virtualMutLoan α₀ α c τ_f τs
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ
   | shrBorrow ℓ α₀ τ₀ α τ | fnPtr =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false]
@@ -344,7 +344,7 @@ theorem Value.anchorsHidden_cyclicSnapshot (bases : SnapTable) (hidden : Bool) (
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
       simpa only [Value.cyclicSnapshot, Value.AnchorsHidden] using
         ih c (by simp at hv; omega) h _ _
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       simpa only [Value.cyclicSnapshot, Value.AnchorsHidden] using
         ih c (by simp at hv; omega) h _ _
   | virtualMutLoan α₀ α c τ_f τs =>

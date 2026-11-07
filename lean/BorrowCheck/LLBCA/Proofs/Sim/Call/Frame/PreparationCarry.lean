@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealRefineCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.PreparationFrame
 
@@ -31,9 +31,9 @@ theorem Env.iterate_outFrames_bindingsRel {R : Binder × Value → Binder × Val
 
 /-- **The carry across an initial-view preparation.** -/
 theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
-    {Γs Ξ : BC.LftCtx} {Ω Ω' : Env} (h : InitialPreparation D Δ Γs Ω Ω') :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  intro k F _ hk
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : InitialPreparation D Δ Γ Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.KillCarry D Δ L Γ Ω Γ Ω' := by
+  refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv⟩
   rw [h.refinement.hidden_eq]
   obtain ⟨hfr, hb⟩ :=
     Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views (k + 1)
@@ -45,7 +45,7 @@ theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L : F
 theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : CyclicPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.KillCarry D Δ L Γ Ω Γ Ω' := by
-  intro k F _ hk
+  refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv⟩
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   rw [h.refinement.hidden_eq]
   let R : Binder × Value → Binder × Value → Prop := fun p q => p.1 = q.1 ∧
@@ -90,7 +90,7 @@ theorem _root_.BorrowCheck.LLBCA.MatchPreparation.killCarry {D : BC.DeclCtx} {Δ
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.KillCarry D Δ L Γ Ω Γ Ω' := by
   revert hinv
   induction h with
-  | initial h => exact fun _ => Env.KillCarry.initialPreparation h
+  | initial h => exact fun hinv => Env.KillCarry.initialPreparation h hinv
   | cyclic h => exact fun hinv => Env.KillCarry.cyclicPreparation h hinv
   | trans h₁ _ ih₁ ih₂ =>
       exact fun hinv => (ih₁ hinv).trans (ih₂ (h₁.refinement.preserves hinv))

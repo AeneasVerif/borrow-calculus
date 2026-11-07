@@ -21,11 +21,26 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Li
     {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {v_a : Value} {ℓ : LoanId} {β : Option Lifetime}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π (.shrLoan false ℓ β v_a) Ω') :
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  intro k F _ hk
-  have hk' := hk.mono_hidden (Y := Ω'.hidden) fun a ha => by
+  have hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden := fun a ha => by
     rcases EnvWrite.hidden_mem hw a ha with h | h
     · exact h
     · exact EnvRead.hidden_subset hr a h
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩
+  swap
+  · have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
+    rcases EnvWrite.iterate_outFrames hr hw (k + 1) with heq | ⟨π', hr', hw'⟩
+    · rw [heq]
+      exact hk.mono hle (Finset.Subset.refl _)
+    · refine (Env.RevealPayload.envWrite hr' hw' fun root root' hl hrd hwr =>
+        hk.insert (e₀ := .loan) hl hrd hwr (fun e c hc => ?_) rfl
+          (by simp [Value.IsContentContainer]) (by simp [Value.hardInitLfts])
+          (by simp [Value.toBC])).mono hle (Finset.Subset.refl _)
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          exact ⟨rfl, hc.symm⟩
+      | _ => simp [Value.childAt] at hc
+  have hk' := hk.mono_hidden (Y := Ω'.hidden) hhid
   rcases EnvWrite.iterate_outFrames hr hw (k + 1) with heq | ⟨π', hr', hw'⟩
   · rw [heq]
     exact hk'

@@ -24,8 +24,8 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
   | .cyclicMutBorrow _ _ β _ _ _ _ v =>
       BC.LftLiveOpt Γ β ∧ v.noLifetimeFor Γ
-  | .pinnedMutBorrow _ α₀ _ _ _ v =>
-      LftLive Γ α₀ ∧ v.noLifetimeFor Γ
+  | .pinnedMutBorrow _ α₀ β _ _ _ v =>
+      LftLive Γ α₀ ∧ BC.LftLiveOpt Γ β ∧ v.noLifetimeFor Γ
   | .virtualMutLoan α_s α v _ _ =>
       LftLive Γ α_s ∧ LftLive Γ α ∧ v.noLifetimeFor Γ
   | .fakeMutLoan α v =>
@@ -158,8 +158,9 @@ def Env.OutsideCurFrame (Ω : Env) (π : Path) : Prop :=
     *Pinned links*). -/
 @[typst "ppinnedlinks" [true, true, true, true] false]
 def Env.PinnedLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p τ_c : BC.Value) (v_c : Value),
-    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Value)
+    (v_c : Value),
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
       BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_p τ_f ∧
@@ -353,10 +354,10 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       τ_c.EndLifetimes D Γ τ'_c →
       EndLifetimes D Γ v_c v'_c →
       EndLifetimes D Γ v v'
-  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
-      v' = .pinnedMutBorrow ℓ α₀ τ'_p_0 τ'_p τ'_c v'_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      v' = .pinnedMutBorrow ℓ α₀ β τ'_p_0 τ'_p τ'_c v'_c →
       τ_p_0.EndLifetimes D Γ τ'_p_0 →
       τ_p.EndLifetimes D Γ τ'_p →
       τ_c.EndLifetimes D Γ τ'_c →
@@ -466,8 +467,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .cyclicMutBorrow ℓ (Α_c.image (Option.map σ)) (β.map σ)
         (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
         (τ_c_0.substLifetimes σ) (τ_c.substLifetimes σ) (v.substLifetimes σ)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ (σ α₀) (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ (σ α₀) (β.map σ) (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
         (τ_c.substLifetimes σ) (v.substLifetimes σ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan (σ α₀) (σ α) (v.substLifetimes σ)
@@ -558,8 +559,8 @@ def Value.rename (ρ : Lifetime → Lifetime) : Value → Value
       .cyclicMutBorrow ℓ (Α_c.image (Option.map ρ)) (β.map ρ)
         (renameBC ρ τ_p_0) (renameBC ρ τ_p)
         (renameBC ρ τ_c_0) (renameBC ρ τ_c) (v.rename ρ)
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-      .pinnedMutBorrow ℓ (ρ α₀) (renameBC ρ τ_p_0) (renameBC ρ τ_p)
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ (ρ α₀) (β.map ρ) (renameBC ρ τ_p_0) (renameBC ρ τ_p)
         (renameBC ρ τ_c) (v.rename ρ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan (ρ α₀) (ρ α) (v.rename ρ)
@@ -688,7 +689,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
-  | .pinnedMutBorrow _ α₀ _ _ _ v_c =>
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v_c =>
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .mutLoan _ _ α₀ _ τ_f τs =>
       LftDead Γ (some α₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)
@@ -749,6 +750,14 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) →
       EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω' →
+      DirectReorgEnd D Δ Γ Ω Ω'
+  /-- ReorgEnd-PinnedMutableBorrow-Reset: reset the dead current view of a pinned mutable
+      borrow. -/
+  | pinnedMutBorrowReset : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+      LftDead Γ β →
+      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ₀ τ : BC.Value},
@@ -864,11 +873,11 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- ReorgEnd-PinnedMutableBorrow-Kill: `mutBorrowKill` on a pinned mutable borrow; the
       dead borrow keeps the stored view `τ_c`. -/
   | pinnedMutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
-      {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+      {α₀ α_l : Lifetime} {β : Option Lifetime} {α'_l : Option Lifetime}
       {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
       {v_c v_f v_src : Value} {Ω₁ : Env}
       {Α_l : BC.LftSet} {P_src : Projs},
-      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
       EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
       Path.Disjoint π_b π_l →
       LftDead Γ (some α₀) →
@@ -884,10 +893,10 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       cyclic borrow keeps the stored view `τ_c`. -/
   | pinnedMutBorrowCyclic : ∀ {π_b : Path} {π_l : PathElems}
       {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+      {α₀ α_l : Lifetime} {β : Option Lifetime} {α'_l : Option Lifetime}
       {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
       {v_c v'_c : Value},
-      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
       EnvRead Ω (π_b ++ (PathElem.deref :: π_l))
         (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
       LftDead Γ (some α₀) →
@@ -1250,7 +1259,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {v_c : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
       BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p →
-      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω' →
+      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
 
@@ -1298,6 +1307,7 @@ attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 
 attribute [docRule "DeadMutableBorrow"] DirectReorgEnd.deadMutBorrow
+attribute [docRule "PinnedMutableBorrow-Reset"] DirectReorgEnd.pinnedMutBorrowReset
 attribute [docRule "DeadSharedBorrow"] DirectReorgEnd.deadShrBorrow
 attribute [docRule "SharedBorrow-Keep"] DirectReorgEnd.shrBorrowKeep
 attribute [docRule "SharedBorrow-Kill"] DirectReorgEnd.shrBorrowKill

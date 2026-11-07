@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
@@ -48,6 +49,38 @@ private theorem Env.mem_hidden_swap {Ω : Env} {i : Nat} {old v nt out : Value} 
         rcases hsup η h with h | h
         · exact Or.inr (Env.mem_hidden_of_lookup (Env.lookup_update_self hl) η h)
         · exact Or.inl h
+
+/-- Eval-Assign keeps the contained fold anchors: the held value, whose fold anchors are hidden
+    hence dead in every context, replaces the overwritten one, which is held. -/
+private theorem Env.AnchorsContained.assign {Γ : LftCtx} {Ω : Env} {i : Nat}
+    {old v nt out : Value} {Pi : PathElems}
+    (h : Env.AnchorsContained Γ (Env.consAnon nt Ω)) (hhw : Env.HiddenWf Γ (Env.consAnon nt Ω))
+    (hl : Ω.lookup i = some old) (hr : Read old Pi v) (hw : Write old Pi nt out) :
+    Env.AnchorsContained Γ ((Ω.update i out).pushAnon v) := by
+  have hhid : ∀ a, a ∈ ((Ω.update i out).pushAnon v).hidden ↔ a ∈ (Env.consAnon nt Ω).hidden :=
+    fun a => by rw [Env.hidden_pushAnon, ← Env.mem_hidden_swap hl hr hw a, Env.hidden_consAnon]
+  have hnt : nt.AnchorsContained (Γ.extend (Env.consAnon nt Ω).hidden []) :=
+    h .anon nt (List.mem_cons_self ..)
+  have hΩ : ∀ b w, (b, w) ∈ Ω.bindings →
+      w.AnchorsContained (Γ.extend (Env.consAnon nt Ω).hidden []) :=
+    fun b w hm => h b w (List.mem_cons_of_mem _ hm)
+  obtain ⟨⟨b₀, r⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  have hroot := hΩ b₀ r (List.mem_of_getElem? hget)
+  intro b u hu
+  rw [BC.LftCtx.extend_nil_congr Γ hhid]
+  rw [Env.bindings_pushAnon] at hu
+  rcases List.mem_cons.mp hu with he | hu
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+    exact hr.anchorsContained hroot
+  · rw [Env.bindings_update _ _ _ hget] at hu
+    rcases List.mem_or_eq_of_mem_set hu with hu | heq
+    · exact hΩ b u hu
+    · simp only [Prod.mk.injEq] at heq
+      obtain ⟨-, rfl⟩ := heq
+      exact hw.anchorsContained hr hnt
+        (fun _ _ => (hhw.2.2.2 .anon nt (List.mem_cons_self ..)).anchorsDead) hroot
 
 /-- Eval-Assign writes the held value `nt` into a named binding and holds the overwritten value
     `v`: the hidden list is permuted (`Env.hidden_swap_perm`), the anchors are kept
@@ -280,7 +313,7 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
         rcases Finset.mem_union.mp (hwrite.initLfts_subset_new ha) with ha | ha
         · exact Or.inl ha
         · exact Or.inr (hheld v_rv (List.mem_singleton_self _) a ha)
-  · intro π' ℓ α₀ τ_p_0 τ_p τ_c v_c hr'
+  · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr'
     obtain ⟨k, Q⟩ := π'
     cases k with
     | zero =>
@@ -528,7 +561,9 @@ theorem assign_sim_realization_of_namespace
           have hforget_dest :
               Forgettable D Δ (Γ.extend (Env.consAnonList [v_rv] Ω₁).hidden []) ∅ false v_dest :=
             Forgettable.of_toBC_extend_nil hD hwf_dest (hwf₁.allLive_read hreadHeld)
-              hvis_dest hto_dest hdrop
+              hvis_dest hto_dest hdrop (hreadHeld.hiddenLive Γ)
+              (hreadHeld.anchorsDead_of_hiddenWf hinv₁.hiddenWf
+                (BC.PathElems.bot_not_mem_toLLBCA Pi))
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by
@@ -724,7 +759,9 @@ theorem assign_sim_realization_of_namespace
                       (fun a => by
                         change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
                           a ∈ (Env.consAnon v_rv Ω₁).hidden
-                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])⟩
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]),
+                    Env.AnchorsContained.assign hinv₁.anchorsContained hinv₁.hiddenWf hlook_dest
+                      hread_dest.toRead hwrite_new⟩
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

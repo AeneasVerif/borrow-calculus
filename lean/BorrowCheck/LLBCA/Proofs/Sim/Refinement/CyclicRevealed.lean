@@ -278,7 +278,7 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
     ∃ Α' inside', BC.Forgettable D Δ.toBC Γ Α' inside' c.toBC := by
   have hh := hf.forgetHead hD (hwf.weak hD).toBCWF
   cases y with
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c d =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c d =>
       have hdc : d = c := by cases e <;> simp_all [Value.childAt]
       subst hdc
       simp only [Value.toBC, BC.ForgetHead] at hh

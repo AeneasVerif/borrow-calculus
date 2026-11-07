@@ -208,7 +208,7 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
       exact ih rfl hΩ hinv hu.symm (hs.step (.mutBorrow .base) (fun _ h => by
         simpa [Value.alphaAt] using hiddenWrap_mem_filterLe hβp hle h))
-  | @derefPinnedMutBorrow π₀ π₁ v₀ v_c v₂ ℓ α₀ τ_p_0 τ_p τ_c P₀ Q k₀ hsrc hP hallow _ ih =>
+  | @derefPinnedMutBorrow π₀ π₁ v₀ v_c v₂ ℓ α₀ β_c τ_p_0 τ_p τ_c P₀ Q k₀ hsrc hP hallow _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc
       subst hP

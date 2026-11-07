@@ -1173,9 +1173,9 @@ theorem Env.InsideFoldedNotHiding.of_visible_read {Ω : Env} {π : Path} {v : Va
 theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {h h' : Nat}
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
-    (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
-      {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ π v_c₀, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c₀) ∧
+    (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ π v_c₀, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c₀) ∧
         v_c.toBC = v_c₀.toBC)
     (hml : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value}, EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
@@ -1201,9 +1201,9 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     rw [he]
     exact ht
   refine ⟨?_, ?_, ?_⟩
-  · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π, v_c₀, hr₀, he⟩ := hpmb hr
-    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hf.1 π ℓ α₀ τ_p_0 τ_p τ_c v_c₀ hr₀
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hf.1 π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c₀ hr₀
     obtain ⟨π_l', hl'⟩ := hml hl
     rw [hext]
     exact ⟨π_l', vis, α_l, τ_f, τs, hl', hs, hty he ht⟩
@@ -1231,9 +1231,9 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.selfrefLinks_transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {h h' : Nat}
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
-    (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
-      {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
-      ∃ π, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ π, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hml : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value}, EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
       ∃ π', EnvRead Ω' π' (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -1428,8 +1428,8 @@ theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     {Γ : BC.LftCtx} {Ω : Env} {w : Value} {h : Nat} (hhid : w.hidden = [])
     (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {u : Value}, ¬ Read w P (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
-    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
-      {u : Value}, ¬ Read w P (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u))
+    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {u : Value}, ¬ Read w P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u))
     (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon w Ω) := by
@@ -1443,7 +1443,7 @@ theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     rcases List.mem_cons.mp hm with he | hm
     · cases he
     · exact ⟨u, hm, Finset.Subset.refl _⟩
-  · intro π' ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero => exact absurd (consAnon_envRead_zero.mp hr) hpmb
@@ -1487,7 +1487,7 @@ theorem Env.selfrefFields_consAnon_unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     · cases he
     · exact ⟨u, by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm,
         Finset.Subset.refl _⟩
-  · intro π' ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero =>
@@ -1559,15 +1559,15 @@ theorem Write.cons_inv_mutBorrow {old nv : Value} {e : PathElem} {S : PathElems}
 
 /-- A write through a pinned mutable borrow keeps the borrow and writes its content. -/
 theorem Write.cons_inv_pinnedMutBorrow {old nv : Value} {e : PathElem} {S : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w' : Value}
-    (h : Write old (e :: S) nv (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w')) :
-    ∃ w, old = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w ∧ Write w S nv w' ∧ e = .deref := by
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w' : Value}
+    (h : Write old (e :: S) nv (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w')) :
+    ∃ w, old = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w ∧ Write w S nv w' ∧ e = .deref := by
   cases h with
   | pinnedMutBorrow hv hP hout hinner =>
       injection hP with he hS
       subst he hS hv
-      injection hout with h1 h2 h3 h4 h5 h6
-      subst h1 h2 h3 h4 h5 h6
+      injection hout with h1 h2 h3 h4 h5 h6 h7
+      subst h1 h2 h3 h4 h5 h6 h7
       exact ⟨_, rfl, hinner, rfl⟩
   | _ => simp_all
 
@@ -1916,8 +1916,8 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hleaf : ∀ e, nv.childAt e = none)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
-      Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ nv)
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = []) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
     (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon v Ω').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
@@ -1968,7 +1968,7 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
             rcases Finset.mem_union.mp (hwrite.initLfts_subset_new ha) with ha | ha
             · exact Or.inl ha
             · exact Or.inr (hinit a ha)
-  · intro π' ℓ α₀ τ_p_0 τ_p τ_c v_c hr'
+  · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr'
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero =>
@@ -2266,8 +2266,8 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hvchild : nv.visibleChildAt e₀ = some v_a)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
-      Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ nv)
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = v_a.hidden)
     (hcase : Ω.VisiblePath π ∨ (nv.toBC = v_a.toBC ∧ nv.initLfts = v_a.initLfts))
     (hinit : ∀ a ∈ nv.initLfts, a ∈ v_a.initLfts ∨ a ∉ Ω.hidden)
@@ -2335,7 +2335,7 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                   · exact Or.inr ha
               · rw [hwrite.initLfts_congr hread heqI] at ha
                 exact Or.inl ha
-  · intro q ℓ α₀ τ_p_0 τ_p τ_c v_c hq
+  · intro q ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hq
     rcases EnvWrite.read_cases hw hq with ⟨-, hr₀⟩ | ⟨S, rfl, hS⟩ | ⟨S, hπ, hne, old, hold, hW⟩
     · exact ⟨q, v_c, hr₀, rfl⟩
     · rcases hnvread hS with he | ⟨S', rfl, hS'⟩
@@ -2444,8 +2444,8 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v u : Value} {e : PathElem} {h : Nat}
     (hchild : ∀ e' c, u.childAt e' = some c ↔ e' = e ∧ c = v) (hhid : u.hidden = v.hidden)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value},
-      u ≠ .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w)
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value},
+      u ≠ .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w)
     (hmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {w : Value}, u = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → α₀ ∉ Ω.hidden ∧ α₀ ∉ v.hidden)
     (hnf : ∀ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime)))
@@ -2475,7 +2475,7 @@ theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     · cases he
     · exact ⟨w, by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm,
         Finset.Subset.refl _⟩
-  · intro π' ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero =>
@@ -2535,8 +2535,8 @@ theorem Env.selfrefFields_consAnon_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     {Ω : Env} {w : Value} {h : Nat} (hleaf : ∀ e, w.childAt e = none)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ w)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
-      Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ w)
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ w)
     (hhid : w.hidden = [])
     (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
@@ -2568,8 +2568,8 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       {τs : List BC.Value}, Value.mutLoan vis ℓ α₀ α τ_f τs ≠ old)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
-      Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ nv)
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = old.hidden) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
     (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
@@ -2606,7 +2606,7 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           rcases Finset.mem_union.mp (hwrite.initLfts_subset_new ha) with ha | ha
           · exact Or.inl ha
           · exact Or.inr (hinit a ha)
-  · intro q ℓ α₀ τ_p_0 τ_p τ_c v_c hq
+  · intro q ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hq
     rcases EnvWrite.read_cases hw hq with ⟨-, hr₀⟩ | ⟨S, -, hS⟩ | ⟨S, hπ, hne, -, -, -⟩
     · exact ⟨_, hr₀⟩
     · exact absurd (Read.leaf_eq hln hS) hnpmb

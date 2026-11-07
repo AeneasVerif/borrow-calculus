@@ -1269,7 +1269,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutLoan hv _ _ => simp at hv
     case pinnedMutBorrow =>
-      intro Α Λ v v' ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hv'
+      intro Α Λ v v' ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hv' hβ
         hpromise hcurrent fuel
       induction fuel
       case zero =>
@@ -1280,9 +1280,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       have hsubSelf : Subtype D Δ Γ Α Λ
-          (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)
-          (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v_c) :=
-        .pinnedMutBorrow rfl rfl hpromise hcurrent
+          (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)
+          (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v_c) :=
+        .pinnedMutBorrow rfl rfl hβ hpromise hcurrent
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
       | fnPtr hv _ => simp at hv

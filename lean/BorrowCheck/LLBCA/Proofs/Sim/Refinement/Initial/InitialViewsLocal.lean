@@ -200,7 +200,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩

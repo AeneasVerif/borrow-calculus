@@ -10,6 +10,30 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 
 namespace BorrowCheck.LLBCA
 
+/-- The hidden lifetimes of a value read in a binding are live in `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem Read.hiddenLive_of_binding {Γ : BC.LftCtx} {Ω : Env} {p : Binder × Value}
+    (hp : p ∈ Ω.bindings) {P : PathElems} {r : Value} (hr : Read p.2 P r) :
+    r.HiddenLive (Γ.extend Ω.hidden []) :=
+  fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2
+    (Or.inr (List.mem_flatMap.mpr ⟨p, hp, hr.hidden_subset η hη⟩))
+
+/-- A value read in a binding along a bottom-free path has hidden fold anchors
+    (`hidden_wf`), hence dead ones in every context. -/
+theorem Read.anchorsDead_of_binding {Γ Γ' : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    {p : Binder × Value} (hp : p ∈ Ω.bindings) {P : PathElems} {r : Value} (hr : Read p.2 P r)
+    (hP : PathElem.bot ∉ P) : r.AnchorsDead Γ' :=
+  (hr.anchorsHidden hP (hhw.2.2.2 p.1 p.2 hp)).anchorsDead
+
+/-- A value read in the environment along a bottom-free path has dead fold anchors in every
+    context (`hidden_wf`). -/
+theorem EnvRead.anchorsDead_of_hiddenWf {Γ Γ' : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    {π : Path} {v : Value} (hr : EnvRead Ω π v) (hP : PathElem.bot ∉ π.projs) :
+    v.AnchorsDead Γ' := by
+  cases hr with
+  | base hl hread =>
+      obtain ⟨b, hm⟩ := Env.mem_bindings_of_lookup hl
+      exact Read.anchorsDead_of_binding hhw hm hread hP
+
 /-- LLBCα forgettability with the hidden lifetimes `X` live, from BC forgettability in `Γ`, for
     a value well formed in `Γ ∪ {X, ∅}` whose BC view avoids `X`. -/
 theorem Forgettable.of_toBC_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -17,13 +41,14 @@ theorem Forgettable.of_toBC_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ (Γ.extend X []) ∅ allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hvis : ∀ a ∈ τ.lifetimes, a ∉ X) (hto : v.toBC = τ)
-    (hforget : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ) :
+    (hforget : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ)
+    (hHL : v.HiddenLive (Γ.extend X [])) (hanc : v.AnchorsDead (Γ.extend X [])) :
     Forgettable D Δ (Γ.extend X []) ∅ inside v := by
   have hweak := hwf.weak hD
   have hw : τ.WellFormedL D Δ.toBC := hto ▸ hweak.toBC
   have hc : τ.Closed := hto ▸ hweak.toBC_closed
   exact Forgettable.of_toBC hD hwf hval hto
-    (BC.Forgettable.extend_nil_of_not_mem hD (fun x hx ha => hvis x ha hx) hw hc hforget)
+    (BC.Forgettable.extend_nil_of_not_mem hD (fun x hx ha => hvis x ha hx) hw hc hforget) hHL hanc
 
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed

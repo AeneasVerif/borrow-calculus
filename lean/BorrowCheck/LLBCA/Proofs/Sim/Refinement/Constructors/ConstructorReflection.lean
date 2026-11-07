@@ -833,11 +833,11 @@ theorem Value.cyclicSnapshot_constructor_reflection
               (.transRule (.resBorrowRight (α := none) (β := some β) rfl rfl)
                 (.resBorrow (α := none) (α' := a₀) (β := some β) (β' := some β) rfl rfl
                   (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
-        | pinnedMutBorrow ℓ a₀ p₀ p c child =>
+        | pinnedMutBorrow ℓ a₀ β_c p₀ p c child =>
             simp only [Value.toBC] at himage
-            obtain ⟨hβ, -, -⟩ := himage.mutBorrow_resBorrow_components (α := none)
+            obtain ⟨hβ, -, -⟩ := himage.mutBorrow_resBorrow_components (α := β_c)
               (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
-            exact ((BC.LftDead.empty.leDead hβ).not_live
+            exact ((hw.2.2.2.2.2.2.leDead hβ).not_live
               (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)).elim
         | cyclicMutLoan vis ℓ Α_c a future ts =>
             have hnew := hs.cml_constructor_base rfl hw hD hnewLive trivial

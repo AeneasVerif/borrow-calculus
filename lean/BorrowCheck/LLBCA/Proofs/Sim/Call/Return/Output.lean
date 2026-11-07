@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Cleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
@@ -280,7 +281,9 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun q hq => by
           rwa [Env.outFrames_bindings_update_of_lt _ _ _
             (Env.lt_curFrame_length_of_findVarPos hfind)] at hq)
-        (Env.mem_hidden_movePlace hr hwr rfl rfl)⟩
+        (Env.mem_hidden_movePlace hr hwr rfl rfl),
+      Env.AnchorsContained.moveOut (show Env.AnchorsContained Γ Ω from hinv.anchorsContained)
+        hr hwr trivial (fun _ => trivial) (Env.mem_hidden_movePlace hr hwr rfl rfl)⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr
       (Value.ClosedCycles.bot (by simp))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu

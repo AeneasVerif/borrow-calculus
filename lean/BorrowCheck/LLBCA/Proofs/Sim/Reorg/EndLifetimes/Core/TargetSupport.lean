@@ -21,7 +21,8 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .mutLoan _ _ α₀ α _ _ => [α₀, α]
   | .mutBorrow _ α₀ α _ _ v =>
       α₀ :: (if hard then [] else α.toList) ++ v.endingLifetimes hard
-  | .pinnedMutBorrow _ α₀ _ _ _ v => α₀ :: v.endingLifetimes hard
+  | .pinnedMutBorrow _ α₀ β _ _ _ v =>
+      α₀ :: (if hard then [] else β.toList) ++ v.endingLifetimes hard
   | .deadMutBorrow α _ _ _ _ => if hard then [] else α.toList
   | .cyclicMutLoan _ _ _ α _ _ => α.toList
   | .cyclicMutBorrow _ _ β _ _ _ _ v =>
@@ -68,7 +69,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .tuple vs => Values.NoHardPendingIn Γ vs
   | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
   | .mutBorrow _ α₀ _ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
-  | .pinnedMutBorrow _ α₀ _ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
   | .deadMutBorrow _ _ _ _ _ => True
   | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.NoHardPendingIn Γ
@@ -166,7 +167,7 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
             ih (sizeOf w) (by
               simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize
               omega) w rfl
-      | pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w =>
           have hw := ih (sizeOf w) (by
             simp only [Value.pinnedMutBorrow.sizeOf_spec] at hsize
             omega) w rfl
@@ -329,12 +330,12 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
             omega) w rfl
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
             hw.1, hw.2, or_imp, forall_and, optional_eq_all_live]
-      | pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c w =>
           have hw := ih (sizeOf w) (by
             simp only [Value.pinnedMutBorrow.sizeOf_spec] at hsize
             omega) w rfl
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
-            hw.1, hw.2, or_imp, forall_and]
+            hw.1, hw.2, or_imp, forall_and, optional_eq_all_live]
       | virtualMutLoan α₀ α w τ_f τs =>
           have hw := ih (sizeOf w) (by
             simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
@@ -410,7 +411,7 @@ theorem Value.NoHardPendingIn.monoLive {Γ Γ' : BC.LftCtx}
   | .tuple vs, h => Values.NoHardPendingIn.monoLive hl (vs := vs) h
   | .mutLoan .., h => ⟨hl _ h.1, hl _ h.2⟩
   | .mutBorrow _ _ _ _ _ v, h => ⟨hl _ h.1, Value.NoHardPendingIn.monoLive hl (v := v) h.2⟩
-  | .pinnedMutBorrow _ _ _ _ _ v, h => ⟨hl _ h.1, Value.NoHardPendingIn.monoLive hl (v := v) h.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _ v, h => ⟨hl _ h.1, Value.NoHardPendingIn.monoLive hl (v := v) h.2⟩
   | .deadMutBorrow .., h => h
   | .cyclicMutLoan .., h => BC.LftLiveOpt.monoLive hl h
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h => Value.NoHardPendingIn.monoLive hl (v := v) h
@@ -638,7 +639,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
           (if ¬ BC.LftLive Γ α then 1 else 0)
       | .mutBorrow _ α₀ _ _ _ w =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + w.hardCountIn Γ
-      | .pinnedMutBorrow _ α₀ _ _ _ w =>
+      | .pinnedMutBorrow _ α₀ _ _ _ _ w =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + w.hardCountIn Γ
       | .deadMutBorrow _ _ _ _ _ => 0
       | .cyclicMutLoan _ _ _ α _ _ => if ¬ BC.LftLiveOpt Γ α then 1 else 0
@@ -736,7 +737,7 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_pinnedMutBorrow :
-    (Value.pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c v).hardCountIn Γ =
+    (Value.pinnedMutBorrow ℓ α₀ β_c τ_p₀ τ_p τ_c v).hardCountIn Γ =
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) + v.hardCountIn Γ :=
   Value.hardCountIn_eq Γ _
 

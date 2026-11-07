@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinAlong
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinsPending
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
@@ -161,7 +162,7 @@ theorem EnvWrite.keep_read_fwd {Ω Ω' : Env} {π ρ : Path} {root ov nv x : Val
 /-- The pinned borrow keeps the children of the dead borrow it replaces. -/
 theorem pin_childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} (e : PathElem) :
     (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).childAt e =
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).childAt e := by
+      (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).childAt e := by
   cases e with
   | var | deref | loan | cycle | bot | field | ifThenElse => rfl
 
@@ -173,14 +174,14 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hl : Ω.lookup π.pos = some root)
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have hc := pin_childAt (ℓ := ℓ) (α₀ := α₀) (τ_p_0 := τ_p_0) (τ_p := τ_p) (v_c := v_c)
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
-  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
+  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have backLeaf {ρ : Path} {x : Value} (hs : x.pinSpineHead = false)
-      (hne : x ≠ .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) (hx : EnvRead Ω' ρ x) :
+      (hne : x ≠ .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) (hx : EnvRead Ω' ρ x) :
       EnvRead Ω ρ x := by
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, _, hwy, hy⟩
     · exact (hne he).elim
@@ -276,11 +277,11 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
                 exact hm₂.after_child rfl
           exact ⟨_, hy, SharedSubtypeVT.pin hs hread hinner⟩
       | _ => simp_all
-  have backPmb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {p₀ p t : BC.Value} {c : Value}
-      (hx : EnvRead Ω' ρ (.pinnedMutBorrow ℓ' a₀ p₀ p t c)) :
-      (ρ = π ∧ Value.pinnedMutBorrow ℓ' a₀ p₀ p t c =
-        .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) ∨
-        EnvRead Ω ρ (.pinnedMutBorrow ℓ' a₀ p₀ p t c) := by
+  have backPmb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {β_c : Option Lifetime} {p₀ p t : BC.Value} {c : Value}
+      (hx : EnvRead Ω' ρ (.pinnedMutBorrow ℓ' a₀ β_c p₀ p t c)) :
+      (ρ = π ∧ Value.pinnedMutBorrow ℓ' a₀ β_c p₀ p t c =
+        .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) ∨
+        EnvRead Ω ρ (.pinnedMutBorrow ℓ' a₀ β_c p₀ p t c) := by
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with he | hx | ⟨e, S, y, _, _, _, hwy, hy⟩
     · exact .inl he
     · exact .inr hx
@@ -304,7 +305,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       ∃ r₀, EnvRead Ω ρ r₀ ∧ r₀.mutBorrowId = some ℓ' := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
       ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
-      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, p₀, p, c, v, rfl⟩
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, _, p₀, p, c, v, rfl⟩
     · obtain ⟨c₀, hx₀⟩ := backMb hx
       exact ⟨_, hx₀, rfl⟩
     · exact ⟨_, backLeaf rfl (by simp) hx, rfl⟩
@@ -352,13 +353,13 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   · rw [hhid]
     intro π_l vis ℓ' a₀ a f fs hx
     obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMbH (backLeaf rfl (by simp) hx)
-    rcases hb with hb | ⟨τ_c, hbn, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · rcases fwdMb hb with ⟨hπ, he⟩ | ⟨c', hb'⟩
       · injection he with h1 h2 h3 h4 h5 h6
         subst h1 h2 h3 h4 h5 h6
-        exact ⟨π_b, b₀, none, p₀, p, c, .inr ⟨c.toBC, rfl, hπ ▸ hrnew⟩, hrel⟩
+        exact ⟨π_b, b₀, none, p₀, p, c, .inr ⟨c.toBC, hπ ▸ hrnew⟩, hrel⟩
       · exact ⟨π_b, b₀, b, p₀, p, c', .inl hb', hrel⟩
-    · exact ⟨π_b, b₀, b, p₀, p, c, .inr ⟨τ_c, hbn, fwdLeaf rfl (by simp) hb⟩, hrel⟩
+    · exact ⟨π_b, b₀, b, p₀, p, c, .inr ⟨τ_c, fwdLeaf rfl (by simp) hb⟩, hrel⟩
   · rw [hhid]
     intro π_b ℓ' a₀ a p₀ p c hx
     obtain ⟨c₀, hx₀⟩ := backMb hx
@@ -431,7 +432,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           toBC_allLive (hwv.2.2.2.1.weak hwf.declsWf) hcv rfl
         exact update_forall (P := Value.AllValidLifetimes (Γ.extend Ω.hidden [])) hq hwf.allLive
           ((hwf.allLive (binder, root) (List.mem_of_getElem? hq)).write hwrite
-            ⟨hα₀, hp₀, hp, hτc, hcv⟩)
+            ⟨hα₀, trivial, hp₀, hp, hτc, hcv⟩)
 
 /-- A mutable path does not cross a retained cyclic owner. -/
 theorem MutRead.cycleFreePath {v r : Value} {P : PathElems} (h : MutRead v P r) :
@@ -514,7 +515,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω')
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω')
     (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs)
     (hnest : ∀ (π_b : Path) (ℓ' : LoanId) (a₀ : Lifetime) (p₀ p : BC.Value) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ' a₀ none p₀ p w) → Ω.VisiblePath π_b → a₀ ∈ Ω.hidden →
@@ -531,7 +532,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have hwf' := hwf.pin hl hm hpa hw
   have hreorg : Reorg D Δ Γ Ω Γ Ω' := .single (.pinDeadMutBorrow hr hsub hw rfl)
-  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
+  have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
   have hw₀ := hw
   obtain ⟨hl', hwr, hΩ'⟩ := hw₀
   rename_i root₀ root'
@@ -576,8 +577,11 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     · exact hinv.outerRevealedCovered.swap hl hm hwr (.inl hnv) (fun e => (hc e).symm)
         (fun e _ => by cases e with | _ => rfl) (by simp [Value.hardInitLfts])
         (by simp [Value.toBC]) hhid'
+  have hac' : Env.AnchorsContained Γ (Ω.update π.pos root') :=
+    Env.AnchorsContained.envWrite hinv.anchorsContained hw hr (fun a => by rw [hhid])
+      (hr.anchorsContained hinv.anchorsContained) (fun _ h => h)
   refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_,
-    horc⟩, Env.toBC_update_of_toBC hl hto⟩
+    horc, hac'⟩, Env.toBC_update_of_toBC hl hto⟩
   · -- anonymous bindings are untouched
     simp only [Env.consAnonList, hhid]
     intro b v hv hb
@@ -602,12 +606,12 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     · rw [Env.lookup_update_ne (Ne.symm hi)] at hlv
       exact hcc.root hlv
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
-    have hnew : (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).BorrowBound
+    have hnew : (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).BorrowBound
         (fun a b => BorrowDep Ω a b 0) := by
       simpa only [Value.BorrowBound] using Env.BorrowBound.read hbound hr
     have hzero : ∀ ℓ', (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).ZeroBound
         (fun a b => BorrowDep Ω a b 0) ℓ' →
-        (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).ZeroBound
+        (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).ZeroBound
           (fun a b => BorrowDep Ω a b 0) ℓ' := by
       intro ℓ' hz
       simpa only [Value.ZeroBound, Value.zeroLoans] using hz
@@ -652,14 +656,14 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       · cases he
       · exact hx
       · simp [Value.pinSpineHead] at hy
-    intro π_b ℓ' a₀ p₀ p t c hx
+    intro π_b ℓ' a₀ β_c p₀ p t c hx
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, _, hwy, hy⟩
-    · injection he with h1 h2 h3 h4 h5 h6
-      subst h1 h2 h3 h4 h5 h6
+    · injection he with h1 h2 h3 h4 h5 h6 h7
+      subst h1 h2 h3 h4 h5 h6 h7
       obtain ⟨π_l, vis, a_l₀, a_l, f, fs, hml, heq, hle⟩ := hwf.mbToMlH hr
       subst heq
       exact ⟨π_l, vis, a_l, f, fs, fwdMl hml, hle, .transRule hsub hle⟩
-    · obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty⟩ := hlinks π_b ℓ' a₀ p₀ p t c hx
+    · obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty⟩ := hlinks π_b ℓ' a₀ β_c p₀ p t c hx
       exact ⟨π_l, vis, a_l, f, fs, fwdMl hml, hle, hty⟩
     · rw [hwy.pinSpineHead_eq (by simp)] at hy
       simp [Value.pinSpineHead] at hy
@@ -684,7 +688,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
             cases he
         | cons e₀ b' =>
             obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hrb
-            have hrb' : Read (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) (e₀ :: b') r :=
+            have hrb' : Read (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) (e₀ :: b') r :=
               Read.cons_iff.mpr ⟨c, (hc e₀) ▸ hce, hcs⟩
             rw [hT]
             exact Env.InsideFoldedHiding.of_read hrnew hrb' hf
@@ -812,7 +816,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω')
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω')
     (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hpin : Ω.HiddenPinned := hinv.hiddenPinned

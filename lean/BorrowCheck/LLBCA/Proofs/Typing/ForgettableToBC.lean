@@ -139,9 +139,10 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       intros
       subst_vars
       rename_i hsub hforget Αwf allowDead hwf
-      /- BC sees `&∅ mut (τ_p | τ_c)`: `Forgettable-MutableBorrow` at the empty lifetime. -/
+      /- BC sees `&β mut (τ_p | τ_c)`: `Forgettable-MutableBorrow` at its current view. -/
       simp only [Value.toBC]
-      exact .mutBorrow (β := none) rfl (hsub.kill_mono _) hforget.change_alpha_inside
+      exact .mutBorrow rfl (by simpa only [BC.LftVar.toFree?_bind_free] using hsub)
+        (by simpa only [BC.LftVar.toFree?_bind_free] using hforget.change_alpha_inside)
   case virtualMutLoan =>
       intros
       subst_vars
@@ -331,11 +332,10 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
-    (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
-    Forgettable D Δ Γ Α inside v := by
-  exact transportForgettableBackward hD hwf hval hto hforget
-    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
-    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)
+    (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ)
+    (hHL : v.HiddenLive Γ) (hanc : v.AnchorsDead Γ) :
+    Forgettable D Δ Γ Α inside v :=
+  transportForgettableBackward hD hwf hval hto hforget hHL hanc
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/

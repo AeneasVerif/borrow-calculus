@@ -57,8 +57,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
-      obtain ⟨hsub, hc, hty, hv, hp, hcur⟩ := h
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      obtain ⟨hsub, hc, hty, hv, hp, hcur, -⟩ := h
       exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp⟩
   | virtualMutLoan α₀ α v tf ts =>
@@ -141,11 +141,11 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intros; rename_i hl
     obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · exact ⟨π_b, β₀, β, p₀, p, c, .inl hb,
         (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
           ((hb.weak_value hbindings).2.2.1).closed).symm⟩
-    · exact ⟨π_b, β₀, β, p₀, p, c, .inr ⟨τ_c, hβ, hb⟩,
+    · exact ⟨π_b, β₀, β, p₀, p, c, .inr ⟨τ_c, hb⟩,
         (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.2.1).toL
           ((hb.weak_value hbindings).2.2.2.1).closed).symm⟩
   · intros; rename_i hb
@@ -267,9 +267,9 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, lcvOf hal.2.2.2.2.2.1⟩
-      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           simp only [Value.toBC, BC.Value.LCv]
-          exact ⟨lftVar_LC_coe none [], lcvOf hal.2.2.1, lcvOf hal.2.2.2.1⟩
+          exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, lcvOf hal.2.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe (some α) [], latestFuture_LCv hal.2.2.2.1 hal.2.2.2.2⟩

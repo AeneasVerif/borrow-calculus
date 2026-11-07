@@ -176,7 +176,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
         Env.bindings, Value.hidden]
   have hlinks : Env.PinnedLinks .empty .empty .empty
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
-    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
   have hfks : Env.FrozenKillSteps .empty .empty .empty
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
@@ -184,7 +184,16 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
   refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,
     fun x root Q₀ e R y c u hmem => by
-      simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem⟩
+      simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem,
+    fun bnd v hm => by
+      have hm' : (bnd, v) ∈ [(BC.Binder.named "x", conditionalFixtureHead b wrapped),
+          (BC.Binder.named "visible", Value.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
+          (BC.Binder.anon, Value.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)] := hm
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm'
+      rcases hm' with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
+      · cases wrapped <;> simp [conditionalFixtureHead, Value.AnchorsContained]
+      · trivial
+      · trivial⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,

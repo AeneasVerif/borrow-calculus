@@ -1964,7 +1964,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           hreadInner hlocal
       exact htransform.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
         hsourceWf htargetWf
-  | @pinnedMutBorrow source new target current out ℓ α₀ τ_p_0 τ_p τ_c P Q
+  | @pinnedMutBorrow source new target current out ℓ α₀ β_c τ_p_0 τ_p τ_c P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source

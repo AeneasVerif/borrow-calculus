@@ -273,8 +273,9 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifet
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/
         exact (hwf.2.1.not_live hal.1).elim
-      · rcases hhidden with ⟨_, _, _, _, hnone, -⟩ | hh | hh | hh | hr
-        · cases hnone
+      · rcases hhidden with ⟨_, _, _, _, rfl⟩ | hh | hh | hh | hr
+        · /- A pinned mutable borrow's current view is dead by well-formedness. -/
+          exact (hwf.2.2.2.2.2.2.not_live hal.2.1).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inl hh)).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inr (Or.inl hh))).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inr (Or.inr hh))).elim

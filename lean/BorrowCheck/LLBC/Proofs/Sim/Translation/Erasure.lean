@@ -19,7 +19,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           ∃ τ, w = .mutLoan ℓ τ ∧ BC.Compat D (τ_f.subst Δ.layoutSubst) τ
       | .mutBorrow ℓ _ _ _ _ v_c =>
           ∃ w_c, w = .mutBorrow ℓ w_c ∧ ToLLBC D Δ v_c w_c
-      | .pinnedMutBorrow ℓ _ _ _ _ v_c =>
+      | .pinnedMutBorrow ℓ _ _ _ _ _ v_c =>
           ∃ w_c, w = .mutBorrow ℓ w_c ∧ ToLLBC D Δ v_c w_c
       | .deadMutBorrow α _ τ_p _ τ_c =>
           ∃ τ, w = .bot τ ∧ BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ
@@ -112,7 +112,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
         rintro ⟨τ, w_c, hw, hc, h⟩
         exact .cyclicMutBorrow rfl hc h hw
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
         rintro ⟨w_c, hw, h⟩
         exact .pinnedMutBorrow rfl h hw
     | virtualMutLoan α₀ α v τ τs => intro h; exact .virtualMutLoan rfl h
@@ -599,7 +599,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.cyclicMutBorrow ℓ ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) w,
         .cyclicMutBorrow rfl (.refl rfl) h rfl⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.mutBorrow ℓ w, .pinnedMutBorrow rfl h rfl⟩
   | virtualMutLoan α₀ α v τ τs =>

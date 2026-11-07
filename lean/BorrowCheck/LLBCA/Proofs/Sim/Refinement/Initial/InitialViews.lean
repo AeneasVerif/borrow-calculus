@@ -20,8 +20,8 @@ def InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v, .cyclicMutBorrow k Α_c' β σ_p_0 σ_p σ_c_0 σ_c w =>
       (ℓ, Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c) = (k, Α_c', β, σ_p_0, σ_p, σ_c_0, σ_c) ∧
         InitialViews D Δ Γ v w
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v, .pinnedMutBorrow k β₀ σ_p_0 σ_p σ_c w =>
-      (ℓ, α₀, τ_p_0, τ_p, τ_c) = (k, β₀, σ_p_0, σ_p, σ_c) ∧ InitialViews D Δ Γ v w
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v, .pinnedMutBorrow k β₀ β'_c σ_p_0 σ_p σ_c w =>
+      (ℓ, α₀, β_c, τ_p_0, τ_p, τ_c) = (k, β₀, β'_c, σ_p_0, σ_p, σ_c) ∧ InitialViews D Δ Γ v w
   | .virtualMutLoan α₀ α v τ_f τs, .virtualMutLoan β₀ β w σ_f σs =>
       (α₀, α, τ_f, τs) = (β₀, β, σ_f, σs) ∧ InitialViews D Δ Γ v w
   | .fakeMutLoan α v, .fakeMutLoan β w =>
@@ -75,7 +75,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box v => exact InitialViews.refl v
   | mutBorrow ℓ α₀ α τ₀ τ v => exact ⟨rfl, InitialViews.refl v⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => exact ⟨rfl, InitialViews.refl v⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v => exact ⟨rfl, InitialViews.refl v⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v => exact ⟨rfl, InitialViews.refl v⟩
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, InitialViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, InitialViews.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨rfl, InitialViews.refl v⟩

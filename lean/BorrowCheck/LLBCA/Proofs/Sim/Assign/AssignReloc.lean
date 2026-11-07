@@ -268,13 +268,13 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     obtain ⟨source_b, α_b₀, α_b, τ_p_0, τ_p, current,
         hborrowSource, hrelated⟩ :=
       hwf.mlToMbH hloanSource
-    rcases hborrowSource with hborrowSource | ⟨τ_c, hα, hborrowSource⟩
+    rcases hborrowSource with hborrowSource | ⟨τ_c, hborrowSource⟩
     · obtain ⟨π_b, hcorr_b, hborrow⟩ :=
         envRead_swap_heads hborrowSource
       exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inl hborrow, hrelated⟩
     · obtain ⟨π_b, hcorr_b, hborrow⟩ :=
         envRead_swap_heads hborrowSource
-      exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inr ⟨τ_c, hα, hborrow⟩, hrelated⟩
+      exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inr ⟨τ_c, hborrow⟩, hrelated⟩
   · rw [hhid]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p current hborrow
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
@@ -458,7 +458,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hwf.mlToMbH hloan.pushAnon_to_consAnon
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current,
       hborrow.imp (fun h => h.consAnon_to_pushAnon)
-        (fun ⟨τ_c, hα, h⟩ => ⟨τ_c, hα, h.consAnon_to_pushAnon⟩), hrelated⟩
+        (fun ⟨τ_c, h⟩ => ⟨τ_c, h.consAnon_to_pushAnon⟩), hrelated⟩
   · rw [hhid]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p current hborrow
     obtain ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
@@ -1210,7 +1210,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p_0, τ_p, w₀, rfl⟩ | ⟨A, β, _, τ_p, _, τ_c, w₀, rfl⟩ |
     ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
-    ⟨a₀, q₀, q, c, w₀, rfl⟩
+    ⟨a₀, β_c, q₀, q, c, w₀, rfl⟩
   · obtain ⟨target, current', hrel, htgt⟩ :=
       reloc_out_mutBorrow hlook hreadV hwrite hread
     exact ⟨target, _, hrel, htgt, rfl⟩
@@ -1398,7 +1398,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v'_cur,
         hborrow', hrelated⟩ :=
       hwf.mlToMbH hloan'
-    rcases hborrow' with hborrow' | ⟨τ_c, hα, hborrow'⟩
+    rcases hborrow' with hborrow' | ⟨τ_c, hborrow'⟩
     · obtain ⟨π_b, v_cur, hrel_b, hborrow⟩ :=
         reloc_in_mutBorrow hlook hread_v hwrite
           hborrow'
@@ -1407,7 +1407,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     · obtain ⟨π_b, hrel_b, hborrow⟩ :=
         reloc_in_simple hlook hread_v hwrite (by simp) hborrow'
       exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v'_cur,
-        Or.inr ⟨τ_c, hα, hborrow⟩, hrelated⟩
+        Or.inr ⟨τ_c, hborrow⟩, hrelated⟩
   · rw [hhid]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hborrow
     obtain ⟨π_b', v'_cur, hrel_b, hborrow'⟩ :=

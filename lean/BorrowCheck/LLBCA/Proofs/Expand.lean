@@ -382,7 +382,7 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
       BCValueAllFrozenDeep.expandFn s b c₀ h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c h.2.2.2.2.1, ih h.2.2.2.2.2⟩
   case pinnedMutBorrow =>
-    intro ℓ α₀ p₀ p c v ih h
+    intro ℓ α₀ β_c p₀ p c v ih h
     simp only [Value.expandFn, Value.Frozen] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b p₀ h.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.1,
@@ -538,9 +538,9 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, hτ c₀ h.2.2.2.2.1,
       hτ c h.2.2.2.2.2.1, ih h.2.2.2.2.2.2⟩
   case pinnedMutBorrow =>
-    intro ℓ α₀ p₀ p c v ih h
+    intro ℓ α₀ β_c p₀ p c v ih h
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, hτ p₀ h.2.1, hτ p h.2.2.1, hτ c h.2.2.2.1, ih h.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, hτ c h.2.2.2.2.1, ih h.2.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
@@ -722,7 +722,7 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
       | cycle => simp only [Value.expandFn, Value.childAt, Option.map_some]
       | var | deref | loan | bot | field i | ifThenElse =>
           simp only [Value.expandFn, Value.childAt, Option.map_none]
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c w =>
       cases e with
       | deref => simp only [Value.expandFn, Value.childAt, Option.map_some]
       | var | loan | cycle | bot | field i | ifThenElse =>

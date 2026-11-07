@@ -264,8 +264,8 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hpromise := hp'.2.1 hwp.toL
       have hcurrent := hc'.2.1 hwc.toL
       exact ⟨hpromise.symm.trans (hpc.trans hcurrent),
-        (he.weak_compat hD hwv hno.2).symm.trans (hvc.trans hcurrent),
-        ih hwv hno.2, hp'.2.2 hwp, hc'.2.2 hwc,
+        (he.weak_compat hD hwv hno.2.2).symm.trans (hvc.trans hcurrent),
+        ih hwv hno.2.2, hp'.2.2 hwp, hc'.2.2 hwc,
         hpromise.symm.trans (hpp.trans (hp₀'.2.1 hwp₀.toL)), hp₀'.2.2 hwp₀⟩
   | @virtualMutLoan v w vi wi α₀ α tf tf' ts ts' hv hw he hf hlen hts ih =>
       intro hweak hno
@@ -490,8 +490,8 @@ theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
         ∃ tp'₀ tp' tc'₀ tc' vc',
           w = .cyclicMutBorrow ℓ (BC.LftSet.validIn Γ A) α tp'₀ tp' tc'₀ tc' vc' ∧
           Value.EndLifetimes D Γ vc vc'
-    | .pinnedMutBorrow ℓ α₀ _ tp _ vc =>
-        ∃ tp₀' tp' tc' vc', w = .pinnedMutBorrow ℓ α₀ tp₀' tp' tc' vc' ∧
+    | .pinnedMutBorrow ℓ α₀ β_c _ tp _ vc =>
+        ∃ tp₀' tp' tc' vc', w = .pinnedMutBorrow ℓ α₀ β_c tp₀' tp' tc' vc' ∧
           BC.Value.EndLifetimes D Γ tp tp' ∧ Value.EndLifetimes D Γ vc vc'
     | _ => True := by
   cases h with
@@ -648,7 +648,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
     have hcf := (htf.wellFormedL_compat hs.declsWf (hs.read h₀).1.closed).2
       ((hs.read h₀).1).toL
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨vb, hb', heb⟩ := h.read hb
       obtain ⟨tp₀', tp', vc', rfl, htp, hvc⟩ := heb.mutable_heads
       have hcp := (htp.wellFormedL_compat hs.declsWf (hs.read hb).2.2.1.closed).2
@@ -658,7 +658,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨tp₀', tp', tc', vc', rfl, htp, hvc⟩ := heb.mutable_heads
       have hcp := (htp.wellFormedL_compat hs.declsWf (hs.read hb).2.2.2.1.closed).2
         ((hs.read hb).2.2.2.1).toL
-      exact ⟨π_b, β₀, β, tp₀', tp', vc', Or.inr ⟨tc', hβ, hb'⟩, hcf.symm.trans (hc.trans hcp)⟩
+      exact ⟨π_b, β₀, β, tp₀', tp', vc', Or.inr ⟨tc', hb'⟩, hcf.symm.trans (hc.trans hcp)⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
     obtain ⟨pin₀, tp₀, vc₀, rfl, htp, hvc⟩ := he₀.mutable_heads_back

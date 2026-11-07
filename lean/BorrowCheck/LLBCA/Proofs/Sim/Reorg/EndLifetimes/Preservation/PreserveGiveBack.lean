@@ -182,17 +182,17 @@ theorem Env.giveBack_pinnedMutBorrow_facts {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hbindings : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Ξ ∅ true)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {current : Value}
     (hborrow : EnvRead Ω π_b
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current)) :
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current)) :
     (∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).WellFormed D Δ Ξ Α true) ∧
-    ((Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current).Endable D Δ Ξ →
+    ((Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current).Endable D Δ Ξ →
       (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).Endable D Δ Ξ) ∧
     BC.Subtype D Δ.toBC Ξ ∅
       (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).toBC
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current).toBC ∧
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current).toBC ∧
     (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).AllValidLifetimes
       (Γv.extend Ω.hidden []) := by
   have hw := Env.wellFormed_read_at hbindings hborrow hD
@@ -201,11 +201,16 @@ theorem Env.giveBack_pinnedMutBorrow_facts {Δ : TyVarCtx}
   have hcoreShared : BC.SharedSubtype D Δ.toBC Ξ (current.sharedCore D) τ_c :=
     BC.SharedSubtype.trans hD hcoreWf (Value.sharedCore_toBC hD hw.2.2.2.1) hw.2.2.1.toShared
   have hbval := hval.read hborrow
-  refine ⟨⟨hw.2.1, .empty, hw.2.2.2.2.1, hw.2.2.2.2.2, hw.1, hcoreShared, hcoreWf⟩,
-    fun h => by simpa [Value.Endable] using h, ?_,
-    ⟨trivial, hbval.2.1, hbval.2.2.1, Value.sharedCore_allLive hbval.2.2.2.2, hbval.2.2.2.1⟩⟩
-  simp only [Value.toBC]
-  exact .refl rfl
+  have hdead : BC.LftDead Ξ β_c := hw.2.2.2.2.2.2
+  refine ⟨⟨hw.2.1, .empty, hw.2.2.2.2.1, hw.2.2.2.2.2.1, hw.1, hcoreShared, hcoreWf⟩, ?_, ?_,
+    ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, Value.sharedCore_allLive hbval.2.2.2.2.2,
+      hbval.2.2.2.2.1⟩⟩
+  · intro holdEnd
+    simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at holdEnd ⊢
+    obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp holdEnd
+    exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hdead, hc⟩
+  · simpa only [Value.toBC] using
+      BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl)
 
 /-- The content of a given-back borrow read during Reorg-EndLifetimes has its hidden lifetimes
     live and its fold anchors dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}` once the borrow's initial

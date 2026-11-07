@@ -72,7 +72,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     sharedLoanUnique := ?_
     pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
       (by
-        intro ℓ α₀ p₀ p τ v he
+        intro ℓ α₀ β_c p₀ p τ v he
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
       (fun e u hu => by
@@ -80,7 +80,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
         exact ⟨_, s.child target, h.pinnedMutBorrowTargets⟩)
     pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
       (by
-        intro ℓ α₀ p₀ p τ v he
+        intro ℓ α₀ β_c p₀ p τ v he
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
       (fun e u hu => by

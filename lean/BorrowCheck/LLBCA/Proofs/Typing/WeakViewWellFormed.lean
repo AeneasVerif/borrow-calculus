@@ -139,7 +139,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨-, hcv, hwv, -, -, hcp, hwp₀⟩ := hw
       have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
       simp only [Value.toBC]
-      exact .mutBorrow (α := none) rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
+      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
         (hcv.symm.trans (ih hwv))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht

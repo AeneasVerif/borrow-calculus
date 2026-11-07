@@ -58,14 +58,14 @@ theorem Env.CurrentViews.wellFormed
     have heq := hrel.symm.invert
     rw [heq] at hl₀
     obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMbH hl₀
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
       exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, .inl hb', hpair⟩
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       have heq := hborrow.invert
       subst borrow
-      exact ⟨π_b, β₀, β, τ_p_0, τ_p, c, .inr ⟨τ_c, hβ, hb'⟩, hpair⟩
+      exact ⟨π_b, β₀, β, τ_p_0, τ_p, c, .inr ⟨τ_c, hb'⟩, hpair⟩
   · rw [hhid]
     intro π ℓ α₀ α τ_p_0 τ_p c hb
     cases hb with

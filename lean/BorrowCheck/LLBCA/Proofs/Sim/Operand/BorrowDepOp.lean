@@ -39,7 +39,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
       (∃ Α_c β τ_p_0 τ_p τ_c_0 τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
       (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) ∨
-      (∃ α₀ τ_p_0 τ_p τ_c, v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) := by
+      (∃ α₀ β_c τ_p_0 τ_p τ_c, v = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) := by
   cases v with
   | mutBorrow | cyclicMutBorrow | pinnedMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
@@ -365,13 +365,13 @@ private theorem move_reloc_pinned_edge {Ω : Env} {v old out : Value} {i : Nat}
     (hreadV : MutRead old Pi v)
     (hwriteValue : Write old Pi (.bot none τ_v) out)
     {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
     (houter : EnvRead (Env.consAnon v (Ω.update i out)) π
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_p))
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_p))
     (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.deref :: P)))
     (hsrc₁ : EnvRead Ω π₁ r) :
     ∃ (π₀ : Path) (v_p₀ : Value),
-      EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_p₀) ∧ Read v_p₀ P r := by
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_p₀) ∧ Read v_p₀ P r := by
   obtain ⟨π₀, v_p₀, hrel₀, houter₀⟩ :=
     reloc_in_pinnedMutBorrow hlook hreadV hwriteValue houter
   have hπ₁ : π₁ = π₀ ++ (PathElem.deref :: P) :=
@@ -424,7 +424,7 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
             ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p₀, p, c₀, c, rfl⟩ |
             ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩ |
-            ⟨α₀, p₀, p, c, rfl⟩
+            ⟨α₀, _, p₀, p, c, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π
@@ -460,7 +460,7 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
             ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p₀, p, c₀, c, rfl⟩ |
             ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩ |
-            ⟨α₀, p₀, p, c, rfl⟩
+            ⟨α₀, _, p₀, p, c, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π

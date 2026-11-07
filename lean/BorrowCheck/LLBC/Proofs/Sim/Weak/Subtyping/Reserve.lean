@@ -122,8 +122,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
     exact .cyclicMutBorrow hv hw hα hp hc
   case pinnedMutBorrow =>
-    intro Α Λ v w ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hw hp hc
-    exact .pinnedMutBorrow hv hw hp hc
+    intro Α Λ v w ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hw hβ hp hc
+    exact .pinnedMutBorrow hv hw hβ hp hc
   case deadMutBorrow =>
     intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc

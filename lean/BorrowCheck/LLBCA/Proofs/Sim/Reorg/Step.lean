@@ -93,9 +93,9 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
         simp [Env.lookup, hget₁]
       have hm₁ : Read out π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := hw.readback
       obtain ⟨out₂, hw₂⟩ := read_write_exists hm₁
-        (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+        (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
       have hew₂ : EnvWrite (Ω.update π.pos out) π
-          (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+          (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
           ((Ω.update π.pos out).update π.pos out₂) := .base hl₁ hw₂ rfl
       have hloc₁ : π.pos < (Ω.update π.pos out).curFrame.bindings.length ∨
           ¬ out.VisibleAlong π.projs := by
@@ -124,8 +124,8 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     have hfks : Env.FrozenKillSteps D Δ Γ Ω := hinv.frozenKillSteps.1
     have hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p :=
       (hfks π ℓ α₀ none τ_p_0 τ_p v_c ⟨hr, hnv, hprem, .inl rfl⟩).1 (.inl rfl)
-    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
-    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
+    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
         (Ω.update π.pos out) := .base hl hwv rfl
     obtain ⟨hr₁, hinv₁, hto₁⟩ := hinv.pinDeadMutBorrow hget hrr hpa hsub hw
       (.inr fun hv => hnv ⟨x, root, hget, hv⟩)
@@ -964,7 +964,10 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
            content, as `fold_transfer` does at a place); (3) the move of `sim_inv` to
            `kill(Γ, H)` (as `fold_hide_sim`), with `frozen_kill_steps` for the borrows of the
            bottom's folded values, whose anchor is `β` (anchor design under study,
-           `reports/bc3-anchor-order.md`). -/
+           `reports/bc3-anchor-order.md`); (4) `anchors_contained` of the new bottom's MB
+           (`Env.SimInvariant.anchorsContained`): the anchor `β` of its folded content values is
+           dead in `kill(Γ, β₀)` (`Γ ⊢ β ≤ β₀`, MB well-formedness), and BC's fold paths are
+           borrow-free (`FoldPath` of the BC step), so no nested container gets the anchor. -/
         sorry
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ

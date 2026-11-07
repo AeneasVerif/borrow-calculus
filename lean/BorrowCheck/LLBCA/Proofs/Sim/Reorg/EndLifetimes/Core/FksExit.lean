@@ -450,7 +450,7 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
     (hf : y.forgetChildAt e = none) :
     (∃ name, y = .var name c) ∨
       (∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) ∨
-      (∃ ℓ α₀ τ_p_0 τ_p τ_c, y = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c ∧ e = .deref) ∨
+      (∃ ℓ α₀ β_c τ_p_0 τ_p τ_c, y = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c ∧ e = .deref) ∨
       (∃ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c,
         y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ e = .cycle) := by
   cases y with
@@ -461,10 +461,10 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
       cases ζ with
       | none => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
       | some z => exact .inr (.inl ⟨T, n, cons, αs, τs, vs, ηs, z, φ, rfl⟩)
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
       cases e <;> simp [Value.childAt] at hc
       subst hc
-      exact .inr (.inr (.inl ⟨ℓ, α₀, τ_p_0, τ_p, τ_c, rfl, rfl⟩))
+      exact .inr (.inr (.inl ⟨ℓ, α₀, β_c, τ_p_0, τ_p, τ_c, rfl, rfl⟩))
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       cases e <;> simp [Value.childAt] at hc
       subst hc
@@ -510,11 +510,11 @@ theorem Forgettable.forgetAlong_read {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
         (fun η hη => hlive η (hr1.hidden_subset η hη)) hdQ hrd
 
 theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime}
+    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
-    (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) :
+    (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v)) :
     BC.Forgettable D Δ.toBC K ∅ true τ_c := by
-  generalize hy : Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v = y at h
+  generalize hy : Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v = y at h
   cases h with
   | pinnedMutBorrow ht _ hbc =>
       rw [← hy] at ht
@@ -583,12 +583,12 @@ theorem Forgettable.killStep_or_blocked {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.
           exact hy.append (Read.cons_iff.mpr ⟨d, hyd, hQ₂⟩)
       rcases Value.forgetBlocked_cases' hyd hyf with ⟨name, rfl⟩ |
           ⟨T, n', cons, αs, τs, υs, ηs, z, φ, rfl⟩ |
-          ⟨ℓ', α₀', τ_p_0', τ_p', τ_c, rfl, rfl⟩ | ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
+          ⟨ℓ', α₀', β_c, τ_p_0', τ_p', τ_c, rfl, rfl⟩ | ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
       · exact .inr ⟨Q, e, R', _, d, rfl, hy, hyd, hdR, .inl ⟨name, rfl⟩⟩
       · exact .inr ⟨Q, e, R', _, d, rfl, hy, hyd, hdR,
           .inr ⟨T, n', cons, αs, τs, υs, ηs, z, φ, rfl⟩⟩
       · obtain ⟨-, -, hty, hwfd, -, -⟩ := hwfy
-        have hrd : Read (.pinnedMutBorrow ℓ' α₀' τ_p_0' τ_p' τ_c d) [.deref] d :=
+        have hrd : Read (.pinnedMutBorrow ℓ' α₀' β_c τ_p_0' τ_p' τ_c d) [.deref] d :=
           Read.cons_iff.mpr ⟨d, rfl, .base rfl rfl⟩
         exact hthrough hfy.pinnedMutBorrow_bc hty hwfd (hvaly.read hrd)
           (fun η hη => hlivey η (hrd.hidden_subset η hη)) (.inl rfl)
@@ -1859,6 +1859,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | mutBorrowKeep hr hd hl hw => exact hf.mutBorrowKeep hr hd hl hw
         | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hr hw
         | cyclicMutBorrowKeep hr hw => exact hf.cyclicMutBorrowKeep hwfs hr hw
+        | pinnedMutBorrowReset hr _ hw => exact hf.pinnedMutBorrowReset hwfs hr hw
         | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hr hw
         | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hr hd hw
         | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hr hd hw
@@ -1874,7 +1875,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hf.mutBorrowKill_of_below hwfs hb hl hdisj hα₀ (hsplit.imp (·.2) (·.2)) hw₀
               hseq hw₁ hhs (hgive _ _ hl trivial)
         | pinnedMutBorrowKill hb hl hdisj _ hsplit hw₀ _ _ hseq hw₁ =>
-            exact hf.pinnedMutBorrowKill_of_below hb hl hdisj (hsplit.imp (·.2) (·.2)) hw₀ hseq
+            exact hf.pinnedMutBorrowKill_of_below hwfs hb hl hdisj (hsplit.imp (·.2) (·.2)) hw₀ hseq
               hw₁ hhs (hgive _ _ hl trivial)
         | cyclicMutBorrow hb hl hdisj hw₀ _ _ hseq hw₁ =>
             exact hf.cyclicMutBorrow_of_below hwfs hb hl hdisj hw₀ hseq hw₁ hhs
@@ -1886,7 +1887,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hf.mutBorrowCyclic_of_below hwfs hb hl hα₀ (hsplit.imp (·.2) (·.2)) hwi hw hhs
               (hgive _ _ hb trivial)
         | pinnedMutBorrowCyclic hb _ _ _ _ hw =>
-            exact hf.pinnedMutBorrowCyclic_of_below hb hw hhs (hgive _ _ hb trivial)
+            exact hf.pinnedMutBorrowCyclic_of_below hwfs hb hw hhs (hgive _ _ hb trivial)
         | resBorrowActivate hl hb _ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
             subst hvb hv'b hβ' hvis' hvl hv'l hv''l
             exact hf.resBorrowActivate_of_below hl hb hdisj hseq hw₀ hw₁ hhs (hgive _ _ hb trivial)

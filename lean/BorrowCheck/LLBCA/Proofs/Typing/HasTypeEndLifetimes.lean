@@ -254,12 +254,11 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       /- BC never sees the retained value of a pinned mutable borrow. -/
       simp only [Value.toBC] at hbc
-      obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ :=
-        BC.Value.EndLifetimes.mutBorrow_inv (α := none) hbc
+      obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
       rw [houtBC]
       have hwfb := BC.Value.WellFormedL.mutBorrow_iff.mp
         (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)
-      exact .mutBorrow (by simp only [Value.toBC]; rfl) rfl
+      exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.relatedRec hD hwfb.2.1 (by lcv_close) hp).1
         (hc.relatedRec hD hwfb.2.2 (by lcv_close) hcBC).1.of_empty_alpha

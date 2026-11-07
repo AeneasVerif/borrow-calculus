@@ -127,6 +127,180 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hbc
   | _ => simp_all
 
+/-- **Endability lifts through a value write.** `Value.Endable` reads the BC image of a borrowed
+    value only through `HasType`/the reserved-loan gate, both of which the BC step back
+    `new.toBC ≤ old.toBC` lifts through the write (`Value.write_subtype_back`), and it does not
+    look below bottoms, into cyclic or pinned mutable borrows, or into the fields of a folded
+    value. No well-formedness is needed, only the annotations the write leaves unchanged. -/
+theorem Value.Endable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {old : Value} :
+    ∀ {root root' : Value} {P : PathElems} {new : Value}, Write root P new root' →
+      BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC →
+      (old.Endable D Δ Γ → new.Endable D Δ Γ) →
+      Read root P old → root.AnnotationsWf D Δ.toBC → root.Endable D Δ Γ →
+      root'.Endable D Δ Γ := by
+  intro root root' P new hw
+  induction hw with
+  | base hP hout =>
+      intro _ hnew hread _ hend
+      subst hP hout
+      cases hread with
+      | base _ h =>
+          subst h
+          exact hnew hend
+      | var _ hP | derefBox _ hP | derefMutBorrow _ hP | pinnedMutBorrow _ hP | cyclicMutBorrow _ hP
+      | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | shrLoan _ hP
+      | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
+      | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
+      | ifThenElse _ hP => cases hP
+  | var hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      exact ih hback hnew (hread.after_child rfl) (hann.child (e := .var) rfl) hend
+  | derefBox hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      exact ih hback hnew (hread.after_child rfl) (hann.child (e := .deref) rfl) hend
+  | derefMutBorrow hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      refine ⟨fun hd => ?_,
+        ih hback hnew (hread.after_child rfl) (hann.child (e := .deref) rfl) hend.2⟩
+      have hs := Value.write_subtype_back (Α := ∅) (hread.after_child rfl) hw hback
+        (hann.child (e := .deref) rfl)
+      unfold HasType at hend ⊢
+      exact hs.trans (hend.1 hd)
+  | pinnedMutBorrow hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | cyclicMutBorrow hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | virtualMutLoan hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | fakeMutLoan hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      exact ih hback hnew (hread.after_child rfl) (hann.child (e := .loan) rfl) hend
+  | bot hv hP hout hw ih =>
+      intro _ _ _ _ _
+      subst hv hP hout
+      simp only [Value.Endable]
+  | shrLoan hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      exact ih hback hnew (hread.after_child rfl) (hann.child (e := .loan) rfl) hend
+  | activatedResBorrow hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | resLoan hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      refine ⟨hend.1, fun hres => ⟨ih hback hnew (hread.after_child rfl)
+        (hann.child (e := .loan) rfl) (hend.2 hres).1, fun hd => ?_⟩⟩
+      have hs := Value.write_subtype_back (Α := ∅) (hread.after_child rfl) hw hback
+        (hann.child (e := .loan) rfl)
+      refine BC.Subtype.selfBot_of_subtype ?_ ((hend.2 hres).2 hd)
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs.mono_alpha (Finset.empty_subset _))
+  | activatedResLoan hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | cyclicResLoan hv hP hout hw ih =>
+      intro _ _ _ _ hend
+      subst hv hP hout
+      simpa only [Value.Endable] using hend
+  | @fieldTuple _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      intro w hw'
+      rcases List.mem_or_eq_of_mem_set hw' with h | rfl
+      · exact hend w h
+      · exact ih hback hnew (hread.after_child (e := .field i) hi)
+          (hann.child (e := .field i) hi) (hend _ (List.mem_of_getElem? hi))
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      split
+      · next hc =>
+          rw [if_pos hc] at hend
+          intro w hw'
+          rcases List.mem_or_eq_of_mem_set hw' with h | rfl
+          · exact hend w h
+          · exact ih hback hnew (hread.after_child (e := .field i) hi)
+              (hann.child (e := .field i) hi) (hend _ (List.mem_of_getElem? hi))
+      · next hc => rwa [if_neg hc] at hend
+  | ifThenElse hv hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      exact ⟨ih hback hnew (hread.after_child rfl) (hann.child (e := .ifThenElse) rfl) hend.1,
+        hend.2⟩
+
+/-- **Endability of an environment through a write, in `K`, from the annotations alone.** The
+    written root keeps whichever disjunct of `Env.EndableOrNoHard` it had: endability lifts by
+    `Value.Endable.write`, the absence of hard obligations by `Value.NoHardPendingIn.write`, and
+    the hard cover by `Value.HardCovered.write`. Unlike `EnvWrite.endWrite_preserves_transport`,
+    no well-formedness in `K` is needed. -/
+theorem EnvWrite.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {K Γh : BC.LftCtx}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hall : Env.EndableOrNoHard D Δ K Γh Ω)
+    (hann : ∀ p ∈ Ω.bindings, p.2.AnnotationsWf D Δ.toBC)
+    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
+    (hback : BC.Subtype D Δ.toBC K ∅ new.toBC old.toBC)
+    (hnewEndable : old.Endable D Δ K → new.Endable D Δ K)
+    (hnewNoHard : old.NoHardPendingIn Γh → new.NoHardPendingIn Γh)
+    (hnewCovered : old.HardHeadLive Γh →
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) → new.HardCovered D Δ Γh)
+    (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
+    (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
+      new.HardCovered D Δ Γh) :
+    Env.EndableOrNoHard D Δ K Γh Ω' := by
+  cases hread with
+  | @base root hlook hreadValue =>
+      cases hwrite with
+      | @base root' out hlook' hwriteValue hΩ =>
+          have hroot : root' = root := Option.some.inj (hlook'.symm.trans hlook)
+          subst root'
+          subst Ω'
+          obtain ⟨⟨b, root₀⟩, hget, hvalue⟩ := Option.map_eq_some_iff.mp hlook
+          simp only at hvalue
+          subst root₀
+          have hannRoot := hann (b, root) (List.mem_of_getElem? hget)
+          intro x' v' hp
+          by_cases hlt : π.pos < Ω.curFrame.bindings.length
+          · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
+              rw [Env.curFrame_bindings_getElem? hlt]
+              exact hget
+            rw [Env.curFrame_bindings_update Ω π.pos out hgetC] at hp
+            rcases List.mem_or_eq_of_mem_set hp with hp | heq
+            · exact hall hp
+            · injection heq with hbinder hvalue
+              subst hvalue
+              subst b
+              rcases hall (List.mem_of_getElem? hgetC) with hroot | hroot | hroot
+              · exact Or.inl (Value.Endable.write hwriteValue hback hnewEndable hreadValue
+                  hannRoot hroot)
+              · exact Or.inr (Or.inl
+                  (hroot.write (hnewNoHard (hroot.read hreadValue)) hwriteValue))
+              · exact Or.inr (Or.inr (Value.HardCovered.write hwriteValue hbackH
+                  hnewCovered hnewKill hreadValue hannRoot hroot))
+          · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
+              (List.getElem?_eq_none (by omega))] at hp
+            exact hall hp
+
 /-- The local facts of one in-place `ReorgEnd` step rewriting `old` into `new`, in a context
     `Γe`. The step decides deadness in `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`; its local facts are
     needed there (well-formedness) and in `kill(Γ, Α)` (endability, droppability, the BC ending),
@@ -267,21 +441,12 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       (by rw [hk0]; exact hlocΞ.endable) (fun _ => by rw [hk0]; exact hlocΞ.frozen)
       (fun hΓe => (hlocE (hk0 ▸ hΓe)).back) hinv.allValid hnewVal (by rw [hk0]; exact hliveΞ)
     rwa [hk0] at h
-  /- Endability, in `kill(Γ, Α)`. -/
-  have hbindingsK : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
-    fun ⟨b, w⟩ hp => (hinv.wellFormed.bindingsWf (b, w) hp).lower_extend_nil hD
-      (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)
-      (fun η hη => List.mem_flatMap.mpr ⟨(b, w), hp, hη⟩) (hinv.hiddenWf.2.2.2.1 b w hp)
-  have hlocalPres :=
-    hwrite.endWrite_preserves_transport hD (EndFieldCtx.extend_nil _ Ω.hidden) hbindingsK
-      hinv.endable hinv.anonDroppable_lower
-      hread (fun {mode} hm => by
-        have hmt : mode = true := hm rfl
-        subst hmt
-        exact hlocK.wf) (fun {_} hΓe {_} {_} hf => (hloc hΓe.ctxLe hΓe.2.1).forget hf) hlocK.endable
-      hlocΞ.noHard hlocΞ.covered hlocΞ.back hkill
-      hlocK.frozen
-      (fun hΓe => (hloc hΓe.ctxLe hΓe.2.1).back) hinv.allValid hnewVal hliveΞ
+  /- Endability, in `kill(Γ, Α)`: from the annotations alone, no well-formedness in `K`. -/
+  have hlocalEnd : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω' :=
+    hwrite.endableOrNoHard hinv.endable
+      (fun p hp => (hinv.wellFormed.bindingsWf p hp).annotationsWf) hread hlocK.back
+      hlocK.endable hlocΞ.noHard hlocΞ.covered hlocΞ.back hkill
   obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := hstep.endTargetOf (fun _ h => BC.LftDead.of_extend_nil h) hend
@@ -289,7 +454,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hendable' : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
       ((Γ.killSet Alpha).extend Ω'.hidden []) Ω' := by
     rw [hhid]
-    exact hlocalPres.endable
+    exact hlocalEnd
   rw [hhid]
   exact ⟨⟨hinv.group, hendable',
     hvalid',
@@ -763,6 +928,10 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.shrLoan hread hmem hdead hwrite)
         (fun _ h => (h.elim rfl).elim) fun {Γe} hle hfr => ?_
+      /- A hidden lifetime of the payload is live in `Ξ`, where `α` is dead: the dropped `α`
+         is not one of them. -/
+      have hnotHid : ∀ η ∈ inner.hidden, some η ≠ α := fun η hη he =>
+        (he ▸ hdead).not_live (hread.hiddenLive _ η hη)
       have hdead := hle.lftDead hdead
       /- The payload moves from `insert α Α` to `insert none Α`; the extra
          lifetime `α` is dead, which is exactly what
@@ -778,12 +947,16 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         cases vis with
         | false => simpa using hpayload
         | true =>
-            refine hpayload.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) ?_
-            intro β hβ
-            rcases Finset.mem_insert.mp hβ with rfl | hβ
-            · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
-            · exact Or.inr ⟨β, Finset.mem_insert_of_mem hβ,
-                BC.LftLe.refl rfl⟩
+            refine hpayload.change_alpha_of_hidden ?_ ?_
+            · intro β hβ
+              rcases Finset.mem_insert.mp hβ with rfl | hβ
+              · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
+              · exact Or.inr ⟨β, Finset.mem_insert_of_mem hβ,
+                  BC.LftLe.refl rfl⟩
+            · intro η hη hm _
+              rcases Finset.mem_insert.mp hm with he | hm
+              · exact absurd (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using he) (hnotHid η hη)
+              · exact Finset.mem_insert_of_mem hm
       have hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
           Forgettable D Δ Γe Α inside
               (.shrLoan vis ℓ α inner) →
@@ -796,11 +969,16 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           | false => simpa only [Bool.false_eq_true, if_false] using hinner
           | true =>
               simp only [if_true] at hinner ⊢
-              refine hinner.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) ?_
-              intro β hβ
-              rcases Finset.mem_insert.mp hβ with rfl | hβ
-              · exact Or.inr (Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead))
-              · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_of_mem hβ, BC.LftLe.refl rfl⟩)
+              refine hinner.change_alpha_of_hidden ?_ ?_
+              · intro β hβ
+                rcases Finset.mem_insert.mp hβ with rfl | hβ
+                · exact Or.inr (Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead))
+                · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_of_mem hβ, BC.LftLe.refl rfl⟩)
+              · intro η hη hm _
+                rcases Finset.mem_insert.mp hm with he | hm
+                · exact absurd (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using he)
+                    (hnotHid η hη)
+                · exact Or.inr (Finset.mem_insert_of_mem hm)
       have hnewEnd :
           (Value.shrLoan vis ℓ α inner).Endable
             D Δ Γe →
@@ -965,6 +1143,60 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | cycle => exact h
           | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h, hnewFrozen, hsub, hback⟩
+  | pinnedMutBorrowReset hread hnotLive hwrite =>
+      rename_i π ℓ α₀ β τ_p_0 τ_p τ_c current
+      refine hinv.preserve_simple_write hnosb hread hwrite
+        (.pinnedMutBorrowReset hread hnotLive hwrite)
+        (fun hh _ => (hh trivial).elim) fun {Γe} hle hfr => ?_
+      have hdead : BC.LftDead Γe β := by
+        cases β with
+        | none => exact .empty
+        | some b => exact hle.lftDead (.mem hnotLive)
+      have hnewWf : ∀ {Α : BC.LftSet},
+          (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current).WellFormed
+              D Δ Γe Α true →
+            (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c current).WellFormed
+              D Δ Γe Α true :=
+        fun holdWf => ⟨holdWf.1, holdWf.2.1, holdWf.2.2.1, holdWf.2.2.2.1, holdWf.2.2.2.2.1,
+          holdWf.2.2.2.2.2.1, .empty⟩
+      have hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
+          Forgettable D Δ Γe Α inside
+              (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current) →
+            Forgettable D Δ Γe Α inside
+              (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c current) := by
+        intro Α inside hf
+        obtain ⟨hsub_cf, hbc_cf⟩ := Forgettable.pinnedMutBorrow_inv hf
+        exact .pinnedMutBorrow rfl (hsub_cf.mono (BC.Ctx.Le.kill_dead hdead))
+          hbc_cf.change_alpha_inside
+      have hnewEnd :
+          (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current).Endable
+            D Δ Γe →
+          (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c current).Endable
+            D Δ Γe := by
+        intro holdEnd
+        simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at holdEnd ⊢
+        obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp holdEnd
+        exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hdead, hc⟩
+      have hsub : ∀ {Α : BC.LftSet},
+          (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current).WellFormed
+              D Δ Γe Α true →
+            Subtype D Δ Γe Α Ω.loanSet
+              (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current)
+              (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c current) :=
+        fun _ => .pinnedMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
+      have hback :
+          BC.Subtype D Δ.toBC Γe ∅
+            (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c current).toBC
+            (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c current).toBC := by
+        simpa only [Value.toBC] using
+          BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
+            (.refl rfl) (.refl rfl)
+      exact ⟨hnewWf, hnewForget, hnewEnd, (fun h => h),
+        Value.HardCovered.of_head id fun e _ h => by
+          cases e with
+          | deref => exact h
+          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h,
+        (fun h => h), hsub, hback⟩
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner
       refine hinv.preserve_simple_write hnosb hread hwrite

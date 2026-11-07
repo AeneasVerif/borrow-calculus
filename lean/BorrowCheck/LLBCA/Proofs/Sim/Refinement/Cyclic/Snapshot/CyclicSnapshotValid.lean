@@ -726,10 +726,10 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       simp only [Value.toBC, BC.Value.AllValidLifetimes_mutBorrow, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftLiveOptV_ofOpt]
       exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 p c child =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes_mutBorrow]
-      refine ⟨?_, hal.2.2.1, hal.2.2.2.1⟩
-      simp
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c child =>
+      simp only [Value.toBC, BC.Value.AllValidLifetimes_mutBorrow, BC.LftVar.monadLift_eq_ofOpt,
+          BC.LftLiveOptV_ofOpt]
+      exact ⟨hal.2.1, hal.2.2.2.1, hal.2.2.2.2.1⟩
   | virtualMutLoan α₀ α child f ts =>
       simp only [Value.toBC, BC.Value.AllValidLifetimes_mutLoan, BC.LftLiveOptV_free]
       exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
@@ -934,9 +934,9 @@ theorem Value.cyclicSnapshot_allValid
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-        c.cyclicSnapshot_allValid true _ hal.2.2.2.2
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid true _ hal.2.2.2.2.2
         (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid hidden _ hal.2.2.1
@@ -1074,9 +1074,9 @@ theorem Value.cyclicSnapshot_allValid_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-        c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.2
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.2.2
         (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.1
@@ -1220,9 +1220,9 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
-  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-        c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.2
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.2.2
         (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.1

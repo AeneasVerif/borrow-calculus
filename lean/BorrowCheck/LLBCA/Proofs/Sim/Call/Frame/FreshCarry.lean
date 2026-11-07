@@ -21,7 +21,6 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
     {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden) :
     Env.KillCarry D Δ L Γ Ω (Γ.addLive α) Ω := by
-  intro k F _ h
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hfreshH : (Γ.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfresh hαX
@@ -32,6 +31,25 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
   have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
     fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
+  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_⟩
+  swap
+  · -- the carried covers: `Env.OuterRevealedCovered.addLive` at the depth of the cover
+    intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+    obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
+      h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+    obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
+    obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames (k + 1) hr
+    obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read hr'
+    have hnot' : α ∉ w.toBC.lifetimes :=
+      hnot (toBC_allLive (hwf.weak hw.declsWf) (hw.allLive_read hr') rfl)
+    refine ⟨R₁, R₂, w, hR, hw₁, Α.filter (· ≠ some α), inside, ?_⟩
+    rw [hthaw, hcomm]
+    refine BC.Forgettable.addLive hw.declsWf (fun β hβ => (Finset.mem_filter.mp hβ).2) hwf.toBC
+      hnot' hwf.toBC_closed (hf.change_alpha fun β hβ => ?_)
+    by_cases hb : β = some α
+    · subst hb
+      exact .inl (.mem hfreshTH.1)
+    · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
   intro π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames (k + 1) hr

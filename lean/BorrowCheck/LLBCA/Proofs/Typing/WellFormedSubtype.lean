@@ -315,16 +315,16 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       BC.SubtypeM.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec),
       hwfC₀⟩
   case pinnedMutBorrow =>
-    intro Α Λ v v' ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hv' hpromise hcurrent Αw hret hHL hwf
+    intro Α Λ v v' ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hv' hβ hpromise hcurrent Αw hret hHL hwf
     subst v
     subst v'
-    obtain ⟨hsub, hpc, hsubV, hwfInner, hwfP, hwfC⟩ := hwf
+    obtain ⟨hsub, hpc, hsubV, hwfInner, hwfP, hwfC, hdead⟩ := hwf
     have hwfP' := hpromise.wf_bwd hD hwfP
     exact ⟨BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
       BC.Compat.trans (hpromise.toCompatRec hD hwfP'.toL)
         (BC.Compat.trans hpc (hcurrent.toCompatRec hD hwfC.toL)),
       BC.Subtype.trans hsubV (hcurrent.mono hΓΓ'), hwfInner, hwfP',
-      hcurrent.wf_fwd hD hwfC⟩
+      hcurrent.wf_fwd hD hwfC, BC.LftDead.leDead hdead (hΓΓ'.lftLe hβ)⟩
   case virtualMutLoan =>
     intro Α Λ v v' v_inner v'_inner α₀ α β τ_f
       τs τs' hv hv' hα hprefix hsubInner hseq hbase

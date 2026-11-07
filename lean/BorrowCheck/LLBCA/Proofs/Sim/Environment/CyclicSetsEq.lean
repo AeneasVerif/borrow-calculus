@@ -30,7 +30,7 @@ theorem Value.hidden_eraseCyclicSets : ∀ (v : Value), v.eraseCyclicSets.hidden
       simp only [Value.eraseCyclicSets, Value.hidden, Values.hidden_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
   | .cyclicMutLoan .. => by simp only [Value.eraseCyclicSets, Value.hidden]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
@@ -315,12 +315,12 @@ theorem Value.eq_mutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ 
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_pinnedMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
+theorem Value.eq_pinnedMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {c : Value}
-    (h : v.eraseCyclicSets = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) :
-    ∃ u, v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ∧ u.eraseCyclicSets = c := by
+    (h : v.eraseCyclicSets = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) :
+    ∃ u, v = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ∧ u.eraseCyclicSets = c := by
   match v, h with
-  | .pinnedMutBorrow _ _ _ _ _ u, h =>
+  | .pinnedMutBorrow _ _ _ _ _ _ u, h =>
       simp only [Value.eraseCyclicSets, Value.pinnedMutBorrow.injEq] at h
       exact ⟨u, by simp only [h], by simp only [h]⟩
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .cyclicMutLoan .., h
@@ -682,7 +682,7 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]

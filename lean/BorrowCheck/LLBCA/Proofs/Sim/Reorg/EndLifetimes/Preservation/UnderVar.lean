@@ -46,6 +46,8 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
         (by simp only [Call.varPayloads])
   | deadMutBorrow hr hn hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+  | pinnedMutBorrowReset hr hn hw =>
+      exact step hr hw (fun hf => hf.1.elim) (by simp only [Call.varPayloads])
   | deadShrBorrow hr hn hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
   | shrBorrowKeep hr hn hd hl hw =>

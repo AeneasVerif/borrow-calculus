@@ -1,8 +1,10 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fold
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHide
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RenameInv
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCover
 
 /-!
 # Reorg-Unfold with existential lifetimes
@@ -526,14 +528,14 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     have hlinks₀ : Env.PinnedLinks D Δ Γ Ω := hcons ▸ hinv.pinnedLinks
     unfold Env.PinnedLinks at hlinks₀ ⊢
     rw [hext]
-    intro π_b ℓ' a₀ p₀ p' t c hx
-    have hx₀ : EnvRead Ω π_b (.pinnedMutBorrow ℓ' a₀ p₀ p' t c) := by
+    intro π_b ℓ' a₀ β_c p₀ p' t c hx
+    have hx₀ : EnvRead Ω π_b (.pinnedMutBorrow ℓ' a₀ β_c p₀ p' t c) := by
       rcases EnvWrite.keep_read_back hl hmr hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, _, hwy, hy⟩
       · cases he
       · exact hx
       · rw [hwy.mutableSpineHead_eq (by simp)] at hy
         simp [Value.mutableSpineHead] at hy
-    obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty₀⟩ := hlinks₀ π_b ℓ' a₀ p₀ p' t c hx₀
+    obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty₀⟩ := hlinks₀ π_b ℓ' a₀ β_c p₀ p' t c hx₀
     refine ⟨π_l, vis, a_l, f, fs, ?_, hle, hty₀⟩
     rcases EnvWrite.keep_read_fwd hl hmr hw hc hml with ⟨_, he⟩ | hml | ⟨e, S, y, _, _, _, _, hy⟩
     · cases he
@@ -547,7 +549,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     unfold_frozenKillSteps (hcons ▸ hinv.frozenKillSteps.1) hr hw
       (Env.visiblePath_of_mutable hpos hm hu hn) hcurπ hmemH hγnh hext
   have hcons' : ∀ Ω₀ : Env, Env.consAnonList [] Ω₀ = Ω₀ := fun _ => by simp [Env.consAnonList]
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hcons']
     exact hwf'
   · rw [hcons']
@@ -572,6 +574,12 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
         rwa [Env.outFrames_bindings_update_of_lt Ω π.pos root'
           (Env.lt_curFrame_length_of_findVarPos hpos)] at hq)
       (fun a ha => by rwa [BC.LftCtx.extend_nil_frozen]) (by rw [hext]; exact BC.Ctx.Le.refl _)
+  · -- the constructor application keeps the fields of the folded value, whose anchor is `∅`
+    rw [hcons']
+    have hac : Env.AnchorsContained Γ Ω := hinv.anchorsContained
+    intro b w hm'
+    rw [hext]
+    exact hw.anchorsContained hr (hr.anchorsContained hac) (fun _ h => h) hac b w hm'
 
 /-! ### Match places reached without shared loans -/
 

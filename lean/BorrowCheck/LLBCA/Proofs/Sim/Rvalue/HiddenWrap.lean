@@ -44,10 +44,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       {τ_p_0 τ_p : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) (.deref :: P) r
-  | pinnedMutBorrow : ∀ {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
       {τ_p_0 τ_p τ_c : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) (.deref :: P) r
+      HiddenWrapPath (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) (.deref :: P) r
   | fakeMutLoan : ∀ {α : Option Lifetime} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.fakeMutLoan α c) (.loan :: P) r

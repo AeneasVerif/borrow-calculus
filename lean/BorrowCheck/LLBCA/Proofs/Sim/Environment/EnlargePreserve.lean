@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -155,7 +156,7 @@ theorem Value.anchorsHidden_eraseCyclicSets :
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Values.anchorsHidden_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Value.anchorsHidden_eraseCyclicSets v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Value.anchorsHidden_eraseCyclicSets v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Value.anchorsHidden_eraseCyclicSets v]
@@ -697,7 +698,7 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         exact ⟨hcompat, hdead, hty.of_eraseCyclicSets hu,
           (ih hcs hwfc hu (hh.child (e := .cycle) rfl rfl (fun _ => rfl))).mono_alpha hsub,
           hbp, hbc⟩
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨u, rfl, hu⟩ := Value.eq_pinnedMutBorrow_of_eraseCyclicSets he
         have hcs : sizeOf c < n := by
@@ -929,9 +930,9 @@ theorem Value.alphaAt_coversExtend {Γ : LftCtx} {X : List Lifetime}
   case case5 α₀ _ _ _ _ _ ih =>
     intro Α' h
     simpa only [Value.alphaAt] using ih _ (h.filterLe hX α₀)
-  case case6 α₀ _ _ _ _ _ ih =>
+  case case6 ih =>
     intro Α' h
-    simpa only [Value.alphaAt] using ih _ (h.filterLe hX α₀)
+    simpa only [Value.alphaAt] using ih _ (h.filterLe hX _)
   case case7 Α_c _ _ _ _ _ _ _ ih =>
     intro Α' _
     simpa only [Value.alphaAt] using ih _ (LftSet.CoversExtend.self Α_c)
@@ -1067,7 +1068,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     have hv' := Value.eq_mutLoan_of_eraseCyclicSets he.symm
     subst hv'
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := hwf.mlToMbH hv
-    rcases hb with hb | ⟨τ_c, hα, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨w, hw, hew⟩ := fwd hb
       simp only [Value.eraseCyclicSets] at hew
       obtain ⟨u, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hew
@@ -1075,7 +1076,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     · obtain ⟨w, hw, hew⟩ := fwd hb
       simp only [Value.eraseCyclicSets] at hew
       obtain ⟨u, rfl, -⟩ := Value.eq_pinnedMutBorrow_of_eraseCyclicSets hew
-      exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, u, .inr ⟨τ_c, hα, hw⟩, hrel⟩
+      exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, u, .inr ⟨τ_c, hw⟩, hrel⟩
   case mbToMlH =>
     rw [hhid]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
@@ -1242,7 +1243,7 @@ theorem Value.eraseCyclicSets_eraseHidden :
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Value.eraseCyclicSets_eraseHidden v]
-  | .pinnedMutBorrow _ _ _ _ _ v => by
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Value.eraseCyclicSets_eraseHidden v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
@@ -1334,6 +1335,16 @@ theorem Env.CyclicSetsEq.mem_bindings {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, he⟩ := he
   exact ⟨v, hv, he.symm⟩
+
+/-- `Γ ⊢ Ω ≈_cyclic Ω'` keeps the contained fold anchors. -/
+theorem Env.AnchorsContained.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.AnchorsContained Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
+    Env.AnchorsContained Γ Ω' := by
+  intro b v' hp
+  obtain ⟨v, hv, he⟩ := heq.mem_bindings hp
+  rw [heq.hidden, ← Value.anchorsContained_eraseCyclicSets, he,
+    Value.anchorsContained_eraseCyclicSets]
+  exact h _ _ hv
 
 /-- `hidden_wf` only depends on the environment up to stored cyclic sets. -/
 theorem Env.HiddenWf.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env} (hw : Env.HiddenWf Γ Ω)
@@ -1711,11 +1722,11 @@ theorem Env.HiddenPinned.of_cyclicSetsEq {Ω Ω' : Env} (h : Ω.HiddenPinned)
 theorem Env.PinnedLinks.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.PinnedLinks D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.PinnedLinks D Δ Γ Ω' := by
-  intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_pinnedMutBorrow_of_eraseCyclicSets he.symm
-  obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h π_b ℓ α₀ τ_p_0 τ_p τ_c u hv
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h π_b ℓ α₀ _ τ_p_0 τ_p τ_c u hv
   obtain ⟨w, hw, hew⟩ := EnvRead.cyclicSetsEq hl heq
   simp only [Value.eraseCyclicSets] at hew
   rw [Value.eq_mutLoan_of_eraseCyclicSets hew.symm] at hw
@@ -1878,7 +1889,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω := hwf
   have hagree := (h.readsBack_agree hwf'.cyclicSetsAgree
@@ -1892,7 +1903,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
       rw [heq.hidden]
       exact hanon.of_cyclicSetsEq heq, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_,
     hhw'.of_cyclicSetsEq heq, hpin.of_cyclicSetsEq heq, hlinks.of_cyclicSetsEq heq,
-    hfks.of_cyclicSetsEq_nil heq, horc.of_cyclicSetsEq heq⟩, heq.toBC.symm⟩
+    hfks.of_cyclicSetsEq_nil heq, horc.of_cyclicSetsEq heq,
+    Env.AnchorsContained.of_cyclicSetsEq (Ω := Ω) hac heq⟩, heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree
   case refine_3 =>

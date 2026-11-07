@@ -60,15 +60,15 @@ private theorem Env.resolveReserved_identity_weak
     · cases he
       exact ⟨π_b, β₀, β_b, f_b_0, f_b, current, Or.inl hwb.readback, hfuture⟩
     · obtain ⟨ρ, b₀, b, p₀, p', c, hbr, hc⟩ := hs.mlToMb ho
-      rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+      rcases hbr with hbr | ⟨τ_c, hbr⟩
       · obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
           Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
         exact ⟨ρ', b₀, b', p₀, p'', c', Or.inl hbr',
           hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
             ((hbr'.weak_value hbindings₂).2.2.1).closed).symm⟩
-      · obtain ⟨ρ', p'', τ'_c, c', hbr', hp⟩ :=
+      · obtain ⟨ρ', b', p'', τ'_c, c', hbr', hp⟩ :=
           Env.resolveReserved_pinnedMutBorrow_target hl hb hdisj hwl hwb hlinks hbr
-        exact ⟨ρ', b₀, b, p₀, p'', c', Or.inr ⟨τ'_c, hβ, hbr'⟩,
+        exact ⟨ρ', b₀, b', p₀, p'', c', Or.inr ⟨τ'_c, hbr'⟩,
           hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.2.1).toL
             ((hbr'.weak_value hbindings₂).2.2.2.1).closed).symm⟩
   · intro π k b₀ b p₀ p' c hr
@@ -273,6 +273,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrow hb hl hdisj hwb hsrc houter hseq hwl =>
       exact hs.cyclicBorrow_giveBack hb hl hdisj hwb hseq hwl
   | cyclicMutBorrowKeep hr hw => exact hw.weak_cyclicMutBorrow_keep hs hr
+  | pinnedMutBorrowReset hr hd hw => exact hw.weak_pinnedMutBorrow_reset hs hr
   | cyclicMutLoan hr hd hw => exact hw.weak_cyclicMutLoan_end hs hr
   | virtualMutLoan hr hd hα hsrc houter hseq hw =>
       exact hs.virtual_giveBack hr hseq hw

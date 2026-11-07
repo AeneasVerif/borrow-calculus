@@ -61,7 +61,7 @@ private theorem weak_heads_except
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
-    rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+    rcases hbr with hbr | ⟨τ_c, hbr⟩
     · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr (.inr (by simp [Value.mutBorrowId]))
         (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
       obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
@@ -71,8 +71,8 @@ private theorem weak_heads_except
           (hf.symm.trans (hc.toShape.trans hp.symm))⟩
     · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr (.inr (by simp [Value.mutBorrowId]))
         (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
-      obtain ⟨δ₀, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
-      exact ⟨π_b, δ₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hbr'⟩,
+      obtain ⟨δ₀, δ, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+      exact ⟨π_b, δ₀, δ, tp₀', tp', vc', Or.inr ⟨tc', hbr'⟩,
         BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
           (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
           (hf.symm.trans (hc.toShape.trans hp.symm))⟩

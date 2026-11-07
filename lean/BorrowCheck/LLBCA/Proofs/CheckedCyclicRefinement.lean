@@ -107,9 +107,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         CyclicRepr D Δ Γ v v'
   | .fnPtr f τs τ_fn τ_fn_0, .fnPtr f' τs' τ'_fn τ'_fn_0 =>
       f' = f ∧ τs' = τs ∧ τ'_fn = τ_fn ∧ τ'_fn_0 = τ_fn_0
-  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v,
-      .pinnedMutBorrow ℓ' α'₀ τ'_p_0 τ'_p τ'_c v' =>
-      ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v,
+      .pinnedMutBorrow ℓ' α'₀ β'_c τ'_p_0 τ'_p τ'_c v' =>
+      ℓ' = ℓ ∧ α'₀ = α₀ ∧ β'_c = β_c ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

@@ -2846,10 +2846,10 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hwf
             exact .cyclicMutBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl) (hsub.toSharedRec) hshr
-        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
-            /- BC sees `&∅ mut (τ_p | τ_c)`; the content is typed at `τ_c`. -/
-            obtain ⟨hsub, -, hty, hwfv, -, -⟩ := hwf
-            exact .pinnedMutBorrow rfl (by simp only [Value.toBC]; rfl) (.deadLe .empty)
+        | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+            /- BC sees `&β mut (τ_p | τ_c)`, `β` dead; the content is typed at `τ_c`. -/
+            obtain ⟨hsub, -, hty, hwfv, -, -, hdead⟩ := hwf
+            exact .pinnedMutBorrow rfl (by simp only [Value.toBC]) (.deadLe hdead)
               (hsub.toSharedRec)
               (SharedSubtypeVT.trans hD hwfv (ih hwfv (by simp_all; omega))
                 hty.toSharedRec)

@@ -41,7 +41,7 @@ private theorem Value.borrowId_mem_loanSet {v : Value} {ℓ : LoanId}
   rcases Value.mutBorrowId_eq_some_iff.mp h with
     ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p₀, p, c₀, c, v, rfl⟩ |
     ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
-    ⟨a₀, p₀, p, c, v, rfl⟩
+    ⟨a₀, _, p₀, p, c, v, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -128,7 +128,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
       ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p₀, p, c₀, c, v, rfl⟩ |
       ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
-      ⟨a₀, p₀, p, c, v, rfl⟩
+      ⟨a₀, _, p₀, p, c, v, rfl⟩
     · obtain ⟨π, c', hπ, hv⟩ := hwrite.nest_mutBorrow_origin hlook hcut hchild honly hr
       exact ⟨π, _, hπ, hv, rfl⟩
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hr with ⟨π, hπ, hv⟩ | ⟨he, hv⟩
@@ -269,11 +269,11 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π vis k a₀ a f ts hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
     obtain ⟨q_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMbH hq
-    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    rcases hb with hb | ⟨τ_c, hb⟩
     · obtain ⟨ρ, c', hρ⟩ := borrowForward hb
       exact ⟨ρ, b₀, b, p₀, p, c', Or.inl hρ, hrel⟩
     · obtain ⟨ρ, hρ⟩ := stableForward hb rfl
-      exact ⟨ρ, b₀, b, p₀, p, c, Or.inr ⟨τ_c, hβ, hρ⟩, hrel⟩
+      exact ⟨ρ, b₀, b, p₀, p, c, Or.inr ⟨τ_c, hρ⟩, hrel⟩
   · rw [hhid]
     intro π k a₀ a p₀ p c hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩

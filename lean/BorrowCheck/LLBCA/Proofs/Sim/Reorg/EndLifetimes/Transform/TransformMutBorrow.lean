@@ -370,10 +370,10 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
                 hsourceInner
 
 private theorem Read.pinnedMutBorrow_root_or_inner
-    {ℓ : LoanId} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
     {τ_p_0 τ_p τ_c : BC.Value} {current r : Value} {Q : PathElems}
-    (hread : Read (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current) Q r) :
-    (Q = [] ∧ r = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current) ∨
+    (hread : Read (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current) Q r) :
+    (Q = [] ∧ r = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current) ∨
     ∃ R, Q = .deref :: R ∧ Read current R r := by
   cases Q with
   | nil =>
@@ -401,15 +401,15 @@ private theorem Value.EndTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
-        (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source) τ →
+        (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) τ →
       SharedSubtypeVT D Δ Γ'
-        (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) τ := by
+        (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
-        (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source) σ →
+        (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) σ →
       CompatType D
-        (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) σ := by
+        (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) σ := by
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
@@ -478,12 +478,12 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) Λ source target)
     (τ_p_0 τ_p τ_c : BC.Value)
     (hsourceWf :
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source).WellFormed D Δ Γ Α true)
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target).WellFormed D Δ Γ Α true) :
     Value.EndTransform D Δ Γ Α Λ
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c source)
-      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target) := by
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source)
+      (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) := by
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
@@ -530,7 +530,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c target, π,
+        exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target, π,
           .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
               (BC.Ctx.Le.refl Γ) hview⟩⟩

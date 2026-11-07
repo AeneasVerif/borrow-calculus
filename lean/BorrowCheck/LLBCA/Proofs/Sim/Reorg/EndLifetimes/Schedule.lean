@@ -93,7 +93,7 @@ inductive Value.HardHead
       target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
       (¬ BC.LftLive Ξ α₀) → HardHead Ξ target
   | pinnedMutBorrow :
-      target = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v →
+      target = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v →
       (¬ BC.LftLive Ξ α₀) → HardHead Ξ target
   | virtualMutLoanFixed :
       target = .virtualMutLoan α₀ α v τ_f τs →
@@ -113,7 +113,7 @@ inductive Value.HardHead
 def Value.HardHead.InnerNoHard
     (Ξ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ _ v => v.NoHardPendingIn Ξ
-  | .pinnedMutBorrow _ _ _ _ _ v => v.NoHardPendingIn Ξ
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.NoHardPendingIn Ξ
   | .virtualMutLoan _ _ v _ _ => v.NoHardPendingIn Ξ
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v => v.NoHardPendingIn Ξ
   | _ => True
@@ -221,7 +221,7 @@ private theorem Value.hardCount_pos_ready_read
           exact ⟨[], _, .base rfl rfl,
             .mutBorrow rfl hα₀,
             Value.hardCountIn_eq_zero_iff_noHard.mp hw0⟩
-    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+    | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w =>
         simp only [Value.hardCountIn_pinnedMutBorrow] at hpos
         by_cases hw : 0 < w.hardCountIn Ξ
         · obtain ⟨Q, r, hr, hh, hf⟩ :=
@@ -379,7 +379,7 @@ private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     ∃ (π_b : Path) (β : Option Lifetime)
       (τ_p_0 τ_p : BC.Value) (v : Value),
       (EnvRead Ω π_b (.mutBorrow ℓ α₀ β τ_p_0 τ_p v) ∨
-        ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) ∧
+        ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v)) ∧
       ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α₀ := by
   obtain ⟨π_b, β₀, β, τ_p_0, τ_p, v, hborrow, hrelated⟩ :=
     hinv.wellFormed.mlToMb hloan
@@ -394,7 +394,7 @@ private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
       have hαLive : BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α :=
         hle.live hα₀Live
       exact hα hαLive
-  exact ⟨π_b, β, τ_p_0, τ_p, v, hborrow.imp_right (fun ⟨τ_c, _, h⟩ => ⟨τ_c, h⟩), hα₀⟩
+  exact ⟨π_b, β, τ_p_0, τ_p, v, hborrow, hα₀⟩
 
 noncomputable def Env.hardMutBorrowSetFor
     (Ξ : BC.LftCtx) (Ω : Env) : Finset LoanId := by
@@ -402,7 +402,7 @@ noncomputable def Env.hardMutBorrowSetFor
   exact Ω.loanSet.filter fun ℓ =>
     ∃ π α₀ α τ_p_0 τ_p v,
       (EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∨
-        ∃ τ_c, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) ∧
+        ∃ τ_c, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v)) ∧
       ¬ BC.LftLive Ξ α₀
 
 @[simp] theorem Env.mem_hardMutBorrowSetFor
@@ -410,7 +410,7 @@ noncomputable def Env.hardMutBorrowSetFor
     ℓ ∈ Ω.hardMutBorrowSetFor Ξ ↔
       ∃ π α₀ α τ_p_0 τ_p v,
         (EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∨
-          ∃ τ_c, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v)) ∧
+          ∃ τ_c, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v)) ∧
         ¬ BC.LftLive Ξ α₀ := by
   classical
   constructor
@@ -2471,14 +2471,14 @@ private theorem Value.EndableEvidence.readOf {Δ : TyVarCtx}
       subst_vars
       have henv' := henv.append
         (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
-      refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2
+      refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2
         (Value.EndableEvidence.of_hasType (hwf.2.2.1.mono hle) (BC.SubtypeM.refl rfl) ?_)
       cases hevidence with
       | endable heq hend =>
           subst_vars
-          simp only [Value.Endable] at hend
-          exact Or.inl ⟨∅, _, .refl rfl, (BC.Value.Endable_mutBorrow (α := none)).mp hend |>.2,
-            hvalid.2.2.2.1⟩
+          simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hend
+          exact Or.inl ⟨∅, _, .refl rfl, BC.Value.Endable_mutBorrow.mp hend |>.2,
+            hvalid.2.2.2.2.1⟩
       | forgettable heq hle' hforget =>
           subst_vars
           cases hforget with
@@ -2489,7 +2489,7 @@ private theorem Value.EndableEvidence.readOf {Δ : TyVarCtx}
           | _ => simp only [reduceCtorEq] at *
       | source heq hsource =>
           subst_vars
-          exact BCValueEndableSource_mutBorrow_current (α := none)
+          exact BCValueEndableSource_mutBorrow_current
             hwfK.declsWf
             (by simpa [Value.toBC] using hwf.toBC)
             (by simpa [Value.toBC, BC.Value.Closed] using (hwf.weak hwfK.declsWf).toBC_closed)
@@ -3367,7 +3367,9 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
       exact ⟨ht, Forgettable.of_toBC hinv.wellFormed.declsWf
         (hw.2.2.2.1.to_empty_alpha (hHL := (hr.append (.resLoan rfl rfl (.base rfl rfl))).hiddenLive _)
           (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h))
-        (hinv.allValid.read hr).2.2.2.2.1 rfl hf⟩
+        (hinv.allValid.read hr).2.2.2.2.1 rfl hf
+        ((hr.append (.resLoan rfl rfl (.base rfl rfl))).hiddenLive _)
+        (hr.resLoan_anchorsDead (fun b v hp => hinv.hiddenWf.2.2.2.2 b v hp) hd)⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -3480,7 +3482,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
   obtain ⟨π'_b, α'₀, α', τ'_p_0, τ'_p, current',
       hborrow', hfixed, hrelated⟩ :=
     hinv.wellFormed.mlToMbH hloan
-  rcases hborrow' with hborrow' | ⟨τ_c, -, hborrow'⟩
+  rcases hborrow' with hborrow' | ⟨τ_c, hborrow'⟩
   · have hpath :=
       hinv.wellFormed.mbUnique hread hborrow'
     subst π'_b
@@ -3539,8 +3541,8 @@ inductive Env.HardReady
   /-- A hard pinned mutable borrow, whose content is typed at its loan's base future type by
       `pinned_links`; it is ended by `ReorgEnd-PinnedMutableBorrow-Kill` or `-Cyclic`. -/
   | pinnedMutBorrow : ∀ {π : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v : Value},
-      EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v) →
+      {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v : Value},
+      EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v) →
       (¬ BC.LftLive Ξ α₀) →
       (∀ {π_l : Path} {vis : Bool} {α_l : Lifetime}
         {τ_f : BC.Value} {τs : List BC.Value},
@@ -3669,10 +3671,10 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
         subst hr
         exact (hne ⟨ℓ', Env.mem_hardMutBorrowSetFor.mpr
           ⟨π, α'₀, α', τ'_p_0, τ'_p, v', Or.inl hread, hfixed⟩⟩).elim
-    | @pinnedMutBorrow ℓ' α'₀ τ'_p_0 τ'_p τ'_c v' hr hfixed =>
+    | @pinnedMutBorrow ℓ' α'₀ β' τ'_p_0 τ'_p τ'_c v' hr hfixed =>
         subst hr
         exact (hne ⟨ℓ', Env.mem_hardMutBorrowSetFor.mpr
-          ⟨π, α'₀, none, τ'_p_0, τ'_p, v', Or.inr ⟨τ'_c, hread⟩, hfixed⟩⟩).elim
+          ⟨π, α'₀, β', τ'_p_0, τ'_p, v', Or.inr ⟨τ'_c, hread⟩, hfixed⟩⟩).elim
     | @virtualMutLoanFixed α'₀ α' v' τ'_f τs' hr hfixed =>
         subst hr
         exact .virtualMutLoan hread hfixed hinner
@@ -3702,8 +3704,8 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
-    (hborrow : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v))
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
+    (hborrow : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v))
     (hα₀ : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀))
     (hfuture : ∀ {π_l : Path} {vis : Bool} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -3764,7 +3766,7 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
       (Value.deadMutBorrow none τ_p_0 τ_p (v.sharedCore D) τ_c).hardCountIn
         ((Γ.killSet Alpha).extend Ω.hidden []) = 0 := rfl
   have hborrowCount :
-      (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v).hardCountIn
+      (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v).hardCountIn
           ((Γ.killSet Alpha).extend Ω.hidden []) =
         1 + v.hardCountIn ((Γ.killSet Alpha).extend Ω.hidden []) := by
     simp only [Value.hardCountIn_pinnedMutBorrow, hα₀.not_live, not_false_eq_true, ↓reduceIte]
@@ -3784,10 +3786,16 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
   rw [hdeadZero] at hbalanceBorrow
   obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
+  have hβdead : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) β_c :=
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf).2.2.2.2.2.2
   have htarget₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca hend hborrow hwrite_b (by
       intro target hold
-      simpa [Value.toBC] using hold)
+      have hold' :
+          BC.Value.EndLifetimes D (Γ.killSet Alpha) (.mutBorrow β_c τ_p τ_c) target := by
+        simpa only [Value.toBC] using hold
+      simpa [Value.toBC] using
+        BC.Value.EndLifetimes.mutBorrow_none_left (BC.LftDead.of_extend_nil hβdead) hold')
   have htarget₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca htarget₁ hloan₁ hwrite_l (by
       intro target hold

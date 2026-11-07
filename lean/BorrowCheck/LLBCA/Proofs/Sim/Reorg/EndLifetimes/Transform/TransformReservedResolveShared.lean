@@ -22,8 +22,8 @@ private noncomputable def Value.resolveReservedAt (consumed : LoanId) (returned 
   | .var name v => .var name (Value.resolveReservedAt consumed returned v)
   | .tuple vs => .tuple (Values.resolveReservedAt consumed returned vs)
   | .mutBorrow k a₀ a p₀ p v => .mutBorrow k a₀ a p₀ p (Value.resolveReservedAt consumed returned v)
-  | .pinnedMutBorrow k a₀ p₀ p c v =>
-      .pinnedMutBorrow k a₀ p₀ p c (Value.resolveReservedAt consumed returned v)
+  | .pinnedMutBorrow k a₀ β_c p₀ p c v =>
+      .pinnedMutBorrow k a₀ β_c p₀ p c (Value.resolveReservedAt consumed returned v)
   | .cyclicMutBorrow k Α_c b p₀ p c₀ c v =>
       .cyclicMutBorrow k Α_c b p₀ p c₀ c (Value.resolveReservedAt consumed returned v)
   | .virtualMutLoan a₀ a v f ts => .virtualMutLoan a₀ a (Value.resolveReservedAt consumed returned v) f ts

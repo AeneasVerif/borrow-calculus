@@ -61,12 +61,12 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v_c v'_c →
       v' = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       EqModComp D v v'
-  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p τ'_p τ_c τ'_c : BC.Value},
-      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
       EqModComp D v_c v'_c →
-      v' = .pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c →
+      v' = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ'_p τ'_c v'_c →
       EqModComp D v v'
   | virtualMutLoan : ∀ {v v' w w' : Value} {α₀ α : Lifetime}
       {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
@@ -175,7 +176,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc⟩ := hinv
+  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared_hidden hw hhw ha haccHeld
@@ -196,7 +197,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.selfrefFields_pushCopy hcopied ⟨hpin, hlinks, hfks⟩).2.2,
       horc.consAnonList (held' := out :: held) (fun q hq => hq) (fun a => by
         simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil,
-          List.nil_append])⟩
+          List.nil_append]),
+      hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _)⟩
   exact ⟨out, .copy rfl hp hcopied rfl,
     houtInv, hto, houtVars⟩
 
