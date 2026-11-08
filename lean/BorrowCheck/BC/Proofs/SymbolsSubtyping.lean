@@ -17,344 +17,344 @@ namespace BorrowCheck.BC
 
 /-- Unfold the recursive well-formedness of a value at its head constructor. -/
 local macro "unfold_wfr" hs:(ppSpace colGt ident)+ : tactic =>
-  `(tactic| simp only [Value.WellFormedL.tuple_iff, Value.WellFormedL.mutBorrow_iff,
-    Value.WellFormedL.shrBorrow_iff, Value.WellFormedL.mutLoan_iff,
-    Value.WellFormedL.shrLoan_iff, Value.WellFormedL.box_iff,
-    Value.WellFormedL.resLoan_iff, Value.WellFormedL.resBorrow_iff,
-    Value.WellFormedL.bot_iff, Value.WellFormedL.ifThenElse_iff,
-    Value.WellFormedL.adt_iff, Value.WellFormedL.cons_iff] at $hs*)
+  `(tactic| simp only [Ty.WellFormedL.tuple_iff, Ty.WellFormedL.mutBorrow_iff,
+    Ty.WellFormedL.shrBorrow_iff, Ty.WellFormedL.mutLoan_iff,
+    Ty.WellFormedL.shrLoan_iff, Ty.WellFormedL.box_iff,
+    Ty.WellFormedL.resLoan_iff, Ty.WellFormedL.resBorrow_iff,
+    Ty.WellFormedL.bot_iff, Ty.WellFormedL.ifThenElse_iff,
+    Ty.WellFormedL.adt_iff, Ty.WellFormedL.cons_iff] at $hs*)
 
-private theorem symbols_empty_of_mem {vs : List Value}
-    (hs : vs.foldl (fun acc v => acc ∪ v.symbols) ∅ = ∅)
-    {v : Value} (hv : v ∈ vs) : v.symbols = ∅ := by
+private theorem symbolicIds_empty_of_mem {vs : List Ty}
+    (hs : vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ = ∅)
+    {v : Ty} (hv : v ∈ vs) : v.symbolicIds = ∅ := by
   apply Finset.eq_empty_iff_forall_notMem.mpr
   intro s hmem
-  have h : s ∈ vs.foldl (fun acc v => acc ∪ v.symbols) ∅ := by
+  have h : s ∈ vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ := by
     rw [mem_foldl_union]
     exact Or.inr ⟨v, hv, hmem⟩
   simp only [hs, Finset.notMem_empty] at h
 
-private theorem tyArg_substSymbols (T_d : TypeDecl) (τs : List Value)
-    (ρ : SymbolId → SymbolId) (a : String) :
-    ((T_d.tyArg τs a).getD (.var a)).substSymbols ρ =
-      (T_d.tyArg (τs.map (Value.substSymbols ρ)) a).getD (.var a) := by
+private theorem tyArg_substSymbolicIds (T_d : TypeDecl) (τs : List Ty)
+    (ρ : SymbolicId → SymbolicId) (a : String) :
+    ((T_d.tyArg τs a).getD (.var a)).substSymbolicIds ρ =
+      (T_d.tyArg (τs.map (Ty.substSymbolicIds ρ)) a).getD (.var a) := by
   unfold TypeDecl.tyArg
   cases T_d.typeVars.findIdx? (fun b => b.name = a) with
-  | none => simp [Value.substSymbols]
+  | none => simp [Ty.substSymbolicIds]
   | some i =>
       simp only [List.getElem?_map]
       cases τs[i]? with
-      | none => simp [Value.substSymbols]
+      | none => simp [Ty.substSymbolicIds]
       | some v => rfl
 
-theorem Value.substSymbols_shiftLft (ρ : SymbolId → SymbolId) (τ : Value) :
-    ∀ c, (τ.shiftLft c).substSymbols ρ = (τ.substSymbols ρ).shiftLft c := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ c, (τ.shiftLft c).substSymbols ρ = (τ.substSymbols ρ).shiftLft c)
-    (motive_2 := fun vs => ∀ c, (vs.map (Value.shiftLft c)).map (Value.substSymbols ρ) =
-      (vs.map (Value.substSymbols ρ)).map (Value.shiftLft c))
+theorem Ty.substSymbolicIds_shiftLft (ρ : SymbolicId → SymbolicId) (τ : Ty) :
+    ∀ c, (τ.shiftLft c).substSymbolicIds ρ = (τ.substSymbolicIds ρ).shiftLft c := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ c, (τ.shiftLft c).substSymbolicIds ρ = (τ.substSymbolicIds ρ).shiftLft c)
+    (motive_2 := fun vs => ∀ c, (vs.map (Ty.shiftLft c)).map (Ty.substSymbolicIds ρ) =
+      (vs.map (Ty.substSymbolicIds ρ)).map (Ty.shiftLft c))
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.shiftLft, Value.substSymbols]
+  case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.substSymbolicIds]
   case tuple =>
     intro vs ih c
-    simp only [Value.shiftLft, Value.substSymbols, ih]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ih]
   case mutBorrow =>
     intro α p q ihp ihq c
-    simp only [Value.shiftLft, Value.substSymbols, ihp, ihq]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihp, ihq]
   case shrBorrow | mutLoan | shrLoan =>
     intro α v ih c
-    simp only [Value.shiftLft, Value.substSymbols, ih]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ih]
   case resBorrow =>
     intro α p β f ihp ihf c
-    simp only [Value.shiftLft, Value.substSymbols, ihp, ihf]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihp, ihf]
   case resLoan =>
     intro α p q β f ihp ihq ihf c
-    simp only [Value.shiftLft, Value.substSymbols, ihp, ihq, ihf]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihp, ihq, ihf]
   case box =>
     intro v ih c
-    simp only [Value.shiftLft, Value.substSymbols, ih]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ih]
   case adt =>
     intro T αs vs ih c
-    simp only [Value.shiftLft, Value.substSymbols, ih]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ih]
   case cons =>
     intro T n vs ws ihv ihw c
-    simp only [Value.shiftLft, Value.substSymbols, ihw]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihw]
   case bot =>
     intro v ih c
-    simp only [Value.shiftLft, Value.substSymbols]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds]
   case fnPtr =>
     intro n C vs v ihs ih c
-    simp only [Value.shiftLft, Value.substSymbols, ihs, ih]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihs, ih]
   case ifThenElse =>
     intro s v w ihv ihw c
-    simp only [Value.shiftLft, Value.substSymbols, ihv, ihw]
+    simp only [Ty.shiftLft, Ty.substSymbolicIds, ihv, ihw]
   case nil => intro c; rfl
   case cons =>
     intro v vs ih ihs c
     simp only [List.map_cons, ih, ihs]
 
 /-- Namespace substitution keeps a value locally closed. -/
-theorem Value.closedIn_substSymbols (ρ : SymbolId → SymbolId) (τ : Value) :
-    ∀ A, τ.ClosedIn A → (τ.substSymbols ρ).ClosedIn A := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ A, τ.ClosedIn A → (τ.substSymbols ρ).ClosedIn A)
-    (motive_2 := fun vs => ∀ A, Values.ClosedIn A vs →
-      Values.ClosedIn A (vs.map (Value.substSymbols ρ)))
+theorem Ty.closedIn_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ : Ty) :
+    ∀ A, τ.ClosedIn A → (τ.substSymbolicIds ρ).ClosedIn A := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ A, τ.ClosedIn A → (τ.substSymbolicIds ρ).ClosedIn A)
+    (motive_2 := fun vs => ∀ A, Tys.ClosedIn A vs →
+      Tys.ClosedIn A (vs.map (Ty.substSymbolicIds ρ)))
     (t := τ)
-  case lit => intro _ A _; simp only [Value.substSymbols, Value.ClosedIn]
-  case var => intro _ A _; simp only [Value.substSymbols, Value.ClosedIn]
-  case symbolic => intro _ _ A _; simp only [Value.substSymbols, Value.ClosedIn]
+  case lit => intro _ A _; simp only [Ty.substSymbolicIds, Ty.ClosedIn]
+  case var => intro _ A _; simp only [Ty.substSymbolicIds, Ty.ClosedIn]
+  case symbolic => intro _ _ A _; simp only [Ty.substSymbolicIds, Ty.ClosedIn]
   case tuple =>
     intro vs ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ih A h
   case mutBorrow =>
     intro α p q ihp ihq A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ihp A h.2.1, ihq A h.2.2⟩
   case shrBorrow =>
     intro α v ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case mutLoan =>
     intro α v ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case shrLoan =>
     intro α v ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case resBorrow =>
     intro α p β f ihp ihf A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ihp A h.2.1, h.2.2.1, ihf A h.2.2.2⟩
   case resLoan =>
     intro α p q β f ihp ihq ihf A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ihp A h.2.1, ihq A h.2.2.1, h.2.2.2.1, ihf A h.2.2.2.2⟩
   case box =>
     intro v ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ih A h
   case adt =>
     intro T αs vs ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case cons =>
     intro T n vs ws _ ihw A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ihw A h.2⟩
   case bot =>
     intro v _ A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact h
   case fnPtr =>
     intro n C vs v ihs ih A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨h.1, ihs (n :: A) h.2.1, ih (n :: A) h.2.2⟩
   case ifThenElse =>
     intro s v w ihv ihw A h
-    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨ihv A h.1, ihw A h.2⟩
   case nil => intro _ h; exact h
   case cons =>
     intro v vs ih ihs A h
-    simp only [List.map_cons, Values.ClosedIn] at h ⊢
+    simp only [List.map_cons, Tys.ClosedIn] at h ⊢
     exact ⟨ih A h.1, ihs A h.2⟩
 
 private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {τs : List Value} {ρ : SymbolId → SymbolId}
-    (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ))) (c : Nat) :
-    SubstWfOk D T_d Δ (τs.map (Value.shiftLft c))
-      ((τs.map (Value.shiftLft c)).map (Value.substSymbols ρ)) := by
-  have hcomm : (τs.map (Value.shiftLft c)).map (Value.substSymbols ρ) =
-      (τs.map (Value.substSymbols ρ)).map (Value.shiftLft c) := by
-    simp only [List.map_map, Function.comp_def, Value.substSymbols_shiftLft]
+    {τs : List Ty} {ρ : SymbolicId → SymbolicId}
+    (hok : SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ))) (c : Nat) :
+    SubstWfOk D T_d Δ (τs.map (Ty.shiftLft c))
+      ((τs.map (Ty.shiftLft c)).map (Ty.substSymbolicIds ρ)) := by
+  have hcomm : (τs.map (Ty.shiftLft c)).map (Ty.substSymbolicIds ρ) =
+      (τs.map (Ty.substSymbolicIds ρ)).map (Ty.shiftLft c) := by
+    simp only [List.map_map, Function.comp_def, Ty.substSymbolicIds_shiftLft]
   rw [hcomm]
   refine ⟨hok.decls, by simpa using hok.len, by simpa using hok.len', ?_, ?_, ?_, ?_, ?_⟩
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact Value.WellFormedL.shiftLft hok.decls u c (hok.args u hu)
+    exact Ty.WellFormedL.shiftLft hok.decls u c (hok.args u hu)
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact Value.WellFormedL.shiftLft hok.decls u c (hok.args' u hu)
-  · simp only [List.map_map, Function.comp_def, Value.shape_shiftLft]
+    exact Ty.WellFormedL.shiftLft hok.decls u c (hok.args' u hu)
+  · simp only [List.map_map, Function.comp_def, Ty.shape_shiftLft]
     simpa only [List.map_map, Function.comp_def] using hok.shape
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    rw [Value.shiftLft_of_LC u [] c (hok.closed u hu) (Nat.zero_le _)]
+    rw [Ty.shiftLft_of_LC u [] c (hok.closed u hu) (Nat.zero_le _)]
     exact hok.closed u hu
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    rw [Value.shiftLft_of_LC u [] c (hok.closed' u hu) (Nat.zero_le _)]
+    rw [Ty.shiftLft_of_LC u [] c (hok.closed' u hu) (Nat.zero_le _)]
     exact hok.closed' u hu
 
 theorem SubstWfOk.compat {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {τs τs' : List Value} (hok : SubstWfOk D T_d Δ τs τs') {αs : List (Option Lifetime)}
-    {τ : Value} (hwf : τ.WellFormedL D T_d.boundTyVarCtx) (hτc : τ.Closed) :
+    {τs τs' : List Ty} (hok : SubstWfOk D T_d Δ τs τs') {αs : List (Option Lifetime)}
+    {τ : Ty} (hwf : τ.WellFormedL D T_d.boundTyVarCtx) (hτc : τ.Closed) :
     Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (τ.substDecl T_d (αs.map LftVar.ofOpt) τs') :=
   Compat.ofShapeRec
-    (Value.WellFormedL.substDecl hok.decls τ _ τs hok.len hok.args hwf hok.closed hτc)
-    (Value.WellFormedL.substDecl hok.decls τ _ τs' hok.len' hok.args' hwf hok.closed' hτc)
-    (Value.LC_substDecl τ [] _ τs hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
-      (Values.LC_iff.mpr hok.closed))
-    (Value.LC_substDecl τ [] _ τs' hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
-      (Values.LC_iff.mpr hok.closed'))
-    (Value.shape_substDecl hok.shape τ)
+    (Ty.WellFormedL.substDecl hok.decls τ _ τs hok.len hok.args hwf hok.closed hτc)
+    (Ty.WellFormedL.substDecl hok.decls τ _ τs' hok.len' hok.args' hwf hok.closed' hτc)
+    (Ty.LC_substDecl τ [] _ τs hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Tys.LC_iff.mpr hok.closed))
+    (Ty.LC_substDecl τ [] _ τs' hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Tys.LC_iff.mpr hok.closed'))
+    (Ty.shape_substDecl hok.shape τ)
 
-/-- Renaming symbols commutes with mapping the optional free lifetimes. -/
-theorem Value.substSymbols_mapOptLifetimes (σ : SymbolId → SymbolId)
-    (g : Option Lifetime → Option Lifetime) (v : Value) :
-    (v.mapOptLifetimes g).substSymbols σ = (v.substSymbols σ).mapOptLifetimes g := by
-  induction v using Value.induct with
-  | lit => simp only [Value.mapOptLifetimes, Value.substSymbols]
-  | var => simp only [Value.mapOptLifetimes, Value.substSymbols]
+/-- Renaming symbolic ids commutes with mapping the optional free lifetimes. -/
+theorem Ty.substSymbolicIds_mapOptLifetimes (σ : SymbolicId → SymbolicId)
+    (g : Option Lifetime → Option Lifetime) (v : Ty) :
+    (v.mapOptLifetimes g).substSymbolicIds σ = (v.substSymbolicIds σ).mapOptLifetimes g := by
+  induction v using Ty.induct with
+  | lit => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds]
+  | var => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds]
   | tuple vs ih =>
-      simp only [Value.mapOptLifetimes, Value.substSymbols, List.map_map, Value.tuple.injEq]
+      simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, List.map_map, Ty.tuple.injEq]
       exact List.map_congr_left fun v hv => ih v hv
-  | mutBorrow α p c ihp ihc => simp only [Value.mapOptLifetimes, Value.substSymbols, ihp, ihc]
-  | shrBorrow α v ih => simp only [Value.mapOptLifetimes, Value.substSymbols, ih]
-  | mutLoan α v ih => simp only [Value.mapOptLifetimes, Value.substSymbols, ih]
-  | shrLoan α v ih => simp only [Value.mapOptLifetimes, Value.substSymbols, ih]
-  | resBorrow α p β f ihp ihf => simp only [Value.mapOptLifetimes, Value.substSymbols, ihp, ihf]
+  | mutBorrow α p c ihp ihc => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ihp, ihc]
+  | shrBorrow α v ih => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ih]
+  | mutLoan α v ih => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ih]
+  | shrLoan α v ih => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ih]
+  | resBorrow α p β f ihp ihf => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ihp, ihf]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimes, Value.substSymbols, ihp, ihc, ihf]
-  | box v ih => simp only [Value.mapOptLifetimes, Value.substSymbols, ih]
+      simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ihp, ihc, ihf]
+  | box v ih => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, ih]
   | adt T αs vs ih =>
-      simp only [Value.mapOptLifetimes, Value.substSymbols, List.map_map, Value.adt.injEq,
+      simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, List.map_map, Ty.adt.injEq,
         true_and]
       exact List.map_congr_left fun v hv => ih v hv
   | cons T n ts vs iht ihv =>
-      simp only [Value.mapOptLifetimes, Value.substSymbols, List.map_map, Value.cons.injEq,
+      simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, List.map_map, Ty.cons.injEq,
         true_and]
       exact List.map_congr_left fun v hv => ihv v hv
-  | bot v _ => simp only [Value.mapOptLifetimes, Value.substSymbols]
+  | bot v _ => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds]
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimes, Value.substSymbols, List.map_map, Value.fnPtr.injEq,
+      simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, List.map_map, Ty.fnPtr.injEq,
         true_and, ih]
       exact ⟨List.map_congr_left fun v hv => ihs v hv, trivial⟩
-  | symbolic s l => simp only [Value.mapOptLifetimes, Value.substSymbols]
-  | ifThenElse s a b iha ihb => simp only [Value.mapOptLifetimes, Value.substSymbols, iha, ihb]
+  | symbolic s l => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds]
+  | ifThenElse s a b iha ihb => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, iha, ihb]
 
 /-- Namespace substitution commutes with declaration instantiation up to
     compatible layout annotations, not as literal equality. -/
-theorem Value.substDecl_substSymbols_layoutEquivalent
+theorem Ty.substDecl_substSymbolicIds_layoutEquivalent
     {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (ρ : SymbolId → SymbolId)
-    (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
-    {τ : Value} (hw : τ.WellFormedL D T_d.boundTyVarCtx) (hc : τ.Closed)
-    (hs : τ.symbols = ∅) :
-    LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
-      (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) := by
-  suffices key : ∀ τ : Value, ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
-      SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
-      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
-        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) from
+    {αs : List (Option Lifetime)} {τs : List Ty}
+    (ρ : SymbolicId → SymbolicId)
+    (hok : SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ)))
+    {τ : Ty} (hw : τ.WellFormedL D T_d.boundTyVarCtx) (hc : τ.Closed)
+    (hs : τ.symbolicIds = ∅) :
+    LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbolicIds ρ)
+      (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Ty.substSymbolicIds ρ))) := by
+  suffices key : ∀ τ : Ty, ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Ty),
+      SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ)) →
+      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbolicIds = ∅ →
+      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbolicIds ρ)
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Ty.substSymbolicIds ρ))) from
     key τ T_d αs τs hok hw hc hs
   intro τ
-  refine Value.induct_open (motive := fun τ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
-      SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
-      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
-        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))))
+  refine Ty.induct_open (motive := fun τ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Ty),
+      SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ)) →
+      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbolicIds = ∅ →
+      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbolicIds ρ)
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Ty.substSymbolicIds ρ))))
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
     ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit =>
     intro l T_d αs τs hok hw hc hs
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .refl rfl
   case var =>
     intro a T_d αs τs hok hw hc hs
-    simp only [Value.substDecl, tyArg_substSymbols]
+    simp only [Ty.substDecl, tyArg_substSymbolicIds]
     exact .refl rfl
   case symbolic =>
     intro s l T_d αs τs hok hw hc hs
-    simp [Value.symbols] at hs
+    simp [Ty.symbolicIds] at hs
   case tuple =>
     intro vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     refine .tuple rfl rfl (by simp) ?_
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
       ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
-        (hc _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
+        (hc _ (List.getElem_mem hi)) (symbolicIds_empty_of_mem hs (List.getElem_mem hi))
   case mutBorrow =>
     intro α p c ihp ihc T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols, Finset.union_eq_empty] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds, Finset.union_eq_empty] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .mutBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ _ hok hw.2.2 hc.2.2 hs.2)
   case shrBorrow =>
     intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .shrBorrow rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case mutLoan =>
     intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .mutLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case shrLoan =>
     intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .shrLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case resBorrow =>
     intro α p β f ihp ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols, Finset.union_eq_empty] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds, Finset.union_eq_empty] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .resBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1)
       (ihf _ _ _ hok hw.2.2 hc.2.2.2 hs.2)
   case resLoan =>
     intro α p c β f ihp ihc ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols, Finset.union_eq_empty] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds, Finset.union_eq_empty] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .resLoan rfl rfl (ihp _ _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
       (ihc _ _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
   case box =>
     intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .box rfl rfl (ih _ _ _ hok hw hc hs)
   case adt =>
     intro T βs vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
     obtain ⟨⟨U_d, hd, hα, hτ⟩, hw⟩ := hw
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     refine .adt rfl rfl hd (by simp) ?_
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
       ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
-        (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
+        (hc.2 _ (List.getElem_mem hi)) (symbolicIds_empty_of_mem hs (List.getElem_mem hi))
   case cons =>
     intro T n vs ws ihv ihw T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.symbols] at hs
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.symbolicIds] at hs
+    simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     refine .cons rfl rfl (by simp) ?_ (by simp) ?_
     · intro i hi
       simp only [List.length_map] at hi
@@ -364,49 +364,49 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
       simp only [List.length_map] at hi
       simpa only [List.getElem_map] using
         ihw ws[i] (List.getElem_mem hi) _ _ _ hok (hw.2.2 _ (List.getElem_mem hi))
-          (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
+          (hc.2 _ (List.getElem_mem hi)) (symbolicIds_empty_of_mem hs (List.getElem_mem hi))
   case bot =>
     intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
-    simp only [Value.Closed, Value.ClosedIn] at hc
-    simp only [Value.substDecl, Value.substSymbols]
+    simp only [Ty.Closed, Ty.ClosedIn] at hc
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
     exact .bot rfl rfl (hok.compat hw hc)
   case fnPtr =>
     intro n C vs w _ _ ihopen T_d αs τs hok hw hc hs
     obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).fullLifetimes ∪
-        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols
+      (T_d.boundLifetimes ∪ (Ty.fnPtr n C vs w).fullLifetimes ∪
+        (((Ty.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbolicIds
           ρ).fullLifetimes ∪
-        ((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
-          (τs.map (Value.substSymbols ρ))).fullLifetimes) n
+        ((Ty.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
+          (τs.map (Ty.substSymbolicIds ρ))).fullLifetimes) n
     have hT : ∀ β ∈ ηs, β ∉ T_d.boundLifetimes := fun β hβ hm =>
       hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
     have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.fullLifetimes := by
       intro x hx β hβ hm
       refine hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _
         (Finset.mem_union_right _ ?_)))
-      simp only [Value.fullLifetimes, Finset.mem_union]
+      simp only [Ty.fullLifetimes, Finset.mem_union]
       rcases hx with hx | rfl
-      · exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx hm))
+      · exact Or.inl (Or.inr (Tys.mem_foldl_fullLifetimes hx hm))
       · exact Or.inr hm
     have hβs : (ηs.map some).length = n := by simpa using hlenη
-    have hwo := Value.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
+    have hwo := Ty.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
     have hcl := hc
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl
-    have hok' : SubstWfOk D (T_d.extendLfts ηs) Δ τs (τs.map (Value.substSymbols ρ)) :=
+    simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hcl
+    have hok' : SubstWfOk D (T_d.extendLfts ηs) Δ τs (τs.map (Ty.substSymbolicIds ρ)) :=
       ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
-    have hso : ∀ x, (x ∈ vs ∨ x = w) → (x.openBody (ηs.map some)).symbols = ∅ := by
+    have hso : ∀ x, (x ∈ vs ∨ x = w) → (x.open (ηs.map some)).symbolicIds = ∅ := by
       intro x hx
-      rw [Value.openBody, Value.symbols_openLft]
+      rw [Ty.symbolicIds_openLft]
       rcases hx with hx | rfl
-      · simp only [Value.symbols] at hs
-        exact symbols_empty_of_mem (Finset.union_eq_empty.mp hs).1 hx
-      · simp only [Value.symbols] at hs
+      · simp only [Ty.symbolicIds] at hs
+        exact symbolicIds_empty_of_mem (Finset.union_eq_empty.mp hs).1 hx
+      · simp only [Ty.symbolicIds] at hs
         exact (Finset.union_eq_empty.mp hs).2
     have hfr' := hfr
-    simp only [Value.substDecl, Value.substSymbols] at hfr'
-    simp only [Value.substDecl, Value.substSymbols]
-    refine Value.LayoutEquivalent.fnPtr_fresh (by simp) ηs hlenη hnd
+    simp only [Ty.substDecl, Ty.substSymbolicIds] at hfr'
+    simp only [Ty.substDecl, Ty.substSymbolicIds]
+    refine Ty.LayoutEquivalent.fnPtr_fresh (by simp) ηs hlenη hnd
       (fun a ha hm => ?_) (fun i hi => ?_) ?_
     · rcases Finset.mem_union.mp hm with hm | hm
       · exact hfr' a ha (Finset.mem_union_left _ (Finset.mem_union_right _ hm))
@@ -414,29 +414,29 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     · have hi' : i < vs.length := by simpa using hi
       have hm := List.getElem_mem hi'
       simp only [List.getElem_map]
-      rw [← Value.substSymbols_openBody,
-        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed,
-        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed']
+      rw [← Ty.substSymbolicIds_openBody,
+        Ty.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed,
+        Ty.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed']
       exact (ihopen 0 (ηs.map some)).1 _ hm (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
-        (hwo.2.1 _ hm) (Value.LC_openBody hβs (hcl.2.1 _ hm)) (hso _ (Or.inl hm))
-    · rw [← Value.substSymbols_openBody,
-        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed,
-        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed']
+        (hwo.2.1 _ hm) (Ty.LC_openBody hβs (hcl.2.1 _ hm)) (hso _ (Or.inl hm))
+    · rw [← Ty.substSymbolicIds_openBody,
+        Ty.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed,
+        Ty.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed']
       exact (ihopen 0 (ηs.map some)).2 (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
-        hwo.2.2 (Value.LC_openBody hβs hcl.2.2) (hso _ (Or.inr rfl))
+        hwo.2.2 (Ty.LC_openBody hβs hcl.2.2) (hso _ (Or.inr rfl))
   case ifThenElse =>
     intro s v w ihv ihw T_d αs τs hok hw hc hs
-    simp [Value.symbols] at hs
+    simp [Ty.symbolicIds] at hs
 
-theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
+theorem TypeDecl.fieldTypes_substSymbolicIds_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs : List (Option Lifetime)} {τs : List Value} {n : Nat}
-    (ρ : SymbolId → SymbolId)
-    (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
+    {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat}
+    (ρ : SymbolicId → SymbolicId)
+    (hok : SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ)))
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length) :
-    Value.LayoutEquivalent D ((T_d.fieldTypes n αs τs)[k].substSymbols ρ)
-      ((T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
+    Ty.LayoutEquivalent D ((T_d.fieldTypes n αs τs)[k].substSymbolicIds ρ)
+      ((T_d.fieldTypes n αs (τs.map (Ty.substSymbolicIds ρ)))[k]'(by
         simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
@@ -450,63 +450,63 @@ theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     hcallLen, hs⟩ := hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map] using
-    Value.substDecl_substSymbols_layoutEquivalent ρ hok hw.toLayoutBound.toL hw.closed hs'
+    Ty.substDecl_substSymbolicIds_layoutEquivalent ρ hok hw.toLayoutBound.toL hw.closed hs'
 
-theorem Value.LCv_substSymbols' (σ : SymbolId → SymbolId) (τ : Value) :
-    ∀ (A : List Nat), τ.LCv A → (τ.substSymbols σ).LCv A := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ (A : List Nat), τ.LCv A → (τ.substSymbols σ).LCv A)
-    (motive_2 := fun τs => ∀ (A : List Nat), Values.LCv A τs →
-      Values.LCv A (τs.map (Value.substSymbols σ)))
+theorem Ty.LCv_substSymbolicIds' (σ : SymbolicId → SymbolicId) (τ : Ty) :
+    ∀ (A : List Nat), τ.LCv A → (τ.substSymbolicIds σ).LCv A := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ (A : List Nat), τ.LCv A → (τ.substSymbolicIds σ).LCv A)
+    (motive_2 := fun τs => ∀ (A : List Nat), Tys.LCv A τs →
+      Tys.LCv A (τs.map (Ty.substSymbolicIds σ)))
     (t := τ)
-  case lit | var | symbolic | bot => intros; simp only [Value.substSymbols, Value.LCv]
+  case lit | var | symbolic | bot => intros; simp only [Ty.substSymbolicIds, Ty.LCv]
   case tuple =>
     intro τs ih A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ih A h
   case mutBorrow =>
     intro α p q ihp ihq A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ihp A h.2.1, ihq A h.2.2⟩
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i ih A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case box =>
     intro τ ih A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ih A h
   case resBorrow =>
     intro α p β f ihp ihf A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ihp A h.2.1, h.2.2.1, ihf A h.2.2.2⟩
   case resLoan =>
     intro α p q β f ihp ihq ihf A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ihp A h.2.1, ihq A h.2.2.1, h.2.2.2.1, ihf A h.2.2.2.2⟩
   case adt =>
     intro T αs τs ih A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ih A h.2⟩
   case cons =>
     intro T m τs υs _ ihυ A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ihυ A h
   case fnPtr =>
     intro m C τs τ ihs ih A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨h.1, ihs (m :: A) h.2.1, ih (m :: A) h.2.2⟩
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ A h
-    simp only [Value.substSymbols, Value.LCv] at h ⊢
+    simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
   case nil => intros; trivial
   case cons => intro τ τs ih ihs A h; exact ⟨ih A h.1, ihs A h.2⟩
 
-theorem Value.LCv.substSymbols (σ : SymbolId → SymbolId) {τ : Value}
-    (h : τ.LCv A) : (τ.substSymbols σ).LCv A :=
-  Value.LCv_substSymbols' σ τ A h
+theorem Ty.LCv.substSymbolicIds (σ : SymbolicId → SymbolicId) {τ : Ty}
+    (h : τ.LCv A) : (τ.substSymbolicIds σ).LCv A :=
+  Ty.LCv_substSymbolicIds' σ τ A h
 
 /-- Eliminating an induction hypothesis of a split recursor at a mode index that is not a
     constructor, into a statement indexed by the mode. -/
@@ -523,28 +523,28 @@ private theorem SubtypeMode.casesOn_elimSym {Q : SubtypeMode → Prop} {M : Subt
 
 section NamespaceTransport
 
-variable {D : DeclCtx} {ρ : SymbolId → SymbolId}
+variable {D : DeclCtx} {ρ : SymbolicId → SymbolicId}
   (hD : D.WellFormed)
-  (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-    τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.substSymbols ρ))
+  (hρ : ∀ {Δ : TyVarCtx} {τ : Ty},
+    τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.substSymbolicIds ρ))
 
 include hD hρ
 
-private theorem namespace_wellFormedL {Δ : TyVarCtx} {τ : Value}
-    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : (τ.substSymbols ρ).WellFormedL D Δ :=
-  (Compat.wellFormedL_iff hD (hρ hw (Value.ClosedIn.toLCv hc)) hc).mp hw
+private theorem namespace_wellFormedL {Δ : TyVarCtx} {τ : Ty}
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : (τ.substSymbolicIds ρ).WellFormedL D Δ :=
+  (Compat.wellFormedL_iff hD (hρ hw (Ty.ClosedIn.toLCv hc)) hc).mp hw
 
 omit hD in
-private theorem namespace_compat {Δ : TyVarCtx} {v w : Value}
+private theorem namespace_compat {Δ : TyVarCtx} {v w : Ty}
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ)
     (hc : Compat D v w)
-    (hlv : v.LCv [] := by lcv_close) (hlw : w.LCv [] := by lcv_close) : Compat D (v.substSymbols ρ) (w.substSymbols ρ) :=
+    (hlv : v.LCv [] := by lcv_close) (hlw : w.LCv [] := by lcv_close) : Compat D (v.substSymbolicIds ρ) (w.substSymbolicIds ρ) :=
   (hρ hv hlv).symm.trans (hc.trans (hρ hw hlw))
 
 private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
-    {τs : List Value} (hlen : T_d.typeVars.length = τs.length)
+    {τs : List Ty} (hlen : T_d.typeVars.length = τs.length)
     (hw : ∀ τ ∈ τs, τ.WellFormedL D Δ) (hc : ∀ τ ∈ τs, τ.Closed) :
-    SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) := by
+    SubstWfOk D T_d Δ τs (τs.map (Ty.substSymbolicIds ρ)) := by
   refine ⟨hD, hlen, by simpa using hlen, hw, ?_, ?_, hc, ?_⟩
   · intro τ hτ
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
@@ -552,83 +552,83 @@ private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
   · rw [List.map_map]
     apply List.map_congr_left
     intro v hv
-    exact (hρ (hw v hv) (Value.ClosedIn.toLCv (hc v hv))).toShape
+    exact (hρ (hw v hv) (Ty.ClosedIn.toLCv (hc v hv))).toShape
   · intro τ hτ
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
-    exact Value.closedIn_substSymbols ρ v [] (hc v hv)
+    exact Ty.closedIn_substSymbolicIds ρ v [] (hc v hv)
 
 
 private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
-    (hd : D.HasTypeDecl T T_d) (hlc : (Value.adt T (αs.map LftVar.ofOpt) τs).ClosedIn [])
-    (hwr : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty}
+    (hd : D.HasTypeDecl T T_d) (hlc : (Ty.adt T (αs.map LftVar.ofOpt) τs).ClosedIn [])
+    (hwr : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     {n : Nat} (hn : n < T_d.constructors.length)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
     (Γ : LftCtx) (Α : LftSet) (m : SubtypeMode := .regular) :
-    let v := (T_d.fieldTypes n αs τs)[k].substSymbols ρ
-    let w := (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
+    let v := (T_d.fieldTypes n αs τs)[k].substSymbolicIds ρ
+    let w := (T_d.fieldTypes n αs (τs.map (Ty.substSymbolicIds ρ)))[k]'(by
       simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)
     SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
-  have hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := hwr.toLayout hlc
-  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Value.WellFormedLayout.adt_iff.mp hw
+  have hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := hwr.toLayout hlc
+  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Ty.WellFormedLayout.adt_iff.mp hw
   have heq := hd.unique hu
   subst U_d
   have hok := namespace_substWfOk hD hρ hlenτ (fun v hv => (hargs v hv).toL)
     (fun v hv => (hargs v hv).closed _)
   have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd hw k hk
-  have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
-    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
-  have hk' : k < (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ))).length := by
+  have hw' : (Ty.adt T (αs.map LftVar.ofOpt) (τs.map (Ty.substSymbolicIds ρ))).WellFormedL D Δ :=
+    Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
+  have hk' : k < (T_d.fieldTypes n αs (τs.map (Ty.substSymbolicIds ρ))).length := by
     simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
-  have hcl' : Values.ClosedIn [] (τs.map (Value.substSymbols ρ)) := Values.LC_iff.mpr hok.closed'
+  have hcl' : Tys.ClosedIn [] (τs.map (Ty.substSymbolicIds ρ)) := Tys.LC_iff.mpr hok.closed'
   have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk' hcl'
-  have hv := hfield.substSymbols ρ
-  exact (TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk).subtypeRecCS
+  have hv := hfield.substSymbolicIds ρ
+  exact (TypeDecl.fieldTypes_substSymbolicIds_layoutEquivalent ρ hok hd hn k hk).subtypeRecCS
     hD m Δ Γ Α hv.closed (TypeDecl.fieldTypes_getElem_closed hD hd hcl' k hk') hv.toL hfield'
 
 omit hD hρ in
 /-- Namespace substitution commutes with sanitizing. -/
-theorem Value.substSymbols_sanitize (ρ : SymbolId → SymbolId) (τ : Value) :
-    ∀ A, (τ.sanitize A).substSymbols ρ = (τ.substSymbols ρ).sanitize A := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ A, (τ.sanitize A).substSymbols ρ = (τ.substSymbols ρ).sanitize A)
-    (motive_2 := fun vs => ∀ A, (vs.map (Value.sanitize A)).map (Value.substSymbols ρ) =
-      (vs.map (Value.substSymbols ρ)).map (Value.sanitize A))
+theorem Ty.substSymbolicIds_sanitize (ρ : SymbolicId → SymbolicId) (τ : Ty) :
+    ∀ A, (τ.sanitize A).substSymbolicIds ρ = (τ.substSymbolicIds ρ).sanitize A := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ A, (τ.sanitize A).substSymbolicIds ρ = (τ.substSymbolicIds ρ).sanitize A)
+    (motive_2 := fun vs => ∀ A, (vs.map (Ty.sanitize A)).map (Ty.substSymbolicIds ρ) =
+      (vs.map (Ty.substSymbolicIds ρ)).map (Ty.sanitize A))
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.sanitize, Value.substSymbols]
+  case lit | var | symbolic => intros; simp only [Ty.sanitize, Ty.substSymbolicIds]
   case tuple =>
     intro vs ih A
-    simp only [Value.sanitize, Value.substSymbols, ih]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ih]
   case mutBorrow =>
     intro α p q ihp ihq A
-    simp only [Value.sanitize, Value.substSymbols, ihp, ihq]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihp, ihq]
   case shrBorrow | mutLoan | shrLoan =>
     intro α v ih A
-    simp only [Value.sanitize, Value.substSymbols, ih]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ih]
   case resBorrow =>
     intro α p β f ihp ihf A
-    simp only [Value.sanitize, Value.substSymbols, ihp, ihf]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihp, ihf]
   case resLoan =>
     intro α p q β f ihp ihq ihf A
-    simp only [Value.sanitize, Value.substSymbols, ihp, ihq, ihf]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihp, ihq, ihf]
   case box =>
     intro v ih A
-    simp only [Value.sanitize, Value.substSymbols, ih]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ih]
   case adt =>
     intro T αs vs ih A
-    simp only [Value.sanitize, Value.substSymbols, ih]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ih]
   case cons =>
     intro T n vs ws ihv ihw A
-    simp only [Value.sanitize, Value.substSymbols, ihw]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihw]
   case bot =>
     intro v ih A
-    simp only [Value.sanitize, Value.substSymbols]
+    simp only [Ty.sanitize, Ty.substSymbolicIds]
   case fnPtr =>
     intro n C vs v ihs ih A
-    simp only [Value.sanitize, Value.substSymbols, ihs, ih]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihs, ih]
   case ifThenElse =>
     intro s v w ihv ihw A
-    simp only [Value.sanitize, Value.substSymbols, ihv, ihw]
+    simp only [Ty.sanitize, Ty.substSymbolicIds, ihv, ihw]
   case nil => intro A; rfl
   case cons =>
     intro v vs ih ihs A
@@ -637,33 +637,33 @@ theorem Value.substSymbols_sanitize (ρ : SymbolId → SymbolId) (τ : Value) :
 /-- Proven together: the two judgements are mutually defined. The induction is
     on derivations between locally closed values (`subtypeBlock_closedRec`):
     the bridge between instantiated field types needs local closure. -/
-private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
-    (∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
+private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
+    (∀ {Γ : LftCtx} {v w : Ty}, SharedSubtype D Δ Γ v w →
       v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
-      SharedSubtype D Δ Γ ((v.sanitize []).substSymbols ρ) ((w.sanitize []).substSymbols ρ)) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, Subtype D Δ Γ Α v w →
+      SharedSubtype D Δ Γ ((v.sanitize []).substSymbolicIds ρ) ((w.sanitize []).substSymbolicIds ρ)) ∧
+    (∀ {Γ : LftCtx} {Α : LftSet} {v w : Ty}, Subtype D Δ Γ Α v w →
       v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
-      Subtype D Δ Γ Α ((v.sanitize []).substSymbols ρ)
-        ((w.sanitize []).substSymbols ρ)) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, SubtypeM D Δ Γ Α .fnptr v w →
+      Subtype D Δ Γ Α ((v.sanitize []).substSymbolicIds ρ)
+        ((w.sanitize []).substSymbolicIds ρ)) ∧
+    (∀ {Γ : LftCtx} {Α : LftSet} {v w : Ty}, SubtypeM D Δ Γ Α .fnptr v w →
       v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
-      SubtypeM D Δ Γ Α .fnptr ((v.sanitize []).substSymbols ρ)
-        ((w.sanitize []).substSymbols ρ)) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
+      SubtypeM D Δ Γ Α .fnptr ((v.sanitize []).substSymbolicIds ρ)
+        ((w.sanitize []).substSymbolicIds ρ)) ∧
+    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty},
       Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.Closed →
       Forgettable D Δ Γ Α inside
-        ((v.sanitize []).substSymbols ρ)) := by
+        ((v.sanitize []).substSymbolicIds ρ)) := by
   refine subtypeBlock_closedRecD (Δ := Δ) hD
-      (fun Γ v w => SharedSubtype D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ p v w => SharedSubtypeV D Δ Γ p (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ Α v w => Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ p v w => SubtypeV D Δ Γ p (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ Α v w => SubtypeM D Δ Γ Α .fnptr (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ p v w => SubtypeMV D Δ Γ .fnptr p (v.substSymbols ρ) (w.substSymbols ρ))
-      (fun Γ Α inside v => Forgettable D Δ Γ Α inside (v.substSymbols ρ))
-      (fun _ _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁)
-      (fun _ _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁)
-      (fun _ _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁)
+      (fun Γ v w => SharedSubtype D Δ Γ (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ p v w => SharedSubtypeV D Δ Γ p (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ Α v w => Subtype D Δ Γ Α (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ p v w => SubtypeV D Δ Γ p (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ Α v w => SubtypeM D Δ Γ Α .fnptr (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ p v w => SubtypeMV D Δ Γ .fnptr p (v.substSymbolicIds ρ) (w.substSymbolicIds ρ))
+      (fun Γ Α inside v => Forgettable D Δ Γ Α inside (v.substSymbolicIds ρ))
+      (fun _ _ _ _ _ _ _ h₀ h₁ => SubtypeM.trans h₀ h₁)
+      (fun _ _ _ _ _ _ _ h₀ h₁ => SubtypeM.trans h₀ h₁)
+      (fun _ _ _ _ _ _ _ h₀ h₁ => SubtypeM.trans h₀ h₁)
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
@@ -690,64 +690,64 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     subst he₀; subst he₁
     cases lit with
     | bool b =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
     | int τ_int n =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
   case sMutBorrow =>
     intro Γ _ v w α β p p' c c' he₀ he₁ hl _ _ ihp ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutBorrow rfl rfl hl (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1)
       (ih hw.2.2 hw'.2.2 hc.2.2 hc'.2.2).of_empty_alpha
   case sShrBorrow =>
     intro Γ _ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrBorrow rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case sMutLoan =>
     intro Γ _ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case sShrLoan =>
     intro Γ _ v w α β τ τ' he₀ he₁ _ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact SubtypeM.shrLoan_shared (ih hw hw' hc.2 hc'.2)
   case sResBorrow =>
     intro Γ _ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ _ _ ih ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .resBorrow rfl rfl hl₀ hl₁ (ih hw.2.1 hw'.2.1 hc.2.1 hc'.2.1).of_empty_alpha
       (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2)
   case sResBorrowActivate =>
     intro Γ _ v w α β p f he₀ he₁ hd hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resBorrowActivate rfl rfl (by decide) hd
   case sResBorrowRight =>
     intro Γ _ v w α β p f he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resBorrowRight rfl rfl
   case sSharedResLoan =>
     intro Γ _ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf ihc ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .sharedResLoan rfl rfl rfl hl₀ hl₁
       (namespace_compat hρ hw.2.2.1 hw'.2.2.1 hp)
       (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1).of_empty_alpha
@@ -756,7 +756,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ _ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .sharedResLoanActivate rfl rfl rfl hd
       (namespace_compat hρ hw.2.2.1 hw.2.2.2.1 hpc)
       (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 hcf)
@@ -764,7 +764,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ _ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resLoanDeadRight rfl rfl (by decide) hd
       (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 hpc)
       (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 hcf)
@@ -772,15 +772,15 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ _ v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .box rfl rfl (ih hw hw' hc hc')
   case sTuple =>
     intro Γ _ v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .tuple rfl rfl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -790,61 +790,61 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case sSharedBot =>
     intro Γ _ v w τ τ_p he₀ he₁ hcp hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .sharedBotOld rfl rfl rfl ((hρ hw (by lcv_close)).symm.trans hcp)
   case sSharedMutBorrowDeadRight =>
     intro Γ _ v w α τ_0 τ_p τ_c he₀ he₁ hd hcb hw hw' hc hc'
     subst he₀; subst he₁
     have hρw := hρ hw' (by lcv_close)
-    simp only [Value.substSymbols] at hρw ⊢
+    simp only [Ty.substSymbolicIds] at hρw ⊢
     exact .sharedMutBorrowDeadRightOld rfl rfl rfl hd ((hρ hw (by lcv_close)).symm.trans (hcb.trans hρw))
   case sSharedShrBorrowDeadRight =>
     intro Γ _ v w α τ_0 τ he₀ he₁ hd hcb hw hw' hc hc'
     subst he₀; subst he₁
     have hρw := hρ hw' (by lcv_close)
-    simp only [Value.substSymbols] at hρw ⊢
+    simp only [Ty.substSymbolicIds] at hρw ⊢
     exact .sharedShrBorrowDeadRightOld rfl rfl rfl hd ((hρ hw (by lcv_close)).symm.trans (hcb.trans hρw))
   case sMutLoanDeadLeft =>
     intro Γ _ v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case sSharedShrLoanLeft =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .sharedShrLoanLeftOld rfl rfl rfl (ih hw hw' hc.2 hc')
   case sSharedMutLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .sharedMutLoanRightOld rfl rfl rfl (ih hw hw' hc hc'.2)
   case sMutLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case sShrLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2).of_empty_alpha
   case sAdt =>
     intro Γ _ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -862,8 +862,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ _ v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .cons rfl rfl hlent ht (by simpa using hlenv) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -874,12 +874,12 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw').2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw).2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
@@ -893,18 +893,18 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
         (hlcv _ (List.getElem_mem hi)) hfield.closed
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅ .shared).1
       have hshared := hbridge
-      simpa only [List.getElem_map] using SubtypeM.transRule hren hshared
+      simpa only [List.getElem_map] using SubtypeM.trans hren hshared
   case sAdtStruct =>
     intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw').2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc'
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc'
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
@@ -921,23 +921,23 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hfield' := (hbridge.wellFormedL_iff hD).mpr
         (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
       have hshared := hbridge
-      simpa only [List.getElem_map] using SubtypeM.transRule hshared hren
+      simpa only [List.getElem_map] using SubtypeM.trans hshared hren
   case sSymbolicElim =>
     intro Γ _ v w s l he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .symbolicElim rfl rfl (by decide)
   case sSymbolicSubtype =>
     intro Γ _ v w s l l' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .symbolicSubtype rfl rfl (by decide) (ht.shared_change_alpha ∅)
   case sIfThenElse =>
     intro Γ _ v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1) (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2)
   case sCovariant =>
     intro Γ v w ht ih hw hw' hc hc'
@@ -953,41 +953,41 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
-    unfold Value.replaceDead at hv₀ hv₁
-    have hcm := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) v).mpr hc
-    have hcm' := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) w).mpr hc'
-    have hwm := (Value.WellFormedL.mapOptLifetimes_iff hD v (Γ.substDead γ) hc).mpr hw
-    have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
+    unfold Ty.replaceDead at hv₀ hv₁
+    have hcm := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) v).mpr hc
+    have hcm' := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) w).mpr hc'
+    have hwm := (Ty.WellFormedL.mapOptLifetimes_iff hD v (Γ.replaceDead γ) hc).mpr hw
+    have hwm' := (Ty.WellFormedL.mapOptLifetimes_iff hD w (Γ.replaceDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
     have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
     have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
-    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
-    simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
-      (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
+    obtain ⟨-, hwf, hw₀⟩ := (Ty.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
+    obtain ⟨-, hwf', hw₀'⟩ := (Ty.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hcm hcm'
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Ty.substSymbolicIds ρ))
+      (τs' := τs'.map (Ty.substSymbolicIds ρ)) (τ := τ.substSymbolicIds ρ) (τ' := τ'.substSymbolicIds ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hγ
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
-      simp only [Value.substSymbols]
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
-      simp only [Value.substSymbols]
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₀]
+      simp only [Ty.substSymbolicIds]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₁]
+      simp only [Ty.substSymbolicIds]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hfr
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk
       have hk' : k < τs'.length := by omega
-      simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
+      simp only [List.getElem_map, ← Ty.substSymbolicIds_openBody ρ]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
-        (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
-    · simp only [← Value.substSymbols_openBody ρ]
-      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+        (Ty.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
+        (Ty.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
+    · simp only [← Ty.substSymbolicIds_openBody ρ]
+      exact ih hw₀ hw₀' (Ty.LC_openBody hι hcm.2.2) (Ty.LC_openBody hβ hcm'.2.2)
   case refl =>
     intro Γ Α v w he hw hw' hc hc'
     subst he
@@ -997,65 +997,65 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     subst he₀; subst he₁
     cases lit with
     | bool b =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
     | int τ_int n =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
   case mutBorrow =>
     intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc₀ ihp ihc hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutBorrow rfl rfl hl
       (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2 hw'.2.2 hc.2.2 hc'.2.2)
   case shrBorrow =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ihs hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrBorrow rfl rfl hl (ihs hw hw' hc.2 hc'.2)
   case mutLoan =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case shrLoan =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanOld rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case resBorrow =>
     intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .resBorrow rfl rfl hl₀ hl₁
       (ihp hw.2.1 hw'.2.1 hc.2.1 hc'.2.1) (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2)
   case resBorrowActivate =>
     intro Γ Α v w α β p f he₀ he₁ hd hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resBorrowActivate rfl rfl (by decide) hd
   case resBorrowRight =>
     intro Γ Α v w α β p f he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resBorrowRight rfl rfl
   case resLoan =>
     intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf
       ihp ihc ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .resLoan rfl rfl hl₀ hl₁
       (ihp hw'.2.2.1 hw.2.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
       (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
@@ -1063,18 +1063,18 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w α β p c f he₀ he₁ hd hcf hf ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
+    simp only [Ty.ClosedIn] at hc
     have hf' := ih
-      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
-      (by simp only [Value.ClosedIn]; exact ⟨hc.1, hc.2.1, hc.2.2.1⟩)
-    simp only [Value.substSymbols] at hf' ⊢
+      (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
+      (by simp only [Ty.ClosedIn]; exact ⟨hc.1, hc.2.1, hc.2.2.1⟩)
+    simp only [Ty.substSymbolicIds] at hf' ⊢
     exact .resLoanActivate rfl rfl (by decide) hd
       (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 hcf) hf'
   case resLoanDeadRight =>
     intro Γ Α v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resLoanDeadRight rfl rfl (by decide) hd
       (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 hpc)
       (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 hcf)
@@ -1082,22 +1082,22 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w α β τ τ' he₀ he₁ hmem hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanSubsumedOld rfl rfl (by decide) hmem hl (ih hw hw' hc.2 hc')
   case box =>
     intro Γ Α v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .box rfl rfl (ih hw hw' hc hc')
   case tuple =>
     intro Γ Α v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .tuple rfl rfl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1107,65 +1107,65 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case bot =>
     intro Γ Α v w τ τ_b he₀ he₁ hf hcb ih hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .botOld rfl rfl (ih hw hc) (hcb.trans (hρ hw (by lcv_close))) nofun
   case mutBorrowDeadRight =>
     intro Γ Α v w α τ_0 τ_p τ_c he₀ he₁ hd hf hpc hcb ih hw hw' hc hc'
     subst he₀; subst he₁
     have hw'' := namespace_wellFormedL hD hρ hw' hc'
     have hρw := hρ hw' (by lcv_close)
-    simp only [Value.substSymbols] at hw'' hρw ⊢
+    simp only [Ty.substSymbolicIds] at hw'' hρw ⊢
     exact .mutBorrowDeadRightOld rfl rfl (by decide) hd (ih hw hc)
-      (Value.WellFormedL.mutBorrow_iff.mp hw'').1
+      (Ty.WellFormedL.mutBorrow_iff.mp hw'').1
       ((hρ hw (by lcv_close)).symm.trans (hcb.trans hρw))
   case shrBorrowDeadRight =>
     intro Γ Α v w α τ_0 τ he₀ he₁ hd hf hcb ih hw hw' hc hc'
     subst he₀; subst he₁
     have hρw := hρ hw' (by lcv_close)
-    simp only [Value.substSymbols] at hρw ⊢
+    simp only [Ty.substSymbolicIds] at hρw ⊢
     exact .shrBorrowDeadRightOld rfl rfl (by decide) hd (ih hw hc)
       ((hρ hw (by lcv_close)).symm.trans (hcb.trans hρw))
   case mutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case shrLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case mutLoanRightForget =>
     intro Γ Α v w α τ τ' he₀ he₁ ht hf iht ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanRightForgetOld rfl rfl (by decide) (iht hw hw' hc hc'.2) (ihf hw hc)
   case mutLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case shrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case adt =>
     intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1183,8 +1183,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .cons rfl rfl hlent ht (by simpa using hlenv) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1196,12 +1196,12 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w T T_d n αs ts us vs fs
       he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw').2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw).2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
@@ -1214,18 +1214,18 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
         (hlcv _ (List.getElem_mem hi)) hfield.closed
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ Α).1
-      simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
+      simpa only [List.getElem_map] using SubtypeM.trans hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
       he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw').2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc'
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc'
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
@@ -1239,23 +1239,23 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
         (hlcv _ (List.getElem_mem (by omega)))
       have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α).2
-      simpa only [List.getElem_map] using SubtypeM.transRule hbridge hren
+      simpa only [List.getElem_map] using SubtypeM.trans hbridge hren
   case symbolicElim =>
     intro Γ Α v w s l he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .symbolicElim rfl rfl (by decide)
   case symbolicSubtype =>
     intro Γ Α v w s l l' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .symbolicSubtype rfl rfl (by decide) ht
   case ifThenElse =>
     intro Γ Α v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1) (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2)
   case covariant =>
     intro Γ v w ht ih hw hw' hc hc'
@@ -1275,60 +1275,60 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     subst he₀; subst he₁
     cases lit with
     | bool b =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
     | int τ_int n =>
-      simp only [Literal.Val.toType, Value.substSymbols]
+      simp only [Literal.Val.toType, Ty.substSymbolicIds]
       exact .literalValue rfl rfl
   case fnMutBorrow =>
     intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc₀ ihp ihc hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutBorrow rfl rfl hl
       (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2 hw'.2.2 hc.2.2 hc'.2.2)
   case fnShrBorrow =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ihs hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrBorrow rfl rfl hl (ihs hw hw' hc.2 hc'.2)
   case fnMutLoan =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case fnShrLoan =>
     intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanOld rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case fnResBorrow =>
     intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .resBorrow rfl rfl hl₀ hl₁
       (ihp hw.2.1 hw'.2.1 hc.2.1 hc'.2.1) (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2)
   case fnResBorrowRight =>
     intro Γ Α v w α β p f he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .resBorrowRight rfl rfl
   case fnResLoan =>
     intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf
       ihp ihc ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .resLoan rfl rfl hl₀ hl₁
       (ihp hw'.2.2.1 hw.2.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
       (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
@@ -1336,15 +1336,15 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .box rfl rfl (ih hw hw' hc hc')
   case fnTuple =>
     intro Γ Α v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .tuple rfl rfl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1354,31 +1354,31 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case fnBot =>
     intro Γ Α v w τ τ_b he₀ he₁ hf hcb hside ih hw hw' hc hc'
     subst he₀; subst he₁
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .botOld rfl rfl (ih hw hc) (hcb.trans (hρ hw (by lcv_close)))
       (fun _ => by
         obtain ⟨τ'', h''⟩ := hside rfl
-        exact ⟨τ'', by rw [h'']; simp only [Value.substSymbols]⟩)
+        exact ⟨τ'', by rw [h'']; simp only [Ty.substSymbolicIds]⟩)
   case fnMutLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case fnShrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
-    simp only [Value.ClosedIn] at hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc'
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case fnAdt =>
     intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1396,8 +1396,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
+    simp only [Ty.substSymbolicIds]
     refine .cons rfl rfl hlent ht (by simpa using hlenv) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1409,12 +1409,12 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α v w T T_d n αs ts us vs fs
       he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw').2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw).2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
@@ -1427,18 +1427,18 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
         (hlcv _ (List.getElem_mem hi)) hfield.closed
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ Α .fnptr).1
-      simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
+      simpa only [List.getElem_map] using SubtypeM.trans hren hbridge
   case fnAdtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
       he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
-    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
-    have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
+    have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
+    have hvals := (Ty.WellFormedL.cons_iff.mp hw').2.2
     have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
-      simp only [Value.ClosedIn, Values.LC_iff] at hc'
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc'
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
@@ -1452,53 +1452,53 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
         (hlcv _ (List.getElem_mem (by omega)))
       have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α .fnptr).2
-      simpa only [List.getElem_map] using SubtypeM.transRule hbridge hren
+      simpa only [List.getElem_map] using SubtypeM.trans hbridge hren
   case fnFnPtr =>
     intro Γ Γ_fb Γ' Γ₃ Α v w γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen hfr
       hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
-    unfold Value.replaceDead at hv₀ hv₁
-    have hcm := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) v).mpr hc
-    have hcm' := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) w).mpr hc'
-    have hwm := (Value.WellFormedL.mapOptLifetimes_iff hD v (Γ.substDead γ) hc).mpr hw
-    have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
+    unfold Ty.replaceDead at hv₀ hv₁
+    have hcm := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) v).mpr hc
+    have hcm' := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) w).mpr hc'
+    have hwm := (Ty.WellFormedL.mapOptLifetimes_iff hD v (Γ.replaceDead γ) hc).mpr hw
+    have hwm' := (Ty.WellFormedL.mapOptLifetimes_iff hD w (Γ.replaceDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
     have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
     have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
-    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
-    simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
-      (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
+    obtain ⟨-, hwf, hw₀⟩ := (Ty.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
+    obtain ⟨-, hwf', hw₀'⟩ := (Ty.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hcm hcm'
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Ty.substSymbolicIds ρ))
+      (τs' := τs'.map (Ty.substSymbolicIds ρ)) (τ := τ.substSymbolicIds ρ) (τ' := τ'.substSymbolicIds ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hγ
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
-      simp only [Value.substSymbols]
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
-      simp only [Value.substSymbols]
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₀]
+      simp only [Ty.substSymbolicIds]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₁]
+      simp only [Ty.substSymbolicIds]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hfr
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk
       have hk' : k < τs'.length := by omega
-      simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
+      simp only [List.getElem_map, ← Ty.substSymbolicIds_openBody ρ]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
-        (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
-    · simp only [← Value.substSymbols_openBody ρ]
-      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+        (Ty.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
+        (Ty.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
+    · simp only [← Ty.substSymbolicIds_openBody ρ]
+      exact ih hw₀ hw₀' (Ty.LC_openBody hι hcm.2.2) (Ty.LC_openBody hβ hcm'.2.2)
   case fnIfThenElse =>
     intro Γ Α v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
-    simp only [Value.ClosedIn] at hc hc'
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc hc'
+    simp only [Ty.substSymbolicIds]
     exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1) (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2)
   case fnCovariant =>
     intro Γ v w ht ih hw hw' hc hc'
@@ -1512,21 +1512,21 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case fVar =>
     intro Γ Α inside v name he hf hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .var rfl hf
   case fBox =>
     intro Γ Α inside v τ he hf ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .box rfl (ih hw hc)
   case fTuple =>
     intro Γ Α inside v vs he hf ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn, Values.LC_iff] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc
+    simp only [Ty.substSymbolicIds]
     refine .tuple rfl ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1535,62 +1535,62 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case fLit =>
     intro Γ Α inside v l he hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .lit rfl
   case fMutBorrow =>
     intro Γ Α inside v β p c he ht hf iht ihf hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .mutBorrow rfl (iht hw.2.2 hw.2.1 hc.2.2 hc.2.1) (ihf hw.2.2 hc.2.2)
   case fShrBorrow =>
     intro Γ Α inside v β τ he hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .shrBorrow rfl
   case fMutLoan =>
     intro Γ Α inside v β τ he hf hi ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .mutLoan rfl (ih hw hc.2) hi
   case fShrLoan =>
     intro Γ Α inside v β τ he hf hi ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .shrLoanOld rfl (ih hw hc.2) hi
   case fResBorrow =>
     intro Γ Α inside v α β p f he hf ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
+    simp only [Ty.ClosedIn] at hc
     have hf' := ih
-      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩)
+      (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩)
       ⟨hc.2.2.1, hc.2.2.2, hc.2.1⟩
-    simp only [Value.substSymbols] at hf' ⊢
+    simp only [Ty.substSymbolicIds] at hf' ⊢
     exact .resBorrow rfl hf'
   case fResLoan =>
     intro Γ Α inside v α β p c f he hp hf ihp ihf hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
+    simp only [Ty.ClosedIn] at hc
     have hp' := ihp
-      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
+      (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
       ⟨hc.1, hc.2.1, hc.2.2.1⟩
     have hf' := ihf
-      (Value.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2) ⟨hc.2.2.2.1, hc.2.2.2.2⟩
-    simp only [Value.substSymbols] at hp' hf' ⊢
+      (Ty.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2) ⟨hc.2.2.2.1, hc.2.2.2.2⟩
+    simp only [Ty.substSymbolicIds] at hp' hf' ⊢
     exact .resLoan rfl hp' hf'
   case fAdt =>
     intro Γ Α inside v T T_d αs ts he hd hlenα hlenτ hl hf ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn, Values.LC_iff] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc
+    simp only [Ty.substSymbolicIds]
     refine .adt rfl hd hlenα (by simpa using hlenτ) hl ?_
     intro i hi hcf
     simp only [List.length_map] at hi
@@ -1600,8 +1600,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α inside v T T_d n ts vs he hd hlenτ hn hlenυ hf ih hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn, Values.LC_iff] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hc
+    simp only [Ty.substSymbolicIds]
     refine .cons rfl hd hlenτ hn (by simpa using hlenυ) ?_
     intro i hi
     simp only [List.length_map] at hi
@@ -1611,7 +1611,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hc
     subst he; subst hefields
     have hn : 0 < T_d.constructors.length := by omega
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     refine .structOld rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
     intro i hi
     have hk : i < (T_d.fieldTypes 0 αs ts).length := by
@@ -1628,96 +1628,96 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
   case fBot =>
     intro Γ Α inside v τ he hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .bot rfl
   case fSymbolic =>
     intro Γ Α inside v s l he hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .symbolic rfl
   case fIfThenElse =>
     intro Γ Α inside v v₀ v₁ s he h₀ h₁ ih₀ ih₁ hw hc
     subst he
     unfold_wfr hw
-    simp only [Value.ClosedIn] at hc
-    simp only [Value.substSymbols]
+    simp only [Ty.ClosedIn] at hc
+    simp only [Ty.substSymbolicIds]
     exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
   case fnPtr =>
     intro Γ Γ_fb Γ' Γ₃ Α v w γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen hfr
       hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
-    unfold Value.replaceDead at hv₀ hv₁
-    have hcm := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) v).mpr hc
-    have hcm' := (Value.closedIn_mapOptLifetimes_iff (Γ.substDead γ) w).mpr hc'
-    have hwm := (Value.WellFormedL.mapOptLifetimes_iff hD v (Γ.substDead γ) hc).mpr hw
-    have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
+    unfold Ty.replaceDead at hv₀ hv₁
+    have hcm := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) v).mpr hc
+    have hcm' := (Ty.closedIn_mapOptLifetimes_iff (Γ.replaceDead γ) w).mpr hc'
+    have hwm := (Ty.WellFormedL.mapOptLifetimes_iff hD v (Γ.replaceDead γ) hc).mpr hw
+    have hwm' := (Ty.WellFormedL.mapOptLifetimes_iff hD w (Γ.replaceDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
     have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
     have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
-    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
-    simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
-      (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
+    obtain ⟨-, hwf, hw₀⟩ := (Ty.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
+    obtain ⟨-, hwf', hw₀'⟩ := (Ty.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hcm hcm'
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Ty.substSymbolicIds ρ))
+      (τs' := τs'.map (Ty.substSymbolicIds ρ)) (τ := τ.substSymbolicIds ρ) (τ' := τ'.substSymbolicIds ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hγ
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
-      simp only [Value.substSymbols]
-    · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
-      simp only [Value.substSymbols]
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₀]
+      simp only [Ty.substSymbolicIds]
+    · unfold Ty.replaceDead; rw [← Ty.substSymbolicIds_mapOptLifetimes, hv₁]
+      simp only [Ty.substSymbolicIds]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hfr
-    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
+    · rw [Ty.lifetimes_substSymbolicIds, Ty.lifetimes_substSymbolicIds]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk
       have hk' : k < τs'.length := by omega
-      simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
+      simp only [List.getElem_map, ← Ty.substSymbolicIds_openBody ρ]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
-        (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
-    · simp only [← Value.substSymbols_openBody ρ]
-      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+        (Ty.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
+        (Ty.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
+    · simp only [← Ty.substSymbolicIds_openBody ρ]
+      exact ih hw₀ hw₀' (Ty.LC_openBody hι hcm.2.2) (Ty.LC_openBody hβ hcm'.2.2)
   case fFnPtr =>
     intro Γ Α inside v n C τs τ he hw hc
     subst he
-    simp only [Value.substSymbols]
+    simp only [Ty.substSymbolicIds]
     exact .fnPtr rfl
 
-theorem SharedSubtype.substSymbols_of_compatRec
-    {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
+theorem SharedSubtype.substSymbolicIds_of_compatRec
+    {Δ : TyVarCtx} {Γ : LftCtx} {v w : Ty}
     (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ)
     (hcv : v.Closed) (hcw : w.Closed) :
-    SharedSubtype D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ) := by
+    SharedSubtype D Δ Γ (v.substSymbolicIds ρ) (w.substSymbolicIds ρ) := by
   have hw' := (h.wellFormedL_iff hD hcv).mp hw
-  have hmain := (subtypeBlock_substSymbols hD hρ).1 h hw hw' hcv hcw
-  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
+  have hmain := (subtypeBlock_substSymbolicIds hD hρ).1 h hw hw' hcv hcw
+  rwa [Ty.sanitize_of_LC v [] hcv, Ty.sanitize_of_LC w [] hcw] at hmain
 
-theorem Subtype.substSymbols_of_compatRec
-    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Value}
+theorem Subtype.substSymbolicIds_of_compatRec
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Ty}
     (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ)
     (hcv : v.Closed) (hcw : w.Closed) :
-    Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ) := by
+    Subtype D Δ Γ Α (v.substSymbolicIds ρ) (w.substSymbolicIds ρ) := by
   have hw' := (h.wellFormedL_iff hD hcv).mp hw
-  have hmain := (subtypeBlock_substSymbols hD hρ).2.1 h hw hw' hcv hcw
-  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
+  have hmain := (subtypeBlock_substSymbolicIds hD hρ).2.1 h hw hw' hcv hcw
+  rwa [Ty.sanitize_of_LC v [] hcv, Ty.sanitize_of_LC w [] hcw] at hmain
 
-theorem Forgettable.substSymbols_of_compatRec
-    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
+theorem Forgettable.substSymbolicIds_of_compatRec
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed) :
-    Forgettable D Δ Γ Α inside (v.substSymbols ρ) := by
-  have hmain := (subtypeBlock_substSymbols hD hρ).2.2.2 h hw hc
-  rwa [Value.sanitize_of_LC v [] hc] at hmain
+    Forgettable D Δ Γ Α inside (v.substSymbolicIds ρ) := by
+  have hmain := (subtypeBlock_substSymbolicIds hD hρ).2.2.2 h hw hc
+  rwa [Ty.sanitize_of_LC v [] hc] at hmain
 
-theorem Forgettable.substSymbols_of_compat
-    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
+theorem Forgettable.substSymbolicIds_of_compat
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormed D Δ) :
-    Forgettable D Δ Γ Α inside (v.substSymbols ρ) :=
-  h.substSymbols_of_compatRec hD hρ hw.toL hw.closed
+    Forgettable D Δ Γ Α inside (v.substSymbolicIds ρ) :=
+  h.substSymbolicIds_of_compatRec hD hρ hw.toL hw.closed
 
 end NamespaceTransport
 

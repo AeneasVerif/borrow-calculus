@@ -16,7 +16,7 @@ namespace BorrowCheck.BC
 inductive Proj where
   | deref : Proj
   /-- `.i`: the field `i` of a tuple. -/
-  | field : Nat → Proj
+  | tupleField : Nat → Proj
   /-- `T.C_n.f`: the field `f` of the constructor `n` of `T`. -/
   | consField : String → Nat → Nat → Proj
   deriving DecidableEq, Inhabited
@@ -26,12 +26,12 @@ abbrev Projs := List Proj
 /-- A place `(x, P)`: a variable name and a list of projections. -/
 structure Place where
   var : String
-  elems : Projs
+  projs : Projs
   deriving Inhabited
 
 /-- Append further projections to a place. -/
 instance : HAppend Place Projs Place where
-  hAppend p ps := ⟨p.var, p.elems ++ ps⟩
+  hAppend p ps := ⟨p.var, p.projs ++ ps⟩
 
 inductive Operand where
   | move : Place → Operand
@@ -39,7 +39,7 @@ inductive Operand where
   | lit : Literal.Val → Operand
   | tuple : List Operand → Operand
   /-- `T.C_n⟨τs⟩(ops)`: a constructor applied to operands. -/
-  | cons : String → Nat → List Value → List Operand → Operand
+  | cons : String → Nat → List Ty → List Operand → Operand
   deriving Inhabited
 
 /-- Arithmetic operators `⊙_arith`. -/
@@ -104,12 +104,12 @@ inductive Rvalue where
       lifetimes, instantiated with the lifetime arguments `αs` (free lifetimes,
       or lifetimes `⟨0, m⟩` bound by the pointer type, with `m < n`) and the
       type arguments `τs`. -/
-  | fnPtr : String → Nat → List LftVar → List Value → Rvalue
+  | fnPtr : String → Nat → List LftVar → List Ty → Rvalue
   deriving Inhabited
 
 /-! ### DocGen annotations -/
 attribute [typst "pderef"] Proj.deref
-attribute [typst "pfield" [true] false] Proj.field
+attribute [typst "pfield" [true] false] Proj.tupleField
 attribute [typst "pconsfield" [true, true, true] false] Proj.consField
 attribute [typst "tpath" [true, true] false] Place.mk
 attribute [typst "emove" [false] false] Operand.move

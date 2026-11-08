@@ -60,7 +60,7 @@ theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))

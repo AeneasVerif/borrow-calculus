@@ -12,16 +12,16 @@ namespace BorrowCheck.LLBCA.Call
 /-- Reconcile two checking namespaces on a finite result without moving the
     caller namespace. Neither injection is assumed surjective. -/
 theorem checking_maps_permutation
-    {ρ ρ' : SymbolId → SymbolId} {F : Finset SymbolId}
+    {ρ ρ' : SymbolicId → SymbolicId} {F : Finset SymbolicId}
     (hρ : Function.Injective ρ) (hρ' : Function.Injective ρ')
     (ha : ∀ s, ρ s ∉ F) (ha' : ∀ s, ρ' s ∉ F)
-    (S : Finset SymbolId) :
-    ∃ η : Equiv.Perm SymbolId,
+    (S : Finset SymbolicId) :
+    ∃ η : Equiv.Perm SymbolicId,
       (∀ s ∈ S, η (ρ s) = ρ' s) ∧ ∀ s ∈ F, η s = s := by
   classical
   let A := Sum {s // s ∈ S} {s // s ∈ F}
-  let f : A → SymbolId := Sum.elim (fun s => ρ s) (fun s => s)
-  let g : A → SymbolId := Sum.elim (fun s => ρ' s) (fun s => s)
+  let f : A → SymbolicId := Sum.elim (fun s => ρ s) (fun s => s)
+  let g : A → SymbolicId := Sum.elim (fun s => ρ' s) (fun s => s)
   have hf : Function.Injective f := by
     intro x y he
     cases x with
@@ -34,7 +34,7 @@ theorem checking_maps_permutation
     | inr x =>
         cases y with
         | inl y =>
-            change (x : SymbolId) = ρ y at he
+            change (x : SymbolicId) = ρ y at he
             exact (ha y (he ▸ x.property)).elim
         | inr y => exact congrArg Sum.inr (Subtype.ext he)
   have hg : Function.Injective g := by
@@ -49,7 +49,7 @@ theorem checking_maps_permutation
     | inr x =>
         cases y with
         | inl y =>
-            change (x : SymbolId) = ρ' y at he
+            change (x : SymbolicId) = ρ' y at he
             exact (ha' y (he ▸ x.property)).elim
         | inr y => exact congrArg Sum.inr (Subtype.ext he)
   obtain ⟨η, hη⟩ := Equiv.Perm.exists_extending_pair f g hf hg
@@ -57,156 +57,156 @@ theorem checking_maps_permutation
 
 theorem instantiate_source_value_checking_map
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
-    (ν ν' ρ ρ' η : SymbolId → SymbolId)
+    (ν ν' ρ ρ' η : SymbolicId → SymbolicId)
     (himages : ∀ a ∈ Δ.names,
-      ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
-    (v : BC.Value) (hw : v.WellFormedL D Δ)
-    (hm : ∀ s ∈ v.symbols, η (ρ s) = ρ' s) :
-    (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
-      instantiateValueWithSymbols ν' σ (v.substSymbols ρ') := by
+      ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν')
+    (v : BC.Ty) (hw : v.WellFormedL D Δ)
+    (hm : ∀ s ∈ v.symbolicIds, η (ρ s) = ρ' s) :
+    (instantiateValueWithSymbolicIds ν σ (v.substSymbolicIds ρ)).substSymbolicIds η =
+      instantiateValueWithSymbolicIds ν' σ (v.substSymbolicIds ρ') := by
   have hshift : ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
-      ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
-      ∀ a ∈ Δ.names, ((σ.shift.applyTy a).substSymbols ν).substSymbols η =
-        (σ.shift.applyTy a).substSymbols ν' := by
+      ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν') →
+      ∀ a ∈ Δ.names, ((σ.shift.applyTy a).substSymbolicIds ν).substSymbolicIds η =
+        (σ.shift.applyTy a).substSymbolicIds ν' := by
     intro σ hσ a ha
-    have h := congrArg (BC.Value.shiftLft 0) (hσ a ha)
+    have h := congrArg (BC.Ty.shiftLft 0) (hσ a ha)
     have hs : σ.shift.applyTy a = (σ.applyTy a).shiftLft 0 := rfl
-    rw [hs, BC.Value.substSymbols_shiftLft, BC.Value.substSymbols_shiftLft,
-      BC.Value.substSymbols_shiftLft, h]
-  have hTV : ∀ {xs : List BC.Value} {x : BC.Value}, x ∈ xs → ∀ a ∈ x.typeVars,
-      a ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ := by
+    rw [hs, BC.Ty.substSymbolicIds_shiftLft, BC.Ty.substSymbolicIds_shiftLft,
+      BC.Ty.substSymbolicIds_shiftLft, h]
+  have hTV : ∀ {xs : List BC.Ty} {x : BC.Ty}, x ∈ xs → ∀ a ∈ x.allTypeVars,
+      a ∈ xs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ := by
     intro xs x hx a ha
-    exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅)
-      BC.Value.typeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
+    exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅)
+      BC.Ty.allTypeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
   revert σ himages
   have hrec := typeVars_mem_names hw
   revert hm
   revert hrec
-  apply BC.Value.rec
-    (motive_1 := fun v => (∀ a ∈ v.typeVars, a ∈ Δ.names) →
-      (∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
-        ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
-      (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
-        instantiateValueWithSymbols ν' σ (v.substSymbols ρ'))
-    (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) →
-      (∀ v ∈ vs, ∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
-        ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
-      (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
-        (BC.Value.substSymbols η)) =
-        (vs.map (BC.Value.substSymbols ρ')).map (instantiateValueWithSymbols ν' σ))
+  apply BC.Ty.rec
+    (motive_1 := fun v => (∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      (∀ s ∈ v.symbolicIds, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+        ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν') →
+      (instantiateValueWithSymbolicIds ν σ (v.substSymbolicIds ρ)).substSymbolicIds η =
+        instantiateValueWithSymbolicIds ν' σ (v.substSymbolicIds ρ'))
+    (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      (∀ v ∈ vs, ∀ s ∈ v.symbolicIds, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+        ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν') →
+      (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
+        (BC.Ty.substSymbolicIds η)) =
+        (vs.map (BC.Ty.substSymbolicIds ρ')).map (instantiateValueWithSymbolicIds ν' σ))
     (t := v)
   case lit =>
     intro l hw hm σ hσ
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols]
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds]
   case var =>
     intro a hw hm σ hσ
-    simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
-      hσ a (hw a (by simp [BC.Value.typeVars]))
+    simpa only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds] using
+      hσ a (hw a (by simp [BC.Ty.allTypeVars]))
   case tuple =>
     intro vs ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    have hvs := ih (fun v hv a ha => hw a (by simp only [BC.Value.typeVars]; exact hTV hv a ha))
+    simp only [BC.Ty.symbolicIds] at hm
+    have hvs := ih (fun v hv a ha => hw a (by simp only [BC.Ty.allTypeVars]; exact hTV hv a ha))
       (fun v hv s hs =>
-      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
-    simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
-      congrArg BC.Value.tuple hvs
+      hm s ((mem_foldl_union BC.Ty.symbolicIds vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
+    simpa only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds] using
+      congrArg BC.Ty.tuple hvs
   case fnPtr =>
     intro n C τs τ ihs ih hw hm σ hσ
     have hvs := ihs (fun v hv a ha => hw a (by
-        simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inl (hTV hv a ha)))
+        simp only [BC.Ty.allTypeVars, Finset.mem_union]; exact Or.inl (hTV hv a ha)))
       (fun v hv s hs => hm s (by
-        simp only [BC.Value.symbols, Finset.mem_union]
-        exact Or.inl ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))))
+        simp only [BC.Ty.symbolicIds, Finset.mem_union]
+        exact Or.inl ((mem_foldl_union BC.Ty.symbolicIds τs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))))
       σ.shift (hshift σ hσ)
     have hv := ih (fun a ha => hw a (by
-        simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr ha))
-      (fun s hs => hm s (by simp only [BC.Value.symbols, Finset.mem_union]; exact Or.inr hs))
+        simp only [BC.Ty.allTypeVars, Finset.mem_union]; exact Or.inr ha))
+      (fun s hs => hm s (by simp only [BC.Ty.symbolicIds, Finset.mem_union]; exact Or.inr hs))
       σ.shift (hshift σ hσ)
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs, hv]
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, hvs, hv]
   case mutBorrow =>
     intro α p c ihp ihc hw hm σ hσ
-    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    have hcw : ∀ a ∈ c.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+    have hp : ∀ a ∈ p.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    have hcw : ∀ a ∈ c.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
       ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)) σ hσ,
       ihc hcw (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
   case shrBorrow =>
     intro α v ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hm σ hσ]
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
+      ih (fun a ha => hw a (by simpa [BC.Ty.allTypeVars] using ha)) hm σ hσ]
   case mutLoan =>
     intro α v ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hm σ hσ]
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
+      ih (fun a ha => hw a (by simpa [BC.Ty.allTypeVars] using ha)) hm σ hσ]
   case shrLoan =>
     intro α v ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hm σ hσ]
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
+      ih (fun a ha => hw a (by simpa [BC.Ty.allTypeVars] using ha)) hm σ hσ]
   case resBorrow =>
     intro α p β f ihp ihf hw hm σ hσ
-    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    have hf : ∀ a ∈ f.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+    have hp : ∀ a ∈ p.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    have hf : ∀ a ∈ f.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
       ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)) σ hσ,
       ihf hf (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
   case resLoan =>
     intro α p c β f ihp ihc ihf hw hm σ hσ
-    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    have hcw : ∀ a ∈ c.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    have hfw : ∀ a ∈ f.typeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Value.typeVars, ha])
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+    have hp : ∀ a ∈ p.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    have hcw : ∀ a ∈ c.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    have hfw : ∀ a ∈ f.allTypeVars, a ∈ Δ.names := fun a ha => hw a (by simp [BC.Ty.allTypeVars, ha])
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
       ihp hp (fun s hs => hm s (Finset.mem_union_left _ (Finset.mem_union_left _ hs))) σ hσ,
       ihc hcw (fun s hs => hm s (Finset.mem_union_left _ (Finset.mem_union_right _ hs))) σ hσ,
       ihf hfw (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
   case box =>
     intro v ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hm σ hσ]
+    simp only [BC.Ty.symbolicIds] at hm
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds,
+      ih (fun a ha => hw a (by simpa [BC.Ty.allTypeVars] using ha)) hm σ hσ]
   case adt =>
     intro T αs vs ih hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
-    have hvs := ih (fun v hv a ha => hw a (by simp only [BC.Value.typeVars]; exact hTV hv a ha))
+    simp only [BC.Ty.symbolicIds] at hm
+    have hvs := ih (fun v hv a ha => hw a (by simp only [BC.Ty.allTypeVars]; exact hTV hv a ha))
       (fun v hv s hs =>
-      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
+      hm s ((mem_foldl_union BC.Ty.symbolicIds vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, hvs]
   case cons =>
     intro T n ts vs iht ihv hw hm σ hσ
-    simp only [BC.Value.symbols] at hm
+    simp only [BC.Ty.symbolicIds] at hm
     have hvs := ihv (fun v hv a ha => hw a (by
-        simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr (hTV hv a ha)))
+        simp only [BC.Ty.allTypeVars, Finset.mem_union]; exact Or.inr (hTV hv a ha)))
       (fun v hv s hs =>
-      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
+      hm s ((mem_foldl_union BC.Ty.symbolicIds vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, hvs]
   case bot =>
     intro v ih hw hm σ hσ
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols]
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds]
   case symbolic =>
     intro s l hw hm σ hσ
-    have he := hm s (by simp [BC.Value.symbols])
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, he]
+    have he := hm s (by simp [BC.Ty.symbolicIds])
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, he]
   case ifThenElse =>
     intro s a b iha ihb hw hm σ hσ
-    have ha : ∀ x ∈ a.typeVars, x ∈ Δ.names := fun x hx => hw x (by simp [BC.Value.typeVars, hx])
-    have hb : ∀ x ∈ b.typeVars, x ∈ Δ.names := fun x hx => hw x (by simp [BC.Value.typeVars, hx])
-    have he := hm s (by simp [BC.Value.symbols])
-    have hma : ∀ t ∈ a.symbols, η (ρ t) = ρ' t := by
+    have ha : ∀ x ∈ a.allTypeVars, x ∈ Δ.names := fun x hx => hw x (by simp [BC.Ty.allTypeVars, hx])
+    have hb : ∀ x ∈ b.allTypeVars, x ∈ Δ.names := fun x hx => hw x (by simp [BC.Ty.allTypeVars, hx])
+    have he := hm s (by simp [BC.Ty.symbolicIds])
+    have hma : ∀ t ∈ a.symbolicIds, η (ρ t) = ρ' t := by
       intro t ht
       apply hm t
-      simp only [BC.Value.symbols, Finset.mem_union]
+      simp only [BC.Ty.symbolicIds, Finset.mem_union]
       exact Or.inl (Or.inr ht)
-    have hmb : ∀ t ∈ b.symbols, η (ρ t) = ρ' t := by
+    have hmb : ∀ t ∈ b.symbolicIds, η (ρ t) = ρ' t := by
       intro t ht
       apply hm t
-      simp only [BC.Value.symbols, Finset.mem_union]
+      simp only [BC.Ty.symbolicIds, Finset.mem_union]
       exact Or.inr ht
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, he,
+    simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, he,
       iha ha hma σ hσ, ihb hb hmb σ hσ]
   case nil =>
     intro hw hm σ hσ
@@ -219,99 +219,99 @@ theorem instantiate_source_value_checking_map
 
 theorem instantiate_source_env_checking_map
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
-    (ν ν' ρ ρ' η : SymbolId → SymbolId)
+    (ν ν' ρ ρ' η : SymbolicId → SymbolicId)
     (himages : ∀ a ∈ Δ.names,
-      ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
+      ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν')
     (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hm : ∀ s ∈ Ω.symbols, η (ρ s) = ρ' s) :
-    (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).substSymbols η =
-      instantiateEnvWithSymbols ν' σ (Ω.substSymbols ρ') := by
-  simp only [instantiateEnvWithSymbols, BC.Env.substSymbols, List.map_map]
+    (hm : ∀ s ∈ Ω.symbolicIds, η (ρ s) = ρ' s) :
+    (instantiateEnvWithSymbolicIds ν σ (Ω.substSymbolicIds ρ)).substSymbolicIds η =
+      instantiateEnvWithSymbolicIds ν' σ (Ω.substSymbolicIds ρ') := by
+  simp only [instantiateEnvWithSymbolicIds, BC.Env.substSymbolicIds, List.map_map]
   congr 1
   apply List.map_congr_left
   intro p hp
   apply congrArg (Prod.mk p.1)
   apply instantiate_source_value_checking_map σ ν ν' ρ ρ' η himages p.2 (hw p hp).toL
   intro s hs
-  exact hm s ((mem_foldl_union (fun p : String × BC.Value => p.2.symbols)
+  exact hm s ((mem_foldl_union (fun p : String × BC.Ty => p.2.symbolicIds)
     Ω.bindings ∅ s).mpr (Or.inr ⟨p, hp, hs⟩))
 
 theorem instantiate_value_conjugate_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
-    (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
+    (ν : SymbolicId → SymbolicId) (η : Equiv.Perm SymbolicId)
     (himages : ∀ a ∈ Δ.names,
-      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (v : BC.Value) (hw : v.WellFormedL D Δ) :
-    ((v.substSymbols η.symm).subst σ).substSymbols η =
-      instantiateValueWithSymbols ν σ v := by
-  have hidentity (v : BC.Value) :
-      instantiateValueWithSymbols id σ v = v.subst σ := by
-    have hr : (Equiv.refl SymbolId).symm = Equiv.refl SymbolId := rfl
-    simpa only [hr, Equiv.coe_refl, BC.Value.substSymbols_id] using
-      (instantiateValueWithSymbols_conjugate id σ (Equiv.refl SymbolId)
+      (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν)
+    (v : BC.Ty) (hw : v.WellFormedL D Δ) :
+    ((v.substSymbolicIds η.symm).subst σ).substSymbolicIds η =
+      instantiateValueWithSymbolicIds ν σ v := by
+  have hidentity (v : BC.Ty) :
+      instantiateValueWithSymbolicIds id σ v = v.subst σ := by
+    have hr : (Equiv.refl SymbolicId).symm = Equiv.refl SymbolicId := rfl
+    simpa only [hr, Equiv.coe_refl, BC.Ty.substSymbolicIds_id] using
+      (instantiateValueWithSymbolicIds_conjugate id σ (Equiv.refl SymbolicId)
         (fun _ => rfl) v).symm
   have he := instantiate_source_value_checking_map σ id ν η.symm id η
-    (fun a ha => by simpa only [BC.Value.substSymbols_id] using himages a ha) v hw
+    (fun a ha => by simpa only [BC.Ty.substSymbolicIds_id] using himages a ha) v hw
     (fun s hs => η.apply_symm_apply s)
-  simpa only [hidentity, BC.Value.substSymbols_id] using he
+  simpa only [hidentity, BC.Ty.substSymbolicIds_id] using he
 
 theorem source_env_layout_instantiate
     {D : BC.DeclCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env)
-    {ν : SymbolId → SymbolId} (hν : Function.Injective ν) (hD : D.WellFormed)
+    {ν : SymbolicId → SymbolicId} (hν : Function.Injective ν) (hD : D.WellFormed)
     (hσc : ∀ x ∈ f_d.tyVarCtx.names, (σ.ty x).ClosedIn [])
     {Ω Ω' : BC.Env} (h : BC.Env.LayoutEquivalent D Ω Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
-    BC.Env.LayoutEquivalent D (instantiateEnvWithSymbols ν σ Ω)
-      (instantiateEnvWithSymbols ν σ Ω') := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hν (sourceCallerSymbols f_d σ saved)
+    BC.Env.LayoutEquivalent D (instantiateEnvWithSymbolicIds ν σ Ω)
+      (instantiateEnvWithSymbolicIds ν σ Ω') := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hν (sourceCallerSymbolicIds f_d σ saved)
   have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
-      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν := by
-    apply BC.Value.substSymbols_congr
+      (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν := by
+    apply BC.Ty.substSymbolicIds_congr
     intro s hs
     apply hη
     apply Finset.mem_union_right
-    exact (mem_foldl_union (fun a => (σ.applyTy a).symbols)
+    exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds)
       f_d.typeVars ∅ s).mpr (Or.inr ⟨a, ha, hs⟩)
-  unfold BC.Env.LayoutEquivalent instantiateEnvWithSymbols at *
+  unfold BC.Env.LayoutEquivalent instantiateEnvWithSymbolicIds at *
   generalize Ω.bindings = ps, Ω'.bindings = qs at *
   induction h with
   | nil => exact .nil
   | cons hp hs ih =>
       have hpw := hw _ (List.mem_cons_self ..)
       have hqw := hw' _ (List.mem_cons_self ..)
-      have hv := ((hp.2.substSymbols η.symm).substRec hD (σ := σ) hσc
-        (hpw.substSymbols η.symm).toL (hqw.substSymbols η.symm).toL).substSymbols η
+      have hv := ((hp.2.substSymbolicIds η.symm).substRec hD (σ := σ) hσc
+        (hpw.substSymbolicIds η.symm).toL (hqw.substSymbolicIds η.symm).toL).substSymbolicIds η
       rw [instantiate_value_conjugate_wellFormed σ ν η himages _ hpw.toL,
         instantiate_value_conjugate_wellFormed σ ν η himages _ hqw.toL] at hv
       exact .cons ⟨hp.1, hv⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
           (fun p hp => hw' p (List.mem_cons_of_mem _ hp)))
 
-theorem EnvPendingLayout.substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvPendingLayout.substSymbolicIds {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : BC.Env} (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (h : EnvPendingLayout D Δ Γ Ω Ω') (ρ : SymbolId → SymbolId) :
-    EnvPendingLayout D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+    (h : EnvPendingLayout D Δ Γ Ω Ω') (ρ : SymbolicId → SymbolicId) :
+    EnvPendingLayout D Δ Γ (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ) := by
   obtain ⟨Ω_m, hs, hv, hwm, hl⟩ := h
-  refine ⟨Ω_m.substSymbols ρ, envSubtype_renameSymbols ρ hD hw hs, fun hvρ => ?_,
-    env_wellFormed_substSymbols ρ hwm, env_layout_substSymbols hl ρ⟩
-  refine env_allValid_substSymbols ρ (hv ?_)
+  refine ⟨Ω_m.substSymbolicIds ρ, envSubtype_renameSymbolicIds ρ hD hw hs, fun hvρ => ?_,
+    env_wellFormed_substSymbolicIds ρ hwm, env_layout_substSymbolicIds hl ρ⟩
+  refine env_allValid_substSymbolicIds ρ (hv ?_)
   intro x v hq
-  have hm : (x, v.substSymbols ρ) ∈ (Ω.substSymbols ρ).bindings :=
+  have hm : (x, v.substSymbolicIds ρ) ∈ (Ω.substSymbolicIds ρ).bindings :=
     List.mem_map.mpr ⟨(x, v), hq, rfl⟩
-  exact (allValidLifetimes_substSymbols ρ Γ v).mp (hvρ _ _ hm)
+  exact (allValidLifetimes_substSymbolicIds ρ Γ v).mp (hvρ _ _ hm)
 
 /-- The environment component of `OutcomeLayout` under a symbol renaming. -/
-theorem layoutOrPending_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem layoutOrPending_substSymbolicIds {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {r : BC.Result} {Ω Ω' : BC.Env} (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (h : BC.Env.LayoutEquivalent D Ω Ω' ∨ (r = .unit ∧ EnvPendingLayout D Δ Γ Ω Ω'))
-    (ρ : SymbolId → SymbolId) :
-    BC.Env.LayoutEquivalent D (Ω.substSymbols ρ) (Ω'.substSymbols ρ) ∨
-      (r = .unit ∧ EnvPendingLayout D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ)) := by
+    (ρ : SymbolicId → SymbolicId) :
+    BC.Env.LayoutEquivalent D (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ) ∨
+      (r = .unit ∧ EnvPendingLayout D Δ Γ (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ)) := by
   rcases h with h | ⟨hu, h⟩
-  · exact .inl (env_layout_substSymbols h ρ)
-  · exact .inr ⟨hu, h.substSymbols hD hw ρ⟩
+  · exact .inl (env_layout_substSymbolicIds h ρ)
+  · exact .inr ⟨hu, h.substSymbolicIds hD hw ρ⟩
 
 /-- The environment component of `OutcomeLayout` followed by a layout equivalence. -/
 theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -328,9 +328,9 @@ theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 theorem SourceResult.recheck
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
-    {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
+    {ν₀ ρ' : SymbolicId → SymbolicId} {imported S S' : Finset SymbolicId}
     {Out : Set BC.Outcome} {out : Outcome}
-    (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
+    (himport : sourceCallerSymbolicIds f_d σ saved ⊆ imported)
     (hρ' : PreparedCheckingMap (imported.image ν₀) S' ρ')
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E Out out) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' E Out out := by
@@ -338,7 +338,7 @@ theorem SourceResult.recheck
   unfold SourceResult
   simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
   have hresult : Outcome.NamespaceResult ν₀ imported
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ'
+      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ'
         (imported.image ν₀) ∅ Out o} out := by
     cases out with
     | outOfFuel => trivial
@@ -353,30 +353,30 @@ theorem SourceResult.recheck
             subst Ξ
             obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
             obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
-              hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbols
+              hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbolicIds
             have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
-                ((σ.applyTy a).substSymbols ν₀).substSymbols η =
-                  (σ.applyTy a).substSymbols ν₀ := by
+                ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds η =
+                  (σ.applyTy a).substSymbolicIds ν₀ := by
               calc
-                _ = ((σ.applyTy a).substSymbols ν₀).substSymbols id := by
-                  apply BC.Value.substSymbols_congr
+                _ = ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds id := by
+                  apply BC.Ty.substSymbolicIds_congr
                   intro s hs
-                  rw [BC.Value.symbols_substSymbols] at hs
+                  rw [BC.Ty.symbolicIds_substSymbolicIds] at hs
                   obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
                   apply hfixed
                   apply Finset.mem_image.mpr
                   refine ⟨t, himport (Finset.mem_union_right _ ?_), rfl⟩
-                  exact (mem_foldl_union (fun a => (σ.applyTy a).symbols)
+                  exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds)
                     f_d.typeVars ∅ t).mpr (Or.inr ⟨a, ha, ht⟩)
-                _ = _ := BC.Value.substSymbols_id _
-            have hΩ' := layoutOrPending_substSymbols hinv.core.wellFormedAndLive.declsWf
+                _ = _ := BC.Ty.substSymbolicIds_id _
+            have hΩ' := layoutOrPending_substSymbolicIds hinv.core.wellFormedAndLive.declsWf
               (actual_source_wellFormed hinv μ) hΩ η
             rw [instantiate_source_env_checking_map σ ν₀ ν₀ ρ ρ' η
               himages Ω_s hws hmap] at hΩ'
             have hp' : PreparedSourceNamespace (imported.image ν₀) ∅
-                (Ω_s.substSymbols ρ') := by
+                (Ω_s.substSymbolicIds ρ') := by
               simp only [PreparedSourceNamespace, Finset.union_empty,
-                BC.Env.symbols_substSymbols]
+                BC.Env.symbolicIds_substSymbolicIds]
               apply Finset.disjoint_left.mpr
               intro s hs hf
               obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
@@ -387,7 +387,7 @@ theorem SourceResult.recheck
               change η (μ s) = ν₀ s
               rw [ha s hs]
               exact hfixed _ (Finset.mem_image.mpr ⟨s, hs, rfl⟩)
-            · simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp] using hΩ'
+            · simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp] using hΩ'
             · intro r' Ξ' Ω' he
               cases he
               exact ⟨hsig, hws, hp'⟩
@@ -402,12 +402,12 @@ theorem SourceResult.recheck
 theorem SourceResult.of_checkingFamily
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env) {E : Env}
-    {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
+    {ν₀ ρ₀ : SymbolicId → SymbolicId} {imported S : Finset SymbolicId}
     {Out C : Set BC.Outcome} {out : Outcome}
     (hD : D.WellFormed) (hσc : ∀ x, (σ.ty x).ClosedIn [])
     (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
     (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
-      (fun Ω => Ω.substSymbols ρ₀) Out o)
+      (fun Ω => Ω.substSymbolicIds ρ₀) Out o)
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E C out) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ E Out out := by
   obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
@@ -415,9 +415,9 @@ theorem SourceResult.of_checkingFamily
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
     intro s hs
     exact (Finset.notMem_empty s hs).elim
-  have hfamily : ∀ o, SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+  have hfamily : ∀ o, SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) ∅ C o →
-      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ (ρ ∘ ρ₀)
+      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ (ρ ∘ ρ₀)
         (imported.image ν₀) ∅ Out o := by
     intro o ho
     obtain ⟨q, hq, hactual, hqgood⟩ := ho
@@ -432,10 +432,10 @@ theorem SourceResult.of_checkingFamily
             obtain ⟨hsig, hw⟩ := hpgood r Ξ Ω rfl
             have hwq := hqw r Ξ Ωq rfl
             have hrel := source_env_layout_instantiate (σ := σ) saved hν₀ hD (fun x _ => hσc x)
-              (env_layout_substSymbols hΩ ρ)
-              (env_wellFormed_substSymbols ρ hwq)
-              (env_wellFormed_substSymbols ρ (env_wellFormed_substSymbols ρ₀ hw))
-            rw [BC.Env.substSymbols_comp] at hrel
+              (env_layout_substSymbolicIds hΩ ρ)
+              (env_wellFormed_substSymbolicIds ρ hwq)
+              (env_wellFormed_substSymbolicIds ρ (env_wellFormed_substSymbolicIds ρ₀ hw))
+            rw [BC.Env.substSymbolicIds_comp] at hrel
             cases o with
             | state ra Ξa Ωa =>
                 obtain ⟨hra, hΞa, hΩa⟩ := hactual
@@ -444,7 +444,7 @@ theorem SourceResult.of_checkingFamily
                 cases he
                 refine ⟨hsig, hw, ?_⟩
                 simp only [PreparedSourceNamespace, Finset.union_empty,
-                  BC.Env.symbols_substSymbols]
+                  BC.Env.symbolicIds_substSymbolicIds]
                 apply Finset.disjoint_left.mpr
                 intro s hs hforbidden
                 obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
@@ -462,7 +462,7 @@ theorem SourceResult.of_checkingFamily
 theorem SourceResult.sequence_exit
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {E : Env}
-    {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
+    {ν₀ : SymbolicId → SymbolicId} {imported K S : Finset SymbolicId}
     {Out : Set BC.Outcome} {cont : (o : BC.Outcome) → o ∈ Out → Set BC.Outcome}
     {out : Outcome}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E Out out)
@@ -472,9 +472,9 @@ theorem SourceResult.sequence_exit
       (⋃ (p) (hp : p ∈ Out), cont p hp) out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
-      (ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      (ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) Out o) :
-      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) (⋃ (p) (hp : p ∈ Out), cont p hp) o := by
     obtain ⟨p, hp, hr, hw⟩ := ho
     have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by

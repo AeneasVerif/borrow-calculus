@@ -34,7 +34,7 @@ private theorem nestPath_functional {cut source target target' : Path}
 
 theorem Env.freshReserved_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {v : Value} {p f : BC.Value} {ℓ : LoanId} {α β : Lifetime}
+    {π : Path} {v : Value} {p f : BC.Ty} {ℓ : LoanId} {α β : Lifetime}
     {γ : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hpf : BC.Compat D p f)
@@ -247,7 +247,7 @@ theorem Env.freshReserved_weak
 
 theorem Env.freshMutable_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {v : Value} {p : BC.Value} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
+    {π : Path} {v : Value} {p : BC.Ty} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hp : p.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α p []) Ω') :

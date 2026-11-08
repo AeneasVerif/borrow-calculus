@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 discharging saved-caller identity from the actual CALL freshness witness. -/
 theorem callee_rename_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -49,7 +49,7 @@ theorem callee_rename_realization
 image. Its real lift still fixes every saved caller lifetime and layout. -/
 theorem callee_collapse_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))

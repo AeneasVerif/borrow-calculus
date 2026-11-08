@@ -13,7 +13,7 @@ def activationCurrentPrefix (res vis : Bool) (β : Option Lifetime) : PathElems 
   if res then .loan :: reservedFuturePath vis β [.loan] else reservedFuturePath vis β [.loan]
 
 theorem Read.activationCyclic_wrap {res vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
-    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Ty} {ts_l : List BC.Ty}
     {cut v : Value} {Q : PathElems} (hr : Read cut Q v) :
     Read (if res then
       .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -34,7 +34,7 @@ theorem Read.activationCyclic_wrap {res vis : Bool} {ℓ : LoanId} {β₀ : Life
         List.cons_append] using h
 
 private theorem Read.activationCyclic_origin {res vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
-    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Ty} {ts_l : List BC.Ty}
     {cut v : Value} {Q : PathElems}
     (hr : Read (if res then
       .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -105,7 +105,7 @@ section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
   {current cut : Value}
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
   (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))

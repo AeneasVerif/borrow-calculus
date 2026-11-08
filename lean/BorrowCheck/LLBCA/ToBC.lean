@@ -22,7 +22,7 @@ set_option linter.unusedVariables false in
 /-- Total conversion of an LLBC^α value to its BC type. -/
 @[equations "Conversion from LLBCα values to BC types",
   typst "tobc" [false] false]
-def Value.toBC : Value → BC.Value
+def Value.toBC : Value → BC.Ty
   | .lit none lv => .lit lv.toBC
   | .lit (some (_, false)) lv => .lit lv.toBC
   | .lit (some (s, true)) lv => .symbolic s lv.toBC
@@ -81,7 +81,7 @@ set_option linter.unusedVariables false in
     Definition (shared core view)). -/
 @[equations "Shared core view of LLBCα values",
   typst "psharedcore" [true, true] false]
-def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
+def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .lit none lv => .lit (.val lv.lit)
   | .lit (some (s, vis)) lv => .symbolic s (.val lv.lit)
   | .var a v => .var a
@@ -117,11 +117,11 @@ termination_by v => sizeOf v
 
 /-- Convert using the symbolic namespace chosen by the simulation. -/
 @[typst "tobcWithSymbols" [true, false] false]
-def Value.toBCWithSymbols (σ : SymbolId → SymbolId) (v : Value) : BC.Value :=
-  v.toBC.substSymbols σ
+def Value.toBCWithSymbolicIds (σ : SymbolicId → SymbolicId) (v : Value) : BC.Ty :=
+  v.toBC.substSymbolicIds σ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/
-def bindingsToBC (bindings : List (Binder × Value)) : List (String × BC.Value) :=
+def bindingsToBC (bindings : List (Binder × Value)) : List (String × BC.Ty) :=
   bindings.filterMap fun (b, v) =>
     match b with
     | .named x => some (x, v.toBC)
@@ -137,8 +137,8 @@ def Env.toBC (Ω : Env) : BC.Env :=
   ⟨bindingsToBC Ω.curFrame.bindings⟩
 
 @[typst "tobcWithSymbols" [true, false] false]
-def Env.toBCWithSymbols (σ : SymbolId → SymbolId) (Ω : Env) : BC.Env :=
-  Ω.toBC.substSymbols σ
+def Env.toBCWithSymbolicIds (σ : SymbolicId → SymbolicId) (Ω : Env) : BC.Env :=
+  Ω.toBC.substSymbolicIds σ
 
 end BorrowCheck.LLBCA
 

@@ -32,11 +32,11 @@ namespace BorrowCheck.BC
     (`∅` allowed), together with an instantiation of type variables. -/
 structure Subst where
   /-- `σ(α)`: the free lifetime `α` is mapped to the optional lifetime `σ(α)`. -/
-  lft : Lifetime → Option Lifetime
+  lftVars : Lifetime → Option Lifetime
   /-- `σ(a)`: the type variable `a` is instantiated by `σ(a)`. -/
-  ty : String → Value
+  tyVars : String → Ty
 
-attribute [typst "tsubst" [true, true] false] Subst.lft Subst.ty
+attribute [typst "tsubst" [true, true] false] Subst.lftVars Subst.tyVars
 
 /-- `{lifetimes[i] ↦ α?_i, typeVars[j] ↦ τ_j}`: the substitution of the
     arguments `αs`, `τs` for the parameters `lifetimes`, `typeVars` of a
@@ -46,12 +46,12 @@ attribute [typst "tsubst" [true, true] false] Subst.lft Subst.ty
     counts. -/
 @[typst "signatureSubst" [true, true, true, true] false]
 def Subst.ofParams (lifetimes : List Lifetime) (typeVars : List String)
-    (αs : List (Option Lifetime)) (τs : List Value) : Subst where
-  lft α :=
+    (αs : List (Option Lifetime)) (τs : List Ty) : Subst where
+  lftVars α :=
     match lifetimes.findIdx? (fun β => decide (β = α)) with
     | some i => (αs[i]?).getD none
     | none => none
-  ty a :=
+  tyVars a :=
     match typeVars.findIdx? (fun b => decide (b = a)) with
     | some j => (τs[j]?).getD (.var a)
     | none => .var a
@@ -63,7 +63,7 @@ def Subst.ofParams (lifetimes : List Lifetime) (typeVars : List String)
     without requiring any well-formedness assumptions). -/
 @[typst "dsubstparams" [true, true, true] false]
 def TypeDecl.substParams (T_d : TypeDecl) (αs : List (Option Lifetime))
-    (τs : List Value) : Subst :=
+    (τs : List Ty) : Subst :=
   Subst.ofParams (T_d.lifetimes.map LftBinder.name) (T_d.typeVars.map TyVarBinder.name)
     αs τs
 
@@ -73,7 +73,7 @@ def TypeDecl.substParams (T_d : TypeDecl) (αs : List (Option Lifetime))
     case out for the input, output and local types. -/
 @[typst "dsubstparams" [true, true, true] false]
 def FunDecl.substParams (f_d : FunDecl) (αs : List (Option Lifetime))
-    (τs : List Value) : Subst :=
+    (τs : List Ty) : Subst :=
   Subst.ofParams f_d.lifetimes f_d.typeVars αs τs
 
 /-- `σ` completed by the identity on the lifetimes it maps to `∅`. The function
@@ -83,8 +83,8 @@ def FunDecl.substParams (f_d : FunDecl) (αs : List (Option Lifetime))
     and leaving the lifetimes `f_d` does not bind unchanged. -/
 @[typst "substorid" [true] false]
 def Subst.orId (σ : Subst) : Subst where
-  lft α := some ((σ.lft α).getD α)
-  ty := σ.ty
+  lftVars α := some ((σ.lftVars α).getD α)
+  tyVars := σ.tyVars
 
 /-- The substitution of the lifetime renaming `ρ` and of the type
     instantiation `θ`: `σ(α) = ρ(α)` and `σ(a) = θ(a)`. The rules
@@ -93,29 +93,29 @@ def Subst.orId (σ : Subst) : Subst where
     lifetimes (`SubstFresh` states the injectivity and the freshness of the
     renamed lifetimes). -/
 @[typst "substofrenaming" [true, true] false]
-def Subst.ofRenaming (ρ : Lifetime → Lifetime) (θ : String → Value) : Subst where
-  lft α := some (ρ α)
-  ty := θ
+def Subst.ofRenaming (ρ : Lifetime → Lifetime) (θ : String → Ty) : Subst where
+  lftVars α := some (ρ α)
+  tyVars := θ
 
 /-- `σ(α)` at a position of the syntax that has no `∅` (the lifetime arguments
     of a call, of a function-pointer creation): a lifetime that `σ` maps to `∅`
     is left unchanged. The substitutions applied to statements (`Subst.orId`,
     `Subst.ofRenaming`) map no lifetime to `∅`, so this case does not occur. -/
 @[typst "tsubst" [true, true] false]
-def Subst.renameLft (σ : Subst) (α : Lifetime) : Lifetime := (σ.lft α).getD α
+def Subst.renameLft (σ : Subst) (α : Lifetime) : Lifetime := (σ.lftVars α).getD α
 
 /-- The substitution `σ` seen from under a function-pointer binder: the bound
     lifetimes of the types it substitutes are shifted. -/
 def Subst.shift (σ : Subst) : Subst where
-  lft := σ.lft
-  ty a := (σ.ty a).shiftLft 0
+  lftVars := σ.lftVars
+  tyVars a := (σ.tyVars a).shiftLft 0
 
 /-- `σ(ℓ^?)`: apply `σ` to an optional lifetime variable of a type. A free
     lifetime `α` is mapped to `σ(α)` (possibly `∅`); a bound lifetime and `∅`
     are unchanged. -/
 @[typst "tsubst" [true, true] false]
 def LftVar.subst (σ : Subst) : Option LftVar → Option LftVar
-  | some (.free α) => LftVar.ofOpt (σ.lft α)
+  | some (.free α) => LftVar.ofOpt (σ.lftVars α)
   | some (.bound b) => some (.bound b)
   | none => none
 
@@ -125,9 +125,9 @@ def LftVar.subst (σ : Subst) : Option LftVar → Option LftVar
     lifetimes of the substituted types are shifted (the reference only
     substitutes closed types, for which shifting is the identity). -/
 @[typst "tsubst" [true, true] false]
-def Value.subst : Subst → Value → Value
+def Ty.subst : Subst → Ty → Ty
   | _, .lit l => .lit l
-  | σ, .var a => σ.ty a
+  | σ, .var a => σ.tyVars a
   | σ, .mutBorrow α τ_p τ_c =>
       .mutBorrow (LftVar.subst σ α) (τ_p.subst σ) (τ_c.subst σ)
   | σ, .mutLoan α τ => .mutLoan (LftVar.subst σ α) (τ.subst σ)
@@ -140,17 +140,17 @@ def Value.subst : Subst → Value → Value
       .resLoan (LftVar.subst σ α) (τ_p.subst σ) (τ_c.subst σ)
         (LftVar.subst σ β) (τ_f.subst σ)
   | σ, .box τ => .box (τ.subst σ)
-  | σ, .tuple τs => .tuple (τs.map (Value.subst σ))
+  | σ, .tuple τs => .tuple (τs.map (Ty.subst σ))
   | σ, .adt T αs τs =>
-      .adt T (αs.map (LftVar.subst σ)) (τs.map (Value.subst σ))
+      .adt T (αs.map (LftVar.subst σ)) (τs.map (Ty.subst σ))
   | σ, .cons T n τs υs =>
-      .cons T n (τs.map (Value.subst σ))
-        (υs.map (Value.subst σ))
+      .cons T n (τs.map (Ty.subst σ))
+        (υs.map (Ty.subst σ))
   | σ, .bot τ => .bot (τ.subst σ)
   | σ, .fnPtr n C τs τ =>
       .fnPtr n
         (C.map (fun c => ⟨LftVar.subst σ c.shorter, LftVar.subst σ c.longer⟩))
-        (τs.map (Value.subst σ.shift)) (τ.subst σ.shift)
+        (τs.map (Ty.subst σ.shift)) (τ.subst σ.shift)
   | _, .symbolic s τ => .symbolic s τ
   | σ, .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
 
@@ -163,7 +163,7 @@ def Operand.subst (σ : Subst) : Operand → Operand
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map (Operand.subst σ))
   | .cons T n τs ops =>
-      .cons T n (τs.map (Value.subst σ)) (ops.map (Operand.subst σ))
+      .cons T n (τs.map (Ty.subst σ)) (ops.map (Operand.subst σ))
 
 /-- `σ(rv)`: apply `σ` inside an rvalue. -/
 @[typst "tsubst" [true, true] false]
@@ -177,7 +177,7 @@ def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
   | .cast op₀ τ_int => .cast (op₀.subst σ) τ_int
   | .new op₀ => .new (op₀.subst σ)
   | .fnPtr f n ℓs τs =>
-      .fnPtr f n (ℓs.map (LftVar.rename σ.renameLft)) (τs.map (Value.subst σ))
+      .fnPtr f n (ℓs.map (LftVar.rename σ.renameLft)) (τs.map (Ty.subst σ))
 
 mutual
 
@@ -188,7 +188,7 @@ def Statement.subst (σ : Subst) : Statement → Statement
   | .abort => .abort
   | .free p => .free p
   | .call p f αs τs ops =>
-      .call p f (αs.map σ.renameLft) (τs.map (Value.subst σ))
+      .call p f (αs.map σ.renameLft) (τs.map (Ty.subst σ))
         (ops.map (Operand.subst σ))
   | .callPtr p op αs ops =>
       .callPtr p (op.subst σ) (αs.map σ.renameLft) (ops.map (Operand.subst σ))
@@ -236,9 +236,9 @@ end
     (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 @[typst "dfieldtypes" [true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
+    (αs : List (Option Lifetime)) (τs : List Ty) : List Ty :=
   let σ := T_d.substParams αs τs
-  (T_d.ctor n).types.map (Value.subst σ)
+  (T_d.ctor n).types.map (Ty.subst σ)
 
 /-- The field types of a constructor are as many as its fields: lets `grind`
     discharge the index bounds of `T_d.fieldTypes n αs τs` (in proofs and
@@ -247,7 +247,7 @@ def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     reference, `doc/BC/13-well-formed.typ`). -/
 @[grind =]
 theorem TypeDecl.length_fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) :
+    (αs : List (Option Lifetime)) (τs : List Ty) :
     (T_d.fieldTypes n αs τs).length = (T_d.ctor n).fields.length := by
   simp [TypeDecl.fieldTypes, Constructor.types]
 
@@ -264,7 +264,7 @@ def TypeDecl.emptyLftArgs (T_d : TypeDecl) : List (Option Lifetime) :=
     constraints of `f_d`, instantiated by `σ`, in declaration order
     (`doc/BC/11-rvalue.typ`, Definition (instantiated signature)). -/
 def FunDecl.instConstraints (f_d : FunDecl) (σ : Subst) : List LftOptConstraint :=
-  f_d.lifetimeConstraints.map (fun c => ⟨σ.lft c.shorter, σ.lft c.longer⟩)
+  f_d.lifetimeConstraints.map (fun c => ⟨σ.lftVars c.shorter, σ.lftVars c.longer⟩)
 
 /-- `sig_𝒟(f, γs, αs, τs)` for `𝒟[f] = f_d`: the type of a pointer to `f`
     instantiated with the (free) lifetime arguments `αs` and the type arguments
@@ -282,12 +282,12 @@ def FunDecl.instConstraints (f_d : FunDecl) (σ : Subst) : List LftOptConstraint
     the name: the lookup `𝒟[f] = f_d` is a separate premise of the rules that
     use it. -/
 def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option Lifetime))
-    (τs : List Value) : Value :=
+    (τs : List Ty) : Ty :=
   let σ := f_d.substParams αs τs
   let C := f_d.instConstraints σ
-  .fnPtr γs.length (LftOptConstraint.closeBody γs C)
-    (f_d.inputs.map (fun p => (Value.subst σ p.2).closeBody γs))
-    ((Value.subst σ f_d.output).closeBody γs)
+  .fnPtr γs.length (LftOptConstraint.close γs C)
+    (f_d.inputs.map (fun p => (Ty.subst σ p.2).close γs))
+    ((Ty.subst σ f_d.output).close γs)
 
 /-- `sig_𝒟(f, γs, αs, τs)`: the instantiated signature of the function `f`
     declared in `𝒟` (`FunDecl.sig`). The lookup is total: an undeclared function
@@ -295,7 +295,7 @@ def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option Lifeti
     declaration exists, so the default is never observed. -/
 @[typst "tfnsig" [true, true, true, true, true] false]
 def DeclCtx.fnSig (D : DeclCtx) (f : String) (γs : List Lifetime)
-    (αs : List (Option Lifetime)) (τs : List Value) : Value :=
+    (αs : List (Option Lifetime)) (τs : List Ty) : Ty :=
   match D.funs.find? (·.name = f) with
   | some f_d => f_d.sig γs αs τs
   | none => default
@@ -306,9 +306,9 @@ def DeclCtx.fnSig (D : DeclCtx) (f : String) (γs : List Lifetime)
     the lifetimes of bottom and constructor layout annotations and of the
     constraints of function pointers. Bound lifetimes are left unchanged.
     Rendered as the application `g(τ)` of the substitution `g` (e.g.
-    `Value.replaceDead`). -/
+    `Ty.replaceDead`). -/
 @[typst "tsubst" [true, true] false]
-def Value.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Value → Value
+def Ty.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Ty → Ty
   | .lit l => .lit l
   | .var a => .var a
   | .mutBorrow α τ_p τ_c =>
@@ -322,14 +322,14 @@ def Value.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Value → 
       .resLoan (LftVar.mapFree g α) (τ_p.mapOptLifetimes g) (τ_c.mapOptLifetimes g)
         (LftVar.mapFree g β) (τ_f.mapOptLifetimes g)
   | .box τ => .box (τ.mapOptLifetimes g)
-  | .tuple τs => .tuple (τs.map (Value.mapOptLifetimes g))
-  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Value.mapOptLifetimes g))
+  | .tuple τs => .tuple (τs.map (Ty.mapOptLifetimes g))
+  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Ty.mapOptLifetimes g))
   | .cons T n τs υs =>
-      .cons T n (τs.map (Value.mapOptLifetimes g)) (υs.map (Value.mapOptLifetimes g))
+      .cons T n (τs.map (Ty.mapOptLifetimes g)) (υs.map (Ty.mapOptLifetimes g))
   | .bot τ => .bot (τ.mapOptLifetimes g)
   | .fnPtr n C τs τ =>
       .fnPtr n (LftVarConstraint.mapFree g C)
-        (τs.map (Value.mapOptLifetimes g)) (τ.mapOptLifetimes g)
+        (τs.map (Ty.mapOptLifetimes g)) (τ.mapOptLifetimes g)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimes g) (τ₁.mapOptLifetimes g)
@@ -339,8 +339,8 @@ open Classical in
     lifetime and every free lifetime that is dead in `Γ`
     (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Replacing the dead
     lifetimes*): `replace_dead(Γ, γ, α?) ::= if Γ ⊢ dead(α?) then γ else α?`.
-    It is applied to types by `Value.replaceDead`. -/
-noncomputable def LftCtx.substDead (Γ : LftCtx) (γ : Lifetime) :
+    It is applied to types by `Ty.replaceDead`. -/
+noncomputable def LftCtx.replaceDead (Γ : LftCtx) (γ : Lifetime) :
     Option Lifetime → Option Lifetime :=
   fun α => if LftDead Γ α then some γ else α
 
@@ -348,17 +348,17 @@ noncomputable def LftCtx.substDead (Γ : LftCtx) (γ : Lifetime) :
     lifetime of `τ` that is dead in `Γ`, including in the lifetime constraints of
     function pointers; the bound lifetimes are left unchanged
     (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Replacing the dead
-    lifetimes*). It applies `LftCtx.substDead` to the lifetimes of `τ`
-    homomorphically (`Value.mapOptLifetimes`). -/
+    lifetimes*). It applies `LftCtx.replaceDead` to the lifetimes of `τ`
+    homomorphically (`Ty.mapOptLifetimes`). -/
 @[reducible, typst "preplacedead" [true, true, true] false]
-noncomputable def Value.replaceDead (Γ : LftCtx) (γ : Lifetime) (τ : Value) : Value :=
-  τ.mapOptLifetimes (Γ.substDead γ)
+noncomputable def Ty.replaceDead (Γ : LftCtx) (γ : Lifetime) (τ : Ty) : Ty :=
+  τ.mapOptLifetimes (Γ.replaceDead γ)
 
-/-- Like `Value.mapOptLifetimes` (in particular, the bound lifetimes are left
+/-- Like `Ty.mapOptLifetimes` (in particular, the bound lifetimes are left
     unchanged), but leaves the layout annotations untouched:
     the type carried by a bottom and the type arguments of a constructor
-    application (the parts ignored by `Value.AllValidLifetimes`). -/
-def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Value → Value
+    application (the parts ignored by `Ty.ValidLifetimes`). -/
+def Ty.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Ty → Ty
   | .lit l => .lit l
   | .var a => .var a
   | .mutBorrow α τ_p τ_c =>
@@ -373,13 +373,13 @@ def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Va
       .resLoan (LftVar.mapFree g α) (τ_p.mapOptLifetimesNoLayout g) (τ_c.mapOptLifetimesNoLayout g)
         (LftVar.mapFree g β) (τ_f.mapOptLifetimesNoLayout g)
   | .box τ => .box (τ.mapOptLifetimesNoLayout g)
-  | .tuple τs => .tuple (τs.map (Value.mapOptLifetimesNoLayout g))
-  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Value.mapOptLifetimesNoLayout g))
-  | .cons T n τs υs => .cons T n τs (υs.map (Value.mapOptLifetimesNoLayout g))
+  | .tuple τs => .tuple (τs.map (Ty.mapOptLifetimesNoLayout g))
+  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Ty.mapOptLifetimesNoLayout g))
+  | .cons T n τs υs => .cons T n τs (υs.map (Ty.mapOptLifetimesNoLayout g))
   | .bot τ => .bot τ
   | .fnPtr n C τs τ =>
       .fnPtr n (LftVarConstraint.mapFree g C)
-        (τs.map (Value.mapOptLifetimesNoLayout g)) (τ.mapOptLifetimesNoLayout g)
+        (τs.map (Ty.mapOptLifetimesNoLayout g)) (τ.mapOptLifetimesNoLayout g)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimesNoLayout g) (τ₁.mapOptLifetimesNoLayout g)
@@ -402,7 +402,7 @@ def LftCtx.substLifetimes
 
 /-- `σ(τ)`: map `σ` over every free lifetime stored in `τ`. -/
 @[typst "lsubst" [true, true] false]
-def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
+def Ty.substLifetimes (σ : Lifetime → Lifetime) : Ty → Ty
   | .lit l => .lit l
   | .var name => .var name
   | .mutBorrow α τ_p τ_c =>
@@ -421,17 +421,17 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .resLoan (α.map (LftVar.rename σ)) (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
         (β.map (LftVar.rename σ)) (τ_f.substLifetimes σ)
   | .box τ => .box (τ.substLifetimes σ)
-  | .tuple τs => .tuple (τs.map (Value.substLifetimes σ))
+  | .tuple τs => .tuple (τs.map (Ty.substLifetimes σ))
   | .adt T αs τs =>
-      .adt T (αs.map (fun α => α.map (LftVar.rename σ))) (τs.map (Value.substLifetimes σ))
+      .adt T (αs.map (fun α => α.map (LftVar.rename σ))) (τs.map (Ty.substLifetimes σ))
   | .cons T n τs υs =>
-      .cons T n (τs.map (Value.substLifetimes σ))
-        (υs.map (Value.substLifetimes σ))
+      .cons T n (τs.map (Ty.substLifetimes σ))
+        (υs.map (Ty.substLifetimes σ))
   | .bot τ => .bot (τ.substLifetimes σ)
   | .fnPtr n C τs τ =>
       .fnPtr n (C.map (fun c =>
           ⟨c.shorter.map (LftVar.rename σ), c.longer.map (LftVar.rename σ)⟩))
-        (τs.map (Value.substLifetimes σ)) (τ.substLifetimes σ)
+        (τs.map (Ty.substLifetimes σ)) (τ.substLifetimes σ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substLifetimes σ) (τ₁.substLifetimes σ)

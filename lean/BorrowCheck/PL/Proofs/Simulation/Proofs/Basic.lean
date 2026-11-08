@@ -47,7 +47,7 @@ theorem Rel.lit_inv {n : Nat} {π : Path} {v_l : Value} {lv : BC.Literal.Val}
   | cyclicResBorrow _ _ hr | box _ _ hr | fnPtr _ _ hr =>
       cases hr
 
-theorem Rel.fnPtr_inv {n : Nat} {π : Path} {v_l : Value} {f : String} {τs : List BC.Value}
+theorem Rel.fnPtr_inv {n : Nat} {π : Path} {v_l : Value} {f : String} {τs : List BC.Ty}
     (h : Rel D H Ω σ (n + 1) π v_l (.fnPtr f τs)) : v_l = .fnPtr f τs := by
   cases h with
   | zero hm => exact absurd hm (Nat.succ_ne_zero n)
@@ -78,7 +78,7 @@ theorem Rel.tuple_inv {n : Nat} {π : Path} {v_l : Value} {vs_r : List LLBC.Valu
       cases hr
 
 theorem Rel.adt_inv {n : Nat} {π : Path} {v_l : Value} {T : String} {c : Nat}
-    {τs : List BC.Value} {vs_r : List LLBC.Value}
+    {τs : List BC.Ty} {vs_r : List LLBC.Value}
     (h : Rel D H Ω σ (n + 1) π v_l (.adt T c τs vs_r)) :
     ∃ vs_l, v_l = .adt T c τs vs_l ∧ ∃ hlen : vs_l.length = vs_r.length,
       ∀ i (hi : i < vs_l.length),
@@ -128,7 +128,7 @@ theorem Rel.mutBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId
       cases hr
 
 theorem Rel.shrBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ_r : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.shrBorrow ℓ τ_r)) :
+    {τ_r : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l (.shrBorrow ℓ τ_r)) :
     ∃ π' τ_l, v_l = .ptr π' τ_l ∧ σ.loan ℓ = some π' ∧
       ∀ (ρ_l : LLBC.Path) (v_r : LLBC.Value), LLBC.EnvRead Ω ρ_l (.shrLoan ℓ v_r) →
         ShrBorrowTarget D H Ω σ n π' τ_r v_r := by
@@ -145,7 +145,7 @@ theorem Rel.shrBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId
       cases hr
 
 theorem Rel.cyclicResBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ_r : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicResBorrow ℓ τ_r)) :
+    {τ_r : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicResBorrow ℓ τ_r)) :
     ∃ π' τ_l τ_f v_t v_r ρ_l, v_l = .ptr π' τ_l ∧ σ.loan ℓ = some π' ∧
       LLBC.EnvRead Ω ρ_l (.cyclicResLoan ℓ τ_f v_r) ∧ HeapRead H π' v_t ∧
       v_t.Compatible D τ_r ∧ Rel D H Ω σ n π' v_t v_r := by
@@ -177,7 +177,7 @@ theorem Rel.shrLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
       cases hr
 
 theorem Rel.resLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {v_r : LLBC.Value} {τ : BC.Value}
+    {v_r : LLBC.Value} {τ : BC.Ty}
     (h : Rel D H Ω σ (n + 1) π v_l (.resLoan ℓ v_r τ)) :
     σ.loan ℓ = some π ∧ Rel D H Ω σ (n + 1) π v_l v_r := by
   cases h with
@@ -193,7 +193,7 @@ theorem Rel.resLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
       cases hr
 
 theorem Rel.cyclicMutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ_l : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicMutLoan ℓ τ_l)) :
+    {τ_l : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicMutLoan ℓ τ_l)) :
     ∃ ρ_b τ_b v_r, σ.loan ℓ = some π ∧
       LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b v_r) ∧ Rel D H Ω σ n π v_l v_r := by
   cases h with

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.activateCyclic_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
     {Α_c : BC.LftSet} {current cut : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))

@@ -20,20 +20,20 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
       | .mutBorrow ℓ _ _ _ _ v_c =>
           ∃ w_c, w = .mutBorrow ℓ w_c ∧ ToLLBC D Δ v_c w_c
       | .deadMutBorrow α _ τ_p _ τ_c none =>
-          ∃ τ, w = .bot τ ∧ BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ
+          ∃ τ, w = .bot τ ∧ BC.Compat D ((BC.Ty.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ
       | .deadMutBorrow _ _ _ _ _ (some v₀) => ToLLBC D Δ v₀ w
       | .cyclicMutLoan _ ℓ _ _ τ_f _ =>
           ∃ τ, w = .cyclicMutLoan ℓ τ ∧ BC.Compat D (τ_f.subst Δ.layoutSubst) τ
       | .cyclicMutBorrow ℓ _ α _ τ_p _ τ_c v_c =>
           ∃ τ w_c, w = .cyclicMutBorrow ℓ τ w_c ∧
-            BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ ∧
+            BC.Compat D ((BC.Ty.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ ∧
             ToLLBC D Δ v_c w_c
       | .virtualMutLoan _ _ v₀ _ _ | .fakeMutLoan _ v₀ => ToLLBC D Δ v₀ w
       | .shrLoan _ ℓ _ v₀ => ∃ w₀, w = .shrLoan ℓ w₀ ∧ ToLLBC D Δ v₀ w₀
       | .shrBorrow ℓ _ _ _ τ =>
           ∃ τ', w = .shrBorrow ℓ τ' ∧ BC.Compat D (τ.subst Δ.layoutSubst) τ'
       | .deadShrBorrow α _ τ none =>
-          ∃ τ', w = .bot τ' ∧ BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst) τ'
+          ∃ τ', w = .bot τ' ∧ BC.Compat D ((BC.Ty.shrBorrow α τ).subst Δ.layoutSubst) τ'
       | .deadShrBorrow _ _ _ (some v₀) => ToLLBC D Δ v₀ w
       | .bot (some v₀) _ => ToLLBC D Δ v₀ w
       | .resBorrow _ ℓ _ _ τ_p _ _ _ _ _ =>
@@ -55,7 +55,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
             List.Forall₂ (ToLLBC D Δ) vs ws
       | .bot none τ => ∃ τ', w = .bot τ' ∧ BC.Compat D (τ.subst Δ.layoutSubst) τ'
       | .fnPtr f τs _ _ =>
-          ∃ τs', τs'.map BC.Value.eraseLifetimes =
+          ∃ τs', τs'.map BC.Ty.eraseLifetimes =
               τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes) ∧
             w = .fnPtr f τs' := by
   constructor
@@ -596,7 +596,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
       cases v? with
       | none =>
-          exact ⟨.bot ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst),
+          exact ⟨.bot ((BC.Ty.mutBorrow α τ_p τ_c).subst Δ.layoutSubst),
             .deadMutBorrowNone rfl (.refl) rfl⟩
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
@@ -605,7 +605,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       exact ⟨.cyclicMutLoan ℓ (τ_f.subst Δ.layoutSubst), .cyclicMutLoan rfl (.refl) rfl⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
-      exact ⟨.cyclicMutBorrow ℓ ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) w,
+      exact ⟨.cyclicMutBorrow ℓ ((BC.Ty.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) w,
         .cyclicMutBorrow rfl (.refl) h rfl⟩
   | virtualMutLoan α₀ α v τ τs =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
@@ -621,7 +621,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
   | deadShrBorrow α τ₀ τ v? =>
       cases v? with
       | none =>
-          exact ⟨.bot ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst),
+          exact ⟨.bot ((BC.Ty.shrBorrow α τ).subst Δ.layoutSubst),
             .deadShrBorrowNone rfl (.refl) rfl⟩
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
@@ -649,7 +649,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
         .cyclicResLoan rfl h (.refl) rfl⟩
   | adt T n cons αs τs vs =>
       obtain ⟨ws, h⟩ := ToLLBC.list_exists D Δ vs
-      refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws,
+      refine ⟨.adt T n (τs.map (BC.Ty.subst Δ.layoutSubst)) ws,
         .adt rfl (by simp) h.length_eq ?_ ?_ rfl⟩
       · intro i hi
         simp only [List.getElem_map]
@@ -663,7 +663,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .botSome rfl h⟩
   | fnPtr f τs τ_fn =>
-      exact ⟨.fnPtr f (τs.map (BC.Value.subst Δ.layoutSubst)), .fnPtr rfl (by simp) rfl⟩
+      exact ⟨.fnPtr f (τs.map (BC.Ty.subst Δ.layoutSubst)), .fnPtr rfl (by simp) rfl⟩
 termination_by sizeOf v
 
 theorem ToLLBC.list_exists (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) :

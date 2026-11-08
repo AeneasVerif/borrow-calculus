@@ -128,9 +128,9 @@ only a proof instance; the actual CALL trace still writes directly after pop.
 Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
+    {Ω Ω' : Env} {v old : Value} {τ : BC.Ty} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
-    (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
+    (ht : v.toBC = τ) (hm : τ.Moveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
     (Ω'.pushAnon old).BorrowDepAcyclic := by
@@ -145,8 +145,8 @@ theorem held_moveable_write_acyclic
     rw [findVarPos_cons]
     simp
   have hl : E.lookup 0 = some v := rfl
-  have hfBC : E.toBC.findVarPos x = some 0 := by
-    simp [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.findVarPos,
+  have hfBC : E.toBC.pos x = some 0 := by
+    simp [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.pos,
       List.findIdx?_cons]
   have hlBC : E.toBC.lookup 0 = some τ := by
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using

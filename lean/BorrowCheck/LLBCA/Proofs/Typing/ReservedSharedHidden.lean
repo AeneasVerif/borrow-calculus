@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 theorem SharedSubtypeVT.resLoan_hidden_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {res vis allowDead : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
-    {α : Option Lifetime} {τ_p τ_f τ_view τ : BC.Value} {τs : List BC.Value}
+    {α : Option Lifetime} {τ_p τ_f τ_view τ : BC.Ty} {τs : List BC.Ty}
     {v_c : Value}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).WellFormed
@@ -36,17 +36,17 @@ theorem SharedSubtypeVT.resLoan_hidden_future
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
-    .sharedResLoanActivate rfl rfl rfl (.empty rfl)
+    .sharedResLoanActivate rfl rfl rfl (.emptyDead rfl)
       (BC.Compat.bot rfl (.refl)).symm (BC.Compat.bot rfl hcompat)
   have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ :=
     .mutLoanDeadLeftOld rfl rfl (by decide) hdead hshared
-  exact .resLoan rfl (.deadLe (.empty rfl)) hb (.refl) hcurrent hmem
-    (.transRule hactivate hhide)
+  exact .resLoan rfl (.deadLe (.emptyDead rfl)) hb (.refl) hcurrent hmem
+    (BC.SubtypeM.trans hactivate hhide)
 
 theorem SharedSubtypeVT.resBorrow_mutable_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-    {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
+    {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty}
     (hw : (Value.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f).WellFormed
       D Δ Γ Α allowDead) :
     SharedSubtypeVT D Δ Γ (.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)

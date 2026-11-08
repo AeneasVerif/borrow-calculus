@@ -90,7 +90,7 @@ theorem loopOutOfFuel_case {b : BC.Block}
   exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, .outOfFuel rfl rfl, trivial⟩
 
 theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List Lifetime}
-    {τs : List BC.Value} {ops : List BC.Operand}
+    {τs : List BC.Ty} {ops : List BC.Operand}
     (he : s = .call p f αs τs ops) (hn : n = 0) (ho : o = .outOfFuel) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst n; subst o
@@ -150,7 +150,7 @@ theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
   exact ⟨.abort, .assignAbort rfl (hrv.code_toLLBC hrvCode hs hEnv) rfl, .abort rfl rfl,
     trivial⟩
 
-theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
+theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Ty}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
     (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
@@ -168,7 +168,7 @@ theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ �
   simpa only [BC.Statement.subst] using hfixed hs Ω_l hEnv
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block}
     (he : s = .switch p branches fallback) (hp : Place Γ Ω p .immut (.lit q lv) π)
@@ -192,7 +192,7 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
   exact ⟨o_l, .switchBranch rfl (by simpa only [Capa.toLLBC] using hp_l) hbl hbody, ho, hout⟩
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Block}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     {branches : BC.PartialMap BC.Literal.Val BC.Block} (he : s = .switch p branches (some b))
     (hp : Place Γ Ω p .immut (.lit q lv) π)
     (hn : lv.lit ∉ branches) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
@@ -221,8 +221,8 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
 
 /-- The ordinary target switch observes the original store: the simplification
     of the conditionals (by any expansion) does not change the LLBC image. -/
-theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
-    {q : Option (SymbolId × Bool)} {transparent c : Bool}
+theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolicId}
+    {q : Option (SymbolicId × Bool)} {transparent c : Bool}
     {branches : BC.PartialMap BC.Literal.Val BC.Block} {b_true b_false : BC.Block}
     {Ω_c : Env}
     (he : s = .switch p branches none)
@@ -261,7 +261,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   exact ⟨o_l, .switchBranch rfl hp_lit hbl hbody, ho, hout⟩
 
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)

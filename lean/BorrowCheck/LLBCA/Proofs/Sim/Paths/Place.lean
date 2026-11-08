@@ -100,8 +100,8 @@ theorem EnvWrite.read_written
 inductive WriteRead : Value → PathElems → Value → Prop where
   | base : ∀ {v out : Value} {Pi : PathElems},
       Pi = [] → out = v → WriteRead v Pi out
-  | ifThenElse : ∀ {v child out : Value} {s : SymbolId} {b : Bool}
-      {τ_i_0 τ : BC.Value} {Pi Q : PathElems},
+  | ifThenElse : ∀ {v child out : Value} {s : SymbolicId} {b : Bool}
+      {τ_i_0 τ : BC.Ty} {Pi Q : PathElems},
       v = .ifThenElse s b child τ_i_0 τ → Pi = .ifThenElse :: Q →
       WriteRead child Q out → WriteRead v Pi out
   | derefBox : ∀ {v inner out : Value} {Pi Q : PathElems},
@@ -109,7 +109,7 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       WriteRead inner Q out → WriteRead v Pi out
   | derefMutBorrow : ∀ {v current out : Value}
       {Pi Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p current →
       Pi = .deref :: Q →
       WriteRead current Q out → WriteRead v Pi out
@@ -122,27 +122,27 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .fakeMutLoan α inner → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | resLoan : ∀ {v inner out : Value} {Pi Q : PathElems} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value},
+      {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty},
       v = .resLoan res ℓ α₀ α p inner vis β₀ β f ts → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | activatedResLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
-      {α β : Option Lifetime} {p c f : BC.Value},
+      {α β : Option Lifetime} {p c f : BC.Ty},
       v = .activatedResLoan α p c β f inner → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | activatedResBorrow : ∀ {v inner out : Value} {Pi Q : PathElems}
-      {α β : Option Lifetime} {p f : BC.Value},
+      {α β : Option Lifetime} {p f : BC.Ty},
       v = .activatedResBorrow α p β f inner → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | virtualBottom : ∀ {v inner out : Value}
-      {Pi Q : PathElems} {τ : BC.Value},
+      {Pi Q : PathElems} {τ : BC.Ty},
       v = .bot (some inner) τ → Pi = .bot :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | deadMutBorrow : ∀ {v inner out : Value}
-      {Pi Q : PathElems} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      {Pi Q : PathElems} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some inner) → Pi = .bot :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | deadShrBorrow : ∀ {v inner out : Value}
-      {Pi Q : PathElems} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      {Pi Q : PathElems} {α : Option Lifetime} {τ₀ τ : BC.Ty},
       v = .deadShrBorrow α τ₀ τ (some inner) → Pi = .bot :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | fieldTuple : ∀ {v v_i out : Value} {vs : List Value}
@@ -152,7 +152,7 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       WriteRead v_i Q out → WriteRead v Pi out
   | fieldAdt : ∀ {v v_i out : Value} {T : String} {n : Nat}
       {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value}
+      {τs : List BC.Ty} {vs : List Value}
       {i : Nat} {Pi Q : PathElems},
       v = .adt T n cons αs τs vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
@@ -749,8 +749,8 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
           obtain ⟨out, hw⟩ := read_write_exists hread' nv
           exact ⟨_, .base hlook' hw rfl⟩
 private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {τ_v τ : BC.Value}
-    (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
+    {τ_v τ : BC.Ty}
+    (hD : D.WellFormed) (hwf : BC.Ty.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
     HasType D Δ Γ Α (.bot none τ_v) (.bot τ) := by
   simp only [HasType, Value.toBC]
@@ -759,7 +759,7 @@ private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
 
 /-- The heads a function-pointer visible type cannot have: everything but a
     function-pointer type. -/
-def visibleFnPtrForeignHead : BC.Value → Bool
+def visibleFnPtrForeignHead : BC.Ty → Bool
   | .fnPtr .. => false
   | _ => true
 
@@ -768,7 +768,7 @@ def visibleFnPtrForeignHead : BC.Value → Bool
     function-pointer type. -/
 theorem Value.WellFormed.visibleFnPtr_foreign_absurd {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
-    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
     (hhead : visibleFnPtrForeignHead τ_fn = true) : False := by
   obtain ⟨n, C, τs', τ', rfl⟩ := h.fnPtr_shape

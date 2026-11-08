@@ -41,11 +41,11 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
     (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) →
       EnvRead Ω' (f π) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value},
       EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
       EnvRead Ω' (f π) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -117,11 +117,11 @@ theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path �
       EnvRead Ω' π (.shrLoan vis ℓ α v) →
       ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.shrLoan vis ℓ α v))
     (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value},
       EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) →
       ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value},
       EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
       ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -406,12 +406,12 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hs : EnvRead Ω π_s (.shrLoan true ℓ_s (some g') v_s))
     (hjump :
       (∀ {π_a : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-          {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {Q : Projs} {w : Value},
+          {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
           ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
       (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-          {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+          {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Ty} {τ_s_b : List BC.Ty}
           {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →

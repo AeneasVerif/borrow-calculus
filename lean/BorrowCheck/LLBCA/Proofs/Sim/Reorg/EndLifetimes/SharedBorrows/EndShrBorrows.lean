@@ -337,7 +337,7 @@ private theorem Values.NoHardShrBorrow.of_get {Γ : BC.LftCtx} {vs : List Value}
 
 private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
     (h : ∀ {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
+      {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty},
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLive Γ α₀) :
     v.NoHardShrBorrow Γ := by
   cases v with
@@ -408,7 +408,7 @@ decreasing_by
 theorem Value.noHardShrBorrow_iff_reads {Γ : BC.LftCtx} {v : Value} :
     v.NoHardShrBorrow Γ ↔
       ∀ {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-        {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
+        {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty},
         Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLive Γ α₀ := by
   constructor
   · intro h Pi ℓ α₀ τ₀ α τ hr

@@ -34,8 +34,8 @@ private theorem Read.fakeMutLoan_inner_vtf
 private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {α₀ α : Lifetime}
-    {β : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {β : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (hD : D.WellFormed)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α true)
@@ -44,7 +44,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
     (hseq :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.virtualMutLoan α₀ α source τ_f τs) τ →
@@ -53,7 +53,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   have hsteps := hseq.subtypeSteps
   have htargetInnerWf : target.WellFormed D Δ Γ Α true := by
     exact htargetWf
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D
         (Value.virtualMutLoan α₀ α source τ_f τs) σ →
       CompatType D (Value.fakeMutLoan β target) σ := by
@@ -65,14 +65,14 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
             (Value.virtualMutLoan α₀ α source τ_f τs).toBC.shape := by
               simp only [Value.toBC]
               rw [hto]
-              simp [BC.Value.shape]
+              simp [BC.Ty.shape]
         _ = σ.shape := BC.Compat.toShape hcompat
-    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+    have hwfσ : BC.Ty.WellFormedL D Δ.toBC σ :=
       hcompat.wellFormedL_target hD hsourceWf
     exact BC.Compat.ofShapeRec
         (by
           simp only [Value.toBC]
-          exact BC.Value.WellFormedL.mutLoan_iff.mpr
+          exact BC.Ty.WellFormedL.mutLoan_iff.mpr
             htargetInnerWf.toBC)
         hwfσ
         (by
@@ -83,14 +83,14 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (Value.virtualMutLoan_fakeMutLoan_sharedView
@@ -166,8 +166,8 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {α₀ α : Lifetime}
-    {β : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {β : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (hD : D.WellFormed)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α true)

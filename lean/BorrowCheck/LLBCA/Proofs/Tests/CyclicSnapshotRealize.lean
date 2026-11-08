@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 namespace BorrowCheck.LLBCA
 
 variable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-  (ℓ₂ : LoanId) (α γ h : Lifetime) (β : Option Lifetime) (p c : BC.Value) (v_l : Value)
+  (ℓ₂ : LoanId) (α γ h : Lifetime) (β : Option Lifetime) (p c : BC.Ty) (v_l : Value)
 
 /-- The exposure TODO: the abstract field `ML true ℓ₂ γ γ (SL h u32) []`, typed at the
     content index `{h}` against `ML γ u32`, is realized by appending the erased view

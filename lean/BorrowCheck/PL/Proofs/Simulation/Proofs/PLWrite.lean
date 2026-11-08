@@ -18,7 +18,7 @@ def PLayRel (D : BC.DeclCtx) (v v' : Value) : Prop :=
 
 theorem PLayRel.refl (v : Value) : PLayRel D v v := fun τ h => ⟨τ, h, .refl⟩
 
-theorem mapM_rel {α : Type} (f : α → Option BC.Value) :
+theorem mapM_rel {α : Type} (f : α → Option BC.Ty) :
     ∀ {vs vs' : List α} (hlen : vs.length = vs'.length),
       (∀ i (hi : i < vs.length) τ, f vs[i] = some τ →
         ∃ τ', f (vs'[i]'(hlen ▸ hi)) = some τ' ∧ BC.Compat D τ τ') →

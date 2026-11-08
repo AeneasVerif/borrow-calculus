@@ -37,10 +37,10 @@ theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem SimpleReorgEnd.checked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω')
+    (h : SimpleReorgEnd (Γ.kill Alpha) Ω Ω')
     (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hn : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' := by
+    (hn : Ω.NoHardShrBorrow (Γ.kill Alpha)) :
+    ReorgEnd.Checked D Δ (Γ.kill Alpha) Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>

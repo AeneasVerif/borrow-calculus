@@ -10,7 +10,7 @@ namespace BorrowCheck.Sim
 open LLBCA
 
 /-- Reading into a bottom without a virtual value only reaches the bottom itself. -/
-theorem read_botNone {τ : BC.Value} {P : PathElems} {r : Value}
+theorem read_botNone {τ : BC.Ty} {P : PathElems} {r : Value}
     (h : Read (.bot none τ) P r) : r = .bot none τ := by
   cases P with
   | nil => exact Read.det h (.base rfl rfl)

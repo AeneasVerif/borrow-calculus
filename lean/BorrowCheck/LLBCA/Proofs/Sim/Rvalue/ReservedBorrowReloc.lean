@@ -64,7 +64,7 @@ All old links are transported by actual nested reads; the held RB supplies
 exactly the new fresh pair. -/
 theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Value}
+    {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hlook : Ω.lookup i = some root) (hcut : MutRead root P current)
     (hwrite : EnvWrite Ω ⟨i, P⟩
@@ -245,7 +245,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst old
           have hroot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
           have hout := hroot.write_pres hw hcut hloanWf
-            (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath hwf.declsWf
+            (by simp only [Value.toBC, BC.Ty.shape]) hnoBot hpath hwf.declsWf
           exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
             hget hwf.bindingsWf hout entry hmem
   · intro π vis k a₀ a f ts hr

@@ -20,7 +20,7 @@ theorem Constructor.length_types (C : Constructor) : C.types.length = C.fields.l
 
 /-- The `k`-th field type of a constructor is the type of its `k`-th field. -/
 theorem Constructor.getElem_types (C : Constructor) (k : Nat) (hk : k < C.types.length) :
-    C.types[k] = (C.fields[k]'(C.length_types ▸ hk) : Value) :=
+    C.types[k] = (C.fields[k]'(C.length_types ▸ hk) : Ty) :=
   List.getElem_map _
 
 /-- Type-declaration lookup is functional. -/

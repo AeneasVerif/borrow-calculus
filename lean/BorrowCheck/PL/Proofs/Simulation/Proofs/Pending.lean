@@ -196,12 +196,12 @@ theorem EnvRead.prefix {ρ : LLBC.Path} {R : LLBC.PathElems} {x : LLBC.Value}
     It holds no loan, no exclusive borrow and no box. -/
 inductive Plain : LLBC.Value → Prop where
   | lit : ∀ {v : LLBC.Value} {lv : BC.Literal.Val}, v = .lit lv → Plain v
-  | fnPtr : ∀ {v : LLBC.Value} {f : String} {τs : List BC.Value}, v = .fnPtr f τs → Plain v
-  | bot : ∀ {v : LLBC.Value} {τ : BC.Value}, v = .bot τ → Plain v
-  | shrBorrow : ∀ {v : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value}, v = .shrBorrow ℓ τ → Plain v
+  | fnPtr : ∀ {v : LLBC.Value} {f : String} {τs : List BC.Ty}, v = .fnPtr f τs → Plain v
+  | bot : ∀ {v : LLBC.Value} {τ : BC.Ty}, v = .bot τ → Plain v
+  | shrBorrow : ∀ {v : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty}, v = .shrBorrow ℓ τ → Plain v
   | tuple : ∀ {v : LLBC.Value} {vs : List LLBC.Value}, v = .tuple vs → (∀ w ∈ vs, Plain w) →
       Plain v
-  | adt : ∀ {v : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Value} {vs : List LLBC.Value},
+  | adt : ∀ {v : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Ty} {vs : List LLBC.Value},
       v = .adt T c τs vs → (∀ w ∈ vs, Plain w) → Plain v
 
 /-- A PL field projection as an LLBC path element. -/

@@ -274,10 +274,10 @@ def Value.fmt : Value → String
     let inner := v.fmt
     s!"Box {id_box} {if v.isAtom then inner else s!"({inner})"}"
   | .adt T n τs vs =>
-    s!"Adt {T} {n} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
+    s!"Adt {T} {n} ({String.intercalate ", " (τs.map BC.Ty.fmt)}) \
       ({String.intercalate ", " (vs.map Value.fmt)})"
   | .bot τ => s!"⊥({τ})"
-  | .fnPtr f τs => s!"FnPtr {f} ⟨{String.intercalate ", " (τs.map BC.Value.fmt)}⟩"
+  | .fnPtr f τs => s!"FnPtr {f} ⟨{String.intercalate ", " (τs.map BC.Ty.fmt)}⟩"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v

@@ -42,7 +42,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     identifiers of the two values are unrelated, so it is a pure path fact. -/
 theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     {vis : Bool} {ℓ ℓ_b : LoanId} {α β : Option Lifetime}
-    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ_b Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     Path.Disjoint π_l π_b ∨
@@ -86,7 +86,7 @@ theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     `ReorgEnd-CyclicMutableBorrow` demands. -/
 private theorem EnvRead.cyclicReserved_disjoint_or_inside {Ω : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {β_b : Option Lifetime} {f f_b_0 f_b p : BC.Value} {ts ts_b : List BC.Value} {current : Value}
+    {β_b : Option Lifetime} {f f_b_0 f_b p : BC.Ty} {ts ts_b : List BC.Ty} {current : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b)) :
     Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_l ++ [PathElem.loan]) π_b := by
@@ -128,7 +128,7 @@ private theorem EnvRead.cyclicReserved_disjoint_or_inside {Ω : Env}
 
 theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {β_b : Option Lifetime} {f f_b_0 f_b p : BC.Value} {ts ts_b : List BC.Value} {current : Value}
+    {β_b : Option Lifetime} {f f_b_0 f_b p : BC.Ty} {ts ts_b : List BC.Ty} {current : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b)) :
     Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_l ++ [PathElem.loan]) π_b :=
@@ -139,15 +139,15 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
-      (α β : Option Lifetime) (τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
-      (τs : List BC.Value) (v_c : Value),
+      (α β : Option Lifetime) (τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty)
+      (τs : List BC.Ty) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f ∧
       Path.Disjoint π_b π_l) ∨
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
-      (β₀ β : Lifetime) (β_b : Option Lifetime) (f f_b_0 f_b p : BC.Value)
-      (ts ts_b : List BC.Value) (current : Value),
+      (β₀ β : Lifetime) (β_b : Option Lifetime) (f f_b_0 f_b p : BC.Ty)
+      (ts ts_b : List BC.Ty) (current : Value),
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) ∧
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) ∧
       HasType D Δ Γ ∅ current p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f ∧
@@ -167,9 +167,9 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     apply Or.inl
     have hwitness :
         ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime)
-          (τ_f : BC.Value) (τs : List BC.Value),
+          (τ_f : BC.Ty) (τs : List BC.Ty),
           EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-          ∀ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
+          ∀ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty)
             (v_c : Value),
             EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
             ¬ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l := by

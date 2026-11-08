@@ -20,22 +20,22 @@ namespace BorrowCheck.BC
     operand `op` evaluates to the type `τ` and produces the environment `Ω'`. -/
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    Env → Operand → Value → Env → Prop where
+    Env → Operand → Ty → Env → Prop where
   /-- Op-Move -/
   | move : ∀ {Ω op τ Ω' p π},
       op = .move p →
-      EnvAccess Γ Ω p .mut τ π →
-      τ.isMoveable D Δ →
-      EnvWrite Ω π (.bot τ) Ω' →
+      Env.PlaceProj Γ Ω p .mut τ π →
+      τ.Moveable D Δ →
+      Env.Write Ω π (.bot τ) Ω' →
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Ω op τ τ' p π},
       op = .copy p →
-      EnvAccess Γ Ω p .immut τ π →
+      Env.PlaceProj Γ Ω p .immut τ π →
       Copy D Δ τ τ' →
       EvalOp D Δ Γ Ω op τ' Ω
   /-- Op-Literal -/
-  | lit : ∀ {Ω op τ_lit} {lit : Literal.Val},
+  | literal : ∀ {Ω op τ_lit} {lit : Literal.Val},
       op = .lit lit →
       τ_lit = lit.toType →
       EvalOp D Δ Γ Ω op τ_lit Ω
@@ -45,7 +45,7 @@ inductive EvalOp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       τ = .lit (.val lit) →
       EvalOp D Δ Γ Ω op τ Ω
   /-- Op-Tuple -/
-  | tuple : ∀ {Ω op τ Ω'} {n : Nat} {ops : List Operand} {τs : List Value}
+  | tuple : ∀ {Ω op τ Ω'} {n : Nat} {ops : List Operand} {τs : List Ty}
       {Ωs : List Env},
       op = .tuple ops →
       τ = .tuple τs →
@@ -57,15 +57,15 @@ inductive EvalOp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       (∀ i (hi : i < n), EvalOp D Δ Γ Ωs[i] ops[i] τs[i] Ωs[i + 1]) →
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Cons -/
-  | cons : ∀ {Ω op τ Ω'} {T : String} {n m : Nat} {τs : List Value}
-      {ops : List Operand} {υs : List Value} {Ωs : List Env} {T_d : TypeDecl}
+  | cons : ∀ {Ω op τ Ω'} {T : String} {n m : Nat} {τs : List Ty}
+      {ops : List Operand} {υs : List Ty} {Ωs : List Env} {T_d : TypeDecl}
       {σ : Subst},
       op = .cons T n τs ops →
       τ = .cons T n τs υs →
       D.HasTypeDecl T T_d →
       n < T_d.constructors.length →
       T_d.typeVars.length = τs.length →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
       (hm : m = (T_d.ctor n).fields.length) →
       (hops : ops.length = m) →
       (hυs : υs.length = m) →
@@ -74,13 +74,13 @@ inductive EvalOp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       Ωs[m] = Ω' →
       (∀ k (hk : k < m), EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       σ = T_d.substParams T_d.emptyLftArgs τs →
-      (∀ k (hk : k < m), Compat D (Value.subst σ (T_d.ctor n).fields[k]) υs[k]) →
+      (∀ k (hk : k < m), Compat D (Ty.subst σ (T_d.ctor n).fields[k]) υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
-attribute [docRule "Literal"] EvalOp.lit
+attribute [docRule "Literal"] EvalOp.literal
 attribute [docRule "Literal-Value"] EvalOp.literalValue
 attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons

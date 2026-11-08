@@ -16,7 +16,7 @@ inductive Read : Value → PathElems → Value → Prop where
       v = .tuple vs → vs[i]? = some v_i → Pi = .field i :: Q →
       Read v_i Q w → Read v Pi w
   | fieldAdt : ∀ {v w v_i : Value} {T : String} {n i : Nat}
-      {τs : List BC.Value} {vs : List Value} {Pi Q : PathElems},
+      {τs : List BC.Ty} {vs : List Value} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[i]? = some v_i → Pi = .field i :: Q →
       Read v_i Q w → Read v Pi w
 
@@ -43,7 +43,7 @@ inductive Write (D : BC.DeclCtx) : Value → PathElems → Value → Value → P
       Write D v_i Q w v'_i →
       v' = .tuple (vs.set i v'_i) → Write D v Pi w v'
   | fieldAdt : ∀ {v w v' v_i v'_i : Value} {T : String} {n i : Nat}
-      {τs : List BC.Value} {vs : List Value} {Pi Q : PathElems},
+      {τs : List BC.Ty} {vs : List Value} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[i]? = some v_i → Pi = .field i :: Q →
       Write D v_i Q w v'_i →
       v' = .adt T n τs (vs.set i v'_i) → Write D v Pi w v'
@@ -70,7 +70,7 @@ inductive PlaceEval (D : BC.DeclCtx) (S : State) :
     Path → Value → BC.Projs → Value → Path → Prop where
   | base : ∀ {π π' : Path} {v w : Value} {P : BC.Projs},
       P = [] → w = v → π' = π → PlaceEval D S π v P w π'
-  | deref : ∀ {π π_b π' : Path} {v v_b w : Value} {τ τ' : BC.Value}
+  | deref : ∀ {π π_b π' : Path} {v v_b w : Value} {τ τ' : BC.Ty}
       {P Q : BC.Projs},
       v = .ptr π_b τ → P = .deref :: Q →
       StateRead S π_b v_b →
@@ -79,11 +79,11 @@ inductive PlaceEval (D : BC.DeclCtx) (S : State) :
       PlaceEval D S π_b v_b Q w π' → PlaceEval D S π v P w π'
   | fieldTuple : ∀ {π π' : Path} {v w v_i : Value} {vs : List Value} {i : Nat}
       {P Q : BC.Projs},
-      v = .tuple vs → vs[i]? = some v_i → P = .field i :: Q →
+      v = .tuple vs → vs[i]? = some v_i → P = .tupleField i :: Q →
       PlaceEval D S (π ++ [PathElem.field i]) v_i Q w π' →
       PlaceEval D S π v P w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_i : Value} {T : String} {n i : Nat}
-      {τs : List BC.Value} {vs : List Value} {P Q : BC.Projs},
+      {τs : List BC.Ty} {vs : List Value} {P Q : BC.Projs},
       v = .adt T n τs vs → vs[i]? = some v_i → P = .consField T n i :: Q →
       PlaceEval D S (π ++ [PathElem.field i]) v_i Q w π' →
       PlaceEval D S π v P w π'
@@ -94,7 +94,7 @@ inductive Place (D : BC.DeclCtx) (S : State) (p : BC.Place)
   | base : ∀ {id_block : BlockId} {v : Value},
       S.env.lookup p.var = some id_block →
       StateRead S ⟨id_block, []⟩ v →
-      PlaceEval D S ⟨id_block, []⟩ v p.elems w π → Place D S p w π
+      PlaceEval D S ⟨id_block, []⟩ v p.projs w π → Place D S p w π
 
 attribute [docRule "Base"] HeapRead.base
 attribute [docRule "Empty"] Read.empty

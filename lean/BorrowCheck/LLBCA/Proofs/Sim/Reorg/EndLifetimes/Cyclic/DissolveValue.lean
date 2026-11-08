@@ -171,18 +171,18 @@ theorem Values.dissolveAt_eq_map (ℓ₀ : LoanId) (v_f : Value)
     what lets the replay hand the *unchanged* `v_c` to the subtype transport. -/
 theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
     (hloan : ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
       ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ_f τs))
     (hborrow : ∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {w : Value},
       ¬ Read v Q (.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) :
     Value.dissolveAt ℓ₀ v_f v = v := by
   have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
       (∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value},
+        {τ_f : BC.Ty} {τs : List BC.Ty},
         ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ_f τs)) →
       (∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value},
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {w : Value},
         ¬ Read v Q (.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) →
       Value.dissolveAt ℓ₀ v_f v = v := by
     intro n
@@ -196,10 +196,10 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
             sizeOf (Value.tuple vs) < n + 1 →
             (∀ i (hi : i < vs.length),
               (∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-                {τ_f : BC.Value} {τs : List BC.Value},
+                {τ_f : BC.Ty} {τs : List BC.Ty},
                 ¬ Read vs[i] Q (.cyclicMutLoan vis ℓ₀ Α_c α τ_f τs)) ∧
               (∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-                {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value},
+                {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {w : Value},
                 ¬ Read vs[i] Q (.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w))) →
             Values.dissolveAt ℓ₀ v_f vs = vs := by
           intro vs
@@ -361,8 +361,8 @@ of every reorganization write. -/
     stored set — the
     retained value sits behind a borrow indirection. -/
 structure Value.DissolveData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Λ : Finset LoanId) (ℓ₀ : LoanId) (τ_f : BC.Value)
-    (τs : List BC.Value) (v_c v_f : Value)
+    (Λ : Finset LoanId) (ℓ₀ : LoanId) (τ_f : BC.Ty)
+    (τs : List BC.Ty) (v_c v_f : Value)
     (Α_l : BC.LftSet := ∅)
     (allowDead : Bool := false) : Prop where
   /-- The retained value of the dissolved cyclic mutable borrow. -/
@@ -391,8 +391,8 @@ structure Value.DissolveData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     value of a dead or cyclic borrow. -/
 theorem Value.DissolveData.mono_mode {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet}
-    {allowDead mode : Bool} {ℓ₀ : LoanId} {τ_f : BC.Value}
-    {τs : List BC.Value} {v_c v_f : Value}
+    {allowDead mode : Bool} {ℓ₀ : LoanId} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v_f : Value}
     (h : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     (hm : allowDead = true → mode = true) (hD : D.WellFormed := by assumption) :
     Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l mode := by
@@ -413,10 +413,10 @@ theorem Value.DissolveData.mono_mode {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Every cyclic mutable loan named `ℓ₀` reachable in `v` is the dissolved one.
     At the call site this is `Env.WellFormed.loanUnique`. -/
-def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Value)
-    (τs : List BC.Value) (v : Value) : Prop :=
+def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Ty)
+    (τs : List BC.Ty) (v : Value) : Prop :=
   ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-    {τ'_f : BC.Value} {τ's : List BC.Value},
+    {τ'_f : BC.Ty} {τ's : List BC.Ty},
     Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's) →
     τ'_f = τ_f ∧ τ's = τs
 
@@ -434,17 +434,17 @@ def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Value)
     instance *is* the parent's instance at the extended path. At the call site
     it holds by reflexivity: `Env.WellFormed.cmlUnique` makes the occurrence the
     dissolved loan itself, whose index is `Α_l` by `Env.alphaAt_append`. -/
-def Value.DissolveOcc (Γ : LftCtx) (ℓ₀ : LoanId) (τ_f : BC.Value)
-    (τs : List BC.Value) (Α_l Α : BC.LftSet) (v : Value) : Prop :=
+def Value.DissolveOcc (Γ : LftCtx) (ℓ₀ : LoanId) (τ_f : BC.Ty)
+    (τs : List BC.Ty) (Α_l Α : BC.LftSet) (v : Value) : Prop :=
   ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-    {τ'_f : BC.Value} {τ's : List BC.Value},
+    {τ'_f : BC.Ty} {τ's : List BC.Ty},
     Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's) →
     τ'_f = τ_f ∧ τ's = τs ∧
       ∀ β ∈ Α_l, BC.LftDead Γ β ∨
         ∃ γ ∈ Value.alphaAt Γ Α v Q, BC.LftLe Γ β γ
 
-theorem Value.DissolveOcc.toUnique {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
-    {τs : List BC.Value} {Α_l Α : BC.LftSet} {v : Value}
+theorem Value.DissolveOcc.toUnique {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {Α_l Α : BC.LftSet} {v : Value}
     (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) :
     Value.DissolveUnique ℓ₀ τ_f τs v :=
   fun hread => ⟨(h hread).1, (h hread).2.1⟩
@@ -452,8 +452,8 @@ theorem Value.DissolveOcc.toUnique {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Va
 /-- Descent into a tuple component. Unlike every other path element, a field
     selection makes `Value.alphaAt` go through `vs[i]?`, which does not reduce
     until the lookup is rewritten. -/
-theorem Value.DissolveOcc.fieldTuple {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
-    {τs : List BC.Value} {Α_l Α : BC.LftSet} {vs : List Value} {i : Nat}
+theorem Value.DissolveOcc.fieldTuple {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {Α_l Α : BC.LftSet} {vs : List Value} {i : Nat}
     (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α (.tuple vs)) (hi : i < vs.length) :
     Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α vs[i] := by
   intro Q A vis α τ'_f τ's hread
@@ -461,9 +461,9 @@ theorem Value.DissolveOcc.fieldTuple {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.
   simpa only [Value.alphaAt, List.getElem?_eq_getElem hi] using hstep
 
 /-- Descent into an ADT field. -/
-theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
-    {τs : List BC.Value} {Α_l Α : BC.LftSet} {T : String} {n? : Nat}
-    {cons : Bool} {αs : Option (List (Option Lifetime))} {σs : List BC.Value}
+theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {Α_l Α : BC.LftSet} {T : String} {n? : Nat}
+    {cons : Bool} {αs : Option (List (Option Lifetime))} {σs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α (.adt T n? cons αs σs vs))
     (hi : i < vs.length) :
@@ -476,7 +476,7 @@ theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Va
     the identity on it. -/
 def Value.DissolveAbsent (ℓ₀ : LoanId) (v : Value) : Prop :=
   ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-    {τ'_f : BC.Value} {τ's : List BC.Value},
+    {τ'_f : BC.Ty} {τ's : List BC.Ty},
     ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's)
 
 /-- A frozen value contains no cyclic mutable loan: `Value.Frozen` descends into
@@ -547,7 +547,7 @@ lifetime is dead, and a frozen lifetime is live. So only the loan half has
 anything to prove, and that is exactly `Value.DissolveData.restoredFrozen`. -/
 
 private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
     ∀ {v : Value} {Α : BC.LftSet}, v.WellFormed D Δ Γ Α allowDead →
       Value.DissolveUnique ℓ₀ τ_f τs v →
@@ -744,7 +744,7 @@ structure Value.DissolveResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   subtypeBack : BC.Subtype D Δ.toBC Γ Α
     (Value.dissolveAt ℓ₀ v_f source).toBC source.toBC
   shape : (Value.dissolveAt ℓ₀ v_f source).toBC.shape = source.toBC.shape
-  sharedView : ∀ {Γ' : LftCtx} {τ : BC.Value},
+  sharedView : ∀ {Γ' : LftCtx} {τ : BC.Ty},
     BC.Ctx.Le Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
     SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f source) τ
@@ -764,13 +764,13 @@ private theorem Values.wellFormed_of_get {Γ : LftCtx} {Α : BC.LftSet} {allowDe
 /-- A rewriting whose BC image is a subtype of the original's preserves
     `CompatType`, because compatibility is exactly equality of BC shapes. -/
 private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allowDead : Bool}
-    {Α Α' : BC.LftSet} {source target : Value} {σ : BC.Value}
+    {Α Α' : BC.LftSet} {source target : Value} {σ : BC.Ty}
     (hsourceWf : source.WellFormed D Δ Γ Α allowDead)
     (htargetWf : target.WellFormed D Δ Γ Α' allowDead)
     (hback : BC.Subtype D Δ.toBC Γ Α' target.toBC source.toBC)
     (hcompat : CompatType D source σ) :
     CompatType D target σ := by
-  have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+  have hwfσ : BC.Ty.WellFormedL D Δ.toBC σ :=
     hcompat.wellFormedL_target hD hsourceWf
   have hsourceShape : source.toBC.shape = σ.shape :=
     hcompat.toShape
@@ -786,7 +786,7 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allo
     (A private copy of `Preserve.lean`'s `HasType.ofSubtypeBack_alpha`.) -/
 private theorem HasType.ofSubtypeBack_alpha {Γ : LftCtx}
     {Α : BC.LftSet} {source target : Value}
-    {τ : BC.Value}
+    {τ : BC.Ty}
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
     (h : HasType D Δ Γ Α source τ) :
     HasType D Δ Γ Α target τ := by
@@ -799,7 +799,7 @@ private theorem HasType.ofSubtypeBack_alpha {Γ : LftCtx}
     the subtyping index, so the relation holds at every `Α` — in particular at
     the filtered and empty indices the BC rules require below a borrow. -/
 private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_f : Value}
     (hto : v_f.toBC = latestFuture τ_f τs) :
     ∀ (n : Nat) {v : Value} {Α_w : BC.LftSet} {mode : Bool},
       sizeOf v = n → v.WellFormed D Δ Γ Α_w mode →
@@ -932,7 +932,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
     mutable half, and only at the strictly smaller borrowed value. -/
 private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSet} {allowDead : Bool}
     {Λ : Finset LoanId}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv)
@@ -977,7 +977,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (Value.dissolveAt ℓ₀ v_f current).toBC current.toBC :=
         Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1 hocc.toUnique ∅
       exact .resLoan rfl
-        (.transRule (hw0.mono (BC.Ctx.Le.kill_self Γ α)) hty)
+        (BC.SubtypeM.trans (hw0.mono (BC.Ctx.Le.kill_self Γ α)) hty)
         (ihf (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hc
           hval.2.2.2.2.1)
         hfuture
@@ -1193,7 +1193,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
 /-- **W4, the mutable half of the bundle.**  `Value.dissolveAt` preserves
     well-formedness and moves the BC image *down*. -/
 private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv) :
@@ -1286,7 +1286,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (Value.dissolveAt ℓ₀ v_f c).toBC c.toBC :=
               Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
                 hocc.toUnique ∅
-            exact ⟨hd, .transRule hc0 ht,
+            exact ⟨hd, BC.SubtypeM.trans hc0 ht,
               ihf (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hf
                 hval.2.2.2.2.1⟩
           · cases res with
@@ -1300,12 +1300,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | activatedResLoan α p c β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1
             (fun hr => hunique (.activatedResLoan rfl rfl hr)) rfl hval.2.2.1
-          exact ⟨⟨hwf.1, hwf.2.1, hi.1, .transRule hi.2 hwf.2.2.2⟩,
+          exact ⟨⟨hwf.1, hwf.2.1, hi.1, BC.SubtypeM.trans hi.2 hwf.2.2.2⟩,
             .reflOld (by simp only [Value.dissolveAt, Value.toBC])⟩
       | activatedResBorrow α p β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.1
             (fun hr => hunique (.activatedResBorrow rfl rfl hr)) rfl hval.2.2.1
-          exact ⟨⟨hwf.1, hi.1, .transRule hi.2 hwf.2.2⟩,
+          exact ⟨⟨hwf.1, hi.1, BC.SubtypeM.trans hi.2 hwf.2.2⟩,
             .reflOld (by simp only [Value.dissolveAt, Value.toBC])⟩
       | cyclicResLoan vis ℓ Α_c b₀ β f ss current =>
           have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c current :=
@@ -1455,7 +1455,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                   .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c  none:= by
               simp only [Value.dissolveAt, hℓ, ↓reduceIte]
             rw [heq]
-            refine ⟨⟨hwf.1, BC.LftDead.empty rfl,
+            refine ⟨⟨hwf.1, BC.LftDead.emptyDead rfl,
                 hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, hwf.2.2.2.2.2.2.2.1,
                 hwf.2.2.2.2.2.2.2.2, trivial⟩, ?_⟩
             simp only [Value.toBC]
@@ -1485,7 +1485,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             hinnerWf
             (fun hread => hunique (.virtualMutLoan rfl rfl hread)) rfl hval.2.2.1
           have htyped' :
-              HasType D Δ (Γ.kill (some α₀)) Α
+              HasType D Δ (Γ.killOpt (some α₀)) Α
                 (Value.dissolveAt ℓ₀ v_f inner) τ'_f :=
             BC.Subtype.trans
               (hinner.2.mono (BC.Ctx.Le.kill_self Γ _)) hwf.2.2.1
@@ -1677,7 +1677,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
 
 /-- `Value.dissolveAt_wellFormed`, the mutable half of the bundle. -/
 private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α : BC.LftSet} {mode : Bool}
@@ -1692,7 +1692,7 @@ private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId} {
 
 /-- The structural forgettability transport of `Value.dissolveAt`. -/
 private theorem Value.forgettable_dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α_w Α : BC.LftSet} {inside : Bool}
@@ -1719,10 +1719,10 @@ subtyped chain of `ReorgEnd-CyclicMutableBorrow`'s fifth premise from there to
 the restored value. -/
 
 private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
-    ∀ {Γ' : LftCtx} {v : Value} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {v : Value} {τ : BC.Ty},
       SharedSubtypeVT D Δ Γ' v τ →
       BC.Ctx.Le Γ Γ' →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true ∧
@@ -2021,7 +2021,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
     supplies at the call site: `Env.WellFormed.bindingsWf` for `hwf`, and
     `Env.WellFormed.loanUnique` (plus `EnvRead.det`) for `hunique`. -/
 theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
-    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {ℓ₀ : LoanId} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α : BC.LftSet} {mode : Bool}

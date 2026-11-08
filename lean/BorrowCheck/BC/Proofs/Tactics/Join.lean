@@ -79,8 +79,8 @@ theorem lftCtx_le_of_lftLeB {Γ Γ' : LftCtx} (hlive : Γ.live = Γ'.live)
     | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | mem hα hn => exact LftDead.mem hα (hlive ▸ hn)
-      | empty hα => exact LftDead.empty hα
+      | dead hα hn => exact LftDead.dead hα (hlive ▸ hn)
+      | emptyDead hα => exact LftDead.emptyDead hα
   refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => hgen h⟩
   simp only [LftLive] at h ⊢
   exact hlive ▸ h

@@ -62,12 +62,12 @@ structure TyVarBinder where
 /-- A field of a constructor: an optional field name and a type. -/
 structure Field where
   name : Option String
-  type : Value
+  type : Ty
   deriving Inhabited
 
 /-- The reference writes `T_d.C_n.fields[k]` both for the `k`-th field and for
     its type (`doc/BC/15-adt.typ`): a field coerces to its type. -/
-instance : Coe Field Value := ⟨Field.type⟩
+instance : Coe Field Ty := ⟨Field.type⟩
 
 /-- A constructor `C^?(xs^? : τs)` of a type declaration: its optional name and
     the list of its fields, each a pair of an optional field name and a declared
@@ -81,7 +81,7 @@ structure Constructor where
 /-- The declared types of the fields of a constructor, in order
     (`T_d.C_n.fields`, read as types, `doc/BC/15-adt.typ`). -/
 @[typst "ctortypes" [true] false, grind =]
-def Constructor.types (C : Constructor) : List Value :=
+def Constructor.types (C : Constructor) : List Ty :=
   C.fields.map Field.type
 
 /-- A type declaration
@@ -148,7 +148,7 @@ def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
 /-- `T_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     An out-of-range index yields `false`. -/
 @[typst "dforgetclause" [true, true] false]
-def TypeDecl.forgetClause (T_d : TypeDecl) (j : Nat) : Bool :=
+def TypeDecl.varIsForget (T_d : TypeDecl) (j : Nat) : Bool :=
   match T_d.typeVars[j]? with
   | some b => decide (b.name ∈ T_d.forget)
   | none => false
@@ -156,7 +156,7 @@ def TypeDecl.forgetClause (T_d : TypeDecl) (j : Nat) : Bool :=
 /-- `T_d.call[j]`: whether the `j`-th type parameter is marked `Call`.
     An out-of-range index yields `false`. -/
 @[typst "dcallclause" [true, true] false]
-def TypeDecl.callClause (T_d : TypeDecl) (j : Nat) : Bool :=
+def TypeDecl.varIsCall (T_d : TypeDecl) (j : Nat) : Bool :=
   match T_d.typeVars[j]? with
   | some b => decide (b.name ∈ T_d.call)
   | none => false
@@ -190,12 +190,12 @@ structure FunDecl where
   /-- The type variables bound by the declaration. -/
   typeVars : List String
   /-- The input variables, with their declared types. -/
-  inputs : List (String × Value)
+  inputs : List (String × Ty)
   /-- The output type. -/
-  output : Value
+  output : Ty
   /-- The local variables, with their declared types. This does *not* include the
       output variable `outVar`. -/
-  locals : List (String × Value)
+  locals : List (String × Ty)
   /-- The body of the function. -/
   body : Block
   /-- The lifetime constraints declared by the function. -/
@@ -211,7 +211,7 @@ structure FunDecl where
 /-- `f_d.move[j]`: whether the `j`-th type parameter must be moveable.
     An out-of-range index yields `false`. -/
 @[typst "dmoveclause" [true, true] false]
-def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
+def FunDecl.varIsMove (f_d : FunDecl) (j : Nat) : Bool :=
   match f_d.typeVars[j]? with
   | some a => decide (a ∈ f_d.move)
   | none => false
@@ -219,7 +219,7 @@ def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
 /-- `f_d.copy[j]`: whether the `j`-th type parameter must be copyable.
     An out-of-range index yields `false`. -/
 @[typst "dcopyclause" [true, true] false]
-def FunDecl.copyClause (f_d : FunDecl) (j : Nat) : Bool :=
+def FunDecl.varIsCopy (f_d : FunDecl) (j : Nat) : Bool :=
   match f_d.typeVars[j]? with
   | some a => decide (a ∈ f_d.copy)
   | none => false
@@ -227,7 +227,7 @@ def FunDecl.copyClause (f_d : FunDecl) (j : Nat) : Bool :=
 /-- `f_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     An out-of-range index yields `false`. -/
 @[typst "dforgetclause" [true, true] false]
-def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
+def FunDecl.varIsForget (f_d : FunDecl) (j : Nat) : Bool :=
   match f_d.typeVars[j]? with
   | some a => decide (a ∈ f_d.forget)
   | none => false

@@ -17,8 +17,8 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
 
 private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    {current target v : Value} {τ : BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty}
+    {current target v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).WellFormed D Δ Γ₀ Α true)
     (hn : target.WellFormed D Δ Γ₀ Α true)
@@ -42,7 +42,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       cases he
       have hv := SharedSubtypeVT.resLoan
         (v := .resLoan res ℓ α₀ α p current vis β₀ β f ts) rfl hα hβ hpc hcur hm (.refl)
-      have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
+      have hwt := BC.Ty.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
       apply SharedSubtypeVT.trans hD hn ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1) (hviews hΓ hβ hm)
@@ -84,7 +84,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
 
 theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty}
     {current target : Value}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).WellFormed D Δ Γ Α true)
@@ -97,7 +97,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
-    shape := congrArg BC.Value.shape hto
+    shape := congrArg BC.Ty.shape hto
     sharedView := fun hΓ hs => hs.activate_loan_view hD hw hn hto hdead @hviews rfl hΓ
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
@@ -123,7 +123,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId}
-    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty}
     {inner : Value} (hD : D.WellFormed)
     (hn : (if res_b then Value.activatedResBorrow (some α) (latestFuture p ts) β f inner
       else inner).WellFormed D Δ Γ Α true)
@@ -139,7 +139,7 @@ private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-    {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value} {inner v : Value} {τ : BC.Value}
+    {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty} {inner v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hn : (if res_b then Value.activatedResBorrow (some α) (latestFuture p ts) β f inner
       else inner).WellFormed D Δ Γ₀ Α true)
@@ -204,7 +204,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
 
 theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-    {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value} {inner : Value}
+    {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty} {inner : Value}
     (hD : D.WellFormed)
     (hw : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).WellFormed D Δ Γ Α true)
     (hn : (if res_b then Value.activatedResBorrow (some α) (latestFuture p ts) β f inner
@@ -237,7 +237,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
   | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v : Value}
-    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
+    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty}
     (hb : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f))
     (hr : EnvRead Ω π v) (hne : v ≠ .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f) :
     ¬ Path.IsPrefix π_b π := by
@@ -249,7 +249,7 @@ section Disjoint
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
   {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
   {current returned : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -302,7 +302,7 @@ private theorem activation_sharedLoan_target
 
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_cmb_target
-    {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
+    {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Ty} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored inner)) :
     ∃ π' b promise'₀ promise' stored'₀ stored' inner',
       EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise'₀ promise' stored'₀ stored' inner') ∧
@@ -328,7 +328,7 @@ private theorem activation_cmb_target
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_crl_target
     {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {inner : Value}
+    {future : BC.Ty} {suffix : List BC.Ty} {inner : Value}
     (hr : EnvRead Ω π (.cyclicResLoan visible k Α_c a₀ a future suffix inner)) :
     ∃ π' visible' b suffix' inner', EnvRead Ω₂ π' (.cyclicResLoan visible' k Α_c a₀ b future suffix' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
@@ -352,7 +352,7 @@ private theorem activation_crl_target
 include hloan hlinks hwLoan hwBorrow in
 private theorem activation_sharedBorrow_origin
     {π : Path} {k : LoanId} {a₀ : Lifetime}
-    {initial t : BC.Value} {b : Option Lifetime}
+    {initial t : BC.Ty} {b : Option Lifetime}
     (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial b t)) :
     ∃ π₀ a t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial a t₀) := by
   rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨P, hπ, hs⟩ |

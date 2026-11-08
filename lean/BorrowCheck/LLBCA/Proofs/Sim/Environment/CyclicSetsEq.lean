@@ -199,9 +199,9 @@ theorem Env.CyclicSetsEq.toBC {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
     Ω.toBC = Ω'.toBC := by
   rw [← Env.toBC_eraseCyclicSets, h, Env.toBC_eraseCyclicSets]
 
-theorem Env.CyclicSetsEq.toBCWithSymbols {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω')
-    (σ : SymbolId → SymbolId) : Ω.toBCWithSymbols σ = Ω'.toBCWithSymbols σ := by
-  rw [Env.toBCWithSymbols, Env.toBCWithSymbols, h.toBC]
+theorem Env.CyclicSetsEq.toBCWithSymbolicIds {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω')
+    (σ : SymbolicId → SymbolicId) : Ω.toBCWithSymbolicIds σ = Ω'.toBCWithSymbolicIds σ := by
+  rw [Env.toBCWithSymbolicIds, Env.toBCWithSymbolicIds, h.toBC]
 
 /-! ### Inverting erasure on non-cyclic constructors -/
 
@@ -222,7 +222,7 @@ theorem Value.eq_box_of_eraseCyclicSets {v : Value} {c : Value}
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_ifThenElse_of_eraseCyclicSets {v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+theorem Value.eq_ifThenElse_of_eraseCyclicSets {v : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
     {c : Value}
     (h : v.eraseCyclicSets = .ifThenElse s b c τ_i_0 τ) :
     ∃ u, v = .ifThenElse s b u τ_i_0 τ ∧ u.eraseCyclicSets = c := by
@@ -241,7 +241,7 @@ theorem Value.eq_ifThenElse_of_eraseCyclicSets {v : Value} {s : SymbolId} {b : B
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_mutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .mutBorrow ℓ α₀ α τ_p_0 τ_p c) :
     ∃ u, v = .mutBorrow ℓ α₀ α τ_p_0 τ_p u ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -276,8 +276,8 @@ theorem Value.eq_shrLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : Loan
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_virtualMutLoan_of_eraseCyclicSets {v : Value} {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {c : Value}
+theorem Value.eq_virtualMutLoan_of_eraseCyclicSets {v : Value} {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .virtualMutLoan α₀ α c τ_f τs) :
     ∃ u, v = .virtualMutLoan α₀ α u τ_f τs ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -311,7 +311,7 @@ theorem Value.eq_fakeMutLoan_of_eraseCyclicSets {v : Value} {α : Option Lifetim
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_bot_of_eraseCyclicSets {v : Value} {τ : BC.Value} {c : Value}
+theorem Value.eq_bot_of_eraseCyclicSets {v : Value} {τ : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .bot (some c) τ) :
     ∃ u, v = .bot (some u) τ ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -329,7 +329,7 @@ theorem Value.eq_bot_of_eraseCyclicSets {v : Value} {τ : BC.Value} {c : Value}
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadMutBorrowSome_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)) :
     ∃ u, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some u) ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -348,7 +348,7 @@ theorem Value.eq_deadMutBorrowSome_of_eraseCyclicSets {v : Value} {α : Option L
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadShrBorrowSome_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {c : Value}
+    {τ₀ τ : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .deadShrBorrow α τ₀ τ (some c)) :
     ∃ u, v = .deadShrBorrow α τ₀ τ (some u) ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -367,7 +367,7 @@ theorem Value.eq_deadShrBorrowSome_of_eraseCyclicSets {v : Value} {α : Option L
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_activatedResBorrow_of_eraseCyclicSets {v : Value} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {c : Value}
+    {τ_p τ_f : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .activatedResBorrow α τ_p β τ_f c) :
     ∃ u, v = .activatedResBorrow α τ_p β τ_f u ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -386,7 +386,7 @@ theorem Value.eq_activatedResBorrow_of_eraseCyclicSets {v : Value} {α β : Opti
 
 theorem Value.eq_resLoan_of_eraseCyclicSets {v : Value} {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs) :
     ∃ u, v = .resLoan res ℓ α₀ α τ_p u vis β₀ β τ_f τs ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -404,7 +404,7 @@ theorem Value.eq_resLoan_of_eraseCyclicSets {v : Value} {res vis : Bool} {ℓ : 
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_activatedResLoan_of_eraseCyclicSets {v : Value} {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {c : Value}
+    {τ_p τ_c τ_f : BC.Ty} {c : Value}
     (h : v.eraseCyclicSets = .activatedResLoan α τ_p τ_c β τ_f c) :
     ∃ u, v = .activatedResLoan α τ_p τ_c β τ_f u ∧ u.eraseCyclicSets = c := by
   match v, h with
@@ -440,7 +440,7 @@ theorem Value.eq_tuple_of_eraseCyclicSets {v : Value} {c : List Value}
 
 theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {c : List Value}
+    {τs : List BC.Ty} {c : List Value}
     (h : v.eraseCyclicSets = .adt T n cons αs? τs c) :
     ∃ u, v = .adt T n cons αs? τs u ∧ Values.eraseCyclicSets u = c := by
   match v, h with
@@ -458,7 +458,7 @@ theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_shrBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (h : v.eraseCyclicSets = .shrBorrow ℓ α₀ τ₀ α τ) : v = .shrBorrow ℓ α₀ τ₀ α τ := by
   match v, h with
   | .shrBorrow .., h => exact h

@@ -12,11 +12,11 @@ public import BorrowCheck.BC.Proofs.Basic
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem killSet_empty (Γ : BC.LftCtx) : Γ.killSet ∅ = Γ := by
+theorem killSet_empty (Γ : BC.LftCtx) : Γ.kill ∅ = Γ := by
   apply BC.LftCtx.ext
-  · simp [BC.LftCtx.killSet]
-  · simp [BC.LftCtx.killSet]
-  · simp [BC.LftCtx.killSet]
+  · simp [BC.LftCtx.kill]
+  · simp [BC.LftCtx.kill]
+  · simp [BC.LftCtx.kill]
 
 theorem noOutliveFrozen_empty (Γ : BC.LftCtx) : BC.NoOutliveFrozen Γ ∅ := by
   rw [BC.NoOutliveFrozen, killSet_empty]
@@ -138,7 +138,7 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' := by
-  have hendableTarget : Env.EndableDying D Δ (Γ.killSet ∅) Ω := by
+  have hendableTarget : Env.EndableDying D Δ (Γ.kill ∅) Ω := by
     rw [killSet_empty]
     intro p hp
     exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
@@ -180,17 +180,17 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     normalize_with_image
       (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       hnone hclosed hend hwf.declsWf
-  have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.killSet ∅) Ω := by
+  have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.kill ∅) Ω := by
     simpa only [killSet_empty] using hwf
-  have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.killSet ∅) Ω := by
+  have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.kill ∅) Ω := by
     rw [killSet_empty]
     exact hdrop
-  have hnone₀ : Ω.noLifetimeFor (Γ.freeze.killSet ∅) := by
+  have hnone₀ : Ω.noLifetimeFor (Γ.freeze.kill ∅) := by
     simpa only [killSet_empty] using hnone
-  have hmeta₀ : Env.EndLifetimes D (Γ.freeze.killSet ∅) Ω Ω' := by
+  have hmeta₀ : Env.EndLifetimes D (Γ.freeze.kill ∅) Ω Ω' := by
     simpa only [killSet_empty] using hmeta
-  have hfrozen : ∀ α, BC.LftLive (Γ.freeze.killSet ∅) α →
-      α ∈ (Γ.freeze.killSet ∅).frozen := by
+  have hfrozen : ∀ α, BC.LftLive (Γ.freeze.kill ∅) α →
+      α ∈ (Γ.freeze.kill ∅).frozen := by
     simp only [killSet_empty, BC.LftLive, BC.LftCtx.freeze]
     intro α hα
     exact Finset.mem_union_left _ hα
@@ -215,93 +215,93 @@ theorem EvalBlock.reorg_prefix {D : BC.DeclCtx} {Δ : TyVarCtx}
   | seqContinue hb hr hs ht => exact .seqContinue hb (hprefix.trans hr) hs ht
   | seqExit hb hr hs ho => exact .seqExit hb (hprefix.trans hr) hs ho
 
-private theorem operandWithSymbols_id (op : BC.Operand) :
-    operandWithSymbols id op = op := by
+private theorem operandWithSymbolicIds_id (op : BC.Operand) :
+    operandWithSymbolicIds id op = op := by
   apply BC.Operand.rec
-    (motive_1 := fun op => operandWithSymbols id op = op)
-    (motive_2 := fun ops => ops.map (operandWithSymbols id) = ops)
+    (motive_1 := fun op => operandWithSymbolicIds id op = op)
+    (motive_2 := fun ops => ops.map (operandWithSymbolicIds id) = ops)
     (t := op)
-  case move | copy | lit => intros; simp only [operandWithSymbols]
+  case move | copy | lit => intros; simp only [operandWithSymbolicIds]
   case tuple =>
     intro ops ih
-    simp only [operandWithSymbols, ih]
+    simp only [operandWithSymbolicIds, ih]
   case cons =>
     intro T c τs ops ih
-    simp only [operandWithSymbols, ih]
+    simp only [operandWithSymbolicIds, ih]
   case nil => rfl
   case cons =>
     intro op ops ih ihs
     simp only [List.map_cons, ih, ihs]
 
-private theorem rvalueWithSymbols_id (rv : BC.Rvalue) :
-    rvalueWithSymbols id rv = rv := by
+private theorem rvalueWithSymbolicIds_id (rv : BC.Rvalue) :
+    rvalueWithSymbolicIds id rv = rv := by
   cases rv with
   | op op | new op | unOp op a | binOp op a b | cast a τ =>
-      simp only [rvalueWithSymbols, operandWithSymbols_id]
+      simp only [rvalueWithSymbolicIds, operandWithSymbolicIds_id]
   | mutBorrow | shrBorrow | resBorrow | fnPtr => rfl
 
 mutual
-private theorem statementWithSymbols_id (s : BC.Statement) :
-    statementWithSymbols id s = s := by
+private theorem statementWithSymbolicIds_id (s : BC.Statement) :
+    statementWithSymbolicIds id s = s := by
   cases s with
-  | assign p rv => simp only [statementWithSymbols, rvalueWithSymbols_id]
+  | assign p rv => simp only [statementWithSymbolicIds, rvalueWithSymbolicIds_id]
   | abort | free | «return» | «break» | «continue» | nop =>
-      simp only [statementWithSymbols]
+      simp only [statementWithSymbolicIds]
   | call p f αs τs ops =>
-      have htypes : BC.Value.substSymbols id = id :=
-        funext BC.Value.substSymbols_id
-      have hops : operandWithSymbols id = id := funext operandWithSymbols_id
-      simp only [statementWithSymbols, htypes, hops, List.map_id]
+      have htypes : BC.Ty.substSymbolicIds id = id :=
+        funext BC.Ty.substSymbolicIds_id
+      have hops : operandWithSymbolicIds id = id := funext operandWithSymbolicIds_id
+      simp only [statementWithSymbolicIds, htypes, hops, List.map_id]
   | callPtr p op ops =>
-      have hops : operandWithSymbols id = id := funext operandWithSymbols_id
-      simp only [statementWithSymbols, hops, List.map_id, id]
+      have hops : operandWithSymbolicIds id = id := funext operandWithSymbolicIds_id
+      simp only [statementWithSymbolicIds, hops, List.map_id, id]
   | switch p bs fallback =>
-      rw [statementWithSymbols, literalBranchesWithSymbols_id bs,
-        fallbackWithSymbols_id fallback]
+      rw [statementWithSymbolicIds, literalBranchesWithSymbolicIds_id bs,
+        fallbackWithSymbolicIds_id fallback]
   | «match» p bs =>
-      rw [statementWithSymbols, constructorBranchesWithSymbols_id bs]
-  | loop b => rw [statementWithSymbols, blockWithSymbols_id b]
+      rw [statementWithSymbolicIds, constructorBranchesWithSymbolicIds_id bs]
+  | loop b => rw [statementWithSymbolicIds, blockWithSymbolicIds_id b]
 termination_by BC.Statement.rank s
 decreasing_by
   all_goals statement_rank_decreasing
 
-private theorem blockWithSymbols_id (b : BC.Block) :
-    blockWithSymbols id b = b := by
+private theorem blockWithSymbolicIds_id (b : BC.Block) :
+    blockWithSymbolicIds id b = b := by
   cases b with
   | nil => rfl
   | cons s b =>
-      rw [blockWithSymbols, statementWithSymbols_id s, blockWithSymbols_id b]
+      rw [blockWithSymbolicIds, statementWithSymbolicIds_id s, blockWithSymbolicIds_id b]
 termination_by BC.Statement.blockRank b
 decreasing_by
   all_goals statement_rank_decreasing
 
-private theorem literalBranchesWithSymbols_id (bs : BC.PartialMap BC.Literal.Val BC.Block) :
-    literalBranchesWithSymbols id bs = bs := by
+private theorem literalBranchesWithSymbolicIds_id (bs : BC.PartialMap BC.Literal.Val BC.Block) :
+    literalBranchesWithSymbolicIds id bs = bs := by
   cases bs with
   | mk dom get =>
-      rw [literalBranchesWithSymbols]
+      rw [literalBranchesWithSymbolicIds]
       congr
       funext k h
-      exact blockWithSymbols_id (get k h)
+      exact blockWithSymbolicIds_id (get k h)
 termination_by BC.Statement.litBranchesRank bs
 decreasing_by statement_rank_decreasing
 
-private theorem constructorBranchesWithSymbols_id (bs : BC.PartialMap Nat BC.Block) :
-    constructorBranchesWithSymbols id bs = bs := by
+private theorem constructorBranchesWithSymbolicIds_id (bs : BC.PartialMap Nat BC.Block) :
+    constructorBranchesWithSymbolicIds id bs = bs := by
   cases bs with
   | mk dom get =>
-      rw [constructorBranchesWithSymbols]
+      rw [constructorBranchesWithSymbolicIds]
       congr
       funext k h
-      exact blockWithSymbols_id (get k h)
+      exact blockWithSymbolicIds_id (get k h)
 termination_by BC.Statement.ctorBranchesRank bs
 decreasing_by statement_rank_decreasing
 
-private theorem fallbackWithSymbols_id (fallback : Option BC.Block) :
-    fallbackWithSymbols id fallback = fallback := by
+private theorem fallbackWithSymbolicIds_id (fallback : Option BC.Block) :
+    fallbackWithSymbolicIds id fallback = fallback := by
   cases fallback with
   | none => rfl
-  | some b => rw [fallbackWithSymbols, blockWithSymbols_id b]
+  | some b => rw [fallbackWithSymbolicIds, blockWithSymbolicIds_id b]
 termination_by BC.Statement.fallbackRank fallback
 decreasing_by statement_rank_decreasing
 end
@@ -316,9 +316,9 @@ theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hbc : BC.EvalBlock D Δ.toBC Γ' Ω'.toBC b Out)
     (hbody : BlockSim D Δ Γ' n Ω' b) :
     ∃ out, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out := by
-  have hbc' : BC.EvalBlock D Δ.toBC Γ' (Ω'.toBCWithSymbols id)
-      (blockWithSymbols id b) Out := by
-    simpa only [Env.toBCWithSymbols_id, blockWithSymbols_id] using hbc
+  have hbc' : BC.EvalBlock D Δ.toBC Γ' (Ω'.toBCWithSymbolicIds id)
+      (blockWithSymbolicIds id b) Out := by
+    simpa only [Env.toBCWithSymbolicIds_id, blockWithSymbolicIds_id] using hbc
   obtain ⟨out, heval, hout⟩ := hbody id Function.injective_id hinv Out hbc'
   exact ⟨out, heval.reorg_prefix hprefix, hout⟩
 

@@ -23,14 +23,14 @@ open BorrowCheck.BC (LftCtx)
 
 theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {τs : List BC.Ty}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ')
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
+    (hallτs : ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
@@ -48,16 +48,16 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     validity: visible occurrences in `Γ.frozenOnly`, hidden ones in `Γ`. -/
 theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     {Γk Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value} {P : Prop}
+    {v : Value} {τ : BC.Ty} {τs : List BC.Ty} {P : Prop}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γk Α allowDead)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ)
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
+    (hallτs : ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
-      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOnly σ)
+      ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ.frozenOnly σ)
     (hseq : subtypeSequence D Δ Γk Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
@@ -84,7 +84,7 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     `transportNoHardSubtypeSequenceBackward`. -/
 theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     {Γk Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value} {P : Prop}
+    {v : Value} {τ : BC.Ty} {τs : List BC.Ty} {P : Prop}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
@@ -92,9 +92,9 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hnh : v.NoHardPendingIn Γk)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ)
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
+    (hallτs : ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
-      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOnly σ)
+      ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ.frozenOnly σ)
     (hseq : subtypeSequence D Δ Γk Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
@@ -121,14 +121,14 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
 
 theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {τs : List BC.Ty}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hto : v.toBC = τ)
     (hvalid : v.AllValidLifetimes Γ')
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
+    (hallτs : ∀ σ ∈ τs, BC.Ty.ValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
       v'.toBC = latestFuture τ τs ∧

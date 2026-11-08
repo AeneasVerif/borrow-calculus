@@ -80,7 +80,7 @@ theorem CyclicRepr.of_write
 theorem VisibleViewSpine.write_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hD : D.WellFormed)
     (hs : VisibleViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hc : BC.SharedSubtype D Δ.toBC Γ τ' τ)
@@ -180,7 +180,7 @@ theorem WriteRead.nonempty_not_cycle
 
 theorem WriteRead.shared_disjoint_cycle
     {v r : Value} {Pi Q : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
+    {α₀ : Lifetime} {τ₀ τ : BC.Ty} {α : Option Lifetime}
     (h : WriteRead v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hr : Read v Q r) (hc : ¬ (r.notCycleOwner ∧ r.notCycleTarget)) :
     PathElems.Disjoint Pi Q := by
@@ -208,7 +208,7 @@ theorem WriteRead.shared_disjoint_cycle
 theorem VisibleViewSpine.write_cyclicPairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hs : VisibleViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hrel : CyclicRepr D Δ Γ source target)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ₀ α τ') target)
@@ -234,7 +234,7 @@ theorem VisibleViewSpine.write_cyclicPairs
 theorem EnvWrite.visible_currentRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Ω.ClosedCycles)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -242,11 +242,11 @@ theorem EnvWrite.visible_currentRefine
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
-    (hlive : τ'.AllValidLifetimes Γ)
+    (hlive : τ'.ValidLifetimes Γ)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
-  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
+  have hwtype' : BC.Ty.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
   have hwtype := hwtype'.toL
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
@@ -295,18 +295,18 @@ theorem EnvWrite.visible_currentRefine
 theorem EnvWrite.visible_current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
-    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -315,7 +315,7 @@ theorem EnvWrite.visible_current_constructor_refines
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Ty.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hT hc (by simpa using hlenα.symm) hlenτ hwr hal.2.2.2
@@ -330,18 +330,18 @@ theorem EnvWrite.visible_current_constructor_refines
 theorem MatchPreparation.finish_visible_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →

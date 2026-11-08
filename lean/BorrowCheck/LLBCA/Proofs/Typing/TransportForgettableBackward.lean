@@ -16,8 +16,8 @@ open BorrowCheck.BC (LftCtx)
     its wrapper is rebuilt at the dead current lifetime. -/
 private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .mutLoan false ℓ α₀ α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
@@ -30,8 +30,8 @@ private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The analogous reconstruction for a hidden cyclic mutable loan. -/
 private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {ℓ : LoanId}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .cyclicMutLoan false ℓ Α_c α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
@@ -45,7 +45,7 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
@@ -128,7 +128,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
                 (hwf.2.2.2.1.baseToLatest).forgettable_left hinner
               have hkillForget :
-                  BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
+                  BC.Forgettable D Δ.toBC (Γ.killOpt (some α₀)) Α false inner.toBC :=
                 hwf.2.2.1.forgettable_leftRecCS
                   (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
               have hcurrentForget :=

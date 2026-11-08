@@ -43,7 +43,7 @@ open BorrowCheck.BC (LftCtx LftLive LftLe)
     an arbitrary depth. -/
 def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value},
+    {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs
 
@@ -77,18 +77,18 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       an invariant — is that the two paths are either disjoint or the loan lies
       under the borrow, since a mutable loan is a leaf. -/
   mlToMb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) →
       ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
-        (τ_p_0 τ_p : BC.Value) (v_cur : Value),
+        (τ_p_0 τ_p : BC.Ty) (v_cur : Value),
         EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Every mutable borrow has a matching mutable loan (`relatedMutb`). -/
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
-      {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_cur : Value},
+      {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_cur : Value},
       EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) →
       ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
-        (τ_f : BC.Value) (τs : List BC.Value),
+        (τ_f : BC.Ty) (τs : List BC.Ty),
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Every cyclic mutable loan has a matching cyclic mutable borrow, whose
@@ -106,53 +106,53 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
       Both halves of the pair store the same lifetime set `Α_c`. -/
   cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-      ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+      ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
         HasType D Δ Γ ∅ v_c τ_f
   /-- Every cyclic mutable borrow has a matching cyclic mutable loan, storing
       the same lifetime set `Α_c`. -/
   cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value},
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
       ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
-        (τ_f : BC.Value) (τs : List BC.Value),
+        (τ_f : BC.Ty) (τs : List BC.Ty),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
         HasType D Δ Γ ∅ v_c τ_f
   /-- Pending reservations agree on both real lifetimes and both base contracts. -/
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
-      {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      {τ_p_l τ_f_l : BC.Ty} {τ_s_l : List BC.Ty} {v_c : Value},
       EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
-        (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
+        (τ_p_b τ_f_b_0 τ_f_b : BC.Ty) (τ_s_b : List BC.Ty),
         EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-      {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value},
+      {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_b : List BC.Ty},
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) →
       ∃ (π_l : Path) (res vis : Bool) (α_l β_l : Option Lifetime)
-        (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
+        (τ_p_l τ_f_l : BC.Ty) (τ_s_l : List BC.Ty) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
   /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type.
       Both halves of the pair store the same lifetime set `Α_c`. -/
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β₀ β_l : Lifetime} {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      {β₀ β_l : Lifetime} {τ_f_l : BC.Ty} {τ_s_l : List BC.Ty} {v_c : Value},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) →
-      ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
-        (τ_s_b : List BC.Value),
+      ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Ty)
+        (τ_s_b : List BC.Ty),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
+      {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Ty} {τ_s_b : List BC.Ty},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
-      ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
-        (τ_s_l : List BC.Value) (v_c : Value),
+      ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Ty)
+        (τ_s_l : List BC.Ty) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
@@ -171,27 +171,27 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Every shared borrow has a corresponding shared loan, whose value shared-subtypes the
       borrow's initial type. The borrow may be nested inside its matching loan. -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α : Option Lifetime} {τ : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α : Option Lifetime} {τ : BC.Ty},
       EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
         SharedSubtypeVT D Δ Γ v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
-  symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
+  symbolicAgreement : ∀ {π π' : Path} {s : SymbolicId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},
       EnvRead Ω π (.lit (some (s, vis)) v_lit) →
       EnvRead Ω π' (.lit (some (s, vis')) v'_lit) →
       v_lit.lit = v'_lit.lit
   /-- A conditional's selected payload agrees with any physical occurrence of its flag. -/
-  symbolicConditionalAgreement : ∀ {π π' : Path} {s : SymbolId} {v_lit : Literal}
-      {vis b : Bool} {v : Value} {τ_i_0 τ : BC.Value},
+  symbolicConditionalAgreement : ∀ {π π' : Path} {s : SymbolicId} {v_lit : Literal}
+      {vis b : Bool} {v : Value} {τ_i_0 τ : BC.Ty},
       EnvRead Ω π (.lit (some (s, vis)) v_lit) →
       EnvRead Ω π' (.ifThenElse s b v τ_i_0 τ) →
       v_lit.lit = .bool b
   /-- Every physical occurrence of a guard records the same selected branch. -/
-  conditionalAgreement : ∀ {π π' : Path} {s : SymbolId} {b b' : Bool}
-      {v v' : Value} {τ_i_0 τ τ'_i_0 τ' : BC.Value},
+  conditionalAgreement : ∀ {π π' : Path} {s : SymbolicId} {b b' : Bool}
+      {v v' : Value} {τ_i_0 τ τ'_i_0 τ' : BC.Ty},
       EnvRead Ω π (.ifThenElse s b v τ_i_0 τ) →
       EnvRead Ω π' (.ifThenElse s b' v' τ'_i_0 τ') →
       b = b'
@@ -240,7 +240,7 @@ theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
-    {π : Path} {v : Value} {τ : BC.Value}
+    {π : Path} {v : Value} {τ : BC.Ty}
     (hread : EnvRead Ω π (.bot (some v) τ)) (hD : D.WellFormed := by assumption) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v := by
   cases hread with
@@ -252,7 +252,7 @@ private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ 
 
 private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed D Δ Γ Ω)
-    {π : Path} {v : Value} {τ : BC.Value}
+    {π : Path} {v : Value} {τ : BC.Ty}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v :=
   Env.virtualBottomForgettable_of_bindingsWf h.bindingsWf hread h.declsWf
@@ -266,7 +266,7 @@ def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) 
 private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
       Read v P (.virtualMutLoan α₀ α w τ_f τs) → D.WellFormed →
       BC.LftLe Γ (some α₀) (some α) ∧
         ∃ Α' : BC.LftSet, subtypeSequence D Δ Γ Α' τ_f τs := by
@@ -277,16 +277,16 @@ private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α)
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) (hD : D.WellFormed) :
-    ∃ Α' : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α' w τ_f := by
+    ∃ Α' : BC.LftSet, HasType D Δ (Γ.killOpt (some α₀)) Α' w τ_f := by
   obtain ⟨Α', htarget⟩ := hwf.read hread
   exact ⟨Α', htarget.2.2.1⟩
 
 private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
     BC.LftLe Γ (some α₀) (some α) ∧
       ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs := by
@@ -299,9 +299,9 @@ private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    ∃ Α : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α v τ_f := by
+    ∃ Α : BC.LftSet, HasType D Δ (Γ.killOpt (some α₀)) Α v τ_f := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -321,16 +321,16 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 /-- Mutable loans are unique per loan id, irrespective of visibility. -/
 theorem mlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
-    {ℓ : LoanId} {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {ℓ : LoanId} {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (h₁ : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
     (h₂ : EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs')) : π' = π :=
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable loans are unique per loan id. -/
 theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
-    {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α α' : Option Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (h₁ : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (h₂ : EnvRead Ω π' (.cyclicMutLoan vis' ℓ Α'_c α' τ'_f τs')) : π' = π :=
   h.loanUnique h₁ h₂ rfl rfl
@@ -345,14 +345,14 @@ theorem slUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis 
 /-- Mutable borrows are unique per loan id. -/
 theorem mbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p₀ τ_p τ_p₀' τ_p' : BC.Value} {v v' : Value}
+    {τ_p₀ τ_p τ_p₀' τ_p' : BC.Ty} {v v' : Value}
     (h₁ : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p₀ τ_p v))
     (h₂ : EnvRead Ω π' (.mutBorrow ℓ α'₀ α' τ_p₀' τ_p' v')) : π' = π :=
   h.borrowUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable borrows are unique per loan id. -/
 theorem cmbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
-    {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_p'_0 τ_p' τ_c'_0 τ_c' : BC.Value}
+    {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_p'_0 τ_p' τ_c'_0 τ_c' : BC.Ty}
     {v v' : Value}
     (h₁ : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (h₂ : EnvRead Ω π' (.cyclicMutBorrow ℓ Α'_c β' τ_p'_0 τ_p' τ_c'_0 τ_c' v')) : π' = π :=
@@ -480,7 +480,7 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     outside the current frame the borrow's retained value is frozen. -/
 def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
   (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value}
+    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty}
     {v_c : Value},
     EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) →
@@ -488,7 +488,7 @@ def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
       π_b.pos < Ω.curFrame.bindings.length)) ∧
   (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
     {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β_l₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β_b₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
     (π_l.pos < Ω.curFrame.bindings.length ↔
@@ -499,7 +499,7 @@ def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
 def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
   ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
-    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
     (PathElem.var ∈ π_l.projs ↔ PathElem.var ∈ π_b.projs)
@@ -525,7 +525,7 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
     (htransfer : ∀ {π : Path} {v : Value},
       S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hloan' : EnvRead Ω' π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs))
     (hborrow' : EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
@@ -558,7 +558,7 @@ private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyV
       S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
     {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value}
+    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value}
     (hloan' : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_l β_l₀ β_l τ_f_l τ_s_l v_c))
     (hborrow' : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_b β_b₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b)) :
     (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
@@ -718,7 +718,7 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
 def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
   | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
   | .mutBorrow _ α₀ _ _ _ _ => BC.LftLive Γ α₀
-  | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
+  | .cyclicMutLoan _ _ _ α _ _ => BC.LftValid Γ α
   | .virtualMutLoan α₀ α _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
   | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .resLoan _ _ α₀ _ _ _ _ β₀ _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀
@@ -734,10 +734,10 @@ def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
     has this shape: it is below the visible output type, all of whose lifetimes
     are live. -/
 inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
-  | source : ∀ {v : Value} {T : BC.Value},
+  | source : ∀ {v : Value} {T : BC.Ty},
       BC.Subtype D Δ.toBC Γ ∅ v.toBC T →
       T.Endable D Δ.toBC Γ →
-      T.AllValidLifetimes Γ →
+      T.ValidLifetimes Γ →
       HardCovered D Δ Γ v
   | node : ∀ {v : Value},
       v.HardHeadLive Γ →
@@ -824,18 +824,18 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   group : BC.NoOutliveFrozen Γ Alpha
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
       "no hard head" (`Env.EndableOrNoHard`). -/
-  endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω
+  endable : Env.EndableOrNoHard D Δ (Γ.kill Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
   /-- The *outer frames are frozen* invariant. -/
   outerFrozen : Env.OuterFramesFrozen Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.kill Alpha) Ω' Ω'_r
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
-  wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
+  wellFormed : Env.WellFormed D Δ (Γ.kill Alpha) Ω true
   /-- Persistent anonymous bindings are droppable. -/
-  anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
+  anonDroppable : Env.AnonDroppable D Δ (Γ.kill Alpha) Ω
   /-- A cyclic loan and its borrow stay in the same frame. -/
   cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
   /-- Matching CRL and CRB reads agree on whether they are under a variable
@@ -860,7 +860,7 @@ theorem Env.WellFormed.crlCurrentForgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
     Forgettable D Δ Γ ∅ true v_c := by
   obtain ⟨Α, hw⟩ := hwf.readValue hread
@@ -925,8 +925,8 @@ theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
-    ∀ {π_b : Path} {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α : Option Lifetime} {τ : BC.Value},
+    ∀ {π_b : Path} {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α : Option Lifetime} {τ : BC.Ty},
       ¬ EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) := by
   intro π_b α₀ τ₀ α τ hb
   obtain ⟨π_l', vis', β, v_l, hloan, hle, htype⟩ := hinv.sbToSl hb

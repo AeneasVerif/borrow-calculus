@@ -453,7 +453,7 @@ theorem PopFrame.erase {B₁ B₂ : State} {b₀ : BlockId} {blk₀ : Block}
             cases hu
 
 theorem CallInit.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Block}
-    {x : String} {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+    {x : String} {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
     {ops : List BC.Operand} {B_e : State} {b : BC.Block} (hd : Detached b₀ S)
     (hf : EnvElem.frame ∈ S.env)
     (h : CallInit D (S.attach b₀ blk₀ x) f αs τs ops B_e b) :
@@ -483,7 +483,7 @@ theorem CallInit.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : B
         (fun k hk => (hall' k hk).1) hσ hcompat hvars halloc' hb, hB_e, hd_e, hf_e⟩
 
 theorem CallInit.env {D : BC.DeclCtx} {S : State} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {S_e : State} {b : BC.Block} (h : CallInit D S f αs τs ops S_e b) :
     ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧ S_e.env = bs ++ .frame :: S.env := by
   cases h with

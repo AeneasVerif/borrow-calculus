@@ -231,19 +231,19 @@ inductive SkelRoot (R : LLBC.Value → LLBC.Value → Prop) : LLBC.Value → LLB
   | tuple : ∀ {v v' : LLBC.Value} {vs vs' : List LLBC.Value},
       v = .tuple vs → v' = .tuple vs' → (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length), R vs[i] vs'[i]) → SkelRoot R v v'
-  | adt : ∀ {v v' : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Value}
+  | adt : ∀ {v v' : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Ty}
       {vs vs' : List LLBC.Value},
       v = .adt T c τs vs → v' = .adt T c τs vs' → (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length), R vs[i] vs'[i]) → SkelRoot R v v'
   | mutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId},
       v = .mutBorrow ℓ w → v' = .mutBorrow ℓ w' → R w w' → SkelRoot R v v'
-  | cyclicMutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | cyclicMutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .cyclicMutBorrow ℓ τ w → v' = .cyclicMutBorrow ℓ τ w' → R w w' → SkelRoot R v v'
   | shrLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId},
       v = .shrLoan ℓ w → v' = .shrLoan ℓ w' → R w w' → SkelRoot R v v'
-  | resLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | resLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .resLoan ℓ w τ → v' = .resLoan ℓ w' τ → R w w' → SkelRoot R v v'
-  | cyclicResLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | cyclicResLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .cyclicResLoan ℓ τ w → v' = .cyclicResLoan ℓ τ w' → R w w' → SkelRoot R v v'
   | box : ∀ {v v' w w' : LLBC.Value} {b : LLBC.BoxId},
       v = .box b w → v' = .box b w' → R w w' → SkelRoot R v v'
@@ -350,7 +350,7 @@ theorem Agree.current {w w' x' : LLBC.Value} {ℓ : LLBC.LoanId} (h : Agree D N 
   · subst hw'
     cases hc
 
-theorem Agree.shrBorrow {w : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value}
+theorem Agree.shrBorrow {w : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty}
     (h : Agree D N J w (.shrBorrow ℓ τ)) : w = .shrBorrow ℓ τ := by
   rcases h with hr | ⟨hns, hN, _⟩ | ⟨τ', hw', _⟩
   · cases hr with
@@ -400,7 +400,7 @@ theorem Agree.mutBorrow {w x' : LLBC.Value} {ℓ : LLBC.LoanId} (h : Agree D N J
   · exact absurd trivial (hns.notPinned hN).2
   · cases hw'
 
-theorem Agree.cyclicMutBorrow {w x' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value}
+theorem Agree.cyclicMutBorrow {w x' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty}
     (h : Agree D N J w (.cyclicMutBorrow ℓ τ x')) :
     ∃ x, w = .cyclicMutBorrow ℓ τ x ∧ Skel N J x x' := by
   rcases h with hr | ⟨hns, hN, _⟩ | ⟨τ', hw', _⟩
@@ -487,7 +487,7 @@ structure AgreeOps (D : BC.DeclCtx) (A : LLBC.Value → LLBC.Value → Prop) : P
     Sim.exclusive w' = some ℓ → Sim.exclusive w = some ℓ
   exclusiveLoan : ∀ {w w' : LLBC.Value} {ℓ : LLBC.LoanId}, A w w' →
     Sim.exclusiveLoan w' = some ℓ → Sim.exclusiveLoan w = some ℓ
-  shrBorrow : ∀ {w : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  shrBorrow : ∀ {w : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
     A w (.shrBorrow ℓ τ) → w = .shrBorrow ℓ τ
   box : ∀ {w x' : LLBC.Value} {b : LLBC.BoxId}, A w (.box b x') → ∃ x, w = .box b x
   shrLoan : ∀ {x w' : LLBC.Value} {ℓ : LLBC.LoanId}, A (.shrLoan ℓ x) w' →

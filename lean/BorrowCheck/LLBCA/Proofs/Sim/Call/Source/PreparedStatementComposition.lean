@@ -184,8 +184,8 @@ theorem loop_mapped
     {κ : BC.LftCtx → BC.LftCtx} {Φ : BC.Env → BC.Env}
     {Ξ_a Ξ_f : BC.LftCtx} {Ω_a Ω_f : BC.Env} {b : BC.Block}
     {Out_b C : Set BC.Outcome}
-    (hctx : Ξ_a.Le (κ Ξ_f)) (hsub : BC.EnvSubtype D Δ Ξ_a Ω_a (Φ Ω_f))
-    (hvalid : BC.Env.AllValidLifetimes (κ Ξ_f) (Φ Ω_f))
+    (hctx : Ξ_a.Le (κ Ξ_f)) (hsub : BC.Env.Subtype D Δ Ξ_a Ω_a (Φ Ω_f))
+    (hvalid : BC.Env.ValidLifetimes (κ Ξ_f) (Φ Ω_f))
     (hbody : BC.EvalBlock D Δ (κ Ξ_f) (Φ Ω_f) b C)
     (hwitness : ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out_b o)
     (hnonunit : ∀ r Ξ Ω, .state r Ξ Ω ∈ Out_b → r ≠ .unit)
@@ -194,7 +194,7 @@ theorem loop_mapped
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       (∀ p ∈ Ω_t.bindings, p.2.WellFormedV D Δ) →
       BC.Env.LayoutEquivalent D Ω_t (Φ Ω) →
-      (κ Ξ).Le (κ Ξ_f) ∧ BC.EnvSubtype D Δ (κ Ξ) Ω_t (Φ Ω_f)) :
+      (κ Ξ).Le (κ Ξ_f) ∧ BC.Env.Subtype D Δ (κ Ξ) Ω_t (Φ Ω_f)) :
     ∃ Out, BC.EvalStmt D Δ Ξ_a Ω_a (.loop b) Out ∧
       ∀ o ∈ Out, MappedSourceOutcome D Δ f_d κ Φ
         {q | ∃ p ∈ Out_b, p.lift = some q} o := by
@@ -231,7 +231,7 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     BC.Env.LayoutEquivalent D (Φ Ω) (Φ Ω')
   atomic : ∀ Ξ Ω Ω_a s Out,
     compoundSourceStatement s = false →
-    statementSymbols s = ∅ →
+    statementSymbolicIds s = ∅ →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
@@ -251,56 +251,56 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   subtype : ∀ Ξ Ω Ω' Ω_a,
-    BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
+    BC.Env.Subtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
-    BC.EnvSubtype D Δ (κ Ξ) Ω_a (Φ Ω')
+    BC.Env.Subtype D Δ (κ Ξ) Ω_a (Φ Ω')
   context : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     Ξ.Le Ξ' → (κ Ξ).Le (κ Ξ')
-  valid : ∀ Ξ Ω, BC.Env.AllValidLifetimes Ξ Ω →
-    BC.Env.AllValidLifetimes (κ Ξ) (Φ Ω)
+  valid : ∀ Ξ Ω, BC.Env.ValidLifetimes Ξ Ω →
+    BC.Env.ValidLifetimes (κ Ξ) (Φ Ω)
   literal : ∀ Ξ Ω Ω_a p π τ,
-    BC.EnvAccess Ξ Ω p .immut τ π → τ.IsLitType →
+    BC.Env.PlaceProj Ξ Ω p .immut τ π → τ.IsLitType →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
-    BC.EnvAccess (κ Ξ) Ω_a p .immut τ π
+    BC.Env.PlaceProj (κ Ξ) Ω_a p .immut τ π
   constructor : ∀ Ξ Ω Ω_a p π T n τs υs,
-    BC.EnvAccess Ξ Ω p .immut (.cons T n τs υs) π →
+    BC.Env.PlaceProj Ξ Ω p .immut (.cons T n τs υs) π →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
-    ∃ τs_a υs_a, BC.EnvAccess (κ Ξ) Ω_a p .immut (.cons T n τs_a υs_a) π
+    ∃ τs_a υs_a, BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.cons T n τs_a υs_a) π
   folded : ∀ Ξ Ω Ω_a p π T (αs : List (Option BC.Lifetime)) τs T_d,
       ∀ (branches : BC.PartialMap Nat BC.Block) (Ωs : Nat → BC.Env),
-    BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π →
+    BC.Env.PlaceProj Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π →
     D.HasTypeDecl T T_d →
     (∀ k ∈ branches, k < T_d.constructors.length) →
     (∀ k b, branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
+      BC.Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ αs_a : List (Option BC.Lifetime), ∃ τs_a, ∃ Es : Nat → BC.Env,
-      BC.EnvAccess (κ Ξ) Ω_a p .immut (.adt T (αs_a.map BC.LftVar.ofOpt) τs_a) π ∧
+      BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.adt T (αs_a.map BC.LftVar.ofOpt) τs_a) π ∧
       ∀ k b, branches[k]? = some b →
-        BC.EnvWrite Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
+        BC.Env.Write Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
   symbolic : ∀ Ξ Ω Ω_a p π symbol,
-    BC.EnvAccess Ξ Ω p .immut (.symbolic symbol .bool) π →
+    BC.Env.PlaceProj Ξ Ω p .immut (.symbolic symbol .bool) π →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ symbol_a,
-      BC.EnvAccess (κ Ξ) Ω_a p .immut (.symbolic symbol_a .bool) π ∧
+      BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.symbolic symbol_a .bool) π ∧
       ∀ b : Bool,
         BC.Env.LayoutEquivalent D (Ω_a.expandFn symbol_a b)
           (Φ (Ω.expandFn symbol b)) ∧
@@ -309,28 +309,28 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
         (∀ p ∈ (Ω.expandFn symbol b).bindings,
           p.2.WellFormedV D f_d.tyVarCtx)
 
-theorem literalBranchSymbols_get {bs : BC.PartialMap BC.Literal.Val BC.Block}
-    {lv : BC.Literal.Val} {b : BC.Block} (h : literalBranchSymbols bs = ∅)
-    (hg : bs[lv]? = some b) : blockSymbols b = ∅ := by
+theorem literalBranchSymbolicIds_get {bs : BC.PartialMap BC.Literal.Val BC.Block}
+    {lv : BC.Literal.Val} {b : BC.Block} (h : literalBranchSymbolicIds bs = ∅)
+    (hg : bs[lv]? = some b) : blockSymbolicIds b = ∅ := by
   obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hg
   cases bs with
   | mk dom get =>
-      rw [literalBranchSymbols] at h
+      rw [literalBranchSymbolicIds] at h
       apply Finset.subset_empty.mp
       rw [← h]
-      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbols (get k.1 k.2))
+      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbolicIds (get k.1 k.2))
         (Finset.mem_attach _ ⟨lv, hk⟩)
 
-theorem constructorBranchSymbols_get {bs : BC.PartialMap Nat BC.Block}
-    {k : Nat} {b : BC.Block} (h : constructorBranchSymbols bs = ∅)
-    (hg : bs[k]? = some b) : blockSymbols b = ∅ := by
+theorem constructorBranchSymbolicIds_get {bs : BC.PartialMap Nat BC.Block}
+    {k : Nat} {b : BC.Block} (h : constructorBranchSymbolicIds bs = ∅)
+    (hg : bs[k]? = some b) : blockSymbolicIds b = ∅ := by
   obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hg
   cases bs with
   | mk dom get =>
-      rw [constructorBranchSymbols] at h
+      rw [constructorBranchSymbolicIds] at h
       apply Finset.subset_empty.mp
       rw [← h]
-      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbols (get k.1 k.2))
+      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbolicIds (get k.1 k.2))
         (Finset.mem_attach _ ⟨k, hk⟩)
 
 mutual
@@ -341,7 +341,7 @@ theorem CheckingBodyMap.statement
     {S : BC.Statement → BC.Statement} {B : BC.Block → BC.Block}
     (hD : D.WellFormed) (M : CheckingBodyMap D Δ f_d κ Φ S B)
     {Ξ : BC.LftCtx} {Ω : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome}
-    (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out) (hsym : statementSymbols s = ∅)
+    (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out) (hsym : statementSymbolicIds s = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
@@ -359,7 +359,7 @@ theorem CheckingBodyMap.statement
     | @switch Ξ Ω s Out p π τ_lit branches fallback outs out_other
         hs ha hlit hcover hbranches hsubsets hfallback hfsubset =>
         subst s
-        simp only [statementSymbols, Finset.union_eq_empty] at hsym
+        simp only [statementSymbolicIds, Finset.union_eq_empty] at hsym
         have ha_a := M.literal Ξ Ω Ω_a p π τ_lit ha hlit hsig hw hwa hr
         have hbranches' : ∀ lv (hlv : lv ∈ branches), ∃ C,
             BC.EvalBlock D Δ (κ Ξ) Ω_a (B branches[lv]) C ∧
@@ -368,7 +368,7 @@ theorem CheckingBodyMap.statement
           have hget : branches[lv]? = some branches[lv] :=
             BC.PartialMap.getElem?_eq_some_iff.2 ⟨hlv, rfl⟩
           obtain ⟨C, he, hC⟩ := M.block hD (hbranches lv hlv)
-            (literalBranchSymbols_get hsym.1 hget) hsig hw Ω_a hwa hr
+            (literalBranchSymbolicIds_get hsym.1 hget) hsig hw Ω_a hwa hr
           exact ⟨C, he, fun o ho => (hC o ho).mono (hsubsets lv hlv)⟩
         choose Cs hCs using hbranches'
         have hother : ∃ C, ∀ b, fallback = some b →
@@ -381,7 +381,7 @@ theorem CheckingBodyMap.statement
               cases hb
           | some b =>
               obtain ⟨C, he, hC⟩ := M.block hD (hfallback b hfb)
-                (by simpa only [hfb, fallbackSymbols] using hsym.2) hsig hw Ω_a hwa hr
+                (by simpa only [hfb, fallbackSymbolicIds] using hsym.2) hsig hw Ω_a hwa hr
               refine ⟨C, ?_⟩
               intro b' hb'
               cases hb'
@@ -408,7 +408,7 @@ theorem CheckingBodyMap.statement
         Out_true Out_false hs hdom htrue hfalse ha hexp_true hbody_true hexp_false hbody_false
         hsubset =>
         subst s
-        simp only [statementSymbols, Finset.union_eq_empty] at hsym
+        simp only [statementSymbolicIds, Finset.union_eq_empty] at hsym
         obtain ⟨symbol_a, ha_a, hbranch⟩ :=
           M.symbolic Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
         obtain ⟨hr_true, hw_true, -⟩ := hbranch true
@@ -420,10 +420,10 @@ theorem CheckingBodyMap.statement
         have hr_false' := hr_false.trans
           (M.layout _ _ (hexp_false.layoutEquivalent_expandFn hD hw))
         obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true
-          (literalBranchSymbols_get hsym.1 htrue) hsig (hexp_true.wellFormedV hD hw)
+          (literalBranchSymbolicIds_get hsym.1 htrue) hsig (hexp_true.wellFormedV hD hw)
           _ hw_true hr_true'
         obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false
-          (literalBranchSymbols_get hsym.1 hfalse) hsig (hexp_false.wellFormedV hD hw)
+          (literalBranchSymbolicIds_get hsym.1 hfalse) hsig (hexp_false.wellFormedV hD hw)
           _ hw_false hr_false'
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
@@ -447,7 +447,7 @@ theorem CheckingBodyMap.statement
         obtain ⟨τs_a, υs_a, ha_a⟩ := M.constructor Ξ Ω Ω_a p π T n τs υs
           ha hsig hw hwa hr
         obtain ⟨C, heval, hC⟩ := M.block hD hbody
-          (constructorBranchSymbols_get (by simpa only [statementSymbols] using hsym) hget)
+          (constructorBranchSymbolicIds_get (by simpa only [statementSymbolicIds] using hsym) hget)
           hsig hw Ω_a hwa hr
         refine ⟨C, ?_, fun o ho => (hC o ho).mono hsubset⟩
         rw [M.match_eq]
@@ -473,7 +473,7 @@ theorem CheckingBodyMap.statement
           obtain ⟨-, hr_k, hwa_k, hw_k⟩ := hEs k _ hget
           rw [hΩs' k hk] at hr_k hw_k
           obtain ⟨C, he, hC⟩ := M.block hD (hbranches k hk)
-            (constructorBranchSymbols_get (by simpa only [statementSymbols] using hsym) hget)
+            (constructorBranchSymbolicIds_get (by simpa only [statementSymbolicIds] using hsym) hget)
             hsig hw_k (Es k) hwa_k hr_k
           exact ⟨C, he, fun o ho => (hC o ho).mono (hsubsets k hk)⟩
         choose Cs hCs using hbranches'
@@ -498,7 +498,7 @@ theorem CheckingBodyMap.statement
           fun α ha => hctx.2.1 α (hsig α ha)
         have hw_f := envSubtype_wellFormed hD hsub hw
         obtain ⟨C, heval, hC⟩ := M.block hD hbody
-          (by simpa only [statementSymbols] using hsym) hsig_f hw_f
+          (by simpa only [statementSymbolicIds] using hsym) hsig_f hw_f
           (Φ Ω_f) (M.wellFormed Ω_f hw_f) (.refl _)
         rw [M.loop_eq]
         apply loop_mapped (M.context Ξ Ξ_f hsig hctx)
@@ -521,7 +521,7 @@ theorem CheckingBodyMap.block
     {S : BC.Statement → BC.Statement} {B : BC.Block → BC.Block}
     (hD : D.WellFormed) (M : CheckingBodyMap D Δ f_d κ Φ S B)
     {Ξ : BC.LftCtx} {Ω : BC.Env} {b : BC.Block} {Out : Set BC.Outcome}
-    (he : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out) (hsym : blockSymbols b = ∅)
+    (he : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out) (hsym : blockSymbolicIds b = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
@@ -541,7 +541,7 @@ theorem CheckingBodyMap.block
         exact .state (Set.mem_singleton _) hr' hsig' hw' hwE
   | seq hb hreorg hstmt htail hexit hOut =>
       subst b; subst Out
-      simp only [blockSymbols, Finset.union_eq_empty] at hsym
+      simp only [blockSymbolicIds, Finset.union_eq_empty] at hsym
       obtain ⟨E, he, hr', hwE, hsig', hw'⟩ := M.reorg _ _ _ _ Ω_a hreorg hsig hw hwa hr
       obtain ⟨C, heval, hC⟩ := M.statement hD hstmt hsym.1 hsig' hw' E hwE hr'
       rw [M.block_cons]

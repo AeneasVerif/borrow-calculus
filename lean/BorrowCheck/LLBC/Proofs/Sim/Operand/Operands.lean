@@ -73,7 +73,7 @@ private theorem sum_set_eq {α : Type} (f : α → Nat) {vs : List α}
           simp only [List.set_cons_succ, List.map_cons, List.sum_cons]
           omega
 
-theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
+theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Ty}
     (hw : Write v P (.bot none τ) out) (hr : Read v P old) :
     out.operandNodes + old.operandNodes = v.operandNodes := by
   generalize hn : Value.bot none τ = new at hw
@@ -336,7 +336,7 @@ theorem place_related {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem EnvEvolution.writes {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω_r Ω'_r : Env} {Ω_l Ω'_l : LLBC.Env} {π : Path} {π_l : LLBC.Path}
-    {v : Value} {w new : LLBC.Value} {τ : BC.Value}
+    {v : Value} {w new : LLBC.Value} {τ : BC.Ty}
     (hEnv : EnvToLLBC D Δ Ω_r Ω_l) (hr : EnvRead Ω_r π v)
     (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
     (hr_l : LLBC.EnvRead Ω_l π_l w) (hw_l : LLBC.EnvWrite Ω_l π_l new Ω'_l)
@@ -398,7 +398,7 @@ theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · simpa only [Capa.toLLBC] using hp_l
 
 theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (ht : OperandPreservation.LayoutTree D Δ v)
     (hsafe : ∀ {π_l w}, Ω_r.pathToLLBC π = some π_l →
@@ -440,7 +440,7 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Capa.toLLBC] using hp_l
 
 theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
@@ -454,7 +454,7 @@ theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h.mutable.place hp).wrapper
 
 theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (h : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
@@ -626,7 +626,7 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
   simpa only [List.length_map] using sequence_transfer_code he hv hp ht hctx hEnv
 
 theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {v : Value} {w : LLBC.Value} {τ : BC.Value} (hD : D.WellFormed)
+    {v : Value} {w : LLBC.Value} {τ : BC.Ty} (hD : D.WellFormed)
     (ht : OperandPreservation.LayoutTree D Δ v) (hc : CompatType D v τ)
     (he : ToLLBC D Δ v w)
     (hΔc : Δ.TypesClosed := by types_closed) : w.Compatible D (τ.subst Δ.layoutSubst) := by
@@ -697,37 +697,37 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hstack := hevol.2.1
       have hfieldEq :
           T_d.fieldTypes n T_d.emptyLftArgs
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
-          τf.map (BC.Value.subst Δ.layoutSubst) := by
+            (τs.map (BC.Ty.subst Δ.layoutSubst)) =
+          τf.map (BC.Ty.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
-      have hfieldlen : ws.length = (τf.map (BC.Value.subst Δ.layoutSubst)).length := by
+      have hfieldlen : ws.length = (τf.map (BC.Ty.subst Δ.layoutSubst)).length := by
         simpa only [List.length_map] using hwslen
       have hcompat : ∀ k (hk : k < ws.length),
-          ws[k].Compatible D (τf.map (BC.Value.subst Δ.layoutSubst))[k] := by
+          ws[k].Compatible D (τf.map (BC.Ty.subst Δ.layoutSubst))[k] := by
         intro k hk
         have hkv : k < vs.length := by simpa only [hvals.length_eq] using hk
         have ht : OperandPreservation.LayoutTree D Δ vs[k] := (hstack.held _ (List.getElem_mem hkv)).1
         simpa only [List.get_eq_getElem, List.getElem_map] using
           field_compatible h.declsWf ht (hfields k hkv) (hvals.get hkv hk)
       have hAnn : List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ')
-          τs (τs.map (BC.Value.subst Δ.layoutSubst)) := by
+          τs (τs.map (BC.Ty.subst Δ.layoutSubst)) := by
         apply List.forall₂_of_length_eq_of_get (by simp)
         intro i hi hi'
         simp only [List.get_eq_getElem, List.getElem_map]
         exact .refl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
-      refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
+      refine ⟨.adt T n (τs.map (BC.Ty.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
       · refine .cons (T_d := T_d)
-          (τs := τs.map (BC.Value.subst Δ.layoutSubst))
-          (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
+          (τs := τs.map (BC.Ty.subst Δ.layoutSubst))
+          (τ_f := τf.map (BC.Ty.subst Δ.layoutSubst))
           ?_ hd hn ?_ heval hfieldEq ?_ hcompat rfl
         · simp [BC.Operand.subst]
         · simpa only [List.length_map] using hτ
         · exact hfieldlen
       · rw [ToLLBC.cases_iff]
-        exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
+        exact ⟨τs.map (BC.Ty.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
 
 theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
@@ -785,14 +785,14 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
       have hfieldEq :
           T_d.fieldTypes n T_d.emptyLftArgs
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
-          τf.map (BC.Value.subst Δ.layoutSubst) := by
+            (τs.map (BC.Ty.subst Δ.layoutSubst)) =
+          τf.map (BC.Ty.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
-      have hfieldlen : ws.length = (τf.map (BC.Value.subst Δ.layoutSubst)).length := by
+      have hfieldlen : ws.length = (τf.map (BC.Ty.subst Δ.layoutSubst)).length := by
         simpa only [List.length_map] using hwslen
       have hcompat : ∀ k (hk : k < ws.length),
-          ws[k].Compatible D (τf.map (BC.Value.subst Δ.layoutSubst))[k] := by
+          ws[k].Compatible D (τf.map (BC.Ty.subst Δ.layoutSubst))[k] := by
         intro k hk
         have hkv : k < vs.length := by simpa only [hvals.length_eq] using hk
         have hw := hstate.1.held (List.getElem_mem hkv)
@@ -800,23 +800,23 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           CompatType.toLLBC_weak h.1.declsWf h.1.tyVarsWf hw
             (hfields k hkv) (hvals.get hkv hk)
       have hAnn : List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ')
-          τs (τs.map (BC.Value.subst Δ.layoutSubst)) := by
+          τs (τs.map (BC.Ty.subst Δ.layoutSubst)) := by
         apply List.forall₂_of_length_eq_of_get (by simp)
         intro i hi hi'
         simp only [List.get_eq_getElem, List.getElem_map]
         exact .refl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
-      refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩
+      refine ⟨.adt T n (τs.map (BC.Ty.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩
       · refine .cons (T_d := T_d)
-          (τs := τs.map (BC.Value.subst Δ.layoutSubst))
-          (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
+          (τs := τs.map (BC.Ty.subst Δ.layoutSubst))
+          (τ_f := τf.map (BC.Ty.subst Δ.layoutSubst))
           ?_ hd hn ?_ heval hfieldEq ?_ hcompat rfl
         · simp [BC.Operand.subst]
         · simpa only [List.length_map] using hτ
         · exact hfieldlen
       · rw [ToLLBC.cases_iff]
-        exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
+        exact ⟨τs.map (BC.Ty.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
 
 end OperandSimulation
 

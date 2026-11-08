@@ -43,14 +43,14 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Γ.kill Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
+      Ω'.noLifetimeFor (Γ.kill Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   have hcBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
+      EnvRead (Ω.endHardShrBorrows (Γ.kill Alpha)) π (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hinv.wellFormed
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
@@ -67,7 +67,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω_f, hsimple₂, hif, hsf, hhf, hnf, hvf⟩ :=
     simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
-  have hsteps : ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
+  have hsteps : ReorgEnd D Δ (Γ.kill Alpha) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans
       (hsimple.toReorgEnd.trans (hcyclic.toReorgEnd.trans hsimple₂.toReorgEnd)))
   exact ⟨Ω_f, hsteps, hif, hnf, hclosedf, hvf⟩
@@ -106,8 +106,8 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧

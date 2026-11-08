@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Env
 namespace BorrowCheck.LLBCA
 
 /-- Pointwise functional conversion determines the complete converted list. -/
-theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
+theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Ty}
     (hlen : vs.length = τs.length)
     (h : ∀ i (hi : i < vs.length), vs[i].toBC = τs[i]) :
     vs.map Value.toBC = τs := by
@@ -22,14 +22,14 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
     a present lifetime list. The folded case uses `[]` for an absent list.
     Untagged, hidden-tagged, and visible-tagged literals retain their exact metadata.
     Recursive images are equalities, not derivations of a separate conversion relation. -/
-theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
+theorem Value.toBC_cases {v : Value} {τ : BC.Ty} (h : v.toBC = τ) {P : Prop}
     (litUntagged : ∀ {lv}, v = .lit none lv → τ = .lit lv.toBC → P)
     (litHidden : ∀ {s lv},
       v = .lit (some (s, false)) lv → τ = .lit lv.toBC → P)
     (litVisible : ∀ {s lv},
       v = .lit (some (s, true)) lv → τ = .symbolic s lv.toBC → P)
     (var : ∀ {name inner}, v = .var name inner → τ = .var name → P)
-    (tuple : ∀ {vs : List Value} {τs : List BC.Value},
+    (tuple : ∀ {vs : List Value} {τs : List BC.Ty},
       v = .tuple vs → τ = .tuple τs → (hlen : vs.length = τs.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = τs[i]) → P)
     (mutLoanVisible : ∀ {ℓ α₀ α τ_f τs},
@@ -42,7 +42,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       τ = .mutBorrow α τ_p τ_c → P)
     (adt : ∀ {T index αs? τs vs},
       v = .adt T index false αs? τs vs → τ = .adt T (αs?.getD []) τs → P)
-    (cons : ∀ {T index αs? τs vs} {fields : List BC.Value},
+    (cons : ∀ {T index αs? τs vs} {fields : List BC.Ty},
       v = .adt T index true αs? τs vs → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index τs fields → P)
@@ -222,8 +222,8 @@ theorem Value.getElem_size_lt (vs : List Value) (i : Nat)
     sizeOf vs[i] < sizeOf (Value.tuple vs) := by
   simpa only [Value.tuple.sizeOf_spec] using Values.getElem_sizeOf_lt vs i hi
 
-private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
-    (τs : List BC.Value) :
+private theorem latestFuture_sizeOf_le (τ_f : BC.Ty)
+    (τs : List BC.Ty) :
     sizeOf (latestFuture τ_f τs) ≤ sizeOf τ_f + sizeOf τs := by
   induction τs generalizing τ_f with
   | nil => simp [latestFuture]
@@ -233,7 +233,7 @@ private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
       omega
 
 /-- Pointwise size bounds on two lists lift to a size bound on the lists. -/
-private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
+private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Ty),
     (hlen : vs.length = τs.length) →
     (∀ i (hi : i < vs.length), sizeOf τs[i] ≤ 2 * sizeOf vs[i]) →
     sizeOf τs ≤ 2 * sizeOf vs := by
@@ -324,24 +324,24 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       have h := Literal.toBC_sizeOf_le lv
       cases s? with
       | none =>
-          simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+          simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Ty.lit.sizeOf_spec]
           omega
       | some tag =>
           obtain ⟨s, vis⟩ := tag
           cases vis with
           | false =>
-              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Ty.lit.sizeOf_spec]
               omega
           | true =>
-              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.symbolic.sizeOf_spec,
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Ty.symbolic.sizeOf_spec,
                 Option.some.sizeOf_spec, Prod.mk.sizeOf_spec]
               omega
   | var name inner =>
-      simp only [Value.toBC, Value.var.sizeOf_spec, BC.Value.var.sizeOf_spec]
+      simp only [Value.toBC, Value.var.sizeOf_spec, BC.Ty.var.sizeOf_spec]
       omega
   | tuple vs =>
       have h := Values.toBC_sizeOf_le vs
-      simp only [Value.toBC, Value.tuple.sizeOf_spec, BC.Value.tuple.sizeOf_spec]
+      simp only [Value.toBC, Value.tuple.sizeOf_spec, BC.Ty.tuple.sizeOf_spec]
       omega
   | mutLoan vis ℓ α₀ α τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
@@ -352,16 +352,16 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           have hα := lifetime_sizeOf_pos α
           simp only [Value.toBC, Value.mutLoan.sizeOf_spec,
-            BC.Value.mutLoan.sizeOf_spec, sizeOf_ofOpt_some]
+            BC.Ty.mutLoan.sizeOf_spec, sizeOf_ofOpt_some]
           omega
   | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
       have h := Value.toBC_sizeOf_le inner
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.mutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
+      simp only [Value.toBC, Value.mutBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec]
       omega
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.deadMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
+      simp only [Value.toBC, Value.deadMutBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec]
       omega
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
@@ -371,22 +371,22 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           omega
       | true =>
           have hα := sizeOf_lift_le α
-          simp only [Value.toBC, Value.cyclicMutLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec]
+          simp only [Value.toBC, Value.cyclicMutLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec]
           omega
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
+      simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec]
       omega
   | virtualMutLoan α₀ α inner τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
       have hα := lifetime_sizeOf_pos α
       simp only [Value.toBC, Value.virtualMutLoan.sizeOf_spec,
-        BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec, BC.LftVar.free.sizeOf_spec]
+        BC.Ty.mutLoan.sizeOf_spec, Option.some.sizeOf_spec, BC.LftVar.free.sizeOf_spec]
       omega
   | fakeMutLoan α inner =>
       have h := Value.toBC_sizeOf_le inner
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.fakeMutLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec]
+      simp only [Value.toBC, Value.fakeMutLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec]
       omega
   | shrLoan vis ℓ α inner =>
       have h := Value.toBC_sizeOf_le inner
@@ -396,15 +396,15 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           omega
       | true =>
           have hα := sizeOf_lift_le α
-          simp only [Value.toBC, Value.shrLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]
+          simp only [Value.toBC, Value.shrLoan.sizeOf_spec, BC.Ty.shrLoan.sizeOf_spec]
           omega
   | shrBorrow ℓ α₀ τ₀ α τ =>
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.shrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
+      simp only [Value.toBC, Value.shrBorrow.sizeOf_spec, BC.Ty.shrBorrow.sizeOf_spec]
       omega
   | deadShrBorrow α τ₀ τ =>
       have hα := sizeOf_lift_le α
-      simp only [Value.toBC, Value.deadShrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
+      simp only [Value.toBC, Value.deadShrBorrow.sizeOf_spec, BC.Ty.shrBorrow.sizeOf_spec]
       omega
   | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
       have hf := latestFuture_sizeOf_le τ_f τs
@@ -418,39 +418,39 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           | true =>
               have hβ := sizeOf_lift_le β
               simp only [Value.toBC, Value.resLoan.sizeOf_spec,
-                BC.Value.mutLoan.sizeOf_spec]
+                BC.Ty.mutLoan.sizeOf_spec]
               omega
       | true =>
           have hα := sizeOf_lift_le α
           have hβ := sizeOf_lift_le β
           simp only [Value.toBC, Value.resLoan.sizeOf_spec,
-            BC.Value.resLoan.sizeOf_spec]
+            BC.Ty.resLoan.sizeOf_spec]
           omega
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       have hp := latestFuture_sizeOf_le τ_p τs
       cases res with
       | false =>
           have hβ := sizeOf_lift_le β
-          simp only [Value.toBC, Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
+          simp only [Value.toBC, Value.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec]
           omega
       | true =>
           have hα := lifetime_sizeOf_pos α
           have hβ := sizeOf_lift_le β
           simp only [Value.toBC, Value.resBorrow.sizeOf_spec,
-            BC.Value.resBorrow.sizeOf_spec, Option.some.sizeOf_spec,
+            BC.Ty.resBorrow.sizeOf_spec, Option.some.sizeOf_spec,
             BC.LftVar.free.sizeOf_spec]
           omega
   | activatedResLoan α τ_p τ_c β τ_f inner =>
       have hα := sizeOf_lift_le α
       have hβ := sizeOf_lift_le β
       simp only [Value.toBC, Value.activatedResLoan.sizeOf_spec,
-        BC.Value.resLoan.sizeOf_spec]
+        BC.Ty.resLoan.sizeOf_spec]
       omega
   | activatedResBorrow α τ_p β τ_f inner =>
       have hα := sizeOf_lift_le α
       have hβ := sizeOf_lift_le β
       simp only [Value.toBC, Value.activatedResBorrow.sizeOf_spec,
-        BC.Value.resBorrow.sizeOf_spec]
+        BC.Ty.resBorrow.sizeOf_spec]
       omega
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
       have hf := latestFuture_sizeOf_le τ_f τs
@@ -461,38 +461,38 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           have hβ := lifetime_sizeOf_pos β
           simp only [Value.toBC, Value.cyclicResLoan.sizeOf_spec,
-            BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec,
+            BC.Ty.mutLoan.sizeOf_spec, Option.some.sizeOf_spec,
             BC.LftVar.free.sizeOf_spec]
           omega
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       have hp := latestFuture_sizeOf_le τ_p τs
       have hβ := sizeOf_lift_le β
       simp only [Value.toBC, Value.cyclicResBorrow.sizeOf_spec,
-        BC.Value.mutBorrow.sizeOf_spec]
+        BC.Ty.mutBorrow.sizeOf_spec]
       omega
   | box inner =>
       have h := Value.toBC_sizeOf_le inner
-      simp only [Value.toBC, Value.box.sizeOf_spec, BC.Value.box.sizeOf_spec]
+      simp only [Value.toBC, Value.box.sizeOf_spec, BC.Ty.box.sizeOf_spec]
       omega
   | adt T n cons αs? τs vs =>
       cases cons with
       | false =>
           cases αs? with
           | none =>
-              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
+              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Ty.adt.sizeOf_spec,
                 List.nil.sizeOf_spec]
               omega
           | some αs =>
               have hαs := sizeOf_ofOpts_le αs
-              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
+              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Ty.adt.sizeOf_spec,
                 Option.some.sizeOf_spec]
               omega
       | true =>
           have h := Values.toBC_sizeOf_le vs
-          simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.cons.sizeOf_spec]
+          simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Ty.cons.sizeOf_spec]
           omega
   | bot inner τ =>
-      simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
+      simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Ty.bot.sizeOf_spec]
       omega
   | fnPtr f τs τ_fn =>
       simp only [Value.toBC, Value.fnPtr.sizeOf_spec]
@@ -501,10 +501,10 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       have h := Value.toBC_sizeOf_le inner
       cases b with
       | false =>
-          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Ty.ifThenElse.sizeOf_spec]
           omega
       | true =>
-          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Ty.ifThenElse.sizeOf_spec]
           omega
 termination_by sizeOf v
 
@@ -521,7 +521,7 @@ termination_by sizeOf vs
 end
 
 /-- Exact functional conversion satisfies the same structural size bound. -/
-private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
+private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Ty}
     (h : v.toBC = τ) : sizeOf τ ≤ 2 * sizeOf v := by
   rw [← h]
   exact v.toBC_sizeOf_le

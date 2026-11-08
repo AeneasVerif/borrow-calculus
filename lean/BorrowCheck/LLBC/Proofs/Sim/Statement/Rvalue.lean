@@ -17,7 +17,7 @@ private theorem fresh_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   simpa only [Env.FreshLoan, LLBC.Env.FreshLoan, hEnv.loans_eq] using hf
 
 private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value} {τ : BC.Value}
+    {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value} {τ : BC.Ty}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hs : SharedSubtypeVT D Δ Γ v τ) (he : ToLLBC D Δ v w) :
     w.Compatible D (τ.subst Δ.layoutSubst) := by
@@ -26,7 +26,7 @@ private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
     {v_l v_a : Value} {w_l : LLBC.Value} {vis : Bool} {ℓ : LoanId}
-    {α : Option Lifetime} {β : Lifetime} {P : Projs} {τ_c : BC.Value}
+    {α : Option Lifetime} {β : Lifetime} {P : Projs} {τ_c : BC.Ty}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hr : EnvRead Ω_r π (.shrLoan vis ℓ α v_l))
     (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))

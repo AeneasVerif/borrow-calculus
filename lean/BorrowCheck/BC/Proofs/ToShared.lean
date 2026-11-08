@@ -15,7 +15,7 @@ public import BorrowCheck.BC.Proofs.SubtypeToShared
 namespace BorrowCheck.BC
 
 theorem SubtypeMV.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
-    {p : Variance} {τ τ' : Value} (h : SubtypeMV D Δ Γ m p τ τ') : τ.shape = τ'.shape := by
+    {p : Variance} {τ τ' : Ty} (h : SubtypeMV D Δ Γ m p τ τ') : τ.shape = τ'.shape := by
   cases h with
   | covariant h => exact h.toShape
   | contravariant h => exact h.toShape.symm
@@ -25,7 +25,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCall D)
-    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
@@ -37,7 +37,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Subtype D Δ Γ Α (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
           simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
-  have hshape : τs.map Value.shape = τs'.map Value.shape := by
+  have hshape : τs.map Ty.shape = τs'.map Ty.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
     simp only [List.getElem_map]
     exact (hτ j (by simpa using hj)).toShape
@@ -60,7 +60,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
     (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
-    (Value.WellFormed.arityOk hwff)
+    (Ty.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
 
 end BorrowCheck.BC

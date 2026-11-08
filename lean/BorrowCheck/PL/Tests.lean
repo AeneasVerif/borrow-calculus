@@ -66,33 +66,33 @@ private def σ : BC.Subst :=
 #guard σ.lft ⟨"a"⟩ = some ⟨"b"⟩
 #guard σ.lft ⟨"c"⟩ = some ⟨"c"⟩
 #guard (BC.Subst.ofParams [⟨"a"⟩] ["a"] [some ⟨"b"⟩] [.lit (.int .u32)]).lft ⟨"c"⟩ = none
-#guard match (BC.Value.mutBorrow (some (.free ⟨"a"⟩)) (.var "a") (.var "b")).subst σ with
+#guard match (BC.Ty.mutBorrow (some (.free ⟨"a"⟩)) (.var "a") (.var "b")).subst σ with
   | .mutBorrow (some (.free ⟨"b"⟩)) (.lit (.int .u32)) (.var "b") => true
   | _ => false
 
-example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)
+example (D : BC.DeclCtx) (v : Value) (τ : BC.Ty)
     (h : v.layout D = some τ) : v.Compatible D τ :=
   ⟨τ, h, BC.Compat.refl⟩
 
-example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)
+example (D : BC.DeclCtx) (v : Value) (τ : BC.Ty)
     (h : v.layout D = none) : ¬ v.Compatible D τ := by
   rintro ⟨τ', h', _⟩
   have heq : none = some τ' := h.symm.trans h'
   cases heq
 
-example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ_p τ : BC.Value) :
+example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ_p τ : BC.Ty) :
     IsPointerOf D (.mutBorrow α τ_p τ) τ :=
   Or.inl ⟨α, τ_p, BC.Compat.refl⟩
 
-example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ : BC.Value) :
+example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ : BC.Ty) :
     IsPointerOf D (.shrBorrow α τ) τ :=
   Or.inr (Or.inl ⟨α, BC.Compat.refl⟩)
 
-example (D : BC.DeclCtx) (α β : Option BC.Lifetime) (τ τ_f : BC.Value) :
+example (D : BC.DeclCtx) (α β : Option BC.Lifetime) (τ τ_f : BC.Ty) :
     IsPointerOf D (.resBorrow α τ β τ_f) τ :=
   Or.inr (Or.inr (Or.inl ⟨α, β, τ_f, BC.Compat.refl⟩))
 
-example (D : BC.DeclCtx) (τ : BC.Value) : IsPointerOf D (.box τ) τ :=
+example (D : BC.DeclCtx) (τ : BC.Ty) : IsPointerOf D (.box τ) τ :=
   Or.inr (Or.inr (Or.inr (BC.Compat.refl)))
 
 example (H : Heap) (id_block : BlockId) (Pi : PathElems) (v w : Value)
@@ -117,7 +117,7 @@ example (D : BC.DeclCtx) (S S' : State) (π : Path) (v : Value)
     (h : StateWrite D S π v S') : S'.env = S.env := h.2
 
 example (D : BC.DeclCtx) (S : State) (π π_b : Path) (v : Value)
-    (τ τ' : BC.Value) (hread : StateRead S π_b v)
+    (τ τ' : BC.Ty) (hread : StateRead S π_b v)
     (hptr : IsPointerOf D τ τ') (hlayout : v.Compatible D τ') :
     PlaceEval D S π (.ptr π_b τ) [.deref] v π_b :=
   PlaceEval.deref rfl rfl hread hptr hlayout (PlaceEval.base rfl rfl rfl)

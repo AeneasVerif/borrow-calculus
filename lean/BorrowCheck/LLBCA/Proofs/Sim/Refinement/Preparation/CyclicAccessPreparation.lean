@@ -8,9 +8,9 @@ namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.cml_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
-    {suffix : List BC.Value} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Ty}
+    {suffix : List BC.Ty} {T : String} {n : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {values : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut
       (.adt T n cons αs τs values) π) :
     ∃ π_b β promise₀ promise current₀ current child,
@@ -32,7 +32,7 @@ theorem PlaceEval.cml_step
 theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option Lifetime}
-    {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value}
+    {future view promise₀ promise current₀ current target : BC.Ty} {suffix : List BC.Ty}
     {child : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
@@ -45,11 +45,11 @@ theorem Env.WellFormed.cml_payload_observation
   have hview := hwf.cml_payload_view hr hb hm
   have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
     .sharedMutLoanRightOld rfl rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
-  exact BC.SubtypeM.transRule hloan hs
+  exact BC.SubtypeM.trans hloan hs
 
 theorem MatchPreparation.read_cmb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value} {child : Value}
+    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Ty} {child : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child)) :
     ∃ w, EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current w) := by
@@ -71,7 +71,7 @@ theorem MatchPreparation.read_cmb
 theorem MatchPreparation.read_cml
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {future : BC.Value} {suffix : List BC.Value}
+    {future : BC.Ty} {suffix : List BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α future suffix)) :
     ∃ f s, EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α f s) := by
@@ -95,12 +95,12 @@ theorem MatchPreparation.read_cml
 theorem MatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
+    {future promise₀ promise current₀ current τ₀ η : BC.Ty} {suffix : List BC.Ty} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ)
+    (hl : τ₀.ValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
@@ -132,7 +132,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-  apply BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl)
+  apply BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (.emptyDead rfl)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect
 

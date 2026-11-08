@@ -33,7 +33,7 @@ theorem Env.InitialViews.toBC_eq
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
-  let f := fun p : Binder × BC.Value =>
+  let f := fun p : Binder × BC.Ty =>
     match p.1 with
     | .named x => some (x, p.2)
     | .anon => none
@@ -53,7 +53,7 @@ theorem Env.InitialViews.findVarPos_eq
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
   have heq := congrArg
-    (List.findIdx? fun p : Binder × BC.Value => p.1 == .named x)
+    (List.findIdx? fun p : Binder × BC.Ty => p.1 == .named x)
     (h.curFrame_map hlen)
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 
@@ -75,7 +75,7 @@ theorem Env.InitialViews.place
 theorem Env.InitialViews.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
@@ -164,7 +164,7 @@ theorem InitialViews.currentViewSpine
 theorem EnvWrite.initial_toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     {α : Option Lifetime}
     (hlook : Ω.lookup i = some v)
     (hr : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))

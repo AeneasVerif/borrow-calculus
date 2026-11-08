@@ -431,7 +431,7 @@ theorem PopFrame.closed {S S' : State} (h : PopFrame S S') :
           exact hheap' j u hu
 
 theorem CallInit.closed {D : BC.DeclCtx} {S : State} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {S_e : State} {b : BC.Block} (hS : S.Closed)
     (h : CallInit D S f αs τs ops S_e b) :
     S_e.Closed ∧ S.heap.dom ⊆ S_e.heap.dom := by

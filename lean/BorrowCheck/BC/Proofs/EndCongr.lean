@@ -3,7 +3,7 @@
   of the lifetimes of the ended type: it can be moved to any context agreeing
   with the original one on these lifetimes (in particular to a context extended
   with fresh live lifetimes). The fresh lifetimes opening a function pointer are
-  re-chosen with `Value.EndLifetimes.fnPtr_at`. Proof-only.
+  re-chosen with `Ty.EndLifetimes.fnPtr_at`. Proof-only.
 -/
 module
 
@@ -19,7 +19,7 @@ theorem LftVarConstraint.mem_openFree {βs : List Lifetime} {C : List LftVarCons
     {c : LftOptConstraint} (hc : c ∈ LftVarConstraint.openFree (βs.map some) C) {x : Lifetime}
     (hx : c.shorter = some x ∨ c.longer = some x) :
     x ∈ LftVarConstraint.lifetimes C ∨ x ∈ βs := by
-  simp only [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+  simp only [LftVarConstraint.openFree, LftVarConstraint.open,
     List.map_map, List.mem_map, Function.comp_apply] at hc
   obtain ⟨c₀, hc₀, rfl⟩ := hc
   simp only [LftVarConstraint.toFree] at hx
@@ -55,16 +55,16 @@ theorem LftCtx.AgreeOn.addLives {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : �
 theorem LftCtx.AgreeOn.lftDead {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : Γ.AgreeOn Γ₂ S)
     {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) (hd : LftDead Γ α) : LftDead Γ₂ α := by
   cases hd with
-  | empty hdeq =>
+  | emptyDead hdeq =>
       subst hdeq
-      exact (.empty rfl)
-  | @mem x hdeq hx =>
+      exact (.emptyDead rfl)
+  | @dead x hdeq hx =>
       subst hdeq
-      exact .mem rfl fun h₂ => hx ((h x (hα x rfl)).mpr h₂)
+      exact .dead rfl fun h₂ => hx ((h x (hα x rfl)).mpr h₂)
 
 theorem LftCtx.AgreeOn.liveNonempty {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : Γ.AgreeOn Γ₂ S)
-    {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) (hl : LftLiveNonempty Γ α) :
-    LftLiveNonempty Γ₂ α := by
+    {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) (hl : LftLiveOpt Γ α) :
+    LftLiveOpt Γ₂ α := by
   rcases α with _ | x
   · exact hl
   · exact (h x (hα x rfl)).mp hl

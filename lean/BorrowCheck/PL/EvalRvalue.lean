@@ -26,7 +26,7 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       EvalOp D S op v
   | cons : ∀ {S : State} {op : BC.Operand} {v : Value}
       {T : String} {n : Nat} {T_d : BC.TypeDecl}
-      {τs : List BC.Value} {σ : BC.Subst}
+      {τs : List BC.Ty} {σ : BC.Subst}
       {ops : List BC.Operand} {vs : List Value},
       op = .cons T n τs ops →
       D.HasTypeDecl T T_d →
@@ -37,7 +37,7 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
       σ = T_d.substParams T_d.emptyLftArgs τs →
       (∀ k (hk : k < ops.length),
-        vs[k].Compatible D (BC.Value.subst σ (T_d.ctor n).fields[k])) →
+        vs[k].Compatible D (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
       v = .adt T n τs vs →
       EvalOp D S op v
 
@@ -47,22 +47,22 @@ inductive EvalRv (D : BC.DeclCtx) : State → BC.Rvalue → Value → State → 
   | operand : ∀ {S S' : State} {rv : BC.Rvalue} {op : BC.Operand} {v : Value},
       rv = .op op → EvalOp D S op v → S' = S → EvalRv D S rv v S'
   | mutBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
+      {v v_p : Value} {π : Path} {τ τ_p : BC.Ty},
       rv = .mutBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .mutBorrow none τ_p τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | shrBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
+      {v v_p : Value} {π : Path} {τ τ_p : BC.Ty},
       rv = .shrBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .shrBorrow none τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | resBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
+      {v v_p : Value} {π : Path} {τ τ_p : BC.Ty},
       rv = .resBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .mutBorrow none τ_p τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | new : ∀ {S S' : State} {rv : BC.Rvalue} {op : BC.Operand}
-      {v v_op : Value} {id_block : BlockId} {π : Path} {τ τ_op : BC.Value},
+      {v v_op : Value} {id_block : BlockId} {π : Path} {τ τ_op : BC.Ty},
       rv = .new op → EvalOp D S op v_op →
       id_block ∉ S.heap.dom → π = ⟨id_block, []⟩ →
       v_op.HasLayout D τ_op → τ = .box τ_op →
@@ -133,7 +133,7 @@ inductive EvalRv (D : BC.DeclCtx) : State → BC.Rvalue → Value → State → 
       EvalOp D S op (.lit (.bool b)) →
       v = .lit (BC.Literal.castBool τ_int b) → S' = S → EvalRv D S rv v S'
   | fnPtr : ∀ {S S' : State} {rv : BC.Rvalue} {v : Value} {f : String}
-      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value},
+      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Ty},
       rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
       κs.length = f_d.lifetimes.length →

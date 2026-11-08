@@ -82,7 +82,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Ty}
     {α : Option Lifetime}
     (hcurrent : BC.Compat D τ' τ)
     (h : CompatType D (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
@@ -91,9 +91,9 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
   exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Ty}
     (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ v σ) :
-    ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
+    ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Ty}
       {α : Option Lifetime},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       τ'₀.WellFormed D Δ.toBC →
@@ -152,7 +152,7 @@ private theorem SharedSubtypeVT.borrow_views_aux
     typing, including derivations that enter killed lifetime contexts. -/
 theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ'₀ τ σ : BC.Ty} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf : τ'₀.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
@@ -163,7 +163,7 @@ theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     compatibility-only typing rules transport through the refined BC image. -/
 theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' σ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' σ : BC.Ty} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf₀ : τ₀.WellFormed D Δ.toBC)
     (hwf' : τ'.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)

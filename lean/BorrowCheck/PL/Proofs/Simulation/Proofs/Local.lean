@@ -80,7 +80,7 @@ theorem _root_.BorrowCheck.PL.HeapRead.fieldTuple {π : Path} {vs : List Value} 
     (h : HeapRead H π (.tuple vs)) : HeapRead H (π ++ [PathElem.field i]) vs[i] :=
   h.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.empty rfl rfl))
 
-theorem _root_.BorrowCheck.PL.HeapRead.fieldAdt {π : Path} {T : String} {c : Nat} {τs : List BC.Value}
+theorem _root_.BorrowCheck.PL.HeapRead.fieldAdt {π : Path} {T : String} {c : Nat} {τs : List BC.Ty}
     {vs : List Value} {i : Nat} (hi : i < vs.length) (h : HeapRead H π (.adt T c τs vs)) :
     HeapRead H (π ++ [PathElem.field i]) vs[i] :=
   h.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.empty rfl rfl))
@@ -242,10 +242,10 @@ inductive ZStep (Ω : LLBC.Env) : LLBC.Path → LLBC.Path → Prop where
       LLBC.EnvRead Ω ρ v → HasField v i → ρ' = ρ ++ [LLBC.PathElem.field i] → ZStep Ω ρ' ρ
   | loan : ∀ {ρ ρ' : LLBC.Path} {v : LLBC.Value},
       LLBC.EnvRead Ω ρ v → TransparentLoan v → ρ' = ρ ++ [LLBC.PathElem.loan] → ZStep Ω ρ' ρ
-  | mutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Value} {w : LLBC.Value},
+  | mutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Ty} {w : LLBC.Value},
       LLBC.EnvRead Ω ρ (.mutLoan ℓ τ) → LLBC.EnvRead Ω ρ_b (.mutBorrow ℓ w) →
       ρ' = ρ_b ++ [LLBC.PathElem.deref] → ZStep Ω ρ' ρ
-  | cyclicMutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Value}
+  | cyclicMutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Ty}
       {w : LLBC.Value},
       LLBC.EnvRead Ω ρ (.cyclicMutLoan ℓ τ) → LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b w) →
       ρ' = ρ_b ++ [LLBC.PathElem.cycle] → ZStep Ω ρ' ρ
@@ -644,7 +644,7 @@ theorem Rel.localOK {n : Nat} {π : Path} {v_l : Value} {v_r : LLBC.Value}
       exact ⟨hc, _, _, _, hl, hσ, hread⟩
 
 theorem Rel.resBorrow_full {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ_r : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.resBorrow ℓ τ_r)) :
+    {τ_r : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l (.resBorrow ℓ τ_r)) :
     ∃ π' τ_l τ_f v_t v_r ρ_l, v_l = .ptr π' τ_l ∧ σ.loan ℓ = some π' ∧
       LLBC.EnvRead Ω ρ_l (.resLoan ℓ v_r τ_f) ∧ HeapRead H π' v_t ∧
       v_t.Compatible D τ_r ∧ Rel D H Ω σ n π' v_t v_r := by
@@ -1041,7 +1041,7 @@ theorem SkelRoot.shrLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value}
   | cyclicResLoan _ hv' | box _ hv' =>
       cases hv'
 
-theorem SkelRoot.resLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Value}
+theorem SkelRoot.resLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Ty}
     (h : SkelRoot R u₀ (.resLoan ℓ w' τ)) : ∃ w, u₀ = .resLoan ℓ w τ := by
   cases h with
   | refl hv => exact ⟨w', hv.symm⟩
@@ -1052,7 +1052,7 @@ theorem SkelRoot.resLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Valu
   | cyclicResLoan _ hv' | box _ hv' =>
       cases hv'
 
-theorem SkelRoot.cyclicResLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Value}
+theorem SkelRoot.cyclicResLoan_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Ty}
     (h : SkelRoot R u₀ (.cyclicResLoan ℓ τ w')) : ∃ w, u₀ = .cyclicResLoan ℓ τ w := by
   cases h with
   | refl hv => exact ⟨w', hv.symm⟩
@@ -1074,7 +1074,7 @@ theorem SkelRoot.mutBorrow_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value}
   | cyclicResLoan _ hv' | box _ hv' =>
       cases hv'
 
-theorem SkelRoot.cyclicMutBorrow_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Value}
+theorem SkelRoot.cyclicMutBorrow_bwd {ℓ : LLBC.LoanId} {w' : LLBC.Value} {τ : BC.Ty}
     (h : SkelRoot R u₀ (.cyclicMutBorrow ℓ τ w')) : ∃ w, u₀ = .cyclicMutBorrow ℓ τ w := by
   cases h with
   | refl hv => exact ⟨w', hv.symm⟩
@@ -1202,14 +1202,14 @@ theorem Agree.eq_of_leaf (hag : Agree D NoNode J w w') (hc : children w' = [])
   · exact (hN : False).elim
   · exact absurd hbot (hb τ)
 
-theorem Agree.resLoan_bwd {ℓ : LLBC.LoanId} {x' : LLBC.Value} {τ : BC.Value}
+theorem Agree.resLoan_bwd {ℓ : LLBC.LoanId} {x' : LLBC.Value} {τ : BC.Ty}
     (hag : Agree D NoNode J w (.resLoan ℓ x' τ)) : ∃ x, w = .resLoan ℓ x τ := by
   rcases hag with hroot | ⟨_, hN, _⟩ | ⟨τ, hbot, _⟩
   · exact hroot.resLoan_bwd
   · exact (hN : False).elim
   · cases hbot
 
-theorem Agree.cyclicResLoan_bwd {ℓ : LLBC.LoanId} {x' : LLBC.Value} {τ : BC.Value}
+theorem Agree.cyclicResLoan_bwd {ℓ : LLBC.LoanId} {x' : LLBC.Value} {τ : BC.Ty}
     (hag : Agree D NoNode J w (.cyclicResLoan ℓ τ x')) : ∃ x, w = .cyclicResLoan ℓ τ x := by
   rcases hag with hroot | ⟨_, hN, _⟩ | ⟨τ, hbot, _⟩
   · exact hroot.cyclicResLoan_bwd

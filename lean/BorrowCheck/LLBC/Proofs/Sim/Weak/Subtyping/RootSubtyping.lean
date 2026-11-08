@@ -47,7 +47,7 @@ theorem RootSubtypes.bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem RootSubtypes.mutLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π₀ vis₀ β₀ β τs₀, EnvRead Ω π₀ (.mutLoan vis₀ ℓ β₀ β τ_f τs₀) ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs := by
@@ -61,7 +61,7 @@ theorem RootSubtypes.mutLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem RootSubtypes.mutLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π' vis' β₀ β τs', EnvRead Ω' π' (.mutLoan vis' ℓ β₀ β τ_f τs') := by
   cases hr with
@@ -74,7 +74,7 @@ theorem RootSubtypes.mutLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem RootSubtypes.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π₀ vis₀ β τs₀, EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α_c β τ_f τs₀) ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs := by
@@ -87,7 +87,7 @@ theorem RootSubtypes.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem RootSubtypes.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π' vis' β τs', EnvRead Ω' π' (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') := by
   cases hr with
@@ -98,7 +98,7 @@ theorem RootSubtypes.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 theorem RootSubtypes.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
-    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value} {vc : Value}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Ty} {vc : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc vc)) :
     ∃ π₀ β sp₀ sp sc₀ sc, EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β sp₀ sp sc₀ sc vc) ∧
       π₀.pos = π.pos ∧ PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
@@ -110,7 +110,7 @@ theorem RootSubtypes.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 
 theorem RootSubtypes.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
-    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value} {vc : Value}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Ty} {vc : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc vc)) :
     ∃ π' β tp'₀ tp' tc'₀ tc', EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β tp'₀ tp' tc'₀ tc' vc) := by
   cases hr with
@@ -122,7 +122,7 @@ theorem RootSubtypes.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 theorem RootSubtypes.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π₀ β₀ β σ₀ σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D σ τ := by
   cases hr with
   | base hl hr =>
@@ -140,7 +140,7 @@ theorem RootSubtypes.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 theorem RootSubtypes.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π' β₀ β σ₀ σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D τ σ := by
   cases hr with
   | base hl hr =>

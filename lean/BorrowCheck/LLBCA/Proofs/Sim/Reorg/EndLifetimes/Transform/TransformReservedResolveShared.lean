@@ -46,13 +46,13 @@ private noncomputable def Values.resolveReservedAt (consumed : LoanId) (returned
   | v :: vs => Value.resolveReservedAt consumed returned v :: Values.resolveReservedAt consumed returned vs
 end
 
-private theorem resolve_symbolic (k : LoanId) (r : Value) (s : SymbolId)
+private theorem resolve_symbolic (k : LoanId) (r : Value) (s : SymbolicId)
     (transparent : Bool) (lv : Literal) :
     Value.resolveReservedAt k r (.lit (some (s, transparent)) lv) =
       .lit (some (s, transparent)) lv := rfl
 
 private theorem resolve_ifThenElse (k : LoanId) (r : Value)
-    (s : SymbolId) (b : Bool) (v : Value) (τ_i_0 τ : BC.Value) :
+    (s : SymbolicId) (b : Bool) (v : Value) (τ_i_0 τ : BC.Ty) :
     Value.resolveReservedAt k r (.ifThenElse s b v τ_i_0 τ) =
       .ifThenElse s b (Value.resolveReservedAt k r v) τ_i_0 τ := rfl
 
@@ -63,20 +63,20 @@ private theorem Values.resolveReservedAt_eq_map (consumed : LoanId) (returned : 
   | cons v vs ih => simp only [Values.resolveReservedAt, List.map_cons, ih]
 
 private theorem resolve_deadMutBorrow (k : LoanId) (r : Value) (a : Option Lifetime)
-    (p₀ p c₀ c : BC.Value) (v : Option Value) :
+    (p₀ p c₀ c : BC.Ty) (v : Option Value) :
     Value.resolveReservedAt k r (.deadMutBorrow a p₀ p c₀ c v) =
       .deadMutBorrow a p₀ p c₀ c (v.map (Value.resolveReservedAt k r)) := by
   cases v with
   | none | some => rfl
 
 private theorem resolve_deadShrBorrow (k : LoanId) (r : Value) (a : Option Lifetime)
-    (t₀ t : BC.Value) (v : Option Value) :
+    (t₀ t : BC.Ty) (v : Option Value) :
     Value.resolveReservedAt k r (.deadShrBorrow a t₀ t v) =
       .deadShrBorrow a t₀ t (v.map (Value.resolveReservedAt k r)) := by
   cases v with
   | none | some => rfl
 
-private theorem resolve_bot (k : LoanId) (r : Value) (t : BC.Value) (v : Option Value) :
+private theorem resolve_bot (k : LoanId) (r : Value) (t : BC.Ty) (v : Option Value) :
     Value.resolveReservedAt k r (.bot v t) = .bot (v.map (Value.resolveReservedAt k r)) t := by
   cases v with
   | none | some => rfl
@@ -275,7 +275,7 @@ section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
   {β₀ β_l : Lifetime} {β_b : Option Lifetime}
-  {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
+  {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current returned : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
   (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
   (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
@@ -402,19 +402,19 @@ variable {Αs : BC.LftSet} (hcurrent : HasType D Δ Γ ∅ current p)
   (hsequence : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p :: ts_b) returned)
 
 include hwf hl hb hcurrent hsequence in
-private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
+private theorem resolve_returned_view {τ : BC.Ty} (hτ : τ ∈ p :: ts_b) :
     SharedSubtypeVT D Δ Γ returned τ := by
   have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
   have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
   have hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
-    .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
+    BC.SubtypeM.trans (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRec)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
-private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Ty}
     (hview : SharedSubtypeVT D Δ Γ' v τ) :
     BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
       SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
@@ -649,7 +649,7 @@ private theorem resolve_sharedLoan_target
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_cmb_target
-    {π : Path} {k : LoanId} {α : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
+    {π : Path} {k : LoanId} {α : Option Lifetime} {promise₀ promise stored₀ stored : BC.Ty} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α' α promise₀ promise stored₀ stored inner)) :
     ∃ π' β promise'₀ promise' stored'₀ stored' next,
       EnvRead Ω₂ π' (.cyclicMutBorrow k Α' β promise'₀ promise' stored'₀ stored' next) ∧
@@ -672,7 +672,7 @@ private theorem resolve_cmb_target
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_crl_target
     {π : Path} {vis' : Bool} {k : LoanId} {b₀ b : Lifetime}
-    {f : BC.Value} {ts : List BC.Value} {inner : Value}
+    {f : BC.Ty} {ts : List BC.Ty} {inner : Value}
     (hk : k ≠ ℓ) (hr : EnvRead Ω π (.cyclicResLoan vis' k Α' b₀ b f ts inner)) :
     ∃ π' vis'' b' ts' next, EnvRead Ω₂ π' (.cyclicResLoan vis'' k Α' b₀ b' f ts' next) ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
@@ -697,8 +697,8 @@ private theorem resolve_crl_target
 
 include hl hwl hwb hlinks in
 private theorem resolve_sharedBorrow_origin
-    {π : Path} {k : LoanId} {a₀ : Lifetime} {initial : BC.Value}
-    {α : Option Lifetime} {t : BC.Value} (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial α t)) :
+    {π : Path} {k : LoanId} {a₀ : Lifetime} {initial : BC.Ty}
+    {α : Option Lifetime} {t : BC.Ty} (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial α t)) :
     ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial β t₀) := by
   rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hmid, hw⟩
   · rcases hwl.read_cases hmid with ⟨_, hs⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hs, hw⟩

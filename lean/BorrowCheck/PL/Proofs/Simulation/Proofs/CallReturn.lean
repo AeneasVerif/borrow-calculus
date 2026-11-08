@@ -41,14 +41,14 @@ theorem AlignedPre.noFrame {Ec : Env} {Rc : List LLBC.EnvElem} (h : AlignedPre E
       · exact fun h => by cases h
       · exact ih e he
 
-theorem Overwritable.not_cml {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {τ : BC.Value} :
+theorem Overwritable.not_cml {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {τ : BC.Ty} :
     ¬ LLBC.Overwritable Ω (.cyclicMutLoan ℓ τ) := by
   intro h
   cases h with
   | lit h | bot h | tuple h | adt h | box h | mutBorrow h | shrBorrow h | cyclicMutBorrow h
   | resBorrow h | cyclicResBorrow h | shrLoan h | fnPtr h => cases h
 
-theorem Overwritable.not_rl {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {v : LLBC.Value} {τ : BC.Value} :
+theorem Overwritable.not_rl {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {v : LLBC.Value} {τ : BC.Ty} :
     ¬ LLBC.Overwritable Ω (.resLoan ℓ v τ) := by
   intro h
   cases h with

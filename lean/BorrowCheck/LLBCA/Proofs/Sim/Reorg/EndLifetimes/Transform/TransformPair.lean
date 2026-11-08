@@ -35,7 +35,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
       SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
@@ -44,7 +44,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D (.tuple vs) σ →
       CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
@@ -65,13 +65,13 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
@@ -554,7 +554,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 
 private theorem Read.adt_root_or_field
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty}
     {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs) Q r) :
     (Q = [] ∧ r = .adt T n? cons αs τs vs) ∨
@@ -580,7 +580,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
@@ -615,7 +615,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -623,7 +623,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
@@ -632,7 +632,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D (.adt T n? cons αs τs vs) σ →
       CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
@@ -645,13 +645,13 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
@@ -725,7 +725,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)

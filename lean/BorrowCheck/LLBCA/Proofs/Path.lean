@@ -1848,7 +1848,7 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
       v.childAt e = some c →
       (∀ {T : String} {n : Nat} {cons : Bool}
         {αs : Option (List (Option BC.Lifetime))}
-        {τs : List BC.Value} {υs : List Value} {f : Nat},
+        {τs : List BC.Ty} {υs : List Value} {f : Nat},
         v = .adt T n cons αs τs υs → e = .field f →
         cons = true) →
       Value.UnfoldedPath c Q →
@@ -1874,7 +1874,7 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
     forces the ADT to be a constructor application. -/
 theorem Value.UnfoldedPath.adt_cons {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option BC.Lifetime))}
-    {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
+    {τs : List BC.Ty} {υs : List Value} {f : Nat} {Q : PathElems}
     (h : Value.UnfoldedPath (.adt T n cons αs τs υs)
       (.field f :: Q)) :
     cons = true := by
@@ -2670,7 +2670,7 @@ theorem Read.comparable_of_branches_comparable
 
 private theorem Read.mutBorrow_nonempty_borrowTrace
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {v_c r : Value}
     (hread : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) P r)
     (hne : P ≠ []) :
@@ -2692,7 +2692,7 @@ private theorem Read.mutBorrow_nonempty_borrowTrace
 theorem Read.mutBorrow_paths_eq_of_comparable_trace
     {v : Value} {P Q : PathElems} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Ty} {v_c v'_c : Value}
     (hread : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hread' : Read v Q (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p v'_c))
     (hcomparable : P <+: Q ∨ Q <+: P)

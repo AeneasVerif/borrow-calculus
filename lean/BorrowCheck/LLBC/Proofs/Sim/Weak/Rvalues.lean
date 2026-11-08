@@ -99,10 +99,10 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- The instantiated signature of a function pointer created by `Rv-FnPtr` is well formed
     and closed. -/
 theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {f : String} {f_d : BC.FunDecl} {κs : List BC.LftVar} {τs : List BC.Value}
+    {f : String} {f_d : BC.FunDecl} {κs : List BC.LftVar} {τs : List BC.Ty}
     {βs : List Lifetime} (hD : D.WellFormed) (hf : D.HasFunDecl f f_d)
     (hlτ : τs.length = f_d.typeVars.length)
-    (hwτ : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hwτ : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ) :
     (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC :=
   BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwτ
 

@@ -36,7 +36,7 @@ def localLayout (D : BC.DeclCtx) : LLBC.Value → Prop
           vs.length = υs.length ∧
             ∀ i (hi : i < vs.length) (hi' : i < υs.length), vs[i].Compatible D υs[i]
   | .cyclicMutBorrow _ τ v =>
-      ∃ (α? : Option BC.Lifetime) (τ_p τ_c : BC.Value),
+      ∃ (α? : Option BC.Lifetime) (τ_p τ_c : BC.Ty),
         BC.Compat D τ (.mutBorrow α? τ_p τ_c) ∧
         BC.Compat D τ_p τ_c ∧ v.Compatible D τ_c
   | .resLoan _ v τ => v.Compatible D τ

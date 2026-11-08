@@ -216,7 +216,7 @@ theorem EnvRead.snapshotPathMode_of_cycle
 
 theorem EnvRead.cyclicSnapshot_cml
     {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : SnapTable) :
     ∃ xs, EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)) ∧
@@ -235,7 +235,7 @@ theorem EnvRead.cyclicSnapshot_cml
 
 theorem EnvRead.cyclicSnapshot_cml_shared
     {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : SnapTable) :
     ∃ xs, EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)) ∧
@@ -254,7 +254,7 @@ theorem EnvRead.cyclicSnapshot_cml_shared
 
 theorem EnvRead.cyclicSnapshot_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)) := by

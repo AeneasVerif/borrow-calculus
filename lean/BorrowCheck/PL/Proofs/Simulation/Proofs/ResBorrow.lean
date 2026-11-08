@@ -299,22 +299,22 @@ theorem EnvWrite.root {Ω : LLBC.Env} {b : LLBC.Binder} {x y : LLBC.Value} :
   rfl
 
 /-- The jump of the relabelling below the root. -/
-def RbJ (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Value) (u u' : LLBC.Value) : Prop :=
+def RbJ (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Ty) (u u' : LLBC.Value) : Prop :=
   u = .shrLoan ℓ v_c ∧ u' = .resLoan ℓ v_c τ
 
 /-- The relation between old and new values below the root. -/
-abbrev RbRel (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Value) :
+abbrev RbRel (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (RbJ ℓ v_c τ)
 
 /-- The relation between old and new values at a common path: below the root, a
     congruence step of `RbRel` or the jump; at the root, `SB ℓ τ ↦ RB ℓ τ`. -/
-def RbB (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Value) (w w' : LLBC.Value) : Prop :=
+def RbB (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Ty) (w w' : LLBC.Value) : Prop :=
   SkelRoot (RbRel ℓ v_c τ) w w' ∨ RbJ ℓ v_c τ w w' ∨ (w = .shrBorrow ℓ τ ∧ w' = .resBorrow ℓ τ)
 
 section Values
 
-variable {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value}
+variable {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Ty}
 
 theorem RbRel.childRel {v v' : LLBC.Value} (h : RbRel ℓ v_c τ v v') :
     (∃ hlen : (children v).length = (children v').length,
@@ -541,7 +541,7 @@ theorem RbB.read_fwd {w w' x : LLBC.Value} {e : LLBC.PathElem} (h : RbB ℓ v_c 
 
 end Values
 
-theorem RbB.root_of_new {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value} {w w' : LLBC.Value}
+theorem RbB.root_of_new {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Ty} {w w' : LLBC.Value}
     (h : RbB ℓ v_c τ w w') (hne : w' ≠ .resLoan ℓ v_c τ) (hne' : w' ≠ .resBorrow ℓ τ) :
     SkelRoot (RbRel ℓ v_c τ) w w' := by
   rcases h with hroot | ⟨_, hv'⟩ | ⟨_, hv'⟩
@@ -549,7 +549,7 @@ theorem RbB.root_of_new {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value} {
   · exact absurd hv' hne
   · exact absurd hv' hne'
 
-theorem RbB.root_of_old {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value} {w w' : LLBC.Value}
+theorem RbB.root_of_old {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Ty} {w w' : LLBC.Value}
     (h : RbB ℓ v_c τ w w') (hne : w ≠ .shrLoan ℓ v_c) (hne' : w ≠ .shrBorrow ℓ τ) :
     SkelRoot (RbRel ℓ v_c τ) w w' := by
   rcases h with hroot | ⟨hv, _⟩ | ⟨hv, _⟩
@@ -557,7 +557,7 @@ theorem RbB.root_of_old {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value} {
   · exact absurd hv hne
   · exact absurd hv hne'
 
-theorem RbB.exclusive' {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Value} {w w' : LLBC.Value}
+theorem RbB.exclusive' {ℓ : LLBC.LoanId} {v_c : LLBC.Value} {τ : BC.Ty} {w w' : LLBC.Value}
     (he : RbB ℓ v_c τ w w') {ℓ' : LLBC.LoanId} (hl : exclusive w' = some ℓ') :
     exclusive w = some ℓ' ∨ (w = .shrBorrow ℓ τ ∧ ℓ' = ℓ) := by
   rcases he with hroot | ⟨_, hv'⟩ | ⟨hv, hv'⟩
@@ -588,7 +588,7 @@ theorem read_leaf {x y : LLBC.Value} {X : LLBC.PathElems} (h : LLBC.Read x X y)
 /-- The facts of the relabelling: `Ω_s` holds `SL ℓ v_c` at `π` and `Ω'` holds
     `RL ℓ v_c τ` there instead; `Ω_s` has no shared borrow of `ℓ`. -/
 structure RbSetup (D : BC.DeclCtx) (Ω_s Ω' : LLBC.Env) (tmp : String) (π : LLBC.Path)
-    (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v_c : LLBC.Value) (τ : BC.Ty) : Prop where
   inv : EnvInv D (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ))
   sl : LLBC.EnvRead Ω_s π (.shrLoan ℓ v_c)
   w : LLBC.EnvWrite Ω_s π (.resLoan ℓ v_c τ) Ω'
@@ -599,7 +599,7 @@ structure RbSetup (D : BC.DeclCtx) (Ω_s Ω' : LLBC.Env) (tmp : String) (π : LL
 namespace RbSetup
 
 variable {Ω_s Ω' : LLBC.Env} {tmp : String} {π : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v_c : LLBC.Value} {τ : BC.Value}
+  {v_c : LLBC.Value} {τ : BC.Ty}
 
 theorem skel (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) : EnvSkel NoNode (RbJ ℓ v_c τ) Ω_s Ω' :=
   EnvWrite.skel h.sl h.w (.jump ⟨rfl, rfl⟩)
@@ -662,7 +662,7 @@ theorem noExcl (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {w : 
   cases hxb
   exact h.noExclLoan hl' hxl
 
-theorem sbRoot (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {τ' : BC.Value}
+theorem sbRoot (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {τ' : BC.Ty}
     (hr : LLBC.EnvRead (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)) ρ (.shrBorrow ℓ τ')) :
     ρ = ⟨0, []⟩ := by
   rcases EnvRead.cons_cases hr with ⟨X, rfl, hX⟩ | ⟨ρ₀, rfl, h₀⟩
@@ -838,7 +838,7 @@ end Acyclic
 namespace RbSetup
 
 variable {Ω_s Ω' : LLBC.Env} {tmp : String} {π : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v_c : LLBC.Value} {τ : BC.Value}
+  {v_c : LLBC.Value} {τ : BC.Ty}
 
 theorem acycKey (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) (a b : LLBC.LoanId) (k : Nat)
     (hd : BorrowDep (Ω'.cons (.named tmp) (.resBorrow ℓ τ)) a b k) : k = 0 →
@@ -937,7 +937,7 @@ theorem ElemSkel.toTrue {N J : LLBC.Value → LLBC.Value → Prop} {e e' : LLBC.
 namespace RbSetup
 
 variable {Ω_s Ω' : LLBC.Env} {tmp : String} {π : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v_c : LLBC.Value} {τ : BC.Value}
+  {v_c : LLBC.Value} {τ : BC.Ty}
 
 theorem elemsTrue (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) :
     List.Forall₂ (ElemSkel NoNode (fun _ _ => True))
@@ -955,7 +955,7 @@ theorem mbBwd (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {ℓ' 
   exact ⟨x, hw⟩
 
 theorem cmbBwd (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {ℓ' : LLBC.LoanId}
-    {τ' : BC.Value} {x' : LLBC.Value}
+    {τ' : BC.Ty} {x' : LLBC.Value}
     (hr : LLBC.EnvRead (Ω'.cons (.named tmp) (.resBorrow ℓ τ)) ρ (.cyclicMutBorrow ℓ' τ' x')) :
     ∃ x, LLBC.EnvRead (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)) ρ (.cyclicMutBorrow ℓ' τ' x) := by
   obtain ⟨w, hw, he⟩ := h.bwd hr
@@ -992,7 +992,7 @@ theorem mbFwd (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {ℓ' 
   exact ⟨x', hw'⟩
 
 theorem cmbFwd (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {ρ : LLBC.Path} {ℓ' : LLBC.LoanId}
-    {τ' : BC.Value} {x : LLBC.Value}
+    {τ' : BC.Ty} {x : LLBC.Value}
     (hr : LLBC.EnvRead (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)) ρ (.cyclicMutBorrow ℓ' τ' x)) :
     ∃ x', LLBC.EnvRead (Ω'.cons (.named tmp) (.resBorrow ℓ τ)) ρ (.cyclicMutBorrow ℓ' τ' x') := by
   obtain ⟨w', hw', he⟩ := h.fwd hr
@@ -1167,10 +1167,10 @@ theorem LocalOK.swap {H₀ : Heap} {φ : BlockId} {b₁ b₂ : Block} {Ω : LLBC
 namespace RbSetup
 
 variable {Ω_s Ω' : LLBC.Env} {tmp : String} {π : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v_c : LLBC.Value} {τ : BC.Value}
+  {v_c : LLBC.Value} {τ : BC.Ty}
 
 theorem localOK (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {S : State} {φ : BlockId} {σ : IdSubst}
-    {b₁ : Block} {π_p : Path} {v_p : Value} {τ_p : BC.Value} (hcl : S.Closed)
+    {b₁ : Block} {π_p : Path} {v_p : Value} {τ_p : BC.Ty} (hcl : S.Closed)
     (hsep : Separated (.binding tmp φ :: S.env) (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)) σ)
     (hrel : ∀ n, EnvRel D (S.heap.update φ b₁) (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)) σ n
       (.binding tmp φ :: S.env) (Ω_s.cons (.named tmp) (.shrBorrow ℓ τ)))
@@ -1252,7 +1252,7 @@ end RbSetup
 
 theorem VInv.resBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl : S.Closed)
     {σ : IdSubst} (hn : NInv D S.heap S.env Ω σ) {π : LLBC.Path} {π_p : Path}
-    {v_c : LLBC.Value} {v_p : Value} {ℓ : LLBC.LoanId} {τ τ_p : BC.Value}
+    {v_c : LLBC.Value} {v_p : Value} {ℓ : LLBC.LoanId} {τ τ_p : BC.Ty}
     (hv : LLBC.EnvRead Ω π v_c) (hreach : Reach Ω π) (hloc : Loc S.env Ω σ π π_p)
     (hvp : HeapRead S.heap π_p v_p) (hlay : LayoutCompat D v_p v_c) (hτp : v_p.HasLayout D τ_p)
     (hfresh : Ω.FreshLoan ℓ) (hc : v_c.Compatible D τ)
@@ -1304,7 +1304,7 @@ theorem VInv.resBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl :
     have he := henv'.loanUnique _ _ _ _ ℓ hx hF.newSL hlo rfl
     subst he
     exact ⟨rfl, LLBC.EnvRead.deterministic hx hF.newSL⟩
-  have hsb : ∀ {X : LLBC.PathElems} {ℓ' : LLBC.LoanId} {τ' : BC.Value},
+  have hsb : ∀ {X : LLBC.PathElems} {ℓ' : LLBC.LoanId} {τ' : BC.Ty},
       LLBC.Read (.shrBorrow ℓ τ) X (.shrBorrow ℓ' τ') → ℓ' = ℓ ∧ τ' = τ := by
     intro X ℓ' τ' hX
     obtain ⟨_, hx⟩ := read_leaf hX rfl

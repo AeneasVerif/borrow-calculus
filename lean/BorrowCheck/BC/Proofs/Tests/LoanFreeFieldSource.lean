@@ -40,44 +40,44 @@ namespace BorrowCheck.BC
 constructor application anywhere in a type. -/
 
 /-- `τ` contains no loan, reserved borrow, `⊥` or constructor application. -/
-inductive Value.LoanFree : Value → Prop where
-  | lit : ∀ {v : Value} {τ_lit : Literal.Ty},
+inductive Ty.LoanFree : Ty → Prop where
+  | lit : ∀ {v : Ty} {τ_lit : Literal.Ty},
       v = .lit τ_lit →
       LoanFree v
-  | var : ∀ {v : Value} {a : String},
+  | var : ∀ {v : Ty} {a : String},
       v = .var a →
       LoanFree v
-  | tuple : ∀ {v : Value} {τs : List Value},
+  | tuple : ∀ {v : Ty} {τs : List Ty},
       v = .tuple τs →
       (∀ τ ∈ τs, LoanFree τ) →
       LoanFree v
-  | mutBorrow : ∀ {v : Value} {α : Option LftVar} {τ_p τ_c : Value},
+  | mutBorrow : ∀ {v : Ty} {α : Option LftVar} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
       LoanFree τ_p →
       LoanFree τ_c →
       LoanFree v
-  | shrBorrow : ∀ {v : Value} {α : Option LftVar} {τ : Value},
+  | shrBorrow : ∀ {v : Ty} {α : Option LftVar} {τ : Ty},
       v = .shrBorrow α τ →
       LoanFree τ →
       LoanFree v
-  | box : ∀ {v τ : Value},
+  | box : ∀ {v τ : Ty},
       v = .box τ →
       LoanFree τ →
       LoanFree v
-  | adt : ∀ {v : Value} {T : String} {αs : List (Option LftVar)} {τs : List Value},
+  | adt : ∀ {v : Ty} {T : String} {αs : List (Option LftVar)} {τs : List Ty},
       v = .adt T αs τs →
       (∀ τ ∈ τs, LoanFree τ) →
       LoanFree v
-  | fnPtr : ∀ {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
-      {τ : Value},
+  | fnPtr : ∀ {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
+      {τ : Ty},
       v = .fnPtr n C τs τ →
       (∀ τ' ∈ τs, LoanFree τ') →
       LoanFree τ →
       LoanFree v
-  | symbolic : ∀ {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
       LoanFree v
-  | ifThenElse : ∀ {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElse : ∀ {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
       LoanFree τ₀ →
       LoanFree τ₁ →
@@ -98,7 +98,7 @@ namespace BorrowCheck.BC.Tests.LoanFreeFieldSource
 open BorrowCheck.BC
 
 /-- The declared field of `O`. -/
-def field : Value :=
+def field : Ty :=
   .adt "W" [] [.tuple [.var "Y", .adt "W" [] [.adt "T" [] [.var "X"]]]]
 
 def T_d : TypeDecl where
@@ -138,7 +138,7 @@ def D : DeclCtx := ⟨[T_d, W_d, O_d], []⟩
 
 /-- The instance of `X`: a mutable borrow whose current type is not below its
     promised type. -/
-def argX (d : Lifetime) : Value :=
+def argX (d : Lifetime) : Ty :=
   .mutBorrow (some (.free d)) (.lit .bool) (.lit (.int .u32))
 
 theorem hasT : D.HasTypeDecl "T" T_d := rfl
@@ -148,11 +148,11 @@ theorem hasW : D.HasTypeDecl "W" W_d := rfl
 theorem hasO : D.HasTypeDecl "O" O_d := rfl
 
 theorem fieldsLoanFree : D.FieldsLoanFree := by
-  have hX : Value.LoanFree (.var "X") := .var rfl
-  have hTX : Value.LoanFree (.adt "T" [] [.var "X"]) := .adt rfl (by simp [hX])
-  have hWTX : Value.LoanFree (.adt "W" [] [.adt "T" [] [.var "X"]]) := .adt rfl (by simp [hTX])
-  have htuple : Value.LoanFree (.tuple [.var "Y", .adt "W" [] [.adt "T" [] [.var "X"]]]) :=
-    .tuple rfl (by simp [hWTX, Value.LoanFree.var rfl])
+  have hX : Ty.LoanFree (.var "X") := .var rfl
+  have hTX : Ty.LoanFree (.adt "T" [] [.var "X"]) := .adt rfl (by simp [hX])
+  have hWTX : Ty.LoanFree (.adt "W" [] [.adt "T" [] [.var "X"]]) := .adt rfl (by simp [hTX])
+  have htuple : Ty.LoanFree (.tuple [.var "Y", .adt "W" [] [.adt "T" [] [.var "X"]]]) :=
+    .tuple rfl (by simp [hWTX, Ty.LoanFree.var rfl])
   have hfield : field.LoanFree := .adt rfl (by simp [htuple])
   intro U_d hU Ctor hCtor τ hτ
   simp only [D, List.mem_cons, List.not_mem_nil, or_false] at hU
@@ -221,7 +221,7 @@ theorem field_forgettable (Γ : LftCtx) :
 /-- `O⟨b, &d mut (bool | u32)⟩` is endable: it has no lifetime argument, and
     its only forget-selected argument is the type variable `b`. -/
 theorem instance_endable (Δ : TyVarCtx) (Γ : LftCtx) (b : String) (d : Lifetime) :
-    Value.Endable D Δ Γ (.adt "O" [] [.var b, argX d]) := by
+    Ty.Endable D Δ Γ (.adt "O" [] [.var b, argX d]) := by
   refine .adt (αs := []) rfl hasO (fun ⟨i, hi, _⟩ => absurd hi (by simp)) fun j hj hsel => ?_
   match j, hj with
   | 0, _ => exact .var rfl
@@ -231,7 +231,7 @@ theorem instance_endable (Δ : TyVarCtx) (Γ : LftCtx) (b : String) (d : Lifetim
 theorem fieldTypes_eq (b : String) (d : Lifetime) :
     O_d.fieldTypes 0 [] [.var b, argX d] =
       [.adt "W" [] [.tuple [.var b, .adt "W" [] [.adt "T" [] [argX d]]]]] := by
-  simp [TypeDecl.fieldTypes, TypeDecl.ctor, O_d, Constructor.types, field, Value.substDecl,
+  simp [TypeDecl.fieldTypes, TypeDecl.ctor, O_d, Constructor.types, field, Ty.substDecl,
     TypeDecl.tyArg, List.findIdx?_cons]
 
 end BorrowCheck.BC.Tests.LoanFreeFieldSource

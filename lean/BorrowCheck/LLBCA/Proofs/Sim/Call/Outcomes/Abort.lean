@@ -27,12 +27,12 @@ theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
     Freshness is against the bare residual caller; arguments enter envCall once. -/
 theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b : BC.Block} (n : Nat)
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
@@ -62,12 +62,12 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     neither removes a loan nor needs a previously held argument. -/
 theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {b : BC.Block} (n : Nat)
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
@@ -107,11 +107,11 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     well formed in the caller's type-variable context. -/
 theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {b : BC.Block} (n : Nat)
+    {αs : List Lifetime} {τs : List BC.Ty} {b : BC.Block} (n : Nat)
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
   exact abort_literal_arguments n hD hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
@@ -121,12 +121,12 @@ theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     is chosen against its actual post-operand caller environment. -/
 theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω_m : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {op : BC.Operand} {v : Value}
+    {αs : List Lifetime} {τs : List BC.Ty} {op : BC.Operand} {v : Value}
     {b : BC.Block} (n : Nat)
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hinputs : 1 = f_d.inputs.length) (hbody : f_d.body = .abort :: b)
     (heval : EvalOp D Δ Γ Ω op v Ω_m)
     (htypes : ∀ x τ, f_d.inputs[0]? = some (x, τ) →

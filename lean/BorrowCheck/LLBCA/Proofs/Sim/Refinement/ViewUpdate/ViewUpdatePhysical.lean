@@ -34,13 +34,13 @@ private theorem Values.WellFormed.of_get {D : BC.DeclCtx} {Δ : TyVarCtx}
         convert h (Nat.succ i) (by simpa using Nat.succ_lt_succ hi) using 1
         simp only [List.getElem_cons_succ])⟩
 
-private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
-    BC.Values.AllValidLifetimes Γ τs := by
+private theorem BC.Tys.ValidLifetimes.of_mem {Γ : LftCtx}
+    {τs : List BC.Ty} (h : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Γ τ) :
+    BC.Tys.ValidLifetimes Γ τs := by
   induction τs with
-  | nil => exact BC.Values.AllValidLifetimes.ofUnfoldStep trivial
+  | nil => exact BC.Tys.ValidLifetimes.ofUnfoldStep trivial
   | cons τ τs ih =>
-      exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
+      exact (BC.Tys.ValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
 
 /-- A physically reached folded ADT can be unfolded to its declared constructor
     at exactly the index supplied by its local well-formedness proof.
@@ -53,7 +53,7 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
 theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} {vs : List Value}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs))
@@ -100,9 +100,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           intro ℓ hℓ
           exact Finset.mem_union.mpr (Or.inl (Finset.mem_union.mpr
             (Or.inl (hr_i.loanSet_subset hℓ))))
-        have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
+        have hal_i : BC.Ty.ValidLifetimes Γ targetTypes[i] :=
           BC.TypeDecl.fieldTypes_allLive (fun α hα => hal.1 α hα)
-            (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
+            (BC.Tys.ValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
           BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) hΩ rfl
@@ -137,15 +137,15 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hto_out : (Value.adt T c true none τs outs).toBC =
       .cons T c τs targetTypes := by
     simp only [Value.toBC]
-    exact congrArg (BC.Value.cons T c τs)
+    exact congrArg (BC.Ty.cons T c τs)
       (Values.toBC_map_eq hlenTarget (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.1))
-  have hheader : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαs αs rfl], hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
+  have hheader : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαs αs rfl], hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlayout :
-      (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
+      (BC.Ty.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
         D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlenLayout : targetTypes.length =
       (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
     simp only [targetTypes, BC.TypeDecl.fieldTypes, List.length_map]

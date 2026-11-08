@@ -10,250 +10,250 @@ public import Mathlib.Data.Finset.Lattice.Fold
 namespace BorrowCheck.LLBCA
 
 /-- Interpret semantic operand annotations in the simulation namespace. -/
-def operandWithSymbols (ν : SymbolId → SymbolId) : BC.Operand → BC.Operand
+def operandWithSymbolicIds (ν : SymbolicId → SymbolicId) : BC.Operand → BC.Operand
   | .move p => .move p
   | .copy p => .copy p
   | .lit lv => .lit lv
-  | .tuple ops => .tuple (ops.map (operandWithSymbols ν))
+  | .tuple ops => .tuple (ops.map (operandWithSymbolicIds ν))
   | .cons T n τs ops =>
-      .cons T n τs (ops.map (operandWithSymbols ν))
+      .cons T n τs (ops.map (operandWithSymbolicIds ν))
 
-def rvalueWithSymbols (ν : SymbolId → SymbolId) : BC.Rvalue → BC.Rvalue
-  | .op op => .op (operandWithSymbols ν op)
+def rvalueWithSymbolicIds (ν : SymbolicId → SymbolicId) : BC.Rvalue → BC.Rvalue
+  | .op op => .op (operandWithSymbolicIds ν op)
   | .mutBorrow p => .mutBorrow p
   | .shrBorrow p => .shrBorrow p
   | .resBorrow p => .resBorrow p
-  | .binOp op a b => .binOp op (operandWithSymbols ν a) (operandWithSymbols ν b)
-  | .unOp op a => .unOp op (operandWithSymbols ν a)
-  | .cast a τ => .cast (operandWithSymbols ν a) τ
-  | .new a => .new (operandWithSymbols ν a)
-  -- The type arguments of a function pointer are source syntax: their symbols are
-  -- interface symbols (`rvalueSymbols`), which the namespace maps fix.
+  | .binOp op a b => .binOp op (operandWithSymbolicIds ν a) (operandWithSymbolicIds ν b)
+  | .unOp op a => .unOp op (operandWithSymbolicIds ν a)
+  | .cast a τ => .cast (operandWithSymbolicIds ν a) τ
+  | .new a => .new (operandWithSymbolicIds ν a)
+  -- The type arguments of a function pointer are source syntax: their symbolic ids are
+  -- interface symbolic ids (`rvalueSymbolicIds`), which the namespace maps fix.
   | .fnPtr f n κs τs => .fnPtr f n κs τs
 
 mutual
 /-- Proof-interface interpretation, not an operational renaming rule. -/
-def statementWithSymbols (ν : SymbolId → SymbolId) : BC.Statement → BC.Statement
-  | .assign p rv => .assign p (rvalueWithSymbols ν rv)
+def statementWithSymbolicIds (ν : SymbolicId → SymbolicId) : BC.Statement → BC.Statement
+  | .assign p rv => .assign p (rvalueWithSymbolicIds ν rv)
   | .abort => .abort
   | .free p => .free p
   | .call p f αs τs ops =>
-      .call p f αs (τs.map (BC.Value.substSymbols ν)) (ops.map (operandWithSymbols ν))
+      .call p f αs (τs.map (BC.Ty.substSymbolicIds ν)) (ops.map (operandWithSymbolicIds ν))
   | .callPtr p op αs ops =>
-      .callPtr p (operandWithSymbols ν op) αs (ops.map (operandWithSymbols ν))
+      .callPtr p (operandWithSymbolicIds ν op) αs (ops.map (operandWithSymbolicIds ν))
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n
   | .nop => .nop
   | .switch p bs fallback =>
-      .switch p (literalBranchesWithSymbols ν bs) (fallbackWithSymbols ν fallback)
-  | .match p bs => .match p (constructorBranchesWithSymbols ν bs)
-  | .loop b => .loop (blockWithSymbols ν b)
+      .switch p (literalBranchesWithSymbolicIds ν bs) (fallbackWithSymbolicIds ν fallback)
+  | .match p bs => .match p (constructorBranchesWithSymbolicIds ν bs)
+  | .loop b => .loop (blockWithSymbolicIds ν b)
 
-def blockWithSymbols (ν : SymbolId → SymbolId) : BC.Block → BC.Block
+def blockWithSymbolicIds (ν : SymbolicId → SymbolicId) : BC.Block → BC.Block
   | [] => []
-  | s :: b => statementWithSymbols ν s :: blockWithSymbols ν b
+  | s :: b => statementWithSymbolicIds ν s :: blockWithSymbolicIds ν b
 
-def literalBranchesWithSymbols (ν : SymbolId → SymbolId) :
+def literalBranchesWithSymbolicIds (ν : SymbolicId → SymbolicId) :
     BC.PartialMap BC.Literal.Val BC.Block → BC.PartialMap BC.Literal.Val BC.Block
-  | ⟨dom, get⟩ => ⟨dom, fun l h => blockWithSymbols ν (get l h)⟩
+  | ⟨dom, get⟩ => ⟨dom, fun l h => blockWithSymbolicIds ν (get l h)⟩
 
-def constructorBranchesWithSymbols (ν : SymbolId → SymbolId) :
+def constructorBranchesWithSymbolicIds (ν : SymbolicId → SymbolicId) :
     BC.PartialMap Nat BC.Block → BC.PartialMap Nat BC.Block
-  | ⟨dom, get⟩ => ⟨dom, fun n h => blockWithSymbols ν (get n h)⟩
+  | ⟨dom, get⟩ => ⟨dom, fun n h => blockWithSymbolicIds ν (get n h)⟩
 
-def fallbackWithSymbols (ν : SymbolId → SymbolId) : Option BC.Block → Option BC.Block
+def fallbackWithSymbolicIds (ν : SymbolicId → SymbolicId) : Option BC.Block → Option BC.Block
   | none => none
-  | some b => some (blockWithSymbols ν b)
+  | some b => some (blockWithSymbolicIds ν b)
 end
 
-def operandSymbols : BC.Operand → Finset SymbolId
+def operandSymbolicIds : BC.Operand → Finset SymbolicId
   | .move _ | .copy _ | .lit _ => ∅
-  | .tuple ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
-  | .cons _ _ _ ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
+  | .tuple ops => ops.foldl (fun acc op => acc ∪ operandSymbolicIds op) ∅
+  | .cons _ _ _ ops => ops.foldl (fun acc op => acc ∪ operandSymbolicIds op) ∅
 
-def rvalueSymbols : BC.Rvalue → Finset SymbolId
-  | .op op | .unOp _ op | .new op | .cast op _ => operandSymbols op
+def rvalueSymbolicIds : BC.Rvalue → Finset SymbolicId
+  | .op op | .unOp _ op | .new op | .cast op _ => operandSymbolicIds op
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
-  | .binOp _ a b => operandSymbols a ∪ operandSymbols b
-  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .binOp _ a b => operandSymbolicIds a ∪ operandSymbolicIds b
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅
 
 mutual
 /-- Source interface identities that a fresh checking-derivation map must fix. -/
-def statementSymbols : BC.Statement → Finset SymbolId
-  | .assign _ rv => rvalueSymbols rv
+def statementSymbolicIds : BC.Statement → Finset SymbolicId
+  | .assign _ rv => rvalueSymbolicIds rv
   | .abort | .free _ | .return | .break _ | .continue _ | .nop => ∅
   | .call _ _ _ τs ops =>
-      τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪
-        ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
+      τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅ ∪
+        ops.foldl (fun acc op => acc ∪ operandSymbolicIds op) ∅
   | .callPtr _ op _ ops =>
-      operandSymbols op ∪ ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
-  | .switch _ bs fallback => literalBranchSymbols bs ∪ fallbackSymbols fallback
-  | .match _ bs => constructorBranchSymbols bs
-  | .loop b => blockSymbols b
+      operandSymbolicIds op ∪ ops.foldl (fun acc op => acc ∪ operandSymbolicIds op) ∅
+  | .switch _ bs fallback => literalBranchSymbolicIds bs ∪ fallbackSymbolicIds fallback
+  | .match _ bs => constructorBranchSymbolicIds bs
+  | .loop b => blockSymbolicIds b
 
-def blockSymbols : BC.Block → Finset SymbolId
+def blockSymbolicIds : BC.Block → Finset SymbolicId
   | [] => ∅
-  | s :: b => statementSymbols s ∪ blockSymbols b
+  | s :: b => statementSymbolicIds s ∪ blockSymbolicIds b
 
-def literalBranchSymbols : BC.PartialMap BC.Literal.Val BC.Block → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbols (get k.1 k.2)
+def literalBranchSymbolicIds : BC.PartialMap BC.Literal.Val BC.Block → Finset SymbolicId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbolicIds (get k.1 k.2)
 
-def constructorBranchSymbols : BC.PartialMap Nat BC.Block → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbols (get k.1 k.2)
+def constructorBranchSymbolicIds : BC.PartialMap Nat BC.Block → Finset SymbolicId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbolicIds (get k.1 k.2)
 
-def fallbackSymbols : Option BC.Block → Finset SymbolId
+def fallbackSymbolicIds : Option BC.Block → Finset SymbolicId
   | none => ∅
-  | some b => blockSymbols b
+  | some b => blockSymbolicIds b
 end
 
-def outcomeWithSymbols (ρ : SymbolId → SymbolId) : BC.Outcome → BC.Outcome
-  | .state r Γ Ω => .state r Γ (Ω.substSymbols ρ)
+def outcomeWithSymbolicIds (ρ : SymbolicId → SymbolicId) : BC.Outcome → BC.Outcome
+  | .state r Γ Ω => .state r Γ (Ω.substSymbolicIds ρ)
 
 /-- Raw caller identities, including hidden saved payloads and semantic type images. -/
-def sourceCallerSymbols (f_d : BC.FunDecl) (σ : BC.RenSubst) (saved : Env) :
-    Finset SymbolId :=
-  saved.symbols ∪ f_d.typeVars.foldl (fun acc a => acc ∪ (σ.applyTy a).symbols) ∅
+def sourceCallerSymbolicIds (f_d : BC.FunDecl) (σ : BC.RenSubst) (saved : Env) :
+    Finset SymbolicId :=
+  saved.symbolicIds ∪ f_d.typeVars.foldl (fun acc a => acc ∪ (σ.applyTy a).symbolicIds) ∅
 
 /-- Entry support also reserves argument payloads and the enclosing continuation. -/
-def sourceEntryImportedSymbols (f_d : BC.FunDecl) (σ : BC.RenSubst)
-    (saved entry : Env) (continuation : Finset SymbolId) : Finset SymbolId :=
-  sourceCallerSymbols f_d σ saved ∪ entry.symbols ∪ continuation
+def sourceEntryImportedSymbolicIds (f_d : BC.FunDecl) (σ : BC.RenSubst)
+    (saved entry : Env) (continuation : Finset SymbolicId) : Finset SymbolicId :=
+  sourceCallerSymbolicIds f_d σ saved ∪ entry.symbolicIds ∪ continuation
 
 /-- A proof-construction domain, not a runtime/global well-formedness condition. -/
-def PreparedSourceNamespace (forbidden protectedSymbols : Finset SymbolId) (Ω : BC.Env) : Prop :=
-  Disjoint (Ω.symbols ∪ protectedSymbols) forbidden
+def PreparedSourceNamespace (forbidden protectedSymbols : Finset SymbolicId) (Ω : BC.Env) : Prop :=
+  Disjoint (Ω.symbolicIds ∪ protectedSymbols) forbidden
 
 /-- Physical result maps retain the fixed interpretation of imported/interface identities. -/
-def NamespaceAgrees (support : Finset SymbolId) (ν₀ ν : SymbolId → SymbolId) : Prop :=
+def NamespaceAgrees (support : Finset SymbolicId) (ν₀ ν : SymbolicId → SymbolicId) : Prop :=
   ∀ s ∈ support, ν s = ν₀ s
 
 /-- Existing source/interface identities are fixed; fresh choices avoid caller identities. -/
-def PreparedCheckingMap (forbidden fixed : Finset SymbolId)
-    (ρ : SymbolId → SymbolId) : Prop :=
+def PreparedCheckingMap (forbidden fixed : Finset SymbolicId)
+    (ρ : SymbolicId → SymbolicId) : Prop :=
   Function.Injective ρ ∧ (∀ s ∈ fixed, ρ s = s) ∧ ∀ s, ρ s ∉ forbidden
 
 /-- A concrete map candidate for disjoint fixed/forbidden supports.
     Non-fixed names move above both finite supports. -/
-def prepareCheckingMap (forbidden fixed : Finset SymbolId) (s : SymbolId) : SymbolId :=
+def prepareCheckingMap (forbidden fixed : Finset SymbolicId) (s : SymbolicId) : SymbolicId :=
   if s ∈ fixed then s else
     ⟨(forbidden ∪ fixed).sup (fun a => a.id) + 1 + s.id⟩
 
 /-- Returning outcomes expose a selectable physical map preserving imported/interface names. -/
-def Outcome.NamespaceResult (ν₀ : SymbolId → SymbolId) (support : Finset SymbolId)
+def Outcome.NamespaceResult (ν₀ : SymbolicId → SymbolicId) (support : Finset SymbolicId)
     (Out : Set BC.Outcome) : Outcome → Prop
   | .outOfFuel => True
   | .abort => True
   | .state r Γ Ω =>
-      ∃ ν : SymbolId → SymbolId, Function.Injective ν ∧ NamespaceAgrees support ν₀ ν ∧
-        BC.Outcome.state r Γ (Ω.toBCWithSymbols ν) ∈ Out
+      ∃ ν : SymbolicId → SymbolicId, Function.Injective ν ∧ NamespaceAgrees support ν₀ ν ∧
+        BC.Outcome.state r Γ (Ω.toBCWithSymbolicIds ν) ∈ Out
 
 /-- Instantiate already-interpreted checking types. Only inserted semantic
     type-variable images receive `ν`; existing source identities are unchanged.
     Bottom and constructor layout annotations use ordinary substitution. -/
-def instantiateValueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
-    BC.Value → BC.Value
+def instantiateValueWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
+    BC.Ty → BC.Ty
   | .lit l => .lit l
-  | .var a => (σ.applyTy a).substSymbols ν
-  | .tuple τs => .tuple (τs.map (instantiateValueWithSymbols ν σ))
+  | .var a => (σ.applyTy a).substSymbolicIds ν
+  | .tuple τs => .tuple (τs.map (instantiateValueWithSymbolicIds ν σ))
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (α.map (BC.LftVar.rename σ.applyLft))
-        (instantiateValueWithSymbols ν σ τ_p) (instantiateValueWithSymbols ν σ τ_c)
-  | .shrBorrow α τ => .shrBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
-  | .mutLoan α τ => .mutLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
-  | .shrLoan α τ => .shrLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
+        (instantiateValueWithSymbolicIds ν σ τ_p) (instantiateValueWithSymbolicIds ν σ τ_c)
+  | .shrBorrow α τ => .shrBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ)
+  | .mutLoan α τ => .mutLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ)
+  | .shrLoan α τ => .shrLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ)
   | .resBorrow α τ_p β τ_f =>
-      .resBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_p)
-        (β.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_f)
+      .resBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ_p)
+        (β.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ_f)
   | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_p)
-        (instantiateValueWithSymbols ν σ τ_c) (β.map (BC.LftVar.rename σ.applyLft))
-        (instantiateValueWithSymbols ν σ τ_f)
-  | .box τ => .box (instantiateValueWithSymbols ν σ τ)
+      .resLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbolicIds ν σ τ_p)
+        (instantiateValueWithSymbolicIds ν σ τ_c) (β.map (BC.LftVar.rename σ.applyLft))
+        (instantiateValueWithSymbolicIds ν σ τ_f)
+  | .box τ => .box (instantiateValueWithSymbolicIds ν σ τ)
   | .adt T αs τs =>
       .adt T (αs.map (fun α => α.map (BC.LftVar.rename σ.applyLft)))
-        (τs.map (instantiateValueWithSymbols ν σ))
+        (τs.map (instantiateValueWithSymbolicIds ν σ))
   | .cons T n τs υs =>
-      .cons T n (τs.map (BC.Value.subst σ)) (υs.map (instantiateValueWithSymbols ν σ))
+      .cons T n (τs.map (BC.Ty.subst σ)) (υs.map (instantiateValueWithSymbolicIds ν σ))
   | .bot τ => .bot (τ.subst σ)
   | .fnPtr n C τs τ =>
       .fnPtr n
         (C.map (fun c => ⟨c.shorter.map (BC.LftVar.rename σ.applyLft),
           c.longer.map (BC.LftVar.rename σ.applyLft)⟩))
-        (τs.map (instantiateValueWithSymbols ν σ.shift))
-        (instantiateValueWithSymbols ν σ.shift τ)
+        (τs.map (instantiateValueWithSymbolicIds ν σ.shift))
+        (instantiateValueWithSymbolicIds ν σ.shift τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
-      .ifThenElse s (instantiateValueWithSymbols ν σ τ₀) (instantiateValueWithSymbols ν σ τ₁)
+      .ifThenElse s (instantiateValueWithSymbolicIds ν σ τ₀) (instantiateValueWithSymbolicIds ν σ τ₁)
 
-def instantiateEnvWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst)
+def instantiateEnvWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst)
     (Ω : BC.Env) : BC.Env :=
-  ⟨Ω.bindings.map fun (x, τ) => (x, instantiateValueWithSymbols ν σ τ)⟩
+  ⟨Ω.bindings.map fun (x, τ) => (x, instantiateValueWithSymbolicIds ν σ τ)⟩
 
-def instantiateOperandWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateOperandWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.Operand → BC.Operand
   | .move p => .move p
   | .copy p => .copy p
   | .lit lv => .lit lv
-  | .tuple ops => .tuple (ops.map (instantiateOperandWithSymbols ν σ))
+  | .tuple ops => .tuple (ops.map (instantiateOperandWithSymbolicIds ν σ))
   | .cons T n τs ops =>
-      .cons T n (τs.map (BC.Value.subst σ)) (ops.map (instantiateOperandWithSymbols ν σ))
+      .cons T n (τs.map (BC.Ty.subst σ)) (ops.map (instantiateOperandWithSymbolicIds ν σ))
 
-def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateRvalueWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.Rvalue → BC.Rvalue
-  | .op op => .op (instantiateOperandWithSymbols ν σ op)
+  | .op op => .op (instantiateOperandWithSymbolicIds ν σ op)
   | .mutBorrow p => .mutBorrow p
   | .shrBorrow p => .shrBorrow p
   | .resBorrow p => .resBorrow p
   | .binOp op a b =>
-      .binOp op (instantiateOperandWithSymbols ν σ a) (instantiateOperandWithSymbols ν σ b)
-  | .unOp op a => .unOp op (instantiateOperandWithSymbols ν σ a)
-  | .cast a τ => .cast (instantiateOperandWithSymbols ν σ a) τ
-  | .new a => .new (instantiateOperandWithSymbols ν σ a)
+      .binOp op (instantiateOperandWithSymbolicIds ν σ a) (instantiateOperandWithSymbolicIds ν σ b)
+  | .unOp op a => .unOp op (instantiateOperandWithSymbolicIds ν σ a)
+  | .cast a τ => .cast (instantiateOperandWithSymbolicIds ν σ a) τ
+  | .new a => .new (instantiateOperandWithSymbolicIds ν σ a)
   | .fnPtr f n κs τs =>
-      .fnPtr f n (κs.map (BC.LftVar.rename σ.applyLft)) (τs.map (BC.Value.subst σ))
+      .fnPtr f n (κs.map (BC.LftVar.rename σ.applyLft)) (τs.map (BC.Ty.subst σ))
 
 mutual
 /-- Context-sensitive instantiation preserves operand layouts while interpreting
     semantic CALL arguments; it does not rename the checking syntax again. -/
-def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateStatementWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.Statement → BC.Statement
-  | .assign p rv => .assign p (instantiateRvalueWithSymbols ν σ rv)
+  | .assign p rv => .assign p (instantiateRvalueWithSymbolicIds ν σ rv)
   | .abort => .abort
   | .free p => .free p
   | .call p f αs τs ops =>
-      .call p f (αs.map σ.applyLft) (τs.map (instantiateValueWithSymbols ν σ))
-        (ops.map (instantiateOperandWithSymbols ν σ))
+      .call p f (αs.map σ.applyLft) (τs.map (instantiateValueWithSymbolicIds ν σ))
+        (ops.map (instantiateOperandWithSymbolicIds ν σ))
   | .callPtr p op αs ops =>
-      .callPtr p (instantiateOperandWithSymbols ν σ op) (αs.map σ.applyLft)
-        (ops.map (instantiateOperandWithSymbols ν σ))
+      .callPtr p (instantiateOperandWithSymbolicIds ν σ op) (αs.map σ.applyLft)
+        (ops.map (instantiateOperandWithSymbolicIds ν σ))
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n
   | .nop => .nop
   | .switch p bs fallback =>
-      .switch p (instantiateLiteralBranchesWithSymbols ν σ bs)
-        (instantiateFallbackWithSymbols ν σ fallback)
-  | .match p bs => .match p (instantiateConstructorBranchesWithSymbols ν σ bs)
-  | .loop b => .loop (instantiateBlockWithSymbols ν σ b)
+      .switch p (instantiateLiteralBranchesWithSymbolicIds ν σ bs)
+        (instantiateFallbackWithSymbolicIds ν σ fallback)
+  | .match p bs => .match p (instantiateConstructorBranchesWithSymbolicIds ν σ bs)
+  | .loop b => .loop (instantiateBlockWithSymbolicIds ν σ b)
 
-def instantiateBlockWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateBlockWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.Block → BC.Block
   | [] => []
-  | s :: b => instantiateStatementWithSymbols ν σ s :: instantiateBlockWithSymbols ν σ b
+  | s :: b => instantiateStatementWithSymbolicIds ν σ s :: instantiateBlockWithSymbolicIds ν σ b
 
-def instantiateLiteralBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateLiteralBranchesWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.PartialMap BC.Literal.Val BC.Block → BC.PartialMap BC.Literal.Val BC.Block
-  | ⟨dom, get⟩ => ⟨dom, fun l h => instantiateBlockWithSymbols ν σ (get l h)⟩
+  | ⟨dom, get⟩ => ⟨dom, fun l h => instantiateBlockWithSymbolicIds ν σ (get l h)⟩
 
-def instantiateConstructorBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateConstructorBranchesWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     BC.PartialMap Nat BC.Block → BC.PartialMap Nat BC.Block
-  | ⟨dom, get⟩ => ⟨dom, fun n h => instantiateBlockWithSymbols ν σ (get n h)⟩
+  | ⟨dom, get⟩ => ⟨dom, fun n h => instantiateBlockWithSymbolicIds ν σ (get n h)⟩
 
-def instantiateFallbackWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
+def instantiateFallbackWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) :
     Option BC.Block → Option BC.Block
   | none => none
-  | some b => some (instantiateBlockWithSymbols ν σ b)
+  | some b => some (instantiateBlockWithSymbolicIds ν σ b)
 end
 
 end BorrowCheck.LLBCA

@@ -8,38 +8,38 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.BC
 
-private theorem Value.ObservationHead.accessHead_eq {v : Value} (h : v.ObservationHead) :
+private theorem Ty.ObservationHead.accessHead_eq {v : Ty} (h : v.ObservationHead) :
     accessHead v = v := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => rfl
   | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
-private theorem Value.ObservationHead.constructorHead {v : Value} (h : v.ObservationHead) :
+private theorem Ty.ObservationHead.constructorHead {v : Ty} (h : v.ObservationHead) :
     v.ConstructorHead := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => exact h
   | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
-private theorem Value.ObservationHead.not_dead_mutBorrow {Γ : LftCtx} {α : Option Lifetime}
-    {τ_p τ_c : Value} (hd : LftDead Γ α) (hl : (Value.mutBorrow α τ_p τ_c).AllValidLifetimes Γ)
-    (ho : (Value.mutBorrow α τ_p τ_c).ObservationHead) : False := by
+private theorem Ty.ObservationHead.not_dead_mutBorrow {Γ : LftCtx} {α : Option Lifetime}
+    {τ_p τ_c : Ty} (hd : LftDead Γ α) (hl : (Ty.mutBorrow α τ_p τ_c).ValidLifetimes Γ)
+    (ho : (Ty.mutBorrow α τ_p τ_c).ObservationHead) : False := by
   cases α with
-  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Value.ObservationHead] at ho
-  | some a => exact LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (fun h => by cases h) hd
+  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Ty.ObservationHead] at ho
+  | some a => exact LftValidV.not_dead_toFree hl.unfoldStep.1 (fun h => by cases h) hd
 
-private theorem Value.ObservationHead.not_dead_shrBorrow {Γ : LftCtx} {α : Option Lifetime}
-    {τ : Value} (hd : LftDead Γ α) (hl : (Value.shrBorrow α τ).AllValidLifetimes Γ)
-    (ho : (Value.shrBorrow α τ).ObservationHead) : False := by
+private theorem Ty.ObservationHead.not_dead_shrBorrow {Γ : LftCtx} {α : Option Lifetime}
+    {τ : Ty} (hd : LftDead Γ α) (hl : (Ty.shrBorrow α τ).ValidLifetimes Γ)
+    (ho : (Ty.shrBorrow α τ).ObservationHead) : False := by
   cases α with
-  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Value.ObservationHead] at ho
-  | some a => exact LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (fun h => by cases h) hd
+  | none => simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_none, Ty.ObservationHead] at ho
+  | some a => exact LftValidV.not_dead_toFree hl.unfoldStep.1 (fun h => by cases h) hd
 
 theorem SubtypeTF.normalize_observation
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Ty}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
-    (hl : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
+    (hl : source.ValidLifetimes Γ) (hlt : target.ValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
     (ho : target.ObservationHead) (h : SubtypeTF D Δ Γ Α source target) :
     Subtype D Δ Γ Α source (accessHead source) ∧
@@ -75,19 +75,19 @@ theorem SubtypeTF.normalize_observation
       exact (ho.not_dead_shrBorrow hd hlt).elim
   | mutLoanDeadLeft hs ht hd hi =>
       subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.mutLoan_iff.mp hw).1
+      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Ty.WellFormed.mutLoan_iff.mp hw).1
         hl.unfoldStep.2 hlt (hco.mono (.mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl))) ho
       exact ⟨.mutLoanDeadLeftOld rfl rfl (by decide) hd hn, ht,
         .sharedMutLoanRightOld rfl rfl rfl (hb.mono (Ctx.Le.kill_self _ _))⟩
   | shrLoanDeadLeft hs ht hd hi =>
       subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw).1
+      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Ty.WellFormed.shrLoan_iff.mp hw).1
         hl.unfoldStep.2 hlt (hco.mono (.sharedShrLoanLeftOld rfl rfl rfl (.refl))) ho
       exact ⟨.shrLoanDeadLeftOld rfl rfl (by decide) hd hn, ht, .shrLoanRightOld rfl rfl
           hb.of_empty_alpha⟩
   | shrLoanSubsumed hs ht hm ha hi =>
       subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw).1
+      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Ty.WellFormed.shrLoan_iff.mp hw).1
         hl.unfoldStep.2 hlt (hco.mono (.sharedShrLoanLeftOld rfl rfl rfl (.refl))) ho
       exact ⟨.shrLoanSubsumedOld rfl rfl (by decide) hm ha hn, ht, .shrLoanRightOld rfl rfl
           hb.of_empty_alpha⟩
@@ -98,7 +98,7 @@ theorem SubtypeTF.normalize_observation
         cases a with
         | none => simp [LftVar.ofOpt]
         | some a => simp only [LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
-      have hrl := Value.WellFormed.resLoan_iff.mp hw
+      have hrl := Ty.WellFormed.resLoan_iff.mp hw
       have hfw := hrl.2.2.2.2.1
       have himage := hi.toSubtype.toShared
       have hd := himage.constructor_mutLoan_dead rfl hlt
@@ -106,7 +106,7 @@ theorem SubtypeTF.normalize_observation
       rw [LftVar.toFree?_monadLift] at hd
       cases b with
       | some b =>
-        exact (LftLiveOpt.not_dead (BC.LftLiveOpt_some.mpr (LftLiveOptV_free.mp hl.unfoldStep.2.1))
+        exact (LftValid.not_dead (BC.LftValid_some.mpr (LftValidV_free.mp hl.unfoldStep.2.1))
           hd).elim
       | none =>
           have hαn := hco.resLoan_empty_observer_var hl hrl.2.2.2.2.2.1
@@ -114,16 +114,16 @@ theorem SubtypeTF.normalize_observation
           | some a => simp at hαn
           | none =>
           have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
-            .transRule
-              (.resLoan rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) hcs (.refl))
-              (.resLoanActivate (β := none) rfl rfl (by decide) (.empty rfl) (hce.symm.trans hcf) hf)
-          have hsw : (Value.mutLoan none f).WellFormed D Δ :=
-            Value.WellFormed.mutLoan_iff.mpr ⟨hfw, LftVar.LC_none []⟩
-          have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨LftLiveOptV_none, hl.unfoldStep.2.2.2.2⟩)
+            SubtypeM.trans
+              (.resLoan rfl rfl (.deadLe (.emptyDead rfl)) (.refl) (.refl) hcs (.refl))
+              (.resLoanActivate (β := none) rfl rfl (by decide) (.emptyDead rfl) (hce.symm.trans hcf) hf)
+          have hsw : (Ty.mutLoan none f).WellFormed D Δ :=
+            Ty.WellFormed.mutLoan_iff.mpr ⟨hfw, LftVar.LC_none []⟩
+          have hsl : (Ty.mutLoan none f).ValidLifetimes Γ := (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨LftValidV_none, hl.unfoldStep.2.2.2.2⟩)
           have hforward := hstep.toShared
           obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt (hco.mono hforward) ho
           exact ⟨.trans hstep hn, ht,
-            .transRule hb (.resLoanDeadRight rfl rfl (by decide) (.empty rfl) hpc hcf)⟩
+            SubtypeM.trans hb (.resLoanDeadRight rfl rfl (by decide) (.emptyDead rfl) hpc hcf)⟩
   | resBorrowLeft hs hd hi =>
       subst hs
       rename_i a b p f
@@ -133,13 +133,13 @@ theorem SubtypeTF.normalize_observation
         | some a => simp only [LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       have hstep : Subtype D Δ Γ Α (.resBorrow a p b f) (.mutBorrow b f p) :=
         .resBorrowActivate rfl rfl (by decide) hd
-      have hsw : (Value.mutBorrow b f p).WellFormed D Δ := by
-        have hh := Value.WellFormed.resBorrow_iff.mp hw
-        exact Value.WellFormed.mutBorrow_iff.mpr ⟨hh.1.symm, hh.2.2.1, hh.2.1, hh.2.2.2.2⟩
-      have hsl : (Value.mutBorrow b f p).AllValidLifetimes Γ := (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
+      have hsw : (Ty.mutBorrow b f p).WellFormed D Δ := by
+        have hh := Ty.WellFormed.resBorrow_iff.mp hw
+        exact Ty.WellFormed.mutBorrow_iff.mpr ⟨hh.1.symm, hh.2.2.1, hh.2.1, hh.2.2.2.2⟩
+      have hsl : (Ty.mutBorrow b f p).ValidLifetimes Γ := (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt
         (hco.mono (hstep.toShared)) ho
-      exact ⟨.trans hstep hn, ht, .transRule hb (.resBorrowRight rfl rfl)⟩
+      exact ⟨.trans hstep hn, ht, SubtypeM.trans hb (.resBorrowRight rfl rfl)⟩
 termination_by sizeOf source
 decreasing_by
   all_goals
@@ -149,9 +149,9 @@ decreasing_by
     omega
 
 theorem Subtype.normalize_observation
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Ty}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
-    (hl : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
+    (hl : source.ValidLifetimes Γ) (hlt : target.ValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
     (ho : target.ObservationHead) (h : Subtype D Δ Γ Α source target) :
     Subtype D Δ Γ Α source (accessHead source) ∧

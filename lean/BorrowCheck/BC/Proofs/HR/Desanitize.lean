@@ -4,7 +4,7 @@
   sanitized form.
 
   Sanitizing (`HR/Closing.lean`) replaces every dangling bound lifetime by `∅`.
-  On a value closed outside its layout annotations (`Value.LCv`), it only
+  On a value closed outside its layout annotations (`Ty.LCv`), it only
   changes the layout annotations (the contents of bottoms and the type arguments
   of constructor applications), which forgettability does not inspect, except
   through the subtyping premise of `Forgettable-MutableBorrow`. That premise is
@@ -29,19 +29,19 @@ private theorem map_sanitize_of_LC {αs : List (Option LftVar)}
     itself. (For a value only closed outside its layout annotations they fail: a
     dangling bound lifetime in a bottom annotation is not compatible with its
     `∅`-sanitized form.) -/
-theorem Value.sanitize_subtypes {Δ : TyVarCtx} {D : DeclCtx}
-    {Γ : LftCtx} {Α : LftSet} {v : Value} (hc : v.Closed) :
+theorem Ty.sanitize_subtypes {Δ : TyVarCtx} {D : DeclCtx}
+    {Γ : LftCtx} {Α : LftSet} {v : Ty} (hc : v.Closed) :
     Subtype D Δ Γ Α v (v.sanitize []) ∧ Subtype D Δ Γ Α (v.sanitize []) v := by
-  rw [Value.sanitize_of_LC v [] hc]
+  rw [Ty.sanitize_of_LC v [] hc]
   exact ⟨.refl, .refl⟩
 
 /-- **Desanitizing forgettability**, for a closed value (which is its own
     sanitized form). -/
 theorem Forgettable.of_sanitize {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} (hc : v.Closed)
+    {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} (hc : v.Closed)
     (h : Forgettable D Δ Γ Α inside (v.sanitize [])) :
     Forgettable D Δ Γ Α inside v := by
-  rwa [Value.sanitize_of_LC v [] hc] at h
+  rwa [Ty.sanitize_of_LC v [] hc] at h
 
 end BorrowCheck.BC
 

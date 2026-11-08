@@ -271,15 +271,15 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze)
   have hl : ∀ α, BC.LftLive Γ_b α ↔ BC.LftLive Γ α :=
     fun α => lftCtx_le_live_iff h α
   have hback : BC.Ctx.Le Γ.freeze Γ :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
   refine ⟨⟨?_, ?_⟩, hcon, ?_⟩
   · intro c hc
     have he := h.2.2 c.shorter c.longer (.assum hc)
     exact hback.lftLe he
   · intro α hn
-    exact .mem rfl (fun ha => hn ((hl α).mpr ha))
+    exact .dead rfl (fun ha => hn ((hl α).mpr ha))
   · intro α hn
-    exact .mem rfl (fun ha => hn ((hl α).mp ha))
+    exact .dead rfl (fun ha => hn ((hl α).mp ha))
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held

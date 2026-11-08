@@ -38,20 +38,20 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha) Ω)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
     hinv.toReorgInvariantOf hgroup hendable hend
-  have hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
-      BC.LftDead (Γ.killSet Alpha) (some α) :=
-    fun _ hα => BC.LftDead.mem rfl hα
+  have hdead : ∀ α, ¬ BC.LftLive (Γ.kill Alpha) α →
+      BC.LftDead (Γ.kill Alpha) (some α) :=
+    fun _ hα => BC.LftDead.dead rfl hα
   have hendBatch :
-      BC.Env.EndLifetimes D (Γ.killSet Alpha)
-        (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r :=
+      BC.Env.EndLifetimes D (Γ.kill Alpha)
+        (Ω.endHardShrBorrows (Γ.kill Alpha)).toBC Ω'_r :=
     BC.Env.EndLifetimes.endHardShrBorrows_left
       hdead
       hreorgInv.allValid hreorgInv.wellFormed
@@ -59,14 +59,14 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
   have hreorgInvBatch :=
     hreorgInv.endHardShrTarget hendBatch
   have hbatchSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω
-        (Ω.endHardShrBorrows (Γ.killSet Alpha)) :=
+      ReorgEnd D Δ (Γ.kill Alpha) Ω
+        (Ω.endHardShrBorrows (Γ.kill Alpha)) :=
     Env.endHardShrBorrows_reorg hdead Ω
   have hbatchNoShr :
-      (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) :=
+      (Ω.endHardShrBorrows (Γ.kill Alpha)).NoHardShrBorrow (Γ.kill Alpha) :=
     Env.endHardShrBorrows_noHardShr
   have hpayloadBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
+      EnvRead (Ω.endHardShrBorrows (Γ.kill Alpha)) π (.var name payload) → payload.ClosedCycles :=
     Call.endHardShrBorrows_payload_property hreorgInv.wellFormed
       (fun hr => hr.var_payload_closed hreorgInv.wellFormed hinv.closedCycles)
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard,
@@ -98,7 +98,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
   have hclosedFin : Ω_f.ClosedCycles :=
     SimpleReorgEnd.closedCycles hclosedCyc hsimpleSteps₂
   have hendingSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
+      ReorgEnd D Δ (Γ.kill Alpha) Ω Ω_f :=
     hbatchSteps.trans
       (hhardSteps.toReorgEnd.trans
         (hsimpleSteps.toReorgEnd.trans
@@ -132,8 +132,8 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧

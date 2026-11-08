@@ -196,7 +196,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
     (hwf : Env.WellFormed D Δ Γ Ω ad) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
+    {τ_f_0 τ_f τ_p : BC.Ty} {τ_s : List BC.Ty}
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_0 τ_f τ_p τ_s)) :
     BC.Forgettable D Δ.toBC Γ ∅ true τ_p := by
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb

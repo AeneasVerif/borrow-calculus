@@ -23,8 +23,8 @@ variable {D : DeclCtx}
 
 /-- `open(βs, C)` is the coercion of `open_free(βs, C)` when it is closed. -/
 theorem LftVarConstraint.openBody_eq_map_openFree {βs : List (Option Lifetime)}
-    {C : List LftVarConstraint} (h : LftVarConstraint.Closed (LftVarConstraint.openBody βs C)) :
-    LftVarConstraint.openBody βs C =
+    {C : List LftVarConstraint} (h : LftVarConstraint.Closed (LftVarConstraint.open βs 0 C)) :
+    LftVarConstraint.open βs 0 C =
       (LftVarConstraint.openFree βs C).map LftOptConstraint.toVar :=
   (LftVarConstraint.map_toFree_toVar_of_closed h).symm
 
@@ -32,28 +32,28 @@ theorem LftVarConstraint.openBody_eq_map_openFree {βs : List (Option Lifetime)}
     `open_free(βs, C)`. -/
 theorem LftVarConstraint.openFree_of_openBody_eq {βs : List (Option Lifetime)}
     {C : List LftVarConstraint} {C_o : List LftOptConstraint}
-    (h : LftVarConstraint.openBody βs C = C_o.map LftOptConstraint.toVar) :
-    LftVarConstraint.Closed (LftVarConstraint.openBody βs C) ∧
+    (h : LftVarConstraint.open βs 0 C = C_o.map LftOptConstraint.toVar) :
+    LftVarConstraint.Closed (LftVarConstraint.open βs 0 C) ∧
       LftVarConstraint.openFree βs C = C_o := by
   refine ⟨h ▸ LftOptConstraint.closed_map_toVar C_o, ?_⟩
   rw [LftVarConstraint.openFree, h, LftOptConstraint.map_toVar_toFree]
 
 /-- WfVariance-Var, with its former premises. -/
-theorem WfVariance.varOld {p : Variance} {T_d : TypeDecl} {v : Value} {a : String} {i : Nat}
+theorem WfVariance.varOld {p : Variance} {T_d : TypeDecl} {v : Ty} {a : String} {i : Nat}
     (hi : i < T_d.typeVars.length) (he : v = .var a) (hn : (T_d.typeVars[i]).name = a)
     (hle : p ≤ (T_d.typeVars[i]).variance) : WfVariance D p T_d v :=
   .var he hi (by rw [← hn]) hle
 
 /-- WfVariance-FnPtr, with its former premises. -/
-theorem WfVariance.fnPtrOld {p : Variance} {T_d : TypeDecl} {v : Value} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ : Value} {βs : List Lifetime}
+theorem WfVariance.fnPtrOld {p : Variance} {T_d : TypeDecl} {v : Ty} {n : Nat}
+    {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} {βs : List Lifetime}
     (he : v = .fnPtr n C τs τ) (hfr : Fresh n βs (T_d.boundLifetimes ∪ v.lifetimes))
     (hτs : ∀ k (hk : k < τs.length),
-      WfVariance D p.reverse T_d (τs[k].openBody (βs.map some)))
-    (hτ : WfVariance D p T_d (τ.openBody (βs.map some)))
-    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+      WfVariance D p.reverse T_d (τs[k].open (βs.map some)))
+    (hτ : WfVariance D p T_d (τ.open (βs.map some)))
+    (hC : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C))
     (hCv : ∀ c ∈ LftVarConstraint.openFree (βs.map some) C,
-      WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) :
+      LftVariance T_d c.shorter p.reverse ∧ LftVariance T_d c.longer p) :
     WfVariance D p T_d v := by
   subst he
   exact .fnPtr rfl hfr hτs hτ (LftVarConstraint.openBody_eq_map_openFree hC) hCv
@@ -61,72 +61,72 @@ theorem WfVariance.fnPtrOld {p : Variance} {T_d : TypeDecl} {v : Value} {n : Nat
 /-- `WfVariance`, eliminated with its former rules. -/
 @[induction_eliminator]
 theorem WfVariance.legacyRec
-    {motive : (p : Variance) → (T_d : TypeDecl) → (v : Value) → WfVariance D p T_d v → Prop}
-    (lit : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {τ_lit : Literal.Ty} (he : v = .lit τ_lit),
+    {motive : (p : Variance) → (T_d : TypeDecl) → (v : Ty) → WfVariance D p T_d v → Prop}
+    (lit : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {τ_lit : Literal.Ty} (he : v = .lit τ_lit),
       motive p T_d v (.lit he))
-    (var : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {a : String} {i : Nat} (hi : i < T_d.typeVars.length)
+    (var : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {a : String} {i : Nat} (hi : i < T_d.typeVars.length)
       (he : v = .var a) (hn : (T_d.typeVars[i]).name = a)
       (hle : p ≤ (T_d.typeVars[i]).variance),
       motive p T_d v (.varOld hi he hn hle))
-    (tuple : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {τs : List Value} (he : v = .tuple τs)
+    (tuple : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {τs : List Ty} (he : v = .tuple τs)
       (h : ∀ i (hi : i < τs.length), WfVariance D p T_d τs[i]),
       (∀ i (hi : i < τs.length), motive p T_d τs[i] (h i hi)) →
       motive p T_d v (.tuple he h))
-    (mutBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value}
-      (he : v = .mutBorrow α τ_p τ_c) (hα : WfVarLft T_d α p)
+    (mutBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty}
+      (he : v = .mutBorrow α τ_p τ_c) (hα : LftVariance T_d α p)
       (hp : WfVariance D p.reverse T_d τ_p) (hc : WfVariance D p T_d τ_c),
       motive p.reverse T_d τ_p hp → motive p T_d τ_c hc →
       motive p T_d v (.mutBorrow he hα hp hc))
-    (shrBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .shrBorrow α τ) (hα : WfVarLft T_d α p) (h : WfVariance D p T_d τ),
+    (shrBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .shrBorrow α τ) (hα : LftVariance T_d α p) (h : WfVariance D p T_d τ),
       motive p T_d τ h → motive p T_d v (.shrBorrow he hα h))
-    (mutLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .mutLoan α τ) (hα : WfVarLft T_d α p.reverse) (h : WfVariance D p T_d τ),
+    (mutLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .mutLoan α τ) (hα : LftVariance T_d α p.reverse) (h : WfVariance D p T_d τ),
       motive p T_d τ h → motive p T_d v (.mutLoan he hα h))
-    (resBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value}
-      (he : v = .resBorrow α τ_p β τ_f) (hα : WfVarLft T_d α p.reverse)
-      (hβ : WfVarLft T_d β p) (hp : WfVariance D p T_d τ_p)
+    (resBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty}
+      (he : v = .resBorrow α τ_p β τ_f) (hα : LftVariance T_d α p.reverse)
+      (hβ : LftVariance T_d β p) (hp : WfVariance D p T_d τ_p)
       (hf : WfVariance D p.reverse T_d τ_f),
       motive p T_d τ_p hp → motive p.reverse T_d τ_f hf →
       motive p T_d v (.resBorrow he hα hβ hp hf))
-    (resLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value}
-      (he : v = .resLoan α τ_p τ_c β τ_f) (hα : WfVarLft T_d α p)
-      (hβ : WfVarLft T_d β p.reverse) (hp : WfVariance D p.reverse T_d τ_p)
+    (resLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty}
+      (he : v = .resLoan α τ_p τ_c β τ_f) (hα : LftVariance T_d α p)
+      (hβ : LftVariance T_d β p.reverse) (hp : WfVariance D p.reverse T_d τ_p)
       (hc : WfVariance D p T_d τ_c) (hf : WfVariance D p T_d τ_f),
       motive p.reverse T_d τ_p hp → motive p T_d τ_c hc → motive p T_d τ_f hf →
       motive p T_d v (.resLoan he hα hβ hp hc hf))
-    (shrLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .shrLoan α τ) (hα : WfVarLft T_d α p.reverse) (h : WfVariance D p T_d τ),
+    (shrLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .shrLoan α τ) (hα : LftVariance T_d α p.reverse) (h : WfVariance D p T_d τ),
       motive p T_d τ h → motive p T_d v (.shrLoan he hα h))
-    (box : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Value} (he : v = .box τ) (h : WfVariance D p T_d τ),
+    (box : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Ty} (he : v = .box τ) (h : WfVariance D p T_d τ),
       motive p T_d τ h → motive p T_d v (.box he h))
-    (adt : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {Υ : String} {U_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value}
+    (adt : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {Υ : String} {U_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Ty}
       (he : v = .adt Υ (αs.map LftVar.ofOpt) τs) (hU : D.HasTypeDecl Υ U_d)
       (hlenα : U_d.lifetimes.length = αs.length) (hlenτ : U_d.typeVars.length = τs.length)
-      (hα : ∀ i (hi : i < αs.length), WfVarLft T_d αs[i] (p.compose (U_d.lftVariance i)))
+      (hα : ∀ i (hi : i < αs.length), LftVariance T_d αs[i] (p.compose (U_d.lftVariance i)))
       (hτ : ∀ j (hj : j < τs.length),
         WfVariance D (p.compose (U_d.tyVarVariance j)) T_d τs[j]),
       (∀ j (hj : j < τs.length), motive (p.compose (U_d.tyVarVariance j)) T_d τs[j] (hτ j hj)) →
       motive p T_d v (.adt he hU hlenα hlenτ hα hτ))
-    (cons : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {Υ : String} {n : Nat} {τs υs : List Value}
+    (cons : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {Υ : String} {n : Nat} {τs υs : List Ty}
       (he : v = .cons Υ n τs υs) (h : ∀ k (hk : k < υs.length), WfVariance D p T_d υs[k]),
       (∀ k (hk : k < υs.length), motive p T_d υs[k] (h k hk)) →
       motive p T_d v (.cons he h))
-    (fnPtr : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
-      {τ : Value} {βs : List Lifetime}
+    (fnPtr : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
+      {τ : Ty} {βs : List Lifetime}
       (he : v = .fnPtr n C τs τ) (hfr : Fresh n βs (T_d.boundLifetimes ∪ v.lifetimes))
       (hτs : ∀ k (hk : k < τs.length),
-        WfVariance D p.reverse T_d (τs[k].openBody (βs.map some)))
-      (hτ : WfVariance D p T_d (τ.openBody (βs.map some)))
-      (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+        WfVariance D p.reverse T_d (τs[k].open (βs.map some)))
+      (hτ : WfVariance D p T_d (τ.open (βs.map some)))
+      (hC : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C))
       (hCv : ∀ c ∈ LftVarConstraint.openFree (βs.map some) C,
-        WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p),
+        LftVariance T_d c.shorter p.reverse ∧ LftVariance T_d c.longer p),
       (∀ k (hk : k < τs.length), motive p.reverse T_d _ (hτs k hk)) →
       motive p T_d _ hτ →
       motive p T_d v (.fnPtrOld he hfr hτs hτ hC hCv))
-    (bot : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Value} (he : v = .bot τ), motive p T_d v (.bot he))
-    {p : Variance} {T_d : TypeDecl} {v : Value} (h : WfVariance D p T_d v) :
+    (bot : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Ty} (he : v = .bot τ), motive p T_d v (.bot he))
+    {p : Variance} {T_d : TypeDecl} {v : Ty} (h : WfVariance D p T_d v) :
     motive p T_d v h := by
   induction h using WfVariance.rec with
   | lit he => exact lit he
@@ -151,64 +151,64 @@ theorem WfVariance.legacyRec
 /-- Case analysis on `WfVariance` with its former rules. -/
 @[cases_eliminator]
 theorem WfVariance.legacyCases
-    {motive : (p : Variance) → (T_d : TypeDecl) → (v : Value) → WfVariance D p T_d v → Prop}
-    (lit : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {τ_lit : Literal.Ty} (he : v = .lit τ_lit),
+    {motive : (p : Variance) → (T_d : TypeDecl) → (v : Ty) → WfVariance D p T_d v → Prop}
+    (lit : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {τ_lit : Literal.Ty} (he : v = .lit τ_lit),
       motive p T_d v (.lit he))
-    (var : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {a : String} {i : Nat} (hi : i < T_d.typeVars.length)
+    (var : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {a : String} {i : Nat} (hi : i < T_d.typeVars.length)
       (he : v = .var a) (hn : (T_d.typeVars[i]).name = a)
       (hle : p ≤ (T_d.typeVars[i]).variance),
       motive p T_d v (.varOld hi he hn hle))
-    (tuple : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {τs : List Value} (he : v = .tuple τs)
+    (tuple : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {τs : List Ty} (he : v = .tuple τs)
       (h : ∀ i (hi : i < τs.length), WfVariance D p T_d τs[i]),
       motive p T_d v (.tuple he h))
-    (mutBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value}
-      (he : v = .mutBorrow α τ_p τ_c) (hα : WfVarLft T_d α p)
+    (mutBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty}
+      (he : v = .mutBorrow α τ_p τ_c) (hα : LftVariance T_d α p)
       (hp : WfVariance D p.reverse T_d τ_p) (hc : WfVariance D p T_d τ_c),
       motive p T_d v (.mutBorrow he hα hp hc))
-    (shrBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .shrBorrow α τ) (hα : WfVarLft T_d α p) (h : WfVariance D p T_d τ),
+    (shrBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .shrBorrow α τ) (hα : LftVariance T_d α p) (h : WfVariance D p T_d τ),
       motive p T_d v (.shrBorrow he hα h))
-    (mutLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .mutLoan α τ) (hα : WfVarLft T_d α p.reverse) (h : WfVariance D p T_d τ),
+    (mutLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .mutLoan α τ) (hα : LftVariance T_d α p.reverse) (h : WfVariance D p T_d τ),
       motive p T_d v (.mutLoan he hα h))
-    (resBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value}
-      (he : v = .resBorrow α τ_p β τ_f) (hα : WfVarLft T_d α p.reverse)
-      (hβ : WfVarLft T_d β p) (hp : WfVariance D p T_d τ_p)
+    (resBorrow : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty}
+      (he : v = .resBorrow α τ_p β τ_f) (hα : LftVariance T_d α p.reverse)
+      (hβ : LftVariance T_d β p) (hp : WfVariance D p T_d τ_p)
       (hf : WfVariance D p.reverse T_d τ_f),
       motive p T_d v (.resBorrow he hα hβ hp hf))
-    (resLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value}
-      (he : v = .resLoan α τ_p τ_c β τ_f) (hα : WfVarLft T_d α p)
-      (hβ : WfVarLft T_d β p.reverse) (hp : WfVariance D p.reverse T_d τ_p)
+    (resLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty}
+      (he : v = .resLoan α τ_p τ_c β τ_f) (hα : LftVariance T_d α p)
+      (hβ : LftVariance T_d β p.reverse) (hp : WfVariance D p.reverse T_d τ_p)
       (hc : WfVariance D p T_d τ_c) (hf : WfVariance D p T_d τ_f),
       motive p T_d v (.resLoan he hα hβ hp hc hf))
-    (shrLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {α : Option Lifetime} {τ : Value}
-      (he : v = .shrLoan α τ) (hα : WfVarLft T_d α p.reverse) (h : WfVariance D p T_d τ),
+    (shrLoan : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {α : Option Lifetime} {τ : Ty}
+      (he : v = .shrLoan α τ) (hα : LftVariance T_d α p.reverse) (h : WfVariance D p T_d τ),
       motive p T_d v (.shrLoan he hα h))
-    (box : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Value} (he : v = .box τ) (h : WfVariance D p T_d τ),
+    (box : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Ty} (he : v = .box τ) (h : WfVariance D p T_d τ),
       motive p T_d v (.box he h))
-    (adt : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {Υ : String} {U_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value}
+    (adt : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {Υ : String} {U_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Ty}
       (he : v = .adt Υ (αs.map LftVar.ofOpt) τs) (hU : D.HasTypeDecl Υ U_d)
       (hlenα : U_d.lifetimes.length = αs.length) (hlenτ : U_d.typeVars.length = τs.length)
-      (hα : ∀ i (hi : i < αs.length), WfVarLft T_d αs[i] (p.compose (U_d.lftVariance i)))
+      (hα : ∀ i (hi : i < αs.length), LftVariance T_d αs[i] (p.compose (U_d.lftVariance i)))
       (hτ : ∀ j (hj : j < τs.length),
         WfVariance D (p.compose (U_d.tyVarVariance j)) T_d τs[j]),
       motive p T_d v (.adt he hU hlenα hlenτ hα hτ))
-    (cons : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {Υ : String} {n : Nat} {τs υs : List Value}
+    (cons : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {Υ : String} {n : Nat} {τs υs : List Ty}
       (he : v = .cons Υ n τs υs) (h : ∀ k (hk : k < υs.length), WfVariance D p T_d υs[k]),
       motive p T_d v (.cons he h))
-    (fnPtr : ∀ {p : Variance} {T_d : TypeDecl} {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
-      {τ : Value} {βs : List Lifetime}
+    (fnPtr : ∀ {p : Variance} {T_d : TypeDecl} {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
+      {τ : Ty} {βs : List Lifetime}
       (he : v = .fnPtr n C τs τ) (hfr : Fresh n βs (T_d.boundLifetimes ∪ v.lifetimes))
       (hτs : ∀ k (hk : k < τs.length),
-        WfVariance D p.reverse T_d (τs[k].openBody (βs.map some)))
-      (hτ : WfVariance D p T_d (τ.openBody (βs.map some)))
-      (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+        WfVariance D p.reverse T_d (τs[k].open (βs.map some)))
+      (hτ : WfVariance D p T_d (τ.open (βs.map some)))
+      (hC : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C))
       (hCv : ∀ c ∈ LftVarConstraint.openFree (βs.map some) C,
-        WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p),
+        LftVariance T_d c.shorter p.reverse ∧ LftVariance T_d c.longer p),
       motive p T_d v (.fnPtrOld he hfr hτs hτ hC hCv))
-    (bot : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Value} (he : v = .bot τ), motive p T_d v (.bot he))
-    {p : Variance} {T_d : TypeDecl} {v : Value} (h : WfVariance D p T_d v) :
+    (bot : ∀ {p : Variance} {T_d : TypeDecl} {v τ : Ty} (he : v = .bot τ), motive p T_d v (.bot he))
+    {p : Variance} {T_d : TypeDecl} {v : Ty} (h : WfVariance D p T_d v) :
     motive p T_d v h := by
   induction h using WfVariance.legacyRec with
   | lit he => exact lit he
@@ -228,11 +228,11 @@ theorem WfVariance.legacyCases
 
 /-- `lft_variance(T_d, α, q)` for a nonempty lifetime, with the former statement of the
     binder case (`T_d.lifetimes[i].name = α` and `q ≤ T_d.lifetimes[i].variance`). -/
-theorem WfVarLft.some_iff_old {T_d : TypeDecl} {a : Lifetime} {q : Variance} :
-    WfVarLft T_d (some a) q ↔ a ∉ T_d.boundLifetimes ∨
+theorem LftVariance.some_iff_old {T_d : TypeDecl} {a : Lifetime} {q : Variance} :
+    LftVariance T_d (some a) q ↔ a ∉ T_d.boundLifetimes ∨
       ∃ i, ∃ hi : i < T_d.lifetimes.length,
         (T_d.lifetimes[i]).name = a ∧ q ≤ (T_d.lifetimes[i]).variance := by
-  simp only [WfVarLft]
+  simp only [LftVariance]
   constructor
   · rintro (ha | ⟨i, hi, var, hname, hle⟩)
     · exact .inl ha
@@ -244,9 +244,9 @@ theorem WfVarLft.some_iff_old {T_d : TypeDecl} {a : Lifetime} {q : Variance} :
 /-- WfVariance-Cons, inverted: the fields of a well-varianced constructor value are
     well-varianced. -/
 theorem WfVariance.cons_fields {p : Variance} {T_d : TypeDecl} {T : String} {n : Nat}
-    {τs υs : List Value} (h : WfVariance D p T_d (.cons T n τs υs)) :
+    {τs υs : List Ty} (h : WfVariance D p T_d (.cons T n τs υs)) :
     ∀ k (hk : k < υs.length), WfVariance D p T_d υs[k] := by
-  generalize hv : Value.cons T n τs υs = v at h
+  generalize hv : Ty.cons T n τs υs = v at h
   cases h with
   | lit he => subst he; cases hv
   | var _ he => subst he; cases hv
@@ -270,7 +270,7 @@ theorem WfVariance.cons_fields {p : Variance} {T_d : TypeDecl} {T : String} {n :
 /-- The well-formed variance conditions, read on the declared field types of a
     constructor. -/
 theorem TypeDecl.WfVarianceCond.types {T_d : TypeDecl} (h : T_d.WfVarianceCond D)
-    {C : Constructor} (hC : C ∈ T_d.constructors) {τ : Value} (hτ : τ ∈ C.types) :
+    {C : Constructor} (hC : C ∈ T_d.constructors) {τ : Ty} (hτ : τ ∈ C.types) :
     WfVariance D .covariant T_d τ := by
   obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hC
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ

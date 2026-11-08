@@ -15,7 +15,7 @@ Tools for `Value.WellFormed.fnPtr_substLifetimes` (`Reorg/Substitution.lean`): a
 renaming compatible with the context transports the function-pointer clause.
 
 * Closing a binder commutes with any renaming, provided the image of the closed
-  lifetimes is fresh for the renamed result (`BC.Value.substLifetimes_closeBody_fresh`);
+  lifetimes is fresh for the renamed result (`BC.Ty.substLifetimes_closeBody_fresh`);
   hence an instantiated signature renames to an instantiated signature
   (`BC.FunDecl.sig_substLifetimes_fresh`).
 * A compatible renaming extends to a compatible renaming of the context with a fresh
@@ -32,37 +32,37 @@ open scoped Classical
 
 /-- Closing at `γ⃗` then renaming is closing the renamed body at the image `γ⃗'` of
     `γ⃗`, when `γ⃗'` is fresh for the renamed result. -/
-theorem BC.Value.substLifetimes_closeBody_fresh {B : BC.Value} (hB : B.Closed)
+theorem BC.Ty.substLifetimes_closeBody_fresh {B : BC.Ty} (hB : B.Closed)
     (f : Lifetime → Lifetime) {γs γs' : List Lifetime} (hmap : γs.map f = γs')
     (hnd : γs'.Nodup)
-    (hfr : ∀ x ∈ γs', x ∉ ((B.closeBody γs).substLifetimes f).fullLifetimes) :
-    (B.closeBody γs).substLifetimes f = (B.substLifetimes f).closeBody γs' := by
-  have h₁ : ((B.closeBody γs).substLifetimes f).openBody (γs'.map some) =
+    (hfr : ∀ x ∈ γs', x ∉ ((B.close γs).substLifetimes f).fullLifetimes) :
+    (B.close γs).substLifetimes f = (B.substLifetimes f).close γs' := by
+  have h₁ : ((B.close γs).substLifetimes f).open (γs'.map some) =
       B.substLifetimes f := by
-    rw [← hmap, ← BC.Value.substLifetimes_openBody, BC.Value.openBody_closeBody γs hB]
-  calc (B.closeBody γs).substLifetimes f
-      = (((B.closeBody γs).substLifetimes f).openBody (γs'.map some)).closeBody γs' :=
-        (BC.Value.closeBody_openBody hnd hfr).symm
-    _ = (B.substLifetimes f).closeBody γs' := by rw [h₁]
+    rw [← hmap, ← BC.Ty.substLifetimes_openBody, BC.Ty.openBody_closeBody γs hB]
+  calc (B.close γs).substLifetimes f
+      = (((B.close γs).substLifetimes f).open (γs'.map some)).close γs' :=
+        (BC.Ty.closeBody_openBody hnd hfr).symm
+    _ = (B.substLifetimes f).close γs' := by rw [h₁]
 
-/-- `BC.Value.substLifetimes_closeBody_fresh` for constraints. -/
+/-- `BC.Ty.substLifetimes_closeBody_fresh` for constraints. -/
 theorem BC.LftVarConstraint.substLifetimes_closeBody_fresh {C : List BC.LftVarConstraint}
     (hC : BC.LftVarConstraint.Closed C) (f : Lifetime → Lifetime) {γs γs' : List Lifetime}
     (hmap : γs.map f = γs') (hnd : γs'.Nodup)
     (hfr : ∀ x ∈ γs', x ∉ BC.LftVarConstraint.lifetimes
-      (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.closeBody γs C))) :
-    BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.closeBody γs C) =
-      BC.LftVarConstraint.closeBody γs' (BC.LftVarConstraint.substLifetimes f C) := by
-  have h₁ : BC.LftVarConstraint.openBody (γs'.map some)
-      (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.closeBody γs C)) =
+      (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.close γs 0 C))) :
+    BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.close γs 0 C) =
+      BC.LftVarConstraint.close γs' 0 (BC.LftVarConstraint.substLifetimes f C) := by
+  have h₁ : BC.LftVarConstraint.open (γs'.map some) 0
+      (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.close γs 0 C)) =
       BC.LftVarConstraint.substLifetimes f C := by
     rw [← hmap, ← BC.LftVarConstraint.substLifetimes_openBody,
       BC.LftVarConstraint.openBody_closeBody γs hC]
-  calc BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.closeBody γs C)
-      = BC.LftVarConstraint.closeBody γs' (BC.LftVarConstraint.openBody (γs'.map some)
-          (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.closeBody γs C))) :=
+  calc BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.close γs 0 C)
+      = BC.LftVarConstraint.close γs' 0 (BC.LftVarConstraint.open (γs'.map some) 0
+          (BC.LftVarConstraint.substLifetimes f (BC.LftVarConstraint.close γs 0 C))) :=
         (BC.LftVarConstraint.closeBody_openBody hnd hfr).symm
-    _ = BC.LftVarConstraint.closeBody γs' (BC.LftVarConstraint.substLifetimes f C) := by
+    _ = BC.LftVarConstraint.close γs' 0 (BC.LftVarConstraint.substLifetimes f C) := by
         rw [h₁]
 
 private theorem ofOpt_map_rename' (σ : Lifetime → Lifetime) (αs : List (Option Lifetime)) :
@@ -77,11 +77,11 @@ private theorem ofOpt_map_rename' (σ : Lifetime → Lifetime) (αs : List (Opti
     signature. -/
 theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed) {f : String}
     {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d) {γs γs' : List Lifetime}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} (hτs : ∀ τ ∈ τs, τ.Closed)
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} (hτs : ∀ τ ∈ τs, τ.Closed)
     (g : Lifetime → Lifetime) (hmap : γs.map g = γs') (hnd : γs'.Nodup)
     (hfr : ∀ x ∈ γs', x ∉ ((f_d.sig γs αs τs).substLifetimes g).fullLifetimes) :
     (f_d.sig γs αs τs).substLifetimes g =
-      f_d.sig γs' (αs.map (Option.map g)) (τs.map (BC.Value.substLifetimes g)) := by
+      f_d.sig γs' (αs.map (Option.map g)) (τs.map (BC.Ty.substLifetimes g)) := by
   have hwf := hD.funDecl hf
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
@@ -91,39 +91,39 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
       · exact Or.inr rfl)
-    exact BC.Value.WellFormedLayout.names_mono
+    exact BC.Ty.WellFormedLayout.names_mono
       (fun _ h => (BC.FunDecl.binders_boundTyVarCtx_names f_d) ▸ h) τ hτwf.toLayout
   have hclosed : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       (τ.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).Closed := fun τ hτ =>
-    BC.Value.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
-      (fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα) (BC.Values.LC_iff.mpr hτs)
+    BC.Ty.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
+      (fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα) (BC.Tys.LC_iff.mpr hτs)
   have hlen : γs.length = γs'.length := by rw [← hmap, List.length_map]
-  simp only [BC.FunDecl.sig_eq, BC.Value.substLifetimes_fnPtr] at hfr ⊢
-  obtain ⟨hC, hτs', hτ'⟩ := BC.Value.fullLifetimes_fnPtr_components (n := γs.length)
+  simp only [BC.FunDecl.sig_eq, BC.Ty.substLifetimes_fnPtr] at hfr ⊢
+  obtain ⟨hC, hτs', hτ'⟩ := BC.Ty.fullLifetimes_fnPtr_components (n := γs.length)
     (C := BC.LftVarConstraint.substLifetimes g
-      (BC.LftOptConstraint.closeBody γs (f_d.instConstraintsOld αs)))
+      (BC.LftOptConstraint.close γs (f_d.instConstraintsOld αs)))
     (τs := (f_d.inputs.map fun p =>
-      (p.2.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).closeBody γs).map
-        (BC.Value.substLifetimes g))
-    (τ := ((f_d.output.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).closeBody γs).substLifetimes g)
+      (p.2.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).close γs).map
+        (BC.Ty.substLifetimes g))
+    (τ := ((f_d.output.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).close γs).substLifetimes g)
   rw [hlen]
   congr 1
-  · simp only [BC.LftOptConstraint.closeBody]
+  · simp only [BC.LftOptConstraint.close]
     rw [BC.LftVarConstraint.substLifetimes_closeBody_fresh
         (BC.LftVarConstraint.closed_map_toVar _) g hmap hnd
         (fun x hx hm => hfr x hx (hC x hm)),
       BC.LftOptConstraint.toVar_substLifetimes, BC.FunDecl.instConstraints_substLifetimes]
   · simp only [List.map_map, Function.comp_def]
     refine List.map_congr_left fun p hp => ?_
-    rw [BC.Value.substLifetimes_closeBody_fresh
+    rw [BC.Ty.substLifetimes_closeBody_fresh
         (hclosed p.2 (List.mem_append_left _ (List.mem_map_of_mem (f := Prod.snd) hp))) g hmap hnd
         (fun x hx hm => hfr x hx (hτs' _ (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨p, hp, rfl⟩,
           rfl⟩) x hm)),
-      BC.Value.substDecl_substLifetimes, ofOpt_map_rename', List.map_map]
+      BC.Ty.substDecl_substLifetimes, ofOpt_map_rename', List.map_map]
     rfl
-  · rw [BC.Value.substLifetimes_closeBody_fresh (hclosed f_d.output (by simp)) g hmap hnd
+  · rw [BC.Ty.substLifetimes_closeBody_fresh (hclosed f_d.output (by simp)) g hmap hnd
         (fun x hx hm => hfr x hx (hτ' x hm)),
-      BC.Value.substDecl_substLifetimes, ofOpt_map_rename', List.map_map]
+      BC.Ty.substDecl_substLifetimes, ofOpt_map_rename', List.map_map]
 
 /-! ### A fresh lifetime below the live ones -/
 
@@ -166,7 +166,7 @@ theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ :
     change x ∈ insert γ₀ Γ.live ↔ _
     rw [Finset.mem_insert]
   have hdeadFb : ∀ x, x ≠ γ₀ → x ∉ Γ.live → BC.LftDead (Γ.freshBelow γ₀) (some x) :=
-    fun x h₁ h₂ => .mem rfl fun hm => ((hfbLive x).mp hm).elim h₁ h₂
+    fun x h₁ h₂ => .dead rfl fun hm => ((hfbLive x).mp hm).elim h₁ h₂
   have hcompat : LftSubstCompat σγ (Γ.freshBelow γ₀) := by
     refine ⟨fun a b hσ hb => ?_, fun a b hσ => ?_⟩
     · rw [BC.LftLive, hfbLive] at hb ⊢

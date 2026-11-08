@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private def scalarSingleton (lit : BC.Literal.Val) : BC.Value → Prop
+private def scalarSingleton (lit : BC.Literal.Val) : BC.Ty → Prop
   | .lit l | .symbolic _ l => l = .val lit
   | .mutLoan _ v | .shrLoan _ v => scalarSingleton lit v
   | .resLoan _ _ _ _ f => scalarSingleton lit f
@@ -21,7 +21,7 @@ private def scalarSingleton (lit : BC.Literal.Val) : BC.Value → Prop
   | _ => False
 
 private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
+    {Γ : LftCtx} {v w : BC.Ty} (h : BC.SharedSubtype D Δ Γ v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
   have hₘ : BC.SubtypeM _ _ _ ∅ .shared _ _ := h
@@ -49,7 +49,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst ht
       cases hw
   | fnPtr _ _ _ ht =>
-      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes ht
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Ty.eq_fnPtr_of_mapOptLifetimes ht
       cases hw
   | mutLoan hs ht hl hi ih
   | shrLoan hs ht _ hi ih =>
@@ -136,8 +136,8 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
       cases hs
 
 private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ : BC.Value}
-    {s : SymbolId} {lit : BC.Literal.Val}
+    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ : BC.Ty}
+    {s : SymbolicId} {lit : BC.Literal.Val}
     (hview : SharedSubtypeVT D Δ Γ v τ)
     (heq : τ = .symbolic s (.val lit))
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -254,7 +254,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place} {π ρ : Path} {v : Value}
-    {s : SymbolId} {lit : BC.Literal.Val}
+    {s : SymbolicId} {lit : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : Place Γ Ω p .immut v π)
     (hview : SharedSubtypeVT D Δ Γ v (.symbolic s (.val lit)))
@@ -272,9 +272,9 @@ theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place} {π : BC.Path}
-    {s : SymbolId} {lit : BC.Literal.Val}
+    {s : SymbolicId} {lit : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (ha : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s (.val lit)) π) :
+    (ha : BC.Env.PlaceProj Γ Ω.toBC p .immut (.symbolic s (.val lit)) π) :
     ∃ vis transparent π' ρ',
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, lit⟩) π' ∧
       EnvRead Ω ρ' (.lit (some (s, vis)) ⟨transparent, lit⟩) := by
@@ -322,8 +322,8 @@ private theorem ConditionalEnvPath.functional {cut source target target' : Path}
   cases hprojs
   rfl
 
-private theorem conditional_child {s : SymbolId} {b : Bool} {v : Value}
-    {τ_i_0 τ : BC.Value} {e : PathElem} {c : Value}
+private theorem conditional_child {s : SymbolicId} {b : Bool} {v : Value}
+    {τ_i_0 τ : BC.Ty} {e : PathElem} {c : Value}
     (h : (Value.ifThenElse s b v τ_i_0 τ).childAt e = some c) :
     e = .ifThenElse ∧ c = v := by
   cases e with
@@ -334,7 +334,7 @@ private theorem conditional_child {s : SymbolId} {b : Bool} {v : Value}
 
 private theorem conditional_family_read {α : Type} (F : α → Value)
     {root out current : Value} {P Q : PathElems} {a : α}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
     (hcut : MutRead root P current)
     (hwrite : Write root P (.ifThenElse s b current τ_i_0 τ) out)
     (hf : ∀ {a R out}, (F a).mutableSpineHead = true → R ≠ [] →
@@ -361,7 +361,7 @@ private theorem conditional_family_read {α : Type} (F : α → Value)
 
 private theorem conditional_family_origin {α : Type} (F : α → Value)
     {root out current : Value} {P R : PathElems} {a : α}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
     (hcut : MutRead root P current)
     (hwrite : Write root P (.ifThenElse s b current τ_i_0 τ) out)
     (hf : ∀ {a Q old}, (F a).mutableSpineHead = true → Q ≠ [] →
@@ -391,7 +391,7 @@ private theorem conditional_family_origin {α : Type} (F : α → Value)
 
 private theorem conditional_env_family_read {α : Type} (F : α → Value)
     {Ω Ω' : Env} {cut π : Path} {root current : Value} {a : α}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
     (hl : Ω.lookup cut.pos = some root) (hc : MutRead root cut.projs current)
     (hw : EnvWrite Ω cut (.ifThenElse s b current τ_i_0 τ) Ω')
     (hf : ∀ {a R out}, (F a).mutableSpineHead = true → R ≠ [] →
@@ -415,7 +415,7 @@ private theorem conditional_env_family_read {α : Type} (F : α → Value)
 
 private theorem conditional_env_family_origin {α : Type} (F : α → Value)
     {Ω Ω' : Env} {cut ρ : Path} {root current : Value} {a : α}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
     (hl : Ω.lookup cut.pos = some root) (hc : MutRead root cut.projs current)
     (hw : EnvWrite Ω cut (.ifThenElse s b current τ_i_0 τ) Ω')
     (hf : ∀ {a Q old}, (F a).mutableSpineHead = true → Q ≠ [] →
@@ -446,7 +446,7 @@ private theorem conditional_env_family_origin {α : Type} (F : α → Value)
             simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
 
 private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty} {c : Value}
     (hw : Write (.mutBorrow ℓ a₀ a p₀ p c) P new out) (hne : P ≠ []) :
     ∃ c', out = .mutBorrow ℓ a₀ a p₀ p c' := by
   cases hw with
@@ -460,7 +460,7 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
   | fieldAdt hv | ifThenElse hv => cases hv
 
 private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty} {c : Value}
     (hw : Write old P new (.mutBorrow ℓ a₀ a p₀ p c)) (hne : P ≠ []) :
     ∃ c', old = .mutBorrow ℓ a₀ a p₀ p c' := by
   cases hw with
@@ -476,7 +476,7 @@ private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
 
 private theorem write_resLoan_target {out new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hw : Write (.resLoan res ℓ a₀ a p c vis b₀ b f ts) P new out) (hne : P ≠ []) :
     ∃ c', out = .resLoan res ℓ a₀ a p c' vis b₀ b f ts := by
   cases hw with
@@ -491,7 +491,7 @@ private theorem write_resLoan_target {out new : Value} {P : PathElems}
 
 private theorem write_resLoan_source {old new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hw : Write old P new (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) (hne : P ≠ []) :
     ∃ c', old = .resLoan res ℓ a₀ a p c' vis b₀ b f ts := by
   cases hw with
@@ -566,14 +566,14 @@ private theorem ConditionalEnvPath.append {cut source target : Path}
 
 private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {cut ρflag : Path} {root current : Value}
-    {s : SymbolId} {b vis transparent : Bool} {τ : BC.Value}
+    {s : SymbolicId} {b vis transparent : Bool} {τ : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hl : Ω.lookup cut.pos = some root) (hc : MutRead root cut.projs current)
     (hw : EnvWrite Ω cut (.ifThenElse s b current τ τ) Ω')
     (hu : root.UnfoldedPath cut.projs) (hn : PathElem.bot ∉ cut.projs)
     (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D current.toBC τ)
-    (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC) :
+    (hlive : τ.ValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have forward {π : Path} {r : Value} (hs : r.mutableSpineHead = false)
       (hr : EnvRead Ω π r) :
@@ -597,25 +597,25 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     · exact ho
     · exact (hne he).elim
   have forwardMb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p₀ p : BC.Value} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c)) :
+      {p₀ p : BC.Ty} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c)) :
       ∃ ρ c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c') :=
     conditional_env_family_read (Value.mutBorrow ℓ a₀ a p₀ p) hl hc hw
       (fun _ hn hw => write_mutBorrow_target hw hn) hr
   have backMb {ρ : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p₀ p : BC.Value} {c : Value} (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c)) :
+      {p₀ p : BC.Ty} {c : Value} (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c)) :
       ∃ π c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c') := by
     rcases conditional_env_family_origin (Value.mutBorrow ℓ a₀ a p₀ p) hl hc hw
       (fun _ hn hw => write_mutBorrow_source hw hn) hr with ho | ⟨_, he⟩
     · exact ho
     · cases he
   have forwardRl {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
-      {a b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {c : Value}
+      {a b : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
       (hr : EnvRead Ω π (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) :
       ∃ ρ c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω' ρ (.resLoan res ℓ a₀ a p c' vis b₀ b f ts) :=
     conditional_env_family_read (fun c => Value.resLoan res ℓ a₀ a p c vis b₀ b f ts) hl hc hw
       (fun _ hn hw => write_resLoan_target hw hn) hr
   have backRl {ρ : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
-      {a b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {c : Value}
+      {a b : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
       (hr : EnvRead Ω' ρ (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) :
       ∃ π c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω π (.resLoan res ℓ a₀ a p c' vis b₀ b f ts) := by
     rcases conditional_env_family_origin (fun c => Value.resLoan res ℓ a₀ a p c vis b₀ b f ts)
@@ -678,8 +678,8 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
           ⟨hcw, hτ, hcompat, .refl, hτ⟩
         have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
           cases b with
-          | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
-          | true => simp only [Value.toBC, ↓reduceIte, BC.Value.shape]
+          | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.shape] using hcompat.toShape.symm
+          | true => simp only [Value.toBC, ↓reduceIte, BC.Ty.shape]
         exact update_forall (P := fun v => Value.WellFormed D Δ Γ ∅ v) hq hwf.bindingsWf
           (hrw.write_pres hwrite hc hnew hshape hn hu hwf.declsWf)
   refine {
@@ -794,14 +794,14 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {cut ρflag : Path} {v : Value}
-    {s : SymbolId} {b vis transparent : Bool} {τ : BC.Value}
+    {s : SymbolicId} {b vis transparent : Bool} {τ : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : Place Γ Ω p .mut v cut)
     (hu : Ω.UnfoldedPath cut) (hm : Ω.MutablePath cut v)
     (hn : PathElem.bot ∉ cut.projs)
     (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D v.toBC τ)
-    (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
+    (hlive : τ.ValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hr : EnvRead Ω cut v := by
@@ -829,68 +829,68 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}
-    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
-    (η : Equiv.Perm SymbolId) (b : Bool)
+    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolicId} {τ τ' : BC.Ty}
+    (η : Equiv.Perm SymbolicId) (b : Bool)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hflag : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .immut (.symbolic s (.val (.bool b))) π)
-    (hplace : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p' .mut τ π')
-    (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
+    (hflag : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .immut (.symbolic s (.val (.bool b))) π)
+    (hplace : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p' .mut τ π')
+    (hcompat : BC.Compat D τ τ') (hlive : τ'.ValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
-    (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) π'
+    (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds η) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      Ω'.toBCWithSymbols η = Ω_r' := by
-  have hg := hflag.substSymbols η.symm
-  have ha := hplace.substSymbols η.symm
-  have hw := hwrite.substSymbols η.symm
-  rw [toBCWithSymbols_perm_pullback] at hg ha hw
-  simp only [BC.Value.substSymbols] at hg
+      Ω'.toBCWithSymbolicIds η = Ω_r' := by
+  have hg := hflag.substSymbolicIds η.symm
+  have ha := hplace.substSymbolicIds η.symm
+  have hw := hwrite.substSymbolicIds η.symm
+  rw [toBCWithSymbolicIds_perm_pullback] at hg ha hw
+  simp only [BC.Ty.substSymbolicIds] at hg
   obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, hp, hto, hl, hu, hm⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha
-  have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
+  have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbolicIds η.symm) := by
     rw [hto]
-    exact hcompat.substSymbolsRec
-      (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
-      (BC.Value.ClosedIn.toLCv (access_toBCWithSymbols_closed η hinv.core.wellFormedAndLive hplace))
-      (BC.Value.ClosedIn.toLCv hwf.closed) η.symm
-  have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
-  have hwf₀ := hwf.substSymbols η.symm
+    exact hcompat.substSymbolicIdsRec
+      (access_toBCWithSymbolicIds_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
+      (BC.Ty.ClosedIn.toLCv (access_toBCWithSymbolicIds_closed η hinv.core.wellFormedAndLive hplace))
+      (BC.Ty.ClosedIn.toLCv hwf.closed) η.symm
+  have hlive₀ := (allValidLifetimes_substSymbolicIds η.symm Γ τ').mpr hlive
+  have hwf₀ := hwf.substSymbolicIds η.symm
   obtain ⟨Ω', hwrite₀⟩ :=
     writeExists_of_place hp
-      (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm) (τ'.substSymbols η.symm))
+      (.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm) (τ'.substSymbolicIds η.symm))
   have hi := conditional_write_preserves hinv hp hu hm
     (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
-  have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
-      (τ'.substSymbols η.symm)).toBC =
-      (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
+  have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm)
+      (τ'.substSymbolicIds η.symm)).toBC =
+      (if b then BC.Ty.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbolicIds η.symm := by
     cases b with
-    | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols, hto]
-    | true => simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, hto]
+    | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.substSymbolicIds, hto]
+    | true => simp only [Value.toBC, ↓reduceIte, BC.Ty.substSymbolicIds, hto]
   have he := envWrite_toBC hp ha hwrite₀ hw hnew hinv.closedCycles hm hu
   refine ⟨Ω', ?_, hi,
-    (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
+    (congrArg (BC.Env.substSymbolicIds η) he).trans (env_substSymbolicIds_perm_symm ..)⟩
   cases b with
   | false => exact .single (.addIfThenElseFalse hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
   | true => exact .single (.addIfThenElseTrue hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
 
-theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
-    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
+theorem addIfThenElse_simWithSymbolicIds {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolicId → SymbolicId}
+    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolicId} {τ τ' : BC.Ty}
     (hinjective : Function.Injective σ) (b : Bool)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hflag : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p .immut (.symbolic s (.val (.bool b))) π)
-    (hplace : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p' .mut τ π')
-    (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
+    (hflag : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p .immut (.symbolic s (.val (.bool b))) π)
+    (hplace : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p' .mut τ π')
+    (hcompat : BC.Compat D τ τ') (hlive : τ'.ValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
-    (hwrite : BC.EnvWrite (Ω.toBCWithSymbols σ) π'
+    (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds σ) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
-  have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
-    Ω.toBCWithSymbols_congr_of_symbols hη
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbolicIds σ' = Ω_r' := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbolicIds
+  have hinput : Ω.toBCWithSymbolicIds η = Ω.toBCWithSymbolicIds σ :=
+    Ω.toBCWithSymbolicIds_congr_of_symbolicIds hη
   rw [← hinput] at hflag hplace hwrite
   obtain ⟨Ω', hr, hi, he⟩ :=
     addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hwrite

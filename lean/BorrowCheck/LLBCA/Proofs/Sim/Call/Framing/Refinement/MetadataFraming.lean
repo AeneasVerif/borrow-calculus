@@ -14,14 +14,14 @@ namespace BorrowCheck.LLBCA.Call
 /-- Metadata ending has an identity choice on every already-valid BC value,
 including a bottom with a nonlive layout annotation. -/
 theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    (τ : BC.Value) (h : τ.AllValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
+    (τ : BC.Ty) (h : τ.ValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
-    BC.Value.EndLifetimes D Γ τ τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD
-    (BC.Value.AllValidLifetimes.noLifetimeFor_of_closed τ h hwf.closed) hwf
+    BC.Ty.EndLifetimes D Γ τ τ :=
+  BC.Ty.EndLifetimes.refl_of_noLifetime hD
+    (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed τ h hwf.closed) hwf
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
-    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ α) :
+    (h : ∀ α ∈ αs, BC.LftValid Γ α) :
     ∀ i (hi : i < αs.length), αs[i] = Γ.endLft αs[i] := by
   intro i hi
   have hα := h _ (List.getElem_mem hi)
@@ -29,7 +29,7 @@ private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lif
   · simp [BC.LftCtx.endLft]
   · rw [hγ] at hα
     unfold BC.LftCtx.endLft
-    exact (if_neg (fun hd => hd.not_live (BC.LftLiveOpt_some.mp (hα)))).symm
+    exact (if_neg (fun hd => hd.not_live (BC.LftValid_some.mp (hα)))).symm
 
 /-- Source validity permits identity ending whenever an actual ending witness
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
@@ -105,8 +105,8 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.1)
   | activatedResBorrow hs ht hp hf hc ih =>
       subst_vars
-      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf₀ hf =>
       subst_vars
       exact .cyclicResBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
@@ -121,9 +121,9 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
-      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
       exact .cyclicResLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
@@ -377,8 +377,8 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.1)
   | activatedResBorrow hs ht hp hf hc ih =>
       subst_vars
-      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf₀ hf =>
       subst_vars
       exact .cyclicResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1 hw.2.2.2.2.1) rfl
@@ -392,9 +392,9 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
-      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
       exact .cyclicResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.1) rfl

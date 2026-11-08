@@ -41,22 +41,22 @@ theorem parametric_sourceTransport
     (hlenτ : f_d.typeVars.length = Ts.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
-      (Ts.map BC.Value.var)[j]? = some (σ.applyTy a))
+      (Ts.map BC.Ty.var)[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ.applyLft f_d Γ αs (Ts.map BC.Value.var) saved)
-    (hfull : SubstFreshFull σ f_d (Ts.map BC.Value.var) saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs (Ts.map BC.Ty.var) saved)
+    (hfull : SubstFreshFull σ f_d (Ts.map BC.Ty.var) saved)
     (hnames : ∀ T ∈ Ts, Δ'.Contains T)
-    (hmoveC : ∀ j T, Ts[j]? = some T → f_d.moveClause j = true → TyVarMove Δ' T)
-    (hforgetC : ∀ j T, Ts[j]? = some T → f_d.forgetClause j = true → TyVarForget Δ' T)
-    (hcallC : ∀ j T, Ts[j]? = some T → f_d.callClause j = true →
+    (hmoveC : ∀ j T, Ts[j]? = some T → f_d.varIsMove j = true → TyVarMove Δ' T)
+    (hforgetC : ∀ j T, Ts[j]? = some T → f_d.varIsForget j = true → TyVarForget Δ' T)
+    (hcallC : ∀ j T, Ts[j]? = some T → f_d.varIsCall j = true →
       TyVarCall Δ' T)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ' Γ₀ Γ f_d σ saved := by
-  have hvar : ∀ τ ∈ Ts.map BC.Value.var, ∃ T ∈ Ts, τ = BC.Value.var T := by
+  have hvar : ∀ τ ∈ Ts.map BC.Ty.var, ∃ T ∈ Ts, τ = BC.Ty.var T := by
     intro τ hτ
     obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hτ
     exact ⟨T, hT, rfl⟩
-  have hget : ∀ (j : Nat) (τ : BC.Value), (Ts.map BC.Value.var)[j]? = some τ → ∃ T, Ts[j]? = some T ∧ τ = BC.Value.var T := by
+  have hget : ∀ (j : Nat) (τ : BC.Ty), (Ts.map BC.Ty.var)[j]? = some τ → ∃ T, Ts[j]? = some T ∧ τ = BC.Ty.var T := by
     intro j τ hj
     rw [List.getElem?_map] at hj
     cases hT : Ts[j]? with
@@ -69,19 +69,19 @@ theorem parametric_sourceTransport
   case hw =>
     intro τ hτ
     obtain ⟨T, hT, rfl⟩ := hvar τ hτ
-    exact ⟨trivial, (BC.Value.WellFormedL.var_iff).mpr (hnames T hT)⟩
+    exact ⟨trivial, (BC.Ty.WellFormedL.var_iff).mpr (hnames T hT)⟩
   case hsym =>
     intro τ hτ
     obtain ⟨T, -, rfl⟩ := hvar τ hτ
-    simp [BC.Value.symbols]
+    simp [BC.Ty.symbolicIds]
   case hlive =>
     intro τ hτ
     obtain ⟨T, -, rfl⟩ := hvar τ hτ
-    simp [BC.Value.AllLiveLifetimes]
+    simp [BC.Ty.LiveLifetimes]
   case hend =>
     intro τ hτ
     obtain ⟨T, -, rfl⟩ := hvar τ hτ
-    simp [BC.Value.Endable]
+    simp [BC.Ty.Endable]
   case hmove =>
     intro j τ hj hc
     obtain ⟨T, hT, rfl⟩ := hget j τ hj
@@ -93,36 +93,36 @@ theorem parametric_sourceTransport
   case hcall =>
     intro j τ hj hc
     obtain ⟨T, hT, rfl⟩ := hget j τ hj
-    simpa [BC.Value.Call, BC.Value.CallAt] using hcallC j T hT hc
+    simpa [BC.Ty.Call, BC.Ty.CallAt] using hcallC j T hT hc
 
 /-- **Wrapping a by-value argument.** The premises are exactly the type-variable
     clause of `Value.WellFormed`; the non-trivial ones are `hfrozen` (the payload
     is frozen in the callee context) and, through `TyVarCtx.WellFormed`, the
     frozenness of the concretization `Δ'[T]`. -/
 theorem wrap_byValue {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {T : String} {τ_j : BC.Value} {υ : Value}
+    {T : String} {τ_j : BC.Ty} {υ : Value}
     (hT : Δ'.types T = some τ_j)
     (hwfυ : υ.WellFormed D Δ' Γ Α true)
     (htype : HasType D Δ' Γ Α υ τ_j)
     (hfrozen : υ.Frozen Γ)
-    (hwfτ : BC.Value.WellFormed D Δ'.toBC τ_j)
+    (hwfτ : BC.Ty.WellFormed D Δ'.toBC τ_j)
     (hforget : TyVarForget Δ' T → Forgettable D Δ' Γ ∅ false υ) :
     (Value.var T υ).WellFormed D Δ' Γ Α ∧ HasType D Δ' Γ Α (.var T υ) (.var T) :=
   ⟨⟨τ_j, hT, hwfυ, htype, hfrozen, hwfτ, hforget⟩, .refl (by simp [Value.toBC])⟩
 
 /-- The substitution `T#_j ↦ ⌊τ_j⌋` that unwraps a callee type. -/
-def unwrapSubst (conc : String → Option BC.Value) : BC.Subst where
+def unwrapSubst (conc : String → Option BC.Ty) : BC.Subst where
   lft := id
   ty a := (conc a).getD (.var a)
 
-private theorem mapFree_unwrap {conc : String → Option BC.Value} (α : Option BC.LftVar) :
+private theorem mapFree_unwrap {conc : String → Option BC.Ty} (α : Option BC.LftVar) :
     BC.LftVar.mapFree (Option.map (unwrapSubst conc).applyLft) α = α := by
   rcases α with _ | (x | x)
   · rfl
   · rfl
   · rfl
 
-private theorem rename_unwrap {conc : String → Option BC.Value} (α : Option BC.LftVar) :
+private theorem rename_unwrap {conc : String → Option BC.Ty} (α : Option BC.LftVar) :
     Option.map (BC.LftVar.rename (unwrapSubst conc).lft) α = id α := by
   rcases α with _ | (x | x)
   · rfl
@@ -135,7 +135,7 @@ private theorem rename_unwrap {conc : String → Option BC.Value} (α : Option B
     constraints of `Δ'` must be covered by a finite set); the proof-side
     `TyVarCtx.WellFormed` does not record it today. -/
 theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {conc : String → Option BC.Value} {a b : BC.Value}
+    {conc : String → Option BC.Ty} {a b : BC.Ty}
     (hD : D.WellFormed) (B : Finset String)
     (hfin : ∀ x, BC.TyVarForget Δ'.toBC x → x ∈ B)
     (hnamesB : ∀ x ∈ Δ'.toBC.names, x ∈ B)

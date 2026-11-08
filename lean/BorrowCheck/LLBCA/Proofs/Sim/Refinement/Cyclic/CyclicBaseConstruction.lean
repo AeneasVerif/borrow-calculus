@@ -11,8 +11,8 @@ public import BorrowCheck.BC.Proofs.Basic
 namespace BorrowCheck.LLBCA
 
 theorem Read.cyclicResBorrow_eq
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
-    {ts : List BC.Value} {P : PathElems} {v : Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Ty}
+    {ts : List BC.Ty} {P : PathElems} {v : Value}
     (h : Read (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts) P v) :
     P = [] ∧ v = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := by
   cases h with
@@ -25,7 +25,7 @@ theorem Read.cyclicResBorrow_eq
 
 theorem Write.cyclicResBorrow_no_child
     {source new : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty}
     (h : Write source P new (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) (hn : P ≠ []) : False := by
   cases h with
   | base hp hv => exact hn hp
@@ -53,7 +53,7 @@ private theorem CyclicReprList.set
 theorem Write.refine_cyclicBase_repr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
@@ -111,7 +111,7 @@ theorem Write.refine_cyclicBase_repr
 
 theorem subtypeSequence.strengthen_base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {old new : BC.Value} {suffix : List BC.Value}
+    {old new : BC.Ty} {suffix : List BC.Ty}
     (h : subtypeSequence D Δ Γ Α old suffix)
     (hs : BC.Subtype D Δ.toBC Γ Α new old) :
     subtypeSequence D Δ Γ Α new suffix := by
@@ -121,8 +121,8 @@ theorem subtypeSequence.strengthen_base
 
 theorem cyclicResBorrow_refine_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
-    {suffix : List BC.Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Ty}
+    {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
     (hcf : BC.SourceConstructorRefines D Γ old new) :
@@ -131,7 +131,7 @@ theorem cyclicResBorrow_refine_local
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
-      (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
+      (∀ Ξ, old.ValidLifetimes Ξ → new.ValidLifetimes Ξ) := by
   have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
   have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1)
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
@@ -155,7 +155,7 @@ theorem cyclicResBorrow_refine_local
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
@@ -168,8 +168,8 @@ theorem Write.refine_cyclicBase_image
 
 theorem cyclicResBorrow_rebase_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
-    {suffix : List BC.Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Ty}
+    {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC) :
@@ -196,7 +196,7 @@ theorem cyclicResBorrow_rebase_local
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
@@ -214,7 +214,7 @@ theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
@@ -455,7 +455,7 @@ theorem Write.refine_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -471,7 +471,7 @@ theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC)
@@ -638,7 +638,7 @@ theorem Write.refine_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)

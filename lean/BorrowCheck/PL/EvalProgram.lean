@@ -31,7 +31,7 @@ def Outcome.toProgramOutcome : Outcome → ProgramOutcome
 inductive ProgramInit (D : BC.DeclCtx) :
     String → UInt32 → State → BC.Block → Prop where
   | init : ∀ {S_e : State} {f : String} {f_d : BC.FunDecl} {v : UInt32}
-      {x_input : String} {locals : List (String × BC.Value)}
+      {x_input : String} {locals : List (String × BC.Ty)}
       {vars : List (String × Value)} {b : BC.Block},
       D.HasFunDecl f f_d →
       f_d.lifetimes = [] → f_d.typeVars = [] →

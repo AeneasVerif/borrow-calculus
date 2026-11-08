@@ -77,7 +77,7 @@ private def getStringArg (i : Nat) : DelabM String := do
   pure s
 
 private def isValueAtomExpr (e : Expr) : Bool :=
-  e.isAppOfArity ``BorrowCheck.BC.Value.lit 1
+  e.isAppOfArity ``BorrowCheck.BC.Ty.lit 1
 
 @[app_delab BorrowCheck.BC.Lifetime.mk]
 def delabLifetime : Delab := do
@@ -100,25 +100,25 @@ def delabLiteralInt : Delab := do
 def delabLiteralValue : Delab := do
   delabArg 0
 
-@[app_delab BorrowCheck.BC.Value.lit]
+@[app_delab BorrowCheck.BC.Ty.lit]
 def delabValueLit : Delab := do
   delabArg 0
 
-@[app_delab BorrowCheck.BC.Value.mutBorrow]
+@[app_delab BorrowCheck.BC.Ty.mutBorrow]
 def delabValueMutBorrow : Delab := do
   let α ← delabOptionalLifetimeArg 0
   let promise ← delabArg 1
   let cur ← delabArg 2
   `(& $α mut ($promise | $cur))
 
-@[app_delab BorrowCheck.BC.Value.shrBorrow]
+@[app_delab BorrowCheck.BC.Ty.shrBorrow]
 def delabValueShrBorrow : Delab := do
   let α ← delabOptionalLifetimeArg 0
   let τ ← delabArg 1
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrBorrow
     #[.atom .none "&", α.raw, τ.raw]⟩
 
-@[app_delab BorrowCheck.BC.Value.resBorrow]
+@[app_delab BorrowCheck.BC.Ty.resBorrow]
 def delabValueResBorrow : Delab := do
   let α ← delabOptionalLifetimeArg 0
   let τ_p ← delabArg 1
@@ -126,7 +126,7 @@ def delabValueResBorrow : Delab := do
   let τ_f ← delabArg 3
   `(& $α res $τ_p $β $τ_f)
 
-@[app_delab BorrowCheck.BC.Value.resLoan]
+@[app_delab BorrowCheck.BC.Ty.resLoan]
 def delabValueResLoan : Delab := do
   let α ← delabOptionalLifetimeArg 0
   let τ_p ← delabArg 1
@@ -135,7 +135,7 @@ def delabValueResLoan : Delab := do
   let τ_f ← delabArg 4
   `(⌊$α res ($τ_p | $τ_c) $β $τ_f⌋)
 
-@[app_delab BorrowCheck.BC.Value.box]
+@[app_delab BorrowCheck.BC.Ty.box]
 def delabValueBox : Delab := do
   let argExpr ← withNaryArg 0 getExpr
   let v ← delabArg 0
@@ -145,13 +145,13 @@ def delabValueBox : Delab := do
   else
     `($box ($v))
 
-@[app_delab BorrowCheck.BC.Value.mutLoan]
+@[app_delab BorrowCheck.BC.Ty.mutLoan]
 def delabValueMutLoan : Delab := do
   let α ← delabOptionalLifetimeArg 0
   let v ← delabArg 1
   `(⌊$α mut $v⌋)
 
-@[app_delab BorrowCheck.BC.Value.shrLoan]
+@[app_delab BorrowCheck.BC.Ty.shrLoan]
 def delabValueShrLoan : Delab := do
   let argExpr ← withNaryArg 1 getExpr
   let α ← delabOptionalLifetimeArg 0
@@ -163,7 +163,7 @@ def delabValueShrLoan : Delab := do
       `(($v))
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrLoan #[.atom .none "⌊", α.raw, v'.raw, .atom .none "⌋"]⟩
 
-@[app_delab BorrowCheck.BC.Value.bot]
+@[app_delab BorrowCheck.BC.Ty.bot]
 def delabValueBot : Delab := do
   let v ← delabArg 0
   `(⊥($v))
@@ -265,7 +265,7 @@ unsafe def delabLitValInt : Delab := do
 -- ── Value formatting ────────────────────────────────────────────────────────
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
-def Value.isAtom : Value → Bool
+def Ty.isAtom : Ty → Bool
   | .lit _ => true
   | .var _ => true
   | _ => false
@@ -276,10 +276,10 @@ private def optionalLifetimeFmt : Option LftVar → String
   | some (.free α) => toString α
   | some (.bound ⟨d, i⟩) => s!"⟨{d}, {i}⟩"
 
-def Value.fmt : Value → String
+def Ty.fmt : Ty → String
   | .lit l => l.fmt
   | .var name => name
-  | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
+  | .tuple vs => s!"({String.intercalate ", " (vs.map Ty.fmt)})"
   | .mutBorrow α promise cur =>
     s!"&{optionalLifetimeFmt α} mut ({promise.fmt} | {cur.fmt})"
   | .shrBorrow α τ => s!"&{optionalLifetimeFmt α} {τ.fmt}"
@@ -293,24 +293,24 @@ def Value.fmt : Value → String
   | .resLoan α τ_p τ_c β τ_f =>
       s!"⌊{optionalLifetimeFmt α} res ({τ_p.fmt} | {τ_c.fmt}) {optionalLifetimeFmt β} {τ_f.fmt}⌋"
   | .adt T αs τs =>
-      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
+      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Ty.fmt)
       s!"{T}⟨{String.intercalate ", " args}⟩"
   | .cons T n τs υs =>
-      let args := τs.map Value.fmt
-      let fields := υs.map Value.fmt
+      let args := τs.map Ty.fmt
+      let fields := υs.map Ty.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"
   | .fnPtr n C τs τ =>
       let cs := C.map (fun c => s!"{optionalLifetimeFmt c.shorter} ≤ {optionalLifetimeFmt c.longer}")
-      s!"for<{n}> fn({String.intercalate ", " (τs.map Value.fmt)}) → {τ.fmt} where \{{String.intercalate ", " cs}}"
+      s!"for<{n}> fn({String.intercalate ", " (τs.map Ty.fmt)}) → {τ.fmt} where \{{String.intercalate ", " cs}}"
   | .symbolic s τ => s!"s{s.id}:{τ.fmt}"
   | .ifThenElse s τ₀ τ₁ => s!"if s{s.id} then {τ₀.fmt} else {τ₁.fmt}"
 
-instance : Repr Value where
-  reprPrec v _ := Value.fmt v
+instance : Repr Ty where
+  reprPrec v _ := Ty.fmt v
 
-instance : ToString Value where
-  toString := Value.fmt
+instance : ToString Ty where
+  toString := Ty.fmt
 
 -- ── Env formatting ──────────────────────────────────────────────────────────
 
@@ -337,7 +337,7 @@ private def β : Lifetime := ⟨"β"⟩
 /--
 info: bool
 -/
-#guard_msgs in #eval Value.lit .bool
+#guard_msgs in #eval Ty.lit .bool
 
 /--
 info: 'α : Lifetime
@@ -362,107 +362,107 @@ info: i32 : Literal.Ty
 /--
 info: u32
 -/
-#guard_msgs in #eval Value.lit (.int .u32)
+#guard_msgs in #eval Ty.lit (.int .u32)
 
 /--
-info: u32 : Value
+info: u32 : Ty
 -/
-#guard_msgs in #check (Value.lit (.int .u32) : Value)
+#guard_msgs in #check (Ty.lit (.int .u32) : Ty)
 
 /--
 info: (u32, bool)
 -/
-#guard_msgs in #eval Value.tuple [.lit (.int .u32), .lit .bool]
+#guard_msgs in #eval Ty.tuple [.lit (.int .u32), .lit .bool]
 
 /--
-info: Value.tuple [u32, bool] : Value
+info: Ty.tuple [u32, bool] : Ty
 -/
-#guard_msgs in #check (Value.tuple [.lit (.int .u32), .lit .bool] : Value)
+#guard_msgs in #check (Ty.tuple [.lit (.int .u32), .lit .bool] : Ty)
 
 /--
 info: &'α mut (u32 | u32)
 -/
-#guard_msgs in #eval Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))
+#guard_msgs in #eval Ty.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))
 
 /--
-info: &α mut (u32 | u32) : Value
+info: &α mut (u32 | u32) : Ty
 -/
-#guard_msgs in #check (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)) : Value)
+#guard_msgs in #check (Ty.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)) : Ty)
 
 /--
 info: &'α u32
 -/
-#guard_msgs in #eval Value.shrBorrow α (.lit (.int .u32))
+#guard_msgs in #eval Ty.shrBorrow α (.lit (.int .u32))
 
 /--
-info: &α u32 : Value
+info: &α u32 : Ty
 -/
-#guard_msgs in #check (Value.shrBorrow α (.lit (.int .u32)) : Value)
+#guard_msgs in #check (Ty.shrBorrow α (.lit (.int .u32)) : Ty)
 
 /--
 info: ⌊'α mut u32⌋
 -/
-#guard_msgs in #eval Value.mutLoan α (.lit (.int .u32))
+#guard_msgs in #eval Ty.mutLoan α (.lit (.int .u32))
 
 /--
-info: ⌊α mut u32⌋ : Value
+info: ⌊α mut u32⌋ : Ty
 -/
-#guard_msgs in #check (Value.mutLoan α (.lit (.int .u32)) : Value)
+#guard_msgs in #check (Ty.mutLoan α (.lit (.int .u32)) : Ty)
 
 /--
 info: ⌊'α u32⌋
 -/
-#guard_msgs in #eval Value.shrLoan α (.lit (.int .u32))
+#guard_msgs in #eval Ty.shrLoan α (.lit (.int .u32))
 
 /--
-info: ⌊α u32⌋ : Value
+info: ⌊α u32⌋ : Ty
 -/
-#guard_msgs in #check (Value.shrLoan α (.lit (.int .u32)) : Value)
+#guard_msgs in #check (Ty.shrLoan α (.lit (.int .u32)) : Ty)
 
 /--
 info: Box u32
 -/
-#guard_msgs in #eval Value.box (.lit (.int .u32))
+#guard_msgs in #eval Ty.box (.lit (.int .u32))
 
 /--
-info: Box (&α mut (u32 | u32)) : Value
+info: Box (&α mut (u32 | u32)) : Ty
 -/
-#guard_msgs in #check (Value.box (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))) : Value)
+#guard_msgs in #check (Ty.box (Ty.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))) : Ty)
 
 /--
 info: ⊥(u32)
 -/
-#guard_msgs in #eval Value.bot (.lit (.int .u32))
+#guard_msgs in #eval Ty.bot (.lit (.int .u32))
 
 /--
-info: ⊥(u32) : Value
+info: ⊥(u32) : Ty
 -/
-#guard_msgs in #check (Value.bot (.lit (.int .u32)) : Value)
+#guard_msgs in #check (Ty.bot (.lit (.int .u32)) : Ty)
 
 /--
 info: &'α mut (u32 | ⌊'β mut u32⌋)
 -/
-#guard_msgs in #eval Value.mutBorrow α (.lit (.int .u32)) (Value.mutLoan β (.lit (.int .u32)))
+#guard_msgs in #eval Ty.mutBorrow α (.lit (.int .u32)) (Ty.mutLoan β (.lit (.int .u32)))
 
 /--
 info: &'α ⌊'β u32⌋
 -/
-#guard_msgs in #eval Value.shrBorrow α (Value.shrLoan β (.lit (.int .u32)))
+#guard_msgs in #eval Ty.shrBorrow α (Ty.shrLoan β (.lit (.int .u32)))
 
 /--
-info: &α ⌊β u32⌋ : Value
+info: &α ⌊β u32⌋ : Ty
 -/
-#guard_msgs in #check (Value.shrBorrow α (Value.shrLoan β (.lit (.int .u32))) : Value)
+#guard_msgs in #check (Ty.shrBorrow α (Ty.shrLoan β (.lit (.int .u32))) : Ty)
 
 /--
-info: ⌊α (&β mut (u32 | u32))⌋ : Value
+info: ⌊α (&β mut (u32 | u32))⌋ : Ty
 -/
-#guard_msgs in #check (Value.shrLoan α (Value.mutBorrow β (.lit (.int .u32)) (.lit (.int .u32))) : Value)
+#guard_msgs in #check (Ty.shrLoan α (Ty.mutBorrow β (.lit (.int .u32)) (.lit (.int .u32))) : Ty)
 
 /--
 info: Box (&'α mut (u32 | u32))
 -/
-#guard_msgs in #eval Value.box (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)))
+#guard_msgs in #eval Ty.box (Ty.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)))
 
 private def testEnv0 : Env := ⟨[
   ("x", .lit (.int .u32)),

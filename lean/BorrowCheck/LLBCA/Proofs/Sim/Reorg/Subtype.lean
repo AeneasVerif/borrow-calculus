@@ -12,8 +12,8 @@ namespace BorrowCheck.LLBCA
 
 private inductive NamespaceAtom where
   | literal (lit : BC.Literal.Val)
-  | symbolic (s : SymbolId) (lit : BC.Literal.Val)
-  | conditional (s : SymbolId) (b : Bool)
+  | symbolic (s : SymbolicId) (lit : BC.Literal.Val)
+  | conditional (s : SymbolicId) (b : Bool)
 
 /-- Physical scalar observations only; embedded BC annotations are not children. -/
 private def Value.namespaceAtoms : Value → List NamespaceAtom
@@ -356,7 +356,7 @@ private theorem Path.disjoint_of_transport
 
 private theorem Read.mutLoan_path_eq_nil
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value}
     (hread : Read (.mutLoan vis ℓ α₀ α τ_f τs) P v) :
     P = [] := by
   cases hread with
@@ -377,8 +377,8 @@ private theorem Read.mutLoan_path_eq_nil
   | ifThenElse hvalue => cases hvalue
 private theorem Read.mutLoan_paths_eq_of_comparable
     {v : Value} {P Q : PathElems} {vis vis' : Bool} {ℓ : LoanId}
-    {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (hread : Read v P (.mutLoan vis ℓ α₀ α τ_f τs))
     (hread' : Read v Q (.mutLoan vis' ℓ α'₀ α' τ'_f τs'))
     (hcomparable : P <+: Q ∨ Q <+: P) :
@@ -405,8 +405,8 @@ private theorem Read.mutLoan_paths_eq_of_comparable
 
 theorem EnvRead.mutLoan_paths_eq_of_branches
     {Ω : Env} {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
-    {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
     (hread' : EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs'))
     (hpos : π.pos = π'.pos)
@@ -439,7 +439,7 @@ theorem EnvRead.mutLoan_paths_eq_of_branches
 theorem EnvRead.mutBorrow_paths_eq_of_trace
     {Ω : Env} {π π' : Path} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Ty} {v_c v'_c : Value}
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hread' : EnvRead Ω π' (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p v'_c))
     (hpos : π.pos = π'.pos)
@@ -481,7 +481,7 @@ argument of `EnvRead.mutBorrow_paths_eq_of_trace` transfers verbatim too. -/
 
 private theorem Read.cyclicMutLoan_path_eq_nil
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value}
     (hread : Read (.cyclicMutLoan vis ℓ Α_c α τ_f τs) P v) :
     P = [] := by
   cases P with
@@ -493,8 +493,8 @@ private theorem Read.cyclicMutLoan_path_eq_nil
 
 private theorem Read.cyclicMutLoan_paths_eq_of_comparable
     {v : Value} {P Q : PathElems} {vis vis' : Bool} {ℓ : LoanId}
-    {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {α α' : Option Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (hread : Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hread' : Read v Q (.cyclicMutLoan vis' ℓ Α_c' α' τ'_f τs'))
     (hcomparable : P <+: Q ∨ Q <+: P) :
@@ -519,8 +519,8 @@ private theorem Read.cyclicMutLoan_paths_eq_of_comparable
 
 theorem EnvRead.cyclicMutLoan_paths_eq_of_branches
     {Ω : Env} {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
-    {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
-    {τs τs' : List BC.Value}
+    {α α' : Option Lifetime} {τ_f τ'_f : BC.Ty}
+    {τs τs' : List BC.Ty}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hread' : EnvRead Ω π' (.cyclicMutLoan vis' ℓ Α_c' α' τ'_f τs'))
     (hpos : π.pos = π'.pos)
@@ -550,7 +550,7 @@ theorem EnvRead.cyclicMutLoan_paths_eq_of_branches
 
 private theorem Read.cyclicMutBorrow_nonempty_borrowTrace
     {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c r : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c r : Value}
     (hread : Read (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) P r)
     (hne : P ≠ []) :
     PathElems.borrowTrace P ≠ [] := by
@@ -571,7 +571,7 @@ private theorem Read.cyclicMutBorrow_nonempty_borrowTrace
 /-- The only way out of a cyclic mutable borrow is `cycle`. -/
 private theorem Read.cyclicMutBorrow_head
     {e : PathElem} {P : PathElems} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c r : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c r : Value}
     (hread : Read (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) (e :: P) r) :
     e = PathElem.cycle := by
   rw [Read.cons_iff] at hread
@@ -587,7 +587,7 @@ private theorem Read.cyclicMutBorrow_head
 
 private theorem Read.cyclicMutBorrow_paths_eq_of_comparable_trace
     {v : Value} {P Q : PathElems} {ℓ : LoanId}
-    {α α' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value}
+    {α α' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty}
     {v_c v'_c : Value}
     (hread : Read v P (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hread' : Read v Q (.cyclicMutBorrow ℓ Α_c' α' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c))
@@ -631,7 +631,7 @@ private theorem Read.cyclicMutBorrow_paths_eq_of_comparable_trace
 
 theorem EnvRead.cyclicMutBorrow_paths_eq_of_trace
     {Ω : Env} {π π' : Path} {ℓ : LoanId}
-    {α α' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value}
+    {α α' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty}
     {v_c v'_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hread' : EnvRead Ω π' (.cyclicMutBorrow ℓ Α_c' α' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c))
@@ -667,7 +667,7 @@ theorem EnvRead.cyclicMutBorrow_paths_eq_of_trace
     way out of the borrow is `cycle`. -/
 private theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
     {Ω : Env} {π_b π_l : Path} {ℓ ℓ' : LoanId} {vis : Bool}
-    {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
+    {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty}
     {v_c : Value}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ' Α_c α τ_f τs))
@@ -1028,7 +1028,7 @@ private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
 
 private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (pre suffix post : List (Binder × Value))
-    (targets : List (String × BC.Value))
+    (targets : List (String × BC.Ty))
     (Λ : Finset LoanId)
     (hD : D.WellFormed)
     (hΩΛ : Ω.loanSet ⊆ Λ)
@@ -1038,7 +1038,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (fun p p' =>
         p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
       (bindingsToBC suffix) targets)
-    (hall : ∀ p ∈ targets, BC.Value.AllValidLifetimes Γ p.2) :
+    (hall : ∀ p ∈ targets, BC.Ty.ValidLifetimes Γ p.2) :
     ∃ out,
       RetargetedBindings D Δ Γ Ω Λ suffix out ∧
       bindingsToBC out = targets := by
@@ -1099,7 +1099,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
               have hx' : x = x' := by
                 simpa using hx
               subst x'
-              have hal_target : BC.Value.AllValidLifetimes Γ τ' :=
+              have hal_target : BC.Ty.ValidLifetimes Γ τ' :=
                 hall (x, τ') (by simp)
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
@@ -1114,7 +1114,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                   Ω.bindings = (pre ++ [(b, v)]) ++ tail ++ post := by
                 simpa [List.append_assoc] using hbindings
               have hall_tail : ∀ p ∈ targets,
-                  BC.Value.AllValidLifetimes Γ p.2 := by
+                  BC.Ty.ValidLifetimes Γ p.2 := by
                 intro p hp
                 exact hall p (by simp [hp])
               obtain ⟨out_tail, hout_tail, hto_tail⟩ :=
@@ -1194,8 +1194,8 @@ private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ out : List (Binder × Value),
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1205,7 +1205,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
       Env.OuterFramesFrozen Γ (Ω.withCurFrame out) := by
   cases Ω_r' with
   | mk targets =>
-      rw [BC.EnvSubtype.iff_forall₂] at hsub
+      rw [BC.Env.Subtype.iff_forall₂] at hsub
       change List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
@@ -1229,8 +1229,8 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
 private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1447,9 +1447,9 @@ private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ 
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ∃ (π' : Path) (vis' : Bool) (β : Lifetime) (τs' : List BC.Value),
+    ∃ (π' : Path) (vis' : Bool) (β : Lifetime) (τs' : List BC.Ty),
       EnvRead Ω' π' (.mutLoan vis' ℓ α₀ β τ_f τs') ∧
       π'.pos = π.pos ∧
       PathElems.branches π'.projs =
@@ -1485,9 +1485,9 @@ private theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ 
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
-    {τ_f : BC.Value} {τs' : List BC.Value}
+    {τ_f : BC.Ty} {τs' : List BC.Ty}
     (hread : EnvRead Ω' π (.mutLoan vis' ℓ α₀ β τ_f τs')) :
-    ∃ (π₀ : Path) (vis : Bool) (α : Lifetime) (τs : List BC.Value),
+    ∃ (π₀ : Path) (vis : Bool) (α : Lifetime) (τs : List BC.Ty),
       EnvRead Ω π₀ (.mutLoan vis ℓ α₀ α τ_f τs) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
@@ -1522,10 +1522,10 @@ private theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {�
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (π' : Path) (β : Option Lifetime)
-      (τ'_p : BC.Value) (v'_c : Value),
+      (τ'_p : BC.Ty) (v'_c : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs =
@@ -1563,10 +1563,10 @@ private theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (π₀ : Path) (β₀ : Lifetime)
-      (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
+      (β : Option Lifetime) (σ_p : BC.Ty) (w_c : Value),
       EnvRead Ω π₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs =
@@ -1633,11 +1633,11 @@ private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value}
-    {β : Option Lifetime} {τ' : BC.Value}
+    {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {β : Option Lifetime} {τ' : BC.Ty}
     (hread : EnvRead Ω' π
       (.shrBorrow ℓ α₀ τ₀ β τ')) :
-    ∃ (π₀ : Path) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (π₀ : Path) (α : Option Lifetime) (τ : BC.Ty),
       EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
@@ -1713,10 +1713,10 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π' : Path) (vis' : Bool) (β : Option Lifetime)
-      (τs' : List BC.Value),
+      (τs' : List BC.Ty),
       EnvRead Ω' π' (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') ∧
       π'.pos = π.pos ∧
       PathElems.branches π'.projs = PathElems.branches π.projs := by
@@ -1743,10 +1743,10 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π₀ : Path) (vis₀ : Bool) (β : Option Lifetime)
-      (τs₀ : List BC.Value),
+      (τs₀ : List BC.Ty),
       EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α_c β τ_f τs₀) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs = PathElems.branches π.projs := by
@@ -1773,9 +1773,9 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value),
+    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty),
       EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs ∧
@@ -1804,9 +1804,9 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hread : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value),
+    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Ty),
       EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs ∧
@@ -2046,8 +2046,8 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings) :
     ∀ {π_b' : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α' : Option Lifetime} {τ' : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α' : Option Lifetime} {τ' : BC.Ty},
       EnvRead Ω' π_b'
         (.shrBorrow ℓ α₀ τ₀ α' τ') →
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime)
@@ -2088,11 +2088,11 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_l' : Path} {vis' : Bool} {ℓ : LoanId} {α_l₀ α_l' : Lifetime}
-    {τ_f : BC.Value} {τs' : List BC.Value}
+    {τ_f : BC.Ty} {τs' : List BC.Ty}
     (hloan' : EnvRead Ω' π_l'
       (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs')) :
     ∃ (π_b' : Path) (α_b₀ : Lifetime)
-      (α_b' : Option Lifetime) (τ_p_0' τ_p' : BC.Value)
+      (α_b' : Option Lifetime) (τ_p_0' τ_p' : BC.Ty)
       (v_c' : Value),
       EnvRead Ω' π_b'
         (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c') ∧
@@ -2119,11 +2119,11 @@ private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_b' : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
-    {α_b' : Option Lifetime} {τ_p_0' τ_p' : BC.Value} {v_c' : Value}
+    {α_b' : Option Lifetime} {τ_p_0' τ_p' : BC.Ty} {v_c' : Value}
     (hborrow' : EnvRead Ω' π_b'
       (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c')) :
     ∃ (π_l' : Path) (vis' : Bool) (α_l₀ α_l' : Lifetime)
-      (τ_f : BC.Value) (τs' : List BC.Value),
+      (τ_f : BC.Ty) (τs' : List BC.Ty),
       EnvRead Ω' π_l'
         (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') ∧
       relatedMutb D Δ Γ α_l₀ α_b₀
@@ -2151,8 +2151,8 @@ private theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
     ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
-      {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
-      {τs τs' : List BC.Value},
+      {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Ty}
+      {τs τs' : List BC.Ty},
       EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs) →
       EnvRead Ω' π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs') →
       π' = π := by
@@ -2186,7 +2186,7 @@ private theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
       Ω.bindings Ω'.bindings) :
     ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-      {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v v' : Value},
+      {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Ty} {v v' : Value},
       EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
       EnvRead Ω' π' (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p v') →
       π' = π := by
@@ -2223,11 +2223,11 @@ private theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellForm
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : EnvRead Ω' π
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (π₀ : Path) (β₀ : Lifetime)
-      (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
+      (β : Option Lifetime) (σ_p : BC.Ty) (w_c : Value),
       EnvRead Ω π₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs =
@@ -2523,9 +2523,9 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_l' : Path} {vis' : Bool} {ℓ : LoanId} {α' : Option Lifetime}
-    {τ_f : BC.Value} {τs' : List BC.Value}
+    {τ_f : BC.Ty} {τs' : List BC.Ty}
     (hloan' : EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs')) :
-    ∃ (π_b' : Path) (β' : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value)
+    ∃ (π_b' : Path) (β' : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty)
       (v'_c : Value),
       EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
       HasType D Δ Γ ∅ v'_c τ_f := by
@@ -2542,10 +2542,10 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_b' : Path} {ℓ : LoanId} {β' : Option Lifetime}
-    {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v'_c : Value}
+    {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {v'_c : Value}
     (hborrow' : EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c)) :
     ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
-      (τ_f : BC.Value) (τs' : List BC.Value),
+      (τ_f : BC.Ty) (τs' : List BC.Ty),
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
       HasType D Δ Γ ∅ v'_c τ_f := by
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, hborrow, _, _, _⟩ :=
@@ -2594,7 +2594,7 @@ private theorem BindingRetargets.namespaceOrigin {D : BC.DeclCtx} {Δ : TyVarCtx
 private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
-    {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+    {π : Path} {s : SymbolicId} {vis : Bool} {lv : Literal}
     (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
     ∃ π₀ vis₀ lv₀, EnvRead Ω π₀ (.lit (some (s, vis₀)) lv₀) ∧ lv₀.lit = lv.lit := by
   obtain ⟨π₀, w, hr₀, ha⟩ := BindingRetargets.namespaceOrigin h hr
@@ -2616,7 +2616,7 @@ private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
-    {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+    {π : Path} {s : SymbolicId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Ty}
     (hr : EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ)) :
     ∃ π₀ v₀ τ₀_i_0 τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀) := by
   obtain ⟨π₀, w, hr₀, ha⟩ := BindingRetargets.namespaceOrigin h hr
@@ -2656,27 +2656,27 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
       obtain ⟨π_b, res_b', α_b', ts_b', β_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.resBorrow_target hb
-      exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule hp₀ hp,
-        .transRule hf' hf⟩
+      exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', BC.SubtypeM.trans hp₀ hp,
+        BC.SubtypeM.trans hf' hf⟩
     rbToRl := by
       intro π_b res_b ℓ a₀ α b₀ β p g f ts hb
       obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
       obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
       obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
-      exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
+      exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', BC.SubtypeM.trans hp' hp, BC.SubtypeM.trans hf₀ hf⟩
     crlToCrb := by
       intro π_l vis ℓ Α_c b₀ β f ts c hl
       obtain ⟨ρ_l, vis₀, β₀, ts₀, hl₀, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
       obtain ⟨ρ_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
       obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.cyclicResBorrow_target hb
-      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht, .transRule hf' hf⟩
+      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht, BC.SubtypeM.trans hf' hf⟩
     crbToCrl := by
       intro π_b ℓ Α_c b₀ β g f p ts hb
       obtain ⟨ρ_b, β₀, ts₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', hl', hpos', htrace'⟩ := hr.cyclicResLoan_target hl
-      exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule hf₀ hf⟩
+      exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, BC.SubtypeM.trans hf₀ hf⟩
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise
@@ -2762,8 +2762,8 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
 private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
@@ -2791,8 +2791,8 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -2809,8 +2809,8 @@ theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ out : List (Binder × Value),
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -2825,8 +2825,8 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.ValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧

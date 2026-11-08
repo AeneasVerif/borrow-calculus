@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 of the complete output stack. The public simulation contract is unchanged. -/
 def OpSimHeldWith (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (P : Env → Prop) (held : List Value) (Ω : Env)
-    (op : BC.Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
+    (op : BC.Operand) (τ : BC.Ty) (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' v,
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
@@ -18,7 +18,7 @@ def OpSimHeldWith (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 
 theorem OpSimHeldWith.sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {P : Env → Prop} {held : List Value} {Ω : Env} {op : BC.Operand}
-    {τ : BC.Value} {Ω_r' : BC.Env}
+    {τ : BC.Ty} {Ω_r' : BC.Env}
     (h : OpSimHeldWith D Δ Γ P held Ω op τ Ω_r') :
     OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
   obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := h
@@ -34,14 +34,14 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   move : ∀ {held Ω p τ π Ω_r'},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
-    BC.EnvAccess Γ Ω.toBC p .mut τ π →
-    τ.isMoveable D Δ.toBC →
-    BC.EnvWrite Ω.toBC π (.bot τ) Ω_r' →
+    BC.Env.PlaceProj Γ Ω.toBC p .mut τ π →
+    τ.Moveable D Δ.toBC →
+    BC.Env.Write Ω.toBC π (.bot τ) Ω_r' →
     OpSimHeldWith D Δ Γ P held Ω (.move p) τ Ω_r'
   copy : ∀ {held Ω p τ τ' π},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
-    BC.EnvAccess Γ Ω.toBC p .immut τ π →
+    BC.Env.PlaceProj Γ Ω.toBC p .immut τ π →
     BC.Copy D Δ.toBC τ τ' →
     OpSimHeldWith D Δ Γ P held Ω (.copy p) τ' Ω.toBC
   lit : ∀ {held Ω lv},
@@ -59,40 +59,40 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 
 /-- The same runtime witness, interpreted in one fixed physical namespace. -/
 def OpSimHeldWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (ν : SymbolId → SymbolId) (P : Env → Prop) (held : List Value) (Ω : Env)
-    (op : BC.Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
+    (ν : SymbolicId → SymbolicId) (P : Env → Prop) (held : List Value) (Ω : Env)
+    (op : BC.Operand) (τ : BC.Ty) (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' v,
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
-    Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+    Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
     P (Env.consAnonList (v :: held) Ω')
 
 /-- Primitive choices only: tuples and constructors are built from their
 actual operand lists by the recursive realization theorem. -/
 structure OperandRealizationWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx)
-    (Γ : BC.LftCtx) (ν : SymbolId → SymbolId) (P : Env → Prop) : Prop where
+    (Γ : BC.LftCtx) (ν : SymbolicId → SymbolicId) (P : Env → Prop) : Prop where
   move : ∀ {held Ω p τ π Ω_r'},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
-    BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π →
-    τ.isMoveable D Δ.toBC →
-    BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ) Ω_r' →
+    BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut τ π →
+    τ.Moveable D Δ.toBC →
+    BC.Env.Write (Ω.toBCWithSymbolicIds ν) π (.bot τ) Ω_r' →
     OpSimHeldWithNamespace D Δ Γ ν P held Ω (.move p) τ Ω_r'
   copy : ∀ {held Ω p τ τ' π},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
-    BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π →
+    BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .immut τ π →
     BC.Copy D Δ.toBC τ τ' →
-    OpSimHeldWithNamespace D Δ Γ ν P held Ω (.copy p) τ' (Ω.toBCWithSymbols ν)
+    OpSimHeldWithNamespace D Δ Γ ν P held Ω (.copy p) τ' (Ω.toBCWithSymbolicIds ν)
   lit : ∀ {held Ω lv},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
-    OpSimHeldWithNamespace D Δ Γ ν P held Ω (.lit lv) lv.toType (Ω.toBCWithSymbols ν)
+    OpSimHeldWithNamespace D Δ Γ ν P held Ω (.lit lv) lv.toType (Ω.toBCWithSymbolicIds ν)
   literalValue : ∀ {held Ω lv},
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
     OpSimHeldWithNamespace D Δ Γ ν P held Ω (.lit lv) (.lit (.val lv))
-      (Ω.toBCWithSymbols ν)
+      (Ω.toBCWithSymbolicIds ν)
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
   cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →

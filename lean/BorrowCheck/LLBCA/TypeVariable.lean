@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Substitution
 namespace BorrowCheck.LLBCA
 
 structure TyVarCtx where
-  types : String → Option BC.Value
+  types : String → Option BC.Ty
   constraints : Set BC.TyVarConstraint
 
 @[typst "tyvarempty"]
@@ -40,8 +40,8 @@ abbrev TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
     (`lft` is the identity). -/
 @[typst "llbcTyVarSubst" [true] false]
 def TyVarCtx.layoutSubst (Δ : TyVarCtx) : BC.Subst where
-  lft := some
-  ty a := (Δ.types a).getD (.var a)
+  lftVars := some
+  tyVars a := (Δ.types a).getD (.var a)
 
 end BorrowCheck.LLBCA
 

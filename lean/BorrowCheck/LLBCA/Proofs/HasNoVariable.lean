@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.TypeVariable
 
 namespace BorrowCheck.BC
 
-def Value.hasNoVariable : Value → Prop
+def Ty.hasNoVariable : Ty → Prop
   | .lit _ => True
   | .var _ => False
   | .tuple τs => ∀ τ ∈ τs, τ.hasNoVariable

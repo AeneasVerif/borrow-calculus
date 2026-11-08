@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.mutBorrow_root_or_inner
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {current r : Value} {Q : PathElems}
+    {τ_p_0 τ_p : BC.Ty} {current r : Value} {Q : PathElems}
     (hread : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) Q r) :
     (Q = [] ∧ r = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
     ∃ R, Q = .deref :: R ∧ Read current R r := by
@@ -36,15 +36,15 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    (τ_p_0 τ_p : BC.Ty) :
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p source) τ →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) τ := by
   intro Γ' τ hΓΓ' hview
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source) σ →
       CompatType D
@@ -61,13 +61,13 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
@@ -123,7 +123,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (h : Value.EndTransform D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) Λ source target)
-    (τ_p_0 τ_p : BC.Value)
+    (τ_p_0 τ_p : BC.Ty)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).WellFormed D Δ Γ Α true)
     (htargetWf :

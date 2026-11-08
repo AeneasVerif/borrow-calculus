@@ -20,7 +20,7 @@ mutual
     (loan and borrow annotations, the type arguments of an ADT, the
     type recorded by a bottom, the visible type of a function pointer, the type a
     type variable stands for, the type arguments of a function pointer) is
-    required to be well formed in BC (`BC.Value.WellFormed`, which only admits
+    required to be well formed in BC (`BC.Ty.WellFormed`, which only admits
     free lifetimes outside function-pointer binders). -/
 @[typst "plocalwf" [true, true, true, true, true, true] false]
 def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
@@ -30,7 +30,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
         v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
-        BC.Value.WellFormed D Δ.toBC τ ∧
+        BC.Ty.WellFormed D Δ.toBC τ ∧
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:
            record here that the concrete value satisfies them. -/
@@ -44,8 +44,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          is live, hence every loan is visible. -/
       (vis = false → BC.LftDead Γ (some α)) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       BC.LftLe Γ α (some α₀) ∧
       CompatType D v τ_p ∧
@@ -54,16 +54,16 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       /- The borrowed value sits behind a borrow indirection, so `Α` is
          filtered, exactly as in `Subtype-MutableBorrow`. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ_p
+      BC.Ty.WellFormed D Δ.toBC τ_p
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      BC.Ty.WellFormed D Δ.toBC τ_p ∧ BC.Ty.WellFormed D Δ.toBC τ_c ∧
       /- The current promise stays below the pinned initial one, and the pinned
          initial current view stays below the current one: `Subtype-DeadMutableBorrow`
          moves `τ_p` contravariantly and `τ_c` covariantly. -/
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
-      BC.Value.WellFormed D Δ.toBC τ_c_0 ∧
+      BC.Ty.WellFormed D Δ.toBC τ_c_0 ∧
       /- A retained value is constrained as the value of a bottom. -/
       (match v? with
        | none => True
@@ -83,8 +83,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         (allowDead ∧ BC.LftDead Γ (some γ)) ∨
         ∃ x ∈ Α, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
          to arbitrary *compatible* types, so no subtyping relation between them
@@ -103,19 +103,19 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          `Α` is dropped: the content is checked under the set `Α_c` stored in
          the cyclic pair. -/
       v.WellFormed D Δ Γ Α_c true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      BC.Ty.WellFormed D Δ.toBC τ_p ∧ BC.Ty.WellFormed D Δ.toBC τ_c ∧
       -- the pinned initial views bound the current ones, as for `DMB`
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
-      BC.Value.WellFormed D Δ.toBC τ_c_0
+      BC.Ty.WellFormed D Δ.toBC τ_c_0
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
-      HasType D Δ (Γ.kill (some α₀)) Α v τ_f ∧
+      HasType D Δ (Γ.killOpt (some α₀)) Α v τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       Forgettable D Δ Γ ∅ true v ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .fakeMutLoan _ v => v.WellFormed D Δ Γ Α allowDead
   | .shrLoan vis _ α v =>
       /- If the loan is hidden, then either: it is dead (and `allowDead` is true),
@@ -126,10 +126,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
   | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
-      BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ₀ ∧ BC.Ty.WellFormed D Δ.toBC τ
   | .deadShrBorrow α τ₀ τ v? =>
-      BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ ∧
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀ ∧
+      BC.LftDead Γ α ∧ BC.Ty.WellFormed D Δ.toBC τ ∧
+      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧ BC.Ty.WellFormed D Δ.toBC τ₀ ∧
       /- A retained value is constrained as the value of a bottom. -/
       (match v? with
        | none => True
@@ -145,11 +145,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Compat D (latestFuture τ_p τs) τ_f ∧
       -- the current future type stays below the pinned initial one
       BC.Subtype D Δ.toBC Γ ∅ τ_f τ_f_0 ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_p ∧
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .activatedResBorrow α τ_p β τ_f v_b =>
-      BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
+      BC.Ty.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
   | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
@@ -166,9 +166,9 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       -- the current future type stays below the pinned initial one
       BC.Subtype D Δ.toBC Γ ∅ τ_f τ_f_0 ∧
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      BC.Ty.WellFormed D Δ.toBC τ_p ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .resLoan res _ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       BC.LftLe Γ α (some α₀) ∧
       BC.LftLe Γ (some β₀) β ∧
@@ -180,12 +180,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         BC.LftDead Γ α ∧ HasType D Δ Γ ∅ v_c τ_p ∧
           Forgettable D Δ Γ ∅ true v_c) ∧
       (vis = false → BC.LftDead Γ β) ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_p ∧
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       BC.LftDead Γ α ∧
-      BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
+      BC.Ty.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
       v_l.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_l (.mutLoan β τ_f)
   | .cyclicResLoan vis _ Α_c β₀ β τ_f τs v_c =>
@@ -195,8 +195,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       -- the retained content is checked under the set `Α_c` stored in the cyclic pair
       v_c.WellFormed D Δ Γ Α_c true ∧
       Forgettable D Δ Γ ∅ true v_c ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
   | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
@@ -216,17 +216,17 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
               HasType D Δ Γ Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
+  | .bot none τ => BC.Ty.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧
       CompatType D v τ ∧
       v.WellFormed D Δ Γ Α allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ
+      BC.Ty.WellFormed D Δ.toBC τ
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.WellFormed D Δ Γ Α allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
-      BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
+      BC.Ty.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
+      BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Ty.WellFormed D Δ.toBC τ_i_0
   /- Function pointers (`doc/Proofs/llbca.typ`, "Function pointers"): the pinned
      initial visible type `τ_fn,0` (below the visible type `τ_fn`, which
      subtyping may weaken) binds `n` lifetimes under the constraints `C₀` and is
@@ -256,7 +256,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      (`BC.LftVarConstraint.openFree`), which is exact as `τ_fn,0` is well
      formed (its opened constraints are closed). -/
   | .fnPtr f τs τ_fn τ_fn_0 =>
-      let τs' := if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs
+      let τs' := if allowDead then τs.map (BC.Ty.endDeadLifetimes Γ) else τs
       ∃ f_d, D.HasFunDecl f f_d ∧
         -- the type instantiation has the proper length
         τs.length = f_d.typeVars.length ∧
@@ -266,26 +266,26 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           -- … and a shared supertype of the signature at some arguments `κs`,
           -- the fresh lifetimes `βs` being bound by `τ_fn,0`
           (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
-            BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) ∧
+            BC.Fresh n βs (Γ.lifetimes ∪ BC.Tys.lifetimes τs) ∧
             -- the vector `κs` instantiates every lifetime parameter of `f`
             κs.length = f_d.lifetimes.length ∧
             BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
             -- (*) the signature has valid lifetimes
-            (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs) τs').AllValidLifetimes
+            (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs) τs').ValidLifetimes
               Γ) ∧
-          BC.Value.WellFormed D Δ.toBC τ_fn ∧
+          BC.Ty.WellFormed D Δ.toBC τ_fn ∧
           -- the conditions of `Rv-FnPtr` (BC) on the type arguments that survive
           -- the end of lifetimes
-          (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) ∧
+          (∀ τ_j ∈ τs, BC.Ty.WellFormed D Δ.toBC τ_j) ∧
           -- the type arguments do not contain symbolic identifiers
-          (∀ τ_j ∈ τs, τ_j.symbols = ∅) ∧
+          (∀ τ_j ∈ τs, τ_j.symbolicIds = ∅) ∧
           -- (*) the type arguments have valid lifetimes
-          (∀ τ_j ∈ τs', τ_j.AllValidLifetimes Γ) ∧
-          (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
-            τ_j.isMoveable D Δ.toBC) ∧
-          (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+          (∀ τ_j ∈ τs', τ_j.ValidLifetimes Γ) ∧
+          (∀ j τ_j, τs[j]? = some τ_j → f_d.varIsMove j = true →
+            τ_j.Moveable D Δ.toBC) ∧
+          (∀ j τ_j, τs[j]? = some τ_j → f_d.varIsForget j = true →
             ∃ βs' : List BC.Lifetime,
-              BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs) ∧
+              BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.lifetimes ∪ BC.Tys.lifetimes τs) ∧
               BC.Forgettable D Δ.toBC
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
@@ -294,21 +294,21 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
              clauses of `f_d` and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`:
              `γ` is added below every live lifetime of `Γ'`, after the extension -/
           (∀ γ, γ ∉ Γ → ∀ j τ_j, τs'[j]? = some τ_j →
-            ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
+            ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Ty),
               BC.Fresh n βs'
                 (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.lifetimes ∪ τ'_j.lifetimes) ∧
-              τ'_j = BC.Value.replaceDead
+              τ'_j = BC.Ty.replaceDead
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
-              BC.Value.WellFormed D Δ.toBC τ'_j ∧
-              (f_d.moveClause j = true → τ'_j.isMoveable D Δ.toBC) ∧
-              (f_d.copyClause j = true → BC.Copyable D Δ.toBC τ'_j) ∧
-              (f_d.forgetClause j = true →
+              BC.Ty.WellFormed D Δ.toBC τ'_j ∧
+              (f_d.varIsMove j = true → τ'_j.Moveable D Δ.toBC) ∧
+              (f_d.varIsCopy j = true → BC.Copyable D Δ.toBC τ'_j) ∧
+              (f_d.varIsForget j = true →
                 BC.Forgettable D Δ.toBC
                   ((Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)).freshBelow γ)
                   ∅ false τ'_j)) ∧
           -- the visible type is a function-pointer type above the (well-formed)
           -- pinned initial visible type
-          BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Value.WellFormed D Δ.toBC τ_fn_0 ∧
+          BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Ty.WellFormed D Δ.toBC τ_fn_0 ∧
             ∃ n C τs' τ', τ_fn = .fnPtr n C τs' τ'
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)

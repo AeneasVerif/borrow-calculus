@@ -28,7 +28,7 @@ inductive Statement where
   | free : Place → Statement
   /-- `p := f⟨αs, τs⟩(ops)`: a call to the function `f`. The lifetime arguments
       are *concrete*: a call never passes an empty lifetime. -/
-  | call : Place → String → List Lifetime → List Value → List Operand → Statement
+  | call : Place → String → List Lifetime → List Ty → List Operand → Statement
   /-- `p := op⟨αs⟩(ops)`: a call through the function pointer given by `op`,
       instantiating the lifetimes bound by its type with `αs`. -/
   | callPtr : Place → Operand → List Lifetime → List Operand → Statement

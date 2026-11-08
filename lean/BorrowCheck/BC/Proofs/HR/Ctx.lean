@@ -53,7 +53,7 @@ noncomputable def LftCtx.extendKilled (Γ : LftCtx) (βs : List Lifetime)
 
 theorem LftCtx.extend_eq_killSet (Γ : LftCtx) (βs : List Lifetime)
     (C : List LftOptConstraint) :
-    Γ.extend βs C = (Γ.extendPre βs C).killSet (Γ.extendKilled βs C) := rfl
+    Γ.extend βs C = (Γ.extendPre βs C).kill (Γ.extendKilled βs C) := rfl
 
 theorem LftCtx.mem_extendPre_live {Γ : LftCtx} {βs : List Lifetime}
     {C : List LftOptConstraint} {x : Lifetime} :
@@ -125,8 +125,8 @@ private theorem LftLe.lift {Q R : LftCtx}
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       cases hd with
-      | mem hα hn => subst hα; exact .deadLe (hdead _ hn)
-      | empty hα => subst hα; exact .deadLe (.empty rfl)
+      | dead hα hn => subst hα; exact .deadLe (hdead _ hn)
+      | emptyDead hα => subst hα; exact .deadLe (.emptyDead rfl)
 
 open Classical in
 /-- **Opening a binder is monotone in the ambient context.** If `Γ'` weakens `Γ`
@@ -151,7 +151,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
       LftDead (Γ'.extend βs C) (some x) := by
     intro x hx
     rw [hE']
-    exact LftDead.killSet_mono _ (.mem rfl hx)
+    exact LftDead.killSet_mono _ (.dead rfl hx)
   have hii : ∀ x, x ∉ (Γ.extendPre βs C).live →
       LftDead (Γ'.extend βs C) (some x) :=
     fun x hx => hdP' x fun hx' => hx (hpre x hx')
@@ -163,8 +163,8 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
       refine LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr ⟨hk', c, hcC, hcs, ?_⟩)
       generalize c.longer = l at hcl
       cases hcl with
-      | mem hα hn => exact .mem hα fun h => hn (hpre _ h)
-      | empty hα => exact .empty hα
+      | dead hα hn => exact .dead hα fun h => hn (hpre _ h)
+      | emptyDead hα => exact .emptyDead hα
     · exact hdP' k hk'
   have hi : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints →
       LftLe (Γ'.extend βs C) (some u) (some v) := by
@@ -188,7 +188,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
         · refine .deadLe ?_
           rw [hE']
           exact LftDead.killSet_mem _
-            (LftCtx.mem_extendKilled.mpr ⟨hu', c, hcC, hcs, by rw [hcl]; exact .mem rfl hv'⟩)
+            (LftCtx.mem_extendKilled.mpr ⟨hu', c, hcC, hcs, by rw [hcl]; exact .dead rfl hv'⟩)
       · exact .deadLe (hdP' u hu')
   rw [LftCtx.extend_eq_killSet Γ βs C]
   refine ⟨fun c hcm => hi _ _ (Finset.mem_filter.mp hcm).1, fun x hx => ?_⟩
@@ -212,20 +212,20 @@ theorem LftCtx.extend_satisfies_of_mem (Γ : LftCtx) (βs : List Lifetime)
     LftLe (Γ.extend βs C) c.shorter c.longer := by
   rw [LftCtx.extend_eq_killSet]
   rcases hcs : c.shorter with _ | u
-  · exact .deadLe (.empty rfl)
-  · by_cases hu : u ∈ ((Γ.extendPre βs C).killSet (Γ.extendKilled βs C)).live
+  · exact .deadLe (.emptyDead rfl)
+  · by_cases hu : u ∈ ((Γ.extendPre βs C).kill (Γ.extendKilled βs C)).live
     · have huP : u ∈ (Γ.extendPre βs C).live := (Finset.mem_filter.mp hu).1
       have hnk : u ∉ Γ.extendKilled βs C :=
         fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl⟩
       rcases hcl : c.longer with _ | v
       · exact (hnk (LftCtx.mem_extendKilled.mpr
-          ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty rfl⟩)).elim
+          ⟨huP, c, hc, hcs, by rw [hcl]; exact .emptyDead rfl⟩)).elim
       · by_cases hv : v ∈ (Γ.extendPre βs C).live
         · exact (LftLe.assum
             (LftCtx.mem_extendPre_constraints_of hc hcs hcl huP hv)).killSet_mono _
         · exact (hnk (LftCtx.mem_extendKilled.mpr
-            ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem rfl hv⟩)).elim
-    · exact .deadLe (.mem rfl hu)
+            ⟨huP, c, hc, hcs, by rw [hcl]; exact .dead rfl hv⟩)).elim
+    · exact .deadLe (.dead rfl hu)
 
 /-- `LftCtx.extend_satisfies_of_mem`, for the whole list. -/
 theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
@@ -238,109 +238,109 @@ theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
 /-- Opening a binder beyond those of a locally closed lifetime is the identity. -/
 theorem LftVar.openLft_of_LC {A : List Nat} {k : Nat}
     {βs : List (Option Lifetime)} {a : Option LftVar} (h : LftVar.ClosedIn A a)
-    (hk : A.length ≤ k) : a.bind (LftVar.openLft k βs) = a := by
+    (hk : A.length ≤ k) : a.bind (LftVar.open βs k) = a := by
   rcases a with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
   · have hd : d < A.length := h.1
-    simp [LftVar.openLft, show d ≠ k by omega]
+    simp [LftVar.open, show d ≠ k by omega]
 
 /-- Opening a binder beyond those of a locally closed value is the identity. -/
-theorem Value.openLft_of_LC (βs : List (Option Lifetime))
-    (τ : Value) :
-    ∀ (A : List Nat) (k : Nat), τ.ClosedIn A → A.length ≤ k → τ.openLft k βs = τ := by
-  apply Value.rec
+theorem Ty.openLft_of_LC (βs : List (Option Lifetime))
+    (τ : Ty) :
+    ∀ (A : List Nat) (k : Nat), τ.ClosedIn A → A.length ≤ k → τ.open βs k = τ := by
+  apply Ty.rec
     (motive_1 := fun τ => ∀ (A : List Nat) (k : Nat), τ.ClosedIn A → A.length ≤ k →
-      τ.openLft k βs = τ)
-    (motive_2 := fun τs => ∀ (A : List Nat) (k : Nat), Values.ClosedIn A τs → A.length ≤ k →
-      τs.map (Value.openLft k βs) = τs)
+      τ.open βs k = τ)
+    (motive_2 := fun τs => ∀ (A : List Nat) (k : Nat), Tys.ClosedIn A τs → A.length ≤ k →
+      τs.map (Ty.open βs k) = τs)
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.openLft]
+  case lit | var | symbolic => intros; simp only [Ty.open]
   case tuple =>
     intro τs ih A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ih A k h hk]
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ih A k h hk]
   case mutBorrow =>
     intro α p q ihp ihq A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ihp A k h.2.1 hk, ihq A k h.2.2 hk,
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ihp A k h.2.1 hk, ihq A k h.2.2 hk,
       LftVar.openLft_of_LC h.1 hk]
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i ih A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ih A k h.2 hk, LftVar.openLft_of_LC h.1 hk]
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ih A k h.2 hk, LftVar.openLft_of_LC h.1 hk]
   case box | bot =>
     intros
     rename_i ih A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ih A k h hk]
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ih A k h hk]
   case resBorrow =>
     intro α p β f ihp ihf A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ihp A k h.2.1 hk, ihf A k h.2.2.2 hk,
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ihp A k h.2.1 hk, ihf A k h.2.2.2 hk,
       LftVar.openLft_of_LC h.1 hk, LftVar.openLft_of_LC h.2.2.1 hk]
   case resLoan =>
     intro α p q β f ihp ihq ihf A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ihp A k h.2.1 hk, ihq A k h.2.2.1 hk, ihf A k h.2.2.2.2 hk,
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ihp A k h.2.1 hk, ihq A k h.2.2.1 hk, ihf A k h.2.2.2.2 hk,
       LftVar.openLft_of_LC h.1 hk, LftVar.openLft_of_LC h.2.2.2.1 hk]
   case adt =>
     intro T αs τs ih A k h hk
-    simp only [Value.ClosedIn] at h
-    have hα : αs.map (·.bind (LftVar.openLft k βs)) = αs :=
+    simp only [Ty.ClosedIn] at h
+    have hα : αs.map (·.bind (LftVar.open βs k)) = αs :=
       (List.map_congr_left (fun a ha => LftVar.openLft_of_LC (h.1 a ha) hk)).trans
         (List.map_id' αs)
-    simp only [Value.openLft, ih A k h.2 hk, hα]
+    simp only [Ty.open, ih A k h.2 hk, hα]
   case cons =>
     intro T n τs υs ih ihυ A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ih A k h.1 hk, ihυ A k h.2 hk]
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ih A k h.1 hk, ihυ A k h.2 hk]
   case fnPtr =>
     intro n C τs τ ihs ih A k h hk
-    simp only [Value.ClosedIn] at h
+    simp only [Ty.ClosedIn] at h
     have hk' : (n :: A).length ≤ k + 1 := by simpa using hk
-    have hC : LftVarConstraint.openLft (k + 1) βs C = C := by
-      simp only [LftVarConstraint.openLft]
+    have hC : LftVarConstraint.open βs (k + 1) C = C := by
+      simp only [LftVarConstraint.open]
       refine (List.map_congr_left (fun γ hγ => ?_)).trans (List.map_id' C)
       rw [LftVar.openLft_of_LC (h.1 γ hγ).1 hk', LftVar.openLft_of_LC (h.1 γ hγ).2 hk']
-    simp only [Value.openLft, ihs (n :: A) (k + 1) h.2.1 hk',
+    simp only [Ty.open, ihs (n :: A) (k + 1) h.2.1 hk',
       ih (n :: A) (k + 1) h.2.2 hk', hC]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ A k h hk
-    simp only [Value.ClosedIn] at h
-    simp only [Value.openLft, ih₀ A k h.1 hk, ih₁ A k h.2 hk]
+    simp only [Ty.ClosedIn] at h
+    simp only [Ty.open, ih₀ A k h.1 hk, ih₁ A k h.2 hk]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs A k h hk
-    simp only [Values.ClosedIn] at h
+    simp only [Tys.ClosedIn] at h
     simp only [List.map_cons, ih A k h.1 hk, ihs A k h.2 hk]
 
 /-- Opening a lifetime commutes with renaming its free lifetimes. -/
 theorem LftVar.openLft_rename (f : Lifetime → Lifetime) (k : Nat)
     (βs : List (Option Lifetime)) (a : Option LftVar) :
-    (a.bind (LftVar.openLft k βs)).map (LftVar.rename f) =
-      (a.map (LftVar.rename f)).bind (LftVar.openLft k (βs.map (·.map f))) := by
+    (a.bind (LftVar.open βs k)).map (LftVar.rename f) =
+      (a.map (LftVar.rename f)).bind (LftVar.open (βs.map (·.map f)) k) := by
   rcases a with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
   · by_cases hd : d = k
     · rcases hβ : βs[i]? with _ | β
-      · simp [LftVar.openLft, LftVar.rename, hd, hβ]
+      · simp [LftVar.open, LftVar.rename, hd, hβ]
       · rcases β with _ | β
-        · simp [LftVar.openLft, LftVar.rename, hd, hβ, LftVar.ofOpt]
-        · simp [LftVar.openLft, LftVar.rename, hd, hβ, LftVar.ofOpt]
-    · simp [LftVar.openLft, LftVar.rename, hd]
+        · simp [LftVar.open, LftVar.rename, hd, hβ, LftVar.ofOpt]
+        · simp [LftVar.open, LftVar.rename, hd, hβ, LftVar.ofOpt]
+    · simp [LftVar.open, LftVar.rename, hd]
 
 /-- Opening constraints commutes with renaming their free lifetimes. -/
 theorem LftVarConstraint.openLft_rename (f : Lifetime → Lifetime)
     (k : Nat) (βs : List (Option Lifetime)) (C : List LftVarConstraint) :
-    (LftVarConstraint.openLft k βs C).map
+    (LftVarConstraint.open βs k C).map
         (fun c => ⟨c.shorter.map (LftVar.rename f), c.longer.map (LftVar.rename f)⟩) =
-      LftVarConstraint.openLft k (βs.map (·.map f))
+      LftVarConstraint.open (βs.map (·.map f)) k
         (C.map (fun c => ⟨c.shorter.map (LftVar.rename f),
           c.longer.map (LftVar.rename f)⟩)) := by
-  simp only [LftVarConstraint.openLft, List.map_map, Function.comp_def,
+  simp only [LftVarConstraint.open, List.map_map, Function.comp_def,
     LftVar.openLft_rename]
 
 /-- Opening the outermost binder of a locally closed value with as many
@@ -348,14 +348,14 @@ lifetimes as the binder binds yields a value closed under the remaining binders.
 theorem LftVar.LC_openLft {A : List Nat} {n : Nat}
     {βs : List (Option Lifetime)} (hβ : βs.length = n) {a : Option LftVar}
     (h : LftVar.ClosedIn (A ++ [n]) a) :
-    LftVar.ClosedIn A (a.bind (LftVar.openLft A.length βs)) := by
+    LftVar.ClosedIn A (a.bind (LftVar.open βs A.length)) := by
   rcases a with _ | ⟨α⟩ | ⟨d, i⟩
   · trivial
   · trivial
   · obtain ⟨m, hA, h⟩ := (LftVar.LC_bound_iff _ ⟨d, i⟩).mp h
     · rcases Nat.lt_trichotomy d A.length with hd | rfl | hd
       · rw [List.getElem?_append_left hd] at hA
-        simp only [Option.bind_some, LftVar.openLft, show d ≠ A.length by omega, if_false]
+        simp only [Option.bind_some, LftVar.open, show d ≠ A.length by omega, if_false]
         exact (LftVar.LC_bound_iff _ _).mpr ⟨m, hA, h⟩
       · rw [List.getElem?_append_right le_rfl] at hA
         simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at hA
@@ -365,71 +365,71 @@ theorem LftVar.LC_openLft {A : List Nat} {n : Nat}
           simp only at h
           omega
         · rcases β with _ | β
-          · simp [LftVar.openLft, hβi, LftVar.ofOpt, LftVar.ClosedIn]
-          · simp [LftVar.openLft, hβi, LftVar.ofOpt, LftVar.ClosedIn]
+          · simp [LftVar.open, hβi, LftVar.ofOpt, LftVar.ClosedIn]
+          · simp [LftVar.open, hβi, LftVar.ofOpt, LftVar.ClosedIn]
       · rw [List.getElem?_eq_none (by simp; omega)] at hA
         cases hA
 
 /-- Opening the outermost binder of a locally closed value (see
 `LftVar.LC_openLft`). -/
-theorem Value.LC_openLft {n : Nat} {βs : List (Option Lifetime)}
-    (hβ : βs.length = n) (τ : Value) :
-    ∀ (A : List Nat), τ.ClosedIn (A ++ [n]) → (τ.openLft A.length βs).ClosedIn A := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ (A : List Nat), τ.ClosedIn (A ++ [n]) → (τ.openLft A.length βs).ClosedIn A)
-    (motive_2 := fun τs => ∀ (A : List Nat), Values.ClosedIn (A ++ [n]) τs →
-      Values.ClosedIn A (τs.map (Value.openLft A.length βs)))
+theorem Ty.LC_openLft {n : Nat} {βs : List (Option Lifetime)}
+    (hβ : βs.length = n) (τ : Ty) :
+    ∀ (A : List Nat), τ.ClosedIn (A ++ [n]) → (τ.open βs A.length).ClosedIn A := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ (A : List Nat), τ.ClosedIn (A ++ [n]) → (τ.open βs A.length).ClosedIn A)
+    (motive_2 := fun τs => ∀ (A : List Nat), Tys.ClosedIn (A ++ [n]) τs →
+      Tys.ClosedIn A (τs.map (Ty.open βs A.length)))
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.openLft, Value.ClosedIn]
+  case lit | var | symbolic => intros; simp only [Ty.open, Ty.ClosedIn]
   case tuple =>
     intro τs ih A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ih A h
   case mutBorrow =>
     intro α p q ihp ihq A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨LftVar.LC_openLft hβ h.1, ihp A h.2.1, ihq A h.2.2⟩
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i ih A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨LftVar.LC_openLft hβ h.1, ih A h.2⟩
   case box | bot =>
     intros
     rename_i ih A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ih A h
   case resBorrow =>
     intro α p β f ihp ihf A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨LftVar.LC_openLft hβ h.1, ihp A h.2.1, LftVar.LC_openLft hβ h.2.2.1,
       ihf A h.2.2.2⟩
   case resLoan =>
     intro α p q β f ihp ihq ihf A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨LftVar.LC_openLft hβ h.1, ihp A h.2.1, ihq A h.2.2.1,
       LftVar.LC_openLft hβ h.2.2.2.1, ihf A h.2.2.2.2⟩
   case adt =>
     intro T αs τs ih A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     refine ⟨fun a ha => ?_, ih A h.2⟩
     obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
     exact LftVar.LC_openLft hβ (h.1 a₀ ha₀)
   case cons =>
     intro T m τs υs ih ihυ A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨ih A h.1, ihυ A h.2⟩
   case fnPtr =>
     intro m C τs τ ihs ih A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     refine ⟨fun c hc => ?_, ihs (m :: A) h.2.1, ih (m :: A) h.2.2⟩
-    simp only [LftVarConstraint.openLft, List.mem_map] at hc
+    simp only [LftVarConstraint.open, List.mem_map] at hc
     obtain ⟨c₀, hc₀, rfl⟩ := hc
     exact ⟨LftVar.LC_openLft (A := m :: A) hβ (h.1 c₀ hc₀).1,
       LftVar.LC_openLft (A := m :: A) hβ (h.1 c₀ hc₀).2⟩
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ A h
-    simp only [Value.openLft, Value.ClosedIn] at h ⊢
+    simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
   case nil => intros; trivial
   case cons =>
@@ -437,23 +437,23 @@ theorem Value.LC_openLft {n : Nat} {βs : List (Option Lifetime)}
     exact ⟨ih A h.1, ihs A h.2⟩
 
 /-- Opening the body of a function pointer closes it. -/
-theorem Value.LC_openBody {n : Nat} {βs : List (Option Lifetime)}
-    (hβ : βs.length = n) {τ : Value} (h : τ.ClosedIn [n]) : (τ.openBody βs).ClosedIn [] :=
-  Value.LC_openLft hβ τ [] h
+theorem Ty.LC_openBody {n : Nat} {βs : List (Option Lifetime)}
+    (hβ : βs.length = n) {τ : Ty} (h : τ.ClosedIn [n]) : (τ.open βs).ClosedIn [] :=
+  Ty.LC_openLft hβ τ [] h
 
 /-! ### A lifetime-insensitive size
 
 Recursing into an opened function-pointer body leaves the structural order:
-`τ.openBody βs` is not a subterm of `.fnPtr n C τs τ`. `Value.nodes` counts
+`τ.openBody βs` is not a subterm of `.fnPtr n C τs τ`. `Ty.nodes` counts
 nodes and ignores lifetimes, so it is invariant under opening
-(`Value.nodes_openLft`) and decreases into every component. -/
+(`Ty.nodes_openLft`) and decreases into every component. -/
 
 mutual
 /-- The number of nodes of a value, ignoring lifetimes and constraints. -/
-def Value.nodes : Value → Nat
+def Ty.nodes : Ty → Nat
   | .lit _ => 1
   | .var _ => 1
-  | .tuple τs => Values.nodes τs + 1
+  | .tuple τs => Tys.nodes τs + 1
   | .mutBorrow _ p c => p.nodes + c.nodes + 1
   | .shrBorrow _ τ => τ.nodes + 1
   | .mutLoan _ τ => τ.nodes + 1
@@ -461,74 +461,74 @@ def Value.nodes : Value → Nat
   | .resBorrow _ p _ f => p.nodes + f.nodes + 1
   | .resLoan _ p c _ f => p.nodes + c.nodes + f.nodes + 1
   | .box τ => τ.nodes + 1
-  | .adt _ _ τs => Values.nodes τs + 1
-  | .cons _ _ τs υs => Values.nodes τs + Values.nodes υs + 1
+  | .adt _ _ τs => Tys.nodes τs + 1
+  | .cons _ _ τs υs => Tys.nodes τs + Tys.nodes υs + 1
   | .bot τ => τ.nodes + 1
-  | .fnPtr _ _ τs τ => Values.nodes τs + τ.nodes + 1
+  | .fnPtr _ _ τs τ => Tys.nodes τs + τ.nodes + 1
   | .symbolic _ _ => 1
   | .ifThenElse _ a b => a.nodes + b.nodes + 1
 
-/-- `Value.nodes`, summed over a list. -/
-def Values.nodes : List Value → Nat
+/-- `Ty.nodes`, summed over a list. -/
+def Tys.nodes : List Ty → Nat
   | [] => 0
-  | τ :: τs => τ.nodes + Values.nodes τs
+  | τ :: τs => τ.nodes + Tys.nodes τs
 end
 
 /-- An element of a list has at most as many nodes as the whole list. -/
-theorem Values.nodes_getElem_le :
-    ∀ (τs : List Value) (i : Nat) (hi : i < τs.length), τs[i].nodes ≤ Values.nodes τs
+theorem Tys.nodes_getElem_le :
+    ∀ (τs : List Ty) (i : Nat) (hi : i < τs.length), τs[i].nodes ≤ Tys.nodes τs
   | _ :: _, 0, _ => by
-      simp only [List.getElem_cons_zero, Values.nodes]
+      simp only [List.getElem_cons_zero, Tys.nodes]
       omega
   | _ :: τs, i + 1, hi => by
-      simp only [List.getElem_cons_succ, Values.nodes]
-      have := Values.nodes_getElem_le τs i (by simpa using hi)
+      simp only [List.getElem_cons_succ, Tys.nodes]
+      have := Tys.nodes_getElem_le τs i (by simpa using hi)
       omega
 
 /-- Opening does not change the number of nodes. -/
-theorem Value.nodes_openLft (βs : List (Option Lifetime)) (τ : Value) :
-    ∀ k, (τ.openLft k βs).nodes = τ.nodes := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ k, (τ.openLft k βs).nodes = τ.nodes)
-    (motive_2 := fun τs => ∀ k, Values.nodes (τs.map (Value.openLft k βs)) = Values.nodes τs)
+theorem Ty.nodes_openLft (βs : List (Option Lifetime)) (τ : Ty) :
+    ∀ k, (τ.open βs k).nodes = τ.nodes := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ k, (τ.open βs k).nodes = τ.nodes)
+    (motive_2 := fun τs => ∀ k, Tys.nodes (τs.map (Ty.open βs k)) = Tys.nodes τs)
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.openLft, Value.nodes]
+  case lit | var | symbolic => intros; simp only [Ty.open, Ty.nodes]
   case tuple =>
     intro τs ih k
-    simp only [Value.openLft, Value.nodes, ih]
+    simp only [Ty.open, Ty.nodes, ih]
   case mutBorrow =>
     intro α p q ihp ihq k
-    simp only [Value.openLft, Value.nodes, ihp, ihq]
+    simp only [Ty.open, Ty.nodes, ihp, ihq]
   case shrBorrow | mutLoan | shrLoan | box | bot =>
     intros
     rename_i ih k
-    simp only [Value.openLft, Value.nodes, ih]
+    simp only [Ty.open, Ty.nodes, ih]
   case resBorrow =>
     intro α p β f ihp ihf k
-    simp only [Value.openLft, Value.nodes, ihp, ihf]
+    simp only [Ty.open, Ty.nodes, ihp, ihf]
   case resLoan =>
     intro α p q β f ihp ihq ihf k
-    simp only [Value.openLft, Value.nodes, ihp, ihq, ihf]
+    simp only [Ty.open, Ty.nodes, ihp, ihq, ihf]
   case adt =>
     intro T αs τs ih k
-    simp only [Value.openLft, Value.nodes, ih]
+    simp only [Ty.open, Ty.nodes, ih]
   case cons =>
     intro T n τs υs ih ihυ k
-    simp only [Value.openLft, Value.nodes, ih, ihυ]
+    simp only [Ty.open, Ty.nodes, ih, ihυ]
   case fnPtr =>
     intro n C τs τ ihs ih k
-    simp only [Value.openLft, Value.nodes, ihs, ih]
+    simp only [Ty.open, Ty.nodes, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
-    simp only [Value.openLft, Value.nodes, ih₀, ih₁]
+    simp only [Ty.open, Ty.nodes, ih₀, ih₁]
   case nil => intro k; rfl
   case cons =>
     intro τ τs ih ihs k
-    simp only [List.map_cons, Values.nodes, ih, ihs]
+    simp only [List.map_cons, Tys.nodes, ih, ihs]
 
-@[simp] theorem Value.nodes_openBody (βs : List (Option Lifetime)) (τ : Value) :
-    (τ.openBody βs).nodes = τ.nodes :=
-  Value.nodes_openLft βs τ 0
+@[simp] theorem Ty.nodes_openBody (βs : List (Option Lifetime)) (τ : Ty) :
+    (τ.open βs).nodes = τ.nodes :=
+  Ty.nodes_openLft βs τ 0
 
 end BorrowCheck.BC
 

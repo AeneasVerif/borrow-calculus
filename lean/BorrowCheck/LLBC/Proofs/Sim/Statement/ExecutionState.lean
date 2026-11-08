@@ -43,7 +43,7 @@ theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
@@ -66,7 +66,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧

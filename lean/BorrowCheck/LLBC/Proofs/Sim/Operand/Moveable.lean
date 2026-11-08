@@ -29,7 +29,7 @@ private theorem target_read_leaf {v w : LLBC.Value} {P : LLBC.PathElems}
 /-- An actual target SB occurrence comes from a real source SB, not a layout annotation. -/
 theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {w : LLBC.Value} (h : ToLLBC D Δ v w) :
-    ∀ {Pi : LLBC.PathElems} {ℓ : LoanId} {τ : BC.Value},
+    ∀ {Pi : LLBC.PathElems} {ℓ : LoanId} {τ : BC.Ty},
       LLBC.Read w Pi (.shrBorrow ℓ τ) →
       ∃ Q α₀ τ₀ α τ_s, Read v Q (.shrBorrow ℓ α₀ τ₀ α τ_s) := by
   induction h with
@@ -249,7 +249,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EnvToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} (h : EnvToLLBC D Δ Ω_r Ω_l)
-    {π_l : LLBC.Path} {ℓ : LoanId} {τ : BC.Value}
+    {π_l : LLBC.Path} {ℓ : LoanId} {τ : BC.Ty}
     (hr : LLBC.EnvRead Ω_l π_l (.shrBorrow ℓ τ)) :
     ∃ π_r α₀ τ₀ α τ_s, EnvRead Ω_r π_r (.shrBorrow ℓ α₀ τ₀ α τ_s) := by
   cases hr with
@@ -293,12 +293,12 @@ private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | _ => True
 
 private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ : BC.Value} (hD : D.WellFormed)
+    {α : Option Lifetime} {τ : BC.Ty} (hD : D.WellFormed)
     (hw : τ.WellFormed D Δ.toBC)
     (h : BC.Forgettable D Δ.toBC Γ ∅ false (.mutLoan α τ)) :
     BC.Forgettable D Δ.toBC Γ ∅ false τ := by
-  have hwl : (BC.Value.mutLoan α τ).WellFormed D Δ.toBC := by
-    refine BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw, ?_⟩
+  have hwl : (BC.Ty.mutLoan α τ).WellFormed D Δ.toBC := by
+    refine BC.Ty.WellFormed.mutLoan_iff.mpr ⟨hw, ?_⟩
     cases α with
     | none => simp [BC.LftVar.ClosedIn]
     | some a => simp [BC.LftVar.ClosedIn]
@@ -349,7 +349,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [Value.StructMoveable] at hsm
       refine ⟨hsm.1, ?_⟩
       exact BC.Subtype.forgettable_left (subtypeSequence.baseToLatest hw.2.2.1)
-        (bc_forget_loan_inner hD (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2) hbc)
+        (bc_forget_loan_inner hD (BC.Ty.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2) hbc)
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
   | activatedResBorrow hv hbc hi =>
@@ -375,7 +375,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
-      have hdead : BC.LftDead Γ β := hsm.1 ▸ (BC.LftDead.empty rfl)
+      have hdead : BC.LftDead Γ β := hsm.1 ▸ (BC.LftDead.emptyDead rfl)
       have hwv : v_inner.WellFormed D Δ Γ ∅ true := by
         apply hw.2.change_alpha
         intro γ hγ
@@ -459,7 +459,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inl (hα ▸ (BC.LftDead.empty rfl))
+            · exact Or.inl (hα ▸ (BC.LftDead.emptyDead rfl))
             · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
         | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
       exact safe_of_wf hD hwv hal.2
@@ -768,7 +768,7 @@ private theorem write_leaf_eq {v new out : Value} {P : PathElems}
   (source_read_leaf h.readback hl).2.symm
 
 private theorem read_leaf_before_cut {Ω Ω' : Env} {π π' : Path}
-    {vis : Bool} {ℓ : LoanId} {τ : BC.Value} {ts : List BC.Value} {v : Value}
+    {vis : Bool} {ℓ : LoanId} {τ : BC.Ty} {ts : List BC.Ty} {v : Value}
     (hc : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c none τ ts))
     (hw : EnvWrite Ω π (.bot none τ) Ω') (hr : EnvRead Ω' π' v)
     (hl : sourceLeaf v = true) (hne : v ≠ .bot none τ) : EnvRead Ω π' v := by
@@ -776,7 +776,7 @@ private theorem read_leaf_before_cut {Ω Ω' : Env} {π π' : Path}
   · exact he ▸ hr₀
   · exact (hne (write_leaf_eq hwQ hl)).elim
 
-private theorem write_loanId_origin {v out : Value} {Q : PathElems} {τ : BC.Value}
+private theorem write_loanId_origin {v out : Value} {Q : PathElems} {τ : BC.Ty}
     {ℓ : LoanId} (hw : Write v Q (.bot none τ) out) (hi : out.loanId = some ℓ) :
     v.loanId = some ℓ := by
   cases hw with
@@ -799,7 +799,7 @@ private theorem write_loanId_origin {v out : Value} {Q : PathElems} {τ : BC.Val
   | fieldTuple hv hg hp ho h => subst ho; simp [Value.loanId] at hi
   | fieldAdt hv hg hp ho h => subst ho; simp [Value.loanId] at hi
 
-private theorem write_shrLoan_origin {v body : Value} {Q : PathElems} {τ : BC.Value}
+private theorem write_shrLoan_origin {v body : Value} {Q : PathElems} {τ : BC.Ty}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     (hw : Write v Q (.bot none τ) (.shrLoan vis ℓ α body)) :
     ∃ v₀, v = .shrLoan vis ℓ α v₀ := by
@@ -824,8 +824,8 @@ private theorem write_shrLoan_origin {v body : Value} {Q : PathElems} {τ : BC.V
   | fieldTuple hv hg hp ho h => cases ho
   | fieldAdt hv hg hp ho h => cases ho
 
-private theorem write_cmb_origin {v body : Value} {Q : PathElems} {τ : BC.Value}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+private theorem write_cmb_origin {v body : Value} {Q : PathElems} {τ : BC.Ty}
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (hw : Write v Q (.bot none τ) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c body)) :
     ∃ v₀ Q₀, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v₀ ∧ Write v₀ Q₀ (.bot none τ) body := by
   cases hw with
@@ -850,8 +850,8 @@ private theorem write_cmb_origin {v body : Value} {Q : PathElems} {τ : BC.Value
   | fieldAdt hv hg hp ho h => cases ho
 
 private theorem read_cmb_after_cut {Ω Ω' : Env} {π π_b : Path}
-    {vis : Bool} {ℓ : LoanId} {τ : BC.Value} {ts : List BC.Value}
-    {ℓ_b : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {vis : Bool} {ℓ : LoanId} {τ : BC.Ty} {ts : List BC.Ty}
+    {ℓ_b : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     {K : Value → Prop}
     (hK : ∀ {v v' Q}, Write v Q (.bot none τ) v' → K v → K v')
     (hc : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c none τ ts))
@@ -900,7 +900,7 @@ private structure CutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
 
 private theorem CutFacts.after_cut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {τ : BC.Value} {ts : List BC.Value}
+    {Ω Ω' : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {τ : BC.Ty} {ts : List BC.Ty}
     (h : CutFacts D Δ Γ Ω) (hc : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c none τ ts))
     (hw : EnvWrite Ω π (.bot none τ) Ω') : CutFacts D Δ Γ Ω' := by
   have hn : moveShape D Δ Γ (.bot none τ) := by simp [moveShape]
@@ -1112,7 +1112,7 @@ private theorem env_read_write_smaller {Ω : Env} {π : Path} {old new : Value}
           omega
 
 private theorem cut_exists_smaller {Ω : Env} {π : Path} {vis : Bool}
-    {ℓ : LoanId} {τ : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {τ : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c none τ ts)) :
     ∃ Ω', EnvWrite Ω π (.bot none τ) Ω' ∧ sizeOf Ω'.bindings < sizeOf Ω.bindings := by
   have hts : 0 < sizeOf ts := by
@@ -1630,39 +1630,39 @@ theorem moveable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hs : WrapperSafe D Δ Γ v) : LLBC.Moveable Ω_l w :=
   moveable_transfer hm hf hEnv hr hl hπ he hs
 
-theorem write_loan_origin {v out : Value} {P : PathElems} {τ : BC.Value} {ℓ : LoanId}
+theorem write_loan_origin {v out : Value} {P : PathElems} {τ : BC.Ty} {ℓ : LoanId}
     (hw : Write v P (.bot none τ) out) (hi : out.loanId = some ℓ) : v.loanId = some ℓ :=
   write_loanId_origin hw hi
 
-theorem write_sharedLoan_origin {v body : Value} {P : PathElems} {τ : BC.Value}
+theorem write_sharedLoan_origin {v body : Value} {P : PathElems} {τ : BC.Ty}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     (hw : Write v P (.bot none τ) (.shrLoan vis ℓ α body)) :
     ∃ v₀, v = .shrLoan vis ℓ α v₀ :=
   write_shrLoan_origin hw
 
-theorem write_cyclicBorrow_origin {v body : Value} {P : PathElems} {τ : BC.Value}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+theorem write_cyclicBorrow_origin {v body : Value} {P : PathElems} {τ : BC.Ty}
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (hw : Write v P (.bot none τ) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c body)) :
     ∃ v₀ Q, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v₀ ∧ Write v₀ Q (.bot none τ) body :=
   write_cmb_origin hw
 
-theorem write_sharedBorrow_false {v : Value} {Q : PathElems} {τ_b : BC.Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
+theorem write_sharedBorrow_false {v : Value} {Q : PathElems} {τ_b : BC.Ty}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Ty} {α : Option Lifetime}
     (hw : Write v Q (.bot none τ_b) (.shrBorrow ℓ α₀ τ₀ α τ)) : False := by
   have he := write_leaf_eq hw rfl
   cases he
 
-theorem write_cyclicLoan_false {v : Value} {Q : PathElems} {τ_b : BC.Value}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_f : BC.Value} {ts : List BC.Value}
+theorem write_cyclicLoan_false {v : Value} {Q : PathElems} {τ_b : BC.Ty}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_f : BC.Ty} {ts : List BC.Ty}
     (hw : Write v Q (.bot none τ_b) (.cyclicMutLoan vis ℓ Α_c α τ_f ts)) : False := by
   have he := write_leaf_eq hw rfl
   cases he
 
-theorem read_bottom {τ : BC.Value} {P : PathElems} {v : Value}
+theorem read_bottom {τ : BC.Ty} {P : PathElems} {v : Value}
     (hr : Read (.bot none τ) P v) : P = [] ∧ v = .bot none τ :=
   source_read_leaf hr rfl
 
-theorem moveShape_bottom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ : BC.Value) :
+theorem moveShape_bottom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ : BC.Ty) :
     MoveShape D Δ Γ (.bot none τ) := by
   simp [MoveShape, moveShape]
 
@@ -1686,7 +1686,7 @@ theorem Mutable.wrapper {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : V
   exact h.1
 
 theorem Mutable.cyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (τ : BC.Value) (ts : List BC.Value) :
+    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (τ : BC.Ty) (ts : List BC.Ty) :
     Mutable D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ ts) := by
   rw [Mutable.eq_def]
   simp [wrapperSafe]
@@ -1702,13 +1702,13 @@ theorem Mutable.box_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v :
   simpa only [wrapperSafe, true_and] using h
 
 theorem MoveShape.cyclicMutLoan_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ : BC.Value} {ts : List BC.Value} :
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ : BC.Ty} {ts : List BC.Ty} :
     MoveShape D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ ts) ↔
       α = none ∧ BC.Forgettable D Δ.toBC Γ ∅ false τ := by
   simp only [MoveShape, moveShape]
 
 theorem MoveShape.not_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Value} {ts : List BC.Value} :
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Ty} {ts : List BC.Ty} :
     ¬ MoveShape D Δ Γ (.mutLoan vis ℓ α₀ α τ ts) := by
   simp only [MoveShape, moveShape, not_false_eq_true]
 
@@ -1719,19 +1719,19 @@ theorem MoveShape.shrLoan_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact h.1
 
 theorem Mutable.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v : Value) :
+    (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) (v : Value) :
     Mutable D Δ Γ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v) := by
   rw [Mutable.eq_def]
   simp [wrapperSafe]
 
 theorem Mutable.botSome {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v : Value} {τ : BC.Value} (hshape : MoveShape D Δ Γ v) (hmut : Mutable D Δ Γ v) :
+    {v : Value} {τ : BC.Ty} (hshape : MoveShape D Δ Γ v) (hmut : Mutable D Δ Γ v) :
     Mutable D Δ Γ (.bot (some v) τ) := by
   rw [Mutable.eq_def]
   simpa only [wrapperSafe, MoveShape] using And.intro hshape hmut
 
 theorem Mutable.botSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v : Value} {τ : BC.Value} (h : Mutable D Δ Γ (.bot (some v) τ)) :
+    {v : Value} {τ : BC.Ty} (h : Mutable D Δ Γ (.bot (some v) τ)) :
     MoveShape D Δ Γ v := by
   have hs := h.wrapper
   simpa only [WrapperSafe, wrapperSafe, MoveShape] using hs
@@ -1785,7 +1785,7 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
       | some v => exact Mutable.of_wf hD hw.2.2.1 hal
 termination_by sizeOf v
 
-theorem Mutable.bot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ : BC.Value) :
+theorem Mutable.bot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ : BC.Ty) :
     Mutable D Δ Γ (.bot none τ) := by
   simp [Mutable, wrapperSafe]
 
@@ -2072,7 +2072,7 @@ theorem Copied.loanId {v : Value} (h : Copied v) : v.loanId = none := by
   | fnPtr => rfl
 
 theorem Copied.no_cmb {v body : Value} {P : PathElems}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (h : Copied v) (hr : Read v P (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c body)) : False := by
   have hc := h.read hr
   simp [Copied] at hc
@@ -2165,8 +2165,8 @@ termination_by sizeOf v
 
 theorem copied_lit (lv : Literal) : Copied (.lit none lv) := by simp [Copied]
 
-theorem copied_shrBorrow (ℓ : LoanId) (α₀ : Lifetime) (τ₀ : BC.Value)
-    (α : Option Lifetime) (τ : BC.Value) : Copied (.shrBorrow ℓ α₀ τ₀ α τ) := by
+theorem copied_shrBorrow (ℓ : LoanId) (α₀ : Lifetime) (τ₀ : BC.Ty)
+    (α : Option Lifetime) (τ : BC.Ty) : Copied (.shrBorrow ℓ α₀ τ₀ α τ) := by
   simp [Copied]
 
 theorem read_leaf_self {v u : Value} {P : PathElems}
@@ -2325,7 +2325,7 @@ theorem Mutable.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : Li
 
 theorem Mutable.adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {tag : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value}
+    {τs : List BC.Ty} {vs : List Value}
     (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs) := by
   rw [Mutable.eq_def]
   refine ⟨?_, h⟩

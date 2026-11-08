@@ -32,12 +32,12 @@ namespace BorrowCheck.BC
     value, at `inside` (proof-only). Loans are read hereditarily; an ADT is read
     through its instantiated field types. -/
 def ForgetHead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (inside : Bool) :
-    LftSet → Value → Prop
+    LftSet → Ty → Prop
   | _, .var a => TyVarForget Δ a
   | Α, .tuple τs => ∀ τ ∈ τs, Forgettable D Δ Γ Α inside τ
   | Α, .box τ => Forgettable D Δ Γ Α true τ
   | Α, .mutBorrow β p c =>
-      Subtype D Δ (Γ.kill (LftVar.toFree? β)) ∅ c p ∧
+      Subtype D Δ (Γ.killOpt (LftVar.toFree? β)) ∅ c p ∧
         Forgettable D Δ Γ (LftSet.filterLe Γ (LftVar.toFree? β) Α) true c
   | Α, .mutLoan β τ =>
       (inside = true ∨ LftDead Γ (LftVar.toFree? β)) ∧ Forgettable D Δ Γ Α inside τ ∧
@@ -47,10 +47,10 @@ def ForgetHead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (inside : Bool) :
         Forgettable D Δ Γ (insert (LftVar.toFree? β) Α) inside τ ∧
         ForgetHead D Δ Γ inside (insert (LftVar.toFree? β) Α) τ
   | Α, .resBorrow _ p β f =>
-      Subtype D Δ (Γ.kill (LftVar.toFree? β)) ∅ p f ∧
+      Subtype D Δ (Γ.killOpt (LftVar.toFree? β)) ∅ p f ∧
         Forgettable D Δ Γ (LftSet.filterLe Γ (LftVar.toFree? β) Α) true p
   | Α, .resLoan α p c β f =>
-      (Subtype D Δ (Γ.kill (LftVar.toFree? α)) ∅ c p ∧
+      (Subtype D Δ (Γ.killOpt (LftVar.toFree? α)) ∅ c p ∧
         Forgettable D Δ Γ (LftSet.filterLe Γ (LftVar.toFree? α) Α) true c) ∧
       (inside = true ∨ LftDead Γ (LftVar.toFree? β)) ∧ Forgettable D Δ Γ Α inside f ∧
         ForgetHead D Δ Γ inside Α f
@@ -80,7 +80,7 @@ theorem LftSet.retarget_insert_side {Γ : LftCtx} {Α Α' : LftSet} {β : Option
 
 /-- Retargeting the index, which is free inside an indirection. -/
 theorem Forgettable.retargetOr {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : LftSet}
-    {inside : Bool} {v : Value} (h : Forgettable D Δ Γ Α inside v)
+    {inside : Bool} {v : Ty} (h : Forgettable D Δ Γ Α inside v)
     (hr : inside = true ∨ LftSet.Retarget Γ Α Α') : Forgettable D Δ Γ Α' inside v := by
   rcases hr with hin | hr
   · subst hin
@@ -89,7 +89,7 @@ theorem Forgettable.retargetOr {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α �
 
 /-- Forgettability outside an indirection gives it at any position. -/
 theorem Forgettable.to_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {v : Value} (h : Forgettable D Δ Γ Α false v) :
+    {inside : Bool} {v : Ty} (h : Forgettable D Δ Γ Α false v) :
     Forgettable D Δ Γ Α inside v := by
   cases inside with
   | false => exact h
@@ -98,7 +98,7 @@ theorem Forgettable.to_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
 /-- `ForgetHead` survives retargeting the enclosing shared-loan index, which is
     free inside an indirection. -/
 theorem ForgetHead.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool} :
-    ∀ (v : Value) {Α Α' : LftSet}, (inside = true ∨ LftSet.Retarget Γ Α Α') →
+    ∀ (v : Ty) {Α Α' : LftSet}, (inside = true ∨ LftSet.Retarget Γ Α Α') →
       ForgetHead D Δ Γ inside Α v → ForgetHead D Δ Γ inside Α' v
   | .var _, _, _, _, h => h
   | .tuple _, _, _, hr, h => fun τ hτ => (h τ hτ).retargetOr hr
@@ -131,7 +131,7 @@ theorem ForgetHead.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside 
 
 /-- `ForgetHead` outside an indirection gives it inside one. -/
 theorem ForgetHead.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (v : Value) {Α : LftSet}, ForgetHead D Δ Γ false Α v → ForgetHead D Δ Γ true Α v
+    ∀ (v : Ty) {Α : LftSet}, ForgetHead D Δ Γ false Α v → ForgetHead D Δ Γ true Α v
   | .var _, _, h => h
   | .tuple _, _, h => fun τ hτ => (h τ hτ).inside_true
   | .box _, _, h => h
@@ -152,7 +152,7 @@ theorem ForgetHead.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- `ForgetHead` outside an indirection gives it at any position. -/
 theorem ForgetHead.of_false {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
-    {Α : LftSet} {v : Value} (h : ForgetHead D Δ Γ false Α v) :
+    {Α : LftSet} {v : Ty} (h : ForgetHead D Δ Γ false Α v) :
     ForgetHead D Δ Γ inside Α v := by
   cases inside with
   | false => exact h
@@ -163,13 +163,13 @@ theorem ForgetHead.of_false {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside 
     transports `ForgetHead` (together with forgettability) from its target back
     to its source, at any position. -/
 theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
-    (∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {a b : Value}
+    (∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {a b : Ty}
       (h : SubtypeM D Δ Γ Α m a b),
       (fun Γ Α m a b _ => m = .regular → a.WellFormed D Δ → ∀ inside : Bool,
         Forgettable D Δ Γ Α inside b → ForgetHead D Δ Γ inside Α b →
         ForgetHead D Δ Γ inside Α a)
         Γ Α m a b h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
+    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
       (h : Forgettable D Δ Γ Α inside v),
       (fun Γ Α inside v _ => v.WellFormed D Δ → ForgetHead D Δ Γ inside Α v)
         Γ Α inside v h) := by
@@ -223,8 +223,8 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hge hp hc _ _ hm _ _ _ hH
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH ⊢
-    refine ⟨.transRule (Subtype.kill_filterLe (fun h => h) (hc.mono (Ctx.Le.kill_self Γ α)))
-      (.transRule (hH.1.mono (Ctx.Le.kill_le hge)) (hp.mono (Ctx.Le.kill_self Γ α))), ?_⟩
+    refine ⟨SubtypeM.trans (Subtype.kill_filterLe (fun h => h) (hc.mono (Ctx.Le.kill_self Γ α)))
+      (SubtypeM.trans (hH.1.mono (Ctx.Le.kill_le hge)) (hp.mono (Ctx.Le.kill_self Γ α))), ?_⟩
     exact .subtype hc (hH.2.change_alpha (AlphaRetarget.filterLe_le hge))
   case shrBorrow =>
     intro Γ Α m v₀ v₁ α β τ τ' he₀
@@ -236,7 +236,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH ⊢
     exact ⟨hH.1.imp_right (fun hd => hd.leDead hle), .subtype hs hH.2.1,
-      ih rfl (Value.WellFormed.mutLoan_iff.mp hw).1 inside hH.2.1 hH.2.2⟩
+      ih rfl (Ty.WellFormed.mutLoan_iff.mp hw).1 inside hH.2.1 hH.2.2⟩
   case shrLoan =>
     intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ hle hs ih hm hw inside _ hH
     subst he₀ he₁ hm
@@ -250,7 +250,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         · exact Or.inl hd
         · exact Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hbγ⟩
     refine ⟨?_, (Forgettable.subtype hs hf).retargetOr hr,
-      ForgetHead.retarget τ hr (ih rfl (Value.WellFormed.shrLoan_iff.mp hw).1 inside hf hh)⟩
+      ForgetHead.retarget τ hr (ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1 inside hf hh)⟩
     rcases hside with hin | hd | ⟨γ, hγ, hβγ⟩
     · exact Or.inl hin
     · exact Or.inr (Or.inl (hd.leDead hle))
@@ -259,8 +259,8 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ α α' β β' τ_p τ'_p τ_f τ'_f he₀ he₁ _ hβ hp hf _ _ hm _ _ _ hH
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH ⊢
-    refine ⟨.transRule (Subtype.kill_filterLe (fun h => h) (hp.mono (Ctx.Le.kill_self Γ β)))
-      (.transRule (hH.1.mono (Ctx.Le.kill_le hβ)) (hf.mono (Ctx.Le.kill_self Γ β))), ?_⟩
+    refine ⟨SubtypeM.trans (Subtype.kill_filterLe (fun h => h) (hp.mono (Ctx.Le.kill_self Γ β)))
+      (SubtypeM.trans (hH.1.mono (Ctx.Le.kill_le hβ)) (hf.mono (Ctx.Le.kill_self Γ β))), ?_⟩
     exact .subtype hp (hH.2.change_alpha (AlphaRetarget.filterLe_le hβ))
   case resBorrowActivate =>
     intro Γ Α m v₀ v₁ α β τ_p τ_f he₀ he₁ _ _ _ _ _ _ hH
@@ -277,17 +277,17 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       hw inside _ hH
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH ⊢
-    refine ⟨⟨.transRule (Subtype.kill_filterLe (fun h => h) (hc.mono (Ctx.Le.kill_self Γ α)))
-      (.transRule (hH.1.1.mono (Ctx.Le.kill_le hα)) (hp.mono (Ctx.Le.kill_self Γ α))),
+    refine ⟨⟨SubtypeM.trans (Subtype.kill_filterLe (fun h => h) (hc.mono (Ctx.Le.kill_self Γ α)))
+      (SubtypeM.trans (hH.1.1.mono (Ctx.Le.kill_le hα)) (hp.mono (Ctx.Le.kill_self Γ α))),
       .subtype hc (hH.1.2.change_alpha (AlphaRetarget.filterLe_le hα))⟩,
       hH.2.1.imp_right (fun hd => hd.leDead hβ), .subtype hf hH.2.2.1, ?_⟩
-    exact ihf rfl (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 inside hH.2.2.1 hH.2.2.2
+    exact ihf rfl (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 inside hH.2.2.1 hH.2.2.2
   case resLoanActivate =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ ihm _ hw _ _ hH
     subst he₀ he₁
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH ⊢
-    obtain ⟨hpc, -, hwp, hwc, -, hcα, -⟩ := Value.WellFormed.resLoan_iff.mp hw
-    have hm := ihm (Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hwp, hwc, hcα⟩)
+    obtain ⟨hpc, -, hwp, hwc, -, hcα, -⟩ := Ty.WellFormed.resLoan_iff.mp hw
+    have hm := ihm (Ty.WellFormed.mutBorrow_iff.mpr ⟨hpc, hwp, hwc, hcα⟩)
     simp only [ForgetHead, LftVar.toFree?_bind_free, LftSet.filterLe_empty] at hm
     exact ⟨⟨hm.1, hm.2.of_empty_alpha⟩, hH⟩
   case resLoanDeadRight =>
@@ -303,7 +303,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       LftSet.Retarget.of_mem_or_dead fun b hb => Or.inl (Finset.mem_insert_of_mem hb)
     exact ⟨Or.inr (Or.inr ⟨β, hmem, hle⟩), (Forgettable.subtype hs hfb).change_alpha hr,
       ForgetHead.retarget τ (Or.inr hr)
-        (ih rfl (Value.WellFormed.shrLoan_iff.mp hw).1 inside hfb hH)⟩
+        (ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1 inside hfb hH)⟩
   case box =>
     intro Γ Α m v₀ v₁ τ τ' he₀ he₁ hs _ hm _ _ _ hH
     subst he₀ he₁ hm
@@ -333,7 +333,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free]
     exact ⟨Or.inr hdead, .subtype hs hfb,
-      ih rfl (Value.WellFormed.mutLoan_iff.mp hw).1 inside hfb hH⟩
+      ih rfl (Ty.WellFormed.mutLoan_iff.mp hw).1 inside hfb hH⟩
   case shrLoanDeadLeft =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ hdead hs ih hm hw inside hfb hH
     subst he₀ he₁ hm
@@ -342,7 +342,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       LftSet.Retarget.of_mem_or_dead fun b hb => Or.inl (Finset.mem_insert_of_mem hb)
     exact ⟨Or.inr (Or.inl hdead), (Forgettable.subtype hs hfb).change_alpha hr,
       ForgetHead.retarget τ (Or.inr hr)
-        (ih rfl (Value.WellFormed.shrLoan_iff.mp hw).1 inside hfb hH)⟩
+        (ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1 inside hfb hH)⟩
   case mutLoanRightForget =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ ih ihf hm hw inside _ hH
     subst he₀ he₁ hm
@@ -375,9 +375,9 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       List.map_id'] at hH ⊢
     intro T_d' hd' n τ hτm
     obtain rfl := hd.unique hd'
-    obtain ⟨⟨T_dw, hdw, -, hlenw⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+    obtain ⟨⟨T_dw, hdw, -, hlenw⟩, hargs, -⟩ := Ty.WellFormed.adt_iff.mp hw
     obtain rfl := hd.unique hdw
-    obtain ⟨-, hargs', -⟩ := Value.WellFormed.adt_iff.mp hw'
+    obtain ⟨-, hargs', -⟩ := Ty.WellFormed.adt_iff.mp hw'
     have hok : SubstWfOk D T_d Δ τs τs' :=
       ⟨hD, hlenw, hlenw.trans hlenτ, fun v hv => (hargs v hv).toL,
         fun v hv => (hargs' v hv).toL,
@@ -421,8 +421,8 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
   case fnPtr =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
     intros
-    unfold Value.replaceDead at hv₀
-    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+    unfold Ty.replaceDead at hv₀
+    obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₀
     simp only [ForgetHead]
   case symbolicElim =>
     intro Γ Α m v₀ v₁ s τ_lit he₀
@@ -500,25 +500,25 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α inside v β τ hv hf hallow ih hw
     subst hv
     simp only [ForgetHead, LftVar.toFree?_bind_free]
-    exact ⟨hallow, hf, ih (Value.WellFormed.mutLoan_iff.mp hw).1⟩
+    exact ⟨hallow, hf, ih (Ty.WellFormed.mutLoan_iff.mp hw).1⟩
   case fShrLoan =>
     intro Γ Α inside v β τ hv hf hallow ih hw
     subst hv
     simp only [ForgetHead, LftVar.toFree?_bind_free]
-    exact ⟨hallow, hf, ih (Value.WellFormed.shrLoan_iff.mp hw).1⟩
+    exact ⟨hallow, hf, ih (Ty.WellFormed.shrLoan_iff.mp hw).1⟩
   case fResBorrow =>
     intro Γ Α inside v α β τ_p τ_f hv _ ih hw
     subst hv
-    obtain ⟨hpf, hwp, hwf, -, hcβ⟩ := Value.WellFormed.resBorrow_iff.mp hw
-    have hm := ih (Value.WellFormed.mutBorrow_iff.mpr ⟨hpf.symm, hwf, hwp, hcβ⟩)
+    obtain ⟨hpf, hwp, hwf, -, hcβ⟩ := Ty.WellFormed.resBorrow_iff.mp hw
+    have hm := ih (Ty.WellFormed.mutBorrow_iff.mpr ⟨hpf.symm, hwf, hwp, hcβ⟩)
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hm ⊢
     exact hm
   case fResLoan =>
     intro Γ Α inside v α β τ_p τ_c τ_f hv _ _ ihm ihl hw
     subst hv
-    obtain ⟨hpc, -, hwp, hwc, hwf, hcα, hcβ⟩ := Value.WellFormed.resLoan_iff.mp hw
-    have hm := ihm (Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hwp, hwc, hcα⟩)
-    have hl := ihl (Value.WellFormed.mutLoan_iff.mpr ⟨hwf, hcβ⟩)
+    obtain ⟨hpc, -, hwp, hwc, hwf, hcα, hcβ⟩ := Ty.WellFormed.resLoan_iff.mp hw
+    have hm := ihm (Ty.WellFormed.mutBorrow_iff.mpr ⟨hpc, hwp, hwc, hcα⟩)
+    have hl := ihl (Ty.WellFormed.mutLoan_iff.mpr ⟨hwf, hcβ⟩)
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hm hl ⊢
     exact ⟨hm, hl⟩
   case fAdt =>
@@ -528,7 +528,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       List.map_id']
     intro T_d' hd' n τ hτ
     obtain rfl := hd.unique hd'
-    obtain ⟨-, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+    obtain ⟨-, hargs, -⟩ := Ty.WellFormed.adt_iff.mp hw
     exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ.symm (fun v hv => (hargs v hv).toL)
       (fun v hv => (hargs v hv).closed) hlft hsel n hτ).of_empty_alpha.to_inside
   case fCons =>
@@ -572,14 +572,14 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
 
 /-- `forgetHead_block`, for a forgettability derivation. -/
 theorem Forgettable.forgetHead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {v : Value} (hD : D.WellFormed) (hw : v.WellFormed D Δ)
+    {inside : Bool} {v : Ty} (hD : D.WellFormed) (hw : v.WellFormed D Δ)
     (h : Forgettable D Δ Γ Α inside v) : ForgetHead D Δ Γ inside Α v :=
   (forgetHead_block hD).2 h hw
 
 /-- Every field of a forgettable constructor application is forgettable. -/
 theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {T : String} {n : Nat} {τs υs : List Value} (hD : D.WellFormed)
-    (hw : (Value.cons T n τs υs).WellFormed D Δ)
+    {inside : Bool} {T : String} {n : Nat} {τs υs : List Ty} (hD : D.WellFormed)
+    (hw : (Ty.cons T n τs υs).WellFormed D Δ)
     (h : Forgettable D Δ Γ Α inside (.cons T n τs υs)) :
     ∀ k (hk : k < υs.length), Forgettable D Δ Γ Α inside υs[k] := by
   have hh := h.forgetHead hD hw
@@ -588,8 +588,8 @@ theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
 
 /-- The lifetime of a mutable loan forgettable outside an indirection is dead. -/
 theorem Forgettable.mutLoan_dead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {β : Option Lifetime} {τ : Value} (hD : D.WellFormed)
-    (hw : (Value.mutLoan β τ).WellFormed D Δ)
+    {β : Option Lifetime} {τ : Ty} (hD : D.WellFormed)
+    (hw : (Ty.mutLoan β τ).WellFormed D Δ)
     (h : Forgettable D Δ Γ Α false (.mutLoan β τ)) : LftDead Γ β := by
   have hh := h.forgetHead hD hw
   simp only [ForgetHead, LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hh
@@ -598,10 +598,10 @@ theorem Forgettable.mutLoan_dead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
 /-- The premises of Forgettable-MutableBorrow, read back from a forgettable mutable
     borrow. -/
 theorem Forgettable.mutBorrow_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {β : Option Lifetime} {p c : Value} (hD : D.WellFormed)
-    (hw : (Value.mutBorrow β p c).WellFormed D Δ)
+    {inside : Bool} {β : Option Lifetime} {p c : Ty} (hD : D.WellFormed)
+    (hw : (Ty.mutBorrow β p c).WellFormed D Δ)
     (h : Forgettable D Δ Γ Α inside (.mutBorrow β p c)) :
-    Subtype D Δ (Γ.kill β) ∅ c p ∧ Forgettable D Δ Γ (LftSet.filterLe Γ β Α) true c := by
+    Subtype D Δ (Γ.killOpt β) ∅ c p ∧ Forgettable D Δ Γ (LftSet.filterLe Γ β Α) true c := by
   have hh := h.forgetHead hD hw
   simp only [ForgetHead, LftVar.toFree?_bind_free] at hh
   exact hh

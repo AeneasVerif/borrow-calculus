@@ -318,7 +318,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- `subtypedValSequence` is monotone in the enclosing shared-loan set. -/
 theorem subtypedValSequence.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Value}
+    {Α Α' : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v τs v_f) (hΑ : Α ⊆ Α') :
     subtypedValSequence D Δ Γ Α' Λ v τs v_f := by
   induction τs generalizing Λ v with
@@ -367,7 +367,7 @@ theorem SubtypeSteps.wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
   h.wellFormed_true hD (hwf.imp fun _ hw => hw.to_allowDead)
 
 private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
-    {Γ : LftCtx} {v v' : Value} {τ : BC.Value}
+    {Γ : LftCtx} {v v' : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (h : SubtypeSteps D Δ Γ v v')
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
@@ -384,7 +384,7 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
 
 /-- Shared-view preservation along a chain of subtyping steps. -/
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
-    {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {allowDead : Bool}
+    {Γ : LftCtx} {v v' : Value} {τ : BC.Ty} {allowDead : Bool}
     (hD : D.WellFormed)
     (h : SubtypeSteps D Δ Γ v v')
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead)
@@ -571,10 +571,10 @@ structure Value.SharedLoanTargets
 structure Value.SharedBorrowOrigins
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value}
-    {β : Option Lifetime} {τ' : BC.Value},
+    {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {β : Option Lifetime} {τ' : BC.Ty},
     Read target Q (.shrBorrow ℓ α₀ τ₀ β τ') →
-    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Ty),
       Read source Q₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
@@ -596,7 +596,7 @@ private theorem Read.of_sameChildren {S T x : Value} {Q : PathElems}
       exact Read.cons_iff.mpr ⟨c, (hc e).trans hcT, hr'⟩
 
 private theorem Value.childAt_deadMutBorrow_eq' {α β : Option Lifetime}
-    {a b c d a' b' c' d' : BC.Value} {v? : Option Value} (e : PathElem) :
+    {a b c d a' b' c' d' : BC.Ty} {v? : Option Value} (e : PathElem) :
     (Value.deadMutBorrow α a b c d v?).childAt e =
       (Value.deadMutBorrow β a' b' c' d' v?).childAt e := by
   cases v? with
@@ -608,7 +608,7 @@ private theorem Value.childAt_deadMutBorrow_eq' {α β : Option Lifetime}
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl
 
 private theorem Value.childAt_deadShrBorrow_eq' {α β : Option Lifetime}
-    {a b a' b' : BC.Value} {v? : Option Value} (e : PathElem) :
+    {a b a' b' : BC.Ty} {v? : Option Value} (e : PathElem) :
     (Value.deadShrBorrow α a b v?).childAt e = (Value.deadShrBorrow β a' b' v?).childAt e := by
   cases v? with
   | none =>
@@ -671,7 +671,7 @@ private theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
   exact ⟨Q₀, α, τ, hread₀,
     hbranches₀₁.trans hbranches₁₂,
     .trans hγβ hβα,
-    .transRule hsub₀₁ hsub₁₂⟩
+    BC.SubtypeM.trans hsub₀₁ hsub₁₂⟩
 
 theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
     {Γ : LftCtx}
@@ -1655,10 +1655,10 @@ theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value}
-    {β : Option Lifetime} {τ' : BC.Value}
+    {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {β : Option Lifetime} {τ' : BC.Ty}
     (hread : Read v' Q (.shrBorrow ℓ α₀ τ₀ β τ')) :
-    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Ty),
       Read v Q₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
@@ -3518,11 +3518,11 @@ private theorem SubtypeSteps.mutLoanOrigin_true (hD : D.WellFormed) {Δ : TyVarC
     (hsteps : SubtypeSteps D Δ Γ v v')
     (hwfv : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
     {Q : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (hread : Read v' Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ (Q₀ : PathElems) (vis₀ : Bool) (β₀ β : Lifetime)
-      (σ_f : BC.Value) (σs : List BC.Value),
+      (σ_f : BC.Ty) (σs : List BC.Ty),
       Read v Q₀ (.mutLoan vis₀ ℓ β₀ β σ_f σs) := by
   induction hsteps generalizing Q vis α₀ α τ_f τs with
   | refl =>
@@ -3546,11 +3546,11 @@ theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hsteps : SubtypeSteps D Δ Γ v v')
     (hwfv : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead)
     {Q : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (hread : Read v' Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ (Q₀ : PathElems) (vis₀ : Bool) (β₀ β : Lifetime)
-      (σ_f : BC.Value) (σs : List BC.Value),
+      (σ_f : BC.Ty) (σs : List BC.Ty),
       Read v Q₀ (.mutLoan vis₀ ℓ β₀ β σ_f σs) :=
   hsteps.mutLoanOrigin_true hD
     (hwfv.imp fun _ hw => hw.to_allowDead) hread
@@ -3560,11 +3560,11 @@ theorem SubtypeSteps.mutBorrowOrigin {Δ : TyVarCtx}
     (hsteps : SubtypeSteps D Δ Γ v v')
     {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : Read v' Q
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (Q₀ : PathElems) (β₀ : Lifetime)
-      (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
+      (β : Option Lifetime) (σ_p : BC.Ty) (w_c : Value),
       Read v Q₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) := by
   induction hsteps generalizing Q α₀ α τ_p v_c with
   | refl =>
@@ -3631,8 +3631,8 @@ private theorem Value.SharedLoanUnique.physicalChild {source child : Value} {e :
   have he := h (Read.cons_iff.mpr ⟨child, hc, hr⟩) (Read.cons_iff.mpr ⟨child, hc, hr'⟩)
   exact (List.cons.inj he).2
 
-private theorem Value.SharedLoanUnique.ifThenElse {s : SymbolId} {b : Bool}
-    {v : Value} {τ_i_0 τ : BC.Value} (h : v.SharedLoanUnique) :
+private theorem Value.SharedLoanUnique.ifThenElse {s : SymbolicId} {b : Bool}
+    {v : Value} {τ_i_0 τ : BC.Ty} (h : v.SharedLoanUnique) :
     (Value.ifThenElse s b v τ_i_0 τ).SharedLoanUnique := by
   intro Q Q' vis vis' ℓ α α' c c' hr hr'
   obtain ⟨P, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)

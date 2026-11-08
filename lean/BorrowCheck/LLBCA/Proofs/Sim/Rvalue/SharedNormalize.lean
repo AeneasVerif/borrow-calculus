@@ -75,7 +75,7 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
 
 theorem Place.enter_output_ifThenElse {Ω : Env} {p : BC.Place} {π : Path}
-    {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Ty}
     (h : Place Γ Ω p .immut (.ifThenElse s b v τ_i_0 τ) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.ifThenElse]) := by
   cases h with
@@ -84,7 +84,7 @@ theorem Place.enter_output_ifThenElse {Ω : Env} {p : BC.Place} {π : Path}
         (hpe.then_empty (.ifThenElse rfl (.base rfl rfl)))
 
 theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (h : Place Γ Ω p .immut (.bot (some v) τ) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
@@ -94,7 +94,7 @@ theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
           (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place} {π : Path}
-    {v : Value} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    {v : Value} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (h : Place Γ Ω p .immut (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v)) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
@@ -104,7 +104,7 @@ theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place} {π : Path}
           (PlaceEval.enterDeadMutBorrow rfl (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place} {π : Path}
-    {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value}
+    {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Ty}
     (h : Place Γ Ω p .immut (.deadShrBorrow α τ₀ τ (some v)) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
@@ -114,8 +114,8 @@ theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place} {π : Path}
           (PlaceEval.enterDeadShrBorrow rfl (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
-    {v : Value} {α_s α : Lifetime} {τ_f : BC.Value}
-    {τ_s : List BC.Value}
+    {v : Value} {α_s α : Lifetime} {τ_f : BC.Ty}
+    {τ_s : List BC.Ty}
     (h : Place Γ Ω p .immut (.virtualMutLoan α_s α v τ_f τ_s) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
@@ -137,7 +137,7 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
             (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_activatedResLoan {Ω : Env} {p : BC.Place} {π : Path}
-    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v : Value}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {v : Value}
     (h : Place Γ Ω p .immut (.activatedResLoan α τ_p τ_c β τ_f v) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
@@ -145,7 +145,7 @@ theorem Place.enter_output_activatedResLoan {Ω : Env} {p : BC.Place} {π : Path
       exact .base hf hl (hp.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
 
 theorem Place.enter_output_activatedResBorrow {Ω : Env} {p : BC.Place} {π : Path}
-    {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v : Value}
     (h : Place Γ Ω p .immut (.activatedResBorrow α τ_p β τ_f v) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
@@ -158,8 +158,8 @@ theorem Place.enter_output_activatedResBorrow {Ω : Env} {p : BC.Place} {π : Pa
     `π_b ++ [cycle]`. -/
 theorem Place.enter_output_cyclicMutLoan {Ω : Env} {p : BC.Place}
     {π π_b : Path} {v_c : Value} {vis : Bool} {ℓ : LoanId}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_bc_0 τ_bc : BC.Value}
-    {τ_seq : List BC.Value}
+    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_bc_0 τ_bc : BC.Ty}
+    {τ_seq : List BC.Ty}
     (h : Place Γ Ω p .immut (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) π)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_bc_0 τ_bc v_c)) :
     Place Γ Ω p .immut v_c (π_b ++ [PathElem.cycle]) := by
@@ -185,7 +185,7 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
     and `Env.BorrowDepAcyclic` forbids revisiting one. -/
 private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
     ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId} {p : BC.Place}
-      {v : Value} {π : Path} {β : Lifetime} {τ : BC.Value},
+      {v : Value} {π : Path} {β : Lifetime} {τ : BC.Ty},
     Env.WellFormedAndLive D Δ Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     Place Γ Ω p .immut v π →
@@ -204,7 +204,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   induction m using Nat.strong_induction_on with
   | h m decrV =>
   intro Γ Ω V p v π β τ hwf hacyc hVsub hVcard hpl hrel hal hβlive hzr
-  generalize htarget : BC.Value.shrBorrow β τ = target at hrel
+  generalize htarget : BC.Ty.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
@@ -215,7 +215,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | resBorrow hv ha hb hm hf hs =>
       have he := hs.toShape
       rw [← htarget] at he
-      simp only [BC.Value.shape] at he
+      simp only [BC.Ty.shape] at he
       cases he
   | cyclicResLoan hv hb hm hs =>
       subst hv
@@ -366,7 +366,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       grind [BC.Literal.Val.toType]
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : BC.Place} {v : Value} {π : Path} {β : Lifetime} {τ : BC.Value}
+    {p : BC.Place} {v : Value} {π : Path} {β : Lifetime} {τ : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.shrBorrow β τ))

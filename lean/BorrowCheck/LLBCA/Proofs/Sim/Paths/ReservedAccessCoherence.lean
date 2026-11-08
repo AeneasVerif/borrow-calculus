@@ -11,90 +11,90 @@ public import BorrowCheck.BC.Proofs.Basic
 
 namespace BorrowCheck.BC
 
-def AccessCoherent (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source : Value) : Prop :=
-  ∀ {σ : Value} {P : Projs} {Pi : PathElems} {α : Lifetime} {p c f : Value},
-    σ.AllValidLifetimes Γ → SharedSubtype D Δ Γ source σ →
-    Access Γ σ P .immut (.resLoan (some α) p c none f) Pi → LftLive Γ α → False
+def AccessCoherent (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source : Ty) : Prop :=
+  ∀ {σ : Ty} {P : Projs} {Pi : PathElems} {α : Lifetime} {p c f : Ty},
+    σ.ValidLifetimes Γ → SharedSubtype D Δ Γ source σ →
+    Ty.PlaceProj Γ σ P .immut (.resLoan (some α) p c none f) Pi → LftLive Γ α → False
 
-theorem AccessCoherent.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+theorem AccessCoherent.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Ty}
     (h : AccessCoherent D Δ Γ source) (hs : SharedSubtype D Δ Γ source target) :
     AccessCoherent D Δ Γ target := by
   intro σ P Pi α p c f hl hview ha hα
-  exact h hl (.transRule hs hview) ha hα
+  exact h hl (SubtypeM.trans hs hview) ha hα
 
 
 
 theorem AccessCoherent.resLoan_empty_observer
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {p c f : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {p c f : Ty}
     (h : AccessCoherent D Δ Γ (.resLoan α p c none f))
-    (hl : (Value.resLoan α p c none f).AllValidLifetimes Γ) : α = none := by
+    (hl : (Ty.resLoan α p c none f).ValidLifetimes Γ) : α = none := by
   cases α with
   | none => rfl
   | some α =>
-      exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
+      exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
 
 /-- `AccessCoherent.resLoan_empty_observer` for a locally closed `Option LftVar` lifetime. -/
 theorem AccessCoherent.resLoan_empty_observer_var
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {p c f : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {p c f : Ty}
     (h : AccessCoherent D Δ Γ (.resLoan α p c none f))
-    (hl : (Value.resLoan α p c none f).AllValidLifetimes Γ) (hlc : LftVar.ClosedIn [] α) :
+    (hl : (Ty.resLoan α p c none f).ValidLifetimes Γ) (hlc : LftVar.ClosedIn [] α) :
     α = none := by
   rcases α with _ | ⟨a⟩ | b
   · rfl
-  · exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
+  · exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
   · exact (LftVar.LC_nil_iff.mp hlc b rfl).elim
 
-theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Value}
+theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Ty}
     (h : AccessCoherent D Δ Γ (.box c)) : AccessCoherent D Δ Γ c := by
   intro σ P Pi α p c' f hl hs ha hα
-  exact h (σ := .box σ) (BC.Value.AllValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
+  exact h (σ := .box σ) (BC.Ty.ValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
 
 /-- Re-wrapping a shared view of the child with the unchanged promise uses
     SharedSubtype-MutableBorrow, which asks the promise `well_formed`. -/
 theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Lifetime} {p c : Value}
+    {a : Lifetime} {p c : Ty}
     (h : AccessCoherent D Δ Γ (.mutBorrow (some a) p c))
-    (hl : (Value.mutBorrow (some a) p c).AllValidLifetimes Γ) :
+    (hl : (Ty.mutBorrow (some a) p c).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f hlσ hs ha hα
-  exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
+  exact h (σ := .mutBorrow (some a) p σ) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
     (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl) (.refl) hs.of_empty_alpha)
     (.derefMutBorrowOld rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Lifetime} {c : Value}
+    {a : Lifetime} {c : Ty}
     (h : AccessCoherent D Δ Γ (.shrBorrow (some a) c))
-    (hl : (Value.shrBorrow (some a) c).AllValidLifetimes Γ) :
+    (hl : (Ty.shrBorrow (some a) c).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p c' f hlσ hs ha hα
-  exact h (σ := .shrBorrow (some a) σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow (α := some _) (β := some _) rfl rfl (.refl) hs)
-    (.derefSharedBorrowOld rfl rfl rfl (.inl rfl) ha) hα
+  exact h (σ := .shrBorrow (some a) σ) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow (α := some _) (β := some _) rfl rfl (.refl) hs)
+    (.derefShrBorrowOld rfl rfl rfl (.inl rfl) ha) hα
 
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Lifetime} {β : Option Lifetime} {p c f : Value}
+    {a : Lifetime} {β : Option Lifetime} {p c f : Ty}
     (h : AccessCoherent D Δ Γ (.resLoan (some a) p c ↑β f))
-    (hl : (Value.resLoan (some a) p c ↑β f).AllValidLifetimes Γ) :
+    (hl : (Ty.resLoan (some a) p c ↑β f).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
-  exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
+  exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
     (.resLoan (α := some _) (α' := some _) rfl rfl (.refl) (.refl) (.refl)
         hs.of_empty_alpha
       (.refl))
-    (.enterReservedLoanOld (α := some _) rfl (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
+    (.enterResLoanOld (α := some _) rfl (BC.LftValidV_free.mp hl.unfoldStep.1)
       (.inr (.inl rfl)) rfl rfl ha) hα
 
-private theorem coherent_live_set {Γ : LftCtx} {vs : List Value} {v : Value}
-    (h : Values.AllValidLifetimes Γ vs) (hv : v.AllValidLifetimes Γ) (i : Nat) :
-    Values.AllValidLifetimes Γ (vs.set i v) := by
+private theorem coherent_live_set {Γ : LftCtx} {vs : List Ty} {v : Ty}
+    (h : Tys.ValidLifetimes Γ vs) (hv : v.ValidLifetimes Γ) (i : Nat) :
+    Tys.ValidLifetimes Γ (vs.set i v) := by
   induction vs generalizing i with
   | nil => trivial
   | cons w ws ih =>
       cases i with
-      | zero => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨hv, h.unfoldStep.2⟩)
-      | succ i => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, ih h.unfoldStep.2 i⟩)
+      | zero => exact (BC.Tys.ValidLifetimes.ofUnfoldStep ⟨hv, h.unfoldStep.2⟩)
+      | succ i => exact (BC.Tys.ValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, ih h.unfoldStep.2 i⟩)
 
 private theorem coherent_shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {vs : List Value} {i : Nat} {v : Value} (hi : i < vs.length)
+    {vs : List Ty} {i : Nat} {v : Ty} (hi : i < vs.length)
     (h : SharedSubtype D Δ Γ vs[i] v) :
     ∀ j (hj : j < vs.length),
       SharedSubtype D Δ Γ vs[j] ((vs.set i v)[j]'(by simpa using hj)) := by
@@ -106,22 +106,22 @@ private theorem coherent_shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .refl
 
 theorem AccessCoherent.tuple_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {vs : List Value} {i : Nat} (hi : i < vs.length)
-    (h : AccessCoherent D Δ Γ (.tuple vs)) (hl : Values.AllValidLifetimes Γ vs) :
+    {vs : List Ty} {i : Nat} (hi : i < vs.length)
+    (h : AccessCoherent D Δ Γ (.tuple vs)) (hl : Tys.ValidLifetimes Γ vs) :
     AccessCoherent D Δ Γ vs[i] := by
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .tuple (vs.set i σ))
-    (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
     (.tuple rfl rfl (by simp) (coherent_shared_set hi hs))
     (.fieldTupleOld (i := i) rfl (by simp [hi]) rfl rfl ha) hα
 
 theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n : Nat} {args vs : List Value} {i : Nat} (hi : i < vs.length)
-    (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Values.AllValidLifetimes Γ vs) :
+    {T : String} {n : Nat} {args vs : List Ty} {i : Nat} (hi : i < vs.length)
+    (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Tys.ValidLifetimes Γ vs) :
     AccessCoherent D Δ Γ vs[i] := by
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .cons T n args (vs.set i σ))
-    (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
     (.cons rfl rfl rfl (fun _ _ => .refl) (by simp)
       (coherent_shared_set hi hs))
     (.fieldConsOld (f := i) rfl (by simp [hi]) rfl rfl ha) hα
@@ -135,9 +135,9 @@ private theorem no_live_reserved_empty_future
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {V : Finset LoanId} {v : Value} {ρ : Path}
     (hV : V ⊆ Ω.loanSet) (hr : EnvRead Ω ρ v) (hz : Env.ZeroReach Ω V v)
-    {α : Lifetime} {p c f : BC.Value} (hα : BC.LftLive Γ α)
+    {α : Lifetime} {p c f : BC.Ty} (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f))
-    (htc : (BC.Value.resLoan (some α) p c none f).Closed) : False := by
+    (htc : (BC.Ty.resLoan (some α) p c none f).Closed) : False := by
   have hw := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
   have htW := SharedSubtypeVT.wellFormedWF hwf.declsWf hw hs
@@ -145,7 +145,7 @@ private theorem no_live_reserved_empty_future
   | resLoan he ha hb hp hc hm hs =>
       subst v
       rcases hs.resLoan_initial_cases (hs.wf_bwd hwf.declsWf htW)
-          (BC.Value.WellFormed.resLoan_iff.mp htW).2.2.1 hα hwf.declsWf with ⟨hd, hrest⟩ | ⟨hd,
+          (BC.Ty.WellFormed.resLoan_iff.mp htW).2.2.1 hα hwf.declsWf with ⟨hd, hrest⟩ | ⟨hd,
               hrest⟩
       · exact (hd.leDead hb).not_live hv.2.2.1
       · exact (hd.leDead hb).not_live hv.2.2.1
@@ -211,9 +211,9 @@ private theorem no_live_reserved_empty_future
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
       have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
-        .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) hs
-      have hchildTarget := BC.SubtypeM.transRule (htyped.toSharedRec)
-        (.transRule hbaseView htarget)
+        BC.SubtypeM.trans (.sharedMutLoanRightOld rfl rfl rfl (.refl)) hs
+      have hchildTarget := BC.SubtypeM.trans (htyped.toSharedRec)
+        (BC.SubtypeM.trans hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
@@ -248,7 +248,7 @@ decreasing_by
 theorem Env.WellFormedAndLive.no_live_reserved_empty_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Value}
+    {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Ty}
     (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False :=
   BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα hs
@@ -257,7 +257,7 @@ theorem Env.WellFormedAndLive.no_live_reserved_empty_future
 theorem Env.WellFormedAndLive.accessCoherent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {source : BC.Value}
+    {ρ : Path} {v : Value} {source : BC.Ty}
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα

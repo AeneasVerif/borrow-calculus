@@ -15,8 +15,8 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
     {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
-    {β_l α_l β_b : Option Lifetime} {p_l p_b f_l f_b_0 f_b : BC.Value}
-    {ts_l ts_b : List BC.Value} {vc : Value}
+    {β_l α_l β_b : Option Lifetime} {p_l p_b f_l f_b_0 f_b : BC.Ty}
+    {ts_l ts_b : List BC.Ty} {vc : Value}
     (hl : EnvRead Ω' π_l (.resLoan res ℓ α_l₀ α_l p_l vc vis β_l₀ β_l f_l ts_l))
     (hb : EnvRead Ω' π_b (.resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b_0 f_b)) :
     BC.Compat D f_l f_b := by
@@ -33,7 +33,7 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
-    {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {vc : Value}
+    {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {vc : Value}
     (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l vc))
     (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)) :
     BC.Compat D f_l f_b := by
@@ -87,7 +87,7 @@ theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π₀ vis₀ β τs₀,
       EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α_c β τ_f τs₀) ∧
@@ -101,7 +101,7 @@ theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π' vis' β τs',
       EnvRead Ω' π' (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') ∧
@@ -114,7 +114,7 @@ theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 
 theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
-    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     ∃ π₀ β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c,
       EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
@@ -127,7 +127,7 @@ theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
-    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     ∃ π' β τ'_p_0 τ'_p τ'_c_0 τ'_c,
       EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
@@ -141,7 +141,7 @@ theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π_b β τ_p_0 τ_p τ_c_0 τ_c v_c,
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧ CompatType D v_c τ_f := by
@@ -152,7 +152,7 @@ theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
-    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     ∃ π_l vis α τ_f τs,
       EnvRead Ω' π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧ CompatType D v_c τ_f := by

@@ -34,7 +34,7 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
       trivial
 
 theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c out : Value}
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c out : Value}
     (hS : S ≠ []) (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) S new out) :
     ∃ v_c', out = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c' := by
   cases hw with
@@ -49,8 +49,8 @@ theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
   | ifThenElse hv => cases hv
 
 theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
-    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {v_c out : Value}
+    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c out : Value}
     (hS : S ≠ []) (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) S new out) :
     ∃ v_c', out = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c' := by
   cases hw with

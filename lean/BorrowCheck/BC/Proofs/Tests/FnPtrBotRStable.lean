@@ -37,7 +37,7 @@ substitution is false as stated. -/
 namespace BorrowCheck.BC
 
 /-- `u32`. -/
-abbrev tU32 : Value := .lit (.int .u32)
+abbrev tU32 : Ty := .lit (.int .u32)
 
 /-- `mut_loan ∅ u32 ≤_fnptr ⊥(u32)`, in every context. -/
 theorem fnptrBot_deadLoan (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) :
@@ -52,26 +52,26 @@ an indirection excludes it (proved below without `Forgettable.mutLoan_dead`, whi
 the open cases in the dependency graph). -/
 
 /-- A live loan at the top of a value. -/
-inductive TopLiveLoan (Γ : LftCtx) : Value → Prop where
-  | mutLoanLive : ∀ {v τ : Value} {β : Option Lifetime},
-      v = .mutLoan β τ → LftLiveNonempty Γ β → TopLiveLoan Γ v
-  | mutLoanIn : ∀ {v τ : Value} {β : Option Lifetime},
+inductive TopLiveLoan (Γ : LftCtx) : Ty → Prop where
+  | mutLoanLive : ∀ {v τ : Ty} {β : Option Lifetime},
+      v = .mutLoan β τ → LftLiveOpt Γ β → TopLiveLoan Γ v
+  | mutLoanIn : ∀ {v τ : Ty} {β : Option Lifetime},
       v = .mutLoan β τ → TopLiveLoan Γ τ → TopLiveLoan Γ v
-  | shrLoanIn : ∀ {v τ : Value} {β : Option Lifetime},
+  | shrLoanIn : ∀ {v τ : Ty} {β : Option Lifetime},
       v = .shrLoan β τ → TopLiveLoan Γ τ → TopLiveLoan Γ v
-  | resLoanLive : ∀ {v τ_p τ_c τ_f : Value} {α β : Option Lifetime},
-      v = .resLoan α τ_p τ_c β τ_f → LftLiveNonempty Γ β → TopLiveLoan Γ v
-  | resLoanIn : ∀ {v τ_p τ_c τ_f : Value} {α β : Option Lifetime},
+  | resLoanLive : ∀ {v τ_p τ_c τ_f : Ty} {α β : Option Lifetime},
+      v = .resLoan α τ_p τ_c β τ_f → LftLiveOpt Γ β → TopLiveLoan Γ v
+  | resLoanIn : ∀ {v τ_p τ_c τ_f : Ty} {α β : Option Lifetime},
       v = .resLoan α τ_p τ_c β τ_f → TopLiveLoan Γ τ_f → TopLiveLoan Γ v
 
 /-- Whether the head of a value is a loan. -/
-def Value.isLoanHead : Value → Bool
+def Ty.isLoanHead : Ty → Bool
   | .mutLoan .. => true
   | .shrLoan .. => true
   | .resLoan .. => true
   | _ => false
 
-theorem TopLiveLoan.head {Γ : LftCtx} {v : Value} (h : TopLiveLoan Γ v) :
+theorem TopLiveLoan.head {Γ : LftCtx} {v : Ty} (h : TopLiveLoan Γ v) :
     v.isLoanHead = true := by
   cases h with
   | mutLoanLive he _ => subst he; rfl
@@ -80,22 +80,22 @@ theorem TopLiveLoan.head {Γ : LftCtx} {v : Value} (h : TopLiveLoan Γ v) :
   | resLoanLive he _ => subst he; rfl
   | resLoanIn he _ => subst he; rfl
 
-theorem TopLiveLoan.notHead {Γ : LftCtx} {v : Value} (h : TopLiveLoan Γ v)
+theorem TopLiveLoan.notHead {Γ : LftCtx} {v : Ty} (h : TopLiveLoan Γ v)
     (hv : v.isLoanHead = false) : False := by
   rw [h.head] at hv
   cases hv
 
-theorem TopLiveLoan.mutLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Value} :
-    TopLiveLoan Γ (.mutLoan β τ) ↔ LftLiveNonempty Γ β ∨ TopLiveLoan Γ τ := by
+theorem TopLiveLoan.mutLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Ty} :
+    TopLiveLoan Γ (.mutLoan β τ) ↔ LftLiveOpt Γ β ∨ TopLiveLoan Γ τ := by
   constructor
   · intro h
     cases h with
     | mutLoanLive he hl =>
-        simp only [Value.mutLoan.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+        simp only [Ty.mutLoan.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
         obtain ⟨rfl, rfl⟩ := he
         exact .inl hl
     | mutLoanIn he hi =>
-        simp only [Value.mutLoan.injEq] at he
+        simp only [Ty.mutLoan.injEq] at he
         obtain ⟨-, rfl⟩ := he
         exact .inr hi
     | shrLoanIn he _ => cases he
@@ -105,7 +105,7 @@ theorem TopLiveLoan.mutLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Value
     · exact .mutLoanLive rfl hl
     · exact .mutLoanIn rfl hi
 
-theorem TopLiveLoan.shrLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Value} :
+theorem TopLiveLoan.shrLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Ty} :
     TopLiveLoan Γ (.shrLoan β τ) ↔ TopLiveLoan Γ τ := by
   constructor
   · intro h
@@ -113,15 +113,15 @@ theorem TopLiveLoan.shrLoan_iff {Γ : LftCtx} {β : Option Lifetime} {τ : Value
     | mutLoanLive he _ => cases he
     | mutLoanIn he _ => cases he
     | shrLoanIn he hi =>
-        simp only [Value.shrLoan.injEq] at he
+        simp only [Ty.shrLoan.injEq] at he
         obtain ⟨-, rfl⟩ := he
         exact hi
     | resLoanLive he _ => cases he
     | resLoanIn he _ => cases he
   · exact .shrLoanIn rfl
 
-theorem TopLiveLoan.resLoan_iff {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} :
-    TopLiveLoan Γ (.resLoan α τ_p τ_c β τ_f) ↔ LftLiveNonempty Γ β ∨ TopLiveLoan Γ τ_f := by
+theorem TopLiveLoan.resLoan_iff {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} :
+    TopLiveLoan Γ (.resLoan α τ_p τ_c β τ_f) ↔ LftLiveOpt Γ β ∨ TopLiveLoan Γ τ_f := by
   constructor
   · intro h
     cases h with
@@ -129,11 +129,11 @@ theorem TopLiveLoan.resLoan_iff {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ
     | mutLoanIn he _ => cases he
     | shrLoanIn he _ => cases he
     | resLoanLive he hl =>
-        simp only [Value.resLoan.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+        simp only [Ty.resLoan.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
         obtain ⟨-, -, -, rfl, -⟩ := he
         exact .inl hl
     | resLoanIn he hi =>
-        simp only [Value.resLoan.injEq] at he
+        simp only [Ty.resLoan.injEq] at he
         obtain ⟨-, -, -, -, rfl⟩ := he
         exact .inr hi
   · rintro (hl | hi)
@@ -143,7 +143,7 @@ theorem TopLiveLoan.resLoan_iff {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ
 /-- **Outside the shared mode, subtyping keeps a live top loan, and forgettability outside an
     indirection excludes one.** -/
 theorem TopLiveLoan.subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {m : SubtypeMode} {a b : Value} (h : SubtypeM D Δ Γ Α m a b) (hm : m ≠ .shared)
+    {m : SubtypeMode} {a b : Ty} (h : SubtypeM D Δ Γ Α m a b) (hm : m ≠ .shared)
     (ha : TopLiveLoan Γ a) : TopLiveLoan Γ b := by
   refine SubtypeM.recAll
     (motive_1 := fun Γ _ m a b _ => m ≠ .shared → TopLiveLoan Γ a → TopLiveLoan Γ b)
@@ -221,7 +221,7 @@ theorem TopLiveLoan.subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   case mutLoanRightForget =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ ih _ hm hT
     subst he₀ he₁
-    by_cases hl : LftLiveNonempty Γ α
+    by_cases hl : LftLiveOpt Γ α
     · exact TopLiveLoan.mutLoan_iff.mpr (.inl hl)
     · rw [LftCtx.kill_eq_of_dead (LftDead.of_not_liveNonempty hl)] at ih
       exact TopLiveLoan.mutLoan_iff.mpr (.inr (ih hm hT))
@@ -241,7 +241,7 @@ theorem TopLiveLoan.subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
     intros
     rename_i hT
-    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+    obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₀
     exact (hT.notHead rfl).elim
   case symbolicElim => intros; rename_i hT; subst_vars; exact (hT.notHead rfl).elim
   case symbolicSubtype => intros; rename_i hT; subst_vars; exact (hT.notHead rfl).elim
@@ -300,7 +300,7 @@ theorem TopLiveLoan.subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
 
 /-- `mut_loan γ u32 ≤_fnptr ⊥(τ_b)` fails when `γ` is live. -/
 theorem not_fnptrBot_liveLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {γ : Lifetime} {τ_b : Value} (hγ : LftLive Γ γ) :
+    {Α : LftSet} {γ : Lifetime} {τ_b : Ty} (hγ : LftLive Γ γ) :
     ¬ SubtypeM D Δ Γ Α .fnptr (.mutLoan (some (.free γ)) tU32) (.bot τ_b) := by
   intro h
   exact ((TopLiveLoan.subtype h (by decide)
@@ -318,49 +318,49 @@ private theorem emptyDecls_wellFormed : DeclCtx.empty.WellFormed := by
 
 /-- **`SubtypeM.fnptr_replaceDead` is false.** -/
 theorem fnptr_replaceDead_false (Δ : TyVarCtx) :
-    ¬ ∀ (D : DeclCtx) (Γ : LftCtx) (τ τ' : Value),
+    ¬ ∀ (D : DeclCtx) (Γ : LftCtx) (τ τ' : Ty),
       D.WellFormed → SubtypeM D Δ Γ ∅ .fnptr τ τ' → ∀ γ, γ ∉ Γ.live →
-      SubtypeM D Δ (Γ.freshBelow γ) ∅ .fnptr (τ.mapOptLifetimes (Γ.substDead γ))
-        (τ'.mapOptLifetimes (Γ.substDead γ)) := by
+      SubtypeM D Δ (Γ.freshBelow γ) ∅ .fnptr (τ.mapOptLifetimes (Γ.replaceDead γ))
+        (τ'.mapOptLifetimes (Γ.replaceDead γ)) := by
   intro H
   have h := H DeclCtx.empty emptyLfts _ _ emptyDecls_wellFormed
     (fnptrBot_deadLoan _ Δ _ _) ⟨"γ"⟩ (by simp [emptyLfts])
-  simp only [tU32, Value.mapOptLifetimes] at h
-  have hn : LftVar.mapFree (emptyLfts.substDead ⟨"γ"⟩) none = some (.free ⟨"γ"⟩) := by
-    simp [LftVar.mapFree, LftCtx.substDead_of_dead LftDead.empty]
+  simp only [tU32, Ty.mapOptLifetimes] at h
+  have hn : LftVar.mapFree (emptyLfts.replaceDead ⟨"γ"⟩) none = some (.free ⟨"γ"⟩) := by
+    simp [LftVar.mapFree, LftCtx.substDead_of_dead LftDead.emptyDead]
   rw [hn] at h
   exact not_fnptrBot_liveLoan (Finset.mem_insert_self _ _) h
 
 /-- **`fn() → mut_loan ∅ u32 ≤ fn() → ⊥(τ_b)` fails in every context**: Subtype-FnPtr
     compares the return types after `replace_dead`, which revives `∅` as a live `γ`. -/
 theorem not_fnPtr_deadLoan_bot {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {τ_b : Value} :
+    {Α : LftSet} {τ_b : Ty} :
     ¬ Subtype D Δ Γ Α (.fnPtr 0 [] [] (.mutLoan none tU32)) (.fnPtr 0 [] [] (.bot τ_b)) := by
   intro h
   rcases Subtype.fnPtr_open_at h with heq | hall
   · simp at heq
   · obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪
-      (Value.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
-      (Value.fnPtr 0 [] [] (.bot τ_b)).allLifetimes)
+      (Ty.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
+      (Ty.fnPtr 0 [] [] (.bot τ_b)).allLifetimes)
     have hfr : Fresh 0 [] ((Γ.freshBelow γ).lifetimes ∪
-        (Value.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
-        (Value.fnPtr 0 [] [] (.bot τ_b)).allLifetimes) := by
+        (Ty.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
+        (Ty.fnPtr 0 [] [] (.bot τ_b)).allLifetimes) := by
       simp [Fresh]
     obtain ⟨δ, hδ⟩ := Lifetime.exists_fresh
       (((Γ.freshBelow γ).extend [] (LftVarConstraint.openFree ([].map some)
-        (LftVarConstraint.mapFree (Γ.substDead γ) []))).lifetimes ∪
-        (Value.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
-        (Value.fnPtr 0 [] [] (.bot τ_b)).allLifetimes)
+        (LftVarConstraint.mapFree (Γ.replaceDead γ) []))).lifetimes ∪
+        (Ty.fnPtr 0 [] [] (.mutLoan none tU32)).allLifetimes ∪
+        (Ty.fnPtr 0 [] [] (.bot τ_b)).allLifetimes)
     obtain ⟨-, -, ιs, hιlen, -, -, -, -, hret⟩ := hall γ hγ [] hfr δ hδ
     obtain rfl := List.eq_nil_of_length_eq_zero hιlen
-    have hn : LftVar.mapFree (Γ.substDead γ) none = some (.free γ) := by
-      simp [LftVar.mapFree, LftCtx.substDead_of_dead LftDead.empty]
-    simp only [tU32, Value.mapOptLifetimes, hn, List.map_nil, Value.openBody,
-      Value.openLft_nil] at hret
-    have hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (([] : List Lifetime).map some)
-        (LftVarConstraint.mapFree (Γ.substDead γ) [])) := by
-      simp [LftVarConstraint.Closed, LftVarConstraint.openBody, LftVarConstraint.mapFree,
-        LftVarConstraint.openLft, LftVarConstraint.ClosedIn]
+    have hn : LftVar.mapFree (Γ.replaceDead γ) none = some (.free γ) := by
+      simp [LftVar.mapFree, LftCtx.substDead_of_dead LftDead.emptyDead]
+    simp only [tU32, Ty.mapOptLifetimes, hn, List.map_nil,
+      Ty.openLft_nil] at hret
+    have hcl : LftVarConstraint.Closed (LftVarConstraint.open (([] : List Lifetime).map some) 0
+        (LftVarConstraint.mapFree (Γ.replaceDead γ) [])) := by
+      simp [LftVarConstraint.Closed, LftVarConstraint.mapFree,
+        LftVarConstraint.open, LftVarConstraint.ClosedIn]
     -- `γ` is live in the premise context `Γ''' = ((Γ.freshBelow γ) ∪ {}).freshBelow δ`
     have hlive := Finset.mem_insert_of_mem (b := δ) (LftCtx.mem_extend_replaced_live hcl
       (.inl (Finset.mem_insert_self γ Γ.live)))
@@ -376,20 +376,20 @@ theorem fnPtr_var_bot {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     (hT : TyVarForget Δ "T") :
     Subtype D Δ Γ Α (.fnPtr 0 [] [] (.var "T")) (.fnPtr 0 [] [] (.bot (.var "T"))) := by
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪
-    (Value.fnPtr 0 [] [] (.var "T")).allLifetimes ∪
-    (Value.fnPtr 0 [] [] (.bot (.var "T"))).allLifetimes)
+    (Ty.fnPtr 0 [] [] (.var "T")).allLifetimes ∪
+    (Ty.fnPtr 0 [] [] (.bot (.var "T"))).allLifetimes)
   refine Subtype.fnPtr_same (βs := []) (n := 0) (C := []) (C' := []) (τs := []) (τs' := [])
     (τ := .var "T") (τ' := .bot (.var "T")) hγ rfl ?_ ?_ rfl (by simp [Fresh]) ?_ rfl ?_ ?_
     (fun k hk => by simp at hk) ?_
-  · simp [Value.replaceDead, Value.mapOptLifetimes, LftVarConstraint.mapFree]
-  · simp [Value.replaceDead, Value.mapOptLifetimes, LftVarConstraint.mapFree]
-  · simp [LftVarConstraint.Closed, LftVarConstraint.openBody, LftVarConstraint.openLft,
+  · simp [Ty.replaceDead, Ty.mapOptLifetimes, LftVarConstraint.mapFree]
+  · simp [Ty.replaceDead, Ty.mapOptLifetimes, LftVarConstraint.mapFree]
+  · simp [LftVarConstraint.Closed, LftVarConstraint.open,
       LftVarConstraint.ClosedIn]
-  · simp [LftVarConstraint.Closed, LftVarConstraint.openBody, LftVarConstraint.openLft,
+  · simp [LftVarConstraint.Closed, LftVarConstraint.open,
       LftVarConstraint.ClosedIn]
   · intro c hc
-    simp [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft] at hc
-  · simp only [List.map_nil, Value.openBody, Value.openLft_nil]
+    simp [LftVarConstraint.openFree, LftVarConstraint.open] at hc
+  · simp only [List.map_nil, Ty.openLft_nil]
     exact .bot rfl rfl (.var rfl hT) (.refl rfl)
 
 /-- `struct S⟨T : Call⟩ := (fn() → T)` (only its header matters here). -/
@@ -405,26 +405,26 @@ def callDecl : TypeDecl :=
     `fn() → mut_loan ∅ u32 ≤ fn() → ⊥(u32)` fails (`not_fnPtr_deadLoan_bot`). -/
 theorem wfVariance_substDeclM_false (Δ : TyVarCtx) (Γ : LftCtx) :
     WfVariance DeclCtx.empty .covariant callDecl (.fnPtr 0 [] [] (.var "T")) ∧
-    Value.fnVars DeclCtx.empty (.fnPtr 0 [] [] (.var "T")) ⊆ callDecl.callVars ∧
+    Ty.fnVars DeclCtx.empty (.fnPtr 0 [] [] (.var "T")) ⊆ callDecl.callVars ∧
     ¬ SubstDeclStmtM DeclCtx.empty Δ Γ callDecl .regular .covariant
       (.fnPtr 0 [] [] (.var "T")) := by
   refine ⟨?_, ?_, ?_⟩
   · refine .fnPtr (βs := []) rfl (by simp [Fresh]) (fun k hk => by simp at hk) ?_ ?_ ?_
     · exact .var (i := 0) (a := "T") (by simp [callDecl])
-        (by simp [Value.openBody, Value.openLft_nil]) rfl Variance.le_refl
-    · simp [LftVarConstraint.Closed, LftVarConstraint.openBody, LftVarConstraint.openLft,
+        (by simp [Ty.openLft_nil]) rfl Variance.le_refl
+    · simp [LftVarConstraint.Closed, LftVarConstraint.open,
         LftVarConstraint.ClosedIn]
     · intro c hc
-      simp [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft] at hc
+      simp [LftVarConstraint.openFree, LftVarConstraint.open] at hc
   · intro a ha
-    have hm := Value.InFnVars.mem_tyvars ha
-    simp [Value.tyvars] at hm
+    have hm := Ty.InFnVars.mem_tyvars ha
+    simp [Ty.typeVars] at hm
     subst hm
     exact ⟨0, by simp [callDecl], rfl, by decide⟩
   · intro H
     have h := H (αs := []) (αs' := []) (τs := [.mutLoan none tU32]) (τs' := [.bot tU32])
       ?shape ?lft ?var ?ok ?wf ?arity ?ne
-    case shape => simp [Value.shape, tU32]
+    case shape => simp [Ty.shape, tU32]
     case lft => intro l hl; simp [callDecl, TypeDecl.default] at hl
     case var =>
       intro j hj _
@@ -439,24 +439,24 @@ theorem wfVariance_substDeclM_false (Δ : TyVarCtx) (Γ : LftCtx) :
       refine ⟨⟨emptyDecls_wellFormed, rfl, rfl, ?args, ?args', ?shape', ?cl, ?cl'⟩, ?wf₀, ?wf₁, ?nd⟩
       case args => simp [tU32]
       case args' => simp [tU32]
-      case shape' => simp [Value.shape, tU32]
-      case cl => simp [tU32, Value.Closed, Value.ClosedIn]
-      case cl' => simp [tU32, Value.Closed, Value.ClosedIn]
+      case shape' => simp [Ty.shape, tU32]
+      case cl => simp [tU32, Ty.Closed, Ty.ClosedIn]
+      case cl' => simp [tU32, Ty.Closed, Ty.ClosedIn]
       case wf₀ => simp [tU32]
       case wf₁ => simp [tU32]
       case nd => simp [callDecl]
     case wf =>
       refine .fnPtr (βs := []) rfl rfl ?_ (by simp) ?_
-      · simp [LftVarConstraint.Closed, LftVarConstraint.openBody, LftVarConstraint.openLft,
+      · simp [LftVarConstraint.Closed, LftVarConstraint.open,
           LftVarConstraint.ClosedIn]
-      · exact .var (a := "T") (by simp [Value.openBody, Value.openLft_nil])
+      · exact .var (a := "T") (by simp [Ty.openLft_nil])
           (by simp [TypeDecl.tyVarCtx, callDecl, TypeDecl.boundTypeVars, TypeDecl.default])
-    case arity => simp [Value.ArityOk, Values.ArityOk]
-    case ne => simp [Value.noEmptyLifetime]
+    case arity => simp [Ty.ArityOk, Tys.ArityOk]
+    case ne => simp [Ty.noEmptyLifetime]
     cases h with
     | covariant h =>
-      simp [Value.substDecl, callDecl, TypeDecl.tyArg, TypeDecl.default,
-        TypeDecl.substConstraints, Value.shiftLft, tU32] at h
+      simp [Ty.substDecl, callDecl, TypeDecl.tyArg, TypeDecl.default,
+        TypeDecl.substConstraints, Ty.shiftLft, tU32] at h
       exact not_fnPtr_deadLoan_bot h
 
 end BorrowCheck.BC

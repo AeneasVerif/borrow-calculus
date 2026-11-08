@@ -93,13 +93,13 @@ theorem Env.ReadsBack.trans {Ω₂ Ω₁ Ω : Env} (h₂ : Env.ReadsBack Ω₂ �
 /-- The two halves of every cyclic pair store the same set. -/
 def Env.CyclicSetsAgree (Ω : Env) : Prop :=
   (∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value}
+      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty}
       {v_c : Value},
     EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) → Α_l = Α_b) ∧
   (∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b)
 
@@ -360,12 +360,12 @@ theorem Value.eq_var_of_eraseCyclicSets {v : Value} {name : String} {w : Value}
 theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycles)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets)
     (hm : ∀ {Q Q_b : PathElems} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value},
+      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {v_c : Value},
       Read v' Q (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
       Read v' Q_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) → Α_l = Α_b)
     (hr : ∀ {Q Q_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
       Read v' Q_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
       Read v' Q (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b) :
     v'.ClosedCycles := by

@@ -63,22 +63,22 @@ theorem SBStep.nodeStep (D : BC.DeclCtx) : NodeStep D SBStep where
 /-- `v'` is `v` with some shared borrows erased. -/
 abbrev SBErase : LLBC.Value → LLBC.Value → Prop := Skel SBStep NoJump
 
-theorem SBStep.not_resLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Value}
+theorem SBStep.not_resLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Ty}
     (h : SBStep (.resLoan ℓ w τ) v') : False := by
   obtain ⟨_, _, h, _⟩ := h
   cases h
 
-theorem SBStep.not_cyclicResLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Value}
+theorem SBStep.not_cyclicResLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Ty}
     (h : SBStep (.cyclicResLoan ℓ τ w) v') : False := by
   obtain ⟨_, _, h, _⟩ := h
   cases h
 
-theorem SBStep.not_resBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Value}
+theorem SBStep.not_resBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Ty}
     (h : SBStep (.resBorrow ℓ τ) v') : False := by
   obtain ⟨_, _, h, _⟩ := h
   cases h
 
-theorem SBStep.not_cyclicResBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Value}
+theorem SBStep.not_cyclicResBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Ty}
     (h : SBStep (.cyclicResBorrow ℓ τ) v') : False := by
   obtain ⟨_, _, h, _⟩ := h
   cases h
@@ -146,7 +146,7 @@ theorem SBErase.relNode {D : BC.DeclCtx} {H : Heap} {σ : IdSubst} {Ω Ω' : LLB
       cases hr
 
 theorem EnvWrite.sbErase {Ω Ω' : LLBC.Env} {ρ : LLBC.Path} {ℓ : LLBC.LoanId}
-    {τ : BC.Value} (hr : LLBC.EnvRead Ω ρ (.shrBorrow ℓ τ))
+    {τ : BC.Ty} (hr : LLBC.EnvRead Ω ρ (.shrBorrow ℓ τ))
     (hw : LLBC.EnvWrite Ω ρ (.bot (.shrBorrow LLBC.erasedLifetime τ)) Ω') :
     EnvSkel SBStep NoJump Ω Ω' :=
   EnvWrite.skel hr hw (.node ⟨ℓ, τ, rfl, rfl⟩ rfl (fun i hi => by simp [children] at hi))

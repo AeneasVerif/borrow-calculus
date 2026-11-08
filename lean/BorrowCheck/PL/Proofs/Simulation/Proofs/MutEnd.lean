@@ -14,7 +14,7 @@ new values are related by `Skel NoNode (MBJump ℓ v τ_l τ_b)`; paths move alo
 `π_b ++ [*]` to `π_l`. -/
 
 /-- The jump steps of `Reorg-MutableBorrow`. -/
-def MBJump (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) (u u' : LLBC.Value) :
+def MBJump (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) (u u' : LLBC.Value) :
     Prop :=
   (u = .mutBorrow ℓ v ∧ u' = .bot τ_b) ∨ (u = .mutLoan ℓ τ_l ∧ u' = v)
 
@@ -32,7 +32,7 @@ noncomputable def mbF (π_b π_l : LLBC.Path) (ρ : LLBC.Path) : LLBC.Path :=
 
 /-- The premises of `Reorg-MutableBorrow` together with the old invariant. -/
 structure MBSetup (D : BC.DeclCtx) (Ω Ω₁ Ω' : LLBC.Env) (π_b π_l : LLBC.Path)
-    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hb : LLBC.EnvRead Ω π_b (.mutBorrow ℓ v)
   hl : LLBC.EnvRead Ω π_l (.mutLoan ℓ τ_l)
@@ -89,7 +89,7 @@ theorem mbF_of_not {π_b π_l ρ : LLBC.Path} (h : ¬ π_b.IsPrefix ρ) : mbF π
 /-! ## Basic facts -/
 
 variable {D : BC.DeclCtx} {Ω Ω₁ Ω' : LLBC.Env} {π_b π_l : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v : LLBC.Value} {τ_l τ_b : BC.Value}
+  {v : LLBC.Value} {τ_l τ_b : BC.Ty}
 
 theorem MBJump.no_reads {a b x y : LLBC.Value} {e : LLBC.PathElem} {Q : LLBC.PathElems}
     (hJ : MBJump ℓ v τ_l τ_b a b) (ha : LLBC.Read a (e :: Q) x) (hb : LLBC.Read b (e :: Q) y) :
@@ -171,7 +171,7 @@ theorem MBSetup.hjw (h : MBSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {u u'
 /-! ## Reads in the new environment -/
 
 /-- The relation of `Reorg-MutableBorrow`. -/
-abbrev MBRel (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) :
+abbrev MBRel (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (MBJump ℓ v τ_l τ_b)
 

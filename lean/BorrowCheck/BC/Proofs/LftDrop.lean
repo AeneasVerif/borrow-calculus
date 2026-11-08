@@ -1,12 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.LftDrop — dropping lifetimes to `∅`.
 
-  `Value.LftDrop P τ τ'` holds when `τ'` is `τ` with some of its lifetimes
+  `Ty.LftDrop P τ τ'` holds when `τ'` is `τ` with some of its lifetimes
   replaced by `∅`, the kept free lifetimes satisfying `P`; layout annotations
   and function-pointer constraints are unconstrained. Instantiated signatures drop
   their lifetimes with their arguments (`FunDecl.sig_lftDrop`), and so does any
   lifetime map that sends lifetimes to themselves or to `∅`
-  (`Value.lftDrop_mapOptNoLayout`).
+  (`Ty.lftDrop_mapOptNoLayout`).
 -/
 module
 
@@ -23,48 +23,48 @@ def LftVar.Drop (P : Lifetime → Prop) (x y : Option LftVar) : Prop :=
 
 /-- The target is the source with some lifetimes replaced by `∅`, the kept free
     lifetimes satisfying `P`. Proof-only. -/
-inductive Value.LftDrop (P : Lifetime → Prop) : Value → Value → Prop where
+inductive Ty.LftDrop (P : Lifetime → Prop) : Ty → Ty → Prop where
   | lit {l : Literal.Ty} : LftDrop P (.lit l) (.lit l)
   | var {a : String} : LftDrop P (.var a) (.var a)
-  | tuple {τs τs' : List Value} (hlen : τs.length = τs'.length)
+  | tuple {τs τs' : List Ty} (hlen : τs.length = τs'.length)
       (h : ∀ i (hi : i < τs.length) (hi' : i < τs'.length), LftDrop P τs[i] τs'[i]) :
       LftDrop P (.tuple τs) (.tuple τs')
-  | mutBorrow {α α' : Option LftVar} {τ_p τ_p' τ_c τ_c' : Value} (hα : LftVar.Drop P α α')
+  | mutBorrow {α α' : Option LftVar} {τ_p τ_p' τ_c τ_c' : Ty} (hα : LftVar.Drop P α α')
       (hp : LftDrop P τ_p τ_p') (hc : LftDrop P τ_c τ_c') :
       LftDrop P (.mutBorrow α τ_p τ_c) (.mutBorrow α' τ_p' τ_c')
-  | shrBorrow {α α' : Option LftVar} {τ τ' : Value} (hα : LftVar.Drop P α α')
+  | shrBorrow {α α' : Option LftVar} {τ τ' : Ty} (hα : LftVar.Drop P α α')
       (h : LftDrop P τ τ') : LftDrop P (.shrBorrow α τ) (.shrBorrow α' τ')
-  | mutLoan {α α' : Option LftVar} {τ τ' : Value} (hα : LftVar.Drop P α α')
+  | mutLoan {α α' : Option LftVar} {τ τ' : Ty} (hα : LftVar.Drop P α α')
       (h : LftDrop P τ τ') : LftDrop P (.mutLoan α τ) (.mutLoan α' τ')
-  | shrLoan {α α' : Option LftVar} {τ τ' : Value} (hα : LftVar.Drop P α α')
+  | shrLoan {α α' : Option LftVar} {τ τ' : Ty} (hα : LftVar.Drop P α α')
       (h : LftDrop P τ τ') : LftDrop P (.shrLoan α τ) (.shrLoan α' τ')
-  | resBorrow {α α' β β' : Option LftVar} {τ_p τ_p' τ_f τ_f' : Value}
+  | resBorrow {α α' β β' : Option LftVar} {τ_p τ_p' τ_f τ_f' : Ty}
       (hα : LftVar.Drop P α α') (hβ : LftVar.Drop P β β')
       (hp : LftDrop P τ_p τ_p') (hf : LftDrop P τ_f τ_f') :
       LftDrop P (.resBorrow α τ_p β τ_f) (.resBorrow α' τ_p' β' τ_f')
-  | resLoan {α α' β β' : Option LftVar} {τ_p τ_p' τ_c τ_c' τ_f τ_f' : Value}
+  | resLoan {α α' β β' : Option LftVar} {τ_p τ_p' τ_c τ_c' τ_f τ_f' : Ty}
       (hα : LftVar.Drop P α α') (hβ : LftVar.Drop P β β')
       (hp : LftDrop P τ_p τ_p') (hc : LftDrop P τ_c τ_c') (hf : LftDrop P τ_f τ_f') :
       LftDrop P (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ_p' τ_c' β' τ_f')
-  | box {τ τ' : Value} (h : LftDrop P τ τ') : LftDrop P (.box τ) (.box τ')
-  | adt {T : String} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+  | box {τ τ' : Ty} (h : LftDrop P τ τ') : LftDrop P (.box τ) (.box τ')
+  | adt {T : String} {αs αs' : List (Option LftVar)} {τs τs' : List Ty}
       (hlenα : αs.length = αs'.length)
       (hα : ∀ i (hi : i < αs.length) (hi' : i < αs'.length), LftVar.Drop P αs[i] αs'[i])
       (hlen : τs.length = τs'.length)
       (h : ∀ i (hi : i < τs.length) (hi' : i < τs'.length), LftDrop P τs[i] τs'[i]) :
       LftDrop P (.adt T αs τs) (.adt T αs' τs')
-  | cons {T : String} {n : Nat} {τs τs' υs υs' : List Value}
+  | cons {T : String} {n : Nat} {τs τs' υs υs' : List Ty}
       (hlen : υs.length = υs'.length)
       (h : ∀ i (hi : i < υs.length) (hi' : i < υs'.length), LftDrop P υs[i] υs'[i]) :
       LftDrop P (.cons T n τs υs) (.cons T n τs' υs')
-  | bot {τ τ' : Value} : LftDrop P (.bot τ) (.bot τ')
-  | fnPtr {n : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+  | bot {τ τ' : Ty} : LftDrop P (.bot τ) (.bot τ')
+  | fnPtr {n : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
       (hlen : τs.length = τs'.length)
       (h : ∀ i (hi : i < τs.length) (hi' : i < τs'.length), LftDrop P τs[i] τs'[i])
       (hτ : LftDrop P τ τ') :
       LftDrop P (.fnPtr n C τs τ) (.fnPtr n C' τs' τ')
-  | symbolic {s : SymbolId} {l : Literal.Ty} : LftDrop P (.symbolic s l) (.symbolic s l)
-  | ifThenElse {s : SymbolId} {τ₀ τ₀' τ₁ τ₁' : Value} (h₀ : LftDrop P τ₀ τ₀')
+  | symbolic {s : SymbolicId} {l : Literal.Ty} : LftDrop P (.symbolic s l) (.symbolic s l)
+  | ifThenElse {s : SymbolicId} {τ₀ τ₀' τ₁ τ₁' : Ty} (h₀ : LftDrop P τ₀ τ₀')
       (h₁ : LftDrop P τ₁ τ₁') : LftDrop P (.ifThenElse s τ₀ τ₁) (.ifThenElse s τ₀' τ₁')
 
 /-! ### Positions -/
@@ -81,17 +81,17 @@ theorem LftVar.Drop.refl_bound {P : Lifetime → Prop} (b : BoundLft) :
 
 theorem LftVar.Drop.openLft {P : Lifetime → Prop} {k : Nat} {βs : List Lifetime}
     {x y : Option LftVar} (h : LftVar.Drop P x y) :
-    LftVar.Drop (fun a => P a ∨ a ∈ βs) (x.bind (LftVar.openLft k (βs.map some)))
-      (y.bind (LftVar.openLft k (βs.map some))) := by
+    LftVar.Drop (fun a => P a ∨ a ∈ βs) (x.bind (LftVar.open (βs.map some) k))
+      (y.bind (LftVar.open (βs.map some) k)) := by
   rcases h with rfl | ⟨rfl, hP⟩
   · exact Or.inl rfl
   · refine Or.inr ⟨rfl, fun a ha => ?_⟩
     rcases y with _ | (b | ⟨d, i⟩)
     · cases ha
-    · simp only [Option.bind_some, LftVar.openLft, Option.some.injEq, LftVar.free.injEq] at ha
+    · simp only [Option.bind_some, LftVar.open, Option.some.injEq, LftVar.free.injEq] at ha
       subst ha
       exact Or.inl (hP _ rfl)
-    · simp only [Option.bind_some, LftVar.openLft] at ha
+    · simp only [Option.bind_some, LftVar.open] at ha
       by_cases hd : d = k
       · rw [if_pos hd] at ha
         cases hβ : (βs.map some)[i]? with
@@ -123,13 +123,13 @@ theorem LftVar.Drop.shift {P : Lifetime → Prop} {c : Nat} {x y : Option LftVar
 
 theorem LftVar.Drop.closeLft {P : Lifetime → Prop} {k : Nat} {βs : List Lifetime}
     {x y : Option LftVar} (h : LftVar.Drop P x y) :
-    LftVar.Drop P (x.map (LftVar.closeLft k βs)) (y.map (LftVar.closeLft k βs)) := by
+    LftVar.Drop P (x.map (LftVar.close βs k)) (y.map (LftVar.close βs k)) := by
   rcases h with rfl | ⟨rfl, hP⟩
   · exact Or.inl rfl
   · refine Or.inr ⟨rfl, fun a ha => ?_⟩
     rcases y with _ | (b | ⟨d, i⟩)
     · cases ha
-    · simp only [Option.map_some, LftVar.closeLft] at ha
+    · simp only [Option.map_some, LftVar.close] at ha
       cases hi : βs.idxOf? b with
       | none =>
           rw [hi] at ha
@@ -141,8 +141,8 @@ theorem LftVar.Drop.closeLft {P : Lifetime → Prop} {k : Nat} {βs : List Lifet
 
 /-! ### Structural lemmas -/
 
-theorem Value.LftDrop.mono {P Q : Lifetime → Prop} (hPQ : ∀ a, P a → Q a) {τ τ' : Value}
-    (h : Value.LftDrop P τ τ') : Value.LftDrop Q τ τ' := by
+theorem Ty.LftDrop.mono {P Q : Lifetime → Prop} (hPQ : ∀ a, P a → Q a) {τ τ' : Ty}
+    (h : Ty.LftDrop P τ τ') : Ty.LftDrop Q τ τ' := by
   induction h with
   | lit => exact .lit
   | var => exact .var
@@ -163,30 +163,30 @@ theorem Value.LftDrop.mono {P Q : Lifetime → Prop} (hPQ : ∀ a, P a → Q a) 
   | symbolic => exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => exact .ifThenElse ih₀ ih₁
 
-theorem Value.LftDrop.openLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Value}
-    (h : Value.LftDrop P τ τ') :
-    ∀ k, Value.LftDrop (fun a => P a ∨ a ∈ βs) (τ.openLft k (βs.map some))
-      (τ'.openLft k (βs.map some)) := by
+theorem Ty.LftDrop.openLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Ty}
+    (h : Ty.LftDrop P τ τ') :
+    ∀ k, Ty.LftDrop (fun a => P a ∨ a ∈ βs) (τ.open (βs.map some) k)
+      (τ'.open (βs.map some) k) := by
   induction h with
-  | lit => intro k; simp only [Value.openLft]; exact .lit
-  | var => intro k; simp only [Value.openLft]; exact .var
+  | lit => intro k; simp only [Ty.open]; exact .lit
+  | var => intro k; simp only [Ty.open]; exact .var
   | tuple hlen _ ih =>
       intro k
-      simp only [Value.openLft]
+      simp only [Ty.open]
       exact .tuple (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') k)
-  | mutBorrow hα _ _ ihp ihc => intro k; simp only [Value.openLft]; exact .mutBorrow hα.openLft (ihp k) (ihc k)
-  | shrBorrow hα _ ih => intro k; simp only [Value.openLft]; exact .shrBorrow hα.openLft (ih k)
-  | mutLoan hα _ ih => intro k; simp only [Value.openLft]; exact .mutLoan hα.openLft (ih k)
-  | shrLoan hα _ ih => intro k; simp only [Value.openLft]; exact .shrLoan hα.openLft (ih k)
-  | resBorrow hα hβ _ _ ihp ihf => intro k; simp only [Value.openLft]; exact .resBorrow hα.openLft hβ.openLft (ihp k) (ihf k)
+  | mutBorrow hα _ _ ihp ihc => intro k; simp only [Ty.open]; exact .mutBorrow hα.openLft (ihp k) (ihc k)
+  | shrBorrow hα _ ih => intro k; simp only [Ty.open]; exact .shrBorrow hα.openLft (ih k)
+  | mutLoan hα _ ih => intro k; simp only [Ty.open]; exact .mutLoan hα.openLft (ih k)
+  | shrLoan hα _ ih => intro k; simp only [Ty.open]; exact .shrLoan hα.openLft (ih k)
+  | resBorrow hα hβ _ _ ihp ihf => intro k; simp only [Ty.open]; exact .resBorrow hα.openLft hβ.openLft (ihp k) (ihf k)
   | resLoan hα hβ _ _ _ ihp ihc ihf =>
-      intro k; simp only [Value.openLft]; exact .resLoan hα.openLft hβ.openLft (ihp k) (ihc k) (ihf k)
-  | box _ ih => intro k; simp only [Value.openLft]; exact .box (ih k)
+      intro k; simp only [Ty.open]; exact .resLoan hα.openLft hβ.openLft (ihp k) (ihc k) (ihf k)
+  | box _ ih => intro k; simp only [Ty.open]; exact .box (ih k)
   | adt hlenα hα hlen _ ih =>
       intro k
-      simp only [Value.openLft]
+      simp only [Ty.open]
       exact .adt (by simpa using hlenα) (fun i hi hi' => by
           simp only [List.getElem_map]
           exact (hα i (by simpa using hi) (by simpa using hi')).openLft)
@@ -195,42 +195,42 @@ theorem Value.LftDrop.openLft {P : Lifetime → Prop} {βs : List Lifetime} {τ 
           exact ih i (by simpa using hi) (by simpa using hi') k)
   | cons hlen _ ih =>
       intro k
-      simp only [Value.openLft]
+      simp only [Ty.open]
       exact .cons (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') k)
-  | bot => intro k; simp only [Value.openLft]; exact .bot
+  | bot => intro k; simp only [Ty.open]; exact .bot
   | fnPtr hlen _ _ ih ihτ =>
       intro k
-      simp only [Value.openLft]
+      simp only [Ty.open]
       exact .fnPtr (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') (k + 1)) (ihτ (k + 1))
-  | symbolic => intro k; simp only [Value.openLft]; exact .symbolic
-  | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Value.openLft]; exact .ifThenElse (ih₀ k) (ih₁ k)
+  | symbolic => intro k; simp only [Ty.open]; exact .symbolic
+  | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Ty.open]; exact .ifThenElse (ih₀ k) (ih₁ k)
 
-theorem Value.LftDrop.shiftLft {P : Lifetime → Prop} {τ τ' : Value}
-    (h : Value.LftDrop P τ τ') : ∀ c, Value.LftDrop P (τ.shiftLft c) (τ'.shiftLft c) := by
+theorem Ty.LftDrop.shiftLft {P : Lifetime → Prop} {τ τ' : Ty}
+    (h : Ty.LftDrop P τ τ') : ∀ c, Ty.LftDrop P (τ.shiftLft c) (τ'.shiftLft c) := by
   induction h with
-  | lit => intro c; simp only [Value.shiftLft]; exact .lit
-  | var => intro c; simp only [Value.shiftLft]; exact .var
+  | lit => intro c; simp only [Ty.shiftLft]; exact .lit
+  | var => intro c; simp only [Ty.shiftLft]; exact .var
   | tuple hlen _ ih =>
       intro c
-      simp only [Value.shiftLft]
+      simp only [Ty.shiftLft]
       exact .tuple (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') c)
-  | mutBorrow hα _ _ ihp ihc => intro c; simp only [Value.shiftLft]; exact .mutBorrow hα.shift (ihp c) (ihc c)
-  | shrBorrow hα _ ih => intro c; simp only [Value.shiftLft]; exact .shrBorrow hα.shift (ih c)
-  | mutLoan hα _ ih => intro c; simp only [Value.shiftLft]; exact .mutLoan hα.shift (ih c)
-  | shrLoan hα _ ih => intro c; simp only [Value.shiftLft]; exact .shrLoan hα.shift (ih c)
-  | resBorrow hα hβ _ _ ihp ihf => intro c; simp only [Value.shiftLft]; exact .resBorrow hα.shift hβ.shift (ihp c) (ihf c)
+  | mutBorrow hα _ _ ihp ihc => intro c; simp only [Ty.shiftLft]; exact .mutBorrow hα.shift (ihp c) (ihc c)
+  | shrBorrow hα _ ih => intro c; simp only [Ty.shiftLft]; exact .shrBorrow hα.shift (ih c)
+  | mutLoan hα _ ih => intro c; simp only [Ty.shiftLft]; exact .mutLoan hα.shift (ih c)
+  | shrLoan hα _ ih => intro c; simp only [Ty.shiftLft]; exact .shrLoan hα.shift (ih c)
+  | resBorrow hα hβ _ _ ihp ihf => intro c; simp only [Ty.shiftLft]; exact .resBorrow hα.shift hβ.shift (ihp c) (ihf c)
   | resLoan hα hβ _ _ _ ihp ihc ihf =>
-      intro c; simp only [Value.shiftLft]; exact .resLoan hα.shift hβ.shift (ihp c) (ihc c) (ihf c)
-  | box _ ih => intro c; simp only [Value.shiftLft]; exact .box (ih c)
+      intro c; simp only [Ty.shiftLft]; exact .resLoan hα.shift hβ.shift (ihp c) (ihc c) (ihf c)
+  | box _ ih => intro c; simp only [Ty.shiftLft]; exact .box (ih c)
   | adt hlenα hα hlen _ ih =>
       intro c
-      simp only [Value.shiftLft]
+      simp only [Ty.shiftLft]
       exact .adt (by simpa using hlenα) (fun i hi hi' => by
           simp only [List.getElem_map]
           exact (hα i (by simpa using hi) (by simpa using hi')).shift)
@@ -239,43 +239,43 @@ theorem Value.LftDrop.shiftLft {P : Lifetime → Prop} {τ τ' : Value}
           exact ih i (by simpa using hi) (by simpa using hi') c)
   | cons hlen _ ih =>
       intro c
-      simp only [Value.shiftLft]
+      simp only [Ty.shiftLft]
       exact .cons (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') c)
-  | bot => intro c; simp only [Value.shiftLft]; exact .bot
+  | bot => intro c; simp only [Ty.shiftLft]; exact .bot
   | fnPtr hlen _ _ ih ihτ =>
       intro c
-      simp only [Value.shiftLft]
+      simp only [Ty.shiftLft]
       exact .fnPtr (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') (c + 1)) (ihτ (c + 1))
-  | symbolic => intro c; simp only [Value.shiftLft]; exact .symbolic
-  | ifThenElse _ _ ih₀ ih₁ => intro c; simp only [Value.shiftLft]; exact .ifThenElse (ih₀ c) (ih₁ c)
+  | symbolic => intro c; simp only [Ty.shiftLft]; exact .symbolic
+  | ifThenElse _ _ ih₀ ih₁ => intro c; simp only [Ty.shiftLft]; exact .ifThenElse (ih₀ c) (ih₁ c)
 
-theorem Value.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Value}
-    (h : Value.LftDrop P τ τ') : ∀ k, Value.LftDrop P (τ.closeLft k βs) (τ'.closeLft k βs) := by
+theorem Ty.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Ty}
+    (h : Ty.LftDrop P τ τ') : ∀ k, Ty.LftDrop P (τ.close βs k) (τ'.close βs k) := by
   induction h with
-  | lit => intro k; simp only [Value.closeLft]; exact .lit
-  | var => intro k; simp only [Value.closeLft]; exact .var
+  | lit => intro k; simp only [Ty.close]; exact .lit
+  | var => intro k; simp only [Ty.close]; exact .var
   | tuple hlen _ ih =>
       intro k
-      simp only [Value.closeLft]
+      simp only [Ty.close]
       exact .tuple (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') k)
-  | mutBorrow hα _ _ ihp ihc => intro k; simp only [Value.closeLft]; exact .mutBorrow hα.closeLft (ihp k) (ihc k)
-  | shrBorrow hα _ ih => intro k; simp only [Value.closeLft]; exact .shrBorrow hα.closeLft (ih k)
-  | mutLoan hα _ ih => intro k; simp only [Value.closeLft]; exact .mutLoan hα.closeLft (ih k)
-  | shrLoan hα _ ih => intro k; simp only [Value.closeLft]; exact .shrLoan hα.closeLft (ih k)
+  | mutBorrow hα _ _ ihp ihc => intro k; simp only [Ty.close]; exact .mutBorrow hα.closeLft (ihp k) (ihc k)
+  | shrBorrow hα _ ih => intro k; simp only [Ty.close]; exact .shrBorrow hα.closeLft (ih k)
+  | mutLoan hα _ ih => intro k; simp only [Ty.close]; exact .mutLoan hα.closeLft (ih k)
+  | shrLoan hα _ ih => intro k; simp only [Ty.close]; exact .shrLoan hα.closeLft (ih k)
   | resBorrow hα hβ _ _ ihp ihf =>
-      intro k; simp only [Value.closeLft]; exact .resBorrow hα.closeLft hβ.closeLft (ihp k) (ihf k)
+      intro k; simp only [Ty.close]; exact .resBorrow hα.closeLft hβ.closeLft (ihp k) (ihf k)
   | resLoan hα hβ _ _ _ ihp ihc ihf =>
-      intro k; simp only [Value.closeLft]; exact .resLoan hα.closeLft hβ.closeLft (ihp k) (ihc k) (ihf k)
-  | box _ ih => intro k; simp only [Value.closeLft]; exact .box (ih k)
+      intro k; simp only [Ty.close]; exact .resLoan hα.closeLft hβ.closeLft (ihp k) (ihc k) (ihf k)
+  | box _ ih => intro k; simp only [Ty.close]; exact .box (ih k)
   | adt hlenα hα hlen _ ih =>
       intro k
-      simp only [Value.closeLft]
+      simp only [Ty.close]
       exact .adt (by simpa using hlenα) (fun i hi hi' => by
           simp only [List.getElem_map]
           exact (hα i (by simpa using hi) (by simpa using hi')).closeLft)
@@ -284,30 +284,30 @@ theorem Value.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ
           exact ih i (by simpa using hi) (by simpa using hi') k)
   | cons hlen _ ih =>
       intro k
-      simp only [Value.closeLft]
+      simp only [Ty.close]
       exact .cons (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') k)
-  | bot => intro k; simp only [Value.closeLft]; exact .bot
+  | bot => intro k; simp only [Ty.close]; exact .bot
   | fnPtr hlen _ _ ih ihτ =>
       intro k
-      simp only [Value.closeLft]
+      simp only [Ty.close]
       exact .fnPtr (by simpa using hlen) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih i (by simpa using hi) (by simpa using hi') (k + 1)) (ihτ (k + 1))
-  | symbolic => intro k; simp only [Value.closeLft]; exact .symbolic
-  | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Value.closeLft]; exact .ifThenElse (ih₀ k) (ih₁ k)
+  | symbolic => intro k; simp only [Ty.close]; exact .symbolic
+  | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Ty.close]; exact .ifThenElse (ih₀ k) (ih₁ k)
 
 /-! ### Instantiation and signatures -/
 
 /-- Instantiating a declared type at dropped arguments drops its lifetimes. -/
-theorem Value.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
-    ∀ (τ : Value) {αs αs' : List (Option LftVar)} {τs τs' : List Value},
+theorem Ty.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
+    ∀ (τ : Ty) {αs αs' : List (Option LftVar)} {τs τs' : List Ty},
       αs.length = αs'.length →
       (∀ i (hi : i < αs.length) (hi' : i < αs'.length), LftVar.Drop P αs[i] αs'[i]) →
       τs.length = τs'.length →
-      (∀ i (hi : i < τs.length) (hi' : i < τs'.length), Value.LftDrop P τs[i] τs'[i]) →
-      Value.LftDrop P (τ.substDecl T_d αs τs) (τ.substDecl T_d αs' τs') := by
+      (∀ i (hi : i < τs.length) (hi' : i < τs'.length), Ty.LftDrop P τs[i] τs'[i]) →
+      Ty.LftDrop P (τ.substDecl T_d αs τs) (τ.substDecl T_d αs' τs') := by
   have hlft : ∀ {αs αs' : List (Option LftVar)}, αs.length = αs'.length →
       (∀ i (hi : i < αs.length) (hi' : i < αs'.length), LftVar.Drop P αs[i] αs'[i]) →
       ∀ x : Option LftVar, LftVar.Drop P (T_d.substLftVar αs x) (T_d.substLftVar αs' x) := by
@@ -334,70 +334,70 @@ theorem Value.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
     intro αs αs' hlen hα i hi hi'
     simp only [List.getElem_map]
     exact (hα i (by simpa using hi) (by simpa using hi')).shift
-  have hshiftτ : ∀ {τs τs' : List Value}, τs.length = τs'.length →
-      (∀ i (hi : i < τs.length) (hi' : i < τs'.length), Value.LftDrop P τs[i] τs'[i]) →
-      (∀ i (hi : i < (τs.map (Value.shiftLft 0)).length)
-        (hi' : i < (τs'.map (Value.shiftLft 0)).length),
-        Value.LftDrop P (τs.map (Value.shiftLft 0))[i] (τs'.map (Value.shiftLft 0))[i]) := by
+  have hshiftτ : ∀ {τs τs' : List Ty}, τs.length = τs'.length →
+      (∀ i (hi : i < τs.length) (hi' : i < τs'.length), Ty.LftDrop P τs[i] τs'[i]) →
+      (∀ i (hi : i < (τs.map (Ty.shiftLft 0)).length)
+        (hi' : i < (τs'.map (Ty.shiftLft 0)).length),
+        Ty.LftDrop P (τs.map (Ty.shiftLft 0))[i] (τs'.map (Ty.shiftLft 0))[i]) := by
     intro τs τs' hlen hτ i hi hi'
     simp only [List.getElem_map]
     exact (hτ i (by simpa using hi) (by simpa using hi')).shiftLft 0
   intro τ
-  induction τ using Value.induct with
-  | lit l => intros; simp only [Value.substDecl]; exact .lit
+  induction τ using Ty.induct with
+  | lit l => intros; simp only [Ty.substDecl]; exact .lit
   | var a =>
       intro αs αs' τs τs' _ _ hlen hτ
-      simp only [Value.substDecl, TypeDecl.tyArg]
+      simp only [Ty.substDecl, TypeDecl.tyArg]
       cases T_d.typeVars.findIdx? (fun c => c.name = a) with
       | none => exact .var
       | some j =>
-          show Value.LftDrop P (τs[j]?.getD (.var a)) (τs'[j]?.getD (.var a))
+          show Ty.LftDrop P (τs[j]?.getD (.var a)) (τs'[j]?.getD (.var a))
           by_cases hj : j < τs.length
           · rw [List.getElem?_eq_getElem hj, List.getElem?_eq_getElem (by omega)]
             exact hτ j hj (by omega)
           · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
             exact .var
-  | symbolic s l => intros; simp only [Value.substDecl]; exact .symbolic
+  | symbolic s l => intros; simp only [Ty.substDecl]; exact .symbolic
   | tuple vs ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .tuple (by simp) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih _ (List.getElem_mem (by simpa using hi)) hlenα hα hlen hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .mutBorrow (hlft hlenα hα α) (ihp hlenα hα hlen hτ) (ihc hlenα hα hlen hτ)
   | shrBorrow α τ ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .shrBorrow (hlft hlenα hα α) (ih hlenα hα hlen hτ)
   | mutLoan α τ ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .mutLoan (hlft hlenα hα α) (ih hlenα hα hlen hτ)
   | shrLoan α τ ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .shrLoan (hlft hlenα hα α) (ih hlenα hα hlen hτ)
   | resLoan α p c β f ihp ihc ihf =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .resLoan (hlft hlenα hα α) (hlft hlenα hα β) (ihp hlenα hα hlen hτ)
         (ihc hlenα hα hlen hτ) (ihf hlenα hα hlen hτ)
   | resBorrow α p β f ihp ihf =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .resBorrow (hlft hlenα hα α) (hlft hlenα hα β) (ihp hlenα hα hlen hτ)
         (ihf hlenα hα hlen hτ)
   | box τ ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .box (ih hlenα hα hlen hτ)
-  | bot τ ih => intros; simp only [Value.substDecl]; exact .bot
+  | bot τ ih => intros; simp only [Ty.substDecl]; exact .bot
   | adt U βs υs ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .adt (by simp) (fun i hi hi' => by
           simp only [List.getElem_map]
           exact hlft hlenα hα _)
@@ -406,16 +406,16 @@ theorem Value.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
           exact ih _ (List.getElem_mem (by simpa using hi)) hlenα hα hlen hτ)
   | cons U n υs ws ihυ ihw =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .cons (by simp) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ihw _ (List.getElem_mem (by simpa using hi)) hlenα hα hlen hτ)
   | fnPtr n C υs τ ihs ih =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       have hlenα' : (αs.map (·.map (LftVar.shift 0))).length =
           (αs'.map (·.map (LftVar.shift 0))).length := by simpa using hlenα
-      have hlen' : (τs.map (Value.shiftLft 0)).length = (τs'.map (Value.shiftLft 0)).length := by
+      have hlen' : (τs.map (Ty.shiftLft 0)).length = (τs'.map (Ty.shiftLft 0)).length := by
         simpa using hlen
       exact .fnPtr (by simp) (fun i hi hi' => by
           simp only [List.getElem_map]
@@ -424,7 +424,7 @@ theorem Value.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
         (ih hlenα' (hshiftα hlenα hα) hlen' (hshiftτ hlen hτ))
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro αs αs' τs τs' hlenα hα hlen hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .ifThenElse (ih₀ hlenα hα hlen hτ) (ih₁ hlenα hα hlen hτ)
 
 /-- A pointwise drop of optional free lifetimes. -/
@@ -443,12 +443,12 @@ theorem LftOptDrop.ofOpt {P : Lifetime → Prop} {a b : Option Lifetime} (h : Lf
 
 /-- **The instantiated signature drops its lifetimes with its arguments.** -/
 theorem FunDecl.sig_lftDrop {P : Lifetime → Prop} (f_d : FunDecl) (βs : List Lifetime)
-    {κs κs' : List (Option Lifetime)} {τs τs' : List Value}
+    {κs κs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hlenκ : κs.length = κs'.length)
     (hκ : ∀ i (hi : i < κs.length) (hi' : i < κs'.length), LftOptDrop P κs[i] κs'[i])
     (hlen : τs.length = τs'.length)
-    (hτ : ∀ i (hi : i < τs.length) (hi' : i < τs'.length), Value.LftDrop P τs[i] τs'[i]) :
-    Value.LftDrop P (f_d.sig βs κs τs) (f_d.sig βs κs' τs') := by
+    (hτ : ∀ i (hi : i < τs.length) (hi' : i < τs'.length), Ty.LftDrop P τs[i] τs'[i]) :
+    Ty.LftDrop P (f_d.sig βs κs τs) (f_d.sig βs κs' τs') := by
   have hα : ∀ i (hi : i < (κs.map LftVar.ofOpt).length)
       (hi' : i < (κs'.map LftVar.ofOpt).length),
       LftVar.Drop P (κs.map LftVar.ofOpt)[i] (κs'.map LftVar.ofOpt)[i] := by
@@ -460,16 +460,16 @@ theorem FunDecl.sig_lftDrop {P : Lifetime → Prop} (f_d : FunDecl) (βs : List 
   simp only [FunDecl.sig_eq]
   exact .fnPtr (by simp) (fun i hi hi' => by
       simp only [List.getElem_map]
-      exact (Value.lftDrop_substDecl _ hlenα hα hlen hτ).closeLft 0)
-    ((Value.lftDrop_substDecl _ hlenα hα hlen hτ).closeLft 0)
+      exact (Ty.lftDrop_substDecl _ hlenα hα hlen hτ).closeLft 0)
+    ((Ty.lftDrop_substDecl _ hlenα hα hlen hτ).closeLft 0)
 
 /-! ### Lifetime maps that drop lifetimes -/
 
 /-- A lifetime map sending each lifetime to itself or to `∅` drops lifetimes
     (outside the layout annotations). -/
-theorem Value.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Lifetime → Option Lifetime}
+theorem Ty.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Lifetime → Option Lifetime}
     (hg : ∀ o, LftOptDrop P (g o) (g' o)) :
-    ∀ τ : Value, Value.LftDrop P (τ.mapOptLifetimesNoLayout g) (τ.mapOptLifetimesNoLayout g') := by
+    ∀ τ : Ty, Ty.LftDrop P (τ.mapOptLifetimesNoLayout g) (τ.mapOptLifetimesNoLayout g') := by
   have hv : ∀ x : Option LftVar, LftVar.Drop P (LftVar.mapFree g x) (LftVar.mapFree g' x) := by
     intro x
     rcases x with _ | (a | b)
@@ -477,32 +477,32 @@ theorem Value.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Life
     · exact (hg (some a)).ofOpt
     · exact LftVar.Drop.refl_bound b
   intro τ
-  induction τ using Value.induct with
-  | lit l => simp only [Value.mapOptLifetimesNoLayout]; exact .lit
-  | var a => simp only [Value.mapOptLifetimesNoLayout]; exact .var
-  | symbolic s l => simp only [Value.mapOptLifetimesNoLayout]; exact .symbolic
+  induction τ using Ty.induct with
+  | lit l => simp only [Ty.mapOptLifetimesNoLayout]; exact .lit
+  | var a => simp only [Ty.mapOptLifetimesNoLayout]; exact .var
+  | symbolic s l => simp only [Ty.mapOptLifetimesNoLayout]; exact .symbolic
   | tuple vs ih =>
-      simp only [Value.mapOptLifetimesNoLayout]
+      simp only [Ty.mapOptLifetimesNoLayout]
       exact .tuple (by simp) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ih _ (List.getElem_mem (by simpa using hi)))
   | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .mutBorrow (hv α) ihp ihc
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .mutBorrow (hv α) ihp ihc
   | shrBorrow α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .shrBorrow (hv α) ih
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .shrBorrow (hv α) ih
   | mutLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .mutLoan (hv α) ih
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .mutLoan (hv α) ih
   | shrLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .shrLoan (hv α) ih
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .shrLoan (hv α) ih
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .resLoan (hv α) (hv β) ihp ihc ihf
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .resLoan (hv α) (hv β) ihp ihc ihf
   | resBorrow α p β f ihp ihf =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .resBorrow (hv α) (hv β) ihp ihf
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .resBorrow (hv α) (hv β) ihp ihf
   | box τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .box ih
-  | bot τ ih => simp only [Value.mapOptLifetimesNoLayout]; exact .bot
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .box ih
+  | bot τ ih => simp only [Ty.mapOptLifetimesNoLayout]; exact .bot
   | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimesNoLayout]
+      simp only [Ty.mapOptLifetimesNoLayout]
       exact .adt (by simp) (fun i hi hi' => by
           simp only [List.getElem_map]
           exact hv _)
@@ -510,21 +510,21 @@ theorem Value.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Life
           simp only [List.getElem_map]
           exact ih _ (List.getElem_mem (by simpa using hi)))
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimesNoLayout]
+      simp only [Ty.mapOptLifetimesNoLayout]
       exact .cons (by simp) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ihυ _ (List.getElem_mem (by simpa using hi)))
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimesNoLayout]
+      simp only [Ty.mapOptLifetimesNoLayout]
       exact .fnPtr (by simp) (fun i hi hi' => by
         simp only [List.getElem_map]
         exact ihs _ (List.getElem_mem (by simpa using hi))) ih
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.mapOptLifetimesNoLayout]; exact .ifThenElse ih₀ ih₁
+      simp only [Ty.mapOptLifetimesNoLayout]; exact .ifThenElse ih₀ ih₁
 
 /-- A lifetime map that only keeps or drops lifetimes introduces no lifetime. -/
-theorem Value.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option Lifetime}
-    {x : Lifetime} (hg : ∀ o, g o = some x → o = some x) (τ : Value) (h : x ∉ τ.lifetimes) :
+theorem Ty.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option Lifetime}
+    {x : Lifetime} (hg : ∀ o, g o = some x → o = some x) (τ : Ty) (h : x ∉ τ.lifetimes) :
     x ∉ (τ.mapOptLifetimesNoLayout g).lifetimes := by
   have hv : ∀ a : Option LftVar, x ∉ LftVar.freeLifetimes a →
       x ∉ LftVar.freeLifetimes (LftVar.mapFree g a) := by
@@ -561,49 +561,49 @@ theorem Value.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option L
         ⟨c₀, hc₀, Or.inl h'⟩)) hm
     · exact hv c₀.longer (fun h' => hC (LftVarConstraint.mem_lifetimes_iff.mpr
         ⟨c₀, hc₀, Or.inr h'⟩)) hm
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.lifetimes →
+  have hlist : ∀ (τs : List Ty), (∀ τ ∈ τs, x ∉ τ.lifetimes →
       x ∉ (τ.mapOptLifetimesNoLayout g).lifetimes) →
       x ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ →
-      x ∉ (τs.map (Value.mapOptLifetimesNoLayout g)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
+      x ∉ (τs.map (Ty.mapOptLifetimesNoLayout g)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih h hx
-    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
+    obtain ⟨τ, hτ, hxτ⟩ := (Tys.mem_foldl_lifetimes_iff.mp hx).resolve_left
       (Finset.notMem_empty x)
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
+    exact ih τ₀ hτ₀ (fun h' => h (Tys.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
       hxτ
-  induction τ using Value.induct with
-  | lit | var | symbolic => simp [Value.mapOptLifetimesNoLayout, Value.lifetimes]
+  induction τ using Ty.induct with
+  | lit | var | symbolic => simp [Ty.mapOptLifetimesNoLayout, Ty.lifetimes]
   | tuple τs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact hlist τs ih h
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes] at h ⊢; exact hlist τs ih h
   | mutBorrow α p c ihp ihc =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hv α h.1.1, ihp h.1.2⟩, ihc h.2⟩
   | shrBorrow α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | mutLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | shrLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨⟨hv α h.1.1.1.1, ihp h.1.1.1.2⟩, ihc h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | resBorrow α p β f ihp ihf =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨hv α h.1.1.1, ihp h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | box τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact ih h
-  | bot τ ih => simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact h
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes] at h ⊢; exact ih h
+  | bot τ ih => simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes] at h ⊢; exact h
   | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       refine ⟨fun hm => ?_, hlist τs ih h.2⟩
       simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hm
@@ -612,14 +612,14 @@ theorem Value.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option L
       simp only [List.mem_toFinset, List.mem_flatMap]
       exact ⟨a, ha, by simpa [LftVar.freeLifetimes] using h'⟩
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes] at h ⊢
       exact hlist υs ihυ h
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hC C h.1.1, hlist τs ihs h.1.2⟩, ih h.2⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
+      simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 

@@ -22,7 +22,7 @@ open BorrowCheck.BC (LftCtx LftLe LftDead)
 
 /-! ### Inverting erasure on the remaining constructors -/
 
-theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Bool)}
+theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolicId × Bool)}
     {l : Literal} (h : v.eraseCyclicSets = .lit q l) : v = .lit q l := by
   match v, h with
   | .lit .., h => simpa only [Value.eraseCyclicSets] using h
@@ -37,7 +37,7 @@ theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Boo
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
-    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (h : v.eraseCyclicSets = .fnPtr f τs τ_fn τ_fn_0) : v = .fnPtr f τs τ_fn τ_fn_0 := by
   cases v with
   | fnPtr => simpa only [Value.eraseCyclicSets] using h
@@ -59,7 +59,7 @@ theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
       | some w => simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_mutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .mutLoan vis ℓ α₀ α τ_f τs) :
     v = .mutLoan vis ℓ α₀ α τ_f τs := by
   match v, h with
@@ -75,8 +75,8 @@ theorem Value.eq_mutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : Loan
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_resBorrow_of_eraseCyclicSets {v : Value} {res : Bool} {ℓ : LoanId}
-    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
-    {τs : List BC.Value}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) :
     v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f := by
   match v, h with
@@ -92,7 +92,7 @@ theorem Value.eq_resBorrow_of_eraseCyclicSets {v : Value} {res : Bool} {ℓ : Lo
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadMutBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (h : v.eraseCyclicSets = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none) :
     v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none := by
   match v, h with
@@ -108,7 +108,7 @@ theorem Value.eq_deadMutBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifet
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadShrBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} (h : v.eraseCyclicSets = .deadShrBorrow α τ₀ τ none) :
+    {τ₀ τ : BC.Ty} (h : v.eraseCyclicSets = .deadShrBorrow α τ₀ τ none) :
     v = .deadShrBorrow α τ₀ τ none := by
   match v, h with
   | .deadShrBorrow _ _ _ none, h => simpa only [Value.eraseCyclicSets] using h
@@ -122,7 +122,7 @@ theorem Value.eq_deadShrBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifet
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Value}
+theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Ty}
     (h : v.eraseCyclicSets = .bot none τ) : v = .bot none τ := by
   match v, h with
   | .bot none _, h => simpa only [Value.eraseCyclicSets] using h
@@ -136,7 +136,7 @@ theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Value}
   | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_botOpt_of_eraseCyclicSets {v : Value} {τ : BC.Value} {c : Option Value}
+theorem Value.eq_botOpt_of_eraseCyclicSets {v : Value} {τ : BC.Ty} {c : Option Value}
     (h : v.eraseCyclicSets = (Value.bot c τ).eraseCyclicSets) : ∃ c', v = .bot c' τ := by
   cases c with
   | none => exact ⟨none, Value.eq_botNone_of_eraseCyclicSets h⟩
@@ -357,14 +357,14 @@ theorem Forgettable.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     Forgettable D Δ Γ Α inside v' :=
   Forgettable.of_eraseCyclicSets_aux h v' he
 
-theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
+theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.Ty}
     (h : CompatType D v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     CompatType D v' τ := by
   unfold CompatType at h ⊢
   rwa [Value.toBC_eq_of_eraseCyclicSets he]
 
 theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {v v' : Value} {τ : BC.Ty}
     (h : HasType D Δ Γ Α v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     HasType D Δ Γ Α v' τ := by
   unfold HasType at h ⊢
@@ -373,7 +373,7 @@ theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 /-! ### Shared subtyping ignores stored cyclic sets -/
 
 private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ) :
+    {Γ : LftCtx} {v : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVT D Δ Γ v' τ := by
   induction h with
   | lit hv hτ hs =>
@@ -598,7 +598,7 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
 /-- Shared subtyping of an LLBCα value only depends on it up to the stored cyclic
     sets. -/
 theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v v' : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
+    {v v' : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets) : SharedSubtypeVT D Δ Γ v' τ :=
   SharedSubtypeVT.of_eraseCyclicSets_aux h v' he
 
@@ -610,24 +610,24 @@ theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     index `Value.alphaAt` reaches at that anchor in `v`. -/
 def Value.EnlargeHyps (Γ : LftCtx) (Α : BC.LftSet) (v v' : Value) : Prop :=
   (∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicMutLoan vis ℓ A α τ_f τs) →
     Read v' P (.cyclicMutLoan vis ℓ A' α τ_f τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ Value.alphaAt Γ Α v P, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {P : PathElems} {ℓ : LoanId} {A A' : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c c' : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c c' : Value},
     Read v P (.cyclicMutBorrow ℓ A β τ_p_0 τ_p τ_c_0 τ_c c) →
     Read v' P (.cyclicMutBorrow ℓ A' β τ_p_0 τ_p τ_c_0 τ_c c') → A ⊆ A') ∧
   (∀ {P : PathElems} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicResBorrow ℓ A β₀ β τ_f_0 τ_f τ_p τs) →
     Read v' P (.cyclicResBorrow ℓ A' β₀ β τ_f_0 τ_f τ_p τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P),
         LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {c c' : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {c c' : Value},
     Read v P (.cyclicResLoan vis ℓ A β₀ β τ_f τs c) →
     Read v' P (.cyclicResLoan vis ℓ A' β₀ β τ_f τs c') → A ⊆ A')
 
@@ -911,11 +911,11 @@ theorem Value.WellFormed.enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     contain those stored at the same paths in `Ω`. -/
 def Env.CyclicSetsGrow (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {ℓ : LoanId} {A A' : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c c' : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c c' : Value},
     EnvRead Ω π (.cyclicMutBorrow ℓ A β τ_p_0 τ_p τ_c_0 τ_c c) →
     EnvRead Ω' π (.cyclicMutBorrow ℓ A' β τ_p_0 τ_p τ_c_0 τ_c c') → A ⊆ A') ∧
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {c c' : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {c c' : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ A β₀ β τ_f τs c) →
     EnvRead Ω' π (.cyclicResLoan vis ℓ A' β₀ β τ_f τs c') → A ⊆ A')
 
@@ -927,13 +927,13 @@ def Env.CyclicSetsGrow (Ω Ω' : Env) : Prop :=
     new members only and in its live form. -/
 def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     EnvRead Ω π (.cyclicMutLoan vis ℓ A α τ_f τs) →
     EnvRead Ω' π (.cyclicMutLoan vis ℓ A' α τ_f τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ Ω.alphaAt Γ π, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {π : Path} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty},
     EnvRead Ω π (.cyclicResBorrow ℓ A β₀ β τ_f_0 τ_f τ_p τs) →
     EnvRead Ω' π (.cyclicResBorrow ℓ A' β₀ β τ_f_0 τ_f τ_p τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
@@ -1358,7 +1358,7 @@ variable {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
 /-- The facts a direct EnlargeCyclicSets-Mutable step provides. -/
 theorem DirectEnlargeCyclicSets.mutable_facts {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hsub : Α_c ⊆ Α'_c)
@@ -1428,7 +1428,7 @@ theorem DirectEnlargeCyclicSets.mutable_facts {π_b π_l : Path} {vis : Bool} {�
 /-- The facts a direct EnlargeCyclicSets-Reserved step provides. -/
 theorem DirectEnlargeCyclicSets.reserved_facts {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
     (hsub : Α_c ⊆ Α'_c)
@@ -1627,10 +1627,10 @@ theorem DirectEnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid Γ γ)
     (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -1646,10 +1646,10 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid Γ γ)
     (hwl : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

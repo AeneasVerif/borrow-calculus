@@ -9,36 +9,36 @@ public import BorrowCheck.BC.Proofs.EnvLegacy
 
 namespace BorrowCheck.BC
 
-theorem Value.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty}
     (h : LayoutEquivalent D v w)
     (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
   Compat.ofShape hv hw h.shape_eq
 
 /-- Layout equivalence implies compatibility once the target is fully
     well-formed and the source recursively well-formed. -/
-theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
   Compat.ofShapeRec hv hw.toL ((h.closed_iff hD).mpr hw.closed) hw.closed h.shape_eq
 
-/-- `Value.LayoutEquivalent.compat` from the split form of well-formedness of the target
+/-- `Ty.LayoutEquivalent.compat` from the split form of well-formedness of the target
     and recursive well-formedness of the source. -/
-theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w := by
   have hcw : w.Closed := by lcv_close
   exact Compat.ofShapeRec hv hw.toL ((h.closed_iff hD).mpr hcw) hcw h.shape_eq
 
-/-- `Value.LayoutEquivalent.subtype` in the split form of well-formedness. -/
-theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
+/-- `Ty.LayoutEquivalent.subtype` in the split form of well-formedness. -/
+theorem Ty.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
   h.subtype hD Δ Γ Α hv.toWF hw.toWF
 
 /-- Forgettability along a layout equivalence, in the split form of well-formedness. -/
-theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
+theorem Ty.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
@@ -51,8 +51,8 @@ theorem Env.LayoutEquivalent.subtype_left
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
-    (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
-  rw [EnvSubtype.iff_forall₂] at hs ⊢
+    (hs : Env.Subtype D Δ Γ Ω Ω') : Env.Subtype D Δ Γ Ω_a Ω' := by
+  rw [Env.Subtype.iff_forall₂] at hs ⊢
   unfold LayoutEquivalent at *
   generalize Ω_a.bindings = ps, Ω.bindings = qs, Ω'.bindings = rs at *
   induction h generalizing rs with
@@ -65,7 +65,7 @@ theorem Env.LayoutEquivalent.subtype_left
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
             have hwp := hwa p (List.mem_cons_self ..)
-            exact SubtypeM.transRule (hp.2.symm.subtypeRecCS hD .regular Δ Γ ∅ hwq.closed
+            exact SubtypeM.trans (hp.2.symm.subtypeRecCS hD .regular Δ Γ ∅ hwq.closed
               (by lcv_close) hwq.toL hwp).2 hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
@@ -76,16 +76,16 @@ theorem Env.LayoutEquivalent.subtype_leftV
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' :=
+    (hs : Env.Subtype D Δ Γ Ω Ω') : Env.Subtype D Δ Γ Ω_a Ω' :=
   h.subtype_left hD (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toWF) hs
 
-private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Value}
+private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Ty}
     (hlen : vs.length = ws.length)
-    (h : ∀ i (hi : i < vs.length), vs[i].isMoveable D Δ ↔ ws[i].isMoveable D Δ) :
-    ((∀ v ∈ vs, v.isMoveable D Δ) ↔ ∀ w ∈ ws, w.isMoveable D Δ) ∧
+    (h : ∀ i (hi : i < vs.length), vs[i].Moveable D Δ ↔ ws[i].Moveable D Δ) :
+    ((∀ v ∈ vs, v.Moveable D Δ) ↔ ∀ w ∈ ws, w.Moveable D Δ) ∧
       ∀ C : List Bool,
-        (∀ j (hj : j < vs.length), C[j]? = some true → vs[j].isMoveable D Δ) ↔
-          ∀ j (hj : j < ws.length), C[j]? = some true → ws[j].isMoveable D Δ := by
+        (∀ j (hj : j < vs.length), C[j]? = some true → vs[j].Moveable D Δ) ↔
+          ∀ j (hj : j < ws.length), C[j]? = some true → ws[j].Moveable D Δ := by
   refine ⟨?_, fun C => ?_⟩
   · simp only [List.forall_mem_iff_getElem]
     constructor
@@ -99,63 +99,63 @@ private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Value
     · intro hw j hj hc
       exact (h j hj).mpr (hw j (by omega) hc)
 
-theorem Value.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Ty}
     (h : LayoutEquivalent D v w) (Δ : TyVarCtx) :
-    v.isMoveable D Δ ↔ w.isMoveable D Δ := by
+    v.Moveable D Δ ↔ w.Moveable D Δ := by
   induction h with
   | refl he => subst he; rfl
   | tuple hv hw hlen hs ih =>
       subst hv; subst hw
-      rw [Value.isMoveable_tuple, Value.isMoveable_tuple]
+      rw [Ty.isMoveable_tuple, Ty.isMoveable_tuple]
       exact (moveable_lists hlen ih).1
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      simp only [Value.isMoveable_mutBorrow]
+      simp only [Ty.isMoveable_mutBorrow]
   | fnPtr hv hw hlen hs h ihs ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable_fnPtr]
+      simp only [Ty.isMoveable_fnPtr]
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable_shrBorrow]
+      simp only [Ty.isMoveable_shrBorrow]
   | mutLoan hv hw h ih =>
       subst hv; subst hw
-      rw [Value.isMoveable_mutLoan, Value.isMoveable_mutLoan]
+      rw [Ty.isMoveable_mutLoan, Ty.isMoveable_mutLoan]
       exact and_congr Iff.rfl ih
   | shrLoan hv hw h ih =>
       subst hv; subst hw
-      rw [Value.isMoveable_shrLoan, Value.isMoveable_shrLoan]
+      rw [Ty.isMoveable_shrLoan, Ty.isMoveable_shrLoan]
       exact and_congr Iff.rfl ih
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
-      simp only [Value.isMoveable_resBorrow]
+      simp only [Ty.isMoveable_resBorrow]
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
-      rw [Value.isMoveable_resLoan, Value.isMoveable_resLoan]
+      rw [Ty.isMoveable_resLoan, Ty.isMoveable_resLoan]
       exact and_congr Iff.rfl (and_congr Iff.rfl ihf)
   | box hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable_box]
+      simp only [Ty.isMoveable_box]
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
-      rw [Value.isMoveable_adt, Value.isMoveable_adt]
+      rw [Ty.isMoveable_adt, Ty.isMoveable_adt]
       exact and_congr Iff.rfl (exists_congr fun T_d => exists_congr fun C =>
         and_congr Iff.rfl (and_congr Iff.rfl
           (and_congr (by rw [hlen]) ((moveable_lists hlen ih).2 C))))
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
-      rw [Value.isMoveable_cons, Value.isMoveable_cons]
+      rw [Ty.isMoveable_cons, Ty.isMoveable_cons]
       exact (moveable_lists hlen ih).1
   | bot hv hw hc =>
       subst hv; subst hw
-      simp only [Value.isMoveable_bot]
+      simp only [Ty.isMoveable_bot]
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
-      rw [Value.isMoveable_ifThenElse, Value.isMoveable_ifThenElse]
+      rw [Ty.isMoveable_ifThenElse, Ty.isMoveable_ifThenElse]
       exact and_congr iha ihb
 
 /-- Copyability travels backwards along a layout equivalence: layout
     annotations play no role in it. -/
-theorem Value.LayoutEquivalent.copyable {D : DeclCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.copyable {D : DeclCtx} {v w : Ty}
     (h : LayoutEquivalent D v w) {Δ : TyVarCtx} (hcopy : Copyable D Δ w) :
     Copyable D Δ v := by
   induction h with
@@ -249,8 +249,8 @@ theorem Value.LayoutEquivalent.copyable {D : DeclCtx} {v w : Value}
       | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | fnPtr he
       | adt he | cons he => cases he
 
-theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
-    (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {τ : Value}
+theorem Ty.LayoutEquivalent.copy {D : DeclCtx} {v w : Ty}
+    (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {τ : Ty}
     (hcopy : Copy D Δ w τ) :
     ∃ υ, Copy D Δ v υ ∧ LayoutEquivalent D υ τ := by
   induction h generalizing τ with

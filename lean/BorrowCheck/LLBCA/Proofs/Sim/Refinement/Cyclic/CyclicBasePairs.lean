@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 theorem EnvWrite.refine_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -67,7 +67,7 @@ theorem EnvWrite.refine_cyclicBase_read
 theorem EnvWrite.rebase_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω')
@@ -120,7 +120,7 @@ theorem EnvWrite.rebase_cyclicBase_read
 theorem EnvWrite.rebase_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
@@ -142,7 +142,7 @@ theorem EnvWrite.rebase_cyclicBase_envRepr
 theorem EnvWrite.refine_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -154,7 +154,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
 theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
@@ -254,7 +254,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
 theorem EnvWrite.refine_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))

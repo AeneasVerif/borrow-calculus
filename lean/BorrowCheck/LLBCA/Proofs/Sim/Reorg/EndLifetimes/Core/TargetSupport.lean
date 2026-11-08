@@ -73,7 +73,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ _ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
   | .deadMutBorrow _ _ _ _ _ none => True
   | .deadMutBorrow _ _ _ _ _ (some v) => v.NoHardPendingIn Γ
-  | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
+  | .cyclicMutLoan _ _ _ α _ _ => BC.LftValid Γ α
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.NoHardPendingIn Γ
   | .virtualMutLoan α₀ α v _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ v.NoHardPendingIn Γ
@@ -254,7 +254,7 @@ theorem Value.hardCountIn_le_of_forall {Γ : BC.LftCtx} {v v' : Value}
     ← Value.hardCountIn_eq_of_support Γ support v hv]
   apply h
   intro α hα
-  exact .mem rfl (Finset.mem_filter.mp hα).2
+  exact .dead rfl (Finset.mem_filter.mp hα).2
 
 theorem Value.hardCountIn_eq_zero {Γ : BC.LftCtx} {v : Value} :
     v.hardCountIn Γ = 0 ↔
@@ -263,13 +263,13 @@ theorem Value.hardCountIn_eq_zero {Γ : BC.LftCtx} {v : Value} :
   simp [Value.hardCountIn, List.countP_eq_zero]
 
 private theorem option_all_live (Γ : BC.LftCtx) (α : Option Lifetime) :
-    (∀ β ∈ α.toList, BC.LftLive Γ β) ↔ BC.LftLiveOpt Γ α := by
+    (∀ β ∈ α.toList, BC.LftLive Γ β) ↔ BC.LftValid Γ α := by
   cases α with
-  | none => simp [BC.LftLiveOpt]
-  | some α => simp [BC.LftLiveOpt_some]
+  | none => simp [BC.LftValid]
+  | some α => simp [BC.LftValid_some]
 
 private theorem optional_eq_all_live (Γ : BC.LftCtx) (α : Option Lifetime) :
-    (∀ β, α = some β → BC.LftLive Γ β) ↔ BC.LftLiveOpt Γ α := by
+    (∀ β, α = some β → BC.LftLive Γ β) ↔ BC.LftValid Γ α := by
   simpa using option_all_live Γ α
 
 private theorem Values.endingLifetimes_live_of (Γ : BC.LftCtx) (vs : List Value)
@@ -579,13 +579,13 @@ theorem Values.hardCountIn_eq_countP (Γ : BC.LftCtx) (vs : List Value) :
 open Classical in
 private theorem option_countP_dead (Γ : BC.LftCtx) (α : Option Lifetime) :
     α.toList.countP (fun β => decide (¬ BC.LftLive Γ β)) =
-      if ¬ BC.LftLiveOpt Γ α then 1 else 0 := by
+      if ¬ BC.LftValid Γ α then 1 else 0 := by
   cases α with
-  | none => simp [BC.LftLiveOpt]
+  | none => simp [BC.LftValid]
   | some α =>
       by_cases hα : BC.LftLive Γ α
-      · simp [BC.LftLiveOpt_some, hα]
-      · simp [BC.LftLiveOpt_some, hα]
+      · simp [BC.LftValid_some, hα]
+      · simp [BC.LftValid_some, hα]
 
 open Classical in
 theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
@@ -601,7 +601,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + w.hardCountIn Γ
       | .deadMutBorrow _ _ _ _ _ none => 0
       | .deadMutBorrow _ _ _ _ _ (some w) => w.hardCountIn Γ
-      | .cyclicMutLoan _ _ _ α _ _ => if ¬ BC.LftLiveOpt Γ α then 1 else 0
+      | .cyclicMutLoan _ _ _ α _ _ => if ¬ BC.LftValid Γ α then 1 else 0
       | .cyclicMutBorrow _ _ _ _ _ _ _ w => w.hardCountIn Γ
       | .virtualMutLoan α₀ α w _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
@@ -710,7 +710,7 @@ open Classical
 
 @[simp] theorem Value.hardCountIn_cyclicMutLoan :
     (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).hardCountIn Γ =
-      if ¬ BC.LftLiveOpt Γ α then 1 else 0 :=
+      if ¬ BC.LftValid Γ α then 1 else 0 :=
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_cyclicMutBorrow :

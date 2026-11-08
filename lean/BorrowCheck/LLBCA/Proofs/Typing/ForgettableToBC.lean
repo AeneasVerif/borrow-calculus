@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
     erases the loan wrapper, leaving only that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
-    {τ : BC.Value}
+    {τ : BC.Ty}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ :=
   .subtype (.mutLoanRightOld rfl rfl (.refl)) h
@@ -272,7 +272,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i inside v T T_d n cons αs τs vs
         hv hd hshape hlenτ hm hlenvs hclause hfields ih Αwf allowDead hwf
       subst hv
-      -- the value names its constructor, so it converts to `BC.Value.cons`
+      -- the value names its constructor, so it converts to `BC.Ty.cons`
       -- exactly when it is seen as a constructor application
       cases hc : cons with
       | true =>
@@ -283,7 +283,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
               ih k (by simpa using hk) _ _ (Values.WellFormed.get hwf.2.1 k (by simpa using hk)))
       | false =>
           subst hc
-          -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
+          -- a folded ADT converts to `BC.Ty.adt` and `LLBCα.Forgettable-Adt`
           -- carries the BC judgement for exactly that type
           obtain ⟨lfts, hsome, _, hbc⟩ := hclause rfl
           subst αs
@@ -307,13 +307,13 @@ theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
 /-- A BC mutable loan of a latest future view that is forgettable outside an
     indirection has a dead lifetime and a forgettable view. -/
 theorem bcForgettable_mutLoanLatest_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (h : BC.Forgettable D Δ Γ Α false
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
     BC.LftDead Γ α ∧ BC.Forgettable D Δ Γ Α false (latestFuture τ_f τs) := by
-  have hh := h.forgetHead hD (BC.Value.WellFormed.mutLoan_iff.mpr
+  have hh := h.forgetHead hD (BC.Ty.WellFormed.mutLoan_iff.mpr
     ⟨latestFuture_bcWellFormed hf hτs, lftVar_LC_bind _ _⟩)
   simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hh
   exact ⟨hh.1, hh.2.1⟩
@@ -321,8 +321,8 @@ theorem bcForgettable_mutLoanLatest_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- `bcForgettable_mutLoanLatest_inv` at any position: the view is forgettable
     (Subtype-MutableLoan-Right) and the lifetime is dead outside an indirection. -/
 theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (h : BC.Forgettable D Δ Γ Α inside
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
@@ -335,7 +335,7 @@ theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCt
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
@@ -348,7 +348,7 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     well formed at any index `Α'`. -/
 theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α' allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)

@@ -57,7 +57,7 @@ theorem CallInit.toProgramInit {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
         | cons hop => simp at hop
     subst hv0
     rw [BC.Block.subst_id]
-    simp only [BC.Value.subst_id, hin, hout, List.zip_cons_cons, List.zip_nil_right, List.map_cons,
+    simp only [BC.Ty.subst_id, hin, hout, List.zip_cons_cons, List.zip_nil_right, List.map_cons,
       List.map_nil, List.cons_append, List.nil_append] at halloc
     rw [wrapperState_eq] at halloc
     have hv : ∀ p ∈ ((BC.outVar, PL.Value.bot (.lit (.int .u32))) ::

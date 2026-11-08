@@ -97,7 +97,7 @@ end
       | true => simp only [Value.strictView, Value.toBC, Value.strictView_toBC c]
   | tuple vs =>
       simp only [Value.strictView, Value.toBC, strictView_list_map, List.map_map]
-      apply congrArg BC.Value.tuple
+      apply congrArg BC.Ty.tuple
       apply List.map_congr_left
       intro v hv
       have hs := List.sizeOf_lt_of_mem hv
@@ -110,7 +110,7 @@ end
           | some as => simp only [Value.strictView, Value.toBC]
       | true =>
           simp only [Value.strictView, Value.toBC, strictView_list_map, List.map_map]
-          apply congrArg (BC.Value.cons T n ts)
+          apply congrArg (BC.Ty.cons T n ts)
           apply List.map_congr_left
           intro v hv
           have hs := List.sizeOf_lt_of_mem hv
@@ -276,7 +276,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha_inside
-          have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
+          have ht : HasType D Δ (Γ.killOpt (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (.refl) ⟨[], by simp⟩ (hs Λ)
@@ -290,11 +290,11 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 hl.2 hi rfl
               cases α with
               | none =>
-                  exact ⟨hc, fun Λ => .shrLoanDeadLeft rfl (.empty rfl) (hs _)⟩
+                  exact ⟨hc, fun Λ => .shrLoanDeadLeft rfl (.emptyDead rfl) (hs _)⟩
               | some a =>
                   have hhidden : ∃ β ∈ Α, BC.LftLe Γ (some a) β ∧ ¬ BC.LftDead Γ β := by
                     rcases hw.1 rfl with hd | hb
-                    · exact (hd.2.not_live (BC.LftLiveOpt_some.mp hl.1)).elim
+                    · exact (hd.2.not_live (BC.LftValid_some.mp hl.1)).elim
                     · exact hb
                   exact ⟨⟨fun _ => Or.inr hhidden, hc⟩,
                     fun Λ => .shrLoan rfl rfl (.refl)

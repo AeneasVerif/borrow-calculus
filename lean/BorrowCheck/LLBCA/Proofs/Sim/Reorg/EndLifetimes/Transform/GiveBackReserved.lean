@@ -67,7 +67,7 @@ private theorem Write.reserved_origin {source target new : Value} {P : PathElems
       subst ho
       simp only [Value.reservedDescriptor, reduceCtorEq] at hd
 
-private theorem Read.dead_none_not_reserved {p₀ p c₀ c : BC.Value} {P : PathElems}
+private theorem Read.dead_none_not_reserved {p₀ p c₀ c : BC.Ty} {P : PathElems}
     {v : Value} {d : ReservedDescriptor}
     (hr : Read (.deadMutBorrow none p₀ p c₀ c none) P v)
     (hd : v.reservedDescriptor = some d) : False := by
@@ -138,7 +138,7 @@ theorem Env.ReservedGivenBack.toGivenBack {D : BC.DeclCtx} {Δ : TyVarCtx}
         ht hbranches.symm
 
 private theorem EnvWrite.clear_reserved_origin {Ω Ω₁ : Env} {π_b π : Path}
-    {p₀ p c₀ c : BC.Value} {v : Value} {d : ReservedDescriptor} (edge : PathElem)
+    {p₀ p c₀ c : BC.Ty} {v : Value} {d : ReservedDescriptor} (edge : PathElem)
     (hw : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω₁)
     (hr : EnvRead Ω₁ π v) (hd : v.reservedDescriptor = some d) :
     ∃ old d₀, EnvRead Ω π old ∧ old.reservedDescriptor = some d₀ ∧
@@ -163,7 +163,7 @@ private theorem EnvWrite.clear_reserved_origin {Ω Ω₁ : Env} {π_b π : Path}
 
 theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path} {source returned v : Value}
-    {p₀ p c₀ c : BC.Value} {d : ReservedDescriptor} {edge : PathElem}
+    {p₀ p c₀ c : BC.Ty} {d : ReservedDescriptor} {edge : PathElem}
     (hb : EnvRead Ω (π_b ++ [edge]) source)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω₁)
     (hwl : EnvWrite Ω₁ π_l returned Ω₂)
@@ -197,7 +197,7 @@ theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
-    {p₀ p c₀ c : BC.Value} {d d' : ReservedDescriptor} {allow : Bool} {edge : PathElem}
+    {p₀ p c₀ c : BC.Ty} {d d' : ReservedDescriptor} {allow : Bool} {edge : PathElem}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (side : Bool)
     (hb : EnvRead Ω (π_b ++ [edge]) source)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω₁)
@@ -226,7 +226,7 @@ theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path} {source returned v : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Ty}
     {d : ReservedDescriptor}
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α p₀ p source))
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c none) Ω₁)
@@ -242,7 +242,7 @@ theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 
 theorem Env.giveBack_reserved_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Ty}
     {d d' : ReservedDescriptor} {allow : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (side : Bool)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α p₀ p source))

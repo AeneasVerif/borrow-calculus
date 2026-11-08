@@ -22,7 +22,7 @@ The auxiliary judgements of the PL semantics split into two groups.
 /-! ## Layouts -/
 
 theorem Value.HasLayout.deterministic {D : BC.DeclCtx} {v : Value}
-    {τ τ' : BC.Value} (h : v.HasLayout D τ) (h' : v.HasLayout D τ') : τ = τ' := by
+    {τ τ' : BC.Ty} (h : v.HasLayout D τ) (h' : v.HasLayout D τ') : τ = τ' := by
   unfold Value.HasLayout at h h'
   rw [h] at h'
   exact Option.some.inj h'
@@ -951,7 +951,7 @@ theorem AllocFrame.comparable {S : State} (hS : S.Closed) :
 /-! ## Call initialisation -/
 
 theorem CallInit.comparable {D : BC.DeclCtx} {S : State} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {S_e S_e' : State} {b b' : BC.Block} (hS : S.Closed)
     (h : CallInit D S f αs τs ops S_e b)
     (h' : CallInit D S f αs τs ops S_e' b') :

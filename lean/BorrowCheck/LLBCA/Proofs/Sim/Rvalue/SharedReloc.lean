@@ -127,7 +127,7 @@ theorem writeExists_of_place_shared
     such a loan and records the extra `loan` projection, which is exactly what
     `Value.RealizesPath` accounts for. -/
 private theorem hidden_absurd_peeled {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {Ω : Env} {π : Path} {v : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {Ω : Env} {π : Path} {v : Value} {τ : BC.Ty}
     (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ Α) (hal : Value.AllValidLifetimes Γ v)
@@ -167,11 +167,11 @@ private theorem peel_cycle_not_mem {pre : Path} {Pi_h : PathElems}
 private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hclosed : Env.ClosedCycles Ω)
-    {σ : BC.Value} {P : BC.Projs}
-    {capa : BC.Capa} {τ : BC.Value}
+    {σ : BC.Ty} {P : BC.Projs}
+    {capa : BC.Capa} {τ : BC.Ty}
     {Pi : BC.PathElems}
-    (hacc : BC.Access Γ σ P capa τ Pi) :
-    capa = .noShrDeref →
+    (hacc : BC.Ty.PlaceProj Γ σ P capa τ Pi) :
+    capa = .noDerefShr →
     ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α) →
@@ -279,17 +279,17 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         simp at hnone
       · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
            well-formedness and live by `Value.AllValidLifetimes`. -/
-        exact (hwfW.2.1.not_live (BC.LftLiveOpt_some.mp halW.1)).elim
+        exact (hwfW.2.1.not_live (BC.LftValid_some.mp halW.1)).elim
       · exact
           (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden (fun hr => hr.not_mutBorrow hwfW halW hlocalW)).elim
-  | derefSharedBorrow hv hP hPi hallow hinner ih =>
+  | derefShrBorrow hv hP hPi hallow hinner ih =>
       intro hcapa
       subst hcapa
       rcases hallow with hallow | ⟨β, hallow, hle⟩
       · cases hallow
       · cases hallow
-  | enterMutableLoan hv hdead hP hPi hinner ih =>
+  | enterMutLoan hv hdead hP hPi hinner ih =>
       intro hcapa v pre hrd hnc hwf hal hlocal hto
       subst hcapa
       subst hv
@@ -337,7 +337,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       · exact
           (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden (fun hr => hr.not_dead_mutLoan hwfW halW hdead)).elim
-  | enterReservedLoan hv hl hk hP hPi hinner ih =>
+  | enterResLoan hv hl hk hP hPi hinner ih =>
       intro hcapa v pre hrd hnc hwf hal hlocal hto
       subst hcapa
       subst hv
@@ -370,7 +370,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         PlaceEval.enterReservedLoan
           (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
           (.inr (.inr (.inl rfl))) hpe
-  | enterSharedLoan hv hk hP hPi hinner ih =>
+  | enterShrLoan hv hk hP hPi hinner ih =>
       /- §2.4: the hidden-shared-loan alternative of `toBC_shrLoan_inv` is **not**
          refutable from well-formedness here — below a visible shared loan `Α` is
          nonempty and such a loan is legal — so it is peeled off instead, and the
@@ -530,11 +530,11 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     position because the LLBCα position `i_l` is only produced here. -/
 theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    {τ : BC.Ty} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hbc :
-      BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
+      BC.Env.PlaceProj Γ Ω.toBC p .noDerefShr τ
         ⟨i_r, Pi⟩) :
     ∃ (v : Value) (i_l : Nat) (Pi_l : PathElems),
       Place Γ Ω p .noShrDeref v ⟨i_l, Pi_l⟩ ∧
@@ -586,16 +586,16 @@ theorem envWrite_toBC_noShrDeref
     {Γ : LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : BC.PathElems} {Pi_l : PathElems}
-    {v new : Value} {τ nt : BC.Value}
+    {v new : Value} {τ nt : BC.Ty}
     (hclosed : Env.ClosedCycles Ω)
     (hreal : ∀ r, Ω.lookup i_l = some r → r.RealizesPath Pi Pi_l)
     (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, Pi_l⟩)
     (hacc :
-      BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
+      BC.Env.PlaceProj Γ Ω.toBC p .noDerefShr τ
         ⟨i_r, Pi⟩)
     (hwrite : EnvWrite Ω ⟨i_l, Pi_l⟩ new Ω_l')
     (hwriteBC :
-      BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
+      BC.Env.Write Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (htoNew : new.toBC = nt) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
@@ -649,7 +649,7 @@ theorem envWrite_toBC_noShrDeref
                   subst hbval
                   subst hbrval
                   have hx : x_r = p.var := by
-                    rw [BC.Env.findVarPos,
+                    rw [BC.Env.pos,
                       List.findIdx?_eq_some_iff_getElem] at hfind_r
                     obtain ⟨hlt, hp, hbefore⟩ := hfind_r
                     have hget :
@@ -1044,7 +1044,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
 private theorem Write.source_mutBorrow_of_target
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {current : Value}
+    {τ_p_0 τ_p : BC.Ty} {current : Value}
     (hwrite :
       Write source Pi new
         (.mutBorrow k α₀ α τ_p_0 τ_p current))
@@ -1286,7 +1286,7 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {α₀ : Lifetime}
-    {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (hwrite :
       Write source Pi new
         (.shrBorrow k α₀ τ₀ α τ))
@@ -1631,7 +1631,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
-              ⟨BC.LftLiveOpt_some.mpr hα, hal_l⟩
+              ⟨BC.LftValid_some.mpr hα, hal_l⟩
           have hmutOut : out.MutBorrowLinked D Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA
@@ -1725,7 +1725,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
-              ⟨BC.LftLiveOpt_some.mpr hα, hal_l⟩
+              ⟨BC.LftValid_some.mpr hα, hal_l⟩
           have hmutOut : out.MutBorrowLinked D Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA

@@ -32,7 +32,7 @@ noncomputable def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
 
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
-def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
+def Ty.FrozenLifetimes (Γ : LftCtx) (τ : Ty) : Prop :=
   τ.allLifetimes (fun α => match α with
     | some (.free α) => α ∈ Γ.frozen
     | _ => True)

@@ -6,7 +6,7 @@ public import BorrowCheck.BC.Proofs.LftVar
 /-!
 # Inversion of `moveable`
 
-`Value.isMoveable` is an inductive judgement whose lifetime metavariables are
+`Ty.Moveable` is an inductive judgement whose lifetime metavariables are
 optional free lifetimes. The lemmas below give its inversion at each head
 constructor: a lifetime of the type must be closed (`LftVar.Closed`).
 -/
@@ -17,12 +17,12 @@ namespace BorrowCheck.BC
 
 variable {D : DeclCtx} {Δ : TyVarCtx}
 
-@[simp] theorem Value.isMoveable_lit {τ_lit : Literal.Ty} :
-    Value.isMoveable D Δ (.lit τ_lit) ↔ True :=
+@[simp] theorem Ty.isMoveable_lit {τ_lit : Literal.Ty} :
+    Ty.Moveable D Δ (.lit τ_lit) ↔ True :=
   ⟨fun _ => trivial, fun _ => .lit rfl⟩
 
-@[simp] theorem Value.isMoveable_var {a : String} :
-    Value.isMoveable D Δ (.var a) ↔ TyVarMove Δ a := by
+@[simp] theorem Ty.isMoveable_var {a : String} :
+    Ty.Moveable D Δ (.var a) ↔ TyVarMove Δ a := by
   constructor
   · intro h
     cases h with
@@ -30,8 +30,8 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
     | _ => cases ‹_ = _›
   · exact fun h => .var rfl h
 
-theorem Value.isMoveable_tuple {τs : List Value} :
-    Value.isMoveable D Δ (.tuple τs) ↔ ∀ τ ∈ τs, τ.isMoveable D Δ := by
+theorem Ty.isMoveable_tuple {τs : List Ty} :
+    Ty.Moveable D Δ (.tuple τs) ↔ ∀ τ ∈ τs, τ.Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -39,8 +39,8 @@ theorem Value.isMoveable_tuple {τs : List Value} :
     | _ => cases ‹_ = _›
   · exact fun h => .tuple rfl (List.forall_mem_iff_forall_getElem.mp h)
 
-@[simp] theorem Value.isMoveable_mutBorrow {α : Option LftVar} {τ_p τ_c : Value} :
-    Value.isMoveable D Δ (.mutBorrow α τ_p τ_c) ↔ LftVar.Closed α := by
+@[simp] theorem Ty.isMoveable_mutBorrow {α : Option LftVar} {τ_p τ_c : Ty} :
+    Ty.Moveable D Δ (.mutBorrow α τ_p τ_c) ↔ LftVar.Closed α := by
   constructor
   · intro h
     cases h with
@@ -54,8 +54,8 @@ theorem Value.isMoveable_tuple {τs : List Value} :
     rw [← LftVar.monadLift_eq_ofOpt]
     exact .mutBorrow rfl
 
-@[simp] theorem Value.isMoveable_shrBorrow {α : Option LftVar} {τ : Value} :
-    Value.isMoveable D Δ (.shrBorrow α τ) ↔ LftVar.Closed α := by
+@[simp] theorem Ty.isMoveable_shrBorrow {α : Option LftVar} {τ : Ty} :
+    Ty.Moveable D Δ (.shrBorrow α τ) ↔ LftVar.Closed α := by
   constructor
   · intro h
     cases h with
@@ -69,8 +69,8 @@ theorem Value.isMoveable_tuple {τs : List Value} :
     rw [← LftVar.monadLift_eq_ofOpt]
     exact .shrBorrow rfl
 
-@[simp] theorem Value.isMoveable_resBorrow {α β : Option LftVar} {τ_p τ_f : Value} :
-    Value.isMoveable D Δ (.resBorrow α τ_p β τ_f) ↔ LftVar.Closed α ∧ LftVar.Closed β := by
+@[simp] theorem Ty.isMoveable_resBorrow {α β : Option LftVar} {τ_p τ_f : Ty} :
+    Ty.Moveable D Δ (.resBorrow α τ_p β τ_f) ↔ LftVar.Closed α ∧ LftVar.Closed β := by
   constructor
   · intro h
     cases h with
@@ -85,25 +85,25 @@ theorem Value.isMoveable_tuple {τs : List Value} :
     rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
     exact .resBorrow rfl
 
-@[simp] theorem Value.isMoveable_box {τ : Value} :
-    Value.isMoveable D Δ (.box τ) ↔ True :=
+@[simp] theorem Ty.isMoveable_box {τ : Ty} :
+    Ty.Moveable D Δ (.box τ) ↔ True :=
   ⟨fun _ => trivial, fun _ => .box rfl⟩
 
-@[simp] theorem Value.isMoveable_bot {τ : Value} :
-    Value.isMoveable D Δ (.bot τ) ↔ True :=
+@[simp] theorem Ty.isMoveable_bot {τ : Ty} :
+    Ty.Moveable D Δ (.bot τ) ↔ True :=
   ⟨fun _ => trivial, fun _ => .bot rfl⟩
 
-@[simp] theorem Value.isMoveable_fnPtr {n : Nat} {C : List LftVarConstraint}
-    {τs : List Value} {τ : Value} :
-    Value.isMoveable D Δ (.fnPtr n C τs τ) ↔ True :=
+@[simp] theorem Ty.isMoveable_fnPtr {n : Nat} {C : List LftVarConstraint}
+    {τs : List Ty} {τ : Ty} :
+    Ty.Moveable D Δ (.fnPtr n C τs τ) ↔ True :=
   ⟨fun _ => trivial, fun _ => .fnPtr rfl⟩
 
-@[simp] theorem Value.isMoveable_symbolic {s : SymbolId} {τ_lit : Literal.Ty} :
-    Value.isMoveable D Δ (.symbolic s τ_lit) ↔ True :=
+@[simp] theorem Ty.isMoveable_symbolic {s : SymbolicId} {τ_lit : Literal.Ty} :
+    Ty.Moveable D Δ (.symbolic s τ_lit) ↔ True :=
   ⟨fun _ => trivial, fun _ => .symbolic rfl⟩
 
-@[simp] theorem Value.isMoveable_mutLoan {α : Option LftVar} {τ : Value} :
-    Value.isMoveable D Δ (.mutLoan α τ) ↔ α = none ∧ τ.isMoveable D Δ := by
+@[simp] theorem Ty.isMoveable_mutLoan {α : Option LftVar} {τ : Ty} :
+    Ty.Moveable D Δ (.mutLoan α τ) ↔ α = none ∧ τ.Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -115,8 +115,8 @@ theorem Value.isMoveable_tuple {τs : List Value} :
   · rintro ⟨rfl, h⟩
     exact .mutLoan (α := none) rfl rfl h
 
-@[simp] theorem Value.isMoveable_shrLoan {α : Option LftVar} {τ : Value} :
-    Value.isMoveable D Δ (.shrLoan α τ) ↔ α = none ∧ τ.isMoveable D Δ := by
+@[simp] theorem Ty.isMoveable_shrLoan {α : Option LftVar} {τ : Ty} :
+    Ty.Moveable D Δ (.shrLoan α τ) ↔ α = none ∧ τ.Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -128,9 +128,9 @@ theorem Value.isMoveable_tuple {τs : List Value} :
   · rintro ⟨rfl, h⟩
     exact .shrLoan (α := none) rfl rfl h
 
-@[simp] theorem Value.isMoveable_resLoan {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-    Value.isMoveable D Δ (.resLoan α τ_p τ_c β τ_f) ↔
-      α = none ∧ β = none ∧ τ_f.isMoveable D Δ := by
+@[simp] theorem Ty.isMoveable_resLoan {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+    Ty.Moveable D Δ (.resLoan α τ_p τ_c β τ_f) ↔
+      α = none ∧ β = none ∧ τ_f.Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -142,12 +142,12 @@ theorem Value.isMoveable_tuple {τs : List Value} :
   · rintro ⟨rfl, rfl, h⟩
     exact .resLoan (α := none) (β := none) rfl rfl rfl h
 
-theorem Value.isMoveable_adt {T : String} {αs : List (Option LftVar)} {τs : List Value} :
-    Value.isMoveable D Δ (.adt T αs τs) ↔
+theorem Ty.isMoveable_adt {T : String} {αs : List (Option LftVar)} {τs : List Ty} :
+    Ty.Moveable D Δ (.adt T αs τs) ↔
       (∀ α ∈ αs, LftVar.Closed α) ∧
       ∃ T_d C, D.HasTypeDecl T T_d ∧ T_d.move = some C ∧
         τs.length = T_d.typeVars.length ∧
-        ∀ j (hj : j < τs.length), C[j]? = some true → τs[j].isMoveable D Δ := by
+        ∀ j (hj : j < τs.length), C[j]? = some true → τs[j].Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -159,8 +159,8 @@ theorem Value.isMoveable_adt {T : String} {αs : List (Option LftVar)} {τs : Li
     rw [← LftVar.map_ofOpt_toFree?_of_closed hαs]
     exact .adt rfl hd hmove hlen h
 
-theorem Value.isMoveable_cons {T : String} {n : Nat} {τs υs : List Value} :
-    Value.isMoveable D Δ (.cons T n τs υs) ↔ ∀ υ ∈ υs, υ.isMoveable D Δ := by
+theorem Ty.isMoveable_cons {T : String} {n : Nat} {τs υs : List Ty} :
+    Ty.Moveable D Δ (.cons T n τs υs) ↔ ∀ υ ∈ υs, υ.Moveable D Δ := by
   constructor
   · intro h
     cases h with
@@ -168,8 +168,8 @@ theorem Value.isMoveable_cons {T : String} {n : Nat} {τs υs : List Value} :
     | _ => cases ‹_ = _›
   · exact fun h => .cons rfl (List.forall_mem_iff_forall_getElem.mp h)
 
-@[simp] theorem Value.isMoveable_ifThenElse {s : SymbolId} {τ₀ τ₁ : Value} :
-    Value.isMoveable D Δ (.ifThenElse s τ₀ τ₁) ↔ τ₀.isMoveable D Δ ∧ τ₁.isMoveable D Δ := by
+@[simp] theorem Ty.isMoveable_ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty} :
+    Ty.Moveable D Δ (.ifThenElse s τ₀ τ₁) ↔ τ₀.Moveable D Δ ∧ τ₁.Moveable D Δ := by
   constructor
   · intro h
     cases h with

@@ -2,7 +2,7 @@
   BorrowCheck.BC.Tactics.Solve — a generic solver for the BC judgements
 
   `bc_solve` proves a goal built from the BC judgements (`Compat`,
-  `Forgettable`, `EnvAccess`, `EnvWrite`, `EvalOp`, `Value.WellFormed`, …) on
+  `Forgettable`, `Env.PlaceProj`, `Env.Write`, `EvalOp`, `Ty.WellFormed`, …) on
   concrete arguments, by a depth-first search over their constructors. The
   equality premises the rules are stated with (`v = .box τ`) are closed by
   unification, which also computes the outputs of the judgements (the type read
@@ -54,7 +54,7 @@ elab "bc_decide" : tactic => withMainContext do
     the operands one by one, and `Compat-Cons-Adt` by a derived rule with the
     field types written out. -/
 def skippedCtors : List Name :=
-  [``Compat.symm, ``Compat.trans, ``SubtypeM.transRule, ``Forgettable.subtype,
+  [``Compat.symm, ``Compat.trans, ``SubtypeM.trans, ``Forgettable.subtype,
    ``LftLe.trans, ``LftLe.assum, ``EvalOp.tuple, ``EvalOp.cons, ``Compat.consAdt]
 
 /-- Derived rules tried after the constructors of a judgement. -/
@@ -67,7 +67,7 @@ def extraRules : List (Name × List Name) :=
 /-- Constructors tried after the other constructors of their judgement: the
     access to a place stops at a loan (`PlaceProj-Base`) only if it cannot enter
     it, so that a borrow or a read of a loaned place reaches its content. -/
-def lateCtors : List Name := [``Access.base]
+def lateCtors : List Name := [``Ty.PlaceProj.base]
 
 /-- Lemmas splitting the quantifiers over concrete lists of the rule premises. -/
 def splitLemmas : List Name :=
@@ -81,37 +81,37 @@ def splitLemmas : List Name :=
 /-- The equations used to normalize the arguments of a judgement (BC functions
     defined by well-founded recursion do not reduce by unification). -/
 def normLemmas : List Name :=
-  [``Value.lifetimes, ``Value.symbols, ``Value.typeVars,
-   ``Value.tyvars, ``Value.substDecl, ``TypeDecl.fieldTypes, ``Value.substFunDecl,
-   ``Value.subst, ``LftVar.subst, ``Subst.shift, ``TypeDecl.substParams,
-   ``FunDecl.substParams, ``Subst.ofParams, ``TypeDecl.emptyLftArgs, ``Subst.lft, ``Subst.ty,
+  [``Ty.lifetimes, ``Ty.symbolicIds, ``Ty.allTypeVars,
+   ``Ty.typeVars, ``Ty.substDecl, ``TypeDecl.fieldTypes, ``Ty.substFunDecl,
+   ``Ty.subst, ``LftVar.subst, ``Subst.shift, ``TypeDecl.substParams,
+   ``FunDecl.substParams, ``Subst.ofParams, ``TypeDecl.emptyLftArgs, ``Subst.lftVars, ``Subst.tyVars,
    ``List.findIdx?_map, ``Function.comp_apply,
-   ``Value.AllLiveLifetimes, ``Value.AllValidLifetimes, ``Value.allLifetimes,
-   ``Values.AllValidLifetimes, ``Values.AllLiveLifetimes,
-   ``Value.noEmptyLifetime, ``Value.substLifetimes, ``Env.substLifetimes,
-   ``Value.openBody, ``Value.openLft, ``Value.closeBody, ``Value.closeLft, ``Value.shiftLft,
-   ``Value.Closed, ``Value.ClosedIn, ``Values.ClosedIn, ``LftVar.ClosedIn, ``LftVar.openLft,
-   ``LftVarConstraint.Closed, ``LftVarConstraint.ClosedIn, ``LftVarConstraint.openBody,
-   ``LftVarConstraint.openFree, ``LftVar.openFree, ``LftVar.openFreeList, ``LftVar.openBody, ``LftLiveNonempty,
-   ``FunDecl.instConstraints, ``LftOptConstraint.closeBody, ``LftVar.closeLft,
-   ``LftOptConstraint.toVar, ``LftVarConstraint.toFree, ``LftVarConstraint.closeBody,
-   ``LftVarConstraint.closeLft, ``FunDecl.sig, ``DeclCtx.fnSig,
+   ``Ty.LiveLifetimes, ``Ty.ValidLifetimes, ``Ty.allLifetimes,
+   ``Tys.ValidLifetimes, ``Tys.LiveLifetimes,
+   ``Ty.noEmptyLifetime, ``Ty.substLifetimes, ``Env.substLifetimes,
+   ``Ty.open, ``Ty.close, ``Ty.shiftLft,
+   ``Ty.Closed, ``Ty.ClosedIn, ``Tys.ClosedIn, ``LftVar.ClosedIn, ``LftVar.open,
+   ``LftVarConstraint.Closed, ``LftVarConstraint.ClosedIn, ``LftVarConstraint.open,
+   ``LftVarConstraint.openFree, ``LftVar.openFree, ``LftVar.openFreeList, ``LftLiveOpt,
+   ``FunDecl.instConstraints, ``LftOptConstraint.close, ``LftVar.close,
+   ``LftOptConstraint.toVar, ``LftVarConstraint.toFree, ``LftVarConstraint.close,
+   ``FunDecl.sig, ``DeclCtx.fnSig,
    ``TypeDecl.substConstraints, ``LftVar.shift, ``LftCtx.lifetimes, ``LftConstraint.lifetimes,
    ``LftVarConstraint.mapFree, ``LftVar.mapFree, ``substDeadB,
-   ``Values.lifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
+   ``Tys.lifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
    ``FunDecl.binders, ``TypeDecl.default, ``List.findIdx?_cons, ``List.findIdx?_nil, ``outVar,
    ``LftVar.rename, ``FunDecl.env, ``Env.update,
-   ``Block.typeVars, ``Statement.typeVars, ``Statement.typeVarsLitBranches,
-   ``Statement.typeVarsCtorBranches, ``Statement.typeVarsFallback, ``Operand.typeVars,
-   ``Rvalue.typeVars, ``Block.symbols, ``Statement.symbols, ``Statement.symbolsLitBranches,
-   ``Statement.symbolsCtorBranches, ``Statement.symbolsFallback, ``Rvalue.symbols,
+   ``Block.allTypeVars, ``Statement.allTypeVars, ``Statement.allTypeVarsLitBranches,
+   ``Statement.allTypeVarsCtorBranches, ``Statement.allTypeVarsFallback, ``Operand.allTypeVars,
+   ``Rvalue.allTypeVars, ``Block.symbolicIds, ``Statement.symbolicIds, ``Statement.symbolicIdsLitBranches,
+   ``Statement.symbolicIdsCtorBranches, ``Statement.symbolicIdsFallback, ``Rvalue.symbolicIds,
    ``TypeDecl.tyArg, ``TypeDecl.lftArg, ``TypeDecl.substLftVar, ``TypeDecl.ctor,
    ``Constructor.types, ``LftVar.toFree?, ``LftVar.freeLifetimes, ``LftVar.ofOpt,
    ``LftVarConstraint.lifetimes, ``TypeDecl.boundTypeVars, ``TypeDecl.boundLifetimes,
    ``TypeDecl.tyVarCtx, ``TypeDecl.tyVarCtxMove, ``TypeDecl.tyVarCtxCopy, ``FunDecl.tyVarCtx,
    ``Set.mem_ofPred_eq, ``Set.mem_union, ``TyVarForget, ``TyVarMove, ``TyVarCopy,
-   ``typeVarsLitBranches_ofList, ``typeVarsCtorBranches_ofList,
-   ``symbolsLitBranches_ofList, ``symbolsCtorBranches_ofList]
+   ``allTypeVarsLitBranches_ofList, ``allTypeVarsCtorBranches_ofList,
+   ``symbolicIdsLitBranches_ofList, ``symbolicIdsCtorBranches_ofList]
 
 /-- Lemmas computing on concrete lists, options and finite sets, used with `normLemmas` when
     rewriting a goal that still contains unknowns (`simp only`). -/
@@ -165,12 +165,12 @@ def tryDecide (g : MVarId) : TacticM Bool := do
   let tac ← `(tactic| bc_decide)
   if ← closesWith g (evalTactic tac) then return true
   let tac ← `(tactic|
-    (simp only [LftLive, LftLiveNonempty, LftLiveOpt, LftCtx.fresh, lftDead_iff, LftCtx.kill,
-      addLives_live, LftVar.openFree, LftVar.openBody, LftVar.openLft, LftVar.toFree?,
+    (simp only [LftLive, LftLiveOpt, LftValid, LftCtx.fresh, lftDead_iff, LftCtx.killOpt,
+      addLives_live, LftVar.openFree, LftVar.open, LftVar.toFree?,
       LftVar.ofOpt, List.map_cons, List.map_nil, ite_true, Option.map_some,
       LftVarConstraint.toFree, Option.bind_some, LftCtx.lifetimes,
       lftLe_iff_lftLeB, killSet_eq_killSetB, NoOutliveFrozen, LftFrozen, TyVarForget, TyVarMove,
-      TyVarCopy, LftGe, variance_le_iff, WfVarLft, exists_lftBinder_eq_iff, TypeDecl.lftVariance,
+      TyVarCopy, LftGe, variance_le_iff, LftVariance, exists_lftBinder_eq_iff, TypeDecl.lftVariance,
       TypeDecl.tyVarVariance, Variance.compose, Variance.reverse, List.getElem_cons_zero,
       List.getElem_cons_succ, List.getElem?_cons_zero, List.getElem?_cons_succ]
      bc_decide))
@@ -524,14 +524,14 @@ def ctorExcluded (c : Name) (args : Array Expr) : MetaM Bool := do
   return false
 
 /-- The simp context computing the closed instantiated signature types
-    `Value.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs`
-    (`Value.substDecl` is defined by well-founded recursion, and the general
+    `Ty.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs`
+    (`Ty.substDecl` is defined by well-founded recursion, and the general
     normalization with the declarations of the crate is much slower). -/
 def sigSimpCtx : MetaM Simp.Context := do
   let mut thms : SimpTheorems := {}
-  for n in [``Value.substFunDecl, ``Value.substDecl, ``FunDecl.binders, ``TypeDecl.default,
+  for n in [``Ty.substFunDecl, ``Ty.substDecl, ``FunDecl.binders, ``TypeDecl.default,
       ``TypeDecl.tyArg, ``TypeDecl.lftArg, ``TypeDecl.substLftVar, ``TypeDecl.substConstraints,
-      ``LftVar.shift, ``Value.shiftLft, ``List.findIdx?_cons, ``List.findIdx?_nil,
+      ``LftVar.shift, ``Ty.shiftLft, ``List.findIdx?_cons, ``List.findIdx?_nil,
       ``List.map_cons, ``List.map_nil, ``List.getElem?_cons_zero, ``List.getElem?_cons_succ,
       ``Option.getD_some, ``Option.getD_none, ``Option.map_some, ``Option.map_none,
       ``TypeDecl.fieldTypes, ``TypeDecl.ctor, ``Constructor.types, ``LftVar.ofOpt,
@@ -544,13 +544,13 @@ def sigSimpCtx : MetaM Simp.Context := do
 def simpSig? (ctx : Simp.Context) (e : Expr) : MetaM (Option Simp.Result) := do
   try
     let (r, _) ← Meta.simp e ctx
-    if r.expr.containsConst (fun n => n == ``Value.substDecl || n == ``Value.substFunDecl ||
+    if r.expr.containsConst (fun n => n == ``Ty.substDecl || n == ``Ty.substFunDecl ||
         n == ``TypeDecl.fieldTypes) then
       return none
     return some r
   catch _ => return none
 
-/-- The closed subterms `Value.substFunDecl f_d αs τs τ` and
+/-- The closed subterms `Ty.substFunDecl f_d αs τs τ` and
     `T_d.fieldTypes n αs τs` of `e`. -/
 def closedSigs (e : Expr) : Array Expr := Id.run do
   let mut acc : Array Expr := #[]
@@ -561,7 +561,7 @@ def closedSigs (e : Expr) : Array Expr := Id.run do
     | e :: rest =>
       todo := rest
       let isSig (e : Expr) :=
-        e.isAppOfArity ``Value.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4
+        e.isAppOfArity ``Ty.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4
       -- an element `(T_d.fieldTypes n αs τs)[k]'h`: computed as a whole, as the
       -- proof `h` depends on the list
       if (isSig e || (e.isAppOfArity ``GetElem.getElem 8 && isSig (e.getArg! 5))) &&
@@ -579,7 +579,7 @@ def closedSigs (e : Expr) : Array Expr := Id.run do
     (`closedSigs`, `sigSimpCtx`). -/
 def rewriteSigs (g : MVarId) (ctx? : Option Simp.Context := none) : MetaM MVarId := do
   let ty ← instantiateMVars (← g.getType)
-  unless ty.containsConst (fun n => n == ``Value.substFunDecl || n == ``TypeDecl.fieldTypes) do
+  unless ty.containsConst (fun n => n == ``Ty.substFunDecl || n == ``TypeDecl.fieldTypes) do
     return g
   let subs := closedSigs ty
   if subs.isEmpty then return g
@@ -610,35 +610,35 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
   let ty ← instantiateMVars (← g.getType)
   trace[bc] "solve (depth {depth}): {ty}"
   -- `Γ ⊢ valid(Ω)`: by computation (`Env.allValidB`) when it holds
-  if ty.isAppOfArity ``Env.AllValidLifetimes 2 && !ty.hasMVar then
+  if ty.isAppOfArity ``Env.ValidLifetimes 2 && !ty.hasMVar then
     let #[Γ, Ω] := ty.getAppArgs | unreachable!
     let b := mkApp2 (mkConst ``Env.allValidB) Γ (mkApp (mkConst ``Env.bindings) Ω)
     if Kernel.isDefEq (← getEnv) (← getLCtx) b (mkConst ``Bool.true) |>.toOption |>.getD false then
       g.assign (mkApp3 (mkConst ``Env.allValidLifetimes_of_allValidB) Γ Ω
         (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
       return
-  -- `Γ ⊢ valid(τ)`: by computation (`Value.allValidB`) when it holds
-  if ty.isAppOfArity ``Value.AllValidLifetimes 2 && !ty.hasMVar then
+  -- `Γ ⊢ valid(τ)`: by computation (`Ty.allValidB`) when it holds
+  if ty.isAppOfArity ``Ty.ValidLifetimes 2 && !ty.hasMVar then
     let #[Γ, τ] := ty.getAppArgs | unreachable!
-    let b := mkApp2 (mkConst ``Value.allValidB) Γ τ
+    let b := mkApp2 (mkConst ``Ty.allValidB) Γ τ
     if Kernel.isDefEq (← getEnv) (← getLCtx) b (mkConst ``Bool.true) |>.toOption |>.getD false then
-      g.assign (mkApp3 (mkConst ``Value.allValidB_sound) Γ τ
+      g.assign (mkApp3 (mkConst ``Ty.allValidB_sound) Γ τ
         (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
       return
   let ty' ← whnfR ty
   -- `∀ α? ∈ τ, P(α?)` (`Γ ⊢ valid(τ)`, `Γ ⊢ live(τ)`) on a type of known
   -- head: one step of the traversal
-  let tyA ← if ty'.isAppOf ``Value.AllValidLifetimes || ty'.isAppOf ``Value.AllLiveLifetimes
+  let tyA ← if ty'.isAppOf ``Ty.ValidLifetimes || ty'.isAppOf ``Ty.LiveLifetimes
     then pure ((← unfoldDefinition? ty').getD ty') else pure ty'
-  if tyA.isAppOfArity ``Value.allLifetimes 2 then
+  if tyA.isAppOfArity ``Ty.allLifetimes 2 then
     let v ← whnfD (← instantiateMVars tyA.appArg!)
     if ← isConstructorApp v then
-      -- `Value.allLifetimes` is defined by well-founded recursion: its equations
+      -- `Ty.allLifetimes` is defined by well-founded recursion: its equations
       let s ← saveState
       try
         let g₀ ← g.replaceTargetDefEq tyA
         setGoals [g₀]
-        evalTactic (← `(tactic| simp only [Value.allLifetimes, LftVar.toFree?]))
+        evalTactic (← `(tactic| simp only [Ty.allLifetimes, LftVar.toFree?]))
         match ← getUnsolvedGoals with
         | [] => return
         | [g'] =>
@@ -659,7 +659,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
         unless ← isDefEq βs (← freshLfts n) do s.restore
   -- equalities: unification
   if ty'.isAppOfArity ``Eq 3 then
-    -- equalities of finite sets (`Block.symbols b = ∅`): by computation, as
+    -- equalities of finite sets (`Block.symbolicIds b = ∅`): by computation, as
     -- unification would unfold the set operations
     if (← whnfR (ty'.getAppArgs[0]!)).isAppOf ``Finset && !(← instantiateMVars ty').hasMVar then
       if ← trySimp g then return
@@ -863,10 +863,10 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
           g := t
       return
     catch _ => s.restore
-  -- `EnvSubtype` (defined by recursion on the bindings): binding by binding
-  if ty'.isAppOfArity ``EnvSubtype 5 then
+  -- `Env.Subtype` (defined by recursion on the bindings): binding by binding
+  if ty'.isAppOfArity ``Env.Subtype 5 then
     let s ← saveState
-    if let some gs ← tryApply g ``EnvSubtype.of_forall₂ then
+    if let some gs ← tryApply g ``Env.Subtype.of_forall₂ then
       try
         solveAll gs depth
         return
@@ -887,7 +887,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
     let v ← whnfD (← instantiateMVars ty'.getAppArgs[5]!)
     let v' ← whnfD (← instantiateMVars ty'.getAppArgs[6]!)
     -- equal types: Subtype-Refl
-    if v.isAppOfArity ``Value.fnPtr 4 && v == v' then
+    if v.isAppOfArity ``Ty.fnPtr 4 && v == v' then
       let s ← saveState
       try
         let gs ← g.apply (← mkConstWithFreshMVarLevels ``SubtypeM.refl)
@@ -895,7 +895,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
           unless ← g'.isAssigned do g'.refl
         return
       catch _ => s.restore
-    if v.isAppOfArity ``Value.fnPtr 4 && v'.isAppOfArity ``Value.fnPtr 4 && v != v' then
+    if v.isAppOfArity ``Ty.fnPtr 4 && v'.isAppOfArity ``Ty.fnPtr 4 && v != v' then
       if let (some n, some n') ← (do
           return (← (evalNat (← instantiateMVars v.getAppArgs[0]!)).run,
             ← (evalNat (← instantiateMVars v'.getAppArgs[0]!)).run)) then
@@ -920,11 +920,11 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
             -- computable form, then the usual search (which evaluates it)
             for g' in gs do
               let t ← instantiateMVars (← g'.getType)
-              if t.isAppOfArity ``Eq 3 && (t.getArg! 1).isAppOf ``Value.replaceDead then
+              if t.isAppOfArity ``Eq 3 && (t.getArg! 1).isAppOf ``Ty.replaceDead then
                 setGoals [g']
                 let lemmas ← simpLemmasFor g'
-                evalTactic (← `(tactic| rw [Value.replaceDead, substDead_eq_substDeadB]))
-                let extra ← #[``Value.mapOptLifetimes, ``LftVar.mapFree, ``substDeadB,
+                evalTactic (← `(tactic| rw [Ty.replaceDead, substDead_eq_substDeadB]))
+                let extra ← #[``Ty.mapOptLifetimes, ``LftVar.mapFree, ``substDeadB,
                     ``LftCtx.ofLists, ``List.mem_toFinset, ``List.mem_cons, ``List.not_mem_nil,
                     ``Lifetime.mk.injEq, ``or_false, ``or_true, ``if_true, ``if_false,
                     ``List.map_cons, ``List.map_nil].mapM fun n =>
@@ -987,15 +987,15 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
             throwError "bc_solve: liveness in an opened context"
         return
       catch _ => s.restore
-  -- `Value.WellFormed D Δ (fn<n>(…))`: the binder opened with the lifetimes
+  -- `Ty.WellFormed D Δ (fn<n>(…))`: the binder opened with the lifetimes
   -- `#βi` (any lifetimes do)
-  if ty'.isAppOfArity ``Value.WellFormed 3 then
+  if ty'.isAppOfArity ``Ty.WellFormed 3 then
     let v ← whnfR (← instantiateMVars ty'.getAppArgs[2]!)
-    if v.isAppOfArity ``Value.fnPtr 4 then
+    if v.isAppOfArity ``Ty.fnPtr 4 then
       if let some n ← evalNat (← instantiateMVars v.getAppArgs[0]!) |>.run then
         let s ← saveState
         try
-          let gs ← g.apply (← mkAppOptM ``Value.WellFormed.fnPtr
+          let gs ← g.apply (← mkAppOptM ``Ty.WellFormed.fnPtr
             #[none, none, none, none, none, none, none, some (← freshLfts n)])
           solveAll (← orderGoals gs) depth
           return
@@ -1027,7 +1027,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
             return
           catch _ => s.restore
       failAt depth m!"bc_solve: no rule applies to{indentExpr ty}"
-  -- definitions (`Env.EndLifetimes`, `EnvSubtype`, …): unfold them
+  -- definitions (`Env.EndLifetimes`, `Env.Subtype`, …): unfold them
   let inBC := match ty'.getAppFn.constName? with
     | some n => (`BorrowCheck).isPrefixOf n
     | none => false
@@ -1059,7 +1059,7 @@ partial def solveLftLe (g : MVarId) : TacticM Unit := do
   if ← closesWith g (do evalTactic (← `(tactic| rw [lftLe_iff_lftLeB]; bc_decide))) then
     return
   if ← closesWith g (do evalTactic (← `(tactic|
-      (simp only [LftCtx.kill, killSet_eq_killSetB, lftLe_iff_lftLeB]; bc_decide)))) then
+      (simp only [LftCtx.killOpt, killSet_eq_killSetB, lftLe_iff_lftLeB]; bc_decide)))) then
     return
   failAt 1 m!"bc_solve: cannot prove the lifetime constraint{indentExpr (← g.getType)}"
 

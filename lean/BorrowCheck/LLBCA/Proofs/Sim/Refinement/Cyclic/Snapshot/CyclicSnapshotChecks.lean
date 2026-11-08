@@ -31,8 +31,8 @@ theorem CyclicRepr.sharedBorrowLinked_source
 
 /-- Only a reserved borrow erases to a reserved borrow. -/
 private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {p : BC.Value} {ts : List BC.Value} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f : BC.Value}
+    {α₀ α : Lifetime} {p : BC.Ty} {ts : List BC.Ty} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f : BC.Ty}
     (h : v.eraseHiddenLoanLifetimes = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f) :
     v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f := by
   match v, h with
@@ -64,7 +64,7 @@ theorem Value.cyclicSnapshot_erasedValid
   have hb : v.SnapshotLives Ξ bases :=
     { cml := fun P vis ℓ Α_c α τ_f τs hr => by
         obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr
-        have hbase : (bases ℓ).AllValidLifetimes Ξ := by
+        have hbase : (bases ℓ).ValidLifetimes Ξ := by
           rw [heq, ← Value.toBC_eraseHidden c,
             ← Value.toBC_eraseCyclicSets c.eraseHiddenLoanLifetimes]
           have hcE := (Read.eraseHidden hc).eraseCyclicSets

@@ -57,7 +57,7 @@ evaluation has `PlaceProj-CyclicMutableLoan`. It does not need one: BC cannot
 reach such a loan. WF-CYCLE (`Env.ClosedCycles`) puts every cyclic mutable loan
 *inside* its partner cyclic mutable borrow, behind a `cycle` path step, and
 `toBC`'s CMB case shows BC only the borrow's two *stored* types — so BC's
-`Access` would have to cross the borrow with `PlaceProj-Deref-MutableBorrow`,
+`Ty.PlaceProj` would have to cross the borrow with `PlaceProj-Deref-MutableBorrow`,
 which needs a `some` lifetime, while a cyclic mutable borrow's lifetime is both
 dead (`Value.WellFormed`) and live (`Value.AllValidLifetimes`), hence `∅`.
 
@@ -68,7 +68,7 @@ other than a `cycle` one. -/
 /-- No cyclic mutable loan sits inside `v` at a path that avoids `cycle`. -/
 def Value.NoBareCyclicMutLoan (v : Value) : Prop :=
   ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value},
+    {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) → PathElem.cycle ∈ Q
 
 /-- WF-CYCLE implies it: the partner borrow's `cycle` step is a prefix of the
@@ -81,7 +81,7 @@ theorem Value.NoBareCyclicMutLoan.of_closedCycles {v : Value}
 
 /-- The root of a value with no bare cyclic mutable loan is not one. -/
 theorem Value.NoBareCyclicMutLoan.ne_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).NoBareCyclicMutLoan) : False := by
   simpa using h (Q := []) (Read.base rfl rfl)
 
@@ -112,20 +112,20 @@ private theorem value_loan_cases (v : Value) :
 
 /-- A hidden shared loan has its payload's total image. -/
 private theorem toBC_shrLoan_hidden_inv {ℓ : LoanId} {α : Option Lifetime}
-    {w : Value} {τ : BC.Value} (h : (Value.shrLoan false ℓ α w).toBC = τ) :
+    {w : Value} {τ : BC.Ty} (h : (Value.shrLoan false ℓ α w).toBC = τ) :
     w.toBC = τ := by
   simpa only [Value.toBC] using h
 
 /-- A visible shared loan preserves its wrapper in the total image. -/
 private theorem toBC_shrLoan_visible_inv {ℓ : LoanId} {α : Option Lifetime}
-    {w : Value} {τ : BC.Value} (h : (Value.shrLoan true ℓ α w).toBC = τ) :
-    ∃ σ : BC.Value, w.toBC = σ ∧ τ = .shrLoan α σ := by
+    {w : Value} {τ : BC.Ty} (h : (Value.shrLoan true ℓ α w).toBC = τ) :
+    ∃ σ : BC.Ty, w.toBC = σ ∧ τ = .shrLoan α σ := by
   exact ⟨w.toBC, rfl, by simpa only [Value.toBC] using h.symm⟩
 
 /-- A fake mutable loan preserves its wrapper in the total image. -/
 private theorem toBC_fakeMutLoan_inv {α : Option Lifetime} {w : Value}
-    {τ : BC.Value} (h : (Value.fakeMutLoan α w).toBC = τ) :
-    ∃ σ : BC.Value, w.toBC = σ ∧ τ = .mutLoan α σ := by
+    {τ : BC.Ty} (h : (Value.fakeMutLoan α w).toBC = τ) :
+    ∃ σ : BC.Ty, w.toBC = σ ∧ τ = .mutLoan α σ := by
   exact ⟨w.toBC, rfl, by simpa only [Value.toBC] using h.symm⟩
 
 /-- A list element is smaller than the list. -/
@@ -134,27 +134,27 @@ private theorem sizeOf_getElem_lt {vs : List Value} {i : Nat} (hi : i < vs.lengt
   List.sizeOf_lt_of_mem (List.getElem_mem hi)
 
 private theorem bcAccess_adt_paths {Γ : LftCtx} {T : String}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa} {τ : BC.Value}
-    (h : BC.Access Γ (.adt T αs τs) P k τ Pi) : P = [] ∧ Pi = [] := by
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
+    {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa} {τ : BC.Ty}
+    (h : BC.Ty.PlaceProj Γ (.adt T αs τs) P k τ Pi) : P = [] ∧ Pi = [] := by
   cases h with
   | base hP hτ hPi => exact ⟨hP, hPi⟩
   | derefBox hv hP hPi h | derefMutBorrow hv hP hPi hk h
-  | derefSharedBorrow hv hP hPi hk h | enterMutableLoan hv hd hP hPi h
-  | enterSharedLoan hv hk hP hPi h | fieldTuple hv hi hP hPi h
-  | fieldCons hv hi hP hPi h | enterReservedLoan hv hl hk hP hPi hi => cases hv
+  | derefShrBorrow hv hP hPi hk h | enterMutLoan hv hd hP hPi h
+  | enterShrLoan hv hk hP hPi h | fieldTuple hv hi hP hPi h
+  | fieldCons hv hi hP hPi h | enterResLoan hv hl hk hP hPi hi => cases hv
 
 /-- A BC write at the empty path replaces the whole value. -/
-private theorem bcWrite_nil_inv {σ τ_n σ' : BC.Value}
-    (h : BC.Write σ [] τ_n σ') : σ' = τ_n := by
+private theorem bcWrite_nil_inv {σ τ_n σ' : BC.Ty}
+    (h : BC.Ty.Write σ [] τ_n σ') : σ' = τ_n := by
   cases h with
-  | base _ hout => exact hout
+  | empty _ hout => exact hout
   | _ => grind
 
 /-- `Write-Box` inversion. -/
-private theorem bcWrite_box_inv {σ τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.box σ) (.deref :: Pi) τ_n out) :
-    ∃ σ' : BC.Value, out = .box σ' ∧ BC.Write σ Pi τ_n σ' := by
+private theorem bcWrite_box_inv {σ τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.box σ) (.deref :: Pi) τ_n out) :
+    ∃ σ' : BC.Ty, out = .box σ' ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
   | derefBox hv hprojs hout hinner =>
       injection hv with hσ
@@ -166,11 +166,11 @@ private theorem bcWrite_box_inv {σ τ_n out : BC.Value} {Pi : BC.PathElems}
 
 /-- `Write-MutableBorrow` inversion. -/
 private theorem bcWrite_mutBorrow_inv {α : Option Lifetime}
-    {τ_p σ τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.mutBorrow α τ_p σ) (.deref :: Pi) τ_n out) :
-    ∃ σ' : BC.Value, out = .mutBorrow α τ_p σ' ∧ BC.Write σ Pi τ_n σ' := by
+    {τ_p σ τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.mutBorrow α τ_p σ) (.deref :: Pi) τ_n out) :
+    ∃ σ' : BC.Ty, out = .mutBorrow α τ_p σ' ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
-  | derefMutBorrow hv hprojs hout hinner =>
+  | mutBorrow hv hprojs hout hinner =>
       injection hv with hα hτp hσ
       rw [BC.LftVar.monadLift_inj] at hα
       subst hα hτp hσ
@@ -181,11 +181,11 @@ private theorem bcWrite_mutBorrow_inv {α : Option Lifetime}
 
 /-- `Write-SharedBorrow` inversion. -/
 private theorem bcWrite_shrBorrow_inv {α : Option Lifetime}
-    {σ τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.shrBorrow α σ) (.deref :: Pi) τ_n out) :
-    ∃ σ' : BC.Value, out = .shrBorrow α σ' ∧ BC.Write σ Pi τ_n σ' := by
+    {σ τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.shrBorrow α σ) (.deref :: Pi) τ_n out) :
+    ∃ σ' : BC.Ty, out = .shrBorrow α σ' ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
-  | derefShrBorrow hv hprojs hout hinner =>
+  | shrBorrow hv hprojs hout hinner =>
       injection hv with hα hσ
       rw [BC.LftVar.monadLift_inj] at hα
       subst hα hσ
@@ -196,9 +196,9 @@ private theorem bcWrite_shrBorrow_inv {α : Option Lifetime}
 
 /-- `Write-MutableLoan` inversion. -/
 private theorem bcWrite_mutLoan_inv {α : Option Lifetime}
-    {σ τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.mutLoan α σ) (.loan :: Pi) τ_n out) :
-    ∃ σ' : BC.Value, out = .mutLoan α σ' ∧ BC.Write σ Pi τ_n σ' := by
+    {σ τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.mutLoan α σ) (.loan :: Pi) τ_n out) :
+    ∃ σ' : BC.Ty, out = .mutLoan α σ' ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
   | mutLoan hv hprojs hout hinner =>
       injection hv with hα hσ
@@ -211,9 +211,9 @@ private theorem bcWrite_mutLoan_inv {α : Option Lifetime}
 
 /-- `Write-SharedLoan` inversion. -/
 private theorem bcWrite_shrLoan_inv {α : Option Lifetime}
-    {σ τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.shrLoan α σ) (.loan :: Pi) τ_n out) :
-    ∃ σ' : BC.Value, out = .shrLoan α σ' ∧ BC.Write σ Pi τ_n σ' := by
+    {σ τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.shrLoan α σ) (.loan :: Pi) τ_n out) :
+    ∃ σ' : BC.Ty, out = .shrLoan α σ' ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
   | shrLoan hv hprojs hout hinner =>
       injection hv with hα hσ
@@ -225,11 +225,11 @@ private theorem bcWrite_shrLoan_inv {α : Option Lifetime}
   | _ => grind
 
 /-- `Write-Tuple` inversion. -/
-private theorem bcWrite_tuple_inv {τs : List BC.Value} {i : Nat}
-    {τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.tuple τs) (.field i :: Pi) τ_n out) :
-    ∃ σ σ' : BC.Value,
-      τs[i]? = some σ ∧ out = .tuple (τs.set i σ') ∧ BC.Write σ Pi τ_n σ' := by
+private theorem bcWrite_tuple_inv {τs : List BC.Ty} {i : Nat}
+    {τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.tuple τs) (.field i :: Pi) τ_n out) :
+    ∃ σ σ' : BC.Ty,
+      τs[i]? = some σ ∧ out = .tuple (τs.set i σ') ∧ BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
   | fieldTuple hv hlookup hprojs hout hinner =>
       injection hv with hτs
@@ -242,12 +242,12 @@ private theorem bcWrite_tuple_inv {τs : List BC.Value} {i : Nat}
 
 /-- `Write-Cons` inversion. -/
 private theorem bcWrite_cons_inv {T : String} {n : Nat}
-    {τs υs : List BC.Value} {f : Nat}
-    {τ_n out : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.cons T n τs υs) (.field f :: Pi) τ_n out) :
-    ∃ σ σ' : BC.Value,
+    {τs υs : List BC.Ty} {f : Nat}
+    {τ_n out : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.cons T n τs υs) (.field f :: Pi) τ_n out) :
+    ∃ σ σ' : BC.Ty,
       υs[f]? = some σ ∧ out = .cons T n τs (υs.set f σ') ∧
-      BC.Write σ Pi τ_n σ' := by
+      BC.Ty.Write σ Pi τ_n σ' := by
   cases h with
   | fieldCons hv hlookup hprojs hout hinner =>
       injection hv with hT hn hτs hυs
@@ -280,7 +280,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
       {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
       {v : Value} {π : Path} {T : String} {T_d : BC.TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List BC.Value},
+      {αs : List (Option Lifetime)} {τs : List BC.Ty},
     Env.WellFormedAndLive D Δ Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     D.HasTypeDecl T T_d →
@@ -291,7 +291,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     Value.AllValidLifetimes Γ v →
     Env.ZeroReach Ω V v →
     ∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
       PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v ∧
       SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
@@ -300,7 +300,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   induction m using Nat.strong_induction_on with
   | h m decrV =>
   intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
-  generalize htarget : BC.Value.adt T αs τs = target at hrel
+  generalize htarget : BC.Ty.adt T αs τs = target at hrel
   rw [coeLft_eq_map] at htarget
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -376,7 +376,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | resBorrow hv ha hb hm hf hs =>
       rw [← htarget] at hs
       have hh := hs.toShape
-      simp only [BC.Value.shape, reduceCtorEq] at hh
+      simp only [BC.Ty.shape, reduceCtorEq] at hh
   | mutLoan hv hle hmem hshared =>
       /- A concrete mutable loan is anchored at its *initial* lifetime `α₀`,
          which `Value.AllValidLifetimes` keeps live, so the loan's BC image
@@ -442,7 +442,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
 private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId} {p : BC.Place}
     {v : Value} {π : Path} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hacyc : Ω.BorrowDepAcyclic) (hVsub : V ⊆ Ω.loanSet)
     (hVcard : Ω.loanSet.card - V.card ≤ m)
@@ -450,7 +450,7 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hrel : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
     (hal : v.AllValidLifetimes Γ) (hzr : Env.ZeroReach Ω V v) :
     ∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v ∧
       SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
@@ -464,11 +464,11 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem bcSharedSubtype_mutLoan_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
-    {τs fields : List BC.Value}
+    {α : Option Lifetime} {σ : BC.Ty} {T : String} {c : Nat}
+    {τs fields : List BC.Ty}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ.toBC Γ σ (.cons T c τs fields) :=
-  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
+  ⟨h.mutLoan_cons_dead, BC.SubtypeM.trans (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
 
 /-- Normalize a shared constructor view without changing its constructor index.
     Cyclic redirection uses the existing zero-reach budget and acyclicity. -/
@@ -476,7 +476,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
       {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
       {v : Value} {π : Path} {T : String} {c : Nat}
-      {τs fields : List BC.Value},
+      {τs fields : List BC.Ty},
     Env.WellFormedAndLive D Δ Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     (k = .immut ∨ ∃ γ, k = .deref γ) →
@@ -486,14 +486,14 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     Value.AllValidLifetimes Γ v →
     Env.ZeroReach Ω V v →
     ∃ (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
       PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v := by
   intro m
   induction m using Nat.strong_induction_on with
   | h m decrV =>
     intro Γ Ω V pre ρ root P k v π T c τs fields
       hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
-    generalize htarget : BC.Value.cons T c τs fields = target at hrel
+    generalize htarget : BC.Ty.cons T c τs fields = target at hrel
     induction hrel generalizing pre ρ root P k π with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases htarget.trans ht
@@ -560,7 +560,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | resBorrow hv ha hb hm hf hs =>
         rw [← htarget] at hs
         have hh := hs.toShape
-        simp only [BC.Value.shape, reduceCtorEq] at hh
+        simp only [BC.Ty.shape, reduceCtorEq] at hh
     | activatedResLoan | activatedResBorrow | cyclicResBorrow
     | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
     | mutLoan hv hle hmem hs =>
@@ -618,11 +618,11 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     under the source simulation's existing well-formedness and acyclicity. -/
 theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String} {c : Nat}
-    {τs fields : List BC.Value}
+    {τs fields : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.cons T c τs fields) π) :
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.cons T c τs fields) π) :
     ∃ (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -637,12 +637,12 @@ theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
 
 theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String}
-    {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v := by
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
@@ -662,9 +662,9 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {Ω : Env} {p : BC.Place} {π : BC.Path} {T : String} {T_d : BC.TypeDecl}
     {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {αs₀ : Option (List (Option Lifetime))}
-    {τs τs₀ : List BC.Value} {vs : List Value} {π_v : Path}
+    {τs τs₀ : List BC.Ty} {vs : List Value} {π_v : Path}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) :
     SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
@@ -694,8 +694,8 @@ the two type bounds alone do not establish that linkage. -/
     and wrote `τ_n` into, giving `σ'` — and a refined initial view for *that*
     borrow completes the exact write. Checked preservation is proved separately. -/
 private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Α : BC.LftSet) (τ_p τ_n : BC.Value)
-    (v : Value) (P : Projs) (τ' : BC.Value) : Prop :=
+    (Α : BC.LftSet) (τ_p τ_n : BC.Ty)
+    (v : Value) (P : Projs) (τ' : BC.Ty) : Prop :=
   (∃ (R : PathElems) (Α_w : BC.LftSet) (w : Value),
     WriteRead v R w ∧ Α_w = Value.alphaAt Γ Α v R ∧
     w.WellFormed D Δ Γ Α_w ∧ w.AllValidLifetimes Γ ∧
@@ -705,16 +705,16 @@ private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∀ w', w'.toBC = τ_n →
       ∃ v', v'.toBC = τ' ∧ Write v R w' v') ∨
   (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-     (τ₀ : BC.Value) (α : Option Lifetime) (σ σ' : BC.Value) (Q : Projs)
+     (τ₀ : BC.Ty) (α : Option Lifetime) (σ σ' : BC.Ty) (Q : Projs)
      (Pi_b : BC.PathElems),
     WriteRead v R (.shrBorrow ℓ α₀ τ₀ α σ) ∧
     VisibleViewSpine Γ v R (.shrBorrow ℓ α₀ τ₀ α σ) ∧ α ≠ none ∧
-    BC.Access Γ σ Q .immut τ_p Pi_b ∧
-    BC.Write σ Pi_b τ_n σ' ∧
+    BC.Ty.PlaceProj Γ σ Q .immut τ_p Pi_b ∧
+    BC.Ty.Write σ Pi_b τ_n σ' ∧
     (∀ Ω pre w π, PlaceEval Γ Ω (pre ++ R)
       (.shrBorrow ℓ α₀ τ₀ α σ) (.deref :: Q) .immut w π →
       PlaceEval Γ Ω pre v P .immut w π) ∧
-    ∀ τ'₀ : BC.Value,
+    ∀ τ'₀ : BC.Ty,
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ σ' →
       ∃ v', v'.toBC = τ' ∧
@@ -726,8 +726,8 @@ private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     and `f` composed into its continuation. -/
 private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α Α' : BC.LftSet}
-    {τ_p τ_n : BC.Value} {v w : Value} {P P' : Projs}
-    {τ' τ'' : BC.Value} (e : PathElem)
+    {τ_p τ_n : BC.Ty} {v w : Value} {P P' : Projs}
+    {τ' τ'' : BC.Ty} (e : PathElem)
     (hstep : ∀ {R : PathElems} {r : Value}, WriteRead w R r → WriteRead v (e :: R) r)
     (hspine : ∀ {R : PathElems} {r : Value},
       VisibleViewSpine Γ w R r → VisibleViewSpine Γ v (e :: R) r)
@@ -768,37 +768,37 @@ private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨v', htov, hmap⟩ := f w' htow
       exact ⟨v', htov, hmap hwrite⟩
 
-private def _root_.BorrowCheck.BC.Value.BlockedAdtAccess (Γ : LftCtx) : BC.Value → Prop
+private def _root_.BorrowCheck.BC.Ty.BlockedAdtAccess (Γ : LftCtx) : BC.Ty → Prop
   | .lit _ | .var _ | .bot _ | .resBorrow .. => True
   | .mutBorrow none _ _ | .shrBorrow none _ => True
   | .mutLoan α _ => ¬ BC.LftDead Γ (BC.LftVar.toFree? α)
   | .resLoan α .. => BC.LftDead Γ (BC.LftVar.toFree? α)
   | _ => False
 
-private theorem _root_.BorrowCheck.BC.Access.not_from_blocked
-    {Γ : LftCtx} {source : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
-    {T : String} {as : List (Option Lifetime)} {ts : List BC.Value}
-    (ha : BC.Access Γ source P k (.adt T as ts) Pi)
+private theorem _root_.BorrowCheck.BC.Ty.PlaceProj.not_from_blocked
+    {Γ : LftCtx} {source : BC.Ty} {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
+    {T : String} {as : List (Option Lifetime)} {ts : List BC.Ty}
+    (ha : BC.Ty.PlaceProj Γ source P k (.adt T as ts) Pi)
     (hb : source.BlockedAdtAccess Γ) : False := by
   cases ha with
   | base hp ht hPi => subst source; exact hb
-  | enterMutableLoan hv hd hp hPi hi =>
+  | enterMutLoan hv hd hp hPi hi =>
       subst hv
-      simp only [BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
+      simp only [BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
       exact hb hd
-  | enterReservedLoan hv hl hk hp hPi hi =>
+  | enterResLoan hv hl hk hp hPi hi =>
       subst hv
-      simp only [BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
+      simp only [BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
       exact hl.not_dead hb
   | derefBox hv hp hPi hi | derefMutBorrow hv hp hPi hk hi
-  | derefSharedBorrow hv hp hPi hk hi | enterSharedLoan hv hk hp hPi hi
+  | derefShrBorrow hv hp hPi hk hi | enterShrLoan hv hk hp hPi hi
   | fieldTuple hv hg hp hPi hi | fieldCons hv hg hp hPi hi =>
       subst hv
       exact hb
 
 private theorem UpdateViewOutcome.base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {v : Value} {τ_p τ_n : BC.Value}
+    {v : Value} {τ_p τ_n : BC.Ty}
     (hw : v.WellFormed D Δ Γ Α) (hl : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) (hto : v.toBC = τ_p)
     (hsl : ¬ v.IsSharedLoan) (hfml : ¬ v.IsFakeMutLoan) :
@@ -807,10 +807,10 @@ private theorem UpdateViewOutcome.base
     fun Ω pre => ⟨pre, PlaceEval.base (Ω := Ω) rfl rfl⟩,
     fun w ht => ⟨w, ht, .base rfl rfl⟩⟩
 
-private theorem bcWrite_resLoan_inv {a b : Option Lifetime} {p c f value out : BC.Value}
+private theorem bcWrite_resLoan_inv {a b : Option Lifetime} {p c f value out : BC.Ty}
     {Pi : BC.PathElems}
-    (h : BC.Write (.resLoan a p c b f) (.loan :: Pi) value out) :
-    ∃ current, out = .resLoan a p current b f ∧ BC.Write c Pi value current := by
+    (h : BC.Ty.Write (.resLoan a p c b f) (.loan :: Pi) value out) :
+    ∃ current, out = .resLoan a p current b f ∧ BC.Ty.Write c Pi value current := by
   cases h with
   | resLoan hv hp hout hi =>
       injection hv with ha' hp' hc' hb' hf'
@@ -818,8 +818,8 @@ private theorem bcWrite_resLoan_inv {a b : Option Lifetime} {p c f value out : B
       subst ha' hp' hc' hb' hf'
       cases hp; subst hout
       exact ⟨_, rfl, hi⟩
-  | base hp hout => cases hp
-  | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv | shrLoan hv
+  | empty hp hout => cases hp
+  | derefBox hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv
   | fieldTuple hv | fieldCons hv => cases hv
 
 set_option maxRecDepth 2048 in
@@ -828,12 +828,12 @@ set_option maxRecDepth 2048 in
     assuming the legacy `UpdateView` judgement can enter a reservation. -/
 private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {T : String} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {Α : BC.LftSet} {v : Value}
-    {τ τ' τ_n : BC.Value} {P : Projs} {Pi : BC.PathElems}
+    {τs : List BC.Ty} {Α : BC.LftSet} {v : Value}
+    {τ τ' τ_n : BC.Ty} {P : Projs} {Pi : BC.PathElems}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α)
     (hl : v.AllValidLifetimes Γ) (hclosed : v.ClosedCycles) (hto : v.toBC = τ)
-    (ha : BC.Access Γ τ P .immut (.adt T αs τs) Pi)
-    (hwrite : BC.Write τ Pi τ_n τ') :
+    (ha : BC.Ty.PlaceProj Γ τ P .immut (.adt T αs τs) Pi)
+    (hwrite : BC.Ty.Write τ Pi τ_n τ') :
     UpdateViewOutcome D Δ Γ Α (.adt T αs τs) τ_n v P τ' := by
   subst τ
   cases v with
@@ -841,41 +841,41 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases q with
       | none =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess])).elim
       | some tag =>
           obtain ⟨s, transparent⟩ := tag
           cases transparent with
           | false =>
               exact (ha.not_from_blocked (by
-                simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+                simp only [Value.toBC, BC.Ty.BlockedAdtAccess])).elim
           | true =>
               simp only [Value.toBC] at ha
               cases ha with
               | base hp ht hPi => cases ht
-              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-              | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
+              | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+              | enterShrLoan hv | fieldTuple hv | fieldCons hv | enterResLoan hv => cases hv
   | ifThenElse s b child τ_i_0 other =>
       cases b with
       | false | true =>
           simp only [Value.toBC] at ha
           cases ha with
           | base hp ht hPi => cases ht
-          | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-          | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
+          | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+          | enterShrLoan hv | fieldTuple hv | fieldCons hv | enterResLoan hv => cases hv
   | var | bot | activatedResBorrow =>
-      exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+      exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Ty.BlockedAdtAccess])).elim
   | fnPtr f αs' τ_fn =>
       obtain ⟨n, C, τs_fn, τ_ret, rfl⟩ := hw.fnPtr_shape
       simp only [Value.toBC] at ha
       cases ha with
       | base hp ht hPi => cases ht
-      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-      | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
+      | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+      | enterShrLoan hv | fieldTuple hv | fieldCons hv | enterResLoan hv => cases hv
   | resBorrow res =>
       cases res with
       | false => exact ((hw.2.2.2.1 rfl).not_live hl.2.1).elim
       | true =>
-          exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+          exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Ty.BlockedAdtAccess])).elim
   | cyclicMutLoan => exact hclosed.root_not_target.elim
   | cyclicResBorrow => exact hclosed.cyclicResBorrow_elim.elim
   | mutLoan vis ℓ a₀ a f ts =>
@@ -883,59 +883,59 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => exact ((hw.2.1 rfl).not_live hl.2.1).elim
       | true =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess]
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess]
             exact fun hd => hd.not_live hl.2.1)).elim
   | virtualMutLoan a₀ a child f ts =>
       exact (ha.not_from_blocked (by
-        simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
+        simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
         exact fun hd => hd.not_live hl.2.1)).elim
   | cyclicResLoan vis ℓ Α_c b₀ b f ts child =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hl.2.1).elim
       | true =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
             exact fun hd => hd.not_live hl.2.1)).elim
   | activatedResLoan a p c b f child =>
       exact (ha.not_from_blocked (by
-        simpa only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
+        simpa only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
           using hw.1)).elim
   | deadMutBorrow a τ_p_0 p τ_c_0 c ov =>
       have hd : BC.LftDead Γ a := by
         cases ov with
         | none => exact hw.2.1
         | some _ => exact hw.2.1
-      have hla : BC.LftLiveOpt Γ a := by
+      have hla : BC.LftValid Γ a := by
         cases ov with
         | none => exact hl.1
         | some _ => exact hl.1
       cases a with
-      | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hla))).elim
+      | some a => exact (hd.not_live (BC.LftValid_some.mp (hla))).elim
       | none =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | deadShrBorrow a τ₀ t ov =>
       have hd : BC.LftDead Γ a := by
         cases ov with
         | none => exact hw.1
         | some _ => exact hw.1
-      have hla : BC.LftLiveOpt Γ a := by
+      have hla : BC.LftValid Γ a := by
         cases ov with
         | none => exact hl.1
         | some _ => exact hl.1
       cases a with
-      | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hla))).elim
+      | some a => exact (hd.not_live (BC.LftValid_some.mp (hla))).elim
       | none =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | cyclicMutBorrow ℓ Α_c a τ_p_0 p τ_c_0 c child =>
       cases a with
-      | some a => exact (hw.2.1.not_live (BC.LftLiveOpt_some.mp (hl.1))).elim
+      | some a => exact (hw.2.1.not_live (BC.LftValid_some.mp (hl.1))).elim
       | none =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | box child =>
       simp only [Value.toBC] at ha hwrite
@@ -950,8 +950,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           refine ⟨.box w, ?_, fun hr => .derefBox rfl rfl rfl hr⟩
           simp only [Value.toBC, hw]
       | base hp ht hPi => cases ht
-      | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv | enterSharedLoan hv
-      | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+      | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv | enterShrLoan hv
+      | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | mutBorrow ℓ a₀ a p₀ p child =>
       simp only [Value.toBC] at ha hwrite
       cases a with
@@ -969,15 +969,15 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine ⟨.mutBorrow ℓ a₀ (some a) p₀ p w, ?_, fun hr => .derefMutBorrow rfl rfl rfl hr⟩
               simp only [Value.toBC, hw]
           | base hp ht hPi => cases ht
-          | derefBox hv | derefSharedBorrow hv | enterMutableLoan hv | enterSharedLoan hv
-          | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+          | derefBox hv | derefShrBorrow hv | enterMutLoan hv | enterShrLoan hv
+          | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | shrBorrow ℓ a₀ initial a current =>
       simp only [Value.toBC] at ha hwrite
       cases a with
       | none => exact (ha.not_from_blocked trivial).elim
       | some a =>
           cases ha with
-          | derefSharedBorrow hv hP hPi hk ha =>
+          | derefShrBorrow hv hP hPi hk ha =>
               cases hv; subst P; subst Pi
               obtain ⟨out, rfl, hw⟩ := bcWrite_shrBorrow_inv hwrite
               refine .inr ⟨[], ℓ, a₀, initial, some a, current, out, _, _,
@@ -992,8 +992,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               · intro initial' hb ht
                 exact ⟨.shrBorrow ℓ a₀ initial' (some a) out, by simp only [Value.toBC], .base rfl rfl⟩
           | base hp ht hPi => cases ht
-          | derefBox hv | derefMutBorrow hv | enterMutableLoan hv | enterSharedLoan hv
-          | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+          | derefBox hv | derefMutBorrow hv | enterMutLoan hv | enterShrLoan hv
+          | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
       cases vis with
       | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hl.2.2.1).elim
@@ -1001,12 +1001,12 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases res with
           | false =>
               exact (ha.not_from_blocked (by
-                simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
+                simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
                 exact fun hd => (hd.leDead hw.2.1).not_live hl.2.2.1)).elim
           | true =>
               simp only [Value.toBC] at ha hwrite
               cases ha with
-              | enterReservedLoan hv hα hk hP hPi ha =>
+              | enterResLoan hv hα hk hP hPi ha =>
                   injection hv with ha' hp' hc' hb' hf'
                   rw [BC.LftVar.monadLift_inj] at ha' hb'
                   subst ha' hp' hc' hb' hf'; subst P; subst Pi
@@ -1019,8 +1019,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                   refine ⟨.resLoan true ℓ a₀ a p w true b₀ b f ts, ?_, fun hr => .resLoan rfl rfl rfl hr⟩
                   simp only [Value.toBC, hw]
               | base hp ht hPi => cases ht
-              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-              | enterSharedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+              | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+              | enterShrLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | shrLoan vis ℓ a child =>
       cases vis with
       | false =>
@@ -1034,7 +1034,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC] at ha hwrite
           cases ha with
-          | enterSharedLoan hv hk hP hPi ha =>
+          | enterShrLoan hv hk hP hPi ha =>
               injection hv with ha' hc'
               rw [BC.LftVar.monadLift_inj] at ha'
               subst ha' hc'; subst P; subst Pi
@@ -1047,12 +1047,12 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine ⟨.shrLoan true ℓ a w, ?_, fun hr => .shrLoan rfl rfl rfl hr⟩
               simp only [Value.toBC, hw]
           | base hp ht hPi => cases ht
-          | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-          | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+          | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+          | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | fakeMutLoan a child =>
       simp only [Value.toBC] at ha hwrite
       cases ha with
-      | enterMutableLoan hv hd hP hPi ha =>
+      | enterMutLoan hv hd hP hPi ha =>
           injection hv with ha' hc'
           rw [BC.LftVar.monadLift_inj] at ha'
           subst ha' hc'; subst P; subst Pi
@@ -1065,8 +1065,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           refine ⟨.fakeMutLoan a w, ?_, fun hr => .fakeMutLoan rfl rfl rfl hr⟩
           simp only [Value.toBC, hw]
       | base hp ht hPi => cases ht
-      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterSharedLoan hv
-      | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+      | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterShrLoan hv
+      | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | tuple vs =>
       simp only [Value.toBC] at ha hwrite
       cases ha with
@@ -1093,8 +1093,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl rfl hr⟩
           simp only [Value.toBC, List.map_set, hw]
       | base hp ht hPi => cases ht
-      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-      | enterSharedLoan hv | enterReservedLoan hv | fieldCons hv => cases hv
+      | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+      | enterShrLoan hv | enterResLoan hv | fieldCons hv => cases hv
   | adt U n cons as args vs =>
       cases cons with
       | false =>
@@ -1111,8 +1111,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                   subst τ'
                   exact UpdateViewOutcome.base hw hl hclosed (by simpa only [Value.toBC] using ht.symm)
                     (by simp [Value.IsSharedLoan]) (by simp [Value.IsFakeMutLoan])
-              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-              | enterSharedLoan hv | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+              | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+              | enterShrLoan hv | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
       | true =>
           simp only [Value.toBC] at ha hwrite
           cases ha with
@@ -1143,8 +1143,8 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                 .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl rfl hr⟩
               simp only [Value.toBC, List.map_set, hw]
           | base hp ht hPi => cases ht
-          | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-          | enterSharedLoan hv | enterReservedLoan hv | fieldTuple hv => cases hv
+          | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
+          | enterShrLoan hv | enterResLoan hv | fieldTuple hv => cases hv
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1159,9 +1159,9 @@ decreasing_by
     the continuation that writes a chosen initial view at that same node.
     Invariant preservation additionally requires actual linkage of that view. -/
 def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Value) (Ω_c : BC.Env) : Prop :=
+    (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
   ∃ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
-      (τ₀ : BC.Value) (α : Option Lifetime) (σ σ' : BC.Value) (Q : Projs)
+      (τ₀ : BC.Ty) (α : Option Lifetime) (σ σ' : BC.Ty) (Q : Projs)
       (Pi_b : BC.PathElems),
     EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ) ∧
     Ω.findVarPos p.var = some π_b.pos ∧
@@ -1170,8 +1170,8 @@ def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (∀ root, Ω.lookup π_b.pos = some root →
       VisibleViewSpine Γ root π_b.projs (.shrBorrow ℓ α₀ τ₀ α σ)) ∧
     α ≠ none ∧
-    BC.Access Γ σ Q .immut τ_p Pi_b ∧
-    BC.Write σ Pi_b τ_n σ' ∧
+    BC.Ty.PlaceProj Γ σ Q .immut τ_p Pi_b ∧
+    BC.Ty.Write σ Pi_b τ_n σ' ∧
     (∀ w π, PlaceEval Γ Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ)
       (.deref :: Q) .immut w π → Place Γ Ω p .immut w π) ∧
     ∀ τ'₀,
@@ -1184,7 +1184,7 @@ def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     or a shared leaf. Both continuations identify the exact environment write,
     so later preservation proofs can retain the chosen leaf's properties. -/
 def UpdateViewPlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Value) (Ω_c : BC.Env) : Prop :=
+    (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
   (∃ (π_w : Path) (Α_w : BC.LftSet) (w : Value),
     EnvRead Ω π_w w ∧
     Ω.findVarPos p.var = some π_w.pos ∧
@@ -1203,12 +1203,12 @@ def UpdateViewPlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     conversion without requiring a physical conversion at a shared leaf. -/
 theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {τ_n : BC.Value}
+    {T : String} {αs : List (Option Lifetime)} {τs : List BC.Ty}
+    {τ_n : BC.Ty}
     (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
-    (hwr : BC.EnvWrite Ω.toBC π τ_n Ω_c) :
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hwr : BC.Env.Write Ω.toBC π τ_n Ω_c) :
     UpdateViewPlaceOutcome D Δ Γ Ω p (.adt T αs τs) τ_n Ω_c := by
   have hwfE : Env.WellFormedAndLive D Δ Γ Ω := by
     have h := hinv.core.wellFormedAndLive
@@ -1230,7 +1230,7 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hwfE.bindingsWf (b_l, v_b) hmem_l
           have hal_b : v_b.AllValidLifetimes Γ := hwfE.allLive (b_l, v_b) hmem_l
           have hout := (show UpdateViewOutcome D Δ Γ ∅
-              (.adt T αs τs) τ_n v_b p.elems out_r from
+              (.adt T αs τs) τ_n v_b p.projs out_r from
             updateView_of_access hD hwf_b hal_b (hccE.root hlook_l)
               hto_eq hacc_inner hwrite_r)
           have finish : ∀ {R w}, (∃ v_new,
@@ -1246,7 +1246,7 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             subst hbval
             subst hbrval
             have hx : x_r = p.var := by
-              rw [BC.Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind_r
+              rw [BC.Env.pos, List.findIdx?_eq_some_iff_getElem] at hfind_r
               obtain ⟨hlt, hp, -⟩ := hfind_r
               have hget : Ω.toBC.bindings[i_r] = (x_r, old_r') :=
                 Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans hget_r)
@@ -1302,7 +1302,7 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     properties and the precise write that installs that same witness.
     This is not a claim that arbitrary allowed updates preserve invariants. -/
 def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Value) (Ω_c : BC.Env) : Prop :=
+    (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
   ∃ (π_w : Path) (w : Value) (Ω_l : Env),
     EnvRead Ω π_w v ∧
     Ω.findVarPos p.var = some π_w.pos ∧
@@ -1338,13 +1338,13 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
-    {τs τs₀ : List BC.Value}
+    {τs τs₀ : List BC.Ty}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
-    (hwr : BC.EnvWrite Ω.toBC π
+    (hwr : BC.Env.Write Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
     PhysicalViewUpdatePlaceResult D Δ Γ Ω p
       (.adt T c cons αs₀ τs₀ vs) (.adt T αs τs)
@@ -1437,7 +1437,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 theorem PhysicalViewUpdatePlaceResult.refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hT : D.HasTypeDecl T T_d)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
@@ -1450,12 +1450,12 @@ theorem PhysicalViewUpdatePlaceResult.refines
     halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
-  obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Value.WellFormedL.cons_iff.mp hwfBC).2.1
+  obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Ty.WellFormedL.cons_iff.mp hwfBC).2.1
   have hdecl := hT'.unique hT
   subst T_d'
   have hsrc := hwf.toBC
   rw [hto] at hsrc
-  obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := BC.Value.WellFormedL.adt_iff.mp hsrc
+  obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := BC.Ty.WellFormedL.adt_iff.mp hsrc
   obtain rfl := hT.unique hd
   have hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
@@ -1475,7 +1475,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
 theorem PhysicalViewUpdatePlaceResult.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hT : D.HasTypeDecl T T_d)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)

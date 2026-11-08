@@ -23,7 +23,7 @@ private theorem read_avoiding_leaf {Ω Ω' : Env} {π ρ : Path} {old new u : Va
 
 theorem EnvWrite.clear_reservedBorrow_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts) none) Ω') :
@@ -205,7 +205,7 @@ theorem EnvWrite.unwrap_loan_weak
 
 theorem EnvWrite.unwrap_reservedLoan_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π_l : Path}
-    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value} {current : Value}
+    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Ty} {ts : List BC.Ty} {current : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current))
     (hw : EnvWrite Ω π_l current Ω')
@@ -217,7 +217,7 @@ theorem EnvWrite.unwrap_reservedLoan_weak
 theorem Env.reservedReturn_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b β' : Option Lifetime} {f b₀ b p : BC.Value} {ts ps : List BC.Value}
+    {β_b β' : Option Lifetime} {f b₀ b p : BC.Ty} {ts ps : List BC.Ty}
     {current cut vp vf : Value} {Α_c Α_p Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hl : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current))

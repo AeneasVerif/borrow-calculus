@@ -13,10 +13,10 @@ structure ReservedDescriptor where
   family : Nat
   loan : LoanId
   realLifetimes : List Lifetime
-  base : BC.Value
+  base : BC.Ty
   fixedCurrent : Option Value
   cycleSet : BC.LftSet
-  contract : BC.Value
+  contract : BC.Ty
 
 def ReservedDescriptor.key (d : ReservedDescriptor) :=
   (d.family, d.loan, d.realLifetimes, d.base, d.fixedCurrent, d.cycleSet)
@@ -30,7 +30,7 @@ theorem ReservedDescriptor.Rel.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 theorem ReservedDescriptor.Rel.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {a b c : ReservedDescriptor} (h : Rel D Δ Γ a b) (h' : Rel D Δ Γ b c) :
-    Rel D Δ Γ a c := ⟨h.1.trans h'.1, .transRule h'.2 h.2⟩
+    Rel D Δ Γ a c := ⟨h.1.trans h'.1, BC.SubtypeM.trans h'.2 h.2⟩
 
 def Value.reservedDescriptor : Value → Option ReservedDescriptor
   | .resLoan _ ℓ a₀ _ p _ _ b₀ _ f _ => some ⟨0, ℓ, [a₀, b₀], f, none, ∅, p⟩
@@ -264,7 +264,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem Subtype.cyclicResLoan_current_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vis vis' : Bool} {ℓ ℓ' : LoanId}
-    {b₀ β b'₀ β' : Lifetime} {f f' : BC.Value} {ts ts' : List BC.Value} {c c' : Value}
+    {b₀ β b'₀ β' : Lifetime} {f f' : BC.Ty} {ts ts' : List BC.Ty} {c c' : Value}
     (h : Subtype D Δ Γ Α Λ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)
       (.cyclicResLoan vis' ℓ' Α_c b'₀ β' f' ts' c')) : c = c' := by
   have hr := h.reservedRecords
@@ -554,7 +554,7 @@ theorem Value.reservedRecords_index_eq {v : Value} {i j : Nat}
       (a := ⟨j, hj⟩) (b := ⟨i, hi⟩) hgt) h.symm
 
 theorem ReservedDescriptor.eq_of_key {d : ReservedDescriptor} {family : Nat} {ℓ : LoanId}
-    {ls : List Lifetime} {base : BC.Value} {fixed : Option Value} {cs : BC.LftSet}
+    {ls : List Lifetime} {base : BC.Ty} {fixed : Option Value} {cs : BC.LftSet}
     (h : d.key = (family, ℓ, ls, base, fixed, cs)) :
     d = ⟨family, ℓ, ls, base, fixed, cs, d.contract⟩ := by
   cases d with
@@ -564,7 +564,7 @@ theorem ReservedDescriptor.eq_of_key {d : ReservedDescriptor} {family : Nat} {�
       rfl
 
 theorem Value.reservedDescriptor_resLoan {v : Value} {ℓ : LoanId} {a₀ b₀ : Lifetime}
-    {p f : BC.Value} {cs : BC.LftSet}
+    {p f : BC.Ty} {cs : BC.LftSet}
     (h : v.reservedDescriptor = some ⟨0, ℓ, [a₀, b₀], f, none, cs, p⟩) :
     ∃ res α c vis β ts, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts := by
   cases v with
@@ -577,7 +577,7 @@ theorem Value.reservedDescriptor_resLoan {v : Value} {ℓ : LoanId} {a₀ b₀ :
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_resBorrow {v : Value} {ℓ : LoanId} {a₀ b₀ : Lifetime}
-    {p f : BC.Value} {cs : BC.LftSet}
+    {p f : BC.Ty} {cs : BC.LftSet}
     (h : v.reservedDescriptor = some ⟨1, ℓ, [a₀, b₀], p, none, cs, f⟩) :
     ∃ res α ts β f₀, v = .resBorrow res ℓ a₀ α p ts b₀ β f₀ f := by
   cases v with
@@ -590,7 +590,7 @@ theorem Value.reservedDescriptor_resBorrow {v : Value} {ℓ : LoanId} {a₀ b₀
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_cyclicResLoan {v : Value} {ℓ : LoanId} {b₀ : Lifetime}
-    {f : BC.Value} {c : Value} {bound : BC.Value}
+    {f : BC.Ty} {c : Value} {bound : BC.Ty}
     (h : v.reservedDescriptor = some ⟨2, ℓ, [b₀], f, some c, Α_c, bound⟩) :
     ∃ vis β ts, v = .cyclicResLoan vis ℓ Α_c b₀ β f ts c ∧ bound = f := by
   cases v with
@@ -603,7 +603,7 @@ theorem Value.reservedDescriptor_cyclicResLoan {v : Value} {ℓ : LoanId} {b₀ 
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_cyclicResBorrow {v : Value} {ℓ : LoanId} {b₀ : Lifetime}
-    {p f : BC.Value}
+    {p f : BC.Ty}
     (h : v.reservedDescriptor = some ⟨3, ℓ, [b₀], p, none, Α_c, f⟩) :
     ∃ β ts f₀, v = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := by
   cases v with
@@ -805,7 +805,7 @@ theorem Env.ReservedRecordsRel.unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 theorem Env.ReservedRecordsRel.resLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hr : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₀ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan res₀ ℓ a₀ α₀ p₀ c₀ vis₀ b₀ β₀ f ts₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
@@ -818,7 +818,7 @@ theorem Env.ReservedRecordsRel.resLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {
 theorem Env.ReservedRecordsRel.resLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₁ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan res₁ ℓ a₀ α₁ p₁ c₁ vis₁ b₀ β₁ f ts₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
@@ -831,7 +831,7 @@ theorem Env.ReservedRecordsRel.resLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {
 theorem Env.ReservedRecordsRel.resBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
-    {p g f : BC.Value} {ts : List BC.Value}
+    {p g f : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω' π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₀ α₀ ts₀ β₀ g₀ f₀, EnvRead Ω ρ (.resBorrow res₀ ℓ a₀ α₀ p ts₀ b₀ β₀ g₀ f₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
@@ -844,7 +844,7 @@ theorem Env.ReservedRecordsRel.resBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.ReservedRecordsRel.resBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
-    {p g f : BC.Value} {ts : List BC.Value}
+    {p g f : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₁ α₁ ts₁ β₁ g₁ f₁, EnvRead Ω' ρ (.resBorrow res₁ ℓ a₀ α₁ p ts₁ b₀ β₁ g₁ f₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
@@ -857,7 +857,7 @@ theorem Env.ReservedRecordsRel.resBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.ReservedRecordsRel.cyclicResLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
-    {f : BC.Value} {ts : List BC.Value} {c : Value}
+    {f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hr : EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ ρ vis₀ β₀ ts₀, EnvRead Ω ρ (.cyclicResLoan vis₀ ℓ Α_c b₀ β₀ f ts₀ c) ∧
       ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
@@ -870,7 +870,7 @@ theorem Env.ReservedRecordsRel.cyclicResLoan_origin {D : BC.DeclCtx} {Δ : TyVar
 theorem Env.ReservedRecordsRel.cyclicResLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
-    {f : BC.Value} {ts : List BC.Value} {c : Value}
+    {f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ ρ vis₁ β₁ ts₁, EnvRead Ω' ρ (.cyclicResLoan vis₁ ℓ Α_c b₀ β₁ f ts₁ c) ∧
       ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
@@ -883,7 +883,7 @@ theorem Env.ReservedRecordsRel.cyclicResLoan_target {D : BC.DeclCtx} {Δ : TyVar
 theorem Env.ReservedRecordsRel.cyclicResBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {g f p : BC.Value} {ts : List BC.Value}
+    {g f p : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₀ ts₀ g₀ f₀, EnvRead Ω ρ (.cyclicResBorrow ℓ Α_c b₀ β₀ g₀ f₀ p ts₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
@@ -896,7 +896,7 @@ theorem Env.ReservedRecordsRel.cyclicResBorrow_origin {D : BC.DeclCtx} {Δ : TyV
 theorem Env.ReservedRecordsRel.cyclicResBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {g f p : BC.Value} {ts : List BC.Value}
+    {g f p : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₁ ts₁ g₁ f₁, EnvRead Ω' ρ (.cyclicResBorrow ℓ Α_c b₀ β₁ g₁ f₁ p ts₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by

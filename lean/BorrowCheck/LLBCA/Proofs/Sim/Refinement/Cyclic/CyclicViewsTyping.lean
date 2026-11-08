@@ -14,50 +14,50 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
     (α : Option Lifetime) (v : Value) :
     (Value.shrLoan vis ℓ α v).toBC.shape = v.toBC.shape := by
   cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape]
+  | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Ty) (vs : List Value) :
+    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Ty.shape) := by
   cases cons with
   | false =>
       cases αs with
-      | none => simp only [Value.toBC, BC.Value.shape]
-      | some αs => simp only [Value.toBC, BC.Value.shape]
-  | true => simp only [Value.toBC, BC.Value.shape]
+      | none => simp only [Value.toBC, BC.Ty.shape]
+      | some αs => simp only [Value.toBC, BC.Ty.shape]
+  | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem ml_shape (vis : Bool) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_f : BC.Value) (τs : List BC.Value) :
+    (τ_f : BC.Ty) (τs : List BC.Ty) :
     (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape = (latestFuture τ_f τs).shape := by
   cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape]
+  | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem cml_shape (vis : Bool) (ℓ : LoanId)
-    (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    (α : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) :
     (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC.shape = (latestFuture τ_f τs).shape := by
   cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape]
+  | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem resLoan_shape (res : Bool) (ℓ : LoanId) (a₀ : Lifetime) (α : Option Lifetime)
-    (p : BC.Value) (c : Value) (vis : Bool) (b₀ : Lifetime) (β : Option Lifetime)
-    (f : BC.Value) (ts : List BC.Value) :
+    (p : BC.Ty) (c : Value) (vis : Bool) (b₀ : Lifetime) (β : Option Lifetime)
+    (f : BC.Ty) (ts : List BC.Ty) :
     (Value.resLoan res ℓ a₀ α p c vis b₀ β f ts).toBC.shape =
       if res then c.toBC.shape else (latestFuture f ts).shape := by
   cases res with
   | false =>
       cases vis with
       | false => simp only [Value.toBC, Bool.false_eq_true, if_false]
-      | true => simp only [Value.toBC, BC.Value.shape, Bool.false_eq_true, if_false]
-  | true => simp only [Value.toBC, BC.Value.shape, if_true]
+      | true => simp only [Value.toBC, BC.Ty.shape, Bool.false_eq_true, if_false]
+  | true => simp only [Value.toBC, BC.Ty.shape, if_true]
 
 private theorem crl_shape (vis : Bool) (ℓ : LoanId) (b₀ β : Lifetime)
-    (f : BC.Value) (ts : List BC.Value) (c : Value) :
+    (f : BC.Ty) (ts : List BC.Ty) (c : Value) :
     (Value.cyclicResLoan vis ℓ Α_c b₀ β f ts c).toBC.shape = (latestFuture f ts).shape := by
   cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape]
+  | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem latest_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {τ σ : BC.Value} {τs σs : List BC.Value}
+    {τ σ : BC.Ty} {τs σs : List BC.Ty}
     (hs : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs)
     (h : σ.shape = τ.shape) :
     (latestFuture σ σs).shape = (latestFuture τ τs).shape := by
@@ -75,19 +75,19 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
   case h_2 => obtain ⟨rfl, hc⟩ := h; simp only [Value.toBC]
   case h_3 =>
-      simp only [Value.toBC, BC.Value.shape, List.map_map, Function.comp_def,
+      simp only [Value.toBC, BC.Ty.shape, List.map_map, Function.comp_def,
         CyclicReprList.toBC_shape h]
   case h_4 =>
-      simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape h]
+      simp only [Value.toBC, BC.Ty.shape, CyclicRepr.toBC_shape h]
   case h_5 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hx⟩ := h
       simp only [ml_shape, ViewExt.shape hx]
   case h_12 =>
       obtain ⟨rfl, rfl, rfl, rfl, hs⟩ := h
-      simp only [Value.toBC, BC.Value.shape, hs.toShape]
+      simp only [Value.toBC, BC.Ty.shape, hs.toShape]
   case h_6 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
-      simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
+      simp only [Value.toBC, BC.Ty.shape, CyclicRepr.toBC_shape hc]
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
       simp only [Value.toBC]
@@ -96,10 +96,10 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       simp only [Value.toBC]
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, hx, hc⟩ := h
-      simp only [Value.toBC, BC.Value.shape, ViewExt.shape hx]
+      simp only [Value.toBC, BC.Ty.shape, ViewExt.shape hx]
   case h_10 =>
       obtain ⟨rfl, hc⟩ := h
-      simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
+      simp only [Value.toBC, BC.Ty.shape, CyclicRepr.toBC_shape hc]
   case h_11 =>
       obtain ⟨-, rfl, rfl, hc⟩ := h
       simp only [shrLoan_shape, CyclicRepr.toBC_shape hc]
@@ -123,11 +123,11 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_19 =>
       obtain ⟨he, hf, hc⟩ := h
       cases he
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.toBC, BC.Ty.shape]
   case h_20 =>
       obtain ⟨he, hp, hc⟩ := h
       cases he
-      simp only [Value.toBC, BC.Value.shape, hp.toShape]
+      simp only [Value.toBC, BC.Ty.shape, hp.toShape]
   case h_21 =>
       obtain ⟨he, hx, hc⟩ := h
       cases he
@@ -141,7 +141,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_22 =>
       obtain ⟨he, hp, σs, hviews, hx⟩ := h
       cases he
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.toBC, BC.Ty.shape]
       rw [ViewExt.shape hx]
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
   case h_23 =>
@@ -149,8 +149,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       have hτs : _ := hF.toShape.symm
       simp only [Value.toBC]
       split
-      · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
-      · simp only [BC.Value.shape, hτs]
+      · simp only [BC.Ty.shape, CyclicRepr.toBC_shape hc]
+      · simp only [BC.Ty.shape, hτs]
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_25 => cases h
 termination_by sizeOf v
@@ -173,7 +173,7 @@ end
 
 theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
@@ -189,7 +189,7 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     The two actual local WF facts supply compatibility and new-base typing. -/
 theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {σ : BC.Value}
+    {v w : Value} {σ : BC.Ty}
     (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ_s Γ)
     (hrel : CyclicRepr D Δ Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -213,7 +213,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         refine .resBorrow rfl ha hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule ?_ hs)
+          (BC.SubtypeM.trans ?_ hs)
         refine .resBorrow rfl rfl (.refl) (.refl) ?_ (.refl)
         exact (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha
   | cyclicResLoan hv hb hm hs =>
@@ -226,12 +226,12 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hp := (hbase.toSharedRec).mono hΓ
       rcases List.mem_cons.mp hm with he | hm
       · subst he
-        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
+        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (BC.SubtypeM.trans hp hc)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrow rfl ht hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)) hc)
+          (BC.SubtypeM.trans (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)) hc)
   | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert

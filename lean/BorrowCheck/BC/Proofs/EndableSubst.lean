@@ -14,15 +14,15 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 
 namespace BorrowCheck.BC
 
-/-- The Forget-selected endability premise of `Endable-Adt`, read at a named
+/-- The Forget-selected endability premise of `Env.Endable-Adt`, read at a named
     type variable. -/
-theorem Value.Endable.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : TypeDecl} {τs : List Value}
+theorem Ty.Endable.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T_d : TypeDecl} {τs : List Ty}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     (hlenτ : T_d.typeVars.length = τs.length)
-    (h : ∀ j (hj : j < τs.length), T_d.forgetClause j = true → Value.Endable D Δ Γ τs[j])
+    (h : ∀ j (hj : j < τs.length), T_d.varIsForget j = true → Ty.Endable D Δ Γ τs[j])
     {a : String} (ha : TyVarForget T_d.tyVarCtx a) :
-    Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
+    Ty.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
   obtain ⟨i, hi, hvar, heq⟩ := ha
   simp only [TyVarConstraint.mk.injEq, and_true] at heq
@@ -64,36 +64,36 @@ theorem ShiftArities.nil (c : Nat) : ShiftArities c [] [] := by
 
 /-- An instantiated optional free lifetime is valid when the arguments are. -/
 theorem TypeDecl.liveOpt_bind_lftArg {Γ : LftCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (x : Option Lifetime) :
-    LftLiveOpt Γ (x.bind (T_d.lftArg αs)) := by
+    {αs : List (Option Lifetime)} (hαs : ∀ α ∈ αs, LftValid Γ α) (x : Option Lifetime) :
+    LftValid Γ (x.bind (T_d.lftArg αs)) := by
   rcases x with _ | a
-  · exact LftLiveOpt_none
+  · exact LftValid_none
   · rcases TypeDecl.lftArg_eq_none_or_mem (T_d := T_d) (αs := αs) (α := a) with h | h
     · simp only [Option.bind_some, h]
-      exact LftLiveOpt_none
+      exact LftValid_none
     · exact hαs _ h
 
 /-- **Instantiation keeps lifetimes valid.** The lifetimes of an instantiated type come
     from the lifetime arguments and the type arguments, valid in `Γ`. -/
-theorem Value.substDecl_allValid {Γ : LftCtx} {T_d : TypeDecl} (f : Value)
-    {αs : List (Option Lifetime)} {τs : List Value} (hαs : ∀ α ∈ αs, LftLiveOpt Γ α)
-    (hτs : Values.AllValidLifetimes Γ τs) :
-    (f.substDecl T_d (αs.map LftVar.ofOpt) τs).AllValidLifetimes Γ := by
-  rw [Value.allValidLifetimes_iff_lifetimes]
+theorem Ty.substDecl_allValid {Γ : LftCtx} {T_d : TypeDecl} (f : Ty)
+    {αs : List (Option Lifetime)} {τs : List Ty} (hαs : ∀ α ∈ αs, LftValid Γ α)
+    (hτs : Tys.ValidLifetimes Γ τs) :
+    (f.substDecl T_d (αs.map LftVar.ofOpt) τs).ValidLifetimes Γ := by
+  rw [Ty.allValidLifetimes_iff_lifetimes]
   intro b hb
-  rcases Value.mem_substDecl_lifetimes f hb with h | ⟨v, hv, hbv⟩
+  rcases Ty.mem_substDecl_lifetimes f hb with h | ⟨v, hv, hbv⟩
   · obtain ⟨a, ha, he⟩ := List.mem_map.mp h
     rcases a with _ | a
     · cases he
     · simp only [LftVar.ofOpt, Option.map_some, Option.some.injEq, LftVar.free.injEq] at he
       subst he
-      exact LftLiveOpt_some.mp (hαs _ ha)
-  · exact Value.lifetimes_allLive (hτs v hv) b hbv
+      exact LftValid_some.mp (hαs _ ha)
+  · exact Ty.lifetimes_allLive (hτs v hv) b hbv
 
 /-- The fields of a well-formed declaration are locally closed. -/
 theorem TypeDecl.ctor_fields_LC {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat)
-    {f : Value} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
+    {f : Ty} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
@@ -104,11 +104,11 @@ theorem TypeDecl.ctor_fields_LC {D : DeclCtx} (hD : D.WellFormed)
 
 /-- A locally closed declared type has valid lifetimes in the context whose live
     lifetimes are its own. -/
-theorem Value.allValid_own (f : Value) :
-    f.AllValidLifetimes
+theorem Ty.allValid_own (f : Ty) :
+    f.ValidLifetimes
       { live := f.lifetimes, frozen := ∅, constraints := ∅,
         frozenLive := by simp, liveValid := by simp } :=
-  Value.allLive_of_lifetimes f (fun _ ha => ha)
+  Ty.allLive_of_lifetimes f (fun _ ha => ha)
 
 /-- **Every instantiated field type of a live folded ADT is live.**
 
@@ -116,13 +116,13 @@ theorem Value.allValid_own (f : Value) :
     substitution it can only mention lifetimes coming from the ADT's lifetime
     arguments or from its type arguments -- all of which are live. -/
 theorem TypeDecl.fieldTypes_allLive {Γ : LftCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllValidLifetimes Γ τs)
-    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
-    Value.AllValidLifetimes Γ τ := by
+    {αs : List (Option Lifetime)} {τs : List Ty}
+    (hαs : ∀ α ∈ αs, LftValid Γ α) (hτs : Tys.ValidLifetimes Γ τs)
+    (n : Nat) {τ : Ty} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
+    Ty.ValidLifetimes Γ τ := by
   rw [TypeDecl.fieldTypes_eq_substDecl] at hτ
   obtain ⟨f, -, rfl⟩ := List.mem_map.mp hτ
-  exact Value.substDecl_allValid f hαs hτs
+  exact Ty.substDecl_allValid f hαs hτs
 
 end BorrowCheck.BC
 

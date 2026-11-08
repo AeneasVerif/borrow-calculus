@@ -14,22 +14,22 @@ moves from `π ++ [loan]` to `π` (`lF`, `lG`); the inner bottom is the bottom c
 of `Agree`. -/
 
 /-- The jump steps of the rule. -/
-def KJump (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Value)
+def KJump (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Ty)
     (u u' : LLBC.Value) : Prop :=
   (u = .cyclicResLoan ℓ τ_l v_c ∧ u' = v'_c) ∨ (u = .cyclicResBorrow ℓ τ_b ∧ u' = .bot τ_bot)
 
 /-- The inner jump alone. -/
-def KJumpB (ℓ : LLBC.LoanId) (τ_b τ_bot : BC.Value) (u u' : LLBC.Value) : Prop :=
+def KJumpB (ℓ : LLBC.LoanId) (τ_b τ_bot : BC.Ty) (u u' : LLBC.Value) : Prop :=
   u = .cyclicResBorrow ℓ τ_b ∧ u' = .bot τ_bot
 
 /-- The relation of the rule. -/
-abbrev KRel (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Value) :
+abbrev KRel (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (KJump ℓ v_c v'_c τ_l τ_b τ_bot)
 
 /-- The premises of the rule together with the old invariant. -/
 structure KSetup (D : BC.DeclCtx) (Ω Ω' : LLBC.Env) (π : LLBC.Path) (Pi_b : LLBC.PathElems)
-    (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v_c v'_c : LLBC.Value) (τ_l τ_b τ_bot : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hl : LLBC.EnvRead Ω π (.cyclicResLoan ℓ τ_l v_c)
   hrb : LLBC.Read v_c Pi_b (.cyclicResBorrow ℓ τ_b)
@@ -52,7 +52,7 @@ theorem SkelRoot.monoR {R R' : LLBC.Value → LLBC.Value → Prop}
   | box hv hv' hw => exact .box hv hv' (hR hw)
 
 variable {D : BC.DeclCtx} {Ω Ω' : LLBC.Env} {π : LLBC.Path} {Pi_b : LLBC.PathElems}
-  {ℓ : LLBC.LoanId} {v_c v'_c : LLBC.Value} {τ_l τ_b τ_bot : BC.Value}
+  {ℓ : LLBC.LoanId} {v_c v'_c : LLBC.Value} {τ_l τ_b τ_bot : BC.Ty}
 
 /-! ## The content -/
 

@@ -315,7 +315,7 @@ theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
   ⟨h.1.popFrame, Env.ClosedCycles.popFrame h.2⟩
 
 theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (h : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=

@@ -9,12 +9,12 @@ namespace BorrowCheck.LLBCA.Call
 /-- Typed held arguments followed by a leading loop at zero body fuel. -/
 theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b tail : BC.Block}
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
@@ -45,12 +45,12 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     out-of-fuel outcome is transmitted after evaluating typed nontransparent literal arguments. -/
 theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {b tail : BC.Block}
     (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →

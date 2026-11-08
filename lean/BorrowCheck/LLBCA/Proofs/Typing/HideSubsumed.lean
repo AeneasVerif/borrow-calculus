@@ -12,10 +12,10 @@ public import BorrowCheck.BC.Proofs.Basic
 
 A visible shared loan `SL true ℓ α v` whose lifetime is covered by a *live* member
 of the local well-formedness index may be turned into the hidden
-`SL false ℓ α v` without breaking `Value.WellFormed` (problem C of the
+`SL false ℓ α v` without breaking `Ty.WellFormed` (problem C of the
 proof-only snapshot). The payload moves from the index `insert α Α` to `Α`,
 which is a step of the cover preorder `BC.AlphaRetarget`, along which
-`Value.WellFormed` is monotone (`Value.WellFormed.change_alpha`). -/
+`Ty.WellFormed` is monotone (`Ty.WellFormed.change_alpha`). -/
 
 namespace BorrowCheck.BC
 
@@ -78,14 +78,14 @@ theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 /-- LLBCα typing is monotone along the cover preorder. -/
 theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {v : Value} {τ : BC.Value}
+    {Α Α' : BC.LftSet} {v : Value} {τ : BC.Ty}
     (h : HasType D Δ Γ Α v τ) (hΑ : BC.AlphaRetarget Γ Α Α') :
     HasType D Δ Γ Α' v τ :=
   h.retarget_alpha hΑ
 
 /-- Future-view sequences are monotone along the cover preorder. -/
 theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
+    {Α Α' : BC.LftSet} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hΑ : BC.AlphaRetarget Γ Α Α') :
     subtypeSequence D Δ Γ Α' τ_f τs :=
   h.retarget_alpha hΑ

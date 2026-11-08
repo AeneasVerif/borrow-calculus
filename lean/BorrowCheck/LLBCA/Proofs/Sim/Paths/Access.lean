@@ -15,11 +15,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private theorem BC.Values.AllValidLifetimes.of_getElem?
-    {Γ : LftCtx} {τs : List BC.Value} {i : Nat} {τ : BC.Value}
-    (hal : BC.Values.AllValidLifetimes Γ τs)
+private theorem BC.Tys.ValidLifetimes.of_getElem?
+    {Γ : LftCtx} {τs : List BC.Ty} {i : Nat} {τ : BC.Ty}
+    (hal : BC.Tys.ValidLifetimes Γ τs)
     (hget : τs[i]? = some τ) :
-    τ.AllValidLifetimes Γ := by
+    τ.ValidLifetimes Γ := by
   exact hal τ (List.mem_of_getElem? hget)
 
 /-- **Under `Env.ClosedCycles`, BC can never reach a cyclic mutable loan.**
@@ -34,7 +34,7 @@ private theorem BC.Values.AllValidLifetimes.of_getElem?
 theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     (hclosed : Env.ClosedCycles Ω) (hnc : PathElem.cycle ∉ π.projs)
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) : False := by
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, _, hpos, hprefix⟩ := hclosed.1 hread
   exact hnc (hprefix.subset (by simp))
@@ -45,7 +45,7 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     unavailable — by `Env.ClosedCycles`. -/
 theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : Env}
     {allowDead : Bool}
-    {π : Path} {v : Value} {τ : BC.Value}
+    {π : Path} {v : Value} {τ : BC.Ty}
     (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hal : Value.AllValidLifetimes Γ v)
@@ -64,7 +64,7 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     shared loan is only ever reachable *underneath* a visible one, so it is
     never reachable at an `Α = ∅` position. -/
 theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {π : Path} {v : Value} {τ : BC.Value}
+    {π : Path} {v : Value} {τ : BC.Ty}
     (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ ∅) (hal : Value.AllValidLifetimes Γ v)
@@ -80,7 +80,7 @@ theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     · simp at hγ
 
 private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
-    {v : Value} {α : Option Lifetime} {p c : BC.Value}
+    {v : Value} {α : Option Lifetime} {p c : BC.Ty}
     (h : v.ReservedImage (.mutBorrow α p c))
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hlocal : v.ClosedCycles) : False := by
@@ -119,11 +119,11 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
     recursion only ever reaches such positions, since it descends through
     borrows and boxes, never into a shared loan. -/
 private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}
-    {τ : BC.Value} {Pi : BC.PathElems}
+    {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa}
+    {τ : BC.Ty} {Pi : BC.PathElems}
     (hD : BC.DeclCtx.WellFormed D)
     (hclosed : Env.ClosedCycles Ω)
-    (hacc : BC.Access Γ σ P k τ Pi) :
+    (hacc : BC.Ty.PlaceProj Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
       v.WellFormed D Δ Γ ∅ → Value.AllValidLifetimes Γ v → v.ClosedCycles → (v.toBC = σ) →
@@ -187,19 +187,19 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       · /- A cyclic mutable borrow is a *dead* borrow, so it is refuted exactly
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/
-        exact (hwf.2.1.not_live (BC.LftLiveOpt_some.mp hal.1)).elim
+        exact (hwf.2.1.not_live (BC.LftValid_some.mp hal.1)).elim
       · rcases hhidden with hh | hh | hh | hr
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inl hh)).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inr (Or.inl hh))).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inr (Or.inr hh))).elim
         · exact (reserved_mutBorrow_absurd hr hwf hal hlocal).elim
-  | derefSharedBorrow _ _ _ hallow _ _ =>
+  | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
       rcases hallow with h | ⟨β, h, _⟩
       · cases h
       · cases h
-  | enterMutableLoan hv hdead hP hPi _ ih =>
+  | enterMutLoan hv hdead hP hPi _ ih =>
       intro hk v pre hread hnc hwf hal hlocal hto
       subst hv
       subst hP
@@ -241,19 +241,19 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           · cases he
           · cases he
           · injection he with ha hf
-            rw [BC.Value.AllValidLifetimes_mutLoan] at hl
+            rw [BC.Ty.ValidLifetimes_mutLoan] at hl
             cases hdead with
-            | empty hempty₀ =>
+            | emptyDead hempty₀ =>
                 subst hempty₀
                 cases ha
-            | mem hα₀ hnot =>
+            | dead hα₀ hnot =>
                 subst hα₀
-                exact (BC.LftDead.not_live (.mem rfl hnot) (by simpa using hl.1)).elim
+                exact (BC.LftDead.not_live (.dead rfl hnot) (by simpa using hl.1)).elim
           · cases he
-  | enterSharedLoan _ hkne _ _ _ _ =>
+  | enterShrLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
-  | enterReservedLoan hv hlive hcap hP hPi hi ih =>
+  | enterResLoan hv hlive hcap hP hPi hi ih =>
       intro hk v pre hread hnc hwf hal hlocal hto
       subst hv
       subst hP
@@ -394,9 +394,9 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 /-- **A BC `mut` environment access is matched by an LLBCα place evaluation.** -/
 theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    {τ : BC.Ty} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
@@ -432,9 +432,9 @@ theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : 
 /-- The original exact mutable-access guarantee, without exposing its
     additional proof-only relocation certificate. -/
 theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    {τ : BC.Ty} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
@@ -443,11 +443,11 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 /-- `access_toBC_mut` under a prefix of held intermediate values. -/
 theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {held : List Value} {p : BC.Place} {τ : BC.Value}
+    {held : List Value} {p : BC.Place} {τ : BC.Ty}
     {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
     (hclosed : Env.ClosedCycles Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
@@ -483,65 +483,65 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         exact hread
 
 theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {held : List Value} {p : BC.Place} {τ : BC.Value}
+    {held : List Value} {p : BC.Place} {τ : BC.Ty}
     {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
     (hclosed : Env.ClosedCycles Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
   obtain ⟨v, i, hp, ht, hl, hu, hm⟩ := access_toBC_mut_held_supported hwf hclosed hbc
   exact ⟨v, i, hp, ht, hl, hu⟩
 
-theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
+theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Ty}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
-    (h : BC.Access Γ σ P k τ Pi)
-    (hal : σ.AllValidLifetimes Γ) :
-    τ.AllValidLifetimes Γ := by
+    (h : BC.Ty.PlaceProj Γ σ P k τ Pi)
+    (hal : σ.ValidLifetimes Γ) :
+    τ.ValidLifetimes Γ := by
   induction h with
   | base hP hτ hPi =>
       subst hP; subst hτ; subst hPi
       exact hal
   | derefBox hv hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_box] at hal
+      rw [BC.Ty.ValidLifetimes_box] at hal
       exact ih hal
   | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_mutBorrow] at hal
+      rw [BC.Ty.ValidLifetimes_mutBorrow] at hal
       exact ih hal.2.2
-  | derefSharedBorrow hv hP hPi _ _ ih =>
+  | derefShrBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_shrBorrow] at hal
+      rw [BC.Ty.ValidLifetimes_shrBorrow] at hal
       exact ih hal.2
-  | enterMutableLoan hv hdead hP hPi _ ih =>
+  | enterMutLoan hv hdead hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_mutLoan] at hal
+      rw [BC.Ty.ValidLifetimes_mutLoan] at hal
       exact ih hal.2
-  | enterSharedLoan hv hk hP hPi _ ih =>
+  | enterShrLoan hv hk hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_shrLoan] at hal
+      rw [BC.Ty.ValidLifetimes_shrLoan] at hal
       exact ih hal.2
-  | enterReservedLoan hv hl hk hP hPi _ ih =>
+  | enterResLoan hv hl hk hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_resLoan] at hal
+      rw [BC.Ty.ValidLifetimes_resLoan] at hal
       exact ih hal.2.2.2.1
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_tuple] at hal
-      exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
+      rw [BC.Ty.ValidLifetimes_tuple] at hal
+      exact ih (BC.Tys.ValidLifetimes.of_getElem? hal hlookup)
   | fieldCons hv hlookup hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes_cons] at hal
-      exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
+      rw [BC.Ty.ValidLifetimes_cons] at hal
+      exact ih (BC.Tys.ValidLifetimes.of_getElem? hal hlookup)
 
 theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {k : BC.Capa} {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    {k : BC.Capa} {τ : BC.Ty} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p k τ ⟨i_r, Pi⟩) :
-    τ.AllValidLifetimes Γ := by
+    (hbc : BC.Env.PlaceProj Γ Ω.toBC p k τ ⟨i_r, Pi⟩) :
+    τ.ValidLifetimes Γ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ :=

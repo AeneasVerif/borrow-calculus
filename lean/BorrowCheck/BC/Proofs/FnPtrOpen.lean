@@ -16,7 +16,7 @@
     (`FnPremAt.trans`);
   * `FnPremAt.rechoose`: the premises at one fresh choice of `β⃗` hold at any other
     fresh choice (renaming along a permutation);
-  * `Value.fnPeel`: the loans and `⊥` that a derivation from a function pointer
+  * `Ty.fnPeel`: the loans and `⊥` that a derivation from a function pointer
     (or a shared borrow) may go through, peeled off; `Subtype.fnPeel_transport`
     shows that every rule preserves a peeled invariant.
 
@@ -42,7 +42,7 @@ namespace BorrowCheck.BC
 open Classical in
 /-- Killing lifetimes that are dead in a weakening keeps it a weakening. -/
 theorem Ctx.Le.killSet_of_dead {P Γ : LftCtx} {K : Finset Lifetime} (h : Ctx.Le P Γ)
-    (hK : ∀ γ ∈ K, LftDead Γ (some γ)) : Ctx.Le (P.killSet K) Γ := by
+    (hK : ∀ γ ∈ K, LftDead Γ (some γ)) : Ctx.Le (P.kill K) Γ := by
   refine ⟨fun c hc => h.1 c (Finset.mem_filter.mp hc).1, ?_⟩
   intro x hx
   by_cases hl : LftLive P x
@@ -73,7 +73,7 @@ theorem LftCtx.extend_ctxLe_of_satisfies (Γ : LftCtx) (βs : List Lifetime)
         rw [hs, hl] at this
         exact this
     · intro x hx
-      refine LftDead.mem rfl ?_
+      refine LftDead.dead rfl ?_
       intro hx₂
       rw [LftCtx.extend_eq_killSet] at hx₂
       have hx₂' := (Finset.mem_filter.mp hx₂).1
@@ -90,7 +90,7 @@ theorem LftCtx.extend_ctxLe_of_satisfies (Γ : LftCtx) (βs : List Lifetime)
 /-! ### The premises of a function-pointer step -/
 
 section FnPrem
-variable (R : LftCtx → Value → Value → Prop)
+variable (R : LftCtx → Ty → Ty → Prop)
 
 /-- The premises of `Subtype-FnPtr` (`R = Subtype ∅`) or of `SharedSubtype-FnPtr`
     (`R = SharedSubtype`) for `fn<n>(τ⃗) → τ where C ≤ fn<n'>(τ⃗') → τ' where C'`, at the
@@ -98,29 +98,29 @@ variable (R : LftCtx → Value → Value → Prop)
     `Γ''' = (Γ ∪ {β⃗, open(β⃗, C')}).freshBelow δ`: the bound lifetimes of the source are
     instantiated with some lifetimes `ι⃗` live in `Γ'''`. -/
 def FnPremAt (Γ : LftCtx) (n : Nat) (βs : List Lifetime) (δ : Lifetime)
-    (C : List LftVarConstraint) (τs : List Value) (τ : Value)
-    (C' : List LftVarConstraint) (τs' : List Value) (τ' : Value) : Prop :=
+    (C : List LftVarConstraint) (τs : List Ty) (τ : Ty)
+    (C' : List LftVarConstraint) (τs' : List Ty) (τ' : Ty) : Prop :=
   ∃ hlen : τs.length = τs'.length,
-    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+    LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C') ∧
     ∃ ιs : List Lifetime, ιs.length = n ∧
       (∀ ι ∈ ιs, LftLive ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ)
         ι) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) ∧
+      LftVarConstraint.Closed (LftVarConstraint.open (ιs.map some) 0 C) ∧
       ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ).SatisfiesList
         (LftVarConstraint.openFree (ιs.map some) C) ∧
       (∀ k (hk : k < τs.length),
         R ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ)
-          ((τs'[k]'(hlen ▸ hk)).openBody (βs.map some)) (τs[k].openBody (ιs.map some))) ∧
+          ((τs'[k]'(hlen ▸ hk)).open (βs.map some)) (τs[k].open (ιs.map some))) ∧
       R ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ)
-        (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some))
+        (τ.open (ιs.map some)) (τ'.open (βs.map some))
 
 /-- The closure properties of the comparison of the components that the
     function-pointer steps need. -/
 structure FnRelOps : Prop where
-  trans : ∀ {Γ : LftCtx} {a b c : Value}, R Γ a b → R Γ b c → R Γ a c
-  rename : ∀ {Γ : LftCtx} {a b : Value} (ρ : Equiv.Perm Lifetime), R Γ a b →
+  trans : ∀ {Γ : LftCtx} {a b c : Ty}, R Γ a b → R Γ b c → R Γ a c
+  rename : ∀ {Γ : LftCtx} {a b : Ty} (ρ : Equiv.Perm Lifetime), R Γ a b →
     R (Γ.substLifetimes ρ) (a.substLifetimes ρ) (b.substLifetimes ρ)
-  collapse : ∀ {Γ Ξ' : LftCtx} {σ : Lifetime → Lifetime} {a b : Value},
+  collapse : ∀ {Γ Ξ' : LftCtx} {σ : Lifetime → Lifetime} {a b : Ty},
     LftMorph (Option.map σ) Γ Ξ' → R Γ a b →
       R Ξ' (a.substLifetimes σ) (b.substLifetimes σ)
 
@@ -128,11 +128,11 @@ variable {R}
 
 /-- The premises transfer along any permutation of the lifetimes. -/
 theorem FnPremAt.substLifetimes (hR : FnRelOps R) {Γ : LftCtx} {n : Nat} {βs : List Lifetime}
-    {δ : Lifetime} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {δ : Lifetime} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (ρ : Equiv.Perm Lifetime) (h : FnPremAt R Γ n βs δ C τs τ C' τs' τ') :
     FnPremAt R (Γ.substLifetimes ρ) n (βs.map ρ) (ρ δ) (LftVarConstraint.substLifetimes ρ C)
-      (τs.map (Value.substLifetimes ρ)) (τ.substLifetimes ρ)
-      (LftVarConstraint.substLifetimes ρ C') (τs'.map (Value.substLifetimes ρ))
+      (τs.map (Ty.substLifetimes ρ)) (τ.substLifetimes ρ)
+      (LftVarConstraint.substLifetimes ρ C') (τs'.map (Ty.substLifetimes ρ))
       (τ'.substLifetimes ρ) := by
   obtain ⟨hlen, hcl', ιs, hιlen, hlive, hcl, hsat, hargs, hret⟩ := h
   have hext : ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow
@@ -142,8 +142,8 @@ theorem FnPremAt.substLifetimes (hR : FnRelOps R) {Γ : LftCtx} {n : Nat} {βs :
     rw [LftCtx.freshBelow_substLifetimesR, LftCtx.extend_substLifetimes,
       LftVarConstraint.substLifetimes_openFree]
   have hclosed : ∀ (l : List Lifetime) (C₀ : List LftVarConstraint),
-      LftVarConstraint.Closed (LftVarConstraint.openBody (l.map some) C₀) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody ((l.map ρ).map some)
+      LftVarConstraint.Closed (LftVarConstraint.open (l.map some) 0 C₀) →
+      LftVarConstraint.Closed (LftVarConstraint.open ((l.map ρ).map some) 0
         (LftVarConstraint.substLifetimes ρ C₀)) := by
     intro l C₀ h
     rw [← LftVarConstraint.closed_substLifetimes_iff (f := ρ),
@@ -163,46 +163,46 @@ theorem FnPremAt.substLifetimes (hR : FnRelOps R) {Γ : LftCtx} {n : Nat} {βs :
   · intro k hk
     have hk' : k < τs.length := by simpa using hk
     have h := hR.rename ρ (hargs k hk')
-    rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at h
+    rw [hext, Ty.substLifetimes_openBody, Ty.substLifetimes_openBody] at h
     simp only [List.getElem_map]
     exact h
   · have h := hR.rename ρ hret
-    rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at h
+    rw [hext, Ty.substLifetimes_openBody, Ty.substLifetimes_openBody] at h
     exact h
 
 /-- The premises transfer along a permutation fixing the context and both
     function pointers (it only moves the opening lifetimes, `δ` and `ι⃗`). -/
 theorem FnPremAt.rename (hR : FnRelOps R) {Γ : LftCtx} {n n' : Nat} {βs : List Lifetime}
-    {δ : Lifetime} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {δ : Lifetime} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (ρ : Equiv.Perm Lifetime) (hΓ : ∀ x ∈ Γ.lifetimes, ρ x = x)
-    (h₀ : ∀ x ∈ (Value.fnPtr n C τs τ).fullLifetimes, ρ x = x)
-    (h₁ : ∀ x ∈ (Value.fnPtr n' C' τs' τ').fullLifetimes, ρ x = x)
+    (h₀ : ∀ x ∈ (Ty.fnPtr n C τs τ).fullLifetimes, ρ x = x)
+    (h₁ : ∀ x ∈ (Ty.fnPtr n' C' τs' τ').fullLifetimes, ρ x = x)
     (h : FnPremAt R Γ n βs δ C τs τ C' τs' τ') :
     FnPremAt R Γ n (βs.map ρ) (ρ δ) C τs τ C' τs' τ' := by
-  obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
+  obtain ⟨hC₀, hτs₀, hτ₀⟩ := Ty.fullLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
     (τ := τ)
-  obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.fullLifetimes_fnPtr_components (n := n') (C := C')
+  obtain ⟨hC₁, hτs₁, hτ₁⟩ := Ty.fullLifetimes_fnPtr_components (n := n') (C := C')
     (τs := τs') (τ := τ')
-  have hlist : ∀ l : List Value, (∀ v ∈ l, ∀ x ∈ v.fullLifetimes, ρ x = x) →
-      l.map (Value.substLifetimes ρ) = l := fun l hl => by
+  have hlist : ∀ l : List Ty, (∀ v ∈ l, ∀ x ∈ v.fullLifetimes, ρ x = x) →
+      l.map (Ty.substLifetimes ρ) = l := fun l hl => by
     conv_rhs => rw [← List.map_id l]
-    exact List.map_congr_left fun v hv => Value.substLifetimes_eq_self (hl v hv)
+    exact List.map_congr_left fun v hv => Ty.substLifetimes_eq_self (hl v hv)
   have h' := h.substLifetimes hR ρ
   rwa [LftCtx.substLifetimes_eq_self ρ hΓ,
     LftVarConstraint.substLifetimes_eq_self (fun x hx => h₀ x (hC₀ x hx)),
     LftVarConstraint.substLifetimes_eq_self (fun x hx => h₁ x (hC₁ x hx)),
     hlist τs (fun v hv x hx => h₀ x (hτs₀ v hv x hx)),
     hlist τs' (fun v hv x hx => h₁ x (hτs₁ v hv x hx)),
-    Value.substLifetimes_eq_self (fun x hx => h₀ x (hτ₀ x hx)),
-    Value.substLifetimes_eq_self (fun x hx => h₁ x (hτ₁ x hx))] at h'
+    Ty.substLifetimes_eq_self (fun x hx => h₀ x (hτ₀ x hx)),
+    Ty.substLifetimes_eq_self (fun x hx => h₁ x (hτ₁ x hx))] at h'
 
 /-- **Re-choosing the opening lifetimes and `δ`.** The premises at one fresh choice
     hold at any other fresh choice. -/
 theorem FnPremAt.rechoose (hR : FnRelOps R) {Γ : LftCtx} {n n' : Nat}
     {βs βs' : List Lifetime} {δ δ' : Lifetime} {C C' : List LftVarConstraint}
-    {τs τs' : List Value} {τ τ' : Value} {X : Finset Lifetime}
-    (hX : Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n' C' τs' τ').fullLifetimes ⊆ X)
+    {τs τs' : List Ty} {τ τ' : Ty} {X : Finset Lifetime}
+    (hX : Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n' C' τs' τ').fullLifetimes ⊆ X)
     (hβ : Fresh (n' + 1) (δ :: βs) X) (hβ' : Fresh (n' + 1) (δ' :: βs') X)
     (h : FnPremAt R Γ n βs δ C τs τ C' τs' τ') : FnPremAt R Γ n βs' δ' C τs τ C' τs' τ' := by
   obtain ⟨ρ, hmap, hfix⟩ := hβ.exists_perm hβ'
@@ -216,14 +216,14 @@ theorem FnPremAt.rechoose (hR : FnRelOps R) {Γ : LftCtx} {n n' : Nat}
     opening lifetimes: the opened premise context kills nothing. -/
 theorem fnPrem_δ_fresh {Γ : LftCtx} {γ δ : Lifetime} {βs : List Lifetime}
     {C₀ : List LftVarConstraint}
-    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
-      (LftVarConstraint.mapFree (Γ.substDead γ) C₀)))
+    (hcl : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0
+      (LftVarConstraint.mapFree (Γ.replaceDead γ) C₀)))
     (hδ : δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-      (LftVarConstraint.mapFree (Γ.substDead γ) C₀))).lifetimes) :
+      (LftVarConstraint.mapFree (Γ.replaceDead γ) C₀))).lifetimes) :
     δ ∉ (Γ.freshBelow γ).lifetimes ∧ δ ∉ βs := by
   have hl : ∀ x, x ∈ (Γ.freshBelow γ).live ∨ x ∈ βs →
       x ∈ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-        (LftVarConstraint.mapFree (Γ.substDead γ) C₀))).lifetimes := fun x hx => by
+        (LftVarConstraint.mapFree (Γ.replaceDead γ) C₀))).lifetimes := fun x hx => by
     have := LftCtx.mem_extend_replaced_live hcl hx
     simp only [LftCtx.lifetimes, Finset.mem_union]
     exact Or.inl this
@@ -231,23 +231,23 @@ theorem fnPrem_δ_fresh {Γ : LftCtx} {γ δ : Lifetime} {βs : List Lifetime}
     fun hm => hδ (hl δ (Or.inr hm))⟩
 
 /-- The lifetimes of a replaced type are those of the type and of `Γ.freshBelow γ`. -/
-theorem Value.fullLifetimes_replaced_subset {Γ : LftCtx} {γ : Lifetime} {v w : Value}
-    (hv : v.mapOptLifetimes (Γ.substDead γ) = w) :
+theorem Ty.fullLifetimes_replaced_subset {Γ : LftCtx} {γ : Lifetime} {v w : Ty}
+    (hv : v.mapOptLifetimes (Γ.replaceDead γ) = w) :
     w.fullLifetimes ⊆ (Γ.freshBelow γ).lifetimes ∪ v.fullLifetimes := by
   rw [← hv]
   intro x hx
-  rcases Finset.mem_insert.mp (Value.fullLifetimes_mapOpt_substDead_subset Γ γ v hx) with rfl | hx
+  rcases Finset.mem_insert.mp (Ty.fullLifetimes_mapOpt_substDead_subset Γ γ v hx) with rfl | hx
   · exact Finset.mem_union_left _ (LftCtx.mem_lifetimes_freshBelow Γ x)
   · exact Finset.mem_union_right _ hx
 
 /-- **The lifetimes of a replaced type are lifetimes of `Γ.freshBelow γ`**, layout
     annotations included: they are `γ` or live in `Γ`. -/
-theorem Value.fullLifetimes_replaced_subset_ctx {Γ : LftCtx} {γ : Lifetime} {v w : Value}
-    (hv : v.mapOptLifetimes (Γ.substDead γ) = w) :
+theorem Ty.fullLifetimes_replaced_subset_ctx {Γ : LftCtx} {γ : Lifetime} {v w : Ty}
+    (hv : v.mapOptLifetimes (Γ.replaceDead γ) = w) :
     w.fullLifetimes ⊆ (Γ.freshBelow γ).lifetimes := by
   rw [← hv]
   intro x hx
-  rcases Value.mem_fullLifetimes_mapOpt_substDead hx with rfl | hx
+  rcases Ty.mem_fullLifetimes_mapOpt_substDead hx with rfl | hx
   · exact LftCtx.mem_lifetimes_freshBelow Γ x
   · exact LftCtx.lifetimes_subset_freshBelow Γ γ (by
       simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx)
@@ -262,14 +262,14 @@ theorem Lifetime.exists_fresh (X : Finset Lifetime) : ∃ γ, γ ∉ X :=
     sent to a fresh dead lifetime; the instantiations compose. The second premise
     context must kill no lifetime of `Γ`. -/
 theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ βs₂ : List Lifetime}
-    {δ₁ δ₂ : Lifetime} {C C' C'' : List LftVarConstraint} {τs τs' τs'' : List Value}
-    {τ τ' τ'' : Value}
-    (hY₂ : ∀ x, x = δ₂ ∨ x ∈ βs₂ → x ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n₁ C' τs' τ').fullLifetimes)
-    (hβ₁ : Fresh n₁ βs₁ (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n₁ C' τs' τ').fullLifetimes ∪ (δ₂ :: βs₂).toFinset))
-    (hδ₁ : δ₁ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n₁ C' τs' τ').fullLifetimes ∪ (δ₂ :: βs₂).toFinset ∪ βs₁.toFinset)
+    {δ₁ δ₂ : Lifetime} {C C' C'' : List LftVarConstraint} {τs τs' τs'' : List Ty}
+    {τ τ' τ'' : Ty}
+    (hY₂ : ∀ x, x = δ₂ ∨ x ∈ βs₂ → x ∉ Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n₁ C' τs' τ').fullLifetimes)
+    (hβ₁ : Fresh n₁ βs₁ (Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n₁ C' τs' τ').fullLifetimes ∪ (δ₂ :: βs₂).toFinset))
+    (hδ₁ : δ₁ ∉ Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n₁ C' τs' τ').fullLifetimes ∪ (δ₂ :: βs₂).toFinset ∪ βs₁.toFinset)
     (hnk₂ : ∀ x ∈ Γ.live,
       x ∈ (Γ.extend βs₂ (LftVarConstraint.openFree (βs₂.map some) C'')).live)
     (h₁ : FnPremAt R Γ n βs₁ δ₁ C τs τ C' τs' τ')
@@ -277,8 +277,8 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
     FnPremAt R Γ n βs₂ δ₂ C τs τ C'' τs'' τ'' := by
   obtain ⟨hlen₁, -, ιs₁, hιlen₁, hlive₁, hcl₁, hsat₁, hargs₁, hret₁⟩ := h₁
   obtain ⟨hlen₂, hcl₂', ιs₂, hιlen₂, hlive₂, -, hsat₂, hargs₂, hret₂⟩ := h₂
-  set Y := Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-    (Value.fnPtr n₁ C' τs' τ').fullLifetimes with hY
+  set Y := Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+    (Ty.fnPtr n₁ C' τs' τ').fullLifetimes with hY
   set E₂ := LftVarConstraint.openFree (βs₂.map some) C'' with hE₂
   set Γ₂ := (Γ.extend βs₂ E₂).freshBelow δ₂ with hΓ₂
   have hlv : ∀ (Θ : LftCtx) x, x ∈ Θ.live → x ∈ Θ.lifetimes := fun Θ x hx => by
@@ -353,9 +353,9 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
       rw [Option.map_some]
       by_cases hx2 : x = δ₂ ∨ x ∈ βs₂
       · rw [hσ₂ x hx2]
-        exact .mem rfl (fun hm => hzΓ₂ (hlv _ _ hm))
+        exact .dead rfl (fun hm => hzΓ₂ (hlv _ _ hm))
       · rw [hσfix x hxβ hx2]
-        refine .mem rfl (fun hm => ?_)
+        refine .dead rfl (fun hm => ?_)
         rcases hΓ₂live x hm with h | h | h
         · exact hx2 (Or.inl h)
         · exact hxΓ h
@@ -376,7 +376,7 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
           · rw [hσfix a haβ ha2] at ha; rw [ha]
     · have hC' : ∀ x ∈ LftVarConstraint.lifetimes C', σ x = x := fun x hx =>
         hσY x (Finset.mem_union_right _
-          ((Value.fullLifetimes_fnPtr_components (n := n₁) (C := C') (τs := τs')
+          ((Ty.fullLifetimes_fnPtr_components (n := n₁) (C := C') (τs := τs')
             (τ := τ')).1 x hx))
       have heq : (LftVarConstraint.openFree (βs₁.map some) C').map
           (LftMorph.optMap (Option.map σ)) = LftVarConstraint.openFree (ιs₂.map some) C' := by
@@ -400,15 +400,15 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
   have hσ'map : βs₁.map σ' = ιs₂ := by
     rw [← hσmap]
     exact List.map_congr_left fun x hx => hσ'ne x (fun he => hδ₁β₁ (he ▸ hx))
-  obtain ⟨hC₀X, hτs₀X, hτ₀X⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
+  obtain ⟨hC₀X, hτs₀X, hτ₀X⟩ := Ty.fullLifetimes_fnPtr_components (n := n) (C := C)
     (τs := τs) (τ := τ)
-  obtain ⟨-, hτs₁X, hτ₁X⟩ := Value.fullLifetimes_fnPtr_components (n := n₁) (C := C')
+  obtain ⟨-, hτs₁X, hτ₁X⟩ := Ty.fullLifetimes_fnPtr_components (n := n₁) (C := C')
     (τs := τs') (τ := τ')
   have hfix₀ : ∀ v ∈ τs, v.substLifetimes σ' = v := fun v hv =>
-    Value.substLifetimes_eq_self fun x hx =>
+    Ty.substLifetimes_eq_self fun x hx =>
       hσ'Y x (Finset.mem_union_left _ (Finset.mem_union_right _ (hτs₀X v hv x hx)))
   have hfix₁ : ∀ v ∈ τs', v.substLifetimes σ' = v := fun v hv =>
-    Value.substLifetimes_eq_self fun x hx => hσ'Y x (Finset.mem_union_right _ (hτs₁X v hv x hx))
+    Ty.substLifetimes_eq_self fun x hx => hσ'Y x (Finset.mem_union_right _ (hτs₁X v hv x hx))
   refine ⟨hlen₁.trans hlen₂, hcl₂', ιs₁.map σ', by simp [hιlen₁], ?_, ?_, ?_, ?_, ?_⟩
   · intro ι hι
     obtain ⟨ι₀, hι₀, rfl⟩ := List.mem_map.mp hι
@@ -426,36 +426,36 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
   · intro k hk
     have hk₁ : k < τs'.length := hlen₁ ▸ hk
     have hc := hR.collapse hm (hargs₁ k hk)
-    rw [Value.substLifetimes_openBody, Value.substLifetimes_openBody, hσ'map,
+    rw [Ty.substLifetimes_openBody, Ty.substLifetimes_openBody, hσ'map,
       hfix₁ _ (List.getElem_mem hk₁), hfix₀ _ (List.getElem_mem hk)] at hc
     exact hR.trans (hargs₂ k hk₁) hc
   · have hc := hR.collapse hm hret₁
-    rw [Value.substLifetimes_openBody, Value.substLifetimes_openBody, hσ'map,
-      Value.substLifetimes_eq_self fun x hx =>
+    rw [Ty.substLifetimes_openBody, Ty.substLifetimes_openBody, hσ'map,
+      Ty.substLifetimes_eq_self fun x hx =>
         hσ'Y x (Finset.mem_union_left _ (Finset.mem_union_right _ (hτ₀X x hx))),
-      Value.substLifetimes_eq_self fun x hx => hσ'Y x (Finset.mem_union_right _ (hτ₁X x hx))]
+      Ty.substLifetimes_eq_self fun x hx => hσ'Y x (Finset.mem_union_right _ (hτ₁X x hx))]
       at hc
     exact hR.trans hc hret₂
 
 /-- The (opened) premises of a function-pointer comparison (`Subtype-FnPtr`,
     `SharedSubtype-FnPtr`), at *every* fresh choice of the lifetime `γ` replacing
     the dead lifetimes of `Γ`, of the opening lifetimes `β⃗` and of `δ`. -/
-def FnRel (R : LftCtx → Value → Value → Prop) (Γ : LftCtx) (f g : Value) : Prop :=
+def FnRel (R : LftCtx → Ty → Ty → Prop) (Γ : LftCtx) (f g : Ty) : Prop :=
   ∀ γ, γ ∉ Γ.lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes →
-    ∃ (n n' : Nat) (C C' : List LftVarConstraint) (τs τs' : List Value) (τ τ' : Value),
-      f.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ ∧
-      g.mapOptLifetimes (Γ.substDead γ) = .fnPtr n' C' τs' τ' ∧
+    ∃ (n n' : Nat) (C C' : List LftVarConstraint) (τs τs' : List Ty) (τ τ' : Ty),
+      f.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n C τs τ ∧
+      g.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n' C' τs' τ' ∧
       ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes) →
       ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).lifetimes ∪
           f.fullLifetimes ∪ g.fullLifetimes →
         FnPremAt R (Γ.freshBelow γ) n βs δ C τs τ C' τs' τ'
 
 /-- Re-choosing the opening lifetimes and `δ`, at a fixed `γ`. -/
-theorem FnPremAt.rechoose_at (hR : FnRelOps R) {Γ : LftCtx} {γ : Lifetime} {f g : Value}
+theorem FnPremAt.rechoose_at (hR : FnRelOps R) {Γ : LftCtx} {γ : Lifetime} {f g : Ty}
     {βs βs' : List Lifetime} {δ δ' : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
-    {τs τs' : List Value} {τ τ' : Value}
-    (hv₀ : f.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ)
-    (hv₁ : g.mapOptLifetimes (Γ.substDead γ) = .fnPtr n' C' τs' τ')
+    {τs τs' : List Ty} {τ τ' : Ty}
+    (hv₀ : f.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n C τs τ)
+    (hv₁ : g.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n' C' τs' τ')
     (hβ : Fresh n' βs (Γ.freshBelow γ).lifetimes)
     (hβ' : Fresh n' βs' (Γ.freshBelow γ).lifetimes)
     (hδ : δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).lifetimes)
@@ -464,22 +464,22 @@ theorem FnPremAt.rechoose_at (hR : FnRelOps R) {Γ : LftCtx} {γ : Lifetime} {f 
     (h : FnPremAt R (Γ.freshBelow γ) n βs δ C τs τ C' τs' τ') :
     FnPremAt R (Γ.freshBelow γ) n βs' δ' C τs τ C' τs' τ' := by
   set X := (Γ.freshBelow γ).lifetimes with hXdef
-  have hX : (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n' C' τs' τ').fullLifetimes ⊆ X := by
+  have hX : (Γ.freshBelow γ).lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n' C' τs' τ').fullLifetimes ⊆ X := by
     intro x hx
     rcases Finset.mem_union.mp hx with hx | hx
     · rcases Finset.mem_union.mp hx with hx | hx
       · exact hx
-      · exact Value.fullLifetimes_replaced_subset_ctx hv₀ hx
-    · exact Value.fullLifetimes_replaced_subset_ctx hv₁ hx
-  obtain ⟨C₁, τs₁, τ₁, hg⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      · exact Ty.fullLifetimes_replaced_subset_ctx hv₀ hx
+    · exact Ty.fullLifetimes_replaced_subset_ctx hv₁ hx
+  obtain ⟨C₁, τs₁, τ₁, hg⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₁
   have hv₁' := hv₁
   rw [hg] at hv₁'
-  simp only [Value.mapOptLifetimes, Value.fnPtr.injEq] at hv₁'
+  simp only [Ty.mapOptLifetimes, Ty.fnPtr.injEq] at hv₁'
   obtain ⟨-, rfl, -, -⟩ := hv₁'
   have ⟨_, hcl, _⟩ := h
-  have hcl' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some)
-      (LftVarConstraint.mapFree (Γ.substDead γ) C₁)) :=
+  have hcl' : LftVarConstraint.Closed (LftVarConstraint.open (βs'.map some) 0
+      (LftVarConstraint.mapFree (Γ.replaceDead γ) C₁)) :=
     (LftVarConstraint.closed_openLft_congr (by simp [hβ.1, hβ'.1]) _).mp hcl
   obtain ⟨hδΓ, hδβ⟩ := fnPrem_δ_fresh hcl hδ
   obtain ⟨hδΓ', hδβ'⟩ := fnPrem_δ_fresh hcl' hδ'
@@ -493,12 +493,12 @@ theorem FnPremAt.rechoose_at (hR : FnRelOps R) {Γ : LftCtx} {γ : Lifetime} {f 
 
 /-- **The premises at one fresh choice give them at every fresh choice** (of `γ`,
     by exchanging it with any other fresh lifetime, and of `β⃗` and `δ`). -/
-theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {γ δ : Lifetime} {f g : Value}
-    {βs : List Lifetime} {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value}
-    {τ τ' : Value}
+theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {γ δ : Lifetime} {f g : Ty}
+    {βs : List Lifetime} {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty}
+    {τ τ' : Ty}
     (hγ : γ ∉ Γ.lifetimes ∪ f.lifetimes ∪ g.lifetimes)
-    (hv₀ : f.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ)
-    (hv₁ : g.mapOptLifetimes (Γ.substDead γ) = .fnPtr n' C' τs' τ')
+    (hv₀ : f.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n C τs τ)
+    (hv₁ : g.mapOptLifetimes (Γ.replaceDead γ) = .fnPtr n' C' τs' τ')
     (hβ : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ f.lifetimes ∪ g.lifetimes))
     (hδ : δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).lifetimes ∪
       f.lifetimes ∪ g.lifetimes)
@@ -514,13 +514,13 @@ theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {γ δ : Lifetime} {f g : Va
     simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx)
   have hΓ : Γ.substLifetimes π = Γ := LftCtx.substLifetimes_eq_self _ hfix
   have hργ : π γ = γ' := Equiv.swap_apply_left γ γ'
-  have hmap : ∀ v : Value, (v.mapOptLifetimes (Γ.substDead γ)).substLifetimes π =
-      v.mapOptLifetimes (Γ.substDead γ') := fun v => by
-    rw [Value.substLifetimes_mapOpt_substDead_of_fix γ hlive, hργ]
-  have hv₀' := congrArg (Value.substLifetimes π) hv₀
-  have hv₁' := congrArg (Value.substLifetimes π) hv₁
-  rw [hmap f, Value.substLifetimes_fnPtr] at hv₀'
-  rw [hmap g, Value.substLifetimes_fnPtr] at hv₁'
+  have hmap : ∀ v : Ty, (v.mapOptLifetimes (Γ.replaceDead γ)).substLifetimes π =
+      v.mapOptLifetimes (Γ.replaceDead γ') := fun v => by
+    rw [Ty.substLifetimes_mapOpt_substDead_of_fix γ hlive, hργ]
+  have hv₀' := congrArg (Ty.substLifetimes π) hv₀
+  have hv₁' := congrArg (Ty.substLifetimes π) hv₁
+  rw [hmap f, Ty.substLifetimes_fnPtr] at hv₀'
+  rw [hmap g, Ty.substLifetimes_fnPtr] at hv₁'
   have h' := h.substLifetimes hR π
   rw [LftCtx.freshBelow_substLifetimesR, hΓ, hργ] at h'
   have hβ' := (Fresh.substLifetimesR π hβ).mono
@@ -539,29 +539,29 @@ theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {γ δ : Lifetime} {f g : Va
 
 /-- Unfolding `FnRel` at given function pointers. -/
 theorem FnRel.inv {Γ : LftCtx} {n n' : Nat} {C C' : List LftVarConstraint}
-    {τs τs' : List Value} {τ τ' : Value}
+    {τs τs' : List Ty} {τ τ' : Ty}
     (h : FnRel R Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
-    ∀ γ, γ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n' C' τs' τ').fullLifetimes →
-      ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-        (Value.fnPtr n' C' τs' τ').fullLifetimes) →
+    ∀ γ, γ ∉ Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+      ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+        (Ty.fnPtr n' C' τs' τ').fullLifetimes) →
       ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
-          (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n' C' τs' τ').fullLifetimes →
-        FnPremAt R (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead γ) C)
-          (τs.map (Value.mapOptLifetimes (Γ.substDead γ))) (τ.mapOptLifetimes (Γ.substDead γ))
-          (LftVarConstraint.mapFree (Γ.substDead γ) C')
-          (τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
-          (τ'.mapOptLifetimes (Γ.substDead γ)) := by
+          (LftVarConstraint.mapFree (Γ.replaceDead γ) C'))).lifetimes ∪
+          (Ty.fnPtr n C τs τ).fullLifetimes ∪ (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+        FnPremAt R (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.replaceDead γ) C)
+          (τs.map (Ty.mapOptLifetimes (Γ.replaceDead γ))) (τ.mapOptLifetimes (Γ.replaceDead γ))
+          (LftVarConstraint.mapFree (Γ.replaceDead γ) C')
+          (τs'.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))
+          (τ'.mapOptLifetimes (Γ.replaceDead γ)) := by
   intro γ hγ βs hβ δ hδ
   obtain ⟨m, m', D₀, D₁, us, us', u, u', h₀, h₁, k⟩ := h γ hγ
-  simp only [Value.mapOptLifetimes, Value.fnPtr.injEq] at h₀ h₁
+  simp only [Ty.mapOptLifetimes, Ty.fnPtr.injEq] at h₀ h₁
   obtain ⟨rfl, rfl, rfl, rfl⟩ := h₀
   obtain ⟨rfl, rfl, rfl, rfl⟩ := h₁
   exact k βs hβ δ hδ
 
 /-- `FnRel` transfers to a weakening of the context. -/
-theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Value} (hle : Ctx.Le Γ Γ₀)
+theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Ty} (hle : Ctx.Le Γ Γ₀)
     (h : FnRel R Γ f g) : FnRel R Γ₀ f g := by
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes)
   obtain ⟨n, n', C, C', τs, τs', τ, τ', hv₀, hv₁, k⟩ := h γ hγ
@@ -575,13 +575,13 @@ theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Value} (hle : Ct
     rw [Option.map_id]; exact LftMorph.of_ctxLe hle
   obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl₂', hδ', hm₂,
     hlive₂, hclι, hsat₂, hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
-    hm.fnPtr_inst_step (Value.not_mem_union_lifetimes_of_full hγ) hv₀ hv₁
-      (hfr.mono (Value.union_lifetimes_subset_fullLifetimes _ _ _)) hcl'
-      (Value.not_mem_union_lifetimes_of_full hδ) hlive hsat
-  simp only [Value.substLifetimes_id] at hγ' hw₀ hw₁ hfr' hδ'
-  refine FnRel.of_at hR (Value.not_mem_union_lifetimes_of_full hγ') hw₀ hw₁
-    (hfr'.mono (Value.union_lifetimes_subset_fullLifetimes _ _ _))
-    (Value.not_mem_union_lifetimes_of_full hδ') ⟨by omega, hcl₂', ιs.map σ₂, by simp [hιlen],
+    hm.fnPtr_inst_step (Ty.not_mem_union_lifetimes_of_full hγ) hv₀ hv₁
+      (hfr.mono (Ty.union_lifetimes_subset_fullLifetimes _ _ _)) hcl'
+      (Ty.not_mem_union_lifetimes_of_full hδ) hlive hsat
+  simp only [Ty.substLifetimes_id] at hγ' hw₀ hw₁ hfr' hδ'
+  refine FnRel.of_at hR (Ty.not_mem_union_lifetimes_of_full hγ') hw₀ hw₁
+    (hfr'.mono (Ty.union_lifetimes_subset_fullLifetimes _ _ _))
+    (Ty.not_mem_union_lifetimes_of_full hδ') ⟨by omega, hcl₂', ιs.map σ₂, by simp [hιlen],
     hlive₂, hclι hcl, hsat₂, ?_, ?_⟩
   · intro j hj
     have hj₀ : j < τs.length := by omega
@@ -594,7 +594,7 @@ theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Value} (hle : Ct
     exact hc
 
 /-- `FnRel` is transitive. -/
-theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Value}
+theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Ty}
     (h₁ : FnRel R Γ f g) (h₂ : FnRel R Γ g h) : FnRel R Γ f h := by
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh
     (Γ.lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes ∪ h.fullLifetimes)
@@ -603,12 +603,12 @@ theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Value}
     h₁ γ (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hγ.1.1.1, hγ.1.1.2⟩, hγ.1.2⟩)
   obtain ⟨m, n₂, D₀, C'', us, τs'', u, τ'', hw₀, hw₁, k₂⟩ :=
     h₂ γ (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hγ.1.1.1, hγ.1.2⟩, hγ.2⟩)
-  rw [hv₁, Value.fnPtr.injEq] at hw₀
+  rw [hv₁, Ty.fnPtr.injEq] at hw₀
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hw₀
   set Y₀ := (Γ.freshBelow γ).lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes ∪ h.fullLifetimes
     with hY₀
-  have hsub₀ := Value.fullLifetimes_replaced_subset hv₀
-  have hsub₁ := Value.fullLifetimes_replaced_subset hv₁
+  have hsub₀ := Ty.fullLifetimes_replaced_subset hv₀
+  have hsub₁ := Ty.fullLifetimes_replaced_subset hv₁
   -- the second step, fresh for everything
   obtain ⟨βs₂, hβ₂⟩ := Fresh.exists Y₀ n₂
   obtain ⟨δ₂, hδ₂⟩ := Lifetime.exists_fresh (((Γ.freshBelow γ).extend βs₂
@@ -631,13 +631,13 @@ theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Value}
       · simp only [hY₀, Finset.mem_union]; exact Or.inl (Or.inl (Or.inr hm))
       · simp only [hY₀, Finset.mem_union]; exact Or.inl (Or.inr hm))
   -- the second premise context kills nothing
-  obtain ⟨C₂₀, τs₂₀, τ₂₀, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hw₁
+  obtain ⟨C₂₀, τs₂₀, τ₂₀, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hw₁
   have hw₁' := hw₁
-  simp only [Value.mapOptLifetimes, Value.fnPtr.injEq] at hw₁'
+  simp only [Ty.mapOptLifetimes, Ty.fnPtr.injEq] at hw₁'
   obtain ⟨-, rfl, rfl, rfl⟩ := hw₁'
   have ⟨_, hcl₂, _⟩ := k₂'
-  have hY : ∀ x, x ∈ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Value.fnPtr n₁ C' τs' τ').fullLifetimes → x ∈ Y₀ := fun x hx => by
+  have hY : ∀ x, x ∈ (Γ.freshBelow γ).lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+      (Ty.fnPtr n₁ C' τs' τ').fullLifetimes → x ∈ Y₀ := fun x hx => by
     simp only [hY₀, Finset.mem_union] at hx ⊢
     rcases hx with (hx | hx) | hx
     · exact Or.inl (Or.inl (Or.inl hx))
@@ -670,11 +670,11 @@ theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Value}
       · exact hδ₁β hm)
     (fun x hx => LftCtx.mem_extend_replaced_live hcl₂ (Or.inl hx)) k₁' k₂'
   exact FnRel.of_at hR
-    (Value.not_mem_union_lifetimes_of_full
+    (Ty.not_mem_union_lifetimes_of_full
       (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hγ.1.1.1, hγ.1.1.2⟩, hγ.2⟩))
     hv₀ hw₁ ((hβ₂.mono (by intro x; simp only [hY₀, Finset.mem_union]; tauto)).mono
-      (Value.union_lifetimes_subset_fullLifetimes _ _ _))
-    (Value.not_mem_union_lifetimes_of_full
+      (Ty.union_lifetimes_subset_fullLifetimes _ _ _))
+    (Ty.not_mem_union_lifetimes_of_full
       (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hδ₂Γ'', hδ₂f⟩, hδ₂h⟩)) kk
 
 end FnPrem
@@ -689,26 +689,26 @@ end FnPrem
     borrow (no function pointer or live shared borrow can be reached from them),
     false at any other value. These are the values a derivation from a function pointer (or
     from a shared borrow) can go through. -/
-def Value.fnPeel (P : LftCtx → Value → Prop) : LftCtx → Value → Prop
+def Ty.fnPeel (P : LftCtx → Ty → Prop) : LftCtx → Ty → Prop
   | Γ, .fnPtr n C τs τ => P Γ (.fnPtr n C τs τ)
   | Γ, .shrBorrow α τ => P Γ (.shrBorrow α τ) ∨ LftDead Γ (LftVar.toFree? α)
   | _, .mutBorrow .. => True
   | _, .resBorrow .. => True
-  | Γ, .mutLoan α τ => Value.fnPeel P (Γ.kill (LftVar.toFree? α)) τ
-  | Γ, .shrLoan _ τ => Value.fnPeel P Γ τ
-  | Γ, .resLoan _ _ _ β τ => Value.fnPeel P (Γ.kill (LftVar.toFree? β)) τ
+  | Γ, .mutLoan α τ => Ty.fnPeel P (Γ.killOpt (LftVar.toFree? α)) τ
+  | Γ, .shrLoan _ τ => Ty.fnPeel P Γ τ
+  | Γ, .resLoan _ _ _ β τ => Ty.fnPeel P (Γ.killOpt (LftVar.toFree? β)) τ
   | _, .bot _ => True
   | _, _ => False
 
 /-- Peeling is monotone in the context, when `P` is. -/
-theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
-    (hP : ∀ (Γ Γ' : LftCtx) (v : Value), Ctx.Le Γ Γ' → P Γ v → P Γ' v) :
-    ∀ (v : Value) {Γ Γ' : LftCtx}, Ctx.Le Γ Γ' → v.fnPeel P Γ → v.fnPeel P Γ'
+theorem Ty.fnPeel_mono {P : LftCtx → Ty → Prop}
+    (hP : ∀ (Γ Γ' : LftCtx) (v : Ty), Ctx.Le Γ Γ' → P Γ v → P Γ' v) :
+    ∀ (v : Ty) {Γ Γ' : LftCtx}, Ctx.Le Γ Γ' → v.fnPeel P Γ → v.fnPeel P Γ'
   | .fnPtr .., _, _, h, hp => hP _ _ _ h hp
   | .shrBorrow .., _, _, h, hp => hp.imp (hP _ _ _ h) h.lftDead
-  | .mutLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
-  | .shrLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ h hp
-  | .resLoan _ _ _ _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
+  | .mutLoan _ τ, _, _, h, hp => Ty.fnPeel_mono hP τ (h.kill _) hp
+  | .shrLoan _ τ, _, _, h, hp => Ty.fnPeel_mono hP τ h hp
+  | .resLoan _ _ _ _ τ, _, _, h, hp => Ty.fnPeel_mono hP τ (h.kill _) hp
   | .bot _, _, _, _, _ => trivial
   | .lit _, _, _, _, hp => hp
   | .var _, _, _, _, hp => hp
@@ -722,11 +722,11 @@ theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
   | .ifThenElse .., _, _, _, hp => hp
 
 /-- The comparison of the components of `Subtype-FnPtr` in mode `m`. -/
-abbrev ModeR (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : LftCtx → Value → Value → Prop :=
+abbrev ModeR (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : LftCtx → Ty → Ty → Prop :=
   fun Γ a b => SubtypeM D Δ Γ ∅ m a b
 
 theorem ModeR.ops (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : FnRelOps (ModeR D Δ m) where
-  trans h₁ h₂ := .transRule h₁ h₂
+  trans h₁ h₂ := SubtypeM.trans h₁ h₂
   rename ρ h := by
     have := subtypeMBlock_substLifetimes.1 h (σ := ρ)
     rwa [Finset.image_empty] at this
@@ -736,7 +736,7 @@ theorem ModeR.ops (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : FnRelOps (Mo
 
 /-- The premise of Subtype-SharedBorrow is a shared subtyping. -/
 theorem SubtypeM.share_toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
-    {τ τ' : Value} (h : SubtypeM D Δ Γ ∅ m.share τ τ') : SharedSubtype D Δ Γ τ τ' := by
+    {τ τ' : Ty} (h : SubtypeM D Δ Γ ∅ m.share τ τ') : SharedSubtype D Δ Γ τ τ' := by
   cases m with
   | regular => exact h
   | shared => exact h
@@ -747,12 +747,12 @@ theorem SubtypeM.share_toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m :
     `Subtype-SharedBorrow` steps, then every subtyping derivation preserves `fnPeel P`, in
     every weakening of its context. -/
 theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode}
-    {P : LftCtx → Value → Prop}
-    (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
-    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
+    {P : LftCtx → Ty → Prop}
+    (hP : ∀ {Γ Γ' : LftCtx} {v : Ty}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
+    (hFn : ∀ {Γ : LftCtx} {f g : Ty}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
+    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Ty}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
-    {Γ : LftCtx} {Α : LftSet} {a b : Value} (h : SubtypeM D Δ Γ Α m a b) :
+    {Γ : LftCtx} {Α : LftSet} {a b : Ty} (h : SubtypeM D Δ Γ Α m a b) :
     ∀ Γ₀, Ctx.Le Γ Γ₀ → a.fnPeel P Γ₀ → b.fnPeel P Γ₀ := by
   refine @SubtypeM.recAll D Δ
       (fun Γ _ m' a b _ => m' = m → ∀ Γ₀, Ctx.Le Γ Γ₀ → a.fnPeel P Γ₀ → b.fnPeel P Γ₀)
@@ -790,12 +790,12 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case shrBorrowDeadRight =>
       intros; rename_i he₀ he₁ _ hd _ _ _ hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
       exact Or.inr (hΓ.lftDead hd)
   case sharedShrBorrowDeadRight =>
       intros; rename_i he₀ he₁ hd _ hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
       exact Or.inr (hΓ.lftDead hd)
   case literalValue | box
     | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype
@@ -808,26 +808,26 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₀ he₁
       rcases hp with hp | hd
       · exact Or.inl (hShr (hΓ.lftLe hle) (hs.share_toShared.mono hΓ) hp)
-      · simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hd ⊢
+      · simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hd ⊢
         exact Or.inr (LftDead.of_not_liveNonempty fun hl =>
           (hl.of_le (hΓ.lftLe hle)).not_dead hd)
   case mutLoan =>
       intros; rename_i he₀ he₁ hle _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
-      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_le (hΓ.lftLe hle)) (ih hm _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
   case resLoan =>
       intros; rename_i he₀ he₁ _ hle _ _ _ _ _ ihf hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
-      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_le (hΓ.lftLe hle)) (ihf hm _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
   case sharedResLoan =>
       intros; rename_i hms he₀ he₁ _ hle _ _ _ _ ihf hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
-      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_le (hΓ.lftLe hle)) (ihf (hms ▸ hm) _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
   case shrLoan =>
       intros; rename_i he₀ he₁ _ _ ih hm Γ₀ hΓ hp
@@ -860,8 +860,8 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case mutLoanDeadLeft =>
       intros; rename_i he₀ he₁ _ hd _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp
-      exact ih hm _ hΓ (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp
+      exact ih hm _ hΓ (Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_dead (hΓ.lftDead hd)) hp)
   case shrLoanDeadLeft =>
       intros; rename_i he₀ he₁ _ _ _ ih hm Γ₀ hΓ hp
@@ -874,20 +874,20 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case mutLoanRightForget =>
       intros; rename_i he₀ he₁ _ _ _ ih _ hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
-      exact ih hm _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact ih hm _ (hΓ.kill _) (Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_self _ _) hp)
   case sharedMutLoanRight =>
       intros; rename_i hms he₀ he₁ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
-      exact ih (hms ▸ hm) _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact ih (hms ▸ hm) _ (hΓ.kill _) (Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_self _ _) hp)
   case mutLoanRight =>
       intros; rename_i he₀ he₁ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
-      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
-      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_self _ _)
+      simp only [Ty.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact Ty.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_self _ _)
         (ih hm _ hΓ hp)
   case shrLoanRight =>
       intros; rename_i he₀ he₁ _ ih hm Γ₀ hΓ hp
@@ -897,31 +897,31 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen
         hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hm Γ₀ hΓ hp
       subst hm hΓ_fb
-      unfold Value.replaceDead at hv₀ hv₁
+      unfold Ty.replaceDead at hv₀ hv₁
       subst hΓ' hΓ₃
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₀
+      obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₁
       exact hFn ((FnRel.of_at (ModeR.ops D Δ .fnptr) hγ hv₀ hv₁ hfr hδ
         ⟨hlen, hC', ιs, hιlen, hιlive, hC, hsat, hargs, hret⟩).mono (ModeR.ops D Δ _) hΓ) hp
 
 /-- **Transport of a peeled invariant along subtyping.** -/
-theorem Subtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {P : LftCtx → Value → Prop}
-    (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
-    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
+theorem Subtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {P : LftCtx → Ty → Prop}
+    (hP : ∀ {Γ Γ' : LftCtx} {v : Ty}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
+    (hFn : ∀ {Γ : LftCtx} {f g : Ty}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
+    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Ty}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
-    {Γ : LftCtx} {Α : LftSet} {m b : Value} (h : Subtype D Δ Γ Α m b) :
+    {Γ : LftCtx} {Α : LftSet} {m b : Ty} (h : Subtype D Δ Γ Α m b) :
     ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀ :=
   SubtypeM.fnPeel_transport (P := P) hP hFn hShr h
 
 /-- **Transport of a peeled invariant along shared subtyping.** -/
 theorem SharedSubtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx}
-    {P : LftCtx → Value → Prop}
-    (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
-    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
+    {P : LftCtx → Ty → Prop}
+    (hP : ∀ {Γ Γ' : LftCtx} {v : Ty}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
+    (hFn : ∀ {Γ : LftCtx} {f g : Ty}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
+    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Ty}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
-    {Γ : LftCtx} {m b : Value} (h : SharedSubtype D Δ Γ m b) :
+    {Γ : LftCtx} {m b : Ty} (h : SharedSubtype D Δ Γ m b) :
     ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀ :=
   SubtypeM.fnPeel_transport (P := P) hP hFn hShr h
 
@@ -929,41 +929,41 @@ theorem SharedSubtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx}
 
 /-- The invariant of F-open: the reached function pointer is the source, or is
     related to it by the opened premises of one function-pointer step. -/
-private def fnOpenInv (R : LftCtx → Value → Value → Prop) (f : Value) :
-    LftCtx → Value → Prop :=
+private def fnOpenInv (R : LftCtx → Ty → Ty → Prop) (f : Ty) :
+    LftCtx → Ty → Prop :=
   fun Γ g => f = g ∨ FnRel R Γ f g
 
-private theorem fnOpenInv.mono {R : LftCtx → Value → Value → Prop} (hR : FnRelOps R)
-    {f : Value} {Γ Γ' : LftCtx} {g : Value} (hle : Ctx.Le Γ Γ') (h : fnOpenInv R f Γ g) :
+private theorem fnOpenInv.mono {R : LftCtx → Ty → Ty → Prop} (hR : FnRelOps R)
+    {f : Ty} {Γ Γ' : LftCtx} {g : Ty} (hle : Ctx.Le Γ Γ') (h : fnOpenInv R f Γ g) :
     fnOpenInv R f Γ' g :=
   h.imp_right (fun h => h.mono hR hle)
 
-private theorem fnOpenInv.step {R : LftCtx → Value → Value → Prop} (hR : FnRelOps R)
-    {f : Value} {Γ : LftCtx} {g h : Value} (hgh : FnRel R Γ g h) (h₀ : fnOpenInv R f Γ g) :
+private theorem fnOpenInv.step {R : LftCtx → Ty → Ty → Prop} (hR : FnRelOps R)
+    {f : Ty} {Γ : LftCtx} {g h : Ty} (hgh : FnRel R Γ g h) (h₀ : fnOpenInv R f Γ g) :
     fnOpenInv R f Γ h := by
   rcases h₀ with rfl | h₀
   · exact Or.inr hgh
   · exact Or.inr (h₀.trans hR hgh)
 
-private theorem fnOpenInv.not_shrBorrow {R : LftCtx → Value → Value → Prop}
-    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} {Γ : LftCtx}
-    {α : Option LftVar} {τ' : Value} :
+private theorem fnOpenInv.not_shrBorrow {R : LftCtx → Ty → Ty → Prop}
+    {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} {Γ : LftCtx}
+    {α : Option LftVar} {τ' : Ty} :
     ¬ fnOpenInv R (.fnPtr n C τs τ) Γ (.shrBorrow α τ') := by
   rintro (h | h)
   · cases h
   · obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh
-      (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.shrBorrow α τ').fullLifetimes)
+      (Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪ (Ty.shrBorrow α τ').fullLifetimes)
     obtain ⟨_, _, _, _, _, _, _, _, -, h, -⟩ := h γ hγ
-    simp [Value.mapOptLifetimes] at h
+    simp [Ty.mapOptLifetimes] at h
 
 /-- **F-open.** A subtyping between two function-pointer types — possibly through
     `Subtype-Trans` and loans or `⊥` — is either reflexive, or gives the opened
     premises of a single `Subtype-FnPtr` step at *every* fresh choice of `γ` and of opening
     lifetimes. -/
 theorem Subtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (h : Subtype D Δ Γ Α (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
-    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+    Ty.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
       FnRel (ModeR D Δ .fnptr) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
   have := Subtype.fnPeel_transport (P := fnOpenInv (ModeR D Δ .fnptr) (.fnPtr n C τs τ))
     (fun hle h => fnOpenInv.mono (ModeR.ops D Δ .fnptr) hle h)
@@ -973,9 +973,9 @@ theorem Subtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lft
 
 /-- **F-open** for shared subtyping. -/
 theorem SharedSubtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (h : SharedSubtype D Δ Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
-    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+    Ty.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
       FnRel (ModeR D Δ .fnptr) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
   have := SharedSubtype.fnPeel_transport (P := fnOpenInv (ModeR D Δ .fnptr) (.fnPtr n C τs τ))
     (fun hle h => fnOpenInv.mono (ModeR.ops D Δ .fnptr) hle h)
@@ -986,58 +986,58 @@ theorem SharedSubtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- F-open, unfolded: the premises at any fresh choice of the lifetime `γ` replacing the
     dead lifetimes and of the opening lifetimes. -/
 theorem Subtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (h : Subtype D Δ Γ Α (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
-    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
-      (∀ γ, γ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-        (Value.fnPtr n' C' τs' τ').fullLifetimes →
-        ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-          (Value.fnPtr n' C' τs' τ').fullLifetimes) →
+    Ty.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      (∀ γ, γ ∉ Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+        (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+        ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+          (Ty.fnPtr n' C' τs' τ').fullLifetimes) →
         ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-            (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
-            (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n' C' τs' τ').fullLifetimes →
-          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead
+            (LftVarConstraint.mapFree (Γ.replaceDead γ) C'))).lifetimes ∪
+            (Ty.fnPtr n C τs τ).fullLifetimes ∪ (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.replaceDead
               γ) C)
-            (τs.map (Value.mapOptLifetimes (Γ.substDead γ))) (τ.mapOptLifetimes (Γ.substDead γ))
-            (LftVarConstraint.mapFree (Γ.substDead γ) C')
-            (τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
-            (τ'.mapOptLifetimes (Γ.substDead γ))) :=
+            (τs.map (Ty.mapOptLifetimes (Γ.replaceDead γ))) (τ.mapOptLifetimes (Γ.replaceDead γ))
+            (LftVarConstraint.mapFree (Γ.replaceDead γ) C')
+            (τs'.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))
+            (τ'.mapOptLifetimes (Γ.replaceDead γ))) :=
   (Subtype.fnPtr_open h).imp_right FnRel.inv
 
 /-- Shared F-open, unfolded. -/
 theorem SharedSubtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty}
     (h : SharedSubtype D Δ Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
-    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
-      (∀ γ, γ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-        (Value.fnPtr n' C' τs' τ').fullLifetimes →
-        ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-          (Value.fnPtr n' C' τs' τ').fullLifetimes) →
+    Ty.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      (∀ γ, γ ∉ Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+        (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+        ∀ βs, Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (Ty.fnPtr n C τs τ).fullLifetimes ∪
+          (Ty.fnPtr n' C' τs' τ').fullLifetimes) →
         ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-            (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
-            (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n' C' τs' τ').fullLifetimes →
-          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead
+            (LftVarConstraint.mapFree (Γ.replaceDead γ) C'))).lifetimes ∪
+            (Ty.fnPtr n C τs τ).fullLifetimes ∪ (Ty.fnPtr n' C' τs' τ').fullLifetimes →
+          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.replaceDead
               γ) C)
-            (τs.map (Value.mapOptLifetimes (Γ.substDead γ))) (τ.mapOptLifetimes (Γ.substDead γ))
-            (LftVarConstraint.mapFree (Γ.substDead γ) C')
-            (τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
-            (τ'.mapOptLifetimes (Γ.substDead γ))) :=
+            (τs.map (Ty.mapOptLifetimes (Γ.replaceDead γ))) (τ.mapOptLifetimes (Γ.replaceDead γ))
+            (LftVarConstraint.mapFree (Γ.replaceDead γ) C')
+            (τs'.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))
+            (τ'.mapOptLifetimes (Γ.replaceDead γ))) :=
   (SharedSubtype.fnPtr_open h).imp_right FnRel.inv
 
 /-! ### Inverting `Subtype-SharedBorrow` through `Subtype-Trans` -/
 
 /-- The invariant of the shared-borrow inversion. -/
-private def shrOpenInv (D : DeclCtx) (Δ : TyVarCtx) (α : Option Lifetime) (τ : Value) :
-    LftCtx → Value → Prop :=
-  fun Γ g => ∃ (β : Option Lifetime) (τ' : Value),
+private def shrOpenInv (D : DeclCtx) (Δ : TyVarCtx) (α : Option Lifetime) (τ : Ty) :
+    LftCtx → Ty → Prop :=
+  fun Γ g => ∃ (β : Option Lifetime) (τ' : Ty),
     g = .shrBorrow β τ' ∧ LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ'
 
 private theorem shrOpenInv.not_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime}
-    {τ : Value} {Γ : LftCtx} {f g : Value} (hf : FnRel (ModeR D Δ .fnptr) Γ f g) :
+    {τ : Ty} {Γ : LftCtx} {f g : Ty} (hf : FnRel (ModeR D Δ .fnptr) Γ f g) :
     ¬ shrOpenInv D Δ α τ Γ f := by
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ f.fullLifetimes ∪ g.fullLifetimes)
   obtain ⟨_, _, _, _, _, _, _, _, hv₀, -, -⟩ := hf γ hγ
-  obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+  obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₀
   rintro ⟨_, _, h, -⟩
   cases h
 
@@ -1047,19 +1047,19 @@ private theorem shrOpenInv.not_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {α : Option 
     borrow is dead (`Subtype-SharedBorrow-Dead-Right` reaches it from any
     compatible value). -/
 theorem Subtype.shrBorrow_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option Lifetime} {τ τ' : Ty}
     (h : Subtype D Δ Γ Α (.shrBorrow α τ) (.shrBorrow β τ')) :
     (LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ') ∨ LftDead Γ β := by
   have := Subtype.fnPeel_transport (P := shrOpenInv D Δ α τ)
     (fun hle ⟨β, τ', he, hl, hs⟩ => ⟨β, τ', he, hle.lftLe hl, hs.mono hle⟩)
     (fun hfg hf => absurd hf (shrOpenInv.not_fnPtr hfg))
     (fun hl hs ⟨β₀, τ₀, he, hl₀, hs₀⟩ => by
-      simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+      simp only [Ty.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
       obtain ⟨rfl, rfl⟩ := he
-      exact ⟨_, _, rfl, .trans hl hl₀, .transRule hs₀ hs⟩)
+      exact ⟨_, _, rfl, .trans hl hl₀, SubtypeM.trans hs₀ hs⟩)
     h Γ (Ctx.Le.refl Γ) (Or.inl ⟨α, τ, rfl, .refl, .refl⟩)
   rcases this with ⟨β₀, τ₀, he, hl, hs⟩ | hd
-  · simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+  · simp only [Ty.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
     obtain ⟨rfl, rfl⟩ := he
     exact Or.inl ⟨hl, hs⟩
   · simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hd

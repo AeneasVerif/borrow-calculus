@@ -23,90 +23,90 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
     constraints :=
       { c |
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.moveClause i = true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
+            f_d.varIsMove i = true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.copyClause i = true ∧ c = ⟨f_d.typeVars[i], .copy⟩) ∨
+            f_d.varIsCopy i = true ∧ c = ⟨f_d.typeVars[i], .copy⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.forgetClause i = true ∧
+            f_d.varIsForget i = true ∧
             c = ⟨f_d.typeVars[i], .forget⟩) } }
 
 /-- Type variables in constructor type arguments and nested operands. -/
-def Operand.typeVars : Operand → Finset String
+def Operand.allTypeVars : Operand → Finset String
   | .move _ | .copy _ | .lit _ => ∅
-  | .tuple ops => ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+  | .tuple ops => ops.foldl (fun acc op => acc ∪ op.allTypeVars) ∅
   | .cons _ _ τs ops =>
-      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
-        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+      τs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ∪
+        ops.foldl (fun acc op => acc ∪ op.allTypeVars) ∅
 
-def Rvalue.typeVars : Rvalue → Finset String
-  | .op o | .unOp _ o | .cast o _ | .new o => o.typeVars
+def Rvalue.allTypeVars : Rvalue → Finset String
+  | .op o | .unOp _ o | .cast o _ | .new o => o.allTypeVars
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
-  | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
-  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
+  | .binOp _ op₀ op₁ => op₀.allTypeVars ∪ op₁.allTypeVars
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅
 
 /-- Symbolic ids in the type arguments of an rvalue, ignoring constructor operand
     layout arguments: only a function pointer creation carries type arguments
     that are not layout annotations. -/
-def Rvalue.symbols : Rvalue → Finset SymbolId
-  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+def Rvalue.symbolicIds : Rvalue → Finset SymbolicId
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅
   | .op _ | .mutBorrow _ | .shrBorrow _ | .resBorrow _ | .binOp .. | .unOp .. | .cast ..
   | .new _ => ∅
 
 mutual
 /-- Type variables in all type arguments and nested blocks of a statement. -/
-def Statement.typeVars : Statement → Finset String
-  | .assign _ rv => rv.typeVars
+def Statement.allTypeVars : Statement → Finset String
+  | .assign _ rv => rv.allTypeVars
   | .abort | .free _ | .return | .break _ | .continue _ | .nop => ∅
   | .call _ _ _ τs ops =>
-      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
-        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+      τs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ∪
+        ops.foldl (fun acc op => acc ∪ op.allTypeVars) ∅
   | .callPtr _ op _ ops =>
-      op.typeVars ∪ ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+      op.allTypeVars ∪ ops.foldl (fun acc op => acc ∪ op.allTypeVars) ∅
   | .switch _ branches fallback =>
-      Statement.typeVarsLitBranches branches ∪
-        Statement.typeVarsFallback fallback
-  | .match _ branches => Statement.typeVarsCtorBranches branches
-  | .loop b => Block.typeVars b
+      Statement.allTypeVarsLitBranches branches ∪
+        Statement.allTypeVarsFallback fallback
+  | .match _ branches => Statement.allTypeVarsCtorBranches branches
+  | .loop b => Block.allTypeVars b
 
-def Statement.typeVarsLitBranches : PartialMap Literal.Val (List Statement) → Finset String
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
+def Statement.allTypeVarsLitBranches : PartialMap Literal.Val (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.allTypeVars (get k.1 k.2)
 
-def Statement.typeVarsCtorBranches : PartialMap Nat (List Statement) → Finset String
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
+def Statement.allTypeVarsCtorBranches : PartialMap Nat (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.allTypeVars (get k.1 k.2)
 
-def Statement.typeVarsFallback : Option (List Statement) → Finset String
+def Statement.allTypeVarsFallback : Option (List Statement) → Finset String
   | none => ∅
-  | some b => Block.typeVars b
+  | some b => Block.allTypeVars b
 
-def Block.typeVars : List Statement → Finset String
+def Block.allTypeVars : List Statement → Finset String
   | [] => ∅
-  | s :: b => Statement.typeVars s ∪ Block.typeVars b
+  | s :: b => Statement.allTypeVars s ∪ Block.allTypeVars b
 end
 
 mutual
 /-- Symbolic ids in source syntax, ignoring constructor operand layout arguments. -/
-def Statement.symbols : Statement → Finset SymbolId
-  | .assign _ rv => rv.symbols
+def Statement.symbolicIds : Statement → Finset SymbolicId
+  | .assign _ rv => rv.symbolicIds
   | .abort | .free _ | .return | .break _ | .continue _ | .nop | .callPtr .. => ∅
-  | .call _ _ _ τs _ => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .call _ _ _ τs _ => τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅
   | .switch _ branches fallback =>
-      Statement.symbolsLitBranches branches ∪ Statement.symbolsFallback fallback
-  | .match _ branches => Statement.symbolsCtorBranches branches
-  | .loop b => Block.symbols b
+      Statement.symbolicIdsLitBranches branches ∪ Statement.symbolicIdsFallback fallback
+  | .match _ branches => Statement.symbolicIdsCtorBranches branches
+  | .loop b => Block.symbolicIds b
 
-def Statement.symbolsLitBranches : PartialMap Literal.Val (List Statement) → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
+def Statement.symbolicIdsLitBranches : PartialMap Literal.Val (List Statement) → Finset SymbolicId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbolicIds (get k.1 k.2)
 
-def Statement.symbolsCtorBranches : PartialMap Nat (List Statement) → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
+def Statement.symbolicIdsCtorBranches : PartialMap Nat (List Statement) → Finset SymbolicId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbolicIds (get k.1 k.2)
 
-def Statement.symbolsFallback : Option (List Statement) → Finset SymbolId
+def Statement.symbolicIdsFallback : Option (List Statement) → Finset SymbolicId
   | none => ∅
-  | some b => Block.symbols b
+  | some b => Block.symbolicIds b
 
-def Block.symbols : List Statement → Finset SymbolId
+def Block.symbolicIds : List Statement → Finset SymbolicId
   | [] => ∅
-  | s :: b => Statement.symbols s ∪ Block.symbols b
+  | s :: b => Statement.symbolicIds s ∪ Block.symbolicIds b
 end
 
 /-! ### Well-formed function declarations
@@ -137,15 +137,15 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- everything the *signature* refers to is bound
   (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.lifetimes ⊆ f_d.lifetimes.toFinset ∧
-      τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
+      τ.allTypeVars ⊆ f_d.typeVars.toFinset) ∧
   -- a local type is layout information only, so its *lifetimes* are left
   -- unconstrained; its type variables must still be bound
-  (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
+  (∀ τ ∈ f_d.locals.map Prod.snd, τ.allTypeVars ⊆ f_d.typeVars.toFinset) ∧
   -- the type variables of the body are bound
-  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
+  Block.allTypeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
   -- no symbolic id occurs in the signature or in the body
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
-  Block.symbols f_d.body = ∅ ∧
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbolicIds = ∅) ∧
+  Block.symbolicIds f_d.body = ∅ ∧
   -- the declared lifetime constraints only relate bound lifetimes
   (∀ c ∈ f_d.lifetimeConstraints,
       c.shorter ∈ f_d.lifetimes.toFinset ∧ c.longer ∈ f_d.lifetimes.toFinset) ∧
@@ -161,7 +161,7 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- the output type is moveable: the caller *moves* the value held by `outVar`
   -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
   -- so the output type must be one a value can be moved at
-  f_d.output.isMoveable D f_d.tyVarCtx
+  f_d.output.Moveable D f_d.tyVarCtx
 
 /-- Both lifetimes of every constraint of a well-formed function are bound. -/
 @[grind →]
@@ -211,9 +211,9 @@ def FunDecl.lftCtx (f_d : FunDecl)
 @[typst "denv" [true] false]
 def FunDecl.env (f_d : FunDecl) : Env :=
   { bindings :=
-      f_d.locals.reverse.map (fun p => (p.1, Value.bot p.2)) ++
+      f_d.locals.reverse.map (fun p => (p.1, Ty.bot p.2)) ++
         f_d.inputs.reverse ++
-        [(outVar, Value.bot f_d.output)] }
+        [(outVar, Ty.bot f_d.output)] }
 
 /-- `𝒟 ⊢ f_d ✓`: the well-formed function declaration `f_d` *borrow-checks*
     under `𝒟`. Its well-formedness supplies the signature context's validity.

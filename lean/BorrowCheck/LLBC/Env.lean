@@ -62,22 +62,22 @@ abbrev Projs := BC.Projs
 inductive Value where
   | lit : Literal → Value
   | tuple : List Value → Value
-  | mutLoan : LoanId → BC.Value → Value
+  | mutLoan : LoanId → BC.Ty → Value
   | mutBorrow : LoanId → Value → Value
-  | cyclicMutLoan : LoanId → BC.Value → Value
-  | cyclicMutBorrow : LoanId → BC.Value → Value → Value
-  | resBorrow : LoanId → BC.Value → Value
-  | cyclicResBorrow : LoanId → BC.Value → Value
-  | resLoan : LoanId → Value → BC.Value → Value
-  | cyclicResLoan : LoanId → BC.Value → Value → Value
+  | cyclicMutLoan : LoanId → BC.Ty → Value
+  | cyclicMutBorrow : LoanId → BC.Ty → Value → Value
+  | resBorrow : LoanId → BC.Ty → Value
+  | cyclicResBorrow : LoanId → BC.Ty → Value
+  | resLoan : LoanId → Value → BC.Ty → Value
+  | cyclicResLoan : LoanId → BC.Ty → Value → Value
   | shrLoan : LoanId → Value → Value
-  | shrBorrow : LoanId → BC.Value → Value
+  | shrBorrow : LoanId → BC.Ty → Value
   | box : BoxId → Value → Value
-  | adt : String → Nat → List BC.Value → List Value → Value
-  | bot : BC.Value → Value
+  | adt : String → Nat → List BC.Ty → List Value → Value
+  | bot : BC.Ty → Value
   /-- `FnPtr f ⟨τs⟩`: a pointer to the function `f`, with its type arguments
       (but no lifetime arguments). -/
-  | fnPtr : String → List BC.Value → Value
+  | fnPtr : String → List BC.Ty → Value
   deriving Inhabited
 
 mutual

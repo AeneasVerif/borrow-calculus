@@ -145,13 +145,13 @@ theorem wpBlock_congr_env {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : 
 /-! ### Statements -/
 
 theorem wpStmt_assign {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
-    {p : Place} {rv : Rvalue} {τ_rv τ_dest : Value} {π_dest : Path}
+    {p : Place} {rv : Rvalue} {τ_rv τ_dest : Ty} {π_dest : Path}
     {Q : Outcome → Prop}
     (hrv : EvalRv D Δ Γ Ω rv τ_rv Ω₁)
-    (hacc : EnvAccess Γ Ω₁ p .mut τ_dest π_dest)
+    (hacc : Env.PlaceProj Γ Ω₁ p .mut τ_dest π_dest)
     (hforget : Forgettable D Δ Γ ∅ false τ_dest)
     (hcompat : Compat D τ_rv τ_dest)
-    (hwrite : EnvWrite Ω₁ π_dest τ_rv Ω₂)
+    (hwrite : Env.Write Ω₁ π_dest τ_rv Ω₂)
     (hq : Q (.state .unit Γ Ω₂)) :
     WPStmt D Δ Γ Ω (.assign p rv) Q :=
   ⟨_, EvalStmt.assign rfl hrv hacc hforget hcompat hwrite rfl, by
@@ -199,11 +199,11 @@ theorem wpStmt_continue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {
     exact ho ▸ hq⟩
 
 theorem wpStmt_free {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    {p : Place} {τ τ_b : Value} {π : Path} {Q : Outcome → Prop}
-    (hacc : EnvAccess Γ Ω p .mut (.box τ) π)
+    {p : Place} {τ τ_b : Ty} {π : Path} {Q : Outcome → Prop}
+    (hacc : Env.PlaceProj Γ Ω p .mut (.box τ) π)
     (hforget : Forgettable D Δ Γ ∅ false τ)
     (hcompat : Compat D τ_b (.box τ))
-    (hwrite : EnvWrite Ω π (.bot τ_b) Ω')
+    (hwrite : Env.Write Ω π (.bot τ_b) Ω')
     (hq : Q (.state .unit Γ Ω')) :
     WPStmt D Δ Γ Ω (.free p) Q :=
   ⟨_, EvalStmt.free rfl hacc hforget hcompat hwrite rfl, by
@@ -234,10 +234,10 @@ theorem partialMap_getElem_of_getElem? {K V : Type} [DecidableEq K] {m : Partial
 
 open Classical in
 theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {π : Path} {τ_lit : Value}
+    {p : Place} {π : Path} {τ_lit : Ty}
     {branches : PartialMap Literal.Val Block} {fallback : Option Block}
     {Q : Outcome → Prop}
-    (hacc : EnvAccess Γ Ω p .immut τ_lit π)
+    (hacc : Env.PlaceProj Γ Ω p .immut τ_lit π)
     (hlit : τ_lit.IsLitType)
     (hcover : fallback = none → ∀ lv : Literal.Val, lv.HasType τ_lit → lv ∈ branches)
     (hbranches : ∀ (lv : Literal.Val) b, branches[lv]? = some b → WPBlock D Δ Γ Ω b Q)
@@ -267,15 +267,15 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 open Classical in
 theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {π : Path} {T : String} {τs : List Value} {T_d : TypeDecl}
+    {p : Place} {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl}
     {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
     {Ωs : Nat → Env} {Q : Outcome → Prop}
-    (hacc : EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
+    (hacc : Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
     (hdecl : D.HasTypeDecl T T_d)
     (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
     (hwrite : ∀ (k : Nat) b, branches[k]? = some b →
-      EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
+      Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b → WPBlock D Δ Γ (Ωs k) b Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
   have hb : ∀ k (h : k ∈ branches), WPBlock D Δ Γ (Ωs k) branches[k] Q := fun k h =>
@@ -288,15 +288,15 @@ theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 /-- `Eval-Match-Adt` with the environment of each branch given by the branch. -/
 theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {π : Path} {T : String} {τs : List Value} {T_d : TypeDecl}
+    {p : Place} {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl}
     {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
     {Q : Outcome → Prop}
-    (hacc : EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
+    (hacc : Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
     (hdecl : D.HasTypeDecl T T_d)
     (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b →
-      ∃ Ω_k, EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) Ω_k ∧
+      ∃ Ω_k, Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) Ω_k ∧
         WPBlock D Δ Γ Ω_k b Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
   classical
@@ -304,7 +304,7 @@ theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     if h : ∃ b, branches[k]? = some b then Classical.choose (hbranches k _ (Classical.choose_spec h))
     else Ω
   have hΩs : ∀ (k : Nat) b, branches[k]? = some b →
-      EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k) ∧ WPBlock D Δ Γ (Ωs k) b Q := by
+      Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k) ∧ WPBlock D Δ Γ (Ωs k) b Q := by
     intro k b hb
     have hex : ∃ b, branches[k]? = some b := ⟨b, hb⟩
     have hb' : Classical.choose hex = b :=
@@ -317,9 +317,9 @@ theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (fun k b hb => (hΩs k b hb).2)
 
 theorem wpStmt_matchCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {π : Path} {T : String} {n : Nat} {τs υs : List Value}
+    {p : Place} {π : Path} {T : String} {n : Nat} {τs υs : List Ty}
     {branches : PartialMap Nat Block} {b_l : Block} {Q : Outcome → Prop}
-    (hacc : EnvAccess Γ Ω p .immut (.cons T n τs υs) π)
+    (hacc : Env.PlaceProj Γ Ω p .immut (.cons T n τs υs) π)
     (hb : branches[n]? = some b_l)
     (hbranch : WPBlock D Δ Γ Ω b_l Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
@@ -337,7 +337,7 @@ def LoopPost (D : DeclCtx) (Δ : TyVarCtx) (Γ_f : LftCtx) (Ω_f : Env)
     (Q : Outcome → Prop) : Outcome → Prop
   | .state r Γ' Ω' =>
     r ≠ .unit ∧
-    (r = .continue 0 → Γ'.Le Γ_f ∧ EnvSubtype D Δ Γ' Ω' Ω_f) ∧
+    (r = .continue 0 → Γ'.Le Γ_f ∧ Env.Subtype D Δ Γ' Ω' Ω_f) ∧
     (∀ o', (Outcome.state r Γ' Ω').lift = some o' → Q o')
 
 theorem loopPost_return {D : DeclCtx} {Δ : TyVarCtx} {Γ_f Γ' : LftCtx} {Ω_f Ω' : Env}
@@ -368,7 +368,7 @@ theorem loopPost_break_succ {D : DeclCtx} {Δ : TyVarCtx} {Γ_f Γ' : LftCtx} {�
   exact ho' ▸ h
 
 theorem loopPost_continue_zero {D : DeclCtx} {Δ : TyVarCtx} {Γ_f Γ' : LftCtx} {Ω_f Ω' : Env}
-    {Q : Outcome → Prop} (hle : Γ'.Le Γ_f) (hsub : EnvSubtype D Δ Γ' Ω' Ω_f) :
+    {Q : Outcome → Prop} (hle : Γ'.Le Γ_f) (hsub : Env.Subtype D Δ Γ' Ω' Ω_f) :
     LoopPost D Δ Γ_f Ω_f Q (.state (.continue 0) Γ' Ω') := by
   unfold LoopPost
   refine ⟨(by intro h'; cases h'), fun _ => ⟨hle, hsub⟩, ?_⟩
@@ -387,8 +387,8 @@ theorem loopPost_continue_succ {D : DeclCtx} {Δ : TyVarCtx} {Γ_f Γ' : LftCtx}
 theorem wpStmt_loop {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : LftCtx} {Ω Ω_f : Env}
     {b : Block} {Q : Outcome → Prop}
     (hle : Γ.Le Γ_f)
-    (hsub : EnvSubtype D Δ Γ Ω Ω_f)
-    (hvalid : Env.AllValidLifetimes Γ_f Ω_f)
+    (hsub : Env.Subtype D Δ Γ Ω Ω_f)
+    (hvalid : Env.ValidLifetimes Γ_f Ω_f)
     (hbody : WPBlock D Δ Γ_f Ω_f b (LoopPost D Δ Γ_f Ω_f Q)) :
     WPStmt D Δ Γ Ω (.loop b) Q := by
   obtain ⟨Out_b, hev, hall⟩ := hbody
@@ -401,19 +401,19 @@ theorem wpStmt_loop {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : LftCtx} {Ω Ω_f : 
     exact (hall _ ho).2.2 o' hlift
 
 theorem envSubtype_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (Ω : Env) :
-    EnvSubtype D Δ Γ Ω Ω := by
+    Env.Subtype D Δ Γ Ω Ω := by
   rcases Ω with ⟨bs⟩
   induction bs with
-  | nil => simp [EnvSubtype]
+  | nil => simp [Env.Subtype]
   | cons p ps ih =>
       rcases p with ⟨x, τ⟩
-      simp only [EnvSubtype, true_and]
+      simp only [Env.Subtype, true_and]
       exact ⟨.refl, ih⟩
 
 /-- `Eval-Loop` with the current state as loop invariant. -/
 theorem wpStmt_loop_here {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {b : Block} {Q : Outcome → Prop}
-    (hvalid : Env.AllValidLifetimes Γ Ω)
+    (hvalid : Env.ValidLifetimes Γ Ω)
     (hbody : WPBlock D Δ Γ Ω b (LoopPost D Δ Γ Ω Q)) :
     WPStmt D Δ Γ Ω (.loop b) Q :=
   wpStmt_loop (lftCtx_le_refl' Γ) (envSubtype_refl Ω) hvalid hbody
@@ -461,10 +461,10 @@ theorem cover_bool {m : PartialMap Literal.Val Block}
 /-- Evaluation of a list of operands, from left to right (a helper for the
     premises of `Eval-Call` and `Eval-CallPtr`). -/
 inductive EvalOps (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    Env → List Operand → List Value → Env → Prop where
+    Env → List Operand → List Ty → Env → Prop where
   | nil : ∀ {Ω Ω' : Env}, Ω' = Ω → EvalOps D Δ Γ Ω [] [] Ω'
-  | cons : ∀ {Ω Ω₁ Ω' : Env} {op : Operand} {ops : List Operand} {υ : Value}
-      {υs : List Value},
+  | cons : ∀ {Ω Ω₁ Ω' : Env} {op : Operand} {ops : List Operand} {υ : Ty}
+      {υs : List Ty},
       EvalOp D Δ Γ Ω op υ Ω₁ →
       EvalOps D Δ Γ Ω₁ ops υs Ω' →
       EvalOps D Δ Γ Ω (op :: ops) (υ :: υs) Ω'
@@ -472,7 +472,7 @@ inductive EvalOps (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 /-- The environments and values of an evaluation of a list of operands, as the
     lists of `Eval-Call` and `Eval-CallPtr`. -/
 theorem EvalOps.lists {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {Ω Ω' : Env} {ops : List Operand} {υs : List Value},
+    ∀ {Ω Ω' : Env} {ops : List Operand} {υs : List Ty},
       EvalOps D Δ Γ Ω ops υs Ω' →
       ∃ (Ωs : List Env) (hΩs : Ωs.length = ops.length + 1),
         Ωs[0] = Ω ∧ Ωs[ops.length] = Ω' ∧ υs.length = ops.length ∧
@@ -495,30 +495,30 @@ theorem EvalOps.lists {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 /-- `Eval-Call` with the operands evaluated by `EvalOps` and the arguments
     related to the inputs by `List.Forall₂`. -/
 theorem wpStmt_call' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {f : String} {αs : List Lifetime} {τs : List Value}
-    {ops : List Operand} {f_d : FunDecl} {υs : List Value} {Ω_m : Env}
-    {τ_dest : Value} {π_dest : Path} {Ω' : Env} {Q : Outcome → Prop}
+    {p : Place} {f : String} {αs : List Lifetime} {τs : List Ty}
+    {ops : List Operand} {f_d : FunDecl} {υs : List Ty} {Ω_m : Env}
+    {τ_dest : Ty} {π_dest : Path} {Ω' : Env} {Q : Outcome → Prop}
     (hdecl : D.HasFunDecl f f_d)
     (hαs : αs.length = f_d.lifetimes.length)
     (hτs : τs.length = f_d.typeVars.length)
     (hlive : ∀ α ∈ αs, LftLive Γ α)
-    (hτlive : ∀ τ ∈ τs, Value.AllLiveLifetimes Γ τ)
-    (hτwf : ∀ τ ∈ τs, Value.WellFormed D Δ τ)
+    (hτlive : ∀ τ ∈ τs, Ty.LiveLifetimes Γ τ)
+    (hτwf : ∀ τ ∈ τs, Ty.WellFormed D Δ τ)
     (hcs : ∀ c ∈ f_d.lifetimeConstraints,
       LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer))
-    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
-      τ_j.isMoveable D Δ)
-    (hcopy : ∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
+    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.varIsMove j = true →
+      τ_j.Moveable D Δ)
+    (hcopy : ∀ j τ_j, τs[j]? = some τ_j → f_d.varIsCopy j = true →
       Copyable D Δ τ_j)
-    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.varIsForget j = true →
       Forgettable D Δ Γ ∅ false τ_j)
     (hops : EvalOps D Δ Γ Ω ops υs Ω_m)
-    (hargs : List.Forall₂ (fun υ (xτ : String × Value) =>
-      Subtype D Δ Γ ∅ υ (Value.substFunDecl f_d αs τs xτ.2)) υs f_d.inputs)
-    (hacc : EnvAccess Γ Ω_m p .mut τ_dest π_dest)
+    (hargs : List.Forall₂ (fun υ (xτ : String × Ty) =>
+      Subtype D Δ Γ ∅ υ (Ty.substFunDecl f_d αs τs xτ.2)) υs f_d.inputs)
+    (hacc : Env.PlaceProj Γ Ω_m p .mut τ_dest π_dest)
     (hdforget : Forgettable D Δ Γ ∅ false τ_dest)
-    (hcompat : Compat D (Value.substFunDecl f_d αs τs f_d.output) τ_dest)
-    (hwrite : EnvWrite Ω_m π_dest (Value.substFunDecl f_d αs τs f_d.output) Ω')
+    (hcompat : Compat D (Ty.substFunDecl f_d αs τs f_d.output) τ_dest)
+    (hwrite : Env.Write Ω_m π_dest (Ty.substFunDecl f_d αs τs f_d.output) Ω')
     (hq : Q (.state .unit Γ Ω')) :
     WPStmt D Δ Γ Ω (.call p f αs τs ops) Q := by
   obtain ⟨Ωs, hΩs, h0, hlast, hlen, hev⟩ := hops.lists
@@ -538,11 +538,11 @@ theorem wpStmt_call' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     have hk'' : k < f_d.inputs.length := hlenin ▸ hk
     have := (List.forall₂_iff_get.mp hargs).2 k hk' hk''
     simp only [List.get_eq_getElem] at this
-    rw [Value.subst_funSubstParams]
+    rw [Ty.subst_funSubstParams]
     exact this
-  · rw [Value.subst_funSubstParams]
+  · rw [Ty.subst_funSubstParams]
     exact hcompat
-  · rw [hlast, Value.subst_funSubstParams]
+  · rw [hlast, Ty.subst_funSubstParams]
     exact hwrite
   · intro o ho
     rw [Set.mem_singleton_iff] at ho
@@ -552,29 +552,29 @@ theorem wpStmt_call' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     related to the opened input types by `List.Forall₂`. -/
 theorem wpStmt_callPtr' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : Place} {op : Operand} {αs : List Lifetime} {ops : List Operand}
-    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ_out : Value}
-    {Ω₁ : Env} {υs : List Value} {Ω_m : Env}
-    {τ_dest : Value} {π_dest : Path} {Ω' : Env} {Q : Outcome → Prop}
+    {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ_out : Ty}
+    {Ω₁ : Env} {υs : List Ty} {Ω_m : Env}
+    {τ_dest : Ty} {π_dest : Path} {Ω' : Env} {Q : Outcome → Prop}
     (hop : EvalOp D Δ Γ Ω op (.fnPtr n C τs τ_out) Ω₁)
     (hn : αs.length = n)
     (hlive : ∀ α ∈ αs, LftLive Γ α)
-    (hclosed : LftVarConstraint.Closed (LftVarConstraint.openBody (αs.map some) C))
+    (hclosed : LftVarConstraint.Closed (LftVarConstraint.open (αs.map some) 0 C))
     (hsat : Γ.SatisfiesList (LftVarConstraint.openFree (αs.map some) C))
-    (hτlive : ∀ τ_k ∈ τs, Value.AllLiveLifetimes Γ (τ_k.openBody (αs.map some)))
-    (houtlive : Value.AllLiveLifetimes Γ (τ_out.openBody (αs.map some)))
+    (hτlive : ∀ τ_k ∈ τs, Ty.LiveLifetimes Γ (τ_k.open (αs.map some)))
+    (houtlive : Ty.LiveLifetimes Γ (τ_out.open (αs.map some)))
     (hops : EvalOps D Δ Γ Ω₁ ops υs Ω_m)
     (hargs : List.Forall₂ (fun υ τ_k =>
-      Subtype D Δ Γ ∅ υ (τ_k.openBody (αs.map some))) υs τs)
-    (hacc : EnvAccess Γ Ω_m p .mut τ_dest π_dest)
+      Subtype D Δ Γ ∅ υ (τ_k.open (αs.map some))) υs τs)
+    (hacc : Env.PlaceProj Γ Ω_m p .mut τ_dest π_dest)
     (hdforget : Forgettable D Δ Γ ∅ false τ_dest)
-    (hcompat : Compat D (τ_out.openBody (αs.map some)) τ_dest)
-    (hwrite : EnvWrite Ω_m π_dest (τ_out.openBody (αs.map some)) Ω')
+    (hcompat : Compat D (τ_out.open (αs.map some)) τ_dest)
+    (hwrite : Env.Write Ω_m π_dest (τ_out.open (αs.map some)) Ω')
     (hq : Q (.state .unit Γ Ω')) :
     WPStmt D Δ Γ Ω (.callPtr p op αs ops) Q := by
   obtain ⟨Ωs, hΩs, h0, hlast, hlen, hev⟩ := hops.lists
   have hlenin : ops.length = τs.length := hlen ▸ hargs.length_eq
   refine ⟨_, EvalStmt.callPtr (Ωs := Ωs) (υs := υs) (m := ops.length) (Ω' := Ω')
-    (τs' := τs.map (·.openBody (αs.map some))) rfl hΩs (h0 ▸ hop) hn
+    (τs' := τs.map (·.open (αs.map some))) rfl hΩs (h0 ▸ hop) hn
     (fun i hi => hlive _ (List.getElem_mem hi)) (fun k hk => by simp [hk]) rfl
     (LftVarConstraint.map_toFree_toVar_of_closed hclosed).symm hsat ?_ houtlive rfl hlenin
     (by simp) hlen (fun k hk => hev k hk (by omega)) ?_ (by rw [hlast]; exact hacc)

@@ -95,7 +95,7 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {current : Value}
+    {τ_p_0 τ_p : BC.Ty} {current : Value}
     (hwrite : Write source P new (.mutBorrow ℓ α₀ α τ_p_0 τ_p current))
     (hP : P ≠ []) :
     ∃ old, source = .mutBorrow ℓ α₀ α τ_p_0 τ_p old := by
@@ -120,8 +120,8 @@ private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
   | fieldAdt hv hget hp hout hinner => cases hout
 
 private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty}
     (hwrite : Write source P new (.shrBorrow ℓ α₀ τ₀ α τ))
     (hP : P ≠ []) : False := by
   cases hwrite with
@@ -700,7 +700,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               exact hj'
             have htype := htypes hcons j (by simpa using hj) hjf
             have hft : (T_d.fieldTypes n ls τs)[j] =
-                BC.Value.subst σ (T_d.ctor n).fields[j].type := by
+                BC.Ty.subst σ (T_d.ctor n).fields[j].type := by
               subst hσ
               simp [BC.TypeDecl.fieldTypes, BC.Constructor.types]
             rw [hft] at htype

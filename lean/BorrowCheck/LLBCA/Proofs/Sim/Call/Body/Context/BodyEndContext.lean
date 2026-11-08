@@ -11,7 +11,7 @@ private theorem live_of_upClosed {Γ Ξ : BC.LftCtx}
     (hsub : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ α)
     (hclosed : BC.LftCtx.UpClosed Γ Ξ) {a b : Option Lifetime}
     (h : BC.LftLe Γ a b) :
-    BC.LftLiveNonempty Ξ a → BC.LftLiveNonempty Ξ b := by
+    BC.LftLiveOpt Ξ a → BC.LftLiveOpt Ξ b := by
   induction h with
   | refl he => exact fun ha => he ▸ ha
   | @assum α β hc => exact fun ha => hclosed α β ha hc
@@ -19,32 +19,32 @@ private theorem live_of_upClosed {Γ Ξ : BC.LftCtx}
   | @deadLe α β hd =>
       intro ha
       cases hd with
-      | empty hα =>
+      | emptyDead hα =>
           subst hα
           exact ha.elim
-      | @mem a hα hn =>
+      | @dead a hα hn =>
           subst hα
           exact (hn (hsub a ha)).elim
 
 /-- Legal source ending commutes with liveness in the lifted body context.
 Caller edges may connect signature images, but cannot lead to a local seed. -/
 theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha) (α : Lifetime) :
-    BC.LftLive ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) α ↔
-      BC.LftLive (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) α := by
+    BC.LftLive ((liftContext Γ Ξ σ.applyLft).kill (Alpha.image σ.applyLft)) α ↔
+      BC.LftLive (liftContext Γ (Ξ.kill Alpha) σ.applyLft) α := by
   classical
   have hsigLive : ∀ β ∈ f_d.lifetimes, BC.LftLive Ξ β :=
     fun β hb => Ξ.frozenLive (hsig β hb)
-  have hsigSurv : ∀ β ∈ f_d.lifetimes, BC.LftLive (Ξ.killSet Alpha) β :=
+  have hsigSurv : ∀ β ∈ f_d.lifetimes, BC.LftLive (Ξ.kill Alpha) β :=
     fun β hb => hgroup.frozen_live (hsig β hb)
   have hreflect := liftContext_source_live_iff hσ hfresh hsigSurv
   have hmorphism := liftContext_source_morphism hσ hfresh hsigLive
-  have hsub : ∀ β, BC.LftLive (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) β →
+  have hsub : ∀ β, BC.LftLive (liftContext Γ (Ξ.kill Alpha) σ.applyLft) β →
       BC.LftLive (liftContext Γ Ξ σ.applyLft) β := by
     intro β hb
     rcases (liftContext_live _ _ _ β).mp hb with hb | ⟨γ, hγ, rfl⟩
@@ -52,7 +52,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     · exact (liftContext_live _ _ _ _).mpr
         (Or.inr ⟨γ, (Finset.mem_filter.mp hγ).1, rfl⟩)
   have hclosed : BC.LftCtx.UpClosed (liftContext Γ Ξ σ.applyLft)
-      (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) := by
+      (liftContext Γ (Ξ.kill Alpha) σ.applyLft) := by
     intro β γ hb hc
     rcases Finset.mem_union.mp hc with hc | hc
     · exact (liftContext_live _ _ _ γ).mpr (Or.inl (Γ.liveValid ⟨β, γ⟩ hc).2)
@@ -66,7 +66,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
       have ht := ho.live hs
       exact hγ ▸ (hreflect c.longer).mpr ht
   have hseed : ∀ β ∈ Alpha,
-      ¬ BC.LftLive (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) (σ.applyLft β) := by
+      ¬ BC.LftLive (liftContext Γ (Ξ.kill Alpha) σ.applyLft) (σ.applyLft β) := by
     intro β hb hl
     exact (Finset.mem_filter.mp ((hreflect β).mp hl)).2 ⟨β, hb, .refl⟩
   constructor
@@ -85,7 +85,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     exact hseed γ hγ (live_of_upClosed hsub hclosed hle ha)
 
 theorem liftContext_noOutliveFrozen {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
@@ -101,8 +101,8 @@ theorem liftContext_noOutliveFrozen {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 
 private theorem mem_killSet_constraints {Ξ : BC.LftCtx} {Alpha : Finset Lifetime}
     {c : BC.LftConstraint} :
-    c ∈ (Ξ.killSet Alpha).constraints ↔ c ∈ Ξ.constraints ∧
-      BC.LftLive (Ξ.killSet Alpha) c.shorter ∧ BC.LftLive (Ξ.killSet Alpha) c.longer := by
+    c ∈ (Ξ.kill Alpha).constraints ↔ c ∈ Ξ.constraints ∧
+      BC.LftLive (Ξ.kill Alpha) c.shorter ∧ BC.LftLive (Ξ.kill Alpha) c.longer := by
   classical
   constructor
   · intro hc
@@ -123,14 +123,14 @@ private theorem mem_killSet_constraints {Ξ : BC.LftCtx} {Alpha : Finset Lifetim
 /-- Ending preserves the exact finite representation, including caller edges
 and all mapped stored source edges, not only semantic context equivalence. -/
 theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha) :
-    (liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
-      liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
+    (liftContext Γ Ξ σ.applyLft).kill (Alpha.image σ.applyLft) =
+      liftContext Γ (Ξ.kill Alpha) σ.applyLft := by
   have hlive := liftContext_kill_live_iff hσ hfresh hsig hgroup
   have hreflect := liftContext_source_live_iff hσ hfresh
     (fun β hb => hgroup.frozen_live (hsig β hb))
@@ -139,12 +139,12 @@ theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     exact hlive α
   · rw [(liftContext_noOutliveFrozen hσ hfresh hsig hgroup).killSet_frozen]
     change Γ.live ∪ Ξ.frozen.image σ.applyLft =
-      Γ.live ∪ (Ξ.killSet Alpha).frozen.image σ.applyLft
+      Γ.live ∪ (Ξ.kill Alpha).frozen.image σ.applyLft
     rw [hgroup.killSet_frozen]
   · ext c
     rw [mem_killSet_constraints]
     change _ ↔ c ∈ Γ.constraints ∪
-      (Ξ.killSet Alpha).constraints.image (BC.LftConstraint.substLifetimes σ.applyLft)
+      (Ξ.kill Alpha).constraints.image (BC.LftConstraint.substLifetimes σ.applyLft)
     constructor
     · intro ⟨hc, hs, hl⟩
       rcases Finset.mem_union.mp hc with hc | hc

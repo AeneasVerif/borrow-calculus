@@ -375,7 +375,7 @@ private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω))
               cases h
               exact ⟨.continue (n + 1), rfl⟩
 
-theorem scope_expand {s : SymbolId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
+theorem scope_expand {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases Ω with
   | mk es =>

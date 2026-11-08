@@ -23,7 +23,7 @@ structure RenSubst where
   /-- The renaming of the lifetimes. -/
   lft : Lifetime → Lifetime
   /-- The instantiation of the type variables. -/
-  ty : String → Value
+  ty : String → Ty
 
 /-- The substitution denoted by a renaming substitution. -/
 def RenSubst.toSubst (σ : RenSubst) : Subst := Subst.ofRenaming σ.lft σ.ty
@@ -34,7 +34,7 @@ instance : Coe RenSubst Subst := ⟨RenSubst.toSubst⟩
 def RenSubst.applyLft (σ : RenSubst) (α : Lifetime) : Lifetime := σ.lft α
 
 /-- `σ(a)`: the instantiation of a type variable. -/
-def RenSubst.applyTy (σ : RenSubst) (a : String) : Value := σ.ty a
+def RenSubst.applyTy (σ : RenSubst) (a : String) : Ty := σ.ty a
 
 /-- The renaming substitution `σ` seen from under a function-pointer binder. -/
 def RenSubst.shift (σ : RenSubst) : RenSubst where
@@ -42,10 +42,10 @@ def RenSubst.shift (σ : RenSubst) : RenSubst where
   ty a := (σ.ty a).shiftLft 0
 
 @[simp] theorem RenSubst.toSubst_lft (σ : RenSubst) (α : Lifetime) :
-    (σ : Subst).lft α = some (σ.applyLft α) := rfl
+    (σ : Subst).lftVars α = some (σ.applyLft α) := rfl
 
 @[simp] theorem RenSubst.toSubst_ty (σ : RenSubst) (a : String) :
-    (σ : Subst).ty a = σ.applyTy a := rfl
+    (σ : Subst).tyVars a = σ.applyTy a := rfl
 
 @[simp] theorem RenSubst.toSubst_renameLft (σ : RenSubst) :
     (σ : Subst).renameLft = σ.applyLft := rfl
@@ -66,7 +66,7 @@ def RenSubst.shift (σ : RenSubst) : RenSubst where
   · rfl
 
 /-- The renaming substitution of the rules: `Subst.ofRenaming ρ θ`. -/
-theorem RenSubst.ofRenaming_eq (ρ : Lifetime → Lifetime) (θ : String → Value) :
+theorem RenSubst.ofRenaming_eq (ρ : Lifetime → Lifetime) (θ : String → Ty) :
     Subst.ofRenaming ρ θ = ((⟨ρ, θ⟩ : RenSubst) : Subst) := rfl
 
 end BorrowCheck.BC

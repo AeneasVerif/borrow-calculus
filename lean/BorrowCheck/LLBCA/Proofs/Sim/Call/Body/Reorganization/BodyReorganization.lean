@@ -16,7 +16,7 @@ private theorem fresh_of_not_live {Γ : BC.LftCtx} {α : Lifetime}
 
 theorem callee_reorg_fresh {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env} {α : Lifetime}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω_r : Env} {Ω : BC.Env} {α : Lifetime}
     (hσ : ∀ (i : Nat) β, f_d.lifetimes[i]? = some β → αs[i]? = some (σ.applyLft β))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ β ∈ f_d.lifetimes, BC.LftLive Ξ β) (ha : Ξ.fresh α) :
@@ -44,7 +44,7 @@ theorem callee_reorg_addConstraint {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 theorem callee_reorg_equiv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω_r : Env} {Ω : BC.Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) (hle : Ξ.Le Ξ') (hge : Ξ'.Le Ξ) :

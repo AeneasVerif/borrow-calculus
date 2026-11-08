@@ -99,7 +99,7 @@ box — is pushed as an anonymous binding. -/
 /-- **`Eval-Free` preserves the counted invariant.** -/
 theorem Env.BorrowDepAcyclic.free_relocate {Ω Ω₁ : Env}
     {v : Value} {i : Nat} {Pi : PathElems}
-    {τ_b : BC.Value}
+    {τ_b : BC.Ty}
     (hacyc : Ω.BorrowDepAcyclic)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ (.box v))
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_b) Ω₁) :

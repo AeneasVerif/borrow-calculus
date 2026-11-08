@@ -276,7 +276,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
-    {τ_seq : List BC.Value}
+    {τ_seq : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v τ_seq v_f) :
     ∃ vl : List Value,
       ∃ hlen : vl.length = τ_seq.length + 1,
@@ -318,8 +318,8 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
 theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_inner : Value}
-    {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τ_s : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τ_s : List BC.Ty}
     (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_s)
     (hdead : LftDead Γ (some α))
     (hseq : subtypedValSequence D Δ Γ Α Λ v_inner
@@ -338,17 +338,17 @@ attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLef
     corresponding entry of `T_d.fieldTypes n αs τs` (rewrites the `σ` form of the
     rules into the `fieldTypes` form). -/
 theorem _root_.BorrowCheck.BC.TypeDecl.subst_field_getElem {T_d : BC.TypeDecl} {n k : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} (h : k < (T_d.ctor n).fields.length) :
-    BC.Value.subst (T_d.substParams αs τs) ((T_d.ctor n).fields[k]'h).type =
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} (h : k < (T_d.ctor n).fields.length) :
+    BC.Ty.subst (T_d.substParams αs τs) ((T_d.ctor n).fields[k]'h).type =
       (T_d.fieldTypes n αs τs)[k]'(by grind) := by
   simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map]
 
 /-- `SharedSubtype-Adt` with the field premises stated over the instantiated
     field types `T_d.fieldTypes n αs' τs'` (legacy form). -/
 theorem SharedSubtypeVT.adtOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
-    {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {αs' : List (Option Lifetime)} {τs' τf : List BC.Value} {vs : List Value}
+    {τ : BC.Ty} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Ty}
+    {αs' : List (Option Lifetime)} {τs' τf : List BC.Ty} {vs : List Value}
     (hv : v = .adt T n cons αs? τs vs) (hτ : τ = .adt T (αs'.map BC.LftVar.ofOpt) τs')
     (hd : D.HasTypeDecl T T_d) (hlenα : αs'.length = T_d.lifetimes.length)
     (hlenτ : τs.length = τs'.length) (hcompat : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
@@ -366,11 +366,11 @@ theorem SharedSubtypeVT.adtOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v
 /-- The field premises of `SharedSubtype-Adt`, restated over the instantiated
     field types `T_d.fieldTypes n αs' τs'` (legacy form). -/
 theorem SharedSubtypeVT.adt_fieldsOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : BC.TypeDecl} {n : Nat} {αs' : List (Option Lifetime)} {τs' : List BC.Value}
+    {T_d : BC.TypeDecl} {n : Nat} {αs' : List (Option Lifetime)} {τs' : List BC.Ty}
     {σ : BC.Subst} {vs : List Value}
     (hσ : σ = T_d.substParams αs' τs') (hlen : vs.length = (T_d.ctor n).fields.length)
     (hfields : ∀ k (hk : k < vs.length),
-      SharedSubtypeVT D Δ Γ vs[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) :
+      SharedSubtypeVT D Δ Γ vs[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) :
     vs.length = (T_d.fieldTypes n αs' τs').length ∧
       ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs' τs').length),
         SharedSubtypeVT D Δ Γ vs[k] (T_d.fieldTypes n αs' τs')[k] := by

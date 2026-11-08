@@ -29,7 +29,7 @@ def oldE (tmp : String) (A : List LLBC.Value) (R : List LLBC.EnvElem) : LLBC.Env
   ⟨A.map (.binding (.named tmp)) ++ R⟩
 
 /-- The environment after the insertion. -/
-def newE (xs : List String) (A : List LLBC.Value) (o : String) (τ_o : BC.Value)
+def newE (xs : List String) (A : List LLBC.Value) (o : String) (τ_o : BC.Ty)
     (R : List LLBC.EnvElem) : LLBC.Env :=
   ⟨topR xs A ++ .binding (.named o) (.bot τ_o) :: .frame :: R⟩
 
@@ -75,7 +75,7 @@ theorem topR_get {xs : List String} {A : List LLBC.Value} (hx : xs.length = A.le
 section Elems
 
 variable {tmp o : String} {xs : List String} {A : List LLBC.Value} {R : List LLBC.EnvElem}
-  {τ_o : BC.Value}
+  {τ_o : BC.Ty}
 
 theorem oldE_get_lt {q : Nat} (hq : q < A.length) :
     (oldE tmp A R).elems[q]? = some (.binding (.named tmp) A[q]) := by
@@ -244,7 +244,7 @@ theorem Aligned.topR {T_l : Env} {T : List LLBC.EnvElem} (h : Aligned T_l T) :
 section Transport
 
 variable {tmp o : String} {xs : List String} {A : List LLBC.Value} {R : List LLBC.EnvElem}
-  {τ_o : BC.Value} {bs : List BlockId} {E : Env} {ψ : BlockId} {σ : IdSubst}
+  {τ_o : BC.Ty} {bs : List BlockId} {E : Env} {ψ : BlockId} {σ : IdSubst}
 
 theorem newE_read_sh (hx : xs.length = A.length) {ρ : LLBC.Path} {v : LLBC.Value}
     (h : LLBC.EnvRead (newE xs A o τ_o R) (sh A.length ρ) v) : LLBC.EnvRead (oldE tmp A R) ρ v := by
@@ -713,7 +713,7 @@ theorem fresh_blocks (s : Finset BlockId) : ∀ n : Nat,
       · exact hfr i hi
 
 /-- Pushing the callee's locals, each a fresh `⊥` binding, in declaration order. -/
-theorem pushLocals : ∀ (ls : List (String × BC.Value)) (χs : List BlockId) {H : Heap}
+theorem pushLocals : ∀ (ls : List (String × BC.Ty)) (χs : List BlockId) {H : Heap}
     {Ω_l : Env} {Ω : LLBC.Env} {σ : IdSubst}, χs.length = ls.length → χs.Nodup →
     (∀ i ∈ χs, i ∉ H.dom) → NInv D H Ω_l Ω σ →
     ∃ σ', NInv D (updAll H χs (ls.map (fun p => Value.bot p.2)))

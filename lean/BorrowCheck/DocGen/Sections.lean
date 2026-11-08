@@ -29,7 +29,7 @@ open BorrowCheck Lean
    Lft-Dead-Le. The deadness rules are merged into the figure of `BC.LftLe`,
    before Lft-Dead-Le, and start the second figure. -/
 attribute [rules_ext LftLe "Lft" 3] BC.LftDead
-attribute [docFigure "Direct deadness cases and lifetime comparison"] BC.LftDead.mem
+attribute [docFigure "Direct deadness cases and lifetime comparison"] BC.LftDead.dead
 
 /- `LLBCA.accumulatedLoanSet Λ vs i`: the loan set of step `i` of
    `subtyped_val_sequence` (Subtype-VirtualMutableLoan-Dead-Left, inlined). -/
@@ -45,15 +45,15 @@ def documentSections : List (String × List Lean.Name) :=
            as two figures: the subtyping rules and, from `@[docFigure]` on, the
            additional rules for shared subtyping. -/
         ``BC.Compat, ``BC.SubtypeM, ``BC.Forgettable,
-        ``BC.Read, ``BC.Write,
-        ``BC.Access,
-        ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
+        ``BC.Ty.Read, ``BC.Ty.Write,
+        ``BC.Ty.PlaceProj,
+        ``BC.Copyable, ``BC.Copy, ``BC.Ty.Moveable,
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
-        ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
-        ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
+        ``BC.Ty.EndLifetimes, ``BC.Ty.Endable, ``BC.Ty.StrongEndLifetimes,
+        ``BC.Ty.HasDeadBorrow, ``BC.Ty.StrongEndable,
         ``BC.Reorg,
-        ``BC.Value.WellFormed,
-        ``BC.WfVariance, ``BC.Value.FnVars ])
+        ``BC.Ty.WellFormed,
+        ``BC.WfVariance, ``BC.Ty.FnVars ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
@@ -73,7 +73,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
-        ``BC.Value.noLifetimeFor,
+        ``BC.Ty.NoLifetimeFor,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectEnlargeCyclicSets,
         ``LLBCA.Reorg, ``LLBCA.DirectReorgEnd ])

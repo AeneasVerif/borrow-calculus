@@ -13,7 +13,7 @@ public import BorrowCheck.BC.Proofs.Basic
 namespace BorrowCheck.LLBCA
 
 private theorem strong_sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {ts : List BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Ty} {ts : List BC.Ty}
     (hD : D.WellFormed) (hs : subtypeSequence D Δ Γ Α τ ts)
     (hw : τ.WellFormed D Δ.toBC) (hts : ∀ t ∈ ts, t.WellFormed D Δ.toBC) :
     ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t := by
@@ -177,11 +177,11 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((hb.weak_value hbindings).2.1).closed).symm
 
 /-- The BC image of a well-formed LLBCα value is well formed
-    (`BC.Value.WellFormedV`). -/
+    (`BC.Ty.WellFormedV`). -/
 theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hw : v.WellFormed D Δ Γ Α allow) :
-    BC.Value.WellFormedV D Δ.toBC v.toBC :=
+    BC.Ty.WellFormedV D Δ.toBC v.toBC :=
   ⟨hw.toBC_closed, hw.toBC⟩
 
 /-- The BC image of a well-formed value is closed outside its layout
@@ -198,12 +198,12 @@ theorem lftVar_LC_coe (a : Option Lifetime) (A : List Nat) :
   | none => trivial
   | some _ => trivial
 
-private theorem lcvOf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Value}
+private theorem lcvOf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Ty}
     (h : τ.WellFormed D Δ) : τ.LCv [] :=
   h.closed.toLCv
 
-private theorem latestFuture_lcvOf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f : BC.Value}
-    {τs : List BC.Value} (hf : τ_f.WellFormed D Δ) (hs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+private theorem latestFuture_lcvOf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (hf : τ_f.WellFormed D Δ) (hs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
     (latestFuture τ_f τs).LCv [] :=
   latestFuture_LCv (lcvOf hf) fun τ hτ => lcvOf (hs τ hτ)
 
@@ -226,17 +226,17 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 rfl
           cases b with
           | false =>
-              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.LCv]
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.LCv]
               exact ⟨lcvOf hwf.2.1, hv⟩
           | true =>
-              simp only [Value.toBC, ↓reduceIte, BC.Value.LCv]
+              simp only [Value.toBC, ↓reduceIte, BC.Ty.LCv]
               exact ⟨hv, lcvOf hwf.2.1⟩
       | var name inner => simp only [Value.toBC]; lcv_close
       | fnPtr f τs τ_fn τ_fn_0 =>
           simp only [Value.toBC]
           exact lcvOf hwf.1
       | tuple vs =>
-          simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
+          simp only [Value.toBC, BC.Ty.LCv, BC.Tys.LCv_iff, List.mem_map]
           rintro _ ⟨w, hw, rfl⟩
           obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
           exact ih (sizeOf vs[i]) (by
@@ -246,35 +246,35 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simp only [Value.toBC]; exact latestFuture_lcvOf hwf.1 hwf.2
           | true =>
-              simp only [Value.toBC, BC.Value.LCv]
+              simp only [Value.toBC, BC.Ty.LCv]
               exact ⟨BC.LftVar.LC_ofOpt [] (some α), latestFuture_lcvOf hwf.1 hwf.2⟩
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           have hv := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) hwf.2.2 rfl
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hwf.2.1, hv⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
           have hb := Value.BCWellFormed.deadMutBorrow_base hwf
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hb.2.1, lcvOf hb.2.2.1⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false => simp only [Value.toBC]; exact latestFuture_lcvOf hwf.1 hwf.2
           | true =>
-              simp only [Value.toBC, BC.Value.LCv]
+              simp only [Value.toBC, BC.Ty.LCv]
               exact ⟨lftVar_LC_coe _ [], latestFuture_lcvOf hwf.1 hwf.2⟩
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hwf.2.1, lcvOf hwf.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe (some α) [], latestFuture_lcvOf hwf.2.1 hwf.2.2⟩
       | fakeMutLoan α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) hwf rfl
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], hv⟩
       | shrLoan vis ℓ α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
@@ -283,10 +283,10 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simp only [Value.toBC]; exact hv
           | true =>
-              simp only [Value.toBC, BC.Value.LCv]
+              simp only [Value.toBC, BC.Ty.LCv]
               exact ⟨lftVar_LC_coe _ [], hv⟩
       | shrBorrow ℓ α₀ τ₀ α τ =>
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hwf.2⟩
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs => exact hwf.1.closed.toLCv
       | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f => exact hwf.1.closed.toLCv
@@ -296,7 +296,7 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => exact hwf.1.closed.toLCv
       | deadShrBorrow α τ₀ τ v? =>
           have hb := Value.BCWellFormed.deadShrBorrow_base hwf
-          simp only [Value.toBC, BC.Value.LCv]
+          simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hb.1⟩
       | box inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
@@ -311,7 +311,7 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
               | some αs =>
-                  simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff]
+                  simp only [Value.toBC, BC.Ty.LCv, BC.Tys.LCv_iff]
                   refine ⟨fun α hα => ?_, fun τ hτ => lcvOf (hwf.2.1 τ hτ)⟩
                   simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
                     List.mem_singleton] at hα
@@ -320,7 +320,7 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | none => trivial
                   | some a => trivial
           | true =>
-              simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
+              simp only [Value.toBC, BC.Ty.LCv, BC.Tys.LCv_iff, List.mem_map]
               rintro _ ⟨w, hw, rfl⟩
               obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
               exact ih (sizeOf vs[i]) (by

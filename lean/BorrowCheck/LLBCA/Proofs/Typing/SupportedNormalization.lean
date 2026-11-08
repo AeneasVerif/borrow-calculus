@@ -43,22 +43,22 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
       | none => exact ⟨h.1, h.2.2⟩
       | some w => exact ⟨h.1, h.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.2.2.2⟩
   | resLoan =>
-      exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
+      exact ⟨BC.Ty.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
         h.2.2.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
-  | resBorrow => exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
+  | resBorrow => exact ⟨BC.Ty.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
   | activatedResLoan | activatedResBorrow =>
-      exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+      exact ⟨BC.Ty.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.2.1⟩
   | cyclicResLoan =>
-      exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, fun t ht => ((h.2.2 t ht).1)⟩
+      exact ⟨BC.Ty.WellFormedL.toLayout h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, fun t ht => ((h.2.2 t ht).1)⟩
   | cyclicResBorrow =>
-      exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
+      exact ⟨BC.Ty.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
   | adt =>
       obtain ⟨T_d, hd, hs, hα, hτ, hrest⟩ := h.1
       exact ⟨⟨T_d, hd, hs, hα, hτ, hrest⟩, (fun _x _hx => (h.2.2 _x _hx)),
         Values.WeakWellFormed.bcWellFormed h.2.1⟩
   | bot inner τ =>
       cases inner with
-      | none => exact (show BC.Value.WellFormed D Δ.toBC τ from h)
+      | none => exact (show BC.Ty.WellFormed D Δ.toBC τ from h)
       | some v => exact ⟨h.2.2, Value.WeakWellFormed.bcWellFormed h.2.1⟩
 termination_by sizeOf v
 
@@ -80,31 +80,31 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
   have hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ α := by
     intro α hd
     cases hd with
-    | empty hempty₀ =>
+    | emptyDead hempty₀ =>
         subst hempty₀
-        exact (.empty rfl)
-    | mem hdeq hnot =>
+        exact (.emptyDead rfl)
+    | dead hdeq hnot =>
         cases hdeq
-        exact .mem rfl (fun hl => hnot (hlive hl))
+        exact .dead rfl (fun hl => hnot (hlive hl))
   refine ⟨⟨?_, ?_⟩, hdead⟩
   · intro α β hle
     by_cases ha : BC.LftDead Ξ α
     · simpa only [BC.LftCtx.endLft, if_pos ha] using
-        (BC.LftLe.deadLe (β := BC.LftCtx.endLft Ξ β) (BC.LftDead.empty rfl))
+        (BC.LftLe.deadLe (β := BC.LftCtx.endLft Ξ β) (BC.LftDead.emptyDead rfl))
     · by_cases hb : BC.LftDead Ξ β
       · simpa only [BC.LftCtx.endLft, if_neg ha, if_pos hb] using
           (BC.LftLe.deadLe (β := none) (BC.LftDead.leDead (hdead hb) hle))
       · simpa only [BC.LftCtx.endLft, if_neg ha, if_neg hb] using hle
   · intro α hd
     by_cases ha : BC.LftDead Ξ α
-    · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.empty (Γ := Γ) rfl)
+    · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.emptyDead (Γ := Γ) rfl)
     · simpa only [BC.LftCtx.endLft, if_neg ha] using hd
 
 private theorem bc_end_self {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFormed)
-    {Ξ : BC.LftCtx} {τ : BC.Value}
-    (h : BC.Value.AllValidLifetimes Ξ τ) (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Ξ τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD
-    (BC.Value.AllValidLifetimes.noLifetimeFor_of_closed τ h (hw.closed τ)) hw
+    {Ξ : BC.LftCtx} {τ : BC.Ty}
+    (h : BC.Ty.ValidLifetimes Ξ τ) (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Ξ τ :=
+  BC.Ty.EndLifetimes.refl_of_noLifetime hD
+    (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed τ h (hw.closed τ)) hw
 
 mutual
 theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
@@ -191,13 +191,13 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
         (bc_end_self hD hl.2.2.2.2.2.1 hw.2.2.2.2.1) (bc_end_self hD hl.2.2.2.2.2.2.1 hw.2.2.1)
   | activatedResLoan =>
-      have hr := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      have hr := BC.Ty.WellFormed.resLoan_iff.mp hw.1
       exact .activatedResLoan rfl rfl (bc_end_self hD hl.2.2.2.1 hr.2.2.1)
         (bc_end_self hD hl.2.2.2.2.1 hr.2.2.2.1)
         (bc_end_self hD hl.2.2.2.2.2 hr.2.2.2.2.1)
         (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2.1)
   | activatedResBorrow =>
-      have hr := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      have hr := BC.Ty.WellFormed.resBorrow_iff.mp hw.1
       exact .activatedResBorrow rfl rfl (bc_end_self hD hl.2.2.2.1 hr.2.1)
         (bc_end_self hD hl.2.2.2.2 hr.2.2.1)
         (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2.1)
@@ -234,7 +234,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 | none => exact (ite_self none).symm
                 | some a =>
                     rw [hα] at hlive
-                    exact (if_neg (fun hd => hd.not_live (BC.LftLiveOpt_some.mp hlive))).symm
+                    exact (if_neg (fun hd => hd.not_live (BC.LftValid_some.mp hlive))).symm
               have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2
               exact .adt rfl rfl rfl hargs rfl
                 (fun i hi => bc_end_self hD (hl.2.1 _ (List.getElem_mem hi))

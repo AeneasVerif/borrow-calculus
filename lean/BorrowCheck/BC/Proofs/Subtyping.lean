@@ -21,22 +21,22 @@ along the identity (`SubtypeM.collapse`).
 namespace BorrowCheck.BC
 
 /-- Shared subtyping is preserved by context weakening. -/
-theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Value}
+theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Ty}
     (hΓΓ' : Ctx.Le Γ Γ') (h : SharedSubtype D Δ Γ v₀ v₁) : SharedSubtype D Δ Γ' v₀ v₁ := by
-  simpa only [Value.substLifetimes_id, Option.map_id, Finset.image_id] using
+  simpa only [Ty.substLifetimes_id, Option.map_id, Finset.image_id] using
     SubtypeM.collapse (σ := id) h (by rw [Option.map_id]; exact LftMorph.of_ctxLe hΓΓ')
 
 /-- Subtyping is preserved by context weakening. -/
 theorem SubtypeM.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet}
-    {m : SubtypeMode} {v₀ v₁ : Value}
+    {m : SubtypeMode} {v₀ v₁ : Ty}
     (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeM D Δ Γ Α m v₀ v₁) :
     SubtypeM D Δ Γ' Α m v₀ v₁ := by
-  simpa only [Value.substLifetimes_id, Option.map_id, Finset.image_id] using
+  simpa only [Ty.substLifetimes_id, Option.map_id, Finset.image_id] using
     SubtypeM.collapse (σ := id) h (by rw [Option.map_id]; exact LftMorph.of_ctxLe hΓΓ')
 
 /-- Variance-directed subtyping is preserved by context weakening. -/
 theorem SubtypeMV.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : SubtypeMode}
-    {p : Variance} {a b : Value} (h : SubtypeMV D Δ Γ m p a b) (hΓ : Ctx.Le Γ Γ') :
+    {p : Variance} {a b : Ty} (h : SubtypeMV D Δ Γ m p a b) (hΓ : Ctx.Le Γ Γ') :
     SubtypeMV D Δ Γ' m p a b := by
   cases h with
   | covariant h => exact .covariant (h.mono hΓ)
@@ -44,47 +44,47 @@ theorem SubtypeMV.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : Subt
   | invariant h h' => exact .invariant (h.mono hΓ) (h'.mono hΓ)
 
 /-- Subtyping is preserved by context weakening. -/
-theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
     (hΓΓ' : Ctx.Le Γ Γ') (h : Subtype D Δ Γ Α v₀ v₁) : Subtype D Δ Γ' Α v₀ v₁ :=
   SubtypeM.mono hΓΓ' h
 
 theorem SharedSubtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (α : Option Lifetime)
+    {v₀ v₁ : Ty} (α : Option Lifetime)
     (h : SharedSubtype D Δ Γ v₀ v₁) :
-    SharedSubtype D Δ (Γ.kill α) v₀ v₁ :=
+    SharedSubtype D Δ (Γ.killOpt α) v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
 
 private theorem SharedSubtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (Alpha : Finset Lifetime)
+    {v₀ v₁ : Ty} (Alpha : Finset Lifetime)
     (h : SharedSubtype D Δ Γ v₀ v₁) :
-    SharedSubtype D Δ (Γ.killSet Alpha) v₀ v₁ :=
+    SharedSubtype D Δ (Γ.kill Alpha) v₀ v₁ :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
 
 /-- Forgettability is preserved by context weakening. -/
 theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet}
-    {inside : Bool} {v : Value}
+    {inside : Bool} {v : Ty}
     (hΓΓ' : Ctx.Le Γ Γ') (h : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ' Α inside v := by
-  simpa only [Value.substLifetimes_id, Option.map_id, Finset.image_id] using
+  simpa only [Ty.substLifetimes_id, Option.map_id, Finset.image_id] using
     Forgettable.collapse (σ := id) h (by rw [Option.map_id]; exact LftMorph.of_ctxLe hΓΓ')
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (α : Option Lifetime)
+    {v₀ v₁ : Ty} (α : Option Lifetime)
     (h : Subtype D Δ Γ Α v₀ v₁) :
-    Subtype D Δ (Γ.kill α) Α v₀ v₁ :=
+    Subtype D Δ (Γ.killOpt α) Α v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
 
 private theorem Subtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (Alpha : Finset Lifetime)
+    {v₀ v₁ : Ty} (Alpha : Finset Lifetime)
     (h : Subtype D Δ Γ Α v₀ v₁) :
-    Subtype D Δ (Γ.killSet Alpha) Α v₀ v₁ :=
+    Subtype D Δ (Γ.kill Alpha) Α v₀ v₁ :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
 /-- **Weakening in `Α`.** Enlarging the set of enclosing target-side shared
     loans can only add derivations. -/
 theorem Subtype.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {v₀ v₁ : Value}
+    {Α Α' : LftSet} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
     Subtype D Δ Γ Α' v₀ v₁ :=
   h.change_alpha (fun _ hβ => Or.inl (hsub hβ))
@@ -92,21 +92,21 @@ theorem Subtype.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- In shared mode two shared loans are related whatever their lifetimes: Subtype-SharedLoan-Right
     followed by Subtype-Shared-SharedLoan-Left. -/
 theorem SubtypeM.shrLoan_shared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {α β : Option Lifetime} {τ τ' : Value} (h : SubtypeM D Δ Γ Α .shared τ τ') :
+    {α β : Option Lifetime} {τ τ' : Ty} (h : SubtypeM D Δ Γ Α .shared τ τ') :
     SubtypeM D Δ Γ Α .shared (.shrLoan α τ) (.shrLoan β τ') :=
   .shrLoanRightOld rfl rfl
     (.sharedShrLoanLeftOld rfl rfl rfl (h.mono_alpha (Finset.subset_insert β Α)))
 
 /-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
 theorem SubtypeM.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
     (h : SubtypeM D Δ Γ ∅ m v₀ v₁) :
     SubtypeM D Δ Γ Α m v₀ v₁ :=
   h.mono_alpha (Finset.empty_subset Α)
 
 /-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
 theorem Subtype.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value}
+    {Α : LftSet} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ ∅ v₀ v₁) :
     Subtype D Δ Γ Α v₀ v₁ :=
   h.mono_alpha (Finset.empty_subset Α)
@@ -115,7 +115,7 @@ theorem Subtype.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     derivation at `∅`: `Subtype-SharedLoan-Subsumed` at a dead lifetime is
     already covered by `Subtype-SharedLoan-Dead-Left`. -/
 theorem SubtypeM.to_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
     (h : SubtypeM D Δ Γ Α m v₀ v₁) (hdead : ∀ β ∈ Α, LftDead Γ β) :
     SubtypeM D Δ Γ ∅ m v₀ v₁ :=
   h.change_alpha (fun β hβ => Or.inr (hdead β hβ))
@@ -124,7 +124,7 @@ theorem SubtypeM.to_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     derivation at `∅`: `Subtype-SharedLoan-Subsumed` at a dead lifetime is
     already covered by `Subtype-SharedLoan-Dead-Left`. -/
 theorem Subtype.to_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value}
+    {Α : LftSet} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ Α v₀ v₁) (hdead : ∀ β ∈ Α, LftDead Γ β) :
     Subtype D Δ Γ ∅ v₀ v₁ :=
   h.change_alpha (fun β hβ => Or.inr (hdead β hβ))
@@ -140,7 +140,7 @@ theorem Subtype.to_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     the rebuilt rule needs the new one, and the header's own `LftComp` premise
     relates the two. -/
 theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {v₀ v₁ : Value}
+    {Α Α' : LftSet} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ Α v₀ v₁)
     (hΑ : ∀ β ∈ Α, ∃ β' ∈ Α', LftLe Γ β β') :
     Subtype D Δ Γ Α' v₀ v₁ :=
@@ -150,7 +150,7 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     what `Subtype-SharedLoan` and `Subtype-SharedLoan-Right` need once the
     target-side loan lifetime has been transported. -/
 theorem Subtype.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {β β' : Option Lifetime} {v₀ v₁ : Value}
+    {β β' : Option Lifetime} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
     Subtype D Δ Γ (insert β' Α) v₀ v₁ :=
   h.relax_alpha (fun γ hγ => by
@@ -167,17 +167,17 @@ theorem Subtype.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
     This is the `Subtype` counterpart of `AlphaRetarget` in
     `BC/Proofs/TransFree.lean`, which is defined downstream of this module. -/
 theorem Subtype.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {τ₀ τ₁ : Value}
+    {Α Α' : LftSet} {τ₀ τ₁ : Ty}
     (h : Subtype D Δ Γ Α τ₀ τ₁)
     (hΑ : ∀ β ∈ Α, LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ) :
     Subtype D Δ Γ Α' τ₀ τ₁ :=
   subtypeBlock_change_alpha.1 h Α' hΑ
 
 private theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {v : Value}
+    {Α : LftSet} {inside : Bool} {v : Ty}
     (Alpha : Finset Lifetime)
     (h : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ (Γ.killSet Alpha) Α inside v :=
+    Forgettable D Δ (Γ.kill Alpha) Α inside v :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
 /-- A value forgettable outside a mutable borrow or box remains forgettable
@@ -187,7 +187,7 @@ private theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     `Forgettable-Struct`'s premise is about `field_types`, which a recursive
     declaration can make strictly larger than the value it came from. -/
 theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v : Value}
+    {Α : LftSet} {v : Ty}
     (h : Forgettable D Δ Γ Α false v) :
     Forgettable D Δ Γ Α true v := by
   refine Forgettable.recSub (t := h)
@@ -271,7 +271,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fnPtr => intros; trivial
 
 theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {v : Value}
+    {Α : LftSet} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ Γ Α false v) :
     Forgettable D Δ Γ Α inside v := by
   cases inside with
@@ -281,7 +281,7 @@ theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- Forgettability at a *smaller* ambient `inside` flag implies forgettability
 at a larger one. Selected ADT argument constraints remain outside-only. -/
 theorem Forgettable.mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside inside' : Bool} {v : Value}
+    {Α : LftSet} {inside inside' : Bool} {v : Ty}
     (h : Forgettable D Δ Γ Α inside v)
     (hle : inside = true → inside' = true) :
     Forgettable D Δ Γ Α inside' v := by
@@ -301,7 +301,7 @@ theorem loanAllowed_of_dead {Γ : LftCtx}
 context is below the original (they have the same dead lifetimes). -/
 theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
     (h : LftDead Γ β) :
-    Ctx.Le (Γ.kill β) Γ := by
+    Ctx.Le (Γ.killOpt β) Γ := by
   rw [LftCtx.kill_eq_of_dead h]
   exact Ctx.Le.refl Γ
 
@@ -309,12 +309,12 @@ theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
     that outlives it. -/
 theorem Ctx.Le.kill_le {Γ : LftCtx}
     {α β : Option Lifetime} (h : LftLe Γ β α) :
-    Ctx.Le (Γ.kill β) (Γ.kill α) := by
+    Ctx.Le (Γ.killOpt β) (Γ.killOpt α) := by
   rcases β with _ | β
   · exact Ctx.Le.kill_self Γ α
   · rcases α with _ | α
     · exact Ctx.Le.kill_dead
-        (LftDead.leDead (LftDead.empty rfl) h)
+        (LftDead.leDead (LftDead.emptyDead rfl) h)
     · refine ⟨fun c hc => (LftLe.assum (α := c.shorter)
           (Finset.mem_filter.mp hc).1).kill_mono (some α),
         fun x hlive => ?_⟩
@@ -323,10 +323,10 @@ theorem Ctx.Le.kill_le {Γ : LftCtx}
           ((LftLe.trans hx h).kill_mono (some α))
       · have hdead : ¬ LftLive Γ x :=
           fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
-        exact (LftDead.mem rfl hdead).kill_mono (some α)
+        exact (LftDead.dead rfl hdead).kill_mono (some α)
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/
-private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
+private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Ty}
     (hcompat : Compat D a c) :
     SharedSubtype D Δ Γ a (.bot c) :=
   SubtypeM.sharedBotOld rfl rfl rfl hcompat
@@ -357,18 +357,18 @@ private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           subst he0; subst he1
           have hinner : Compat D _ c := Compat_iff_shape.mpr (by
             have hshape := Compat_iff_shape.mp hcompat
-            simp only [Value.shape] at hshape
+            simp only [Ty.shape] at hshape
             exact hshape)
           exact SubtypeM.mutLoanDeadLeftOld rfl rfl hdead
-            (ih hs hinner (by simp only [Value.mutLoan.sizeOf_spec] at hlt; omega))
+            (ih hs hinner (by simp only [Ty.mutLoan.sizeOf_spec] at hlt; omega))
       | shrLoanLeft he0 he1 hs =>
           subst he0; subst he1
           have hinner : Compat D _ c := Compat_iff_shape.mpr (by
             have hshape := Compat_iff_shape.mp hcompat
-            simp only [Value.shape] at hshape
+            simp only [Ty.shape] at hshape
             exact hshape)
           exact SubtypeM.sharedShrLoanLeftOld rfl rfl rfl
-            (ih hs hinner (by simp only [Value.shrLoan.sizeOf_spec] at hlt; omega))
+            (ih hs hinner (by simp only [Ty.shrLoan.sizeOf_spec] at hlt; omega))
       | mutBorrow _ he1 => exact absurd he1 (by simp)
       | shrBorrow _ he1 => exact absurd he1 (by simp)
       | mutLoan _ he1 => exact absurd he1 (by simp)
@@ -382,7 +382,7 @@ private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 -/
 
 /-- Shared subtyping preserves structural droppability. -/
-private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Value} :
+private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Ty} :
     SharedSubtype D Δ Γ a (.bot a) :=
   SubtypeM.sharedBotOld rfl rfl rfl (Compat.reflOld rfl)
 
@@ -624,7 +624,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     | succ n ih =>
       intro Γ a b c h hcompat hsz hlt
       cases h with
-      | refl heq => rw [heq] at hsz; simp only [Value.bot.sizeOf_spec] at hsz; omega
+      | refl heq => rw [heq] at hsz; simp only [Ty.bot.sizeOf_spec] at hsz; omega
       | litBot he0 _ _ => subst he0; exact Subtype.litBot rfl rfl hcompat
       | mutBorrowBot he0 _ _ hs1 hs2 =>
           subst he0; exact Subtype.mutBorrowBot rfl rfl hcompat hs1 hs2
@@ -641,17 +641,17 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | @mutLoanDeadLeft _ _ _ α τ _ he0 he1 hd hs =>
           subst he0; subst he1
           have hσc : Compat D τ c := Compat_iff_shape.mpr (by
-            have hh := Compat_iff_shape.mp hcompat; simp only [Value.shape] at hh; exact hh)
+            have hh := Compat_iff_shape.mp hcompat; simp only [Ty.shape] at hh; exact hh)
           exact SubtypeM.mutLoanDeadLeftOld rfl rfl hd
-            (ih hs hσc (by simp only [Value.mutLoan.sizeOf_spec] at hsz; omega)
-              (by simp only [Value.mutLoan.sizeOf_spec] at hlt; omega))
+            (ih hs hσc (by simp only [Ty.mutLoan.sizeOf_spec] at hsz; omega)
+              (by simp only [Ty.mutLoan.sizeOf_spec] at hlt; omega))
       | @shrLoanDeadLeft _ _ _ α τ _ he0 he1 hd hs =>
           subst he0; subst he1
           have hσc : Compat D τ c := Compat_iff_shape.mpr (by
-            have hh := Compat_iff_shape.mp hcompat; simp only [Value.shape] at hh; exact hh)
+            have hh := Compat_iff_shape.mp hcompat; simp only [Ty.shape] at hh; exact hh)
           exact SubtypeM.shrLoanDeadLeftOld rfl rfl hd
-            (ih hs hσc (by simp only [Value.shrLoan.sizeOf_spec] at hsz; omega)
-              (by simp only [Value.shrLoan.sizeOf_spec] at hlt; omega))
+            (ih hs hσc (by simp only [Ty.shrLoan.sizeOf_spec] at hsz; omega)
+              (by simp only [Ty.shrLoan.sizeOf_spec] at hlt; omega))
       | mutBorrow _ he1 => exact absurd he1 (by simp)
       | shrBorrow _ he1 => exact absurd he1 (by simp)
       | mutLoan _ he1 => exact absurd he1 (by simp)
@@ -682,22 +682,22 @@ outside this module. -/
     Conditional observation is not operational branch selection or, by itself,
     a subtyping derivation. It records a possible shape in either alternative,
     without asserting that execution takes that branch. -/
-inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
-  | refl : ∀ {v w : Value}, v = w → DeadLoanPeel Γ v w
-  | mutLoan : ∀ {v u w : Value} {α : Option Lifetime},
+inductive DeadLoanPeel (Γ : LftCtx) : Ty → Ty → Prop where
+  | refl : ∀ {v w : Ty}, v = w → DeadLoanPeel Γ v w
+  | mutLoan : ∀ {v u w : Ty} {α : Option Lifetime},
       v = .mutLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | shrLoan : ∀ {v u w : Value} {α : Option Lifetime},
+  | shrLoan : ∀ {v u w : Ty} {α : Option Lifetime},
       v = .shrLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option Lifetime},
+  | resLoan : ∀ {v w τ_p τ_c τ_f : Ty} {α β : Option Lifetime},
       v = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ β → DeadLoanPeel Γ τ_f w → DeadLoanPeel Γ v w
-  | ifThenElseLeft : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
+  | ifThenElseLeft : ∀ {v w τ₀ τ₁ : Ty} {s : SymbolicId},
       v = .ifThenElse s τ₀ τ₁ → DeadLoanPeel Γ τ₀ w → DeadLoanPeel Γ v w
-  | ifThenElseRight : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
+  | ifThenElseRight : ∀ {v w τ₀ τ₁ : Ty} {s : SymbolicId},
       v = .ifThenElse s τ₀ τ₁ → DeadLoanPeel Γ τ₁ w → DeadLoanPeel Γ v w
 
 /-- A value that is neither a loan nor a conditional is observed only as itself. -/
-private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
+private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Ty}
     (h : DeadLoanPeel Γ v w)
     (hm : ∀ α u, v ≠ .mutLoan α u) (hs : ∀ α u, v ≠ .shrLoan α u)
     (hr : ∀ α τ_p τ_c β τ_f, v ≠ .resLoan α τ_p τ_c β τ_f)
@@ -724,15 +724,15 @@ shared loan the peel has just stripped, and stripping it required it to be dead.
 The hypothesis is what makes the `Subtype-SharedLoan-Subsumed` case go through,
 and it is vacuous at the `Α = ∅` of the statement. -/
 private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ ∅ v₀ v₁) :
-    ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → ∀ {τ : Value}, DeadLoanPeel Γ' v₁ (.box τ) →
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ ∅ v₀ v₁) :
+    ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → ∀ {τ : Ty}, DeadLoanPeel Γ' v₁ (.box τ) →
       ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' ∅ σ τ := by
   intro Γ' hΓΓ' τ hpeel₀
   have hempty : ∀ β ∈ (∅ : LftSet), LftDead Γ' β := by simp
   refine Subtype.recSub
     (motive_1 := fun Γ Α v₀ v₁ _ =>
       ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → (∀ β ∈ Α, LftDead Γ' β) →
-        ∀ {τ : Value}, DeadLoanPeel Γ' v₁ (.box τ) →
+        ∀ {τ : Ty}, DeadLoanPeel Γ' v₁ (.box τ) →
           ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' ∅ σ τ)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
@@ -860,7 +860,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       intro _ _ _ _ _ _ _ ih₀ ih₁ _ hΓ hdeadΑ _ hpeel
       obtain ⟨σ₁, hpeel₁, hs₁⟩ := ih₁ hΓ hdeadΑ hpeel
       obtain ⟨σ₀, hpeel₀, hs₀⟩ := ih₀ hΓ hdeadΑ hpeel₁
-      exact ⟨σ₀, hpeel₀, .transRule hs₀ hs₁⟩
+      exact ⟨σ₀, hpeel₀, SubtypeM.trans hs₀ hs₁⟩
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
@@ -1010,7 +1010,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   case fnPtr =>
       intros
       rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
+      obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial
   case fSubtype | fVar | fBox | fTuple | fLit | fMutBorrow

@@ -13,7 +13,7 @@ import all BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 namespace BorrowCheck.LLBCA
 
 private theorem replace_compatible {D : BC.DeclCtx}
-    {v v' : Value} {τ : BC.Value} (h : CompatType D v τ)
+    {v v' : Value} {τ : BC.Ty} (h : CompatType D v τ)
     (hc : BC.Compat D v.toBC v'.toBC) :
     CompatType D v' τ := hc.symm.trans h
 
@@ -153,7 +153,7 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hout
 
 theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
@@ -503,8 +503,8 @@ theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (fun h => (howners h).1) (fun h => (howners h).2)
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value}
+    {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hv : (Value.shrBorrow ℓ α₀ τ₀ α τ).WeakWellFormed D Δ) :
     (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by

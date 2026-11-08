@@ -18,16 +18,16 @@ namespace BorrowCheck.LLBCA
 structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Γ : BC.LftCtx) : Prop where
   /-- Every concretization contains no type variables. -/
-  concrete : ∀ {name : String} {τ : BC.Value},
+  concrete : ∀ {name : String} {τ : BC.Ty},
     Δ.types name = some τ → τ.hasNoVariable
   /-- Every concretization has empty semantic symbolic support. -/
-  symbols : ∀ {name : String} {τ : BC.Value},
-    Δ.types name = some τ → τ.symbols = ∅
+  symbolicIds : ∀ {name : String} {τ : BC.Ty},
+    Δ.types name = some τ → τ.symbolicIds = ∅
   /-- BC well-formedness also checks bottom layout annotations. -/
-  typesWf : ∀ {name : String} {τ : BC.Value},
+  typesWf : ∀ {name : String} {τ : BC.Ty},
     Δ.types name = some τ → τ.WellFormed D BC.TyVarCtx.empty
   /-- Every non-layout lifetime in a concretization is nonempty and frozen. -/
-  frozen : ∀ {name : String} {τ : BC.Value},
+  frozen : ∀ {name : String} {τ : BC.Ty},
     Δ.types name = some τ → τ.AllFrozen Γ
   /-- Copy constraints agree with their concretizations. -/
   copy : ∀ {name : String},
@@ -36,7 +36,7 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
   /-- Move constraints agree with their concretizations. -/
   move : ∀ {name : String},
     TyVarMove Δ name →
-    ∃ τ, Δ.types name = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty
+    ∃ τ, Δ.types name = some τ ∧ τ.Moveable D BC.TyVarCtx.empty
   /-- Forget constraints hold outside an indirection in the frozen context. -/
   forget : ∀ {name : String},
     TyVarForget Δ name →
@@ -46,7 +46,7 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
 theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
     TyVarCtx.WellFormed D TyVarCtx.empty Γ where
   concrete := fun h => by cases h
-  symbols := fun h => by cases h
+  symbolicIds := fun h => by cases h
   typesWf := fun h => by cases h
   frozen := fun h => by cases h
   copy := fun h => h.elim
@@ -57,7 +57,7 @@ theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
 theorem TyVarCtx.WellFormed.withLifetimes
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (h : TyVarCtx.WellFormed D Δ Γ)
-    (hfrozen : ∀ {name : String} {τ : BC.Value},
+    (hfrozen : ∀ {name : String} {τ : BC.Ty},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (hforget : ∀ {name : String},
       TyVarForget Δ name →
@@ -65,7 +65,7 @@ theorem TyVarCtx.WellFormed.withLifetimes
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ) :
     TyVarCtx.WellFormed D Δ Γ' where
   concrete := h.concrete
-  symbols := h.symbols
+  symbolicIds := h.symbolicIds
   typesWf := h.typesWf
   frozen := hfrozen
   copy := h.copy

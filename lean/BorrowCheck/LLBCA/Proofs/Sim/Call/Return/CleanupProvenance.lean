@@ -14,12 +14,12 @@ from the preserved ReorgInvariant rather than assuming a typed trace. -/
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnoShr : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω') :
+    (h : SimpleReorgEnd (Γ.kill Alpha) Ω Ω') :
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.NoHardShrBorrow (Γ.kill Alpha) ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   induction h with
@@ -37,14 +37,14 @@ original opaque provenance, target invariants and no remaining dead anchors. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hnoHard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hnoShr : Ω.NoHardShrBorrow (Γ.kill Alpha))
+    (hnoHard : Ω.AllNoHard (Γ.kill Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', SimpleReorgEnd (Γ.killSet Alpha) Ω Ω' ∧
+    ∃ Ω', SimpleReorgEnd (Γ.kill Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧ Ω'.AllNoHard (Γ.killSet Alpha) ∧
-      Ω'.noLifetimeFor (Γ.killSet Alpha) ∧
+      Ω'.NoHardShrBorrow (Γ.kill Alpha) ∧ Ω'.AllNoHard (Γ.kill Alpha) ∧
+      Ω'.noLifetimeFor (Γ.kill Alpha) ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard
@@ -101,7 +101,7 @@ theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨v, hv, he⟩ := hr.endHardShrBorrows_inv
   obtain ⟨inner, rfl, hw⟩ := batch_var_inv he
   have hf := hwf.var_payload_frozen hv
-  have he := hf.endHardShrBorrows_eq (fun _ hn => BC.LftDead.mem rfl hn)
+  have he := hf.endHardShrBorrows_eq (fun _ hn => BC.LftDead.dead rfl hn)
   rw [hw, he]
   exact hp hv
 
@@ -117,7 +117,7 @@ theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨inner, rfl, hw⟩ := batch_var_inv he
   have hinner : inner.Frozen Γ₀ := binding_var_frozen_iff.mp hvars hv
   have hdead : ∀ a, ¬ BC.LftLive Γ a → BC.LftDead Γ₀.frozenOnly (some a) :=
-    fun a hn => .mem rfl (fun hf => hn (hkeep a hf))
+    fun a hn => .dead rfl (fun hf => hn (hkeep a hf))
   have hf : inner.Frozen Γ₀.frozenOnly :=
     Value.Frozen.mono (Γ := Γ₀) (fun _ h => h) hinner
   have he := Value.Frozen.endHardShrBorrows_eq hdead hf
@@ -132,13 +132,13 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ReorgEnd D Δ (Γ.killSet Alpha) Ω (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω_r (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
-      (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) ∧
-      (∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings, ∀ {P name w},
+    ReorgEnd D Δ (Γ.kill Alpha) Ω (Ω.endHardShrBorrows (Γ.kill Alpha)) ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω_r (Ω.endHardShrBorrows (Γ.kill Alpha)) ∧
+      (Ω.endHardShrBorrows (Γ.kill Alpha)).NoHardShrBorrow (Γ.kill Alpha) ∧
+      (∀ b ∈ (Ω.endHardShrBorrows (Γ.kill Alpha)).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hdead : ∀ a, ¬ BC.LftLive (Γ.killSet Alpha) a →
-      BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem rfl hn
+  have hdead : ∀ a, ¬ BC.LftLive (Γ.kill Alpha) a →
+      BC.LftDead (Γ.kill Alpha) (some a) := fun _ hn => .dead rfl hn
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left

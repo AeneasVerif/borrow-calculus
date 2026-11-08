@@ -13,26 +13,26 @@ namespace BorrowCheck.LLBC
 inductive Overwritable : Env → Value → Prop where
   | lit : ∀ {Ω : Env} {v : Value} {lv : Literal},
       v = .lit lv → Overwritable Ω v
-  | bot : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
+  | bot : ∀ {Ω : Env} {v : Value} {τ : BC.Ty},
       v = .bot τ → Overwritable Ω v
-  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {τs : List BC.Value},
+  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {τs : List BC.Ty},
       v = .fnPtr f τs → Overwritable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
       v = .tuple vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat}
-      {τs : List BC.Value} {vs : List Value},
+      {τs : List BC.Ty} {vs : List Value},
       v = .adt Τ n τs vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
   | box : ∀ {Ω : Env} {v v₀ : Value} {id_box : BoxId},
       v = .box id_box v₀ → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → Overwritable Ω v
-  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Ty},
       v = .shrBorrow ℓ τ → Overwritable Ω v
-  | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {τ : BC.Value},
+  | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {τ : BC.Ty},
       v = .cyclicMutBorrow ℓ τ v₀ → Overwritable Ω v
-  | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+  | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Ty},
       v = .resBorrow ℓ τ → Overwritable Ω v
-  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Ty},
       v = .cyclicResBorrow ℓ τ → Overwritable Ω v
   | shrLoan : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ →
@@ -62,7 +62,7 @@ inductive Subtype : Finset LoanId → Value → Value → Prop where
       v = .shrLoan ℓ v₀ →
       Subtype (insert ℓ Λ) v₀ v' → Subtype Λ v v'
   | resLoan : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value}
-      {ℓ : LoanId} {τ : BC.Value},
+      {ℓ : LoanId} {τ : BC.Ty},
       v = .resLoan ℓ v₀ τ → v' = .resLoan ℓ v'₀ τ →
       Subtype (insert ℓ Λ) v₀ v'₀ → Subtype Λ v v'
   | shrLoanRight : ∀ {Λ : Finset LoanId} {v v' v'₀ : Value} {ℓ : LoanId},
@@ -79,7 +79,7 @@ inductive Subtype : Finset LoanId → Value → Value → Prop where
           vs[k] vs'[k]) →
       Subtype Λ v v'
   | adt : ∀ {Λ : Finset LoanId} {v v' : Value} {Τ : String} {n : Nat}
-      {τs : List BC.Value} {vs vs' : List Value},
+      {τs : List BC.Ty} {vs vs' : List Value},
       v = .adt Τ n τs vs → v' = .adt Τ n τs vs' →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length),

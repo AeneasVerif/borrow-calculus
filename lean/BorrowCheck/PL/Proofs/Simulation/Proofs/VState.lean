@@ -111,7 +111,7 @@ theorem lookup_ne (h : VInv D S tmp Hv Ω_p Ω) {y : String} (hy : y ≠ tmp) :
             (fun hm => hnf (List.mem_cons_of_mem _ hm))
 
 /-- No PL value of the virtual heap points to a pending block. -/
-theorem ptr_dom (h : VInv D S tmp Hv Ω_p Ω) {q π' : Path} {τ : BC.Value}
+theorem ptr_dom (h : VInv D S tmp Hv Ω_p Ω) {q π' : Path} {τ : BC.Ty}
     (hr : HeapRead Hv q (.ptr π' τ)) : π'.id_block ∈ S.heap.dom := by
   cases hr with
   | base hq hl hr' =>

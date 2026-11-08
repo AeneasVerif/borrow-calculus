@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.BC
 
-theorem ConstructorRefines.refl (D : DeclCtx) (v : Value) : ConstructorRefines D v v := by
+theorem ConstructorRefines.refl (D : DeclCtx) (v : Ty) : ConstructorRefines D v v := by
   cases v with
   | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ | fnPtr τs τ =>
       simp [ConstructorRefines]
@@ -58,48 +58,48 @@ decreasing_by
 /-- Constructor-only changes are shared decreases, not an assumed conversion
     from shared to ordinary subtyping. -/
 theorem ConstructorRefines.sharedSubtypeRec
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Ty}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : SharedSubtype D Δ Γ new old := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      exact .box rfl rfl (h.sharedSubtypeRec hD (Value.WellFormed.box_iff.mp hw))
+      exact .box rfl rfl (h.sharedSubtypeRec hD (Ty.WellFormed.box_iff.mp hw))
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
-      have hw' := Value.WellFormed.mutBorrow_iff.mp hw
+      have hw' := Ty.WellFormed.mutBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2
       rw [ha]
       exact .mutBorrow rfl rfl (.refl) (.refl) (h.sharedSubtypeRec hD
           hw'.2.2.1).of_empty_alpha
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      have hw' := Value.WellFormed.shrBorrow_iff.mp hw
+      have hw' := Ty.WellFormed.shrBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2
       rw [ha]
       exact .shrBorrow rfl rfl (.refl) (h.sharedSubtypeRec hD hw'.1)
   case h_4 =>
       exact .mutLoan (α := none) (β := none) rfl rfl (.refl)
-        (h.sharedSubtypeRec hD (Value.WellFormed.mutLoan_iff.mp hw).1)
+        (h.sharedSubtypeRec hD (Ty.WellFormed.mutLoan_iff.mp hw).1)
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      have hw' := Value.WellFormed.shrLoan_iff.mp hw
+      have hw' := Ty.WellFormed.shrLoan_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2
       rw [ha]
       exact BC.SubtypeM.shrLoan_shared (h.sharedSubtypeRec hD hw'.1)
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
       exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
-        (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
+        (Ty.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       exact .cons rfl rfl rfl (fun _ _ => .refl)
         hlen.symm
         (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
-          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
+          ((Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
-      have hadt := Value.WellFormed.adt_iff.mp hw
+      have hadt := Ty.WellFormed.adt_iff.mp hw
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
       obtain ⟨⟨Td, hd, ha, hτarity⟩, -, _⟩ := id hadt
@@ -110,14 +110,14 @@ theorem ConstructorRefines.sharedSubtypeRec
           (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega))) hτarity.symm
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      have hw' := Value.WellFormed.resLoan_iff.mp hw
+      have hw' := Ty.WellFormed.resLoan_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2.2.1
       rw [ha]
       exact .resLoan (β := none) (β' := none) rfl rfl (.refl) (.refl) (.refl)
         (.refl) (h.sharedSubtypeRec hD hw'.2.2.2.2.1)
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      have hw' := Value.WellFormed.resBorrow_iff.mp hw
+      have hw' := Ty.WellFormed.resBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.1
       obtain ⟨b, hb⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2
       rw [ha, hb]
@@ -138,7 +138,7 @@ decreasing_by
 
 /-- `ConstructorRefines.sharedSubtypeRec` for fully well-formed values. -/
 theorem ConstructorRefines.sharedSubtype
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Ty}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : SharedSubtype D Δ Γ new old :=
   h.sharedSubtypeRec hD hw
@@ -146,40 +146,40 @@ theorem ConstructorRefines.sharedSubtype
 /-- Constructor-only changes keep a well-formed value locally closed: the only new
     types are the declared field types of a folded ADT, closed at its arguments. -/
 theorem ConstructorRefines.closedIn
-    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Ty}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : new.ClosedIn [] := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      exact h.closedIn hD (Value.WellFormed.box_iff.mp hw)
+      exact h.closedIn hD (Ty.WellFormed.box_iff.mp hw)
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
-      exact ⟨hw.closed.1, hw.closed.2.1, h.closedIn hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1⟩
+      exact ⟨hw.closed.1, hw.closed.2.1, h.closedIn hD (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1⟩
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      exact ⟨hw.closed.1, h.closedIn hD (Value.WellFormed.shrBorrow_iff.mp hw).1⟩
+      exact ⟨hw.closed.1, h.closedIn hD (Ty.WellFormed.shrBorrow_iff.mp hw).1⟩
   case h_4 =>
-      exact ⟨hw.closed.1, h.closedIn hD (Value.WellFormed.mutLoan_iff.mp hw).1⟩
+      exact ⟨hw.closed.1, h.closedIn hD (Ty.WellFormed.mutLoan_iff.mp hw).1⟩
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      exact ⟨hw.closed.1, h.closedIn hD (Value.WellFormed.shrLoan_iff.mp hw).1⟩
+      exact ⟨hw.closed.1, h.closedIn hD (Ty.WellFormed.shrLoan_iff.mp hw).1⟩
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
-      refine Values.LC_iff.mpr fun v hv => ?_
+      refine Tys.LC_iff.mpr fun v hv => ?_
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
       exact (h i hi (by omega)).closedIn hD
-        (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega)))
+        (Ty.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega)))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
-      refine ⟨hw.closed.1, Values.LC_iff.mpr fun v hv => ?_⟩
+      refine ⟨hw.closed.1, Tys.LC_iff.mpr fun v hv => ?_⟩
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
       exact (h i hi (by omega)).closedIn hD
-        ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
+        ((Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
   case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
-      refine ⟨hw.closed.2, Values.LC_iff.mpr fun v hv => ?_⟩
-      obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Value.WellFormed.adt_iff.mp hw).2.2
+      refine ⟨hw.closed.2, Tys.LC_iff.mpr fun v hv => ?_⟩
+      obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Ty.WellFormed.adt_iff.mp hw).2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
       exact (h i hi (by omega)).closedIn hD
@@ -187,10 +187,10 @@ theorem ConstructorRefines.closedIn
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       exact ⟨hw.closed.1, hw.closed.2.1, hw.closed.2.2.1, hw.closed.2.2.2.1,
-        h.closedIn hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1⟩
+        h.closedIn hD (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1⟩
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      exact ⟨hw.closed.1, h.closedIn hD (Value.WellFormed.resBorrow_iff.mp hw).2.1, hw.closed.2.2.1,
+      exact ⟨hw.closed.1, h.closedIn hD (Ty.WellFormed.resBorrow_iff.mp hw).2.1, hw.closed.2.2.1,
         hw.closed.2.2.2⟩
   case h_11 =>
       subst new
@@ -208,29 +208,29 @@ decreasing_by
 /-- The field types of a well-formed ADT type are closed. -/
 theorem TypeDecl.fieldTypes_closed_of_wellFormedV {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
-    {τs : List Value} (hd : D.HasTypeDecl T T_d)
-    (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedV D Δ) :
+    {τs : List Ty} (hd : D.HasTypeDecl T T_d)
+    (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedV D Δ) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].Closed :=
-  have hadt := Value.WellFormedV.adt_iff.mp hw
-  TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
+  have hadt := Ty.WellFormedV.adt_iff.mp hw
+  TypeDecl.fieldTypes_getElem_closed hD hd (Tys.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
 
 /-- Constructor-only changes keep a value well formed. -/
 theorem ConstructorRefines.wellFormed
-    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Ty}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
   (h.sharedSubtypeRec (Γ := .empty) hD hw).wf_bwd hD hw
 
 /-- `ConstructorRefines.wellFormed` outside the layout annotations. -/
 theorem ConstructorRefines.wellFormedV
-    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Ty}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : new.WellFormedV D Δ :=
   (h.wellFormed hD hw).toV
 
 theorem ConstructorRefines.fold
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Ty}
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length) :
     ConstructorRefines D (.adt T (αs.map LftVar.ofOpt) τs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
@@ -240,7 +240,7 @@ theorem ConstructorRefines.fold
     fun i hi hi' => ConstructorRefines.refl D _⟩
 
 theorem ConstructorRefines.tuple_set
-    {D : DeclCtx} {vs : List Value} {i : Nat} {new : Value} (hi : i < vs.length)
+    {D : DeclCtx} {vs : List Ty} {i : Nat} {new : Ty} (hi : i < vs.length)
     (h : ConstructorRefines D vs[i] new) :
     ConstructorRefines D (.tuple vs) (.tuple (vs.set i new)) := by
   rw [ConstructorRefines]
@@ -254,7 +254,7 @@ theorem ConstructorRefines.tuple_set
 
 theorem ConstructorRefines.cons_set
     {D : DeclCtx} {T : String} {c i : Nat}
-    {τs vs : List Value} {new : Value} (hi : i < vs.length)
+    {τs vs : List Ty} {new : Ty} (hi : i < vs.length)
     (h : ConstructorRefines D vs[i] new) :
     ConstructorRefines D (.cons T c τs vs) (.cons T c τs (vs.set i new)) := by
   rw [ConstructorRefines]
@@ -268,9 +268,9 @@ theorem ConstructorRefines.cons_set
 
 
 theorem ConstructorRefines.mutLoan
-    {D : DeclCtx} {Γ : LftCtx} {α : Option Lifetime} {old new : Value}
+    {D : DeclCtx} {Γ : LftCtx} {α : Option Lifetime} {old new : Ty}
     (hd : LftDead Γ α)
-    (hl : (Value.mutLoan α old).AllValidLifetimes Γ)
+    (hl : (Ty.mutLoan α old).ValidLifetimes Γ)
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.mutLoan α old) (.mutLoan α new) := by
   cases α with
@@ -279,19 +279,19 @@ theorem ConstructorRefines.mutLoan
       rw [ConstructorRefines]
       exact h
   | some α =>
-      have hlive := (BC.Value.AllValidLifetimes_mutLoan.mp hl).1
-      simp only [LftVar.monadLift_eq_ofOpt, LftLiveOptV_ofOpt] at hlive
-      exact (hd.not_live (BC.LftLiveOpt_some.mp hlive)).elim
+      have hlive := (BC.Ty.ValidLifetimes_mutLoan.mp hl).1
+      simp only [LftVar.monadLift_eq_ofOpt, LftValidV_ofOpt] at hlive
+      exact (hd.not_live (BC.LftValid_some.mp hlive)).elim
 
 theorem ConstructorRefines.resLoan_future
-    {D : DeclCtx} {α : Option LftVar} {p c old new : Value}
+    {D : DeclCtx} {α : Option LftVar} {p c old new : Ty}
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.resLoan α p c none old) (.resLoan α p c none new) := by
   rw [ConstructorRefines]
   exact ⟨rfl, rfl, rfl, h⟩
 
 theorem ConstructorRefines.resBorrow_current
-    {D : DeclCtx} {α : Option LftVar} {β : LftVar} {f old new : Value}
+    {D : DeclCtx} {α : Option LftVar} {β : LftVar} {f old new : Ty}
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.resBorrow α old (some β) f) (.resBorrow α new (some β) f) := by
   rw [ConstructorRefines]
@@ -299,7 +299,7 @@ theorem ConstructorRefines.resBorrow_current
 
 set_option maxRecDepth 4096 in
 theorem ConstructorRefines.trans
-    {D : DeclCtx} {old middle new : Value}
+    {D : DeclCtx} {old middle new : Ty}
     (h₀ : ConstructorRefines D old middle) (h₁ : ConstructorRefines D middle new) :
     ConstructorRefines D old new := by
   have hwhole := h₁

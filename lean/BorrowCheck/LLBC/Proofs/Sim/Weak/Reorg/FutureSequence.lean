@@ -8,7 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.RawRelocation
 namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.latest_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {τ : BC.Value} {ts : List BC.Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {τ : BC.Ty} {ts : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v (τ :: ts) w) : w.toBC = latestFuture τ ts := by
   induction ts generalizing Λ v τ with
   | nil =>
@@ -20,7 +20,7 @@ theorem subtypedValSequence.latest_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       exact ih hr
 
 theorem subtypedValSequence.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : v.toBC.shape = w.toBC.shape := by
   induction ts generalizing Λ v with
@@ -30,7 +30,7 @@ theorem subtypedValSequence.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact (hs.toBC_shape hD hw).trans (ih hr (hs.weak_compat hD hw).1)
 
 theorem subtypedValSequence.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : w.WeakWellFormed D Δ := by
   induction ts generalizing Λ v with
@@ -40,7 +40,7 @@ theorem subtypedValSequence.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact ih hr (hs.weak_compat hD hw).1
 
 theorem subtypedValSequence.held_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {Ω : Env} {v w : Value} {ts : List BC.Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {Ω : Env} {v w : Value} {ts : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hΛ : Ω.loanSet ⊆ Λ)
     (hs : (Env.consAnon v Ω).WeakWellFormed D Δ Γ) :
     (Env.consAnon w Ω).WeakWellFormed D Δ Γ := by
@@ -78,7 +78,7 @@ theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω' : Env} {π : Path} {v w : Value}
-    {ts : List BC.Value}
+    {ts : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hΛ : Ω.loanSet ⊆ Λ)
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π w Ω') :
     Ω'.WeakWellFormed D Δ Γ := by

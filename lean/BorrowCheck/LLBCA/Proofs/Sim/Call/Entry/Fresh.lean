@@ -49,7 +49,7 @@ private theorem extend_get {A B : Type} [DecidableEq A]
 
 /-- The actual fresh construction also fixes unbound type variables. -/
 theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
-    (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
+    (αs : List Lifetime) (τs : List BC.Ty) (Ω : Env)
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length) :
@@ -58,10 +58,10 @@ theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) ∧
       SubstFresh σ.applyLft f_d Γ αs τs Ω ∧
       (∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a) := by
-  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Value.lifetimes ∪
+  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Ty.lifetimes ∪
     Ω.lifetimeSet
   let σ : BC.RenSubst :=
-    ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Value.var⟩
+    ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Ty.var⟩
   refine ⟨σ, ?_, ?_, ⟨?_, ?_⟩, ?_⟩
   · intro i α hget
     exact extend_get _ hnα hlenα hget
@@ -94,7 +94,7 @@ theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
     the lifetimes of the layout annotations of the type arguments and of `Ω`
     (`SubstFreshFull`). -/
 theorem exists_freshSubst_full (f_d : BC.FunDecl) (Γ : BC.LftCtx)
-    (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
+    (αs : List Lifetime) (τs : List BC.Ty) (Ω : Env)
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length) :
@@ -104,10 +104,10 @@ theorem exists_freshSubst_full (f_d : BC.FunDecl) (Γ : BC.LftCtx)
       SubstFresh σ.applyLft f_d Γ αs τs Ω ∧
       (∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a) ∧
       SubstFreshFull σ f_d τs Ω := by
-  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Value.lifetimes ∪
-    Ω.lifetimeSet ∪ (τs.toFinset.biUnion BC.Value.fullLifetimes ∪ Ω.fullLifetimeSet)
+  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Ty.lifetimes ∪
+    Ω.lifetimeSet ∪ (τs.toFinset.biUnion BC.Ty.fullLifetimes ∪ Ω.fullLifetimeSet)
   let σ : BC.RenSubst :=
-    ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Value.var⟩
+    ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Ty.var⟩
   have hmap : ∀ β, β ∉ f_d.lifetimes → σ.applyLft β = renameAway F β := by
     intro β hβ
     simp [σ, BC.RenSubst.applyLft, extend, hβ]
@@ -146,7 +146,7 @@ theorem exists_freshSubst_full (f_d : BC.FunDecl) (Γ : BC.LftCtx)
 /-- Signature equations and exact call-site freshness coexist even when actual
     lifetime arguments repeat. Only names outside the signature are injected. -/
 theorem exists_freshSubst (f_d : BC.FunDecl) (Γ : BC.LftCtx)
-    (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
+    (αs : List Lifetime) (τs : List BC.Ty) (Ω : Env)
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length) :

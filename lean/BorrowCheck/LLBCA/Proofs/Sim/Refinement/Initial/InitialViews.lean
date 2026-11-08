@@ -125,7 +125,7 @@ theorem InitialViewsList.set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     including below opaque and retained-value nodes. -/
 theorem InitialViews.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     {α : Option Lifetime}
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
@@ -353,7 +353,7 @@ private theorem shrLoan_toBC_congr {vis : Bool} {ℓ : LoanId}
   | true => simp only [Value.toBC, h]
 
 private theorem adt_toBC_congr {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs ws : List Value}
     (h : ws.map Value.toBC = vs.map Value.toBC) :
     (Value.adt T n cons αs τs ws).toBC = (Value.adt T n cons αs τs vs).toBC := by
   cases cons with
@@ -500,7 +500,7 @@ end
 
 theorem InitialViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (h : InitialViews D Δ Γ v w)
     (hc : CompatType D v τ) : CompatType D w τ := by
   show BC.Compat D w.toBC τ
@@ -510,7 +510,7 @@ theorem InitialViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Initial-view preparation preserves the complete conditional header and
     relates only its actual physical payload. -/
 theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {s : SymbolId} {b : Bool} {v w : Value} {τ_i_0 τ : BC.Value}
+    {s : SymbolicId} {b : Bool} {v w : Value} {τ_i_0 τ : BC.Ty}
     (h : InitialViews D Δ Γ (.ifThenElse s b v τ_i_0 τ) w) :
     ∃ w', w = .ifThenElse s b w' τ_i_0 τ ∧ InitialViews D Δ Γ v w' := by
   cases w with
@@ -528,7 +528,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     well-formed value, including under opaque and retained-value wrappers. -/
 theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
-    {v w : Value} {σ : BC.Value}
+    {v w : Value} {σ : BC.Ty}
     (hrel : InitialViews D Δ Γ v w)
     (hw : w.WellFormed D Δ Γwf Αwf allowDead)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
@@ -755,7 +755,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases heq
           rcases hrel with ⟨hh, hr⟩
           cases hh
-          exact .shrBorrow rfl hσ hge (.transRule hr hs)
+          exact .shrBorrow rfl hσ hge (BC.SubtypeM.trans hr hs)
       case h_19 =>
           cases hrel
           exact .shrBorrow rfl hσ hge hs
@@ -1045,7 +1045,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Symbolic initial-view preparation preserves identity and the entire
     concrete literal, including its transparency bit. -/
 theorem InitialViews.symbolic_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {s t : SymbolId} {lv lw : Literal} :
+    {s t : SymbolicId} {lv lw : Literal} :
     InitialViews D Δ Γ (.lit (some (s, true)) lv) (.lit (some (t, true)) lw) ↔
       s = t ∧ lv = lw := by
   simp only [InitialViews, Value.lit.injEq, Option.some.injEq, Prod.mk.injEq,

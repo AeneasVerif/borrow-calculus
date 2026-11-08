@@ -56,7 +56,7 @@ private theorem values_mutBorrowViews_eq {vs ws : List Value}
           simp only [Values.mutBorrowViews, hhead, he]
 
 theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ : BC.Value} {u : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ : BC.Ty} {u : Value}
     (h : Read v P (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     (ℓ, τ.shape) ∈ v.mutBorrowViews := by
   cases h with
@@ -392,7 +392,7 @@ theorem EnvSubtype.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π₀ β₀ β σ₀ σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D σ τ := by
   cases hr with
   | base hl hr =>
@@ -411,7 +411,7 @@ theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π' β₀ β σ₀ σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D τ σ := by
   cases hr with
   | base hl hr =>
@@ -429,7 +429,7 @@ theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π_b β₀ β τ_p_0 τ_p v_c,
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c) ∧ BC.Compat D τ_f τ_p := by
@@ -441,7 +441,7 @@ theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EnvSubtype.weak_mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω' π (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c)) :
     ∃ π_l vis α₀ α τ_f τs,
       EnvRead Ω' π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧ BC.Compat D τ_f τ_p := by

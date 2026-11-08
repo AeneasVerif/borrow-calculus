@@ -11,17 +11,17 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- The source outcome of an actual outcome whose source outcomes are not unit outcomes;
     it is not pending, hence layout equivalent. -/
-theorem SourceOutcomeWithSymbols.preimage
+theorem SourceOutcomeWithSymbolicIds.preimage
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
-    {σ : BC.RenSubst} {ν ρ : SymbolId → SymbolId} {F K : Finset SymbolId}
+    {σ : BC.RenSubst} {ν ρ : SymbolicId → SymbolicId} {F K : Finset SymbolicId}
     {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
-    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out (.state r Ξ' Ω'))
+    (h : SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K Out (.state r Ξ' Ω'))
     (hr : ∀ Ξ Ω, BC.Outcome.state r Ξ Ω ∈ Out → r ≠ .unit) :
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧
-      BC.Env.LayoutEquivalent D Ω' (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) ∧
+      BC.Env.LayoutEquivalent D Ω' (instantiateEnvWithSymbolicIds ν σ (Ω.substSymbolicIds ρ)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
-      PreparedSourceNamespace F K (Ω.substSymbols ρ) := by
+      PreparedSourceNamespace F K (Ω.substSymbolicIds ρ) := by
   obtain ⟨o, ho, he, hw⟩ := h
   cases o with
   | state r' Ξ Ω =>
@@ -31,9 +31,9 @@ theorem SourceOutcomeWithSymbols.preimage
         hw r Ξ Ω rfl⟩
 
 theorem layout_lookupVar {D : BC.DeclCtx} {Ω Ω' : BC.Env}
-    (h : BC.Env.LayoutEquivalent D Ω Ω') {x : String} {τ' : BC.Value}
+    (h : BC.Env.LayoutEquivalent D Ω Ω') {x : String} {τ' : BC.Ty}
     (hl : Ω'.lookupVar x = some τ') :
-    ∃ τ, Ω.lookupVar x = some τ ∧ BC.Value.LayoutEquivalent D τ τ' := by
+    ∃ τ, Ω.lookupVar x = some τ ∧ BC.Ty.LayoutEquivalent D τ τ' := by
   unfold BC.Env.lookupVar at hl ⊢
   unfold BC.Env.LayoutEquivalent at h
   generalize Ω.bindings = ps, Ω'.bindings = qs at *
@@ -50,22 +50,22 @@ theorem layout_lookupVar {D : BC.DeclCtx} {Ω Ω' : BC.Env}
         simpa only [List.find?_cons, hx, decide_false, Bool.false_eq_true,
           ↓reduceIte] using ih hl
 
-theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : String) :
-    (Ω.substSymbols ρ).lookupVar x = (Ω.lookupVar x).map (BC.Value.substSymbols ρ) := by
+theorem lookupVar_substSymbolicIds (Ω : BC.Env) (ρ : SymbolicId → SymbolicId) (x : String) :
+    (Ω.substSymbolicIds ρ).lookupVar x = (Ω.lookupVar x).map (BC.Ty.substSymbolicIds ρ) := by
   cases Ω with
   | mk bs =>
       induction bs with
-      | nil => simp [BC.Env.substSymbols, BC.Env.lookupVar]
+      | nil => simp [BC.Env.substSymbolicIds, BC.Env.lookupVar]
       | cons p bs ih =>
           obtain ⟨y, τ⟩ := p
           by_cases hxy : x = y
-          · simp [BC.Env.substSymbols, BC.Env.lookupVar, hxy]
-          · simpa [BC.Env.substSymbols, BC.Env.lookupVar, hxy] using ih
+          · simp [BC.Env.substSymbolicIds, BC.Env.lookupVar, hxy]
+          · simpa [BC.Env.substSymbolicIds, BC.Env.lookupVar, hxy] using ih
 
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
-    (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
+    (ν : SymbolicId → SymbolicId) :
+    ∀ p ∈ (Ω.toBCWithSymbolicIds ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -73,18 +73,18 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (b, v) (Env.mem_bindings_of_mem_curFrame hm)
   have hv := hwv.toBC
   have hvc : v.toBC.LCv [] :=
-    BC.Value.ClosedIn.toLCv (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_closed
+    BC.Ty.ClosedIn.toLCv (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_closed
   cases b with
   | anon => simp at he
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact hv.substSymbols hvc ν
+      exact hv.substSymbolicIds hvc ν
 
 theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
-    (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.Closed := by
+    (ν : SymbolicId → SymbolicId) :
+    ∀ p ∈ (Ω.toBCWithSymbolicIds ν).bindings, p.2.Closed := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -96,60 +96,60 @@ theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact BC.Value.ClosedIn.substSymbols ν hv
+      exact BC.Ty.ClosedIn.substSymbolicIds ν hv
 
-theorem lookupVar_closed {Ω : BC.Env} {x : String} {τ : BC.Value}
+theorem lookupVar_closed {Ω : BC.Env} {x : String} {τ : BC.Ty}
     (hw : ∀ p ∈ Ω.bindings, p.2.Closed) (hl : Ω.lookupVar x = some τ) : τ.Closed := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
 theorem lookupVar_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ω : BC.Env} {x : String} {τ : BC.Value}
+    {Ω : BC.Env} {x : String} {τ : BC.Ty}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hl : Ω.lookupVar x = some τ) : τ.WellFormedV D Δ := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
 theorem lookupVar_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ω : BC.Env} {x : String} {τ : BC.Value}
+    {Ω : BC.Env} {x : String} {τ : BC.Ty}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
     (hl : Ω.lookupVar x = some τ) : τ.WellFormedL D Δ := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
-/-- A symbol-free declared type can acquire semantic symbols only from caller
+/-- A symbol-free declared type can acquire semantic symbolic ids only from caller
     type images, including when it contains arbitrary layout annotations. -/
-theorem declared_subst_symbols {f_d : BC.FunDecl} {σ : BC.RenSubst}
-    (saved : Env) {τ : BC.Value}
+theorem declared_subst_symbolicIds {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    (saved : Env) {τ : BC.Ty}
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hτ : τ.symbols = ∅) :
-    (τ.subst σ).symbols ⊆ sourceCallerSymbols f_d σ saved := by
+    (hτ : τ.symbolicIds = ∅) :
+    (τ.subst σ).symbolicIds ⊆ sourceCallerSymbolicIds f_d σ saved := by
   intro s hs
   by_contra hn
-  have himages : ∀ a, s ∉ (σ.applyTy a).symbols := by
+  have himages : ∀ a, s ∉ (σ.applyTy a).symbolicIds := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
     · intro hs
       apply hn
       apply Finset.mem_union_right
-      exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
+      exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds) f_d.typeVars ∅ s).mpr
         (Or.inr ⟨a, ha, hs⟩)
-    · simp [hfallback a ha, BC.Value.symbols]
+    · simp [hfallback a ha, BC.Ty.symbolicIds]
   exact value_subst_avoids himages τ (by simp [hτ]) hs
 
 theorem return_bottom_lookup
     {D : BC.DeclCtx} {Ω : Env} {Ω_s : BC.Env}
-    {ν ρ : SymbolId → SymbolId} {σ : BC.RenSubst} {x : String} {τ : BC.Value}
-    (h : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
-      (substEnv σ (Ω_s.substSymbols ρ)))
+    {ν ρ : SymbolicId → SymbolicId} {σ : BC.RenSubst} {x : String} {τ : BC.Ty}
+    (h : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbolicIds ν)
+      (substEnv σ (Ω_s.substSymbolicIds ρ)))
     (hl : Ω_s.lookupVar x = some (.bot τ)) :
     ∃ τ', Ω.toBC.lookupVar x = some (.bot τ') := by
-  have hl' : (substEnv σ (Ω_s.substSymbols ρ)).lookupVar x =
+  have hl' : (substEnv σ (Ω_s.substSymbolicIds ρ)).lookupVar x =
       some (.bot (τ.subst σ)) := by
-    rw [substEnv_lookupVar, lookupVar_substSymbols, hl]
-    simp only [Option.map_some, BC.Value.substSymbols, BC.Value.subst]
+    rw [substEnv_lookupVar, lookupVar_substSymbolicIds, hl]
+    simp only [Option.map_some, BC.Ty.substSymbolicIds, BC.Ty.subst]
   obtain ⟨τ_actual, ha, hr⟩ := layout_lookupVar h hl'
-  rw [Env.toBCWithSymbols, lookupVar_substSymbols] at ha
+  rw [Env.toBCWithSymbolicIds, lookupVar_substSymbolicIds] at ha
   obtain ⟨τ_raw, hraw, he⟩ := Option.map_eq_some_iff.mp ha
   have hb := hr.isBot
   rw [← he] at hb
@@ -157,6 +157,6 @@ theorem return_bottom_lookup
   | bot τ' => exact ⟨τ', hraw⟩
   | lit | var | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow
   | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | fnPtr =>
-      simp only [BC.Value.substSymbols, BC.Value.isBot, Bool.false_eq_true] at hb
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.isBot, Bool.false_eq_true] at hb
 
 end BorrowCheck.LLBCA.Call

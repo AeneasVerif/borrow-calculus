@@ -11,14 +11,14 @@ The checking map of a callee body under a symbol renaming (`renamedCheckingBodyM
 replays the source evaluation in an environment which is only layout-equivalent to the
 renamed source environment. This file transports the reorganizations along such a layout
 equivalence (`Reorg.layoutEquivalent`); the lifetime-ending part keeps the very same
-result (`Value.LayoutEquivalent.endLifetimes_left`): ending may replace the layout
+result (`Ty.LayoutEquivalent.endLifetimes_left`): ending may replace the layout
 annotations by any compatible ones. Proof-only. -/
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
-/-- `Value.LayoutEquivalent.endLifetimes_left`, binding by binding. -/
+/-- `Ty.LayoutEquivalent.endLifetimes_left`, binding by binding. -/
 theorem Env.LayoutEquivalent.endLifetimes_left
     {D : DeclCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (h : LayoutEquivalent D Ω_a Ω) (he : Env.EndLifetimes D Γ Ω Ω') :
@@ -77,7 +77,7 @@ theorem DirectReorg.layoutEquivalent
       obtain ⟨v, ha', hv⟩ := hr.access ha
       obtain rfl := hv.eq_of_lit_right
       obtain ⟨Ω_a', hwrite', hr'⟩ := hr.write (.refl rfl) hwrite
-      exact ⟨Ω_a', .freshSymbolic (hr.symbols ▸ hf) ha' hwrite' hΓ, hr'⟩
+      exact ⟨Ω_a', .freshSymbolic (hr.symbolicIds ▸ hf) ha' hwrite' hΓ, hr'⟩
   | addIfThenElseTrue hg ha hc hl hwτ hwrite hΓ =>
       obtain ⟨guard, hg', hguard⟩ := hr.access hg
       obtain rfl := hguard.eq_of_symbolic_right
@@ -135,14 +135,14 @@ theorem Reorg.layoutEquivalent
   exact ⟨Ω_a', he', hr', hw'⟩
 
 /-- Inversion of a layout equivalence with a function pointer on the right. -/
-theorem Value.LayoutEquivalent.fnPtr_right {D : DeclCtx} {v : Value} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ : Value}
+theorem Ty.LayoutEquivalent.fnPtr_right {D : DeclCtx} {v : Ty} {n : Nat}
+    {C : List LftVarConstraint} {τs : List Ty} {τ : Ty}
     (h : LayoutEquivalent D v (.fnPtr n C τs τ)) :
     ∃ τs' τ', v = .fnPtr n C τs' τ' ∧ τs'.length = τs.length ∧
       (∀ βs : List Lifetime, βs.length = n → ∀ i (hi : i < τs'.length) (hi' : i < τs.length),
-        LayoutEquivalent D (τs'[i].openBody (βs.map some)) (τs[i].openBody (βs.map some))) ∧
+        LayoutEquivalent D (τs'[i].open (βs.map some)) (τs[i].open (βs.map some))) ∧
       (∀ βs : List Lifetime, βs.length = n →
-        LayoutEquivalent D (τ'.openBody (βs.map some)) (τ.openBody (βs.map some))) := by
+        LayoutEquivalent D (τ'.open (βs.map some)) (τ.open (βs.map some))) := by
   cases h with
   | refl he => exact ⟨τs, τ, he, rfl, fun _ _ _ _ _ => .refl rfl, fun _ _ => .refl rfl⟩
   | fnPtr hv hw hlen hs ht =>
@@ -160,7 +160,7 @@ namespace BorrowCheck.LLBCA.Call
     well-formed value. -/
 theorem evalRv_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Value}
+    {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Ty}
     (hD : D.WellFormed) (he : BC.EvalRv D Δ Γ Ω rv τ Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     τ.WellFormedV D Δ ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ := by
@@ -172,32 +172,32 @@ theorem evalRv_wellFormed
       subst hrv; subst hτ
       have hwc := envAccess_wellFormed hw ha
       have hwpF := hc.wf_bwd hD hwc.toWF
-      refine ⟨BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hc, hwpF.toV, hwc, trivial⟩,
+      refine ⟨BC.Ty.WellFormedV.mutBorrow_iff.mpr ⟨hc, hwpF.toV, hwc, trivial⟩,
         envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.mutLoan (α := some _) rfl hc)⟩
   | resBorrow hrv ha hα hge hpc hpf hlp hlf hwrite hτ =>
       subst hrv; subst hτ
       have hwc := envAccess_wellFormed hw ha
       have hwpF := hpc.wf_bwd hD hwc.toWF
       have hwfF := hpf.wf_fwd hD hwpF
-      refine ⟨BC.Value.WellFormedV.resBorrow_iff.mpr ⟨hpf, hwpF.toV, hwfF.toV, trivial,
+      refine ⟨BC.Ty.WellFormedV.resBorrow_iff.mpr ⟨hpf, hwpF.toV, hwfF.toV, trivial,
         trivial⟩, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
           (.resLoan (α := some _) (β := some _) rfl hpc (hpc.symm.trans hpf) .refl)⟩
   | shrBorrowFresh hrv ha hb hge hl hwrite hτ =>
       subst hrv; subst hτ
       have hwa := envAccess_wellFormed hw ha
-      exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩,
+      exact ⟨BC.Ty.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩,
         envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.shrLoan (α := some _) rfl (.refl
             ))⟩
   | shrBorrowBorrow hrv ha hb hge hproj hl hτ =>
       subst hrv; subst hτ
-      have hwl := (BC.Value.WellFormedV.shrBorrow_iff.mp (envAccess_wellFormed hw ha)).1
+      have hwl := (BC.Ty.WellFormedV.shrBorrow_iff.mp (envAccess_wellFormed hw ha)).1
       have hwa := read_wellFormed (access_read hproj) hwl
-      exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩, hw⟩
+      exact ⟨BC.Ty.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩, hw⟩
   | shrBorrowLoan hrv ha hb hge hproj hl hτ =>
       subst hrv; subst hτ
-      have hwl := (BC.Value.WellFormedV.shrLoan_iff.mp (envAccess_wellFormed hw ha)).1
+      have hwl := (BC.Ty.WellFormedV.shrLoan_iff.mp (envAccess_wellFormed hw ha)).1
       have hwa := read_wellFormed (access_read hproj) hwl
-      exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩, hw⟩
+      exact ⟨BC.Ty.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩, hw⟩
   | boolNot hrv hop hτ =>
       subst hrv; subst hτ
       exact evalOp_wellFormed hD hop hw
@@ -206,8 +206,8 @@ theorem evalRv_wellFormed
       exact evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
   | binOpCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
-      have hlit : (BC.Value.lit .bool).WellFormedV D Δ := by
-        simp [BC.Value.WellFormedV, BC.Value.Closed, BC.Value.ClosedIn]
+      have hlit : (BC.Ty.lit .bool).WellFormedV D Δ := by
+        simp [BC.Ty.WellFormedV, BC.Ty.Closed, BC.Ty.ClosedIn]
       exact ⟨hlit, (evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2).2⟩
   | binOpBoolCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
@@ -225,11 +225,11 @@ theorem evalRv_wellFormed
   | intCast hrv hop hτ | boolCast hrv hop hτ =>
       subst hrv; subst hτ
       refine ⟨?_, (evalOp_wellFormed hD hop hw).2⟩
-      simp [BC.Value.WellFormedV, BC.Value.Closed, BC.Value.ClosedIn]
+      simp [BC.Ty.WellFormedV, BC.Ty.Closed, BC.Ty.ClosedIn]
   | new hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨hwτ, hwΩ⟩ := evalOp_wellFormed hD hop hw
-      exact ⟨BC.Value.WellFormedV.box_iff.mpr hwτ, hwΩ⟩
+      exact ⟨BC.Ty.WellFormedV.box_iff.mpr hwτ, hwΩ⟩
   | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hCo hΓ' hτl hτw hmove hcopy hforget hsym =>
       subst hrv
       rw [hsig, hf.fnSig_eq]
@@ -238,34 +238,34 @@ theorem evalRv_wellFormed
       exact hτw j hj
 
 /-- The symbol-renaming compatibility condition of the namespace transports. -/
-theorem compat_substSymbols_cond (ρ : SymbolId → SymbolId) {D : BC.DeclCtx} :
-    ∀ {Δ : BC.TyVarCtx} {τ : BC.Value}, τ.WellFormedL D Δ → τ.LCv [] →
-      BC.Compat D τ (τ.substSymbols ρ) :=
-  fun hw hc => hw.compat_substSymbols hc ρ
+theorem compat_substSymbolicIds_cond (ρ : SymbolicId → SymbolicId) {D : BC.DeclCtx} :
+    ∀ {Δ : BC.TyVarCtx} {τ : BC.Ty}, τ.WellFormedL D Δ → τ.LCv [] →
+      BC.Compat D τ (τ.substSymbolicIds ρ) :=
+  fun hw hc => hw.compat_substSymbolicIds hc ρ
 
-/-- `BC.Compat.substSymbols` for values that are only closed and recursively well formed. -/
-private theorem compat_substSymbolsV {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
+/-- `BC.Compat.substSymbolicIds` for values that are only closed and recursively well formed. -/
+private theorem compat_substSymbolicIdsV {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Ty}
     (h : BC.Compat D v w) (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ)
-    (σ : SymbolId → SymbolId) :
-    BC.Compat D (v.substSymbols σ) (w.substSymbols σ) :=
-  h.substSymbolsRec hv.toL hw.toL (BC.Value.ClosedIn.toLCv hv.1) (BC.Value.ClosedIn.toLCv hw.1) σ
+    (σ : SymbolicId → SymbolicId) :
+    BC.Compat D (v.substSymbolicIds σ) (w.substSymbolicIds σ) :=
+  h.substSymbolicIdsRec hv.toL hw.toL (BC.Ty.ClosedIn.toLCv hv.1) (BC.Ty.ClosedIn.toLCv hw.1) σ
 
 /-- **Rvalue evaluation under a symbol renaming, along a layout equivalence.** -/
-theorem evalRv_renameSymbols_layout
+theorem evalRv_renameSymbolicIds_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Value}
-    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Ty}
+    (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
     (he : BC.EvalRv D Δ Γ Ω rv τ Ω') (hsym : RvalueFnArgsSymbolFree rv)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
-    ∃ τ_a Ω_a', BC.EvalRv D Δ Γ Ω_a (rvalueWithSymbols ρ rv) τ_a Ω_a' ∧
-      BC.Value.LayoutEquivalent D τ_a (τ.substSymbols ρ) ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbolicIds ρ)) :
+    ∃ τ_a Ω_a', BC.EvalRv D Δ Γ Ω_a (rvalueWithSymbolicIds ρ rv) τ_a Ω_a' ∧
+      BC.Ty.LayoutEquivalent D τ_a (τ.substSymbolicIds ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) ∧
       τ_a.WellFormedV D Δ ∧ ∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ := by
-  suffices h : ∃ τ_a Ω_a', BC.EvalRv D Δ Γ Ω_a (rvalueWithSymbols ρ rv) τ_a Ω_a' ∧
-      BC.Value.LayoutEquivalent D τ_a (τ.substSymbols ρ) ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) from by
+  suffices h : ∃ τ_a Ω_a', BC.EvalRv D Δ Γ Ω_a (rvalueWithSymbolicIds ρ rv) τ_a Ω_a' ∧
+      BC.Ty.LayoutEquivalent D τ_a (τ.substSymbolicIds ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) from by
     obtain ⟨τ_a, Ω_a', he, hτ, hΩ⟩ := h
     obtain ⟨hwτ, hwΩ⟩ := evalRv_wellFormed hD he hwa
     exact ⟨τ_a, Ω_a', he, hτ, hΩ, hwτ, hwΩ⟩
@@ -273,214 +273,214 @@ theorem evalRv_renameSymbols_layout
   | op hrv hop =>
       subst hrv
       obtain ⟨τ_a, Ω_a', he, hτ, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [rvalueWithSymbols]
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [rvalueWithSymbolicIds]
       exact ⟨τ_a, Ω_a', .op rfl he, hτ, hΩ⟩
   | mutBorrow hrv ha hc hl hb hge hwrite hτ =>
       subst hrv; subst hτ
-      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
+      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbolicIds ρ)
       have hwc := envAccess_wellFormed hw ha
-      have hwp : BC.Value.WellFormedV D Δ _ := (hc.wf_bwd hD hwc.toWF).toV
+      have hwp : BC.Ty.WellFormedV D Δ _ := (hc.wf_bwd hD hwc.toWF).toV
       have hwv := envAccess_wellFormed hwa ha'
-      have hc' := (compat_substSymbolsV hc hwp hwc ρ).trans
-        (hv.compatV hD hwv.toL (hwc.substSymbols ρ)).symm
-      have hl' := (allValidLifetimes_substSymbols ρ _ _).mpr hl
-      have hwriteρ := hwrite.substSymbols ρ
-      simp only [BC.Value.substSymbols] at hwriteρ
+      have hc' := (compat_substSymbolicIdsV hc hwp hwc ρ).trans
+        (hv.compatV hD hwv.toL (hwc.substSymbolicIds ρ)).symm
+      have hl' := (allValidLifetimes_substSymbolicIds ρ _ _).mpr hl
+      have hwriteρ := hwrite.substSymbolicIds ρ
+      simp only [BC.Ty.substSymbolicIds] at hwriteρ
       obtain ⟨Ω_a', hwrite', hΩ⟩ := hr.write (.refl rfl) hwriteρ
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .mutBorrow rfl ha' hc' hl' hb hge hwrite' rfl,
         .mutBorrow rfl rfl (.refl rfl) hv, hΩ⟩
   | resBorrow hrv ha hα hge hpc hpf hlp hlf hwrite hτ =>
       subst hrv; subst hτ
-      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
+      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbolicIds ρ)
       have hwc := envAccess_wellFormed hw ha
-      have hwp : BC.Value.WellFormedV D Δ _ := (hpc.wf_bwd hD hwc.toWF).toV
-      have hwf : BC.Value.WellFormedV D Δ _ := (hpf.wf_fwd hD hwp.toWF).toV
+      have hwp : BC.Ty.WellFormedV D Δ _ := (hpc.wf_bwd hD hwc.toWF).toV
+      have hwf : BC.Ty.WellFormedV D Δ _ := (hpf.wf_fwd hD hwp.toWF).toV
       have hwv := envAccess_wellFormed hwa ha'
-      have hpc' := (compat_substSymbolsV hpc hwp hwc ρ).trans
-        (hv.compatV hD hwv.toL (hwc.substSymbols ρ)).symm
-      have hwriteρ := hwrite.substSymbols ρ
-      simp only [BC.Value.substSymbols] at hwriteρ
+      have hpc' := (compat_substSymbolicIdsV hpc hwp hwc ρ).trans
+        (hv.compatV hD hwv.toL (hwc.substSymbolicIds ρ)).symm
+      have hwriteρ := hwrite.substSymbolicIds ρ
+      simp only [BC.Ty.substSymbolicIds] at hwriteρ
       obtain ⟨Ω_a', hwrite', hΩ⟩ :=
         hr.write (.resLoan rfl rfl (.refl rfl) hv (.refl rfl)) hwriteρ
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .resBorrow rfl ha' hα hge hpc'
-        (compat_substSymbolsV hpf hwp hwf ρ)
-        ((allValidLifetimes_substSymbols ρ _ _).mpr hlp)
-        ((allValidLifetimes_substSymbols ρ _ _).mpr hlf) hwrite' rfl, .refl rfl, hΩ⟩
+        (compat_substSymbolicIdsV hpf hwp hwf ρ)
+        ((allValidLifetimes_substSymbolicIds ρ _ _).mpr hlp)
+        ((allValidLifetimes_substSymbolicIds ρ _ _).mpr hlf) hwrite' rfl, .refl rfl, hΩ⟩
   | shrBorrowFresh hrv ha hb hge hl hwrite hτ =>
       subst hrv; subst hτ
-      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
-      have hwriteρ := hwrite.substSymbols ρ
-      simp only [BC.Value.substSymbols] at hwriteρ
+      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbolicIds ρ)
+      have hwriteρ := hwrite.substSymbolicIds ρ
+      simp only [BC.Ty.substSymbolicIds] at hwriteρ
       obtain ⟨Ω_a', hwrite', hΩ⟩ := hr.write (.shrLoan rfl rfl hv) hwriteρ
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .shrBorrowFresh rfl ha' hb hge
-        ((hv.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
+        ((hv.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbolicIds ρ _ _).mpr hl))
         hwrite' rfl, .shrBorrow rfl rfl hv, hΩ⟩
   | shrBorrowBorrow hrv ha hb hge hproj hl hτ =>
       subst hrv; subst hτ
-      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
-      simp only [BC.Value.substSymbols] at hv
+      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbolicIds ρ)
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain ⟨u, rfl, hu⟩ := hv.shrBorrow_right
-      obtain ⟨w, hproj', hwrel⟩ := hu.access (hproj.substSymbols ρ)
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      obtain ⟨w, hproj', hwrel⟩ := hu.access (hproj.substSymbolicIds ρ)
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a, .shrBorrowBorrow rfl ha' hb hge hproj'
-        ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
+        ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbolicIds ρ _ _).mpr hl))
         rfl, .shrBorrow rfl rfl hwrel, hr⟩
   | shrBorrowLoan hrv ha hb hge hproj hl hτ =>
       subst hrv; subst hτ
-      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
-      simp only [BC.Value.substSymbols] at hv
+      obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbolicIds ρ)
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain ⟨u, rfl, hu⟩ := hv.shrLoan_right
-      obtain ⟨w, hproj', hwrel⟩ := hu.access (hproj.substSymbols ρ)
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      obtain ⟨w, hproj', hwrel⟩ := hu.access (hproj.substSymbolicIds ρ)
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a, .shrBorrowLoan rfl ha' hb hge hproj'
-        ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
+        ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbolicIds ρ _ _).mpr hl))
         rfl, .shrBorrow rfl rfl hwrel, hr⟩
   | boolNot hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain rfl := hv.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .boolNot rfl he' rfl, .refl rfl, hΩ⟩
   | binOpArith hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpArith rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | binOpCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpCmp rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | binOpBoolCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpBoolCmp rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | intNot hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain rfl := hv.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .intNot rfl he' rfl, .refl rfl, hΩ⟩
   | intNeg hrv hop hsigned hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain rfl := hv.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .intNeg rfl he' hsigned rfl, .refl rfl, hΩ⟩
   | intCast hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain rfl := hv.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .intCast rfl he' rfl, .refl rfl, hΩ⟩
   | boolCast hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain rfl := hv.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .boolCast rfl he' rfl, .refl rfl, hΩ⟩
   | binOpBit hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpBit rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | binOpBoolBit hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpBoolBit rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | binOpShift hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+        evalOp_renameSymbolicIds_layout ρ hD hop₁ hw Ω_a hwa hr
       obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+        evalOp_renameSymbolicIds_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
           Ω₁ hwΩ₁ hΩ₁
-      simp only [BC.Value.substSymbols] at hv hwrel
+      simp only [BC.Ty.substSymbolicIds] at hv hwrel
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω₂, .binOpShift rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | new hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [rvalueWithSymbolicIds, BC.Ty.substSymbolicIds]
       exact ⟨_, Ω_a', .new rfl he' rfl, .box rfl rfl hv, hΩ⟩
   | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hCo hΓ' hτl hτw hmove hcopy hforget hτsyms =>
       subst hrv
-      have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
-      simp only [rvalueWithSymbols]
+      have hτsym : ∀ τ ∈ _, BC.Ty.symbolicIds τ = ∅ := hsym
+      simp only [rvalueWithSymbolicIds]
       refine ⟨_, Ω_a, .fnPtr rfl hf hlα hlτ hfresh hsig hshape hαs hCo hΓ' hτl hτw hmove hcopy
         hforget hτsyms, ?_, hr⟩
-      rw [hsig, hf.fnSig_eq, BC.Value.substSymbols_eq_self_of_symbols _
-        (BC.FunDecl.sig_symbols_empty (hD.funDecl hf) hτsym)]
+      rw [hsig, hf.fnSig_eq, BC.Ty.substSymbolicIds_eq_self_of_symbolicIds _
+        (BC.FunDecl.sig_symbolicIds_empty (hD.funDecl hf) hτsym)]
       exact .refl rfl
 
 /-- `Eval-Assign` under a symbol renaming, along a layout equivalence. -/
-theorem evalAssign_renameSymbols_layout
+theorem evalAssign_renameSymbolicIds_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {rv : BC.Rvalue} {Out : Set BC.Outcome}
-    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
     (he : BC.EvalStmt D Δ Γ Ω (.assign p rv) Out) (hsym : RvalueFnArgsSymbolFree rv)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbolicIds ρ)) :
     ∃ Ω' Ω_a',
       Out = {.state .unit Γ Ω'} ∧
-      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.assign p rv))
+      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbolicIds ρ (.assign p rv))
         {.state .unit Γ Ω_a'} ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
   cases he with
@@ -489,39 +489,39 @@ theorem evalAssign_renameSymbols_layout
       obtain ⟨hwτ, hw₁⟩ := evalRv_wellFormed hD hrv hw
       have hwdest := envAccess_wellFormed hw₁ ha
       obtain ⟨τ_a, Ω_a₁, hrv_a, hτ_a, hΩ_a₁, hwτ_a, hwΩ_a₁⟩ :=
-        evalRv_renameSymbols_layout ρ hD hrv hsym hw Ω_a hwa hr
-      obtain ⟨dest, ha_a, hdest⟩ := hΩ_a₁.access (ha.substSymbols ρ)
+        evalRv_renameSymbolicIds_layout ρ hD hrv hsym hw Ω_a hwa hr
+      obtain ⟨dest, ha_a, hdest⟩ := hΩ_a₁.access (ha.substSymbolicIds ρ)
       have hwdest_a := envAccess_wellFormed hwΩ_a₁ ha_a
-      have hfρ := hf.substSymbols_of_compatRec hD (compat_substSymbols_cond ρ)
+      have hfρ := hf.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ)
         hwdest.toL hwdest.closed
-      have hf_a := hdest.symm.forgettableV hD (hwdest.substSymbols ρ) hwdest_a hfρ
-      have hc_a := (hτ_a.compatV hD hwτ_a.toL (hwτ.substSymbols ρ)).trans
-        ((compat_substSymbolsV hc hwτ hwdest ρ).trans
-          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbols ρ)).symm)
-      obtain ⟨Ω_a₂, hwrite_a, hΩ_a₂⟩ := hΩ_a₁.write hτ_a (hwrite.substSymbols ρ)
+      have hf_a := hdest.symm.forgettableV hD (hwdest.substSymbolicIds ρ) hwdest_a hfρ
+      have hc_a := (hτ_a.compatV hD hwτ_a.toL (hwτ.substSymbolicIds ρ)).trans
+        ((compat_substSymbolicIdsV hc hwτ hwdest ρ).trans
+          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbolicIds ρ)).symm)
+      obtain ⟨Ω_a₂, hwrite_a, hΩ_a₂⟩ := hΩ_a₁.write hτ_a (hwrite.substSymbolicIds ρ)
       refine ⟨_, Ω_a₂, hOut, ?_, hΩ_a₂,
         envWrite_wellFormed hD hwrite (envAccess_read ha) hw₁ hc,
         envWrite_wellFormed hD hwrite_a (envAccess_read ha_a) hwΩ_a₁ hc_a⟩
-      simp only [statementWithSymbols]
+      simp only [statementWithSymbolicIds]
       exact .assign rfl hrv_a ha_a hf_a hc_a hwrite_a rfl
   | abort he | nop he | «return» he | «break» he | «continue» he
   | free he | switch he | matchCons he | matchAdt he | loop he | call he
   | switchSymbolic he | callPtr he => cases he
 
 /-- `Eval-Free` under a symbol renaming, along a layout equivalence. -/
-theorem evalFree_renameSymbols_layout
+theorem evalFree_renameSymbolicIds_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {Out : Set BC.Outcome}
-    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
     (he : BC.EvalStmt D Δ Γ Ω (.free p) Out)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbolicIds ρ)) :
     ∃ Ω' Ω_a',
       Out = {.state .unit Γ Ω'} ∧
-      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.free p))
+      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbolicIds ρ (.free p))
         {.state .unit Γ Ω_a'} ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
   cases he with
@@ -529,29 +529,29 @@ theorem evalFree_renameSymbols_layout
       cases he
       rename_i τ π τ_b Ω'
       have hwbox := envAccess_wellFormed hw ha
-      have hwτ := BC.Value.WellFormedV.box_iff.mp hwbox
-      have hwb : BC.Value.WellFormedV D Δ τ_b := (hc.wf_bwd hD hwbox.toWF).toV
-      obtain ⟨v, ha_a, hv⟩ := hr.access (ha.substSymbols ρ)
-      simp only [BC.Value.substSymbols] at hv
+      have hwτ := BC.Ty.WellFormedV.box_iff.mp hwbox
+      have hwb : BC.Ty.WellFormedV D Δ τ_b := (hc.wf_bwd hD hwbox.toWF).toV
+      obtain ⟨v, ha_a, hv⟩ := hr.access (ha.substSymbolicIds ρ)
+      simp only [BC.Ty.substSymbolicIds] at hv
       obtain ⟨u, rfl, hu⟩ := hv.box_right
       have hwbox_a := envAccess_wellFormed hwa ha_a
-      have hwu := BC.Value.WellFormedV.box_iff.mp hwbox_a
-      have hfρ := hf.substSymbols_of_compatRec hD (compat_substSymbols_cond ρ) hwτ.toL
+      have hwu := BC.Ty.WellFormedV.box_iff.mp hwbox_a
+      have hfρ := hf.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ) hwτ.toL
         hwτ.closed
-      have hf_a := hu.symm.forgettableV hD (hwτ.substSymbols ρ) hwu hfρ
-      have hbox : BC.Value.LayoutEquivalent D (.box u) ((.box τ : BC.Value).substSymbols ρ) := by
-        simp only [BC.Value.substSymbols]
+      have hf_a := hu.symm.forgettableV hD (hwτ.substSymbolicIds ρ) hwu hfρ
+      have hbox : BC.Ty.LayoutEquivalent D (.box u) ((.box τ : BC.Ty).substSymbolicIds ρ) := by
+        simp only [BC.Ty.substSymbolicIds]
         exact .box rfl rfl hu
-      have hc_a := (hwb.compat_substSymbols ρ).trans
-        ((compat_substSymbolsV hc hwb hwbox ρ).trans
-          (hbox.compatV hD hwbox_a.toL (hwbox.substSymbols ρ)).symm)
-      have hwriteρ := hwrite.substSymbols ρ
+      have hc_a := (hwb.compat_substSymbolicIds ρ).trans
+        ((compat_substSymbolicIdsV hc hwb hwbox ρ).trans
+          (hbox.compatV hD hwbox_a.toL (hwbox.substSymbolicIds ρ)).symm)
+      have hwriteρ := hwrite.substSymbolicIds ρ
       obtain ⟨Ω_a', hwrite_a, hΩ_a⟩ := hr.write (.refl rfl) hwriteρ
-      simp only [BC.Value.substSymbols] at hwrite_a
+      simp only [BC.Ty.substSymbolicIds] at hwrite_a
       refine ⟨Ω', Ω_a', hOut, ?_, hΩ_a,
         envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.bot rfl hc),
         envWrite_wellFormed hD hwrite_a (envAccess_read ha_a) hwa (.bot rfl hc_a)⟩
-      simp only [statementWithSymbols]
+      simp only [statementWithSymbolicIds]
       exact .free rfl ha_a hf_a hc_a hwrite_a rfl
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
   | switch he | matchCons he | matchAdt he | loop he | call he
@@ -559,26 +559,26 @@ theorem evalFree_renameSymbols_layout
 
 /-- `Eval-Call` under a symbol renaming, along a layout equivalence, for symbol-free
     type arguments. -/
-theorem evalCall_renameSymbols_layout
+theorem evalCall_renameSymbolicIds_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {f : String} {αs : List Lifetime}
-    {τs : List BC.Value} {ops : List BC.Operand} {Out : Set BC.Outcome}
-    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    {τs : List BC.Ty} {ops : List BC.Operand} {Out : Set BC.Outcome}
+    (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
     (he : BC.EvalStmt D Δ Γ Ω (.call p f αs τs ops) Out)
-    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
+    (hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbolicIds ρ)) :
     ∃ Ω' Ω_a',
       Out = {.state .unit Γ Ω'} ∧
-      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.call p f αs τs ops))
+      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbolicIds ρ (.call p f αs τs ops))
         {.state .unit Γ Ω_a'} ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
-  have hmap : τs.map (BC.Value.substSymbols ρ) = τs := by
+  have hmap : τs.map (BC.Ty.substSymbolicIds ρ) = τs := by
     conv_rhs => rw [← List.map_id τs]
-    exact List.map_congr_left fun τ hτ => BC.Value.substSymbols_eq_self_of_symbols _ (hτsym τ hτ)
+    exact List.map_congr_left fun τ hτ => BC.Ty.substSymbolicIds_eq_self_of_symbolicIds _ (hτsym τ hτ)
   cases he with
   | call he hd hα hty hmops hinputs hσ hαlive hargsLive hargsWF
       hconstraints hmv hcp hfg hΩs hzero hυs hops hargs hout ha hdrop hc hwrite hOut =>
@@ -589,7 +589,7 @@ theorem evalCall_renameSymbols_layout
         intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
         exact hargsWF j hj
-      rw [BC.Value.subst_funSubstParams] at hout
+      rw [BC.Ty.subst_funSubstParams] at hout
       have hstates : ∀ k (hk : k ≤ ops.length), ∀ q ∈ Ωs[k].bindings, q.2.WellFormedV D Δ := by
         intro k
         induction k with
@@ -607,22 +607,22 @@ theorem evalCall_renameSymbols_layout
       have hwout : τ_out.WellFormed D Δ := by
         rw [hout]
         exact substFunDecl_wellFormed (αs := αs) hD hty hargsWF' hwoutput
-      have houtrel : BC.Value.LayoutEquivalent D τ_out (τ_out.substSymbols ρ) := by
-        have h := substFunDecl_substSymbols_layout (αs := αs) ρ hD hty.symm hargsWF' hwoutput
+      have houtrel : BC.Ty.LayoutEquivalent D τ_out (τ_out.substSymbolicIds ρ) := by
+        have h := substFunDecl_substSymbolicIds_layout (αs := αs) ρ hD hty.symm hargsWF' hwoutput
           (hdeclsymbols _ (List.mem_append_right _ (List.mem_singleton_self _)))
         rw [hmap, ← hout] at h
         exact h.symm
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
         (fun i E => (∀ q ∈ E.bindings, q.2.WellFormedV D Δ) ∧
-          BC.Env.LayoutEquivalent D E ((Ωs[i.val]'(by omega)).substSymbols ρ))
+          BC.Env.LayoutEquivalent D E ((Ωs[i.val]'(by omega)).substSymbolicIds ρ))
         (fun i E v E' => BC.EvalOp D Δ Γ E
-          (operandWithSymbols ρ ops[i.val]) v E' ∧
-          BC.Value.LayoutEquivalent D v ((υs[i.val]'(by omega)).substSymbols ρ) ∧
+          (operandWithSymbolicIds ρ ops[i.val]) v E' ∧
+          BC.Ty.LayoutEquivalent D v ((υs[i.val]'(by omega)).substSymbolicIds ρ) ∧
           v.WellFormedV D Δ)
         (fun i E hi => by
           obtain ⟨v, E', he, hv, hE', hwv, hwE'⟩ :=
-            evalOp_renameSymbols_layout ρ hD (hops i.val i.isLt)
+            evalOp_renameSymbolicIds_layout ρ hD (hops i.val i.isLt)
               (hstates i.val (by omega)) E hi.1 hi.2
           exact ⟨v, E', ⟨he, hv, hwv⟩, hwE', hE'⟩)
         Ω_a ⟨hwa, by simpa only [Fin.val_zero, hzero] using hr⟩
@@ -633,26 +633,26 @@ theorem evalCall_renameSymbols_layout
         rw [hEm]
         exact (hRs ⟨ops.length, by omega⟩).1
       have hEr : BC.Env.LayoutEquivalent D ((List.ofFn Es)[ops.length]'(by simp))
-          (Ωs[ops.length].substSymbols ρ) := by
+          (Ωs[ops.length].substSymbolicIds ρ) := by
         rw [hEm]
         exact (hRs ⟨ops.length, by omega⟩).2
-      obtain ⟨dest, ha_a, hdest⟩ := hEr.access (ha.substSymbols ρ)
+      obtain ⟨dest, ha_a, hdest⟩ := hEr.access (ha.substSymbolicIds ρ)
       have hwdest_a := envAccess_wellFormed hEw ha_a
-      have hdropρ := hdrop.substSymbols_of_compatRec hD (compat_substSymbols_cond ρ)
+      have hdropρ := hdrop.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ)
         hwdest.toL hwdest.closed
-      have hdrop_a := hdest.symm.forgettableV hD (hwdest.substSymbols ρ) hwdest_a hdropρ
-      have hc_a := (houtrel.compatV hD hwout.toL (hwout.toV.substSymbols ρ)).trans
-        ((compat_substSymbolsV hc hwout.toV hwdest ρ).trans
-          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbols ρ)).symm)
-      obtain ⟨Ω_a', hwrite_a, hΩ_a⟩ := hEr.write houtrel (hwrite.substSymbols ρ)
+      have hdrop_a := hdest.symm.forgettableV hD (hwdest.substSymbolicIds ρ) hwdest_a hdropρ
+      have hc_a := (houtrel.compatV hD hwout.toL (hwout.toV.substSymbolicIds ρ)).trans
+        ((compat_substSymbolicIdsV hc hwout.toV hwdest ρ).trans
+          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbolicIds ρ)).symm)
+      obtain ⟨Ω_a', hwrite_a, hΩ_a⟩ := hEr.write houtrel (hwrite.substSymbolicIds ρ)
       refine ⟨Ω', Ω_a', hOut, ?_, hΩ_a,
         envWrite_wellFormed hD hwrite (envAccess_read ha) (hstates ops.length (by omega)) hc,
         envWrite_wellFormed hD hwrite_a (envAccess_read ha_a) hEw hc_a⟩
-      simp only [statementWithSymbols, hmap]
+      simp only [statementWithSymbolicIds, hmap]
       refine .call (m := ops.length) (Ωs := List.ofFn Es) (υs := List.ofFn ts) rfl hd hα hty
         (by simp) (by simpa only [List.length_map] using hinputs) rfl hαlive hargsLive
         hargsWF hconstraints hmv hcp hfg (by simp) (by simpa using hEs) (by simp) ?_ ?_
-        (by rw [BC.Value.subst_funSubstParams]; exact hout) ha_a hdrop_a hc_a hwrite_a rfl
+        (by rw [BC.Ty.subst_funSubstParams]; exact hout) ha_a hdrop_a hc_a hwrite_a rfl
       · intro k hk
         have hk' : k < ops.length := by simpa only [List.length_map] using hk
         simpa only [List.getElem_ofFn, List.getElem_map, Fin.castSucc, Fin.castAdd,
@@ -669,16 +669,16 @@ theorem evalCall_renameSymbols_layout
         have hwtarg := substFunDecl_wellFormed (αs := αs) hD hty hargsWF' hwt
         have hcl_t := hwtarg.closed
         have hargk := hargs k hk'
-        rw [BC.Value.subst_funSubstParams] at hargk
-        have hsubρ := hargk.substSymbols_of_compatRec hD
-          (compat_substSymbols_cond ρ) (hvals k hk').toL (hvals k hk').closed hcl_t
-        have hargrel := substFunDecl_substSymbols_layout (αs := αs) ρ hD hty.symm hargsWF' hwt
+        rw [BC.Ty.subst_funSubstParams] at hargk
+        have hsubρ := hargk.substSymbolicIds_of_compatRec hD
+          (compat_substSymbolicIds_cond ρ) (hvals k hk').toL (hvals k hk').closed hcl_t
+        have hargrel := substFunDecl_substSymbolicIds_layout (αs := αs) ρ hD hty.symm hargsWF' hwt
           hsymbol
         rw [hmap] at hargrel
         have h₀ := ((hPs ⟨k, hk'⟩).2.1.subtypeV hD Δ Γ ∅ (hPs ⟨k, hk'⟩).2.2
-          ((hvals k hk').substSymbols ρ)).1
-        have h₁ := (hargrel.subtypeV hD Δ Γ ∅ (hwtarg.toV.substSymbols ρ) hwtarg.toV).1
-        rw [BC.Value.subst_funSubstParams]
+          ((hvals k hk').substSymbolicIds ρ)).1
+        have h₁ := (hargrel.subtypeV hD Δ Γ ∅ (hwtarg.toV.substSymbolicIds ρ) hwtarg.toV).1
+        rw [BC.Ty.subst_funSubstParams]
         simpa only [List.getElem_ofFn] using h₀.trans (hsubρ.trans h₁)
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
   | free he | switch he | matchCons he | matchAdt he | loop he
@@ -687,20 +687,20 @@ theorem evalCall_renameSymbols_layout
 /-- `Eval-CallPtr` under a symbol renaming, along a layout equivalence. The pointer
     read in the actual environment is only layout-equivalent to the renamed one: its
     components are compared after opening at the call's lifetime arguments. -/
-theorem evalCallPtr_renameSymbols_layout
+theorem evalCallPtr_renameSymbolicIds_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
     {ops : List BC.Operand} {Out : Set BC.Outcome}
-    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
     (he : BC.EvalStmt D Δ Γ Ω (.callPtr p op αs ops) Out)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbolicIds ρ)) :
     ∃ Ω' Ω_a',
       Out = {.state .unit Γ Ω'} ∧
-      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.callPtr p op αs ops))
+      BC.EvalStmt D Δ Γ Ω_a (statementWithSymbolicIds ρ (.callPtr p op αs ops))
         {.state .unit Γ Ω_a'} ∧
-      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
+      BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbolicIds ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
   cases he with
@@ -709,7 +709,7 @@ theorem evalCallPtr_renameSymbols_layout
       hargs ha hdrop hc hwrite hOut =>
       injection he with hp hopeq hαeq hopseq
       subst hp; subst hopeq; subst hαeq; subst hopseq; subst hτout; subst hmops
-      have hτs'eq : τs' = τs.map (BC.Value.openBody (αs.map some)) := by
+      have hτs'eq : τs' = τs.map (BC.Ty.open (αs.map some)) := by
         apply List.ext_getElem?
         intro k
         rw [List.getElem?_map]
@@ -723,7 +723,7 @@ theorem evalCallPtr_renameSymbols_layout
       subst hτs'eq
       obtain ⟨hwfn, hw₁⟩ := evalOp_wellFormed hD hop hw
       obtain ⟨-, hwτs, hwτout⟩ := hwfn.toLayout.fnPtr_at hD (γs := αs) hαlen
-      have hwout : (τ_out.openBody (αs.map some)).WellFormedV D Δ := hwτout.toV
+      have hwout : (τ_out.open (αs.map some)).WellFormedV D Δ := hwτout.toV
       have hstates : ∀ k (hk : k ≤ ops.length), ∀ q ∈ Ωs[k].bindings, q.2.WellFormedV D Δ := by
         intro k
         induction k with
@@ -736,46 +736,46 @@ theorem evalCallPtr_renameSymbols_layout
         exact (evalOp_wellFormed hD (hops k hk) (hstates k (by omega))).1
       have hwdest := envAccess_wellFormed (hstates ops.length le_rfl) ha
       obtain ⟨v₀, E₁, hop_a, hv₀, hE₁, hwv₀, hwE₁⟩ :=
-        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
-      simp only [BC.Value.substSymbols] at hv₀
+        evalOp_renameSymbolicIds_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Ty.substSymbolicIds] at hv₀
       obtain ⟨τsa, τa, rfl, hlenτa, hτsa, hτa⟩ := hv₀.fnPtr_right
       simp only [List.length_map] at hlenτa
       obtain ⟨-, hwτsa, hwτa⟩ := hwv₀.toLayout.fnPtr_at hD (γs := αs) hαlen
-      have houtrel : BC.Value.LayoutEquivalent D (τa.openBody (αs.map some))
-          ((τ_out.openBody (αs.map some)).substSymbols ρ) := by
-        rw [BC.Value.substSymbols_openBody]
+      have houtrel : BC.Ty.LayoutEquivalent D (τa.open (αs.map some))
+          ((τ_out.open (αs.map some)).substSymbolicIds ρ) := by
+        rw [BC.Ty.substSymbolicIds_openBody]
         exact hτa αs hαlen
-      have hwouta : (τa.openBody (αs.map some)).WellFormedV D Δ := hwτa.toV
+      have hwouta : (τa.open (αs.map some)).WellFormedV D Δ := hwτa.toV
       have hargrel : ∀ k (hk : k < τsa.length) (hk' : k < τs.length),
-          BC.Value.LayoutEquivalent D (τsa[k].openBody (αs.map some))
-            ((τs[k].openBody (αs.map some)).substSymbols ρ) := by
+          BC.Ty.LayoutEquivalent D (τsa[k].open (αs.map some))
+            ((τs[k].open (αs.map some)).substSymbolicIds ρ) := by
         intro k hk hk'
-        rw [BC.Value.substSymbols_openBody]
+        rw [BC.Ty.substSymbolicIds_openBody]
         have h := hτsa αs hαlen k hk (by simpa using hk')
         rwa [List.getElem_map] at h
-      have hcllive_a : ∀ k (hk : k < (τsa.map (BC.Value.openBody (αs.map some))).length),
-          BC.Value.AllLiveLifetimes Γ (τsa.map (BC.Value.openBody (αs.map some)))[k] := by
+      have hcllive_a : ∀ k (hk : k < (τsa.map (BC.Ty.open (αs.map some))).length),
+          BC.Ty.LiveLifetimes Γ (τsa.map (BC.Ty.open (αs.map some)))[k] := by
         intro k hk
         have hk₀ : k < τsa.length := by simpa using hk
         have hk' : k < τs.length := by omega
         have hsrc := hcllive k (by simpa using hk')
         simp only [List.getElem_map] at hsrc ⊢
-        exact (LLBCA.BC.Value.LayoutEquivalent.allLive_iff (hargrel k hk₀ hk') Γ).mpr
-          (BC.Value.allLive_substSymbols ρ _ hsrc)
-      have hcloutlive_a : BC.Value.AllLiveLifetimes Γ (τa.openBody (αs.map some)) :=
-        (LLBCA.BC.Value.LayoutEquivalent.allLive_iff houtrel Γ).mpr
-          (BC.Value.allLive_substSymbols ρ _ hcloutlive)
+        exact (LLBCA.BC.Ty.LayoutEquivalent.allLive_iff (hargrel k hk₀ hk') Γ).mpr
+          (BC.Ty.allLive_substSymbolicIds ρ _ hsrc)
+      have hcloutlive_a : BC.Ty.LiveLifetimes Γ (τa.open (αs.map some)) :=
+        (LLBCA.BC.Ty.LayoutEquivalent.allLive_iff houtrel Γ).mpr
+          (BC.Ty.allLive_substSymbolicIds ρ _ hcloutlive)
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
         (fun i E => (∀ q ∈ E.bindings, q.2.WellFormedV D Δ) ∧
-          BC.Env.LayoutEquivalent D E ((Ωs[i.val]'(by omega)).substSymbols ρ))
+          BC.Env.LayoutEquivalent D E ((Ωs[i.val]'(by omega)).substSymbolicIds ρ))
         (fun i E v E' => BC.EvalOp D Δ Γ E
-          (operandWithSymbols ρ ops[i.val]) v E' ∧
-          BC.Value.LayoutEquivalent D v ((υs[i.val]'(by omega)).substSymbols ρ) ∧
+          (operandWithSymbolicIds ρ ops[i.val]) v E' ∧
+          BC.Ty.LayoutEquivalent D v ((υs[i.val]'(by omega)).substSymbolicIds ρ) ∧
           v.WellFormedV D Δ)
         (fun i E hi => by
           obtain ⟨v, E', he, hv, hE', hwv, hwE'⟩ :=
-            evalOp_renameSymbols_layout ρ hD (hops i.val i.isLt)
+            evalOp_renameSymbolicIds_layout ρ hD (hops i.val i.isLt)
               (hstates i.val (by omega)) E hi.1 hi.2
           exact ⟨v, E', ⟨he, hv, hwv⟩, hwE', hE'⟩)
         E₁ ⟨hwE₁, hE₁⟩
@@ -786,27 +786,27 @@ theorem evalCallPtr_renameSymbols_layout
         rw [hEm]
         exact (hRs ⟨ops.length, by omega⟩).1
       have hEr : BC.Env.LayoutEquivalent D ((List.ofFn Es)[ops.length]'(by simp))
-          (Ωs[ops.length].substSymbols ρ) := by
+          (Ωs[ops.length].substSymbolicIds ρ) := by
         rw [hEm]
         exact (hRs ⟨ops.length, by omega⟩).2
-      obtain ⟨dest, ha_a, hdest⟩ := hEr.access (ha.substSymbols ρ)
+      obtain ⟨dest, ha_a, hdest⟩ := hEr.access (ha.substSymbolicIds ρ)
       have hwdest_a := envAccess_wellFormed hEw ha_a
-      have hdropρ := hdrop.substSymbols_of_compatRec hD (compat_substSymbols_cond ρ)
+      have hdropρ := hdrop.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ)
         hwdest.toL hwdest.closed
-      have hdrop_a := hdest.symm.forgettableV hD (hwdest.substSymbols ρ) hwdest_a hdropρ
-      have hc_a := (houtrel.compatV hD hwouta.toL (hwout.substSymbols ρ)).trans
-        ((compat_substSymbolsV hc hwout hwdest ρ).trans
-          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbols ρ)).symm)
-      obtain ⟨Ω_a', hwrite_a, hΩ_a⟩ := hEr.write houtrel (hwrite.substSymbols ρ)
+      have hdrop_a := hdest.symm.forgettableV hD (hwdest.substSymbolicIds ρ) hwdest_a hdropρ
+      have hc_a := (houtrel.compatV hD hwouta.toL (hwout.substSymbolicIds ρ)).trans
+        ((compat_substSymbolicIdsV hc hwout hwdest ρ).trans
+          (hdest.compatV hD hwdest_a.toL (hwdest.substSymbolicIds ρ)).symm)
+      obtain ⟨Ω_a', hwrite_a, hΩ_a⟩ := hEr.write houtrel (hwrite.substSymbolicIds ρ)
       refine ⟨Ω', Ω_a', hOut, ?_, hΩ_a,
         envWrite_wellFormed hD hwrite (envAccess_read ha) (hstates ops.length le_rfl) hc,
         envWrite_wellFormed hD hwrite_a (envAccess_read ha_a) hEw hc_a⟩
-      simp only [statementWithSymbols]
+      simp only [statementWithSymbolicIds]
       have hE0 : (List.ofFn Es)[0]'(by simp) = E₁ := by
         simp only [List.getElem_ofFn]
         exact hEs
       refine .callPtr (m := ops.length) (Ωs := List.ofFn Es) (υs := List.ofFn ts)
-        (τs' := τsa.map (BC.Value.openBody (αs.map some)))
+        (τs' := τsa.map (BC.Ty.open (αs.map some)))
         rfl (by simp) (by rw [hE0]; exact hop_a) hαlen hαlive ?_ rfl hC hsat hcllive_a
         hcloutlive_a (by simp) (by simp only [List.length_map]; omega) (by simp) (by simp) ?_ ?_
         ha_a hdrop_a hc_a hwrite_a rfl
@@ -820,17 +820,17 @@ theorem evalCallPtr_renameSymbols_layout
         have hk₀ : k < ops.length := by simpa only [List.length_map] using hk
         have hka : k < τsa.length := by omega
         have hk' : k < τs.length := by omega
-        have hw₀_k : (τs[k].openBody (αs.map some)).WellFormedV D Δ :=
+        have hw₀_k : (τs[k].open (αs.map some)).WellFormedV D Δ :=
           (hwτs _ (List.getElem_mem hk')).toV
-        have hwa_k : (τsa[k].openBody (αs.map some)).WellFormedV D Δ :=
+        have hwa_k : (τsa[k].open (αs.map some)).WellFormedV D Δ :=
           (hwτsa _ (List.getElem_mem hka)).toV
         have hargk := hargs k hk₀
         simp only [List.getElem_map] at hargk
-        have hsubρ := hargk.substSymbols_of_compatRec
-          hD (compat_substSymbols_cond ρ) (hvals k hk₀).toL (hvals k hk₀).closed hw₀_k.closed
+        have hsubρ := hargk.substSymbolicIds_of_compatRec
+          hD (compat_substSymbolicIds_cond ρ) (hvals k hk₀).toL (hvals k hk₀).closed hw₀_k.closed
         have h₀ := ((hPs ⟨k, hk₀⟩).2.1.subtypeV hD Δ Γ ∅ (hPs ⟨k, hk₀⟩).2.2
-          ((hvals k hk₀).substSymbols ρ)).1
-        have h₁ := ((hargrel k hka hk').subtypeV hD Δ Γ ∅ hwa_k (hw₀_k.substSymbols ρ)).2
+          ((hvals k hk₀).substSymbolicIds ρ)).1
+        have h₁ := ((hargrel k hka hk').subtypeV hD Δ Γ ∅ hwa_k (hw₀_k.substSymbolicIds ρ)).2
         simpa only [List.getElem_ofFn, List.getElem_map] using h₀.trans (hsubρ.trans h₁)
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
   | free he | switch he | matchCons he | matchAdt he | loop he

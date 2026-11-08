@@ -52,7 +52,7 @@ theorem Env.CyclicRepr.place
 theorem Env.CyclicRepr.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
@@ -174,13 +174,13 @@ theorem CyclicRepr.spine_image
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
       simp only [CyclicRepr.SpineVis] at hsv
-      exact ih hc hs hs' (BC.Value.box.inj heq) hsv
+      exact ih hc hs hs' (BC.Ty.box.inj heq) hsv
   | derefMutBorrow hv hP hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
       simp only [CyclicRepr.SpineVis] at hsv
-      exact ih hc hs hs' (BC.Value.mutBorrow.inj heq).2.2 hsv
+      exact ih hc hs hs' (BC.Ty.mutBorrow.inj heq).2.2 hsv
   | @shrLoan source inner result vis ℓ α P Q hv hP hr ih =>
       subst_vars
       obtain ⟨vis', c, rfl, -, hc⟩ := h.invert
@@ -193,13 +193,13 @@ theorem CyclicRepr.spine_image
           exact ih hc hs hs' heq hsv
       | true =>
           simp only [Value.toBC] at heq
-          exact ih hc hs hs' (BC.Value.shrLoan.inj heq).2 hsv
+          exact ih hc hs hs' (BC.Ty.shrLoan.inj heq).2 hsv
   | fakeMutLoan hv hP hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
       simp only [CyclicRepr.SpineVis] at hsv
-      exact ih hc hs.2 hs'.2 (BC.Value.mutLoan.inj heq).2 hsv
+      exact ih hc hs.2 hs'.2 (BC.Ty.mutLoan.inj heq).2 hsv
   | fieldTuple hv hget hP hr ih =>
       subst_vars
       obtain ⟨ws, rfl, hlist⟩ := h.invert
@@ -210,7 +210,7 @@ theorem CyclicRepr.spine_image
       rw [(List.getElem?_eq_some_iff.mp hc).2] at hs'
       simp only [Value.toBC] at heq
       simp only [CyclicRepr.SpineVis] at hsv
-      exact ih hrel hs hs' (image_at (BC.Value.tuple.inj heq) hget hc)
+      exact ih hrel hs hs' (image_at (BC.Ty.tuple.inj heq) hget hc)
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
   | @fieldAdt source inner result T n cons αs τs vs i P Q hv hget hP hr ih =>
       subst_vars
@@ -231,7 +231,7 @@ theorem CyclicRepr.spine_image
           simp only [Value.toBC] at heq
           simp only [CyclicRepr.SpineVis] at hsv
           exact ih hrel hs hs'
-            (image_at (BC.Value.cons.inj heq).2.2.2 hget hc)
+            (image_at (BC.Ty.cons.inj heq).2.2.2 hget hc)
             (CyclicRepr.SpineVis.of_lookup hsv hget hc)
 
 /-- Equality of the whole source image survives the original current-spine
@@ -272,16 +272,16 @@ theorem CyclicRepr.write_current_image
       subst_vars
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
-      have heq' := BC.Value.box.inj heq
+      have heq' := BC.Ty.box.inj heq
       simp only [CyclicRepr.SpineVis] at hsv
       obtain ⟨out', hw', heq'⟩ := ih hc hs heq' hsv
       refine ⟨.box out', .derefBox rfl rfl rfl hw', ?_⟩
-      simpa only [Value.toBC] using congrArg BC.Value.box heq'
+      simpa only [Value.toBC] using congrArg BC.Ty.box heq'
   | derefMutBorrow hv hP hout hinner ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
-      have heq' := (BC.Value.mutBorrow.inj heq).2.2
+      have heq' := (BC.Ty.mutBorrow.inj heq).2.2
       simp only [CyclicRepr.SpineVis] at hsv
       obtain ⟨out', hw', heq'⟩ := ih hc hs heq' hsv
       refine ⟨_, .derefMutBorrow rfl rfl rfl hw', ?_⟩
@@ -300,7 +300,7 @@ theorem CyclicRepr.write_current_image
           simpa only [Value.toBC] using heq'
       | true =>
           simp only [Value.toBC] at heq
-          have heq' := (BC.Value.shrLoan.inj heq).2
+          have heq' := (BC.Ty.shrLoan.inj heq).2
           obtain ⟨out', hw', heq'⟩ := ih hc hs heq' hsv
           refine ⟨.shrLoan true ℓ α out', .shrLoan rfl rfl rfl hw', ?_⟩
           simp only [Value.toBC, heq']
@@ -308,7 +308,7 @@ theorem CyclicRepr.write_current_image
       subst_vars
       obtain ⟨c, rfl, hc⟩ := h.invert
       simp only [Value.toBC] at heq
-      have heq' := (BC.Value.mutLoan.inj heq).2
+      have heq' := (BC.Ty.mutLoan.inj heq).2
       simp only [CyclicRepr.SpineVis] at hsv
       obtain ⟨out', hw', heq'⟩ := ih hc hs.2 heq' hsv
       refine ⟨_, .fakeMutLoan rfl rfl rfl hw', ?_⟩
@@ -320,7 +320,7 @@ theorem CyclicRepr.write_current_image
       obtain ⟨hi, hs⟩ := hs
       rw [(List.getElem?_eq_some_iff.mp hget).2] at hs
       simp only [Value.toBC] at heq
-      have hm := BC.Value.tuple.inj heq
+      have hm := BC.Ty.tuple.inj heq
       simp only [CyclicRepr.SpineVis] at hsv
       obtain ⟨out', hw', heq'⟩ := ih hrel hs (image_at hm hget hc)
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
@@ -342,7 +342,7 @@ theorem CyclicRepr.write_current_image
           obtain ⟨hi, hs⟩ := hs
           rw [(List.getElem?_eq_some_iff.mp hget).2] at hs
           simp only [Value.toBC] at heq
-          have hm := (BC.Value.cons.inj heq).2.2.2
+          have hm := (BC.Ty.cons.inj heq).2.2.2
           simp only [CyclicRepr.SpineVis] at hsv
           obtain ⟨out', hw', heq'⟩ := ih hrel hs (image_at hm hget hc)
             (CyclicRepr.SpineVis.of_lookup hsv hget hc)
@@ -458,7 +458,7 @@ theorem CyclicPreparation.of_root
 theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ : BC.Ty} {α : Option Lifetime}
     (h : CyclicPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
@@ -474,7 +474,7 @@ theorem CyclicPreparation.shared_spine
       have himage := hrel.spine_image (hs root hlook) hs'
         (h.images.lookups hlook hlook') (h.spineVis.lookups hlook hlook')
       simp only [Value.toBC] at himage
-      have heq : τ' = τ := (BC.Value.shrBorrow.inj himage).2
+      have heq : τ' = τ := (BC.Ty.shrBorrow.inj himage).2
       subst τ'
       refine ⟨.base hlook' hs'.read, ?_⟩
       intro other hother

@@ -16,21 +16,21 @@ PL place evaluation reaching a value related at every depth. -/
 
 variable {D : BC.DeclCtx} {H : Heap} {Ω : LLBC.Env} {σ : IdSubst}
 
-theorem ShrBorrowTarget.elim {n : Nat} {π' : Path} {τ_r : BC.Value} {v_r : LLBC.Value}
+theorem ShrBorrowTarget.elim {n : Nat} {π' : Path} {τ_r : BC.Ty} {v_r : LLBC.Value}
     (h : ShrBorrowTarget D H Ω σ n π' τ_r v_r) :
     ∃ v_l, HeapRead H π' v_l ∧ v_l.Compatible D τ_r ∧ Rel D H Ω σ n π' v_l v_r := by
   cases h with
   | intro hread hcompat hrel => exact ⟨_, hread, hcompat, hrel⟩
 
 theorem Rel.compatible_of_layout {n : Nat} {π : Path} {v_l : Value} {v_r : LLBC.Value}
-    {τ : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l v_r) (hτ : v_r.layout D = some τ) :
+    {τ : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l v_r) (hτ : v_r.layout D = some τ) :
     v_l.Compatible D τ := by
   obtain ⟨τ_l, τ_r, hl, hr, hc⟩ := h.layoutCompat
   rw [hτ] at hr
   cases hr
   exact ⟨τ_l, hl, hc⟩
 
-theorem LayoutCompat.ptr_box {π : Path} {τ : BC.Value} {b : LLBC.BoxId}
+theorem LayoutCompat.ptr_box {π : Path} {τ : BC.Ty} {b : LLBC.BoxId}
     {v_r : LLBC.Value} (h : LayoutCompat D (.ptr π τ) (.box b v_r)) :
     ∃ τ_r, v_r.layout D = some τ_r ∧ IsPointerOf D τ τ_r := by
   obtain ⟨τ_l, τ_b, hl, hr, hc⟩ := h
@@ -41,7 +41,7 @@ theorem LayoutCompat.ptr_box {π : Path} {τ : BC.Value} {b : LLBC.BoxId}
   cases he
   exact ⟨τ_r, hτ, Or.inr (Or.inr (Or.inr hc))⟩
 
-theorem LayoutCompat.ptr_mutBorrow {π : Path} {τ : BC.Value} {ℓ : LLBC.LoanId}
+theorem LayoutCompat.ptr_mutBorrow {π : Path} {τ : BC.Ty} {ℓ : LLBC.LoanId}
     {v_r : LLBC.Value} (h : LayoutCompat D (.ptr π τ) (.mutBorrow ℓ v_r)) :
     ∃ τ_r, v_r.layout D = some τ_r ∧ IsPointerOf D τ τ_r := by
   obtain ⟨τ_l, τ_b, hl, hr, hc⟩ := h
@@ -52,7 +52,7 @@ theorem LayoutCompat.ptr_mutBorrow {π : Path} {τ : BC.Value} {ℓ : LLBC.LoanI
   cases he
   exact ⟨τ_r, hτ, Or.inl ⟨_, _, hc⟩⟩
 
-theorem LayoutCompat.ptr_shrBorrow {π : Path} {τ τ_r : BC.Value} {ℓ : LLBC.LoanId}
+theorem LayoutCompat.ptr_shrBorrow {π : Path} {τ τ_r : BC.Ty} {ℓ : LLBC.LoanId}
     (h : LayoutCompat D (.ptr π τ) (.shrBorrow ℓ τ_r)) : IsPointerOf D τ τ_r := by
   obtain ⟨τ_l, τ_b, hl, hr, hc⟩ := h
   simp only [Value.layout, Option.some.injEq] at hl
@@ -61,7 +61,7 @@ theorem LayoutCompat.ptr_shrBorrow {π : Path} {τ τ_r : BC.Value} {ℓ : LLBC.
   subst hr
   exact Or.inr (Or.inl ⟨_, hc⟩)
 
-theorem LayoutCompat.ptr_cyclicResBorrow {π : Path} {τ τ_r : BC.Value}
+theorem LayoutCompat.ptr_cyclicResBorrow {π : Path} {τ τ_r : BC.Ty}
     {ℓ : LLBC.LoanId} (h : LayoutCompat D (.ptr π τ) (.cyclicResBorrow ℓ τ_r)) :
     IsPointerOf D τ τ_r := by
   obtain ⟨τ_l, τ_b, hl, hr, hc⟩ := h

@@ -13,12 +13,12 @@ environment `Ω_w`, holding the widened output just before its move, is exposed
 with its invariant so the return check on the callee frame can be discharged. -/
 theorem widen_move_named_root_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {Ω : Env} {x : String} {τ τ' : BC.Value}
+    {Ω : Env} {x : String} {τ τ' : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
-    (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC) :
+    (hvalid : τ'.ValidLifetimes Γ) (hmv : τ'.Moveable D Δ.toBC) :
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -47,12 +47,12 @@ theorem widen_move_named_root_framed
   obtain ⟨hm, hi, himage'⟩ := move_named_root hinv_w hf hl hfBC hlBC ht hmv
   rw [Env.update_override] at hm hi
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
-  have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
+  have hacc : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
     .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hfinal : EnvWrite Ω ⟨i, []⟩ (.bot none τ') (Ω.update i (.bot none τ')) :=
     .base hlook (.base rfl rfl) rfl
-  have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
-    .baseOld hlookBC (.baseOld rfl rfl) rfl
+  have hfinalBC : BC.Env.Write Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
+    .baseOld hlookBC (.emptyOld rfl rfl) rfl
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)

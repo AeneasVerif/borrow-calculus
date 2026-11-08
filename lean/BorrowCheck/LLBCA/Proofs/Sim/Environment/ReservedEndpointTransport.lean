@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (source target : Value) : Prop :=
-  ∀ {τ : BC.Value}, HasType D Δ Γ ∅ source τ → HasType D Δ Γ ∅ target τ
+  ∀ {τ : BC.Ty}, HasType D Δ Γ ∅ source τ → HasType D Δ Γ ∅ target τ
 
 theorem Value.HasTypeTransport.refl {D Δ Γ} (v : Value) :
     Value.HasTypeTransport D Δ Γ v v := fun h => h
@@ -18,7 +18,7 @@ theorem ReservedDescriptor.RelR.trans_types {D Δ Γ a b c}
     (h : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a b)
     (h' : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ b c) :
     ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a c := by
-  refine ⟨h.1.trans h'.1, .transRule h'.2.1 h.2.1, ?_, h.2.2.2.trans h'.2.2.2⟩
+  refine ⟨h.1.trans h'.1, BC.SubtypeM.trans h'.2.1 h.2.1, ?_, h.2.2.2.trans h'.2.2.2⟩
   have hr := h.2.2.1
   have hr' := h'.2.2.1
   generalize a.fixedCurrent = av at hr ⊢
@@ -70,7 +70,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
         ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current := by
   have hvc : current.AllValidLifetimes Γv := (hval.read hr).2.2.2.1
@@ -93,7 +93,7 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current :=
   hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
@@ -116,7 +116,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
     obtain ⟨res_b', a_b', ts_b', b_b', f_b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd_b
     exact ⟨π_b', res_b', a_b', b_b', p_b, f_b₀', d_b.contract, ts_b', hb',
-      .transRule hrel.2.1 hpb, .transRule hrel_b.2.1 hfb⟩
+      BC.SubtypeM.trans hrel.2.1 hpb, BC.SubtypeM.trans hrel_b.2.1 hfb⟩
   · intro π res_b ℓ a₀ a b₀ β p f₀ f ts hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1
@@ -130,7 +130,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
     obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
     exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
-      .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
+      BC.SubtypeM.trans hrel_l.2.1 hpl, BC.SubtypeM.trans hrel.2.1 hfl⟩
   · intro π vis ℓ Α_c b₀ β f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (2, ℓ, [b₀], f) := hrel.1
@@ -145,7 +145,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     have hn_b := Option.rel_none_left hrel_b.2.2.1
     rw [d_b.eq_of_stableKey hk_b, hn_b, hcs_b] at hd_b
     obtain ⟨b_b', ts_b', f_b₀', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd_b
-    exact ⟨π_b', b_b', f_b₀', d_b.contract, p, ts_b', hb', htype ht, .transRule hrel_b.2.1 hf⟩
+    exact ⟨π_b', b_b', f_b₀', d_b.contract, p, ts_b', hb', htype ht, BC.SubtypeM.trans hrel_b.2.1 hf⟩
   · intro π ℓ Α_c b₀ β f₀ f p ts hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (3, ℓ, [b₀], p) := hrel.1
@@ -160,7 +160,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2.1
     rw [d_l.eq_of_stableKey hk_l, hc', hcs_l] at hd_l
     obtain ⟨vis', b_l', ts_l', rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd_l
-    exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, .transRule hrel.2.1 hf⟩
+    exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, BC.SubtypeM.trans hrel.2.1 hf⟩
 
 /-- Transport the remaining reserved pairs after one identifier is consumed.
     Target absence and both endpoint maps are separate, actual obligations. -/
@@ -190,7 +190,7 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
     obtain ⟨res_b', a_b', ts_b', b_b', f_b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd_b
     exact ⟨π_b', res_b', a_b', b_b', p_b, f_b₀', d_b.contract, ts_b', hb',
-      .transRule hrel.2.1 hpb, .transRule hrel_b.2.1 hfb⟩
+      BC.SubtypeM.trans hrel.2.1 hpb, BC.SubtypeM.trans hrel_b.2.1 hfb⟩
   · intro π res_b ℓ a₀ a b₀ β p f₀ f ts hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
@@ -205,7 +205,7 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
     obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
     exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
-      .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
+      BC.SubtypeM.trans hrel_l.2.1 hpl, BC.SubtypeM.trans hrel.2.1 hfl⟩
   · intro π vis ℓ Α_c b₀ β f ts current hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
@@ -221,7 +221,7 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     have hn_b := Option.rel_none_left hrel_b.2.2.1
     rw [d_b.eq_of_stableKey hk_b, hn_b, hcs_b] at hd_b
     obtain ⟨b_b', ts_b', f_b₀', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd_b
-    exact ⟨π_b', b_b', f_b₀', d_b.contract, p, ts_b', hb', htype ht, .transRule hrel_b.2.1 hf⟩
+    exact ⟨π_b', b_b', f_b₀', d_b.contract, p, ts_b', hb', htype ht, BC.SubtypeM.trans hrel_b.2.1 hf⟩
   · intro π ℓ Α_c b₀ β f₀ f p ts hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
@@ -237,7 +237,7 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2.1
     rw [d_l.eq_of_stableKey hk_l, hc', hcs_l] at hd_l
     obtain ⟨vis', b_l', ts_l', rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd_l
-    exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, .transRule hrel.2.1 hf⟩
+    exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, BC.SubtypeM.trans hrel.2.1 hf⟩
 
 end BorrowCheck.LLBCA
 

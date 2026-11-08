@@ -27,7 +27,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       subst_vars
       have hread := hr.after_child rfl
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback hsa.cyclicResLoan_child
-      exact .some ⟨rfl, .refl, .some (fun ht => .transRule hsub ht), rfl⟩
+      exact .some ⟨rfl, .refl, .some (fun ht => BC.SubtypeM.trans hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
@@ -181,7 +181,7 @@ theorem EnvWrite.reserved_target_outside {D Δ Γ old new}
 
 theorem Env.returnReservedTransport {D Δ Γ}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
-    {parent loan source returned : Value} {p₀ p c₀ c : BC.Value} {edge : PathElem}
+    {parent loan source returned : Value} {p₀ p c₀ c : BC.Ty} {edge : PathElem}
     (hb : EnvRead Ω π_b parent) (hl : EnvRead Ω π_l loan)
     (hparent : parent.reservedDescriptor = none)
     (hchild : ∀ e, parent.childAt e = if e = edge then some source else none)

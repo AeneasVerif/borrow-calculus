@@ -60,19 +60,19 @@ def Outcome.lift : Outcome → Option Outcome
     is opened with fresh lifetimes. The relation is lifted pointwise to lists
     (`hlen` and a pointwise premise). -/
 @[typst "jexpand" [true, true, true, true] false]
-inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop where
+inductive Ty.Expand (s : SymbolicId) (b : Bool) : Ty → Ty → Prop where
   /-- `expand(s, b, τ_lit) ::= τ_lit` -/
-  | lit : ∀ {τ τ' : Value} {τ_lit : Literal.Ty},
+  | lit : ∀ {τ τ' : Ty} {τ_lit : Literal.Ty},
       τ = .lit τ_lit →
       τ' = .lit τ_lit →
       Expand s b τ τ'
   /-- `expand(s, b, a) ::= a` -/
-  | var : ∀ {τ τ' : Value} {a : String},
+  | var : ∀ {τ τ' : Ty} {a : String},
       τ = .var a →
       τ' = .var a →
       Expand s b τ τ'
   /-- `expand(s, b, (τs)) ::= (expand(s, b, τs))` -/
-  | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
+  | tuple : ∀ {τ τ' : Ty} {τs τs' : List Ty},
       τ = .tuple τs →
       τ' = .tuple τs' →
       (hlen : τs.length = τs'.length) →
@@ -80,62 +80,62 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b τ τ'
   /-- `expand(s, b, &α? mut (τ_p | τ_c)) ::=
       &α? mut (expand(s, b, τ_p) | expand(s, b, τ_c))` -/
-  | mutBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Value},
+  | mutBorrow : ∀ {τ τ' : Ty} {α : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Ty},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
       Expand s b τ_p τ'_p →
       Expand s b τ_c τ'_c →
       Expand s b τ τ'
   /-- `expand(s, b, &α? τ) ::= &α? expand(s, b, τ)` -/
-  | shrBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+  | shrBorrow : ∀ {τ τ' : Ty} {α : Option Lifetime} {τ₀ τ'₀ : Ty},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
       Expand s b τ₀ τ'₀ →
       Expand s b τ τ'
   /-- `expand(s, b, &α? res (τ_p | β? τ_f)) ::=
       &α? res (expand(s, b, τ_p) | β? expand(s, b, τ_f))` -/
-  | resBorrow : ∀ {τ τ' : Value} {α β : Option Lifetime} {τ_p τ_f τ'_p τ'_f : Value},
+  | resBorrow : ∀ {τ τ' : Ty} {α β : Option Lifetime} {τ_p τ_f τ'_p τ'_f : Ty},
       τ = .resBorrow α τ_p β τ_f →
       τ' = .resBorrow α τ'_p β τ'_f →
       Expand s b τ_p τ'_p →
       Expand s b τ_f τ'_f →
       Expand s b τ τ'
   /-- `expand(s, b, box τ) ::= box expand(s, b, τ)` -/
-  | box : ∀ {τ τ' τ₀ τ'₀ : Value},
+  | box : ∀ {τ τ' τ₀ τ'₀ : Ty},
       τ = .box τ₀ →
       τ' = .box τ'₀ →
       Expand s b τ₀ τ'₀ →
       Expand s b τ τ'
   /-- `expand(s, b, T⟨αs, τs⟩) ::= T⟨αs, expand(s, b, τs)⟩` -/
-  | adt : ∀ {τ τ' : Value} {T : String} {αs : List (Option Lifetime)} {τs τs' : List Value},
+  | adt : ∀ {τ τ' : Ty} {T : String} {αs : List (Option Lifetime)} {τs τs' : List Ty},
       τ = .adt T (αs.map LftVar.ofOpt) τs →
       τ' = .adt T (αs.map LftVar.ofOpt) τs' →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Expand s b τs[j] τs'[j]) →
       Expand s b τ τ'
   /-- `expand(s, b, T.C_n⟨τs⟩(υs)) ::= T.C_n⟨τs⟩(expand(s, b, υs))` -/
-  | cons : ∀ {τ τ' : Value} {T : String} {n : Nat} {τs υs υs' : List Value},
+  | cons : ∀ {τ τ' : Ty} {T : String} {n : Nat} {τs υs υs' : List Ty},
       τ = .cons T n τs υs →
       τ' = .cons T n τs υs' →
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), Expand s b υs[k] υs'[k]) →
       Expand s b τ τ'
   /-- `expand(s, b, mut_loan α? τ) ::= mut_loan α? expand(s, b, τ)` -/
-  | mutLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+  | mutLoan : ∀ {τ τ' : Ty} {α : Option Lifetime} {τ₀ τ'₀ : Ty},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan α τ'₀ →
       Expand s b τ₀ τ'₀ →
       Expand s b τ τ'
   /-- `expand(s, b, shr_loan α? τ) ::= shr_loan α? expand(s, b, τ)` -/
-  | shrLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+  | shrLoan : ∀ {τ τ' : Ty} {α : Option Lifetime} {τ₀ τ'₀ : Ty},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan α τ'₀ →
       Expand s b τ₀ τ'₀ →
       Expand s b τ τ'
   /-- `expand(s, b, res_loan α? (τ_p | τ_c | β? τ_f)) ::=
       res_loan α? (τ'_p | τ'_c | β? τ'_f)` where `τ'_x = expand(s, b, τ_x)` -/
-  | resLoan : ∀ {τ τ' : Value} {α β : Option Lifetime}
-      {τ_p τ_c τ_f τ'_p τ'_c τ'_f : Value},
+  | resLoan : ∀ {τ τ' : Ty} {α β : Option Lifetime}
+      {τ_p τ_c τ_f τ'_p τ'_c τ'_f : Ty},
       τ = .resLoan α τ_p τ_c β τ_f →
       τ' = .resLoan α τ'_p τ'_c β τ'_f →
       Expand s b τ_p τ'_p →
@@ -143,7 +143,7 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b τ_f τ'_f →
       Expand s b τ τ'
   /-- `expand(s, b, ⊥τ) ::= ⊥τ` -/
-  | bot : ∀ {τ τ' τ₀ : Value},
+  | bot : ∀ {τ τ' τ₀ : Ty},
       τ = .bot τ₀ →
       τ' = .bot τ₀ →
       Expand s b τ τ'
@@ -154,40 +154,40 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       `End-FnPtr`, `τ'_k = close(βs, expand(s, b, open(βs, τ_k)))` is split in two
       premises (through the intermediate `τ''_k`): Lean does not accept the
       relation nested inside an equation. -/
-  | fnPtr : ∀ {τ τ' : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs τs' τs'' : List Value} {τ₀ τ'₀ τ''₀ : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {τ τ' : Ty} {n : Nat} {C : List LftVarConstraint}
+      {τs τs' τs'' : List Ty} {τ₀ τ'₀ τ''₀ : Ty} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C τs' τ'₀ →
       Fresh n βs τ.lifetimes →
       (hlen : τs.length = τs''.length) →
       (hlen' : τs.length = τs'.length) →
-      (∀ k (hk : k < τs.length), Expand s b (τs[k].openBody (βs.map some)) τs''[k]) →
-      (∀ k (hk : k < τs.length), τs'[k] = τs''[k].closeBody βs) →
-      Expand s b (τ₀.openBody (βs.map some)) τ''₀ →
-      τ'₀ = τ''₀.closeBody βs →
+      (∀ k (hk : k < τs.length), Expand s b (τs[k].open (βs.map some)) τs''[k]) →
+      (∀ k (hk : k < τs.length), τs'[k] = τs''[k].close βs) →
+      Expand s b (τ₀.open (βs.map some)) τ''₀ →
+      τ'₀ = τ''₀.close βs →
       Expand s b τ τ'
   /-- `expand(s, b, symb(s', τ_lit)) ::= symb(s', τ_lit)` -/
-  | symbolic : ∀ {τ τ' : Value} {s' : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {τ τ' : Ty} {s' : SymbolicId} {τ_lit : Literal.Ty},
       τ = .symbolic s' τ_lit →
       τ' = .symbolic s' τ_lit →
       Expand s b τ τ'
   /-- `expand(s, b, ite(s', τ₀, τ₁)) ::= if s = s' then (if b then expand(s, b, τ₀) …)`,
       the `true` branch. -/
-  | ifThenElseTrue : ∀ {τ τ' τ₀ τ₁ : Value},
+  | ifThenElseTrue : ∀ {τ τ' τ₀ τ₁ : Ty},
       τ = .ifThenElse s τ₀ τ₁ →
       b = true →
       Expand s b τ₀ τ' →
       Expand s b τ τ'
   /-- `expand(s, b, ite(s', τ₀, τ₁)) ::= if s = s' then (… else expand(s, b, τ₁))`,
       the `false` branch. -/
-  | ifThenElseFalse : ∀ {τ τ' τ₀ τ₁ : Value},
+  | ifThenElseFalse : ∀ {τ τ' τ₀ τ₁ : Ty},
       τ = .ifThenElse s τ₀ τ₁ →
       b = false →
       Expand s b τ₁ τ' →
       Expand s b τ τ'
   /-- `expand(s, b, ite(s', τ₀, τ₁)) ::= … else ite(s', expand(s, b, τ₀),
       expand(s, b, τ₁))`, the `else` branch (`s ≠ s'`). -/
-  | ifThenElseOther : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value} {s' : SymbolId},
+  | ifThenElseOther : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Ty} {s' : SymbolicId},
       τ = .ifThenElse s' τ₀ τ₁ →
       s ≠ s' →
       τ' = .ifThenElse s' τ'₀ τ'₁ →
@@ -196,16 +196,16 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b τ τ'
 
 /-- `τs' = expand(s, b, τs)`: symbolic value expansion lifted pointwise to lists
-    of types (`Value.Expand`). -/
+    of types (`Ty.Expand`). -/
 @[typst "jexpand" [true, true, true, true] false]
-def Values.Expand (s : SymbolId) (b : Bool) (τs τs' : List Value) : Prop :=
-  List.Forall₂ (Value.Expand s b) τs τs'
+def Tys.Expand (s : SymbolicId) (b : Bool) (τs τs' : List Ty) : Prop :=
+  List.Forall₂ (Ty.Expand s b) τs τs'
 
 /-- `Ω' = expand(s, b, Ω) ::= [(x, expand(s, b, τ)) | (x, τ) ∈ Ω]`: symbolic
-    value expansion lifted pointwise to environments (`Value.Expand`). -/
+    value expansion lifted pointwise to environments (`Ty.Expand`). -/
 @[typst "jexpand" [true, true, true, true] false]
-def Env.Expand (s : SymbolId) (b : Bool) (Ω Ω' : Env) : Prop :=
-  List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.Expand s b p.2 p'.2)
+def Env.Expand (s : SymbolicId) (b : Bool) (Ω Ω' : Env) : Prop :=
+  List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Ty.Expand s b p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 /-! ### Statement and block evaluation
@@ -255,19 +255,19 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       {p rv τ_rv Ω₁ τ_dest π_dest Ω₂},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv τ_rv Ω₁ →
-      EnvAccess Γ Ω₁ p .mut τ_dest π_dest →
+      Env.PlaceProj Γ Ω₁ p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_rv τ_dest →
-      EnvWrite Ω₁ π_dest τ_rv Ω₂ →
+      Env.Write Ω₁ π_dest τ_rv Ω₂ →
       Out = {.state .unit Γ Ω₂} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Free -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p τ π τ_b Ω'},
       s = .free p →
-      EnvAccess Γ Ω p .mut (.box τ) π →
+      Env.PlaceProj Γ Ω p .mut (.box τ) π →
       Forgettable D Δ Γ ∅ false τ →
       Compat D τ_b (.box τ) →
-      EnvWrite Ω π (.bot τ_b) Ω' →
+      Env.Write Ω π (.bot τ_b) Ω' →
       Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch. The branches form a partial map from literals to blocks: the
@@ -285,7 +285,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       {Outs : (lit : Literal.Val) → lit ∈ branches → Set Outcome}
       {Out_other : Set Outcome},
       s = .switch p branches b_other →
-      EnvAccess Γ Ω p .immut τ_lit π →
+      Env.PlaceProj Γ Ω p .immut τ_lit π →
       τ_lit.IsLitType →
       (b_other = none →
         ∀ v_lit : Literal.Val, v_lit.HasType τ_lit → v_lit ∈ branches) →
@@ -302,7 +302,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p π T n τs υs branches b_l} {Out_l : Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut (.cons T n τs υs) π →
+      Env.PlaceProj Γ Ω p .immut (.cons T n τs υs) π →
       (hn : n ∈ branches) →
       branches[n] = b_l →
       EvalBlock D Δ Γ Ω b_l Out_l →
@@ -324,13 +324,13 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       {Ωs : (k : Nat) → k ∈ branches → Env}
       {Outs : (k : Nat) → k ∈ branches → Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
+      Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
       D.HasTypeDecl T T_d →
       (∀ k ∈ branches, k < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, n ∈ branches) →
       σ = T_d.substParams αs τs →
       (∀ k (hk : k ∈ branches),
-        EnvWrite Ω π (.cons T k τs ((T_d.ctor k).types.map (Value.subst σ))) (Ωs k hk)) →
+        Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk)) →
       (∀ k (hk : k ∈ branches), EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
       (∀ k (hk : k ∈ branches), Outs k hk ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
@@ -340,12 +340,12 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       {b Γ_f Ω_f} {Out : Set Outcome},
       s = .loop b →
       Γ.Le Γ_f →
-      EnvSubtype D Δ Γ Ω Ω_f →
-      Env.AllValidLifetimes Γ_f Ω_f →
+      Env.Subtype D Δ Γ Ω Ω_f →
+      Env.ValidLifetimes Γ_f Ω_f →
       EvalBlock D Δ Γ_f Ω_f b Out →
       (∀ r' Γ' Ω', Outcome.state r' Γ' Ω' ∈ Out →
         r' ≠ .unit ∧
-          (r' = .continue 0 → Γ'.Le Γ_f ∧ EnvSubtype D Δ Γ' Ω' Ω_f)) →
+          (r' = .continue 0 → Γ'.Le Γ_f ∧ Env.Subtype D Δ Γ' Ω' Ω_f)) →
       Out' = {o' | ∃ o ∈ Out, o.lift = some o'} →
       EvalStmt D Δ Γ Ω s Out'
   /-- Eval-Call. The environments `Ω_0, …, Ω_m` and the values
@@ -353,7 +353,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       `m = |ops| = |f_d.inputs|` is stated as two adjacent premises. -/
   | call : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p f αs τs ops f_d m τ_out τ_dest π_dest Ω'} {σ : Subst}
-      {Ωs : List Env} {υs : List Value},
+      {Ωs : List Env} {υs : List Ty},
       s = .call p f αs τs ops →
       D.HasFunDecl f f_d →
       αs.length = f_d.lifetimes.length →
@@ -362,26 +362,26 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (hinputs : ops.length = f_d.inputs.length) →
       σ = f_d.substParams (αs.map some) τs →
       (∀ i (hi : i < αs.length), LftLive Γ αs[i]) →
-      (∀ j (hj : j < τs.length), Value.AllLiveLifetimes Γ τs[j]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
-      (∀ c ∈ f_d.lifetimeConstraints, LftLe Γ (σ.lft c.shorter) (σ.lft c.longer)) →
-      (∀ j (hj : j < τs.length), f_d.moveClause j = true →
-        τs[j].isMoveable D Δ) →
-      (∀ j (hj : j < τs.length), f_d.copyClause j = true →
+      (∀ j (hj : j < τs.length), Ty.LiveLifetimes Γ τs[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
+      (∀ c ∈ f_d.lifetimeConstraints, LftLe Γ (σ.lftVars c.shorter) (σ.lftVars c.longer)) →
+      (∀ j (hj : j < τs.length), f_d.varIsMove j = true →
+        τs[j].Moveable D Δ) →
+      (∀ j (hj : j < τs.length), f_d.varIsCopy j = true →
         Copyable D Δ τs[j]) →
-      (∀ j (hj : j < τs.length), f_d.forgetClause j = true →
+      (∀ j (hj : j < τs.length), f_d.varIsForget j = true →
         Forgettable D Δ Γ ∅ false τs[j]) →
       (hΩs : Ωs.length = m + 1) →
       Ωs[0] = Ω →
       (hυs : υs.length = m) →
       (∀ k (hk : k < ops.length), EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       (∀ k (hk : k < ops.length),
-        Subtype D Δ Γ ∅ υs[k] (Value.subst σ f_d.inputs[k].2)) →
-      τ_out = Value.subst σ f_d.output →
-      EnvAccess Γ Ωs[m] p .mut τ_dest π_dest →
+        Subtype D Δ Γ ∅ υs[k] (Ty.subst σ f_d.inputs[k].2)) →
+      τ_out = Ty.subst σ f_d.output →
+      Env.PlaceProj Γ Ωs[m] p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_out τ_dest →
-      EnvWrite Ωs[m] π_dest τ_out Ω' →
+      Env.Write Ωs[m] π_dest τ_out Ω' →
       Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-CallPtr: evaluate the operand `op_f` giving the function pointer, then
@@ -401,40 +401,40 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   | callPtr : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p op_f ops m τ_out τ'_out τ_dest π_dest Ω'} {n : Nat}
       {C : List LftVarConstraint} {C_o : List LftOptConstraint} {αs : List Lifetime}
-      {τs τs' : List Value} {Ωs : List Env} {υs : List Value},
+      {τs τs' : List Ty} {Ωs : List Env} {υs : List Ty},
       s = .callPtr p op_f αs ops →
       (hΩs : Ωs.length = m + 1) →
       EvalOp D Δ Γ Ω op_f (.fnPtr n C τs τ_out) Ωs[0] →
       αs.length = n →
       (∀ i (hi : i < αs.length), LftLive Γ αs[i]) →
-      (∀ k (hk : k < τs.length), τs'[k]? = some (τs[k].openBody (αs.map some))) →
-      τ'_out = τ_out.openBody (αs.map some) →
-      LftVarConstraint.openBody (αs.map some) C = C_o.map LftOptConstraint.toVar →
+      (∀ k (hk : k < τs.length), τs'[k]? = some (τs[k].open (αs.map some))) →
+      τ'_out = τ_out.open (αs.map some) →
+      LftVarConstraint.open (αs.map some) 0 C = C_o.map LftOptConstraint.toVar →
       Γ.SatisfiesList C_o →
-      (∀ k (hk : k < τs'.length), Value.AllLiveLifetimes Γ τs'[k]) →
-      Value.AllLiveLifetimes Γ τ'_out →
+      (∀ k (hk : k < τs'.length), Ty.LiveLifetimes Γ τs'[k]) →
+      Ty.LiveLifetimes Γ τ'_out →
       (hm : m = ops.length) →
       (hτs : ops.length = τs.length) →
       (hτs' : τs.length = τs'.length) →
       (hυs : υs.length = m) →
       (∀ k (hk : k < ops.length), EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       (∀ k (hk : k < ops.length), Subtype D Δ Γ ∅ υs[k] τs'[k]) →
-      EnvAccess Γ Ωs[m] p .mut τ_dest π_dest →
+      Env.PlaceProj Γ Ωs[m] p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ'_out τ_dest →
-      EnvWrite Ωs[m] π_dest τ'_out Ω' →
+      Env.Write Ωs[m] π_dest τ'_out Ω' →
       Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
-      {p : Place} {π : Path} {s : SymbolId}
+      {p : Place} {π : Path} {s : SymbolicId}
       {branches : PartialMap Literal.Val Block}
       {b_true b_false : Block} {Ω_true Ω_false : Env} {Out_true Out_false : Set Outcome},
       stmt = .switch p branches none →
       branches.dom = {.bool true, .bool false} →
       branches[Literal.Val.bool true]? = some b_true →
       branches[Literal.Val.bool false]? = some b_false →
-      EnvAccess Γ Ω p .immut (.symbolic s .bool) π →
+      Env.PlaceProj Γ Ω p .immut (.symbolic s .bool) π →
       Env.Expand s true Ω Ω_true →
       EvalBlock D Δ Γ Ω_true b_true Out_true →
       Env.Expand s false Ω Ω_false →

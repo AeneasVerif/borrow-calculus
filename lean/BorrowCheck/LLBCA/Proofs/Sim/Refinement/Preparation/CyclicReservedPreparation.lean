@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 theorem MatchPreparation.read_crl
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {current : Value}
+    {future : BC.Ty} {suffix : List BC.Ty} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix current)) :
     ∃ suffix' w, EnvRead Ω' pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix' w) := by
@@ -33,7 +33,7 @@ theorem MatchPreparation.read_crl
 theorem MatchPreparation.read_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future initial : BC.Value} {suffix : List BC.Value}
+    {future₀ future initial : BC.Ty} {suffix : List BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix)) :
@@ -55,7 +55,7 @@ theorem MatchPreparation.read_crb
 
 theorem EnvRead.cyclicSnapshot_crl_current
     {Ω : Env} {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {current : Value}
+    {future : BC.Ty} {suffix : List BC.Ty} {current : Value}
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix current))
     (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) (pre ++ [PathElem.loan])
@@ -68,9 +68,9 @@ theorem EnvRead.cyclicSnapshot_crl_current
 theorem PlaceEval.crb_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future initial : BC.Value} {suffix : List BC.Value}
+    {future₀ future initial : BC.Ty} {suffix : List BC.Ty}
     {T : String} {n : Nat} {cons : Bool} {as : Option (List (Option Lifetime))}
-    {args : List BC.Value} {vs : List Value}
+    {args : List BC.Ty} {vs : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix) (.deref :: Q) .immut
       (.adt T n cons as args vs) π) :
     ∃ π_l vis β_l f ts current,
@@ -92,12 +92,12 @@ theorem PlaceEval.crb_step
 theorem Call.SupportedMatchPreparation.finish_reserved_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
-    {future₀ future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
+    {future₀ future base f_l initial η : BC.Ty} {suffix ts_l : List BC.Ty} {current w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current))
     (hbase : BC.SharedSubtype D Δ.toBC Γ base initial)
-    (hli : initial.AllValidLifetimes Γ)
+    (hli : initial.ValidLifetimes Γ)
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_l ++ [PathElem.loan]) w)
     (hnew : SharedSubtypeVT D Δ Γ w η)
@@ -120,8 +120,8 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
   have hbase₁c : base₁.Closed := (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.closed
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
-    .transRule (htyped.toSharedRec)
-      (.transRule (hbase₁.toSharedRec) hbase)
+    BC.SubtypeM.trans (htyped.toSharedRec)
+      (BC.SubtypeM.trans (hbase₁.toSharedRec) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli htable himage hnew hcf

@@ -220,18 +220,18 @@ theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 private theorem adt_toBC_shape_set {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value} {i : Nat}
+    {τs : List BC.Ty} {vs : List Value} {i : Nat}
     {tgt : Value} :
     (Value.adt T n cons αs τs (vs.set i tgt)).toBC.shape
       = (Value.adt T n cons αs τs vs).toBC.shape := by
-  -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
+  -- `BC.Ty.shape` of a constructor application ignores the fields, so setting a
   -- field cannot change it
   cases cons with
-  | true => simp only [Value.toBC, BC.Value.shape]
+  | true => simp only [Value.toBC, BC.Ty.shape]
   | false =>
       cases αs with
-      | none => simp only [Value.toBC, BC.Value.shape]
-      | some αs => simp only [Value.toBC, BC.Value.shape]
+      | none => simp only [Value.toBC, BC.Ty.shape]
+      | some αs => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
@@ -243,8 +243,8 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
       subst hv; subst hp; subst ho
       have hinner := ih (hread.after_child rfl) hshape
       cases b with
-      | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape]
-      | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hinner
+      | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.shape]
+      | true => simpa only [Value.toBC, ↓reduceIte, BC.Ty.shape] using hinner
   | @resLoan _ _ _ current current' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
@@ -254,7 +254,7 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           | true => simp only [Value.toBC]
       | true =>
           have he := ih (hread.after_child rfl) hshape
-          simpa only [Value.toBC, BC.Value.shape] using he
+          simpa only [Value.toBC, BC.Ty.shape] using he
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simp only [Value.toBC]
@@ -273,7 +273,7 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
   | var hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.toBC, BC.Ty.shape]
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -284,7 +284,7 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           injection hP' with _ hrest
           subst hrest
           have hinnerShape := ih hreadInner hshape
-          simp [Value.toBC, BC.Value.shape, hinnerShape]
+          simp [Value.toBC, BC.Ty.shape, hinnerShape]
       | _ => simp_all
   | derefMutBorrow hv hP hout hinner ih =>
       subst hv
@@ -296,16 +296,16 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           injection hP' with _ hrest
           subst hrest
           have hinnerShape := ih hreadInner hshape
-          simp [Value.toBC, BC.Value.shape, hinnerShape]
+          simp [Value.toBC, BC.Ty.shape, hinnerShape]
       | _ => simp_all
   | cyclicMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp [Value.toBC, BC.Value.shape]
+      simp [Value.toBC, BC.Ty.shape]
   | virtualMutLoan hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp [Value.toBC, BC.Value.shape]
+      simp [Value.toBC, BC.Ty.shape]
   | fakeMutLoan hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -316,20 +316,20 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           injection hP' with _ hrest
           subst hrest
           have hinnerShape := ih hreadInner hshape
-          simp [Value.toBC, BC.Value.shape, hinnerShape]
+          simp [Value.toBC, BC.Ty.shape, hinnerShape]
       | _ => simp_all
   | bot hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp [Value.toBC, BC.Value.shape]
+      simp [Value.toBC, BC.Ty.shape]
   | deadMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp [Value.toBC, BC.Value.shape]
+      simp [Value.toBC, BC.Ty.shape]
   | deadShrBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
-      simp [Value.toBC, BC.Value.shape]
+      simp [Value.toBC, BC.Ty.shape]
   | @shrLoan _ _ _ v_inner out' vis ℓ α _ _ hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -344,7 +344,7 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
         | _ => simp_all
       cases vis with
       | false => simp [Value.toBC, hkey]
-      | true => simp [Value.toBC, BC.Value.shape, hkey]
+      | true => simp [Value.toBC, BC.Ty.shape, hkey]
   | @fieldTuple source new out component target vs index
       projs Pi hv hlookup hP hout hinner ih =>
       subst hv
@@ -364,16 +364,16 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           have hinnerShape := ih hreadInner hshape
           obtain ⟨hi, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
-          simp only [Value.toBC, BC.Value.shape, List.map_map,
+          simp only [Value.toBC, BC.Ty.shape, List.map_map,
             List.map_set]
           rw [hinnerShape]
           have hiMap :
               index <
-                (List.map (BC.Value.shape ∘ Value.toBC)
+                (List.map (BC.Ty.shape ∘ Value.toBC)
                   readValues).length := by
             simpa using hi
           have hshapeAt :
-              (List.map (BC.Value.shape ∘ Value.toBC)
+              (List.map (BC.Ty.shape ∘ Value.toBC)
                 readValues)[index]'hiMap =
                 readComponent.toBC.shape := by
             simp only [List.getElem_map, Function.comp_apply]
@@ -610,7 +610,7 @@ theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
   · exact hw'
 
 private theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
-    {τ_v : BC.Value}
+    {τ_v : BC.Ty}
     (hwrite : Write w Pi (.bot none τ_v) w')
     (hread : Read w' R r) :
     (PathElems.Disjoint Pi R ∧ Read w R r) ∨
@@ -647,7 +647,7 @@ private theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
           (Write.read_disjoint_value hwrite
             ⟨hprefix, hprefix'⟩).mp hread⟩
 
-private theorem read_bot_eq {τ : BC.Value} {P : PathElems} {r : Value}
+private theorem read_bot_eq {τ : BC.Ty} {P : PathElems} {r : Value}
     (h : Read (.bot none τ) P r) :
     P = [] ∧ r = .bot none τ := by
   cases h with
@@ -929,7 +929,7 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     | _ => simp only [reduceCtorEq] at *
 
 theorem reloc_in_value {Ω : Env} {v w0 w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path}
     (hlook : Ω.lookup i = some w0) (hreadV : Read w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
     (hread : EnvRead (Env.consAnon v (Ω.update i w')) π r)
@@ -961,9 +961,9 @@ theorem reloc_in_value {Ω : Env} {v w0 w' r : Value}
             exact .base hlook' hi
 
 theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w0) (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
     (hread : EnvRead (Env.consAnon v (Ω.update i w')) π (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) :
@@ -985,7 +985,7 @@ theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
     | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1052,7 +1052,7 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
             exact EnvRead.base hlook' hinner
 
 theorem Eread_underPi_bot {Ω : Env} {v w0 w' r : Value}
-    {i : Nat} {Pi Q : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi Q : PathElems} {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some w0)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
     (hread : EnvRead
@@ -1070,7 +1070,7 @@ theorem Eread_underPi_bot {Ω : Env} {v w0 w' r : Value}
       exact (read_bot_eq hrest).2
 
 theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {source target₀ target₁ : Path}
     (hlook : Ω.lookup i = some w0)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1104,7 +1104,7 @@ theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
       rfl
 
 theorem reloc_out_value {Ω Ω' : Env} {v w witness : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     (hlook : Ω.lookup i = some w) (hreadV : Read w Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
     (hread : EnvRead Ω source witness) :
@@ -1142,9 +1142,9 @@ theorem reloc_out_value {Ω Ω' : Env} {v w witness : Value}
       consAnon_envRead_succ.mpr ((hwrite.read_disjoint hd).mpr hread), .inl rfl⟩
 
 theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
     (hread : EnvRead Ω source (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) :
@@ -1166,7 +1166,7 @@ theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
     | fieldAdt hs | ifThenElse hs => cases hs
 
 theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
@@ -1229,7 +1229,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
         ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
 
 theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
-    {v w : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {v w : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
@@ -1316,9 +1316,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       exact ⟨ρ', hrel', .fieldAdt hu hlookup hP hpe⟩
 
 theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {current : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {current : Value}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1402,9 +1402,9 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
             exact EnvRead.base hlook' hinner
 
 theorem reloc_out_mutBorrow {Ω Ω' : Env} {v w0 : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {source : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {current₀ : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {current₀ : Value}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
@@ -1555,7 +1555,7 @@ private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
   | fnPtr => simp_all [Value.mutBorrowId]
 
 private theorem Write.loanIds_back {source target : Value} {P : PathElems}
-    {τ : BC.Value} {ℓ : LoanId} (hw : Write source P (.bot none τ) target)
+    {τ : BC.Ty} {ℓ : LoanId} (hw : Write source P (.bot none τ) target)
     (hid : target.loanId = some ℓ) :
     source.loanId = some ℓ ∧ source.toMutOrCyclicLoan = target.toMutOrCyclicLoan := by
   cases hw with
@@ -1572,7 +1572,7 @@ private theorem Write.loanIds_back {source target : Value} {P : PathElems}
 
 /-- Pull a loan read back while allowing a reserved current to have changed. -/
 theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path} {ℓ : LoanId}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path} {ℓ : LoanId}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1612,7 +1612,7 @@ theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
     borrow's current value (the moved-out region may sit inside it), which is why
     only the identifier is preserved. -/
 theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path} {ℓ : LoanId}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path} {ℓ : LoanId}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1650,10 +1650,10 @@ theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
     value's layout obligations survive the write, and preservation of BC
     well-formedness. -/
 theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    {v : Value} {i : Nat} {Pi : PathElems} {τ_v τ_h : BC.Value}
+    {v : Value} {i : Nat} {Pi : PathElems} {τ_v τ_h : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hto : v.toBC = τ_v)
-    (hcompat : BC.Compat D τ_h τ_v) (hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h)
+    (hcompat : BC.Compat D τ_h τ_v) (hwfτ_h : BC.Ty.WellFormed D Δ.toBC τ_h)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ v) :
@@ -1691,7 +1691,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by
                 rw [← hto] at hcompat
-                simpa only [Value.toBC, BC.Value.shape] using
+                simpa only [Value.toBC, BC.Ty.shape] using
                   hcompat.toShape)
               hnoBot (hpath old hlook) hwf.declsWf
           have halOut : out.AllValidLifetimes Γ :=

@@ -79,25 +79,25 @@ theorem LftVarConstraint.map_toFree_toVar_of_closed {C : List LftVarConstraint}
 section
 variable {D : DeclCtx} {Δ : TyVarCtx}
 
-theorem SubtypeM.reflOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Value}
+theorem SubtypeM.reflOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Ty}
     (h : v₀ = τ) : SubtypeM D Δ Γ Α m v₀ τ := by
   subst h
   exact .refl
 
-theorem SubtypeM.shrLoanOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
-    {α β : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = .shrLoan α τ)
+theorem SubtypeM.shrLoanOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
+    {α β : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = .shrLoan α τ)
     (he₁ : v₁ = .shrLoan β τ') (hle : LftLe Γ α β)
     (h : SubtypeM D Δ Γ (insert β Α) m τ τ') : SubtypeM D Δ Γ Α m v₀ v₁ :=
   .shrLoan he₀ he₁ hle (LftSet.union_singleton_eq_insert Α β ▸ h)
 
 theorem SubtypeM.shrLoanSubsumedOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = .shrLoan α τ)
+    {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = .shrLoan α τ)
     (he₁ : v₁ = τ') (hm : m ≠ .fnptr) (hβ : β ∈ Α) (hle : LftLe Γ α β)
     (h : SubtypeM D Δ Γ Α m τ τ') : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₁
   exact .shrLoanSubsumed he₀ hm hβ hle h
 
-theorem SubtypeM.botOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Value}
+theorem SubtypeM.botOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Ty}
     (he₀ : v₀ = τ) (he₁ : v₁ = .bot τ_b) (hf : Forgettable D Δ Γ Α false τ)
     (hc : Compat D τ_b τ) (hfn : m = .fnptr → ∃ τ'', τ = .bot τ'') :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
@@ -105,7 +105,7 @@ theorem SubtypeM.botOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁
   exact .bot he₁ hf hc hfn
 
 theorem SubtypeM.mutBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (he₀ : v₀ = τ_0)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (he₀ : v₀ = τ_0)
     (he₁ : v₁ = .mutBorrow α τ_p τ_c) (hm : m ≠ .fnptr) (hd : LftDead Γ α)
     (hf : Forgettable D Δ Γ Α false τ_0) (hc : Compat D τ_p τ_c)
     (hc' : Compat D τ_0 (.mutBorrow α τ_p τ_c)) : SubtypeM D Δ Γ Α m v₀ v₁ := by
@@ -113,7 +113,7 @@ theorem SubtypeM.mutBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeM
   exact .mutBorrowDeadRight he₁ hm hd hf hc hc'
 
 theorem SubtypeM.shrBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (he₀ : v₀ = τ_0)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (he₀ : v₀ = τ_0)
     (he₁ : v₁ = .shrBorrow α τ) (hm : m ≠ .fnptr) (hd : LftDead Γ α)
     (hf : Forgettable D Δ Γ Α false τ_0) (hc' : Compat D τ_0 (.shrBorrow α τ)) :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
@@ -121,41 +121,41 @@ theorem SubtypeM.shrBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeM
   exact .shrBorrowDeadRight he₁ hm hd hf hc'
 
 theorem SubtypeM.mutLoanDeadLeftOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = .mutLoan α τ)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = .mutLoan α τ)
     (he₁ : v₁ = τ') (hm : m ≠ .fnptr) (hd : LftDead Γ α) (h : SubtypeM D Δ Γ Α m τ τ') :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₁
   exact .mutLoanDeadLeft he₀ hm hd h
 
 theorem SubtypeM.mutLoanRightForgetOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = τ)
-    (he₁ : v₁ = .mutLoan α τ') (hm : m ≠ .fnptr) (h : SubtypeM D Δ (Γ.kill α) Α m τ τ')
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = τ)
+    (he₁ : v₁ = .mutLoan α τ') (hm : m ≠ .fnptr) (h : SubtypeM D Δ (Γ.killOpt α) Α m τ τ')
     (hf : Forgettable D Δ Γ Α true τ) : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .mutLoanRightForget he₁ hm h hf
 
 theorem SubtypeM.mutLoanRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = τ)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = τ)
     (he₁ : v₁ = .mutLoan α τ') (h : SubtypeM D Δ Γ Α m τ τ') : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .mutLoanRight he₁ h
 
 theorem SubtypeM.shrLoanDeadLeftOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = .shrLoan α τ)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = .shrLoan α τ)
     (he₁ : v₁ = τ') (hm : m ≠ .fnptr) (hd : LftDead Γ α) (h : SubtypeM D Δ Γ Α m τ τ') :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₁
   exact .shrLoanDeadLeft he₀ hm hd h
 
 theorem SubtypeM.shrLoanRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (he₀ : v₀ = τ)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (he₀ : v₀ = τ)
     (he₁ : v₁ = .shrLoan α τ') (h : SubtypeM D Δ Γ (insert α Α) m τ τ') :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .shrLoanRight he₁ (LftSet.union_singleton_eq_insert Α α ▸ h)
 
-theorem SubtypeM.adtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
-    {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+theorem SubtypeM.adtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
+    {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (he₀ : v₀ = .adt T (αs.map LftVar.ofOpt) τs) (he₁ : v₁ = .adt T (αs'.map LftVar.ofOpt) τs')
     (hT : D.HasTypeDecl T T_d) (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
@@ -165,9 +165,9 @@ theorem SubtypeM.adtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁
     SubtypeM D Δ Γ Α m v₀ v₁ :=
   .adt he₀ he₁ hT hlenα hlenτ hα hτ
 
-theorem SubtypeM.consAdtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+theorem SubtypeM.consAdtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
     {T : String} {T_d : TypeDecl} {n : Nat} {αs' : List (Option Lifetime)}
-    {τs τs' υs τf : List Value} (he₀ : v₀ = .cons T n τs υs)
+    {τs τs' υs τf : List Ty} (he₀ : v₀ = .cons T n τs υs)
     (he₁ : v₁ = .adt T (αs'.map LftVar.ofOpt) τs') (hT : D.HasTypeDecl T T_d)
     (hα : αs'.length = T_d.lifetimes.length) (hlenτ : τs.length = τs'.length)
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
@@ -182,8 +182,8 @@ theorem SubtypeM.consAdtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ 
   · intro k hk
     simpa [TypeDecl.fieldTypes, Constructor.types] using hυs k hk
 
-theorem SubtypeM.adtStructOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
-    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Value}
+theorem SubtypeM.adtStructOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
+    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty}
     (he₀ : v₀ = .adt T (αs.map LftVar.ofOpt) τs) (he₁ : v₁ = .cons T 0 τs' υs)
     (hT : D.HasTypeDecl T T_d) (hα : αs.length = T_d.lifetimes.length)
     (h1 : T_d.constructors.length = 1) (hlenτ : τs.length = τs'.length)
@@ -200,23 +200,23 @@ theorem SubtypeM.adtStructOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v�
     simpa [TypeDecl.fieldTypes, Constructor.types] using hυs k hk'
 
 theorem SubtypeM.fnPtrOld {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
-    {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime}
+    {τ_fn τ'_fn : Ty} {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
+    {τs τs' : List Ty} {τ τ' : Ty} {βs ιs : List Lifetime}
     (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes) (hΓ' : Γ' = Γ.freshBelow γ)
-    (hrd : Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
-    (hrd' : Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ')
+    (hrd : Ty.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
+    (hrd' : Ty.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ')
     (hlen : τs.length = τs'.length)
     (hfr : Fresh n' βs (Γ'.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes))
-    (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
+    (hC' : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C'))
     (hΓ'' : Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C'))
     (hδ : δ ∉ Γ''.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes)
     (hΓ''' : Γ''' = Γ''.freshBelow δ) (hι : ιs.length = n)
     (hιl : ∀ ι ∈ ιs, LftLive Γ''' ι)
-    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C))
+    (hC : LftVarConstraint.Closed (LftVarConstraint.open (ιs.map some) 0 C))
     (hsat : Γ'''.SatisfiesList (LftVarConstraint.openFree (ιs.map some) C))
     (hτs : ∀ k (hk : k < τs.length),
-      SubtypeM D Δ Γ''' ∅ .fnptr (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some)))
-    (hτ : SubtypeM D Δ Γ''' ∅ .fnptr (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some))) :
+      SubtypeM D Δ Γ''' ∅ .fnptr (τs'[k].open (βs.map some)) (τs[k].open (ιs.map some)))
+    (hτ : SubtypeM D Δ Γ''' ∅ .fnptr (τ.open (ιs.map some)) (τ'.open (βs.map some))) :
     SubtypeM D Δ Γ Α m τ_fn τ'_fn :=
   .fnPtr hγ hΓ' hrd hrd' hlen hfr
     (LftVarConstraint.map_toFree_toVar_of_closed hC').symm hΓ'' hδ hΓ''' hι
@@ -224,47 +224,47 @@ theorem SubtypeM.fnPtrOld {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : Subtyp
     (LftVarConstraint.map_toFree_toVar_of_closed hC).symm hsat hτs hτ
 
 theorem SubtypeM.sharedBotOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ τ τ_p : Value} (hm : m = .shared) (he₀ : v₀ = τ) (he₁ : v₁ = .bot τ_p)
+    {v₀ v₁ τ τ_p : Ty} (hm : m = .shared) (he₀ : v₀ = τ) (he₁ : v₁ = .bot τ_p)
     (hc : Compat D τ τ_p) : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .sharedBot hm he₁ hc
 
 theorem SubtypeM.sharedMutBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (hm : m = .shared)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (hm : m = .shared)
     (he₀ : v₀ = τ_0) (he₁ : v₁ = .mutBorrow α τ_p τ_c) (hd : LftDead Γ α)
     (hc : Compat D τ_0 (.mutBorrow α τ_p τ_c)) : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .sharedMutBorrowDeadRight hm he₁ hd hc
 
 theorem SubtypeM.sharedShrBorrowDeadRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (hm : m = .shared)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (hm : m = .shared)
     (he₀ : v₀ = τ_0) (he₁ : v₁ = .shrBorrow α τ) (hd : LftDead Γ α)
     (hc : Compat D τ_0 (.shrBorrow α τ)) : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .sharedShrBorrowDeadRight hm he₁ hd hc
 
 theorem SubtypeM.sharedMutLoanRightOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (hm : m = .shared)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (hm : m = .shared)
     (he₀ : v₀ = τ) (he₁ : v₁ = .mutLoan α τ')
-    (h : SubtypeM D Δ (Γ.kill α) Α .shared τ τ') : SubtypeM D Δ Γ Α m v₀ v₁ := by
+    (h : SubtypeM D Δ (Γ.killOpt α) Α .shared τ τ') : SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₀
   exact .sharedMutLoanRight hm he₁ h
 
 theorem SubtypeM.sharedShrLoanLeftOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
-    {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (hm : m = .shared)
+    {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (hm : m = .shared)
     (he₀ : v₀ = .shrLoan α τ) (he₁ : v₁ = τ') (h : SubtypeM D Δ Γ Α .shared τ τ') :
     SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst he₁
   exact .sharedShrLoanLeft hm he₀ h
 
-theorem Forgettable.shrLoanOld {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
-    {β : Option Lifetime} {τ : Value} (he : v = .shrLoan β τ)
+theorem Forgettable.shrLoanOld {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
+    {β : Option Lifetime} {τ : Ty} (he : v = .shrLoan β τ)
     (h : Forgettable D Δ Γ (insert β Α) inside τ)
     (hc : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) : Forgettable D Δ Γ Α inside v :=
   .shrLoan he (LftSet.union_singleton_eq_insert Α β ▸ h) hc
 
-theorem Forgettable.structOld {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
-    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Value}
+theorem Forgettable.structOld {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
+    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty}
     (he : v = .adt T (αs.map LftVar.ofOpt) τs) (hT : D.HasTypeDecl T T_d)
     (hlenα : T_d.lifetimes.length = αs.length) (hlenτ : T_d.typeVars.length = τs.length)
     (h1 : T_d.constructors.length = 1) (hf : T_d.fieldTypes 0 αs τs = τf)
@@ -284,246 +284,246 @@ end
     on its own: the statements below are too large to be elaborated at once). -/
 
 /-- The minor premise of the former rule `refl`. -/
-def SubtypeBlock.LegacyMinor.m0_refl {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Value} (a_2 : v₀ = τ), motive_1 Γ Α m v₀ τ (SubtypeM.reflOld a_2)
+def SubtypeBlock.LegacyMinor.m0_refl {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Ty} (a_2 : v₀ = τ), motive_1 Γ Α m v₀ τ (SubtypeM.reflOld a_2)
 
 /-- The minor premise of the former rule `transRule`. -/
-def SubtypeBlock.LegacyMinor.m1_transRule {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ v₂ : Value} (a_2 : SubtypeM a a_1 Γ Α m v₀ v₁) (a_3 : SubtypeM a a_1 Γ Α m v₁ v₂), motive_1 Γ Α m v₀ v₁ a_2 → motive_1 Γ Α m v₁ v₂ a_3 → motive_1 Γ Α m v₀ v₂ (SubtypeM.transRule a_2 a_3)
+def SubtypeBlock.LegacyMinor.m1_transRule {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ v₂ : Ty} (a_2 : SubtypeM a a_1 Γ Α m v₀ v₁) (a_3 : SubtypeM a a_1 Γ Α m v₁ v₂), motive_1 Γ Α m v₀ v₁ a_2 → motive_1 Γ Α m v₁ v₂ a_3 → motive_1 Γ Α m v₀ v₂ (SubtypeM.trans a_2 a_3)
 
 /-- The minor premise of the former rule `literalValue`. -/
-def SubtypeBlock.LegacyMinor.m2_literalValue {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {lit : Literal.Val} (a_2 : v₀ = Value.lit (Literal.Ty.val lit)) (a_3 : v₁ = Literal.Val.toType lit), motive_1 Γ Α m v₀ v₁ (SubtypeM.literalValue a_2 a_3)
+def SubtypeBlock.LegacyMinor.m2_literalValue {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {lit : Literal.Val} (a_2 : v₀ = Ty.lit (Literal.Ty.val lit)) (a_3 : v₁ = Literal.Val.toType lit), motive_1 Γ Α m v₀ v₁ (SubtypeM.literalValue a_2 a_3)
 
 /-- The minor premise of the former rule `mutBorrow`. -/
-def SubtypeBlock.LegacyMinor.m3_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} (a_2 : v₀ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : v₁ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ'_p τ'_c) (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c), motive_1 Γ ∅ m τ'_p τ_p a_5 → motive_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutBorrow a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m3_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Ty} (a_2 : v₀ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : v₁ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ'_p τ'_c) (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c), motive_1 Γ ∅ m τ'_p τ_p a_5 → motive_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutBorrow a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `shrBorrow`. -/
-def SubtypeBlock.LegacyMinor.m4_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ (SubtypeMode.share m) τ τ'), motive_1 Γ ∅ (SubtypeMode.share m) τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrBorrow a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m4_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ (SubtypeMode.share m) τ τ'), motive_1 Γ ∅ (SubtypeMode.share m) τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrBorrow a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `mutLoan`. -/
-def SubtypeBlock.LegacyMinor.m5_mutLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoan a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m5_mutLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoan a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `shrLoan`. -/
-def SubtypeBlock.LegacyMinor.m6_shrLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.shrLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ (insert β Α) m τ τ'), motive_1 Γ (insert β Α) m τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanOld a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m6_shrLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.shrLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ (insert β Α) m τ τ'), motive_1 Γ (insert β Α) m τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanOld a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `resBorrow`. -/
-def SubtypeBlock.LegacyMinor.m7_resBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value} (a_2 : v₀ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resBorrow (α' >>= fun a => pure (LftVar.free a)) τ'_p (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftLe Γ α α') (a_5 : LftGe Γ β β') (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p) (a_7 : SubtypeM a a_1 Γ ∅ m τ'_f τ_f), motive_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p a_6 → motive_1 Γ ∅ m τ'_f τ_f a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrow a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m7_resBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Ty} (a_2 : v₀ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resBorrow (α' >>= fun a => pure (LftVar.free a)) τ'_p (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftLe Γ α α') (a_5 : LftGe Γ β β') (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p) (a_7 : SubtypeM a a_1 Γ ∅ m τ'_f τ_f), motive_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p a_6 → motive_1 Γ ∅ m τ'_f τ_f a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrow a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `resBorrowActivate`. -/
-def SubtypeBlock.LegacyMinor.m8_resBorrowActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v₀ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α), motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrowActivate a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m8_resBorrowActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v₀ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α), motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrowActivate a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `resBorrowRight`. -/
-def SubtypeBlock.LegacyMinor.m9_resBorrowRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v₀ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_3 : v₁ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrowRight a_2 a_3)
+def SubtypeBlock.LegacyMinor.m9_resBorrowRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v₀ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_3 : v₁ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.resBorrowRight a_2 a_3)
 
 /-- The minor premise of the former rule `resLoan`. -/
-def SubtypeBlock.LegacyMinor.m10_resLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value} (a_2 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftGe Γ α α') (a_5 : LftLe Γ β β') (a_6 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_7 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c) (a_8 : SubtypeM a a_1 Γ Α m τ_f τ'_f), motive_1 Γ ∅ m τ'_p τ_p a_6 → motive_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c a_7 → motive_1 Γ Α m τ_f τ'_f a_8 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8)
+def SubtypeBlock.LegacyMinor.m10_resLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty} (a_2 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftGe Γ α α') (a_5 : LftLe Γ β β') (a_6 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_7 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c) (a_8 : SubtypeM a a_1 Γ Α m τ_f τ'_f), motive_1 Γ ∅ m τ'_p τ_p a_6 → motive_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c a_7 → motive_1 Γ Α m τ_f τ'_f a_8 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8)
 
 /-- The minor premise of the former rule `resLoanActivate`. -/
-def SubtypeBlock.LegacyMinor.m11_resLoanActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_c τ_f) (a_7 : Forgettable a a_1 Γ ∅ false (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_3 Γ ∅ false (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m11_resLoanActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_c τ_f) (a_7 : Forgettable a a_1 Γ ∅ false (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_3 Γ ∅ false (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `resLoanDeadRight`. -/
-def SubtypeBlock.LegacyMinor.m12_resLoanDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v₀ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoanDeadRight a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m12_resLoanDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v₀ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.resLoanDeadRight a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `shrLoanSubsumed`. -/
-def SubtypeBlock.LegacyMinor.m13_shrLoanSubsumed {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : β ∈ Α) (a_6 : LftLe Γ α β) (a_7 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanSubsumedOld a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m13_shrLoanSubsumed {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : β ∈ Α) (a_6 : LftLe Γ α β) (a_7 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_7 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanSubsumedOld a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `box`. -/
-def SubtypeBlock.LegacyMinor.m14_box {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ' : Value} (a_2 : v₀ = Value.box τ) (a_3 : v₁ = Value.box τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.box a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m14_box {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ' : Ty} (a_2 : v₀ = Ty.box τ) (a_3 : v₁ = Ty.box τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.box a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `tuple`. -/
-def SubtypeBlock.LegacyMinor.m15_tuple {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {τs τs' : List Value} (a_2 : v₀ = Value.tuple τs) (a_3 : v₁ = Value.tuple τs') (hlen : List.length τs = List.length τs') (a_4 : ∀ (i : ℕ) (hi : i < List.length τs), SubtypeM a a_1 Γ Α m τs[i] τs'[i]), (∀ (i : ℕ) (hi : i < List.length τs), motive_1 Γ Α m τs[i] τs'[i] (a_4 i hi)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.tuple a_2 a_3 hlen a_4)
+def SubtypeBlock.LegacyMinor.m15_tuple {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {τs τs' : List Ty} (a_2 : v₀ = Ty.tuple τs) (a_3 : v₁ = Ty.tuple τs') (hlen : List.length τs = List.length τs') (a_4 : ∀ (i : ℕ) (hi : i < List.length τs), SubtypeM a a_1 Γ Α m τs[i] τs'[i]), (∀ (i : ℕ) (hi : i < List.length τs), motive_1 Γ Α m τs[i] τs'[i] (a_4 i hi)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.tuple a_2 a_3 hlen a_4)
 
 /-- The minor premise of the former rule `bot`. -/
-def SubtypeBlock.LegacyMinor.m16_bot {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.bot τ_b) (a_4 : Forgettable a a_1 Γ Α false τ) (a_5 : Compat a τ_b τ) (a_6 : m = SubtypeMode.fnptr → ∃ (τ'' : Value), τ = Value.bot τ''), motive_3 Γ Α false τ a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.botOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m16_bot {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.bot τ_b) (a_4 : Forgettable a a_1 Γ Α false τ) (a_5 : Compat a τ_b τ) (a_6 : m = SubtypeMode.fnptr → ∃ (τ'' : Ty), τ = Ty.bot τ''), motive_3 Γ Α false τ a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.botOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `mutLoanDeadLeft`. -/
-def SubtypeBlock.LegacyMinor.m17_mutLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m17_mutLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `shrLoanDeadLeft`. -/
-def SubtypeBlock.LegacyMinor.m18_shrLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m18_shrLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `mutLoanRightForget`. -/
-def SubtypeBlock.LegacyMinor.m19_mutLoanRightForget {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 (LftCtx.kill Γ α) Α m τ τ') (a_6 : Forgettable a a_1 Γ Α true τ), motive_1 (LftCtx.kill Γ α) Α m τ τ' a_5 → motive_3 Γ Α true τ a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanRightForgetOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m19_mutLoanRightForget {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 (LftCtx.killOpt Γ α) Α m τ τ') (a_6 : Forgettable a a_1 Γ Α true τ), motive_1 (LftCtx.killOpt Γ α) Α m τ τ' a_5 → motive_3 Γ Α true τ a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanRightForgetOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `mutLoanRight`. -/
-def SubtypeBlock.LegacyMinor.m20_mutLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanRightOld a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m20_mutLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive_1 Γ Α m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutLoanRightOld a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `shrLoanRight`. -/
-def SubtypeBlock.LegacyMinor.m21_shrLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ (insert α Α) m τ τ'), motive_1 Γ (insert α Α) m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanRightOld a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m21_shrLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ (insert α Α) m τ τ'), motive_1 Γ (insert α Α) m τ τ' a_4 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrLoanRightOld a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `mutBorrowDeadRight`. -/
-def SubtypeBlock.LegacyMinor.m22_mutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (a_2 : v₀ = τ_0) (a_3 : v₁ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_p τ_c) (a_8 : Compat a τ_0 (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_3 Γ Α false τ_0 a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7 a_8)
+def SubtypeBlock.LegacyMinor.m22_mutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (a_2 : v₀ = τ_0) (a_3 : v₁ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_p τ_c) (a_8 : Compat a τ_0 (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_3 Γ Α false τ_0 a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.mutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7 a_8)
 
 /-- The minor premise of the former rule `shrBorrowDeadRight`. -/
-def SubtypeBlock.LegacyMinor.m23_shrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (a_2 : v₀ = τ_0) (a_3 : v₁ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_0 (Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive_3 Γ Α false τ_0 a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m23_shrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (a_2 : v₀ = τ_0) (a_3 : v₁ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_0 (Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive_3 Γ Α false τ_0 a_6 → motive_1 Γ Α m v₀ v₁ (SubtypeM.shrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `adt`. -/
-def SubtypeBlock.LegacyMinor.m24_adt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value} (a_2 : v₀ = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Value.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length αs = List.length αs') (a_5 : ∀ (i : ℕ) (hi : i < List.length αs), LftComp Γ (TypeDecl.lftVariance T_d i) αs[i] αs'[i]) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), SubtypeMV a a_1 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j]), (∀ (j : ℕ) (hj : j < List.length τs), motive_2 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j] (a_6 j hj)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.adtOld a_2 a_3 a_4 hlenα a_5 hlenτ a_6)
+def SubtypeBlock.LegacyMinor.m24_adt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length αs = List.length αs') (a_5 : ∀ (i : ℕ) (hi : i < List.length αs), LftComp Γ (TypeDecl.lftVariance T_d i) αs[i] αs'[i]) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), SubtypeMV a a_1 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j]), (∀ (j : ℕ) (hj : j < List.length τs), motive_2 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j] (a_6 j hj)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.adtOld a_2 a_3 a_4 hlenα a_5 hlenτ a_6)
 
 /-- The minor premise of the former rule `cons`. -/
-def SubtypeBlock.LegacyMinor.m25_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {n : ℕ} {τs τs' υs υs' : List Value} (a_2 : v₀ = Value.cons T n τs υs) (a_3 : v₁ = Value.cons T n τs' υs') (hlenτ : List.length τs = List.length τs') (a_4 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (hlenυ : List.length υs = List.length υs') (a_5 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] υs'[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] υs'[k] (a_5 k hk)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.cons a_2 a_3 hlenτ a_4 hlenυ a_5)
+def SubtypeBlock.LegacyMinor.m25_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {n : ℕ} {τs τs' υs υs' : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.cons T n τs' υs') (hlenτ : List.length τs = List.length τs') (a_4 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (hlenυ : List.length υs = List.length υs') (a_5 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] υs'[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] υs'[k] (a_5 k hk)) → motive_1 Γ Α m v₀ v₁ (SubtypeM.cons a_2 a_3 hlenτ a_4 hlenυ a_5)
 
 /-- The minor premise of the former rule `consAdt`. -/
-def SubtypeBlock.LegacyMinor.m26_consAdt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value} (a_2 : v₀ = Value.cons T n τs υs) (a_3 : v₁ = Value.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] τf[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
+def SubtypeBlock.LegacyMinor.m26_consAdt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] τf[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
 
 /-- The minor premise of the former rule `adtStruct`. -/
-def SubtypeBlock.LegacyMinor.m27_adtStruct {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Value} (a_2 : v₀ = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Value.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_1 Γ Α m τf[k] υs[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
+def SubtypeBlock.LegacyMinor.m27_adtStruct {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_1 Γ Α m τf[k] υs[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
 
 /-- The minor premise of the former rule `fnPtr`. -/
-def SubtypeBlock.LegacyMinor.m28_fnPtr {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : ℕ} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime} (a_2 : γ ∉ LftCtx.lifetimes Γ ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn) (a_3 : Γ' = LftCtx.freshBelow Γ γ) (a_4 : Value.replaceDead Γ γ τ_fn = Value.fnPtr n C τs τ) (a_5 : Value.replaceDead Γ γ τ'_fn = Value.fnPtr n' C' τs' τ') (hlen : List.length τs = List.length τs') (a_6 : Fresh n' βs (LftCtx.lifetimes Γ' ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn)) (a_7 : LftVarConstraint.Closed (LftVarConstraint.openBody (List.map some βs) C')) (a_8 : Γ'' = LftCtx.extend Γ' βs (LftVarConstraint.openFree (List.map some βs) C')) (a_9 : δ ∉ LftCtx.lifetimes Γ'' ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn) (a_10 : Γ''' = LftCtx.freshBelow Γ'' δ) (a_11 : List.length ιs = n) (a_12 : ∀ ι ∈ ιs, LftLive Γ''' ι) (a_13 : LftVarConstraint.Closed (LftVarConstraint.openBody (List.map some ιs) C)) (a_14 : LftCtx.SatisfiesList Γ''' (LftVarConstraint.openFree (List.map some ιs) C)) (a_15 : ∀ (k : ℕ) (hk : k < List.length τs), SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some βs) τs'[k]) (Value.openBody (List.map some ιs) τs[k])) (a_16 : SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some ιs) τ) (Value.openBody (List.map some βs) τ')), (∀ (k : ℕ) (hk : k < List.length τs), motive_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some βs) τs'[k]) (Value.openBody (List.map some ιs) τs[k]) (a_15 k hk)) → motive_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some ιs) τ) (Value.openBody (List.map some βs) τ') a_16 → motive_1 Γ Α m τ_fn τ'_fn (SubtypeM.fnPtrOld a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16)
+def SubtypeBlock.LegacyMinor.m28_fnPtr {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ_fn τ'_fn : Ty} {γ δ : Lifetime} {n n' : ℕ} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty} {βs ιs : List Lifetime} (a_2 : γ ∉ LftCtx.lifetimes Γ ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn) (a_3 : Γ' = LftCtx.freshBelow Γ γ) (a_4 : Ty.replaceDead Γ γ τ_fn = Ty.fnPtr n C τs τ) (a_5 : Ty.replaceDead Γ γ τ'_fn = Ty.fnPtr n' C' τs' τ') (hlen : List.length τs = List.length τs') (a_6 : Fresh n' βs (LftCtx.lifetimes Γ' ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn)) (a_7 : LftVarConstraint.Closed (LftVarConstraint.open (List.map some βs) 0 C')) (a_8 : Γ'' = LftCtx.extend Γ' βs (LftVarConstraint.openFree (List.map some βs) C')) (a_9 : δ ∉ LftCtx.lifetimes Γ'' ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn) (a_10 : Γ''' = LftCtx.freshBelow Γ'' δ) (a_11 : List.length ιs = n) (a_12 : ∀ ι ∈ ιs, LftLive Γ''' ι) (a_13 : LftVarConstraint.Closed (LftVarConstraint.open (List.map some ιs) 0 C)) (a_14 : LftCtx.SatisfiesList Γ''' (LftVarConstraint.openFree (List.map some ιs) C)) (a_15 : ∀ (k : ℕ) (hk : k < List.length τs), SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some βs) 0 τs'[k]) (Ty.open (List.map some ιs) 0 τs[k])) (a_16 : SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some ιs) 0 τ) (Ty.open (List.map some βs) 0 τ')), (∀ (k : ℕ) (hk : k < List.length τs), motive_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some βs) 0 τs'[k]) (Ty.open (List.map some ιs) 0 τs[k]) (a_15 k hk)) → motive_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some ιs) 0 τ) (Ty.open (List.map some βs) 0 τ') a_16 → motive_1 Γ Α m τ_fn τ'_fn (SubtypeM.fnPtrOld a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16)
 
 /-- The minor premise of the former rule `symbolicElim`. -/
-def SubtypeBlock.LegacyMinor.m29_symbolicElim {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty} (a_2 : v₀ = Value.symbolic s τ_lit) (a_3 : v₁ = Value.lit τ_lit) (a_4 : m ≠ SubtypeMode.fnptr), motive_1 Γ Α m v₀ v₁ (SubtypeM.symbolicElim a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m29_symbolicElim {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {s : SymbolicId} {τ_lit : Literal.Ty} (a_2 : v₀ = Ty.symbolic s τ_lit) (a_3 : v₁ = Ty.lit τ_lit) (a_4 : m ≠ SubtypeMode.fnptr), motive_1 Γ Α m v₀ v₁ (SubtypeM.symbolicElim a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `symbolicSubtype`. -/
-def SubtypeBlock.LegacyMinor.m30_symbolicSubtype {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty} (a_2 : v₀ = Value.symbolic s τ_lit) (a_3 : v₁ = Value.symbolic s τ'_lit) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 Γ Α m (Value.lit τ_lit) (Value.lit τ'_lit)), motive_1 Γ Α m (Value.lit τ_lit) (Value.lit τ'_lit) a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.symbolicSubtype a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m30_symbolicSubtype {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {s : SymbolicId} {τ_lit τ'_lit : Literal.Ty} (a_2 : v₀ = Ty.symbolic s τ_lit) (a_3 : v₁ = Ty.symbolic s τ'_lit) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 Γ Α m (Ty.lit τ_lit) (Ty.lit τ'_lit)), motive_1 Γ Α m (Ty.lit τ_lit) (Ty.lit τ'_lit) a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.symbolicSubtype a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `ifThenElse`. -/
-def SubtypeBlock.LegacyMinor.m31_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId} (a_2 : v₀ = Value.ifThenElse s τ₀ τ₁) (a_3 : v₁ = Value.ifThenElse s τ'₀ τ'₁) (a_4 : SubtypeM a a_1 Γ Α m τ₀ τ'₀) (a_5 : SubtypeM a a_1 Γ Α m τ₁ τ'₁), motive_1 Γ Α m τ₀ τ'₀ a_4 → motive_1 Γ Α m τ₁ τ'₁ a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.ifThenElse a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m31_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Ty} {s : SymbolicId} (a_2 : v₀ = Ty.ifThenElse s τ₀ τ₁) (a_3 : v₁ = Ty.ifThenElse s τ'₀ τ'₁) (a_4 : SubtypeM a a_1 Γ Α m τ₀ τ'₀) (a_5 : SubtypeM a a_1 Γ Α m τ₁ τ'₁), motive_1 Γ Α m τ₀ τ'₀ a_4 → motive_1 Γ Α m τ₁ τ'₁ a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.ifThenElse a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `sharedShrLoanLeft`. -/
-def SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : v₁ = τ') (a_5 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ τ'), motive_1 Γ Α SubtypeMode.shared τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedShrLoanLeftOld a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : v₁ = τ') (a_5 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ τ'), motive_1 Γ Α SubtypeMode.shared τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedShrLoanLeftOld a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `sharedBot`. -/
-def SubtypeBlock.LegacyMinor.m33_sharedBot {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_p : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Value.bot τ_p) (a_5 : Compat a τ τ_p), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedBotOld a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m33_sharedBot {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_p : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Ty.bot τ_p) (a_5 : Compat a τ τ_p), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedBotOld a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `sharedMutBorrowDeadRight`. -/
-def SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedMutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedMutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `sharedShrBorrowDeadRight`. -/
-def SubtypeBlock.LegacyMinor.m35_sharedShrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedShrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m35_sharedShrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedShrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `sharedMutLoanRight`. -/
-def SubtypeBlock.LegacyMinor.m36_sharedMutLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_5 : SubtypeM a a_1 (LftCtx.kill Γ α) Α SubtypeMode.shared τ τ'), motive_1 (LftCtx.kill Γ α) Α SubtypeMode.shared τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedMutLoanRightOld a_2 a_3 a_4 a_5)
+def SubtypeBlock.LegacyMinor.m36_sharedMutLoanRight {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_5 : SubtypeM a a_1 (LftCtx.killOpt Γ α) Α SubtypeMode.shared τ τ'), motive_1 (LftCtx.killOpt Γ α) Α SubtypeMode.shared τ τ' a_5 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedMutLoanRightOld a_2 a_3 a_4 a_5)
 
 /-- The minor premise of the former rule `sharedResLoan`. -/
-def SubtypeBlock.LegacyMinor.m37_sharedResLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Value.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_5 : LftGe Γ α α') (a_6 : LftLe Γ β β') (a_7 : Compat a τ_p τ'_p) (a_8 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c) (a_9 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ_f τ'_f), motive_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c a_8 → motive_1 Γ Α SubtypeMode.shared τ_f τ'_f a_9 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedResLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8 a_9)
+def SubtypeBlock.LegacyMinor.m37_sharedResLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Ty.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_5 : LftGe Γ α α') (a_6 : LftLe Γ β β') (a_7 : Compat a τ_p τ'_p) (a_8 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c) (a_9 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ_f τ'_f), motive_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c a_8 → motive_1 Γ Α SubtypeMode.shared τ_f τ'_f a_9 → motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedResLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8 a_9)
 
 /-- The minor premise of the former rule `sharedResLoanActivate`. -/
-def SubtypeBlock.LegacyMinor.m38_sharedResLoanActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedResLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
+def SubtypeBlock.LegacyMinor.m38_sharedResLoanActivate {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive_1 Γ Α m v₀ v₁ (SubtypeM.sharedResLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The minor premise of the former rule `covariant`. -/
-def SubtypeBlock.LegacyMinor.m39_covariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value} (a_2 : SubtypeM a a_1 Γ ∅ m τ τ'), motive_1 Γ ∅ m τ τ' a_2 → motive_2 Γ m Variance.covariant τ τ' (SubtypeMV.covariant a_2)
+def SubtypeBlock.LegacyMinor.m39_covariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Ty} (a_2 : SubtypeM a a_1 Γ ∅ m τ τ'), motive_1 Γ ∅ m τ τ' a_2 → motive_2 Γ m Variance.covariant τ τ' (SubtypeMV.covariant a_2)
 
 /-- The minor premise of the former rule `contravariant`. -/
-def SubtypeBlock.LegacyMinor.m40_contravariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value} (a_2 : SubtypeM a a_1 Γ ∅ m τ' τ), motive_1 Γ ∅ m τ' τ a_2 → motive_2 Γ m Variance.contravariant τ τ' (SubtypeMV.contravariant a_2)
+def SubtypeBlock.LegacyMinor.m40_contravariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Ty} (a_2 : SubtypeM a a_1 Γ ∅ m τ' τ), motive_1 Γ ∅ m τ' τ a_2 → motive_2 Γ m Variance.contravariant τ τ' (SubtypeMV.contravariant a_2)
 
 /-- The minor premise of the former rule `invariant`. -/
-def SubtypeBlock.LegacyMinor.m41_invariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value} (a_2 : SubtypeM a a_1 Γ ∅ m τ τ') (a_3 : SubtypeM a a_1 Γ ∅ m τ' τ), motive_1 Γ ∅ m τ τ' a_2 → motive_1 Γ ∅ m τ' τ a_3 → motive_2 Γ m Variance.invariant τ τ' (SubtypeMV.invariant a_2 a_3)
+def SubtypeBlock.LegacyMinor.m41_invariant {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Ty} (a_2 : SubtypeM a a_1 Γ ∅ m τ τ') (a_3 : SubtypeM a a_1 Γ ∅ m τ' τ), motive_1 Γ ∅ m τ τ' a_2 → motive_1 Γ ∅ m τ' τ a_3 → motive_2 Γ m Variance.invariant τ τ' (SubtypeMV.invariant a_2 a_3)
 
 /-- The minor premise of the former rule `subtype`. -/
-def SubtypeBlock.LegacyMinor.m42_subtype {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ τ' : Value} (a_2 : SubtypeM a a_1 Γ Α SubtypeMode.regular τ τ') (a_3 : Forgettable a a_1 Γ Α inside τ'), motive_1 Γ Α SubtypeMode.regular τ τ' a_2 → motive_3 Γ Α inside τ' a_3 → motive_3 Γ Α inside τ (Forgettable.subtype a_2 a_3)
+def SubtypeBlock.LegacyMinor.m42_subtype {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ τ' : Ty} (a_2 : SubtypeM a a_1 Γ Α SubtypeMode.regular τ τ') (a_3 : Forgettable a a_1 Γ Α inside τ'), motive_1 Γ Α SubtypeMode.regular τ τ' a_2 → motive_3 Γ Α inside τ' a_3 → motive_3 Γ Α inside τ (Forgettable.subtype a_2 a_3)
 
 /-- The minor premise of the former rule `var`. -/
-def SubtypeBlock.LegacyMinor.m43_var {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {name : String} (a_2 : v = Value.var name) (a_3 : TyVarForget a_1 name), motive_3 Γ Α inside v (Forgettable.var a_2 a_3)
+def SubtypeBlock.LegacyMinor.m43_var {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {name : String} (a_2 : v = Ty.var name) (a_3 : TyVarForget a_1 name), motive_3 Γ Α inside v (Forgettable.var a_2 a_3)
 
 /-- The minor premise of the former rule `box`. -/
-def SubtypeBlock.LegacyMinor.m44_box {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Value} (a_2 : v = Value.box τ) (a_3 : Forgettable a a_1 Γ Α true τ), motive_3 Γ Α true τ a_3 → motive_3 Γ Α inside v (Forgettable.box a_2 a_3)
+def SubtypeBlock.LegacyMinor.m44_box {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Ty} (a_2 : v = Ty.box τ) (a_3 : Forgettable a a_1 Γ Α true τ), motive_3 Γ Α true τ a_3 → motive_3 Γ Α inside v (Forgettable.box a_2 a_3)
 
 /-- The minor premise of the former rule `tuple`. -/
-def SubtypeBlock.LegacyMinor.m45_tuple {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {τs : List Value} (a_2 : v = Value.tuple τs) (a_3 : ∀ (i : ℕ) (hi : i < List.length τs), Forgettable a a_1 Γ Α inside τs[i]), (∀ (i : ℕ) (hi : i < List.length τs), motive_3 Γ Α inside τs[i] (a_3 i hi)) → motive_3 Γ Α inside v (Forgettable.tuple a_2 a_3)
+def SubtypeBlock.LegacyMinor.m45_tuple {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {τs : List Ty} (a_2 : v = Ty.tuple τs) (a_3 : ∀ (i : ℕ) (hi : i < List.length τs), Forgettable a a_1 Γ Α inside τs[i]), (∀ (i : ℕ) (hi : i < List.length τs), motive_3 Γ Α inside τs[i] (a_3 i hi)) → motive_3 Γ Α inside v (Forgettable.tuple a_2 a_3)
 
 /-- The minor premise of the former rule `lit`. -/
-def SubtypeBlock.LegacyMinor.m46_lit {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {τ_lit : Literal.Ty} (a_2 : v = Value.lit τ_lit), motive_3 Γ Α inside v (Forgettable.lit a_2)
+def SubtypeBlock.LegacyMinor.m46_lit {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {τ_lit : Literal.Ty} (a_2 : v = Ty.lit τ_lit), motive_3 Γ Α inside v (Forgettable.lit a_2)
 
 /-- The minor premise of the former rule `mutBorrow`. -/
-def SubtypeBlock.LegacyMinor.m47_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ_p τ_c : Value} (a_2 : v = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : SubtypeM a a_1 (LftCtx.kill Γ β) ∅ SubtypeMode.regular τ_c τ_p) (a_4 : Forgettable a a_1 Γ (LftSet.filterLe Γ β Α) true τ_c), motive_1 (LftCtx.kill Γ β) ∅ SubtypeMode.regular τ_c τ_p a_3 → motive_3 Γ (LftSet.filterLe Γ β Α) true τ_c a_4 → motive_3 Γ Α inside v (Forgettable.mutBorrow a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m47_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ_p τ_c : Ty} (a_2 : v = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : SubtypeM a a_1 (LftCtx.killOpt Γ β) ∅ SubtypeMode.regular τ_c τ_p) (a_4 : Forgettable a a_1 Γ (LftSet.filterLe Γ β Α) true τ_c), motive_1 (LftCtx.killOpt Γ β) ∅ SubtypeMode.regular τ_c τ_p a_3 → motive_3 Γ (LftSet.filterLe Γ β Α) true τ_c a_4 → motive_3 Γ Α inside v (Forgettable.mutBorrow a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `shrBorrow`. -/
-def SubtypeBlock.LegacyMinor.m48_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ), motive_3 Γ Α inside v (Forgettable.shrBorrow a_2)
+def SubtypeBlock.LegacyMinor.m48_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ), motive_3 Γ Α inside v (Forgettable.shrBorrow a_2)
 
 /-- The minor premise of the former rule `mutLoan`. -/
-def SubtypeBlock.LegacyMinor.m49_mutLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ Α inside τ) (a_4 : inside = true ∨ LftDead Γ β), motive_3 Γ Α inside τ a_3 → motive_3 Γ Α inside v (Forgettable.mutLoan a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m49_mutLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ Α inside τ) (a_4 : inside = true ∨ LftDead Γ β), motive_3 Γ Α inside τ a_3 → motive_3 Γ Α inside v (Forgettable.mutLoan a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `shrLoan`. -/
-def SubtypeBlock.LegacyMinor.m50_shrLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.shrLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ (insert β Α) inside τ) (a_4 : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ), motive_3 Γ (insert β Α) inside τ a_3 → motive_3 Γ Α inside v (Forgettable.shrLoanOld a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m50_shrLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.shrLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ (insert β Α) inside τ) (a_4 : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ), motive_3 Γ (insert β Α) inside τ a_3 → motive_3 Γ Α inside v (Forgettable.shrLoanOld a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `resBorrow`. -/
-def SubtypeBlock.LegacyMinor.m51_resBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p)), motive_3 Γ Α inside (Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) a_3 → motive_3 Γ Α inside v (Forgettable.resBorrow a_2 a_3)
+def SubtypeBlock.LegacyMinor.m51_resBorrow {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p)), motive_3 Γ Α inside (Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) a_3 → motive_3 Γ Α inside v (Forgettable.resBorrow a_2 a_3)
 
 /-- The minor premise of the former rule `resLoan`. -/
-def SubtypeBlock.LegacyMinor.m52_resLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)) (a_4 : Forgettable a a_1 Γ Α inside (Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f)), motive_3 Γ Α inside (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) a_3 → motive_3 Γ Α inside (Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) a_4 → motive_3 Γ Α inside v (Forgettable.resLoan a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m52_resLoan {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)) (a_4 : Forgettable a a_1 Γ Α inside (Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f)), motive_3 Γ Α inside (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) a_3 → motive_3 Γ Α inside (Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) a_4 → motive_3 Γ Α inside v (Forgettable.resLoan a_2 a_3 a_4)
 
 /-- The minor premise of the former rule `adt`. -/
-def SubtypeBlock.LegacyMinor.m53_adt {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value} (a_2 : v = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : AdtLftForgettable a Γ T αs) (a_5 : ∀ (j : ℕ) (hj : j < List.length τs), TypeDecl.forgetClause T_d j = true → Forgettable a a_1 Γ ∅ false τs[j]), (∀ (j : ℕ) (hj : j < List.length τs) (a : TypeDecl.forgetClause T_d j = true), motive_3 Γ ∅ false τs[j] (a_5 j hj a)) → motive_3 Γ Α inside v (Forgettable.adt a_2 a_3 hlenα hlenτ a_4 a_5)
+def SubtypeBlock.LegacyMinor.m53_adt {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : AdtLftForgettable a Γ T αs) (a_5 : ∀ (j : ℕ) (hj : j < List.length τs), TypeDecl.varIsForget T_d j = true → Forgettable a a_1 Γ ∅ false τs[j]), (∀ (j : ℕ) (hj : j < List.length τs) (a : TypeDecl.varIsForget T_d j = true), motive_3 Γ ∅ false τs[j] (a_5 j hj a)) → motive_3 Γ Α inside v (Forgettable.adt a_2 a_3 hlenα hlenτ a_4 a_5)
 
 /-- The minor premise of the former rule `cons`. -/
-def SubtypeBlock.LegacyMinor.m54_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {n : ℕ} {τs υs : List Value} (a_2 : v = Value.cons T n τs υs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (hn : n < List.length (TypeDecl.constructors T_d)) (hlenυ : List.length υs = List.length (Constructor.fields (TypeDecl.ctor T_d n))) (a_4 : ∀ (k : ℕ) (hk : k < List.length υs), Forgettable a a_1 Γ Α inside υs[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_3 Γ Α inside υs[k] (a_4 k hk)) → motive_3 Γ Α inside v (Forgettable.cons a_2 a_3 hlenτ hn hlenυ a_4)
+def SubtypeBlock.LegacyMinor.m54_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {τs υs : List Ty} (a_2 : v = Ty.cons T n τs υs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (hn : n < List.length (TypeDecl.constructors T_d)) (hlenυ : List.length υs = List.length (Constructor.fields (TypeDecl.ctor T_d n))) (a_4 : ∀ (k : ℕ) (hk : k < List.length υs), Forgettable a a_1 Γ Α inside υs[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_3 Γ Α inside υs[k] (a_4 k hk)) → motive_3 Γ Α inside v (Forgettable.cons a_2 a_3 hlenτ hn hlenυ a_4)
 
 /-- The minor premise of the former rule `struct`. -/
-def SubtypeBlock.LegacyMinor.m55_struct {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Value} (a_2 : v = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_3 Γ Α inside τf[k] (a_6 k hk)) → motive_3 Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
+def SubtypeBlock.LegacyMinor.m55_struct {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_3 Γ Α inside τf[k] (a_6 k hk)) → motive_3 Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
 
 /-- The minor premise of the former rule `bot`. -/
-def SubtypeBlock.LegacyMinor.m56_bot {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Value} (a_2 : v = Value.bot τ), motive_3 Γ Α inside v (Forgettable.bot a_2)
+def SubtypeBlock.LegacyMinor.m56_bot {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Ty} (a_2 : v = Ty.bot τ), motive_3 Γ Α inside v (Forgettable.bot a_2)
 
 /-- The minor premise of the former rule `fnPtr`. -/
-def SubtypeBlock.LegacyMinor.m57_fnPtr {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {n : ℕ} {C : List LftVarConstraint} {τs : List Value} {τ : Value} (a_2 : v = Value.fnPtr n C τs τ), motive_3 Γ Α inside v (Forgettable.fnPtr a_2)
+def SubtypeBlock.LegacyMinor.m57_fnPtr {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {n : ℕ} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} (a_2 : v = Ty.fnPtr n C τs τ), motive_3 Γ Α inside v (Forgettable.fnPtr a_2)
 
 /-- The minor premise of the former rule `symbolic`. -/
-def SubtypeBlock.LegacyMinor.m58_symbolic {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty} (a_2 : v = Value.symbolic s τ_lit), motive_3 Γ Α inside v (Forgettable.symbolic a_2)
+def SubtypeBlock.LegacyMinor.m58_symbolic {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty} (a_2 : v = Ty.symbolic s τ_lit), motive_3 Γ Α inside v (Forgettable.symbolic a_2)
 
 /-- The minor premise of the former rule `ifThenElse`. -/
-def SubtypeBlock.LegacyMinor.m59_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Value} {s : SymbolId} (a_2 : v = Value.ifThenElse s τ₀ τ₁) (a_3 : Forgettable a a_1 Γ Α inside τ₀) (a_4 : Forgettable a a_1 Γ Α inside τ₁), motive_3 Γ Α inside τ₀ a_3 → motive_3 Γ Α inside τ₁ a_4 → motive_3 Γ Α inside v (Forgettable.ifThenElse a_2 a_3 a_4)
+def SubtypeBlock.LegacyMinor.m59_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Ty} {s : SymbolicId} (a_2 : v = Ty.ifThenElse s τ₀ τ₁) (a_3 : Forgettable a a_1 Γ Α inside τ₀) (a_4 : Forgettable a a_1 Γ Α inside τ₁), motive_3 Γ Α inside τ₀ a_3 → motive_3 Γ Α inside τ₁ a_4 → motive_3 Γ Α inside v (Forgettable.ifThenElse a_2 a_3 a_4)
 
-theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop}
+theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop}
     (o_refl : SubtypeBlock.LegacyMinor.m0_refl motive_1)
     (o_transRule : SubtypeBlock.LegacyMinor.m1_transRule motive_1)
     (o_literalValue : SubtypeBlock.LegacyMinor.m2_literalValue motive_1)
@@ -584,9 +584,9 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     (of_fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3)
     (of_symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3)
     (of_ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3)
-    : (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Value} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t) ∧
-      (∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Value} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t) ∧
-      (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Value} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t) := by
+    : (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Ty} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t) ∧
+      (∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Ty} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t) ∧
+      (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t) := by
   refine (fun n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse =>
     ⟨fun t => SubtypeM.rec (motive_1 := motive_1) (motive_2 := motive_2)
       (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse t,
@@ -675,7 +675,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
       rw [TypeDecl.length_fieldTypes]
       exact hlenυ
     have hget : ∀ k (hk : k < υs.length), (T_d.fieldTypes n αs' τs')[k]'(hlenυ' ▸ hk) =
-        Value.subst (T_d.substParams αs' τs') ((T_d.ctor n).fields[k]'(hlenυ ▸ hk)) := by
+        Ty.subst (T_d.substParams αs' τs') ((T_d.ctor n).fields[k]'(hlenυ ▸ hk)) := by
       intro k hk
       simp [TypeDecl.fieldTypes, Constructor.types]
     have hυs' : ∀ k (hk : k < υs.length),
@@ -686,7 +686,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     have ihυs' : ∀ k (hk : k < υs.length),
         motive_1 Γ Α m υs[k] (T_d.fieldTypes n αs' τs')[k] (hυs' k hk) := by
       intro k hk
-      have key : ∀ (x y : Value) (e : y = x) (p : SubtypeM a a_1 Γ Α m υs[k] x)
+      have key : ∀ (x y : Ty) (e : y = x) (p : SubtypeM a a_1 Γ Α m υs[k] x)
           (q : SubtypeM a a_1 Γ Α m υs[k] y), motive_1 Γ Α m υs[k] x p →
           motive_1 Γ Α m υs[k] y q := by
         intro x y e p q h
@@ -701,7 +701,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
       rw [TypeDecl.length_fieldTypes]
       exact hlenυ.symm
     have hget : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length), (T_d.fieldTypes 0 αs τs)[k] =
-        Value.subst (T_d.substParams αs τs)
+        Ty.subst (T_d.substParams αs τs)
           ((T_d.ctor 0).fields[k]'(by rw [TypeDecl.length_fieldTypes] at hk; exact hk)) := by
       intro k hk
       simp [TypeDecl.fieldTypes, Constructor.types]
@@ -713,7 +713,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     have ihυs' : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
         motive_1 Γ Α m (T_d.fieldTypes 0 αs τs)[k] υs[k] (hυs' k hk) := by
       intro k hk
-      have key : ∀ (x y : Value) (e : y = x) (p : SubtypeM a a_1 Γ Α m x υs[k])
+      have key : ∀ (x y : Ty) (e : y = x) (p : SubtypeM a a_1 Γ Α m x υs[k])
           (q : SubtypeM a a_1 Γ Α m y υs[k]), motive_1 Γ Α m x υs[k] p →
           motive_1 Γ Α m y υs[k] q := by
         intro x y e p q h
@@ -724,9 +724,9 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
   case n_fnPtr =>
     intro Γ Γ' Γ'' Γ''' Α m τ_fn τ'_fn γ δ n n' C C' C_o C'_o τs τs' τ τ' βs ιs hγ hΓ' hrd hrd'
       hlen hfr hC'o hΓ'' hδ hΓ''' hι hιl hCo hsat hτs hτ ihτs ihτ
-    have hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') := by
+    have hC' : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C') := by
       rw [hC'o]; exact LftOptConstraint.closed_map_toVar _
-    have hC : LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) := by
+    have hC : LftVarConstraint.Closed (LftVarConstraint.open (ιs.map some) 0 C) := by
       rw [hCo]; exact LftOptConstraint.closed_map_toVar _
     have hf' : LftVarConstraint.openFree (βs.map some) C' = C'_o := by
       rw [LftVarConstraint.openFree, hC'o, LftOptConstraint.map_toVar_toFree]
@@ -809,7 +809,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     intro Γ Α inside v T T_d αs τs σ he hT hlenα hlenτ h1 hσ hk ihk
     subst hσ
     have hget : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length), (T_d.fieldTypes 0 αs τs)[k] =
-        Value.subst (T_d.substParams αs τs)
+        Ty.subst (T_d.substParams αs τs)
           ((T_d.ctor 0).fields[k]'(by rw [TypeDecl.length_fieldTypes] at hk; exact hk)) := by
       intro k hk
       simp [TypeDecl.fieldTypes, Constructor.types]
@@ -825,7 +825,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     have ihk' : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
         motive_3 Γ Α inside (T_d.fieldTypes 0 αs τs)[k] (hk' k hk) := by
       intro k hk₀
-      have key : ∀ (x y : Value) (e : y = x) (p : Forgettable a a_1 Γ Α inside x)
+      have key : ∀ (x y : Ty) (e : y = x) (p : Forgettable a a_1 Γ Α inside x)
           (q : Forgettable a a_1 Γ Α inside y), motive_3 Γ Α inside x p →
           motive_3 Γ Α inside y q := by
         intro x y e p q h
@@ -838,7 +838,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
   case nf_ifThenElse =>
     exact of_ifThenElse
 
-theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
+theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
     (refl : SubtypeBlock.LegacyMinor.m0_refl motive_1) →
     (transRule : SubtypeBlock.LegacyMinor.m1_transRule motive_1) →
     (literalValue : SubtypeBlock.LegacyMinor.m2_literalValue motive_1) →
@@ -899,7 +899,7 @@ theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lft
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
-    ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Value} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t := by
+    ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Ty} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t := by
   intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
   exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).1
 
@@ -907,7 +907,7 @@ theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lft
    `SubtypeM`). -/
 derive_unfolded SubtypeM.recOld from SubtypeM.recOldRaw unfolding [SubtypeBlock.LegacyMinor]
 
-theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
+theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
     (refl : SubtypeBlock.LegacyMinor.m0_refl motive_1) →
     (transRule : SubtypeBlock.LegacyMinor.m1_transRule motive_1) →
     (literalValue : SubtypeBlock.LegacyMinor.m2_literalValue motive_1) →
@@ -968,7 +968,7 @@ theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lf
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
-    ∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Value} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t := by
+    ∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Ty} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t := by
   intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
   exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).2.1
 
@@ -976,7 +976,7 @@ theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lf
    `SubtypeMV`). -/
 derive_unfolded SubtypeMV.recOld from SubtypeMV.recOldRaw unfolding [SubtypeBlock.LegacyMinor]
 
-theorem Forgettable.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Value) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
+theorem Forgettable.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
     (refl : SubtypeBlock.LegacyMinor.m0_refl motive_1) →
     (transRule : SubtypeBlock.LegacyMinor.m1_transRule motive_1) →
     (literalValue : SubtypeBlock.LegacyMinor.m2_literalValue motive_1) →
@@ -1037,7 +1037,7 @@ theorem Forgettable.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : 
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
-    ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Value} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t := by
+    ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t := by
   intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
   exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).2.2
 
@@ -1047,201 +1047,201 @@ derive_unfolded Forgettable.recOld from Forgettable.recOldRaw unfolding [Subtype
 
 /-- The case of the former rule `refl`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c0_refl {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Value} (a_2 : v₀ = τ), motive Γ Α m v₀ τ (SubtypeM.reflOld a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ τ : Ty} (a_2 : v₀ = τ), motive Γ Α m v₀ τ (SubtypeM.reflOld a_2)
 
 /-- The case of the former rule `transRule`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c1_transRule {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ v₂ : Value} (a_2 : SubtypeM a a_1 Γ Α m v₀ v₁) (a_3 : SubtypeM a a_1 Γ Α m v₁ v₂), motive Γ Α m v₀ v₂ (SubtypeM.transRule a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ v₂ : Ty} (a_2 : SubtypeM a a_1 Γ Α m v₀ v₁) (a_3 : SubtypeM a a_1 Γ Α m v₁ v₂), motive Γ Α m v₀ v₂ (SubtypeM.trans a_2 a_3)
 
 /-- The case of the former rule `literalValue`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c2_literalValue {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {lit : Literal.Val} (a_2 : v₀ = Value.lit (Literal.Ty.val lit)) (a_3 : v₁ = Literal.Val.toType lit), motive Γ Α m v₀ v₁ (SubtypeM.literalValue a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {lit : Literal.Val} (a_2 : v₀ = Ty.lit (Literal.Ty.val lit)) (a_3 : v₁ = Literal.Val.toType lit), motive Γ Α m v₀ v₁ (SubtypeM.literalValue a_2 a_3)
 
 /-- The case of the former rule `mutBorrow`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c3_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} (a_2 : v₀ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : v₁ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ'_p τ'_c) (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c), motive Γ Α m v₀ v₁ (SubtypeM.mutBorrow a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Ty} (a_2 : v₀ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : v₁ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ'_p τ'_c) (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c), motive Γ Α m v₀ v₁ (SubtypeM.mutBorrow a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `shrBorrow`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c4_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ (SubtypeMode.share m) τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrBorrow a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftGe Γ α β) (a_5 : SubtypeM a a_1 Γ ∅ (SubtypeMode.share m) τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrBorrow a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `mutLoan`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c5_mutLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoan a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoan a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `shrLoan`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c6_shrLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Value.shrLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ (insert β Α) m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanOld a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = Ty.shrLoan (β >>= fun a => pure (LftVar.free a)) τ') (a_4 : LftLe Γ α β) (a_5 : SubtypeM a a_1 Γ (insert β Α) m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanOld a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `resBorrow`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c7_resBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value} (a_2 : v₀ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resBorrow (α' >>= fun a => pure (LftVar.free a)) τ'_p (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftLe Γ α α') (a_5 : LftGe Γ β β') (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p) (a_7 : SubtypeM a a_1 Γ ∅ m τ'_f τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resBorrow a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Ty} (a_2 : v₀ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resBorrow (α' >>= fun a => pure (LftVar.free a)) τ'_p (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftLe Γ α α') (a_5 : LftGe Γ β β') (a_6 : SubtypeM a a_1 Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p) (a_7 : SubtypeM a a_1 Γ ∅ m τ'_f τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resBorrow a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The case of the former rule `resBorrowActivate`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c8_resBorrowActivate {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v₀ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α), motive Γ Α m v₀ v₁ (SubtypeM.resBorrowActivate a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v₀ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α), motive Γ Α m v₀ v₁ (SubtypeM.resBorrowActivate a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `resBorrowRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c9_resBorrowRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v₀ = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_3 : v₁ = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resBorrowRight a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v₀ = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p) (a_3 : v₁ = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resBorrowRight a_2 a_3)
 
 /-- The case of the former rule `resLoan`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c10_resLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value} (a_2 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftGe Γ α α') (a_5 : LftLe Γ β β') (a_6 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_7 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c) (a_8 : SubtypeM a a_1 Γ Α m τ_f τ'_f), motive Γ Α m v₀ v₁ (SubtypeM.resLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty} (a_2 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_4 : LftGe Γ α α') (a_5 : LftLe Γ β β') (a_6 : SubtypeM a a_1 Γ ∅ m τ'_p τ_p) (a_7 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c) (a_8 : SubtypeM a a_1 Γ Α m τ_f τ'_f), motive Γ Α m v₀ v₁ (SubtypeM.resLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8)
 
 /-- The case of the former rule `resLoanActivate`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c11_resLoanActivate {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_c τ_f) (a_7 : Forgettable a a_1 Γ ∅ false (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.resLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_c τ_f) (a_7 : Forgettable a a_1 Γ ∅ false (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.resLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The case of the former rule `resLoanDeadRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c12_resLoanDeadRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v₀ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resLoanDeadRight a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v₀ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : v₁ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive Γ Α m v₀ v₁ (SubtypeM.resLoanDeadRight a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The case of the former rule `shrLoanSubsumed`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c13_shrLoanSubsumed {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : β ∈ Α) (a_6 : LftLe Γ α β) (a_7 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanSubsumedOld a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : β ∈ Α) (a_6 : LftLe Γ α β) (a_7 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanSubsumedOld a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The case of the former rule `box`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c14_box {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ' : Value} (a_2 : v₀ = Value.box τ) (a_3 : v₁ = Value.box τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.box a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ' : Ty} (a_2 : v₀ = Ty.box τ) (a_3 : v₁ = Ty.box τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.box a_2 a_3 a_4)
 
 /-- The case of the former rule `tuple`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c15_tuple {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {τs τs' : List Value} (a_2 : v₀ = Value.tuple τs) (a_3 : v₁ = Value.tuple τs') (hlen : List.length τs = List.length τs') (a_4 : ∀ (i : ℕ) (hi : i < List.length τs), SubtypeM a a_1 Γ Α m τs[i] τs'[i]), motive Γ Α m v₀ v₁ (SubtypeM.tuple a_2 a_3 hlen a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {τs τs' : List Ty} (a_2 : v₀ = Ty.tuple τs) (a_3 : v₁ = Ty.tuple τs') (hlen : List.length τs = List.length τs') (a_4 : ∀ (i : ℕ) (hi : i < List.length τs), SubtypeM a a_1 Γ Α m τs[i] τs'[i]), motive Γ Α m v₀ v₁ (SubtypeM.tuple a_2 a_3 hlen a_4)
 
 /-- The case of the former rule `bot`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c16_bot {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.bot τ_b) (a_4 : Forgettable a a_1 Γ Α false τ) (a_5 : Compat a τ_b τ) (a_6 : m = SubtypeMode.fnptr → ∃ (τ'' : Value), τ = Value.bot τ''), motive Γ Α m v₀ v₁ (SubtypeM.botOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_b : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.bot τ_b) (a_4 : Forgettable a a_1 Γ Α false τ) (a_5 : Compat a τ_b τ) (a_6 : m = SubtypeMode.fnptr → ∃ (τ'' : Ty), τ = Ty.bot τ''), motive Γ Α m v₀ v₁ (SubtypeM.botOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `mutLoanDeadLeft`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c17_mutLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `shrLoanDeadLeft`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c18_shrLoanDeadLeft {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_3 : v₁ = τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanDeadLeftOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `mutLoanRightForget`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c19_mutLoanRightForget {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 (LftCtx.kill Γ α) Α m τ τ') (a_6 : Forgettable a a_1 Γ Α true τ), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanRightForgetOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 (LftCtx.killOpt Γ α) Α m τ τ') (a_6 : Forgettable a a_1 Γ Α true τ), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanRightForgetOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `mutLoanRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c20_mutLoanRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanRightOld a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ Α m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.mutLoanRightOld a_2 a_3 a_4)
 
 /-- The case of the former rule `shrLoanRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c21_shrLoanRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : v₀ = τ) (a_3 : v₁ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ (insert α Α) m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanRightOld a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : v₀ = τ) (a_3 : v₁ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_4 : SubtypeM a a_1 Γ (insert α Α) m τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.shrLoanRightOld a_2 a_3 a_4)
 
 /-- The case of the former rule `mutBorrowDeadRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c22_mutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (a_2 : v₀ = τ_0) (a_3 : v₁ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_p τ_c) (a_8 : Compat a τ_0 (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.mutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7 a_8)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (a_2 : v₀ = τ_0) (a_3 : v₁ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_p τ_c) (a_8 : Compat a τ_0 (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.mutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7 a_8)
 
 /-- The case of the former rule `shrBorrowDeadRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c23_shrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (a_2 : v₀ = τ_0) (a_3 : v₁ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_0 (Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive Γ Α m v₀ v₁ (SubtypeM.shrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (a_2 : v₀ = τ_0) (a_3 : v₁ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : LftDead Γ α) (a_6 : Forgettable a a_1 Γ Α false τ_0) (a_7 : Compat a τ_0 (Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive Γ Α m v₀ v₁ (SubtypeM.shrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6 a_7)
 
 /-- The case of the former rule `adt`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c24_adt {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value} (a_2 : v₀ = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Value.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length αs = List.length αs') (a_5 : ∀ (i : ℕ) (hi : i < List.length αs), LftComp Γ (TypeDecl.lftVariance T_d i) αs[i] αs'[i]) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), SubtypeMV a a_1 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j]), motive Γ Α m v₀ v₁ (SubtypeM.adtOld a_2 a_3 a_4 hlenα a_5 hlenτ a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length αs = List.length αs') (a_5 : ∀ (i : ℕ) (hi : i < List.length αs), LftComp Γ (TypeDecl.lftVariance T_d i) αs[i] αs'[i]) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), SubtypeMV a a_1 Γ (TypeDecl.adtMode T_d j m) (TypeDecl.tyVarVariance T_d j) τs[j] τs'[j]), motive Γ Α m v₀ v₁ (SubtypeM.adtOld a_2 a_3 a_4 hlenα a_5 hlenτ a_6)
 
 /-- The case of the former rule `cons`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c25_cons {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {n : ℕ} {τs τs' υs υs' : List Value} (a_2 : v₀ = Value.cons T n τs υs) (a_3 : v₁ = Value.cons T n τs' υs') (hlenτ : List.length τs = List.length τs') (a_4 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (hlenυ : List.length υs = List.length υs') (a_5 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] υs'[k]), motive Γ Α m v₀ v₁ (SubtypeM.cons a_2 a_3 hlenτ a_4 hlenυ a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {n : ℕ} {τs τs' υs υs' : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.cons T n τs' υs') (hlenτ : List.length τs = List.length τs') (a_4 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (hlenυ : List.length υs = List.length υs') (a_5 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] υs'[k]), motive Γ Α m v₀ v₁ (SubtypeM.cons a_2 a_3 hlenτ a_4 hlenυ a_5)
 
 /-- The case of the former rule `consAdt`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c26_consAdt {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value} (a_2 : v₀ = Value.cons T n τs υs) (a_3 : v₁ = Value.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
 
 /-- The case of the former rule `adtStruct`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c27_adtStruct {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Value} (a_2 : v₀ = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Value.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
 
 /-- The case of the former rule `fnPtr`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c28_fnPtr {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : ℕ} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime} (a_2 : γ ∉ LftCtx.lifetimes Γ ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn) (a_3 : Γ' = LftCtx.freshBelow Γ γ) (a_4 : Value.replaceDead Γ γ τ_fn = Value.fnPtr n C τs τ) (a_5 : Value.replaceDead Γ γ τ'_fn = Value.fnPtr n' C' τs' τ') (hlen : List.length τs = List.length τs') (a_6 : Fresh n' βs (LftCtx.lifetimes Γ' ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn)) (a_7 : LftVarConstraint.Closed (LftVarConstraint.openBody (List.map some βs) C')) (a_8 : Γ'' = LftCtx.extend Γ' βs (LftVarConstraint.openFree (List.map some βs) C')) (a_9 : δ ∉ LftCtx.lifetimes Γ'' ∪ Value.lifetimes τ_fn ∪ Value.lifetimes τ'_fn) (a_10 : Γ''' = LftCtx.freshBelow Γ'' δ) (a_11 : List.length ιs = n) (a_12 : ∀ ι ∈ ιs, LftLive Γ''' ι) (a_13 : LftVarConstraint.Closed (LftVarConstraint.openBody (List.map some ιs) C)) (a_14 : LftCtx.SatisfiesList Γ''' (LftVarConstraint.openFree (List.map some ιs) C)) (a_15 : ∀ (k : ℕ) (hk : k < List.length τs), SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some βs) τs'[k]) (Value.openBody (List.map some ιs) τs[k])) (a_16 : SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Value.openBody (List.map some ιs) τ) (Value.openBody (List.map some βs) τ')), motive Γ Α m τ_fn τ'_fn (SubtypeM.fnPtrOld a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ_fn τ'_fn : Ty} {γ δ : Lifetime} {n n' : ℕ} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty} {βs ιs : List Lifetime} (a_2 : γ ∉ LftCtx.lifetimes Γ ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn) (a_3 : Γ' = LftCtx.freshBelow Γ γ) (a_4 : Ty.replaceDead Γ γ τ_fn = Ty.fnPtr n C τs τ) (a_5 : Ty.replaceDead Γ γ τ'_fn = Ty.fnPtr n' C' τs' τ') (hlen : List.length τs = List.length τs') (a_6 : Fresh n' βs (LftCtx.lifetimes Γ' ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn)) (a_7 : LftVarConstraint.Closed (LftVarConstraint.open (List.map some βs) 0 C')) (a_8 : Γ'' = LftCtx.extend Γ' βs (LftVarConstraint.openFree (List.map some βs) C')) (a_9 : δ ∉ LftCtx.lifetimes Γ'' ∪ Ty.lifetimes τ_fn ∪ Ty.lifetimes τ'_fn) (a_10 : Γ''' = LftCtx.freshBelow Γ'' δ) (a_11 : List.length ιs = n) (a_12 : ∀ ι ∈ ιs, LftLive Γ''' ι) (a_13 : LftVarConstraint.Closed (LftVarConstraint.open (List.map some ιs) 0 C)) (a_14 : LftCtx.SatisfiesList Γ''' (LftVarConstraint.openFree (List.map some ιs) C)) (a_15 : ∀ (k : ℕ) (hk : k < List.length τs), SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some βs) 0 τs'[k]) (Ty.open (List.map some ιs) 0 τs[k])) (a_16 : SubtypeM a a_1 Γ''' ∅ SubtypeMode.fnptr (Ty.open (List.map some ιs) 0 τ) (Ty.open (List.map some βs) 0 τ')), motive Γ Α m τ_fn τ'_fn (SubtypeM.fnPtrOld a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16)
 
 /-- The case of the former rule `symbolicElim`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c29_symbolicElim {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty} (a_2 : v₀ = Value.symbolic s τ_lit) (a_3 : v₁ = Value.lit τ_lit) (a_4 : m ≠ SubtypeMode.fnptr), motive Γ Α m v₀ v₁ (SubtypeM.symbolicElim a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {s : SymbolicId} {τ_lit : Literal.Ty} (a_2 : v₀ = Ty.symbolic s τ_lit) (a_3 : v₁ = Ty.lit τ_lit) (a_4 : m ≠ SubtypeMode.fnptr), motive Γ Α m v₀ v₁ (SubtypeM.symbolicElim a_2 a_3 a_4)
 
 /-- The case of the former rule `symbolicSubtype`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c30_symbolicSubtype {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty} (a_2 : v₀ = Value.symbolic s τ_lit) (a_3 : v₁ = Value.symbolic s τ'_lit) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 Γ Α m (Value.lit τ_lit) (Value.lit τ'_lit)), motive Γ Α m v₀ v₁ (SubtypeM.symbolicSubtype a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {s : SymbolicId} {τ_lit τ'_lit : Literal.Ty} (a_2 : v₀ = Ty.symbolic s τ_lit) (a_3 : v₁ = Ty.symbolic s τ'_lit) (a_4 : m ≠ SubtypeMode.fnptr) (a_5 : SubtypeM a a_1 Γ Α m (Ty.lit τ_lit) (Ty.lit τ'_lit)), motive Γ Α m v₀ v₁ (SubtypeM.symbolicSubtype a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `ifThenElse`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c31_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId} (a_2 : v₀ = Value.ifThenElse s τ₀ τ₁) (a_3 : v₁ = Value.ifThenElse s τ'₀ τ'₁) (a_4 : SubtypeM a a_1 Γ Α m τ₀ τ'₀) (a_5 : SubtypeM a a_1 Γ Α m τ₁ τ'₁), motive Γ Α m v₀ v₁ (SubtypeM.ifThenElse a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Ty} {s : SymbolicId} (a_2 : v₀ = Ty.ifThenElse s τ₀ τ₁) (a_3 : v₁ = Ty.ifThenElse s τ'₀ τ'₁) (a_4 : SubtypeM a a_1 Γ Α m τ₀ τ'₀) (a_5 : SubtypeM a a_1 Γ Α m τ₁ τ'₁), motive Γ Α m v₀ v₁ (SubtypeM.ifThenElse a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `sharedShrLoanLeft`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c32_sharedShrLoanLeft {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : v₁ = τ') (a_5 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.sharedShrLoanLeftOld a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.shrLoan (α >>= fun a => pure (LftVar.free a)) τ) (a_4 : v₁ = τ') (a_5 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.sharedShrLoanLeftOld a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `sharedBot`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c33_sharedBot {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_p : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Value.bot τ_p) (a_5 : Compat a τ τ_p), motive Γ Α m v₀ v₁ (SubtypeM.sharedBotOld a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ τ τ_p : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Ty.bot τ_p) (a_5 : Compat a τ τ_p), motive Γ Α m v₀ v₁ (SubtypeM.sharedBotOld a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `sharedMutBorrowDeadRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c34_sharedMutBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ_p τ_c : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.sharedMutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ_p τ_c : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)), motive Γ Α m v₀ v₁ (SubtypeM.sharedMutBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `sharedShrBorrowDeadRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c35_sharedShrBorrowDeadRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ_0 τ : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Value.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive Γ Α m v₀ v₁ (SubtypeM.sharedShrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ_0 τ : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ_0) (a_4 : v₁ = Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ) (a_5 : LftDead Γ α) (a_6 : Compat a τ_0 (Ty.shrBorrow (α >>= fun a => pure (LftVar.free a)) τ)), motive Γ Α m v₀ v₁ (SubtypeM.sharedShrBorrowDeadRightOld a_2 a_3 a_4 a_5 a_6)
 
 /-- The case of the former rule `sharedMutLoanRight`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c36_sharedMutLoanRight {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Value.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_5 : SubtypeM a a_1 (LftCtx.kill Γ α) Α SubtypeMode.shared τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.sharedMutLoanRightOld a_2 a_3 a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α : Option Lifetime} {τ τ' : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = τ) (a_4 : v₁ = Ty.mutLoan (α >>= fun a => pure (LftVar.free a)) τ') (a_5 : SubtypeM a a_1 (LftCtx.killOpt Γ α) Α SubtypeMode.shared τ τ'), motive Γ Α m v₀ v₁ (SubtypeM.sharedMutLoanRightOld a_2 a_3 a_4 a_5)
 
 /-- The case of the former rule `sharedResLoan`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c37_sharedResLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Value.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_5 : LftGe Γ α α') (a_6 : LftLe Γ β β') (a_7 : Compat a τ_p τ'_p) (a_8 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c) (a_9 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ_f τ'_f), motive Γ Α m v₀ v₁ (SubtypeM.sharedResLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8 a_9)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Ty.resLoan (α' >>= fun a => pure (LftVar.free a)) τ'_p τ'_c (β' >>= fun a => pure (LftVar.free a)) τ'_f) (a_5 : LftGe Γ α α') (a_6 : LftLe Γ β β') (a_7 : Compat a τ_p τ'_p) (a_8 : SubtypeM a a_1 Γ (LftSet.filterLe Γ α Α) SubtypeMode.shared τ_c τ'_c) (a_9 : SubtypeM a a_1 Γ Α SubtypeMode.shared τ_f τ'_f), motive Γ Α m v₀ v₁ (SubtypeM.sharedResLoan a_2 a_3 a_4 a_5 a_6 a_7 a_8 a_9)
 
 /-- The case of the former rule `sharedResLoanActivate`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c38_sharedResLoanActivate {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive Γ Α m v₀ v₁ (SubtypeM.sharedResLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive Γ Α m v₀ v₁ (SubtypeM.sharedResLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
 
 theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
-    {motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Value) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop}
+    {motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop}
     (refl : SubtypeBlock.LegacyCase.SubtypeM.c0_refl motive)
     (transRule : SubtypeBlock.LegacyCase.SubtypeM.c1_transRule motive)
     (literalValue : SubtypeBlock.LegacyCase.SubtypeM.c2_literalValue motive)
@@ -1281,7 +1281,7 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (sharedMutLoanRight : SubtypeBlock.LegacyCase.SubtypeM.c36_sharedMutLoanRight motive)
     (sharedResLoan : SubtypeBlock.LegacyCase.SubtypeM.c37_sharedResLoan motive)
     (sharedResLoanActivate : SubtypeBlock.LegacyCase.SubtypeM.c38_sharedResLoanActivate motive)
-    {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Value}
+    {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Ty}
     (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6) : motive a_2 a_3 a_4 a_5 a_6 t := by
   refine SubtypeM.recOldRaw (motive_1 := motive) (motive_2 := fun _ _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
@@ -1353,96 +1353,96 @@ attribute [cases_eliminator] SubtypeM.legacyCases
 
 /-- The case of the former rule `subtype`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c42_subtype {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ τ' : Value} (a_2 : SubtypeM a a_1 Γ Α SubtypeMode.regular τ τ') (a_3 : Forgettable a a_1 Γ Α inside τ'), motive Γ Α inside τ (Forgettable.subtype a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ τ' : Ty} (a_2 : SubtypeM a a_1 Γ Α SubtypeMode.regular τ τ') (a_3 : Forgettable a a_1 Γ Α inside τ'), motive Γ Α inside τ (Forgettable.subtype a_2 a_3)
 
 /-- The case of the former rule `var`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c43_var {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {name : String} (a_2 : v = Value.var name) (a_3 : TyVarForget a_1 name), motive Γ Α inside v (Forgettable.var a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {name : String} (a_2 : v = Ty.var name) (a_3 : TyVarForget a_1 name), motive Γ Α inside v (Forgettable.var a_2 a_3)
 
 /-- The case of the former rule `box`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c44_box {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Value} (a_2 : v = Value.box τ) (a_3 : Forgettable a a_1 Γ Α true τ), motive Γ Α inside v (Forgettable.box a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Ty} (a_2 : v = Ty.box τ) (a_3 : Forgettable a a_1 Γ Α true τ), motive Γ Α inside v (Forgettable.box a_2 a_3)
 
 /-- The case of the former rule `tuple`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c45_tuple {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {τs : List Value} (a_2 : v = Value.tuple τs) (a_3 : ∀ (i : ℕ) (hi : i < List.length τs), Forgettable a a_1 Γ Α inside τs[i]), motive Γ Α inside v (Forgettable.tuple a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {τs : List Ty} (a_2 : v = Ty.tuple τs) (a_3 : ∀ (i : ℕ) (hi : i < List.length τs), Forgettable a a_1 Γ Α inside τs[i]), motive Γ Α inside v (Forgettable.tuple a_2 a_3)
 
 /-- The case of the former rule `lit`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c46_lit {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {τ_lit : Literal.Ty} (a_2 : v = Value.lit τ_lit), motive Γ Α inside v (Forgettable.lit a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {τ_lit : Literal.Ty} (a_2 : v = Ty.lit τ_lit), motive Γ Α inside v (Forgettable.lit a_2)
 
 /-- The case of the former rule `mutBorrow`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c47_mutBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ_p τ_c : Value} (a_2 : v = Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : SubtypeM a a_1 (LftCtx.kill Γ β) ∅ SubtypeMode.regular τ_c τ_p) (a_4 : Forgettable a a_1 Γ (LftSet.filterLe Γ β Α) true τ_c), motive Γ Α inside v (Forgettable.mutBorrow a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ_p τ_c : Ty} (a_2 : v = Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_p τ_c) (a_3 : SubtypeM a a_1 (LftCtx.killOpt Γ β) ∅ SubtypeMode.regular τ_c τ_p) (a_4 : Forgettable a a_1 Γ (LftSet.filterLe Γ β Α) true τ_c), motive Γ Α inside v (Forgettable.mutBorrow a_2 a_3 a_4)
 
 /-- The case of the former rule `shrBorrow`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c48_shrBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ), motive Γ Α inside v (Forgettable.shrBorrow a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.shrBorrow (β >>= fun a => pure (LftVar.free a)) τ), motive Γ Α inside v (Forgettable.shrBorrow a_2)
 
 /-- The case of the former rule `mutLoan`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c49_mutLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ Α inside τ) (a_4 : inside = true ∨ LftDead Γ β), motive Γ Α inside v (Forgettable.mutLoan a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ Α inside τ) (a_4 : inside = true ∨ LftDead Γ β), motive Γ Α inside v (Forgettable.mutLoan a_2 a_3 a_4)
 
 /-- The case of the former rule `shrLoan`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c50_shrLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value} (a_2 : v = Value.shrLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ (insert β Α) inside τ) (a_4 : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ), motive Γ Α inside v (Forgettable.shrLoanOld a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {β : Option Lifetime} {τ : Ty} (a_2 : v = Ty.shrLoan (β >>= fun a => pure (LftVar.free a)) τ) (a_3 : Forgettable a a_1 Γ (insert β Α) inside τ) (a_4 : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ), motive Γ Α inside v (Forgettable.shrLoanOld a_2 a_3 a_4)
 
 /-- The case of the former rule `resBorrow`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c51_resBorrow {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value} (a_2 : v = Value.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Value.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p)), motive Γ Α inside v (Forgettable.resBorrow a_2 a_3)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty} (a_2 : v = Ty.resBorrow (α >>= fun a => pure (LftVar.free a)) τ_p (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Ty.mutBorrow (β >>= fun a => pure (LftVar.free a)) τ_f τ_p)), motive Γ Α inside v (Forgettable.resBorrow a_2 a_3)
 
 /-- The case of the former rule `resLoan`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c52_resLoan {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value} (a_2 : v = Value.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)) (a_4 : Forgettable a a_1 Γ Α inside (Value.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f)), motive Γ Α inside v (Forgettable.resLoan a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : v = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_3 : Forgettable a a_1 Γ Α inside (Ty.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c)) (a_4 : Forgettable a a_1 Γ Α inside (Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f)), motive Γ Α inside v (Forgettable.resLoan a_2 a_3 a_4)
 
 /-- The case of the former rule `adt`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c53_adt {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value} (a_2 : v = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : AdtLftForgettable a Γ T αs) (a_5 : ∀ (j : ℕ) (hj : j < List.length τs), TypeDecl.forgetClause T_d j = true → Forgettable a a_1 Γ ∅ false τs[j]), motive Γ Α inside v (Forgettable.adt a_2 a_3 hlenα hlenτ a_4 a_5)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : AdtLftForgettable a Γ T αs) (a_5 : ∀ (j : ℕ) (hj : j < List.length τs), TypeDecl.varIsForget T_d j = true → Forgettable a a_1 Γ ∅ false τs[j]), motive Γ Α inside v (Forgettable.adt a_2 a_3 hlenα hlenτ a_4 a_5)
 
 /-- The case of the former rule `cons`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c54_cons {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {n : ℕ} {τs υs : List Value} (a_2 : v = Value.cons T n τs υs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (hn : n < List.length (TypeDecl.constructors T_d)) (hlenυ : List.length υs = List.length (Constructor.fields (TypeDecl.ctor T_d n))) (a_4 : ∀ (k : ℕ) (hk : k < List.length υs), Forgettable a a_1 Γ Α inside υs[k]), motive Γ Α inside v (Forgettable.cons a_2 a_3 hlenτ hn hlenυ a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {τs υs : List Ty} (a_2 : v = Ty.cons T n τs υs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (hn : n < List.length (TypeDecl.constructors T_d)) (hlenυ : List.length υs = List.length (Constructor.fields (TypeDecl.ctor T_d n))) (a_4 : ∀ (k : ℕ) (hk : k < List.length υs), Forgettable a a_1 Γ Α inside υs[k]), motive Γ Α inside v (Forgettable.cons a_2 a_3 hlenτ hn hlenυ a_4)
 
 /-- The case of the former rule `struct`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c55_struct {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Value} (a_2 : v = Value.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), motive Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), motive Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
 
 /-- The case of the former rule `bot`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c56_bot {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Value} (a_2 : v = Value.bot τ), motive Γ Α inside v (Forgettable.bot a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ : Ty} (a_2 : v = Ty.bot τ), motive Γ Α inside v (Forgettable.bot a_2)
 
 /-- The case of the former rule `fnPtr`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c57_fnPtr {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {n : ℕ} {C : List LftVarConstraint} {τs : List Value} {τ : Value} (a_2 : v = Value.fnPtr n C τs τ), motive Γ Α inside v (Forgettable.fnPtr a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {n : ℕ} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} (a_2 : v = Ty.fnPtr n C τs τ), motive Γ Α inside v (Forgettable.fnPtr a_2)
 
 /-- The case of the former rule `symbolic`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c58_symbolic {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty} (a_2 : v = Value.symbolic s τ_lit), motive Γ Α inside v (Forgettable.symbolic a_2)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty} (a_2 : v = Ty.symbolic s τ_lit), motive Γ Α inside v (Forgettable.symbolic a_2)
 
 /-- The case of the former rule `ifThenElse`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c59_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx}
-    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Value} {s : SymbolId} (a_2 : v = Value.ifThenElse s τ₀ τ₁) (a_3 : Forgettable a a_1 Γ Α inside τ₀) (a_4 : Forgettable a a_1 Γ Α inside τ₁), motive Γ Α inside v (Forgettable.ifThenElse a_2 a_3 a_4)
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Ty} {s : SymbolicId} (a_2 : v = Ty.ifThenElse s τ₀ τ₁) (a_3 : Forgettable a a_1 Γ Α inside τ₀) (a_4 : Forgettable a a_1 Γ Α inside τ₁), motive Γ Α inside v (Forgettable.ifThenElse a_2 a_3 a_4)
 
 theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
-    {motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Value) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop}
+    {motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop}
     (subtype : SubtypeBlock.LegacyCase.Forgettable.c42_subtype motive)
     (var : SubtypeBlock.LegacyCase.Forgettable.c43_var motive)
     (box : SubtypeBlock.LegacyCase.Forgettable.c44_box motive)
@@ -1461,7 +1461,7 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fnPtr : SubtypeBlock.LegacyCase.Forgettable.c57_fnPtr motive)
     (symbolic : SubtypeBlock.LegacyCase.Forgettable.c58_symbolic motive)
     (ifThenElse : SubtypeBlock.LegacyCase.Forgettable.c59_ifThenElse motive)
-    {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Value}
+    {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty}
     (t : Forgettable a a_1 a_2 a_3 a_4 a_5) : motive a_2 a_3 a_4 a_5 t := by
   refine Forgettable.recOldRaw (motive_1 := fun _ _ _ _ _ _ => True) (motive_2 := fun _ _ _ _ _ _ => True)
     (motive_3 := motive)

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value} {views : List BC.Value}
+    {source target : Value} {views : List BC.Ty}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords := by
   induction views generalizing Λ source with
@@ -48,7 +48,7 @@ theorem SequenceLinks.cyclicResLoanTarget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} (h : SequenceLinks D Δ Γ Λ source target)
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {f : BC.Value} {ts : List BC.Value} {current : Value}
+    {f : BC.Ty} {ts : List BC.Ty} {current : Value}
     (hr : Read source P (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
     ∃ Q vis' β' ts', Read target Q (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current) := by
   obtain ⟨Q, out, d, hout, hd, hrel, htrace⟩ :=

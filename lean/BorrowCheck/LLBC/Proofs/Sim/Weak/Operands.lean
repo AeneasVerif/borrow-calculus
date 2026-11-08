@@ -32,7 +32,7 @@ private theorem read_succ {Ω : Env} {v u : Value} {π : Path}
   exact consAnon_envRead_succ.mpr h
 
 private theorem read_lit_tail {Ω : Env} {lv : Literal} {u : Value} {π : Path}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : EnvRead (Env.consAnon (.lit q lv) Ω) π u) (hn : u ≠ .lit q lv) :
     ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
   obtain ⟨i, P⟩ := π
@@ -94,7 +94,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   · exact h.2.consAnon Value.ClosedCycles.lit
 
 private theorem read_fnPtr_tail {Ω : Env} {f : String}
-    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} {u : Value} {π : Path}
+    {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty} {u : Value} {π : Path}
     (h : EnvRead (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω) π u) (hn : u ≠ .fnPtr f τs τ_fn τ_fn_0) :
     ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
   obtain ⟨i, P⟩ := π
@@ -106,7 +106,7 @@ private theorem read_fnPtr_tail {Ω : Env} {f : String}
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
 
 theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (h : LLBC.SimInv D Δ Γ Ω) (hv : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) :
     LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω) := by
   constructor
@@ -154,7 +154,7 @@ theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     | var | deref | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hch
 
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit q lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -188,7 +188,7 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
 
 /-- Dropping an anonymous function pointer preserves the invariant. -/
 theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -287,13 +287,13 @@ private theorem operand_sequence_preserves {S : Env → Prop}
 /-- The field premises of `Op-Cons`, read on the instantiated field types
     `T_d.fieldTypes n T_d.emptyLftArgs τargs`. -/
 theorem EvalOp.consFields_legacy {D : BC.DeclCtx} {Δ : TyVarCtx} {T_d : BC.TypeDecl} {n : Nat}
-    {τargs : List BC.Value} {υs : List Value} {σ : BC.Subst}
-    (hargs : ∀ j (hj : j < τargs.length), BC.Value.WellFormed D Δ.toBC τargs[j])
+    {τargs : List BC.Ty} {υs : List Value} {σ : BC.Subst}
+    (hargs : ∀ j (hj : j < τargs.length), BC.Ty.WellFormed D Δ.toBC τargs[j])
     (hσ : σ = T_d.substParams T_d.emptyLftArgs τargs)
     (hlenf : υs.length = (T_d.ctor n).fields.length)
     (hf : ∀ k (hk : k < υs.length),
-      CompatType D υs[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) :
-    (∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) ∧
+      CompatType D υs[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) :
+    (∀ τ ∈ τargs, BC.Ty.WellFormed D Δ.toBC τ) ∧
       ∃ τf, T_d.fieldTypes n T_d.emptyLftArgs τargs = τf ∧
         ∃ hlen : υs.length = τf.length, ∀ k (hk : k < υs.length), CompatType D υs[k] τf[k] := by
   subst hσ
@@ -343,7 +343,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List (Option Lifetime)}
-    {ts fs : List BC.Value} {vs : List Value}
+    {ts fs : List BC.Ty} {vs : List Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T Td) (hn : n < Td.constructors.length)
     (ha : Td.lifetimes.length = αs.length) (ht : Td.typeVars.length = ts.length)
     (hargs : ∀ t ∈ ts, t.WellFormed D Δ.toBC)
@@ -352,11 +352,11 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
   have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
-  have hh : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
-  have hh' : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
+  have hh : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
+  have hh' : (BC.Ty.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
       ts).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
   have hcl : ∀ t ∈ ts, t.Closed := fun t h => (hargs t h).closed
   refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
   dsimp only

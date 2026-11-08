@@ -282,7 +282,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let tagTy ← whnf ty.getAppArgs[0]!
       if tagTy.isAppOf ``Prod then
         let symbolTy ← whnf tagTy.getAppArgs[0]!
-        if symbolTy.isConstOf `BorrowCheck.BC.SymbolId &&
+        if symbolTy.isConstOf `BorrowCheck.BC.SymbolicId &&
             tagTy.getAppArgs[1]!.isConstOf ``Bool then
           return translateName decl.userName
       -- Optional values carry a `?` decoration in the reference. A binder that
@@ -575,7 +575,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
         let listTy ← whnf rhsArgs[0]!
         if listTy.isAppOf ``Prod then
           let symbolTy ← whnf listTy.getAppArgs[0]!
-          if symbolTy.isConstOf `BorrowCheck.BC.SymbolId &&
+          if symbolTy.isConstOf `BorrowCheck.BC.SymbolicId &&
               listTy.getAppArgs[1]!.isConstOf ``Bool then
             return s!"{← ppTypst lhs} = #pnone"
         if listTy.isAppOf ``List then
@@ -1123,8 +1123,7 @@ def renderDefinition (entry : RulesEntry) : TypstM (Array (Bool × String)) := d
     may render as several consecutive figures. -/
 def renderJudgement (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
-    (fun m => m.targetLast.getString! == entry.ind.getString! &&
-              m.ext.getPrefix == entry.ind.getPrefix)
+    (fun m => m.target == entry.ind)
   /- A merged rule may start a figure (`@[docFigure]` on its constructor). -/
   let renderMerge (merge : RulesExtEntry) :
       TypstM (Array (Option String × Bool × String)) := do

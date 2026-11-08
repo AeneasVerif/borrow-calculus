@@ -301,7 +301,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId}
-    {v v_f : Value} {τs : List BC.Value}
+    {v v_f : Value} {τs : List BC.Ty}
     (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :
     v_f.cmbCount ≤ v.cmbCount := by
   induction τs generalizing v Λ with
@@ -524,7 +524,7 @@ theorem Env.cmbCount_write_balance
     sequence. Only the legal step and its strict count decrease are claimed. -/
 theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current out : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))

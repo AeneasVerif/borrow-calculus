@@ -8,13 +8,13 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 namespace BorrowCheck.LLBCA
 
-private theorem bc_end (hD : D.WellFormed) (Ξ : BC.LftCtx) {Δ : BC.TyVarCtx} {t : BC.Value}
-    (h : t.WellFormed D Δ) : ∃ t', BC.Value.EndLifetimes D Ξ t t' :=
-  BC.Value.existsEndLifetimes hD Ξ t h
+private theorem bc_end (hD : D.WellFormed) (Ξ : BC.LftCtx) {Δ : BC.TyVarCtx} {t : BC.Ty}
+    (h : t.WellFormed D Δ) : ∃ t', BC.Ty.EndLifetimes D Ξ t t' :=
+  BC.Ty.existsEndLifetimes hD Ξ t h
 
-private theorem bc_endings (hD : D.WellFormed) (Ξ : BC.LftCtx) {Δ : BC.TyVarCtx} (ts : List BC.Value)
+private theorem bc_endings (hD : D.WellFormed) (Ξ : BC.LftCtx) {Δ : BC.TyVarCtx} (ts : List BC.Ty)
     (h : ∀ t ∈ ts, t.WellFormed D Δ) :
-    ∃ ss, List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts ss := by
+    ∃ ss, List.Forall₂ (BC.Ty.EndLifetimes D Ξ) ts ss := by
   induction ts with
   | nil => exact ⟨[], .nil⟩
   | cons t ts ih =>
@@ -32,7 +32,7 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨-, hwfn, -, -, -, -, -, hwfn0⟩ := hwf
       obtain ⟨τ', hτ⟩ := bc_end hD Ξ hwfn
       obtain ⟨τ'₀, hτ₀⟩ := bc_end hD Ξ hwfn0
-      exact ⟨.fnPtr f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' τ'₀,
+      exact ⟨.fnPtr f (τs.map (BC.Ty.endDeadLifetimes Ξ)) τ' τ'₀,
         .fnPtr rfl rfl (by simp) (fun j hj => by simp) hτ hτ₀⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨hwc, -, -, hwp, hwf', hwts⟩ := hwf
@@ -53,7 +53,7 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
         .resBorrow rfl rfl hp hs.length_eq
           (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)) hf₀ hf⟩
   | activatedResLoan α p c β f v =>
-      have hl := BC.Value.WellFormed.resLoan_iff.mp hwf.1
+      have hl := BC.Ty.WellFormed.resLoan_iff.mp hwf.1
       obtain ⟨p', hp⟩ := bc_end hD Ξ hl.2.2.1
       obtain ⟨c', hc⟩ := bc_end hD Ξ hl.2.2.2.1
       obtain ⟨f', hf⟩ := bc_end hD Ξ hl.2.2.2.2.1
@@ -61,7 +61,7 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨.activatedResLoan α p' c' β f' v',
         .activatedResLoan rfl rfl hp hc hf hv⟩
   | activatedResBorrow α p β f v =>
-      have hl := BC.Value.WellFormed.resBorrow_iff.mp hwf.1
+      have hl := BC.Ty.WellFormed.resBorrow_iff.mp hwf.1
       obtain ⟨p', hp⟩ := bc_end hD Ξ hl.2.1
       obtain ⟨f', hf⟩ := bc_end hD Ξ hl.2.2.1
       obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwf.2.1
@@ -232,7 +232,7 @@ private theorem Value.EndLifetimes.toBCAux
     {Ξ : BC.LftCtx} {v v' : Value}
     (hend : v.EndLifetimes D Ξ v')
     (hnone : v.noLifetimeFor Ξ) :
-    BC.Value.EndLifetimes D Ξ v.toBC v'.toBC := by
+    BC.Ty.EndLifetimes D Ξ v.toBC v'.toBC := by
   induction hend with
   | fnPtr hs ho _ _ hτ =>
       subst hs; subst ho
@@ -270,7 +270,7 @@ private theorem Value.EndLifetimes.toBCAux
           exact .mutBorrow_valid hnone.2.2.2 hf (latestFuture.endLifetimes hp hlen hts)
       | true =>
           simp only [Value.toBC]
-          exact .resBorrow rfl rfl (BC.LftCtx.endLft_eq_self (α := some _) (BC.LftLiveOpt_some.mpr hnone.2.1)).symm
+          exact .resBorrow rfl rfl (BC.LftCtx.endLft_eq_self (α := some _) (BC.LftValid_some.mpr hnone.2.1)).symm
             (BC.LftCtx.endLft_eq_self hnone.2.2.2).symm
             (latestFuture.endLifetimes hp hlen hts) hf
   | activatedResLoan hs ho hp hc hf hv ih =>
@@ -293,7 +293,7 @@ private theorem Value.EndLifetimes.toBCAux
       | false => simpa only [Value.toBC] using hlatest
       | true =>
           simp only [Value.toBC]
-          exact .mutLoan_valid (α := some _) (BC.LftLiveOpt_some.mpr hnone.2.1) hlatest
+          exact .mutLoan_valid (α := some _) (BC.LftValid_some.mpr hnone.2.1) hlatest
   | cyclicResBorrow hs ho hp hlen hts hf₀ hf =>
       subst hs; subst ho
       simp only [Value.noLifetimeFor] at hnone
@@ -338,7 +338,7 @@ private theorem Value.EndLifetimes.toBCAux
           /- `toBC`'s visible-ML case: both images keep the BC mutable-loan wrapper,
              and its current lifetime survives because it is not being ended. -/
           simp only [Value.toBC]
-          exact .mutLoan_valid (α := some _) (BC.LftLiveOpt_some.mpr hnone.2) hlatest
+          exact .mutLoan_valid (α := some _) (BC.LftValid_some.mpr hnone.2) hlatest
       | false =>
           /- `toBC`'s hidden-ML case: both images are the latest future view itself,
              so the wrapper never appears. -/
@@ -381,7 +381,7 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
       simp only [Value.toBC]
-      exact .mutLoan_valid (α := some _) (BC.LftLiveOpt_some.mpr hnone.2.1) hlatest
+      exact .mutLoan_valid (α := some _) (BC.LftValid_some.mpr hnone.2.1) hlatest
   | fakeMutLoan hsource htarget hcurrent ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -444,8 +444,8 @@ private theorem Value.EndLifetimes.toBCAux
             (Values.noLifetimeFor_get hnone i (by simpa only [List.length_map] using hi))
           simpa only [List.getElem_map] using hcomponent)
 
-private theorem bc_bot_end_inv {Γ : BC.LftCtx} {τ out : BC.Value}
-    (h : (BC.Value.bot τ).EndLifetimes D Γ out) :
+private theorem bc_bot_end_inv {Γ : BC.LftCtx} {τ out : BC.Ty}
+    (h : (BC.Ty.bot τ).EndLifetimes D Γ out) :
     ∃ τ', out = .bot τ' ∧ BC.Compat D τ τ' := by
   cases h with
   | bot hsource hout hcompat =>
@@ -454,19 +454,19 @@ private theorem bc_bot_end_inv {Γ : BC.LftCtx} {τ out : BC.Value}
       exact ⟨_, rfl, hcompat⟩
   | _ => simp only [reduceCtorEq] at *
 
-private theorem wls {Δ : BC.TyVarCtx} {P : BC.Value → Prop} {τs : List BC.Value}
+private theorem wls {Δ : BC.TyVarCtx} {P : BC.Ty → Prop} {τs : List BC.Ty}
     (h : ∀ τ ∈ τs, τ.WellFormed D Δ ∧ P τ) : ∀ τ ∈ τs, τ.WellFormed D Δ :=
   fun τ hτ => (h τ hτ).1
 
 private theorem List.EndLifetimes.liftLatest (hD : D.WellFormed)
     (Ξ : BC.LftCtx) :
-    ∀ (τ_f : BC.Value) (τs : List BC.Value) (τ' : BC.Value),
+    ∀ (τ_f : BC.Ty) (τs : List BC.Ty) (τ' : BC.Ty),
       τ_f.WellFormed D Δ → (∀ τ ∈ τs, τ.WellFormed D Δ) →
-      BC.Value.EndLifetimes D Ξ
+      BC.Ty.EndLifetimes D Ξ
         (latestFuture τ_f τs) τ' →
       ∃ τ'_f τs',
-        BC.Value.EndLifetimes D Ξ τ_f τ'_f ∧
-        List.Forall₂ (BC.Value.EndLifetimes D Ξ) τs τs' ∧
+        BC.Ty.EndLifetimes D Ξ τ_f τ'_f ∧
+        List.Forall₂ (BC.Ty.EndLifetimes D Ξ) τs τs' ∧
         latestFuture τ'_f τs' = τ' := by
   intro τ_f τs
   induction τs generalizing τ_f with
@@ -483,8 +483,8 @@ private theorem List.EndLifetimes.liftLatest (hD : D.WellFormed)
         hlatest⟩
 
 private theorem resLoan_ending_inv {Ξ : BC.LftCtx}
-    {α β : Option BC.Lifetime} {p c f out : BC.Value}
-    (h : (BC.Value.resLoan α p c β f).EndLifetimes D Ξ out) :
+    {α β : Option BC.Lifetime} {p c f out : BC.Ty}
+    (h : (BC.Ty.resLoan α p c β f).EndLifetimes D Ξ out) :
     ∃ p' c' f', out = .resLoan (BC.LftCtx.endLft Ξ α) p' c' (BC.LftCtx.endLft Ξ β) f' ∧
       p.EndLifetimes D Ξ p' ∧ c.EndLifetimes D Ξ c' ∧ f.EndLifetimes D Ξ f' := by
   cases h with
@@ -499,8 +499,8 @@ private theorem resLoan_ending_inv {Ξ : BC.LftCtx}
   | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
-    {α β : Option BC.Lifetime} {p f out : BC.Value}
-    (h : (BC.Value.resBorrow α p β f).EndLifetimes D Ξ out) :
+    {α β : Option BC.Lifetime} {p f out : BC.Ty}
+    (h : (BC.Ty.resBorrow α p β f).EndLifetimes D Ξ out) :
     ∃ p' f', out = .resBorrow (BC.LftCtx.endLft Ξ α) p' (BC.LftCtx.endLft Ξ β) f' ∧
       p.EndLifetimes D Ξ p' ∧ f.EndLifetimes D Ξ f' := by
   cases h with
@@ -515,8 +515,8 @@ private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
   | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
-    {s : SymbolId} {l : BC.Literal.Ty} {out : BC.Value}
-    (h : (BC.Value.symbolic s l).EndLifetimes D Ξ out) :
+    {s : SymbolicId} {l : BC.Literal.Ty} {out : BC.Ty}
+    (h : (BC.Ty.symbolic s l).EndLifetimes D Ξ out) :
     out = .symbolic s l := by
   cases h with
   | symbolic hs ho => cases hs; exact ho
@@ -526,8 +526,8 @@ private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
   | box hs | bot hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem conditional_ending_inv {Ξ : BC.LftCtx}
-    {s : SymbolId} {τ₀ τ₁ out : BC.Value}
-    (h : (BC.Value.ifThenElse s τ₀ τ₁).EndLifetimes D Ξ out) :
+    {s : SymbolicId} {τ₀ τ₁ out : BC.Ty}
+    (h : (BC.Ty.ifThenElse s τ₀ τ₁).EndLifetimes D Ξ out) :
     ∃ τ'₀ τ'₁, out = .ifThenElse s τ'₀ τ'₁ ∧
       τ₀.EndLifetimes D Ξ τ'₀ ∧ τ₁.EndLifetimes D Ξ τ'₁ := by
   cases h with
@@ -553,21 +553,21 @@ set_option maxHeartbeats 1000000 in
     directed by `τ'`. -/
 private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed)
     (Ξ : BC.LftCtx) :
-    ∀ (v : Value) (τ' : BC.Value),
+    ∀ (v : Value) (τ' : BC.Ty),
       v.WeakWellFormed D Δ → v.noLifetimeFor Ξ →
-      BC.Value.EndLifetimes D Ξ v.toBC τ' →
+      BC.Ty.EndLifetimes D Ξ v.toBC τ' →
       ∃ v', v.EndLifetimes D Ξ v' ∧ v'.toBC = τ' := by
   intro v
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
   | h n ih =>
-    have keyVals : ∀ (xs : List Value) (ys : List BC.Value),
+    have keyVals : ∀ (xs : List Value) (ys : List BC.Ty),
         Values.WeakWellFormed D Δ xs →
         (∀ w ∈ xs, sizeOf w < n) →
         (∀ w ∈ xs, w.noLifetimeFor Ξ) →
         xs.length = ys.length →
         (∀ i (hi : i < xs.length) (hi' : i < ys.length),
-          BC.Value.EndLifetimes D Ξ xs[i].toBC ys[i]) →
+          BC.Ty.EndLifetimes D Ξ xs[i].toBC ys[i]) →
         ∃ zs : List Value, xs.length = zs.length ∧
           (∀ i (hi : i < xs.length) (hi' : i < zs.length),
             Value.EndLifetimes D Ξ xs[i] zs[i]) ∧
@@ -605,7 +605,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
     | fnPtr f τs τ_fn τ_fn_0 =>
         simp only [Value.toBC] at hend
         obtain ⟨τ'₀, hτ₀⟩ := bc_end hD Ξ (t := τ_fn_0) (by obtain ⟨-, -, -, -, -, -, -, h0⟩ := hwf; exact h0)
-        exact ⟨.fnPtr f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' τ'₀,
+        exact ⟨.fnPtr f (τs.map (BC.Ty.endDeadLifetimes Ξ)) τ' τ'₀,
           .fnPtr rfl rfl (by simp) (fun j hj => by simp) hend hτ₀,
           by simp only [Value.toBC]⟩
     | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -624,7 +624,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
                   by simp [Value.toBC, hlatest]⟩
             | true =>
                 simp only [Value.toBC] at hend
-                obtain ⟨f'', hout, he⟩ := BC.Value.EndLifetimes.mutLoan_inv hend
+                obtain ⟨f'', hout, he⟩ := BC.Ty.EndLifetimes.mutLoan_inv hend
                 rw [BC.LftCtx.endLft_eq_self (α := β) hnone.2.2.2.1] at hout
                 subst hout
                 obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest hD Ξ f ts f'' hwf.2.2.2.2.1 (wls hwf.2.2.2.2.2) he
@@ -654,7 +654,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         cases res_b with
         | false =>
             simp only [Value.toBC] at hend
-            obtain ⟨f', p'', hout, hf, hp⟩ := BC.Value.EndLifetimes.mutBorrow_inv hend
+            obtain ⟨f', p'', hout, hf, hp⟩ := BC.Ty.EndLifetimes.mutBorrow_inv hend
             rw [BC.LftCtx.endLft_eq_self hnone.2.2.2] at hout
             subst hout
             obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest hD Ξ p ts p'' hwf.2.1 (wls hwf.2.2.2.2.2) hp
@@ -665,7 +665,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         | true =>
             simp only [Value.toBC] at hend
             obtain ⟨p'', f', hout, hp, hf⟩ := resBorrow_ending_inv (α := some _) hend
-            rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftLiveOpt_some.mpr hnone.2.1),
+            rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftValid_some.mpr hnone.2.1),
               BC.LftCtx.endLft_eq_self hnone.2.2.2] at hout
             subst hout
             obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest hD Ξ p ts p'' hwf.2.1 (wls hwf.2.2.2.2.2) hp
@@ -704,8 +704,8 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
               by simp [Value.toBC, hlatest]⟩
         | true =>
             simp only [Value.toBC] at hend
-            obtain ⟨f'', hout, he⟩ := BC.Value.EndLifetimes.mutLoan_inv (α := some _) hend
-            rw [BC.LftCtx.endLft_eq_self (α := some β) (BC.LftLiveOpt_some.mpr hnone.2.1)] at hout
+            obtain ⟨f'', hout, he⟩ := BC.Ty.EndLifetimes.mutLoan_inv (α := some _) hend
+            rw [BC.LftCtx.endLft_eq_self (α := some β) (BC.LftValid_some.mpr hnone.2.1)] at hout
             subst hout
             obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest hD Ξ f ts f'' hwf.2.1 (wls hwf.2.2) he
             exact ⟨.cyclicResLoan true ℓ (BC.LftSet.validIn Ξ Α_c) β₀ β f' ts' c',
@@ -716,7 +716,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         obtain ⟨f₀', hf₀⟩ := bc_end hD Ξ hwf.2.2.2.1
         simp only [Value.toBC] at hend
-        obtain ⟨f', p'', hout, hf, hp⟩ := BC.Value.EndLifetimes.mutBorrow_inv hend
+        obtain ⟨f', p'', hout, hf, hp⟩ := BC.Ty.EndLifetimes.mutBorrow_inv hend
         rw [BC.LftCtx.endLft_eq_self hnone.2] at hout
         subst hout
         obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest hD Ξ p ts p'' hwf.2.2.2.2.1 (wls hwf.2.2.2.2.2) hp
@@ -729,13 +729,13 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         cases q with
         | none =>
             simp only [Value.toBC] at hend ⊢
-            exact (BC.Value.EndLifetimes.lit_inv hend).symm
+            exact (BC.Ty.EndLifetimes.lit_inv hend).symm
         | some tag =>
             rcases tag with ⟨s, vis⟩
             cases vis with
             | false =>
                 simp only [Value.toBC] at hend ⊢
-                exact (BC.Value.EndLifetimes.lit_inv hend).symm
+                exact (BC.Ty.EndLifetimes.lit_inv hend).symm
             | true =>
                 simp only [Value.toBC] at hend ⊢
                 exact (symbolic_ending_inv hend).symm
@@ -766,12 +766,12 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         obtain ⟨ty, hl, ht, hc, hwInner⟩ := hwf
         obtain ⟨w, hw⟩ := Value.EndLifetimes.exists hD Ξ inner hwInner
         exact ⟨.var name w, .var rfl rfl hw,
-          by simp [Value.toBC, BC.Value.EndLifetimes.var_inv hend]⟩
+          by simp [Value.toBC, BC.Ty.EndLifetimes.var_inv hend]⟩
     | tuple vs =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨τe, hout, hlen, hends⟩ :=
-          BC.Value.EndLifetimes.tuple_inv hend
+          BC.Ty.EndLifetimes.tuple_inv hend
         subst hout
         obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
           keyVals vs τe hwf
@@ -794,8 +794,8 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
                ending is inverted through the BC mutable-loan rule first. -/
             simp only [Value.toBC] at hend
             obtain ⟨σ', hout, hinner⟩ :=
-              BC.Value.EndLifetimes.mutLoan_inv (α := some _) hend
-            rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftLiveOpt_some.mpr hnone.2)] at hout
+              BC.Ty.EndLifetimes.mutLoan_inv (α := some _) hend
+            rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftValid_some.mpr hnone.2)] at hout
             subst hout
             obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
               List.EndLifetimes.liftLatest hD Ξ τ_f τs σ' hwf.1 (wls hwf.2) hinner
@@ -822,7 +822,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         obtain ⟨τ'_p_0, hp₀⟩ := bc_end hD Ξ hwf.2.2.2.2
         simp only [Value.toBC] at hend
         obtain ⟨τ'_p, τ'_c, hout, hp, hc⟩ :=
-          BC.Value.EndLifetimes.mutBorrow_inv hend
+          BC.Ty.EndLifetimes.mutBorrow_inv hend
         rw [BC.LftCtx.endLft_eq_self (α := α) hnone.2.1] at hout
         subst hout
         obtain ⟨w, hw, hweq⟩ :=
@@ -842,12 +842,12 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
           | some v =>
               simp only [Value.noLifetimeFor] at hnone
               exact BC.LftCtx.endLft_eq_self hnone.1
-        have hend' : BC.Value.EndLifetimes D Ξ (.mutBorrow α τ_p τ_c) τ' := by
+        have hend' : BC.Ty.EndLifetimes D Ξ (.mutBorrow α τ_p τ_c) τ' := by
           cases ov with
           | none => simpa only [Value.toBC] using hend
           | some v => simpa only [Value.toBC] using hend
         obtain ⟨τ'_p, τ'_c, hout, hp, hc⟩ :=
-          BC.Value.EndLifetimes.mutBorrow_inv hend'
+          BC.Ty.EndLifetimes.mutBorrow_inv hend'
         rw [hα] at hout
         subst hout
         obtain ⟨τ'_p_0, hp₀⟩ := bc_end hD Ξ hbase.2.2.2.2.1
@@ -868,7 +868,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         | true =>
             simp only [Value.toBC] at hend
             obtain ⟨σ', hout, hinner⟩ :=
-              BC.Value.EndLifetimes.mutLoan_inv hend
+              BC.Ty.EndLifetimes.mutLoan_inv hend
             rw [BC.LftCtx.endLft_eq_self hnone] at hout
             subst hout
             obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
@@ -893,7 +893,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨τ'_p, τ'_c, hout, hp, hc⟩ :=
-          BC.Value.EndLifetimes.mutBorrow_inv hend
+          BC.Ty.EndLifetimes.mutBorrow_inv hend
         rw [BC.LftCtx.endLft_eq_self hnone.1] at hout
         subst hout
         obtain ⟨w, hw⟩ := Value.EndLifetimes.exists hD Ξ current hwf.2.2.1
@@ -906,8 +906,8 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.mutLoan_inv (α := some _) hend
-        rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftLiveOpt_some.mpr hnone.2.1)] at hout
+          BC.Ty.EndLifetimes.mutLoan_inv (α := some _) hend
+        rw [BC.LftCtx.endLft_eq_self (α := some α) (BC.LftValid_some.mpr hnone.2.1)] at hout
         subst hout
         obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
           List.EndLifetimes.liftLatest hD Ξ τ_f τs σ' hwf.2.2.1 (wls hwf.2.2.2) hinner
@@ -923,7 +923,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.mutLoan_inv hend
+          BC.Ty.EndLifetimes.mutLoan_inv hend
         rw [BC.LftCtx.endLft_eq_self hnone.1] at hout
         subst hout
         obtain ⟨w, hw, hweq⟩ :=
@@ -943,7 +943,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
                ending must itself be a shared-loan ending. -/
             simp only [Value.toBC] at hend
             obtain ⟨σ', hout, hinner⟩ :=
-              BC.Value.EndLifetimes.shrLoan_inv hend
+              BC.Ty.EndLifetimes.shrLoan_inv hend
             rw [BC.LftCtx.endLft_eq_self hnone.1] at hout
             subst hout
             obtain ⟨w, hw, hweq⟩ :=
@@ -962,7 +962,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.shrBorrow_inv hend
+          BC.Ty.EndLifetimes.shrBorrow_inv hend
         rw [BC.LftCtx.endLft_eq_self hnone.2] at hout
         subst hout
         obtain ⟨τ'₀, h₀⟩ :=
@@ -980,12 +980,12 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
           | some v =>
               simp only [Value.noLifetimeFor] at hnone
               exact BC.LftCtx.endLft_eq_self hnone.1
-        have hend' : BC.Value.EndLifetimes D Ξ (.shrBorrow α τ) τ' := by
+        have hend' : BC.Ty.EndLifetimes D Ξ (.shrBorrow α τ) τ' := by
           cases ov with
           | none => simpa only [Value.toBC] using hend
           | some v => simpa only [Value.toBC] using hend
         obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.shrBorrow_inv hend'
+          BC.Ty.EndLifetimes.shrBorrow_inv hend'
         rw [hα] at hout
         subst hout
         obtain ⟨τ'₀, h₀⟩ := bc_end hD Ξ hbase.2.2
@@ -1003,7 +1003,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.box_inv hend
+          BC.Ty.EndLifetimes.box_inv hend
         subst hout
         obtain ⟨w, hw, hweq⟩ :=
           ih (sizeOf current) (by
@@ -1040,7 +1040,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
             subst αs
             simp only [Value.toBC] at hend
             obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendsτ, hendsυ⟩ :=
-              BC.Value.EndLifetimes.cons_inv hend
+              BC.Ty.EndLifetimes.cons_inv hend
             subst hout
             obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
               keyVals vs υe hwf.2.1 hsmall hnone (by simpa using hlenυ)
@@ -1059,7 +1059,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
             obtain ⟨lfts, rfl⟩ := hsome
             simp only [Value.toBC, coeLft_eq_map] at hend
             obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
-              BC.Value.EndLifetimes.adt_inv hend
+              BC.Ty.EndLifetimes.adt_inv hend
             subst hout
             obtain ⟨zs, hzs⟩ :=
               Values.EndLifetimes.existsList hD Ξ vs hwf.2.1
@@ -1073,7 +1073,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
 
 private theorem Value.endLifetimes_lift {Δ : TyVarCtx} (hD : D.WellFormed)
     (Ξ : BC.LftCtx) :
-    ∀ (v : Value) (τ' : BC.Value),
+    ∀ (v : Value) (τ' : BC.Ty),
       v.WeakWellFormed D Δ →
       v.noLifetimeFor Ξ →
       v.toBC.EndLifetimes D Ξ τ' →
@@ -1198,7 +1198,7 @@ theorem Env.endLifetimes_lift {Δ : TyVarCtx}
 theorem Value.EndLifetimes.toBC_clean
     {Ξ : BC.LftCtx} {v v' : Value}
     (hend : v.EndLifetimes D Ξ v') (hnone : v.noLifetimeFor Ξ) :
-    BC.Value.EndLifetimes D Ξ v.toBC v'.toBC :=
+    BC.Ty.EndLifetimes D Ξ v.toBC v'.toBC :=
   hend.toBCAux hnone
 
 end BorrowCheck.LLBCA

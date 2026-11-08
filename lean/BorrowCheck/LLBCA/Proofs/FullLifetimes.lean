@@ -10,9 +10,9 @@ public import BorrowCheck.LLBCA.Proofs.RenSubst
 /-!
 # Lifetimes of LLBCα values including layout annotations (proof-only)
 
-The LLBCα counterpart of `BC.Value.fullLifetimes`: every lifetime occurring in an
+The LLBCα counterpart of `BC.Ty.fullLifetimes`: every lifetime occurring in an
 LLBCα value, including the ones of its layout annotations and of every embedded BC
-type (with `BC.Value.fullLifetimes`). See `BC.Proofs.FullLifetimes`.
+type (with `BC.Ty.fullLifetimes`). See `BC.Proofs.FullLifetimes`.
 -/
 
 namespace BorrowCheck.LLBCA
@@ -90,7 +90,7 @@ def Env.fullLifetimeSet (Ω : Env) : Finset Lifetime :=
     lifetimes of the type arguments `τs` and of the environment `Ω`. This is the
     freshness of `SubstFresh` extended to the layout annotations; the simulation
     chooses `σ` (`Call.exists_freshSubst_full`), so it can make it hold. Proof-only. -/
-def SubstFreshFull (σ : BC.RenSubst) (f_d : BC.FunDecl) (τs : List BC.Value) (Ω : Env) :
+def SubstFreshFull (σ : BC.RenSubst) (f_d : BC.FunDecl) (τs : List BC.Ty) (Ω : Env) :
     Prop :=
   ∀ β, β ∉ f_d.lifetimes →
     (∀ τ ∈ τs, σ.applyLft β ∉ τ.fullLifetimes) ∧ σ.applyLft β ∉ Ω.fullLifetimeSet

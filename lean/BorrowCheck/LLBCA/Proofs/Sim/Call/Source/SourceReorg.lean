@@ -12,10 +12,10 @@ namespace BorrowCheck.LLBCA.Call
     differ from the entry namespace, but still agrees on the caller support. -/
 theorem callee_directReorg_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved E : Env} {Ω Ω' : BC.Env}
-    {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
-    (η : Equiv.Perm SymbolId) (θ : SymbolId → SymbolId)
+    {ν₀ ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
+    (η : Equiv.Perm SymbolicId) (θ : SymbolicId → SymbolicId)
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -23,25 +23,25 @@ theorem callee_directReorg_realization
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+    (hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
+    (hσ : ∀ τ : BC.Ty, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
-    (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
+    (himages : ∀ a, (σ.applyTy a).symbolicIds ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
+    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbolicIds ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
@@ -54,10 +54,10 @@ theorem callee_directReorg_realization
     checking image, frozen payloads, caller frames and fixed support agreement. -/
 theorem callee_reorg_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved E : Env} {Ω Ω' : BC.Env}
-    {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
-    (η : Equiv.Perm SymbolId) (θ : SymbolId → SymbolId)
+    {ν₀ ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
+    (η : Equiv.Perm SymbolicId) (θ : SymbolicId → SymbolicId)
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -65,25 +65,25 @@ theorem callee_reorg_realization
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+    (hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
+    (hσ : ∀ τ : BC.Ty, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
-    (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
+    (himages : ∀ a, (σ.applyTy a).symbolicIds ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
+    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbolicIds ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     (∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
@@ -95,14 +95,14 @@ theorem callee_reorg_realization
         BC.DirectReorg D f_d.tyVarCtx a.1 a.2 b.1 b.2) a b →
       (∀ α ∈ f_d.lifetimes, α ∈ a.1.frozen) →
       (∀ p ∈ a.2.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-      ∀ (E : Env) (ν : SymbolId → SymbolId),
+      ∀ (E : Env) (ν : SymbolicId → SymbolicId),
       Function.Injective ν → NamespaceAgrees S ν₀ ν →
       Env.SimInvariant D Δ (liftContext Γ a.1 σ.applyLft) [] E →
-      BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ a.2) →
+      BC.Env.LayoutEquivalent D (E.toBCWithSymbolicIds ν) (runtimeSourceEnv η θ σ a.2) →
       (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ₀) →
       FrameTransport saved E.outFrames →
       (∃ Ω_a',
-        BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbols ν)
+        BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbolicIds ν)
           (liftContext Γ b.1 σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ b.2) ∧
         PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ a.1 σ.applyLft) E
@@ -113,7 +113,7 @@ theorem callee_reorg_realization
     induction hr with
     | refl =>
         intro hs hw E ν hn ha hi hb hv hf
-        exact ⟨⟨E.toBCWithSymbols ν, .refl, hb,
+        exact ⟨⟨E.toBCWithSymbolicIds ν, .refl, hb,
           E, ν, .refl, hi, hn, ha, rfl, hv, .refl _⟩, hs, hw⟩
     | @tail b c hpre hstep ih =>
         intro hs hws E ν hn ha hi hb hv hframe
@@ -135,10 +135,10 @@ theorem callee_reorg_realization
 
 theorem callee_runtime_reorg
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved E : Env} {Ω Ω' : BC.Env}
-    {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
-    (η : Equiv.Perm SymbolId) (θ : SymbolId → SymbolId)
+    {ν₀ ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
+    (η : Equiv.Perm SymbolicId) (θ : SymbolicId → SymbolicId)
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -146,25 +146,25 @@ theorem callee_runtime_reorg
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+    (hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
+    (hσ : ∀ τ : BC.Ty, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
-    (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
+    (himages : ∀ a, (σ.applyTy a).symbolicIds ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
+    (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbolicIds ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E

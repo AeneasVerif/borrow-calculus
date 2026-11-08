@@ -9,17 +9,17 @@ namespace BorrowCheck.LLBCA.Call
 
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Ty}
     {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
     (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedV D f_d.tyVarCtx)
-    (ha : BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
+    (ha : BC.Env.PlaceProj Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
     (hwrites : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
+      BC.Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       (∀ q ∈ (Ωs k).bindings, q.2.WellFormedV D f_d.tyVarCtx) →
       ∃ Out_k, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
@@ -31,7 +31,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   classical
   have hL : σ.lft = σ.applyLft := by rfl
   have hwadt := envAccess_wellFormed hw ha
-  obtain ⟨⟨U_d, hu, hl, hlen⟩, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwadt
+  obtain ⟨⟨U_d, hu, hl, hlen⟩, -⟩ := BC.Ty.WellFormedV.adt_iff.mp hwadt
   have he := hu.unique hd
   subst U_d
   have hstates : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
@@ -63,7 +63,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         exact he
   choose outs hevals hwitnesses using hchoices
   have ha' := envAccess_subst_lift hm ha
-  simp only [substCapa, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, hL,
+  simp only [substCapa, BC.Ty.subst, BC.RenSubst.lftVar_subst_eq, hL,
     BC.LftVar.map_map_ofOpt_rename] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
   · refine .matchAdt (Ωs := fun k _ => substEnv σ (Ωs k)) (Outs := fun k _ => outs k)
@@ -81,7 +81,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       have hb₀ : branches[k]? = some (branches[k]'hk') :=
         BC.PartialMap.getElem?_eq_some_iff.2 ⟨hk', rfl⟩
       have hwrite := envWrite_subst (σ := σ) (hwrites k _ hb₀)
-      simp only [BC.Value.subst] at hwrite
+      simp only [BC.Ty.subst] at hwrite
       rw [fieldTypes_subst hD hd (Nat.le_of_eq hlen)] at hwrite
       exact hwrite
     · intro k hk

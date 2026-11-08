@@ -19,12 +19,12 @@ namespace BorrowCheck.BC
 
 /-- A regular subtyping derivation is a derivation in shared mode, at the same `Α`. -/
 theorem Subtype.toSharedMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeM D Δ Γ Α .shared v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeM D Δ Γ Α .shared v₀ v₁ :=
   h.mode_mono trivial
 
 /-- In shared mode the set `Α` of enclosing shared loans is irrelevant. -/
 theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeM D Δ Γ Α .shared v₀ v₁) (Α' : LftSet) :
+    {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeM D Δ Γ Α .shared v₀ v₁) (Α' : LftSet) :
     SubtypeM D Δ Γ Α' .shared v₀ v₁ := by
   revert Α'
   apply SharedSubtype.recShared
@@ -36,7 +36,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .reflOld h0
   case transRule =>
       intro _ _ _ _ _ _ _ ih0 ih1 Α'
-      exact .transRule (ih0 Α') (ih1 Α')
+      exact SubtypeM.trans (ih0 Α') (ih1 Α')
   case literalValue =>
       intro _ _ _ _ _ h0 h1 Α'
       exact .literalValue h0 h1
@@ -161,17 +161,17 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Every subtyping derivation is also a shared-subtyping derivation. -/
 theorem Subtype.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
   h.toSharedMode.shared_change_alpha ∅
 
 /-- Every subtyping derivation is also a shared-subtyping derivation. -/
 theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
   h.toSharedRec
 
 /-- A variance-indexed subtyping is a shared one. -/
 theorem SubtypeV.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' := by
+    {τ τ' : Ty} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (Subtype.toSharedRec h)
   | contravariant h => exact .contravariant (Subtype.toSharedRec h)
@@ -179,7 +179,7 @@ theorem SubtypeV.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Va
 
 /-- A variance-indexed subtyping is a shared one. -/
 theorem SubtypeV.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' :=
+    {τ τ' : Ty} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' :=
   h.toSharedRec
 
 end BorrowCheck.BC

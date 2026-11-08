@@ -198,14 +198,14 @@ theorem closedCycles_outer_bindings {Ω : Env} (h : Ω.ClosedCycles) :
   exact h.envRead hr (fun _ _ => trivial)
 
 private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hd : BC.LftDead Γ α) (hv : BC.LftLiveOpt Γ α) : α = none := by
+    (hd : BC.LftDead Γ α) (hv : BC.LftValid Γ α) : α = none := by
   cases α with
   | none => rfl
-  | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hv))).elim
+  | some a => exact (hd.not_live (BC.LftValid_some.mp (hv))).elim
 
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v : Value}
+    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
@@ -242,8 +242,8 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value}
-    {ts_l ts_b : List BC.Value} {current : Value}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty}
+    {ts_l ts_b : List BC.Ty} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
@@ -279,7 +279,7 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hdisj.1 hp
 
 private theorem retarget_valid {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hv : BC.LftLiveOpt Γ α) : Γ.endLft α = α := by
+    (hv : BC.LftValid Γ α) : Γ.endLft α = α := by
   classical
   show (if BC.LftDead Γ α then none else α) = α
   split
@@ -585,10 +585,10 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
-      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.killSet Alpha) := by
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.kill Alpha) := by
   intro b hb
   exact Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
-    (Γ' := Γ.killSet Alpha) (fun _ ha => hgroup.frozen_live ha) (h b hb)
+    (Γ' := Γ.kill Alpha) (fun _ ha => hgroup.frozen_live ha) (h b hb)
 
 private theorem batch_values_eq (Γ : BC.LftCtx) (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i]).endHardShrBorrows Γ = vs[i]) :

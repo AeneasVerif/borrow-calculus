@@ -48,7 +48,7 @@ inductive PStmt where
   | assign (p : Place) (rv : Rvalue)
   | abort
   | free (p : Place)
-  | call (p : Place) (f : String) (αs : List Lifetime) (τs : List Value) (ops : List Operand)
+  | call (p : Place) (f : String) (αs : List Lifetime) (τs : List Ty) (ops : List Operand)
   | callPtr (p : Place) (op : Operand) (αs : List Lifetime) (ops : List Operand)
   | ret
   | brk (n : Nat)
@@ -61,7 +61,7 @@ inductive PStmt where
 
 structure PField where
   name : Option String
-  ty : Value
+  ty : Ty
 
 structure PCtor where
   name : Option String
@@ -84,9 +84,9 @@ structure PFunDecl where
   name : String
   lifetimes : List String
   typeVars : List String
-  inputs : List (String × Value)
-  output : Value
-  body : Option (List (String × Value) × List PStmt)
+  inputs : List (String × Ty)
+  output : Ty
+  body : Option (List (String × Ty) × List PStmt)
   constraints : List LftConstraint
   move : List String
   copy : List String
@@ -230,23 +230,23 @@ def lftConstraint (e : Expr) : MetaM LftConstraint := do
   unless c == ``LftConstraint.mk do unexpected "lifetime constraint" e
   return ⟨← lifetime args[0]!, ← lifetime args[1]!⟩
 
-partial def value (e : Expr) : MetaM Value := do
+partial def value (e : Expr) : MetaM Ty := do
   let (c, args) ← head e
   match c with
-  | ``Value.lit => return .lit (← litTy args[0]!)
-  | ``Value.var => return .var (← str args[0]!)
-  | ``Value.tuple => return .tuple (← (← list args[0]!).mapM value)
-  | ``Value.mutBorrow =>
+  | ``Ty.lit => return .lit (← litTy args[0]!)
+  | ``Ty.var => return .var (← str args[0]!)
+  | ``Ty.tuple => return .tuple (← (← list args[0]!).mapM value)
+  | ``Ty.mutBorrow =>
     return .mutBorrow (← optLftVar args[0]!) (← value args[1]!) (← value args[2]!)
-  | ``Value.mutLoan => return .mutLoan (← optLftVar args[0]!) (← value args[1]!)
-  | ``Value.shrLoan => return .shrLoan (← optLftVar args[0]!) (← value args[1]!)
-  | ``Value.bot => return .bot (← value args[0]!)
-  | ``Value.shrBorrow => return .shrBorrow (← optLftVar args[0]!) (← value args[1]!)
-  | ``Value.box => return .box (← value args[0]!)
-  | ``Value.adt =>
+  | ``Ty.mutLoan => return .mutLoan (← optLftVar args[0]!) (← value args[1]!)
+  | ``Ty.shrLoan => return .shrLoan (← optLftVar args[0]!) (← value args[1]!)
+  | ``Ty.bot => return .bot (← value args[0]!)
+  | ``Ty.shrBorrow => return .shrBorrow (← optLftVar args[0]!) (← value args[1]!)
+  | ``Ty.box => return .box (← value args[0]!)
+  | ``Ty.adt =>
     return .adt (← str args[0]!) (← (← list args[1]!).mapM optLftVar)
       (← (← list args[2]!).mapM value)
-  | ``Value.fnPtr =>
+  | ``Ty.fnPtr =>
     return .fnPtr (← nat args[0]!) (← (← list args[1]!).mapM lftVarConstraint)
       (← (← list args[2]!).mapM value) (← value args[3]!)
   | _ => throwError "#bc_print: the value{indentExpr e}\nis not a type of the concrete syntax"
@@ -258,7 +258,7 @@ def place (e : Expr) : MetaM Place := do
     let (c', pArgs) ← head p
     match c' with
     | ``Proj.deref => pure Proj.deref
-    | ``Proj.field => return .field (← nat pArgs[0]!)
+    | ``Proj.tupleField => return .tupleField (← nat pArgs[0]!)
     | ``Proj.consField =>
       return .consField (← str pArgs[0]!) (← nat pArgs[1]!) (← nat pArgs[2]!)
     | _ => unexpected "projection" p
@@ -489,7 +489,7 @@ structure Ctx where
   /-- The free lifetime names of the item, avoided by the bound names. -/
   avoid : List String := []
   /-- The types of the variables of the function. -/
-  vars : List (String × Value) := []
+  vars : List (String × Ty) := []
   /-- Display mode (goals): type variables need not be in scope, and the
       constructors of a `match` whose type is unknown are found with
       `matchCtors`, or displayed by their index. -/
@@ -537,7 +537,7 @@ def pLftConstraint (c : LftConstraint) : String :=
 def withBinders (names : List String) (x : PM α) : PM α :=
   withReader (fun s => { s with binders := names :: s.binders }) x
 
-partial def pTy (fl : Follow) : Value → PM String
+partial def pTy (fl : Follow) : Ty → PM String
   | .lit .bool => pure "bool"
   | .lit (.int t) => pure t.fmt
   | .lit (.val _) => throw "a literal type has no concrete syntax"
@@ -598,7 +598,7 @@ def findType (T : String) : PM PTypeDecl := do
   | none => throw s!"the type '{T}' is not declared in the crate"
 
 /-- `::<'a, τ>`, or nothing without generic arguments. -/
-def pTurbofish (ls : List String) (τs : List Value) : PM String := do
+def pTurbofish (ls : List String) (τs : List Ty) : PM String := do
   let ts ← τs.mapM (pTy .comma)
   if ls.isEmpty && ts.isEmpty then pure "" else pure s!"::<{commaSep (ls ++ ts)}>"
 
@@ -616,12 +616,12 @@ def pCtorSuffix (T : String) (n : Nat) : PM String := do
 def pPlace (p : Place) : PM String := do
   let mut s := p.var
   let mut lastDeref := false
-  for pr in p.elems do
+  for pr in p.projs do
     match pr with
     | .deref =>
       s := s!"*{s}"
       lastDeref := true
-    | .field n =>
+    | .tupleField n =>
       s := if lastDeref then s!"({s}).{n}" else s!"{s}.{n}"
       lastDeref := false
     | .consField T n f =>
@@ -679,7 +679,7 @@ def pRv : Rvalue → PM String
 
 /-! #### Types of places, for `match` -/
 
-partial def substTy (xs : List String) (τs : List Value) : Value → Value
+partial def substTy (xs : List String) (τs : List Ty) : Ty → Ty
   | .var x => match xs.idxOf? x with
     | some j => τs[j]?.getD (.var x)
     | none => .var x
@@ -690,12 +690,12 @@ partial def substTy (xs : List String) (τs : List Value) : Value → Value
   | .adt T αs vs => .adt T αs (vs.map (substTy xs τs))
   | v => v
 
-def projTy (τ : Value) (pr : Proj) : PM Value := do
+def projTy (τ : Ty) (pr : Proj) : PM Ty := do
   match pr, τ with
   | .deref, .box τ => pure τ
   | .deref, .mutBorrow _ _ τ => pure τ
   | .deref, .shrBorrow _ τ => pure τ
-  | .field n, .tuple τs =>
+  | .tupleField n, .tuple τs =>
     match τs[n]? with
     | some τ => pure τ
     | none => throw s!"no field {n} in a tuple of size {τs.length}"
@@ -709,9 +709,9 @@ def projTy (τ : Value) (pr : Proj) : PM Value := do
     | none => throw s!"the constructor {n} of '{T}' has no field {f}"
   | _, _ => throw s!"cannot compute the type of a place projection of {τ.fmt}"
 
-def placeTy (p : Place) : PM Value := do
+def placeTy (p : Place) : PM Ty := do
   let some τ := (← read).vars.lookup p.var | throw s!"unknown variable '{p.var}'"
-  p.elems.foldlM projTy τ
+  p.projs.foldlM projTy τ
 
 /-! #### Statements and blocks -/
 
@@ -826,7 +826,7 @@ def withBounds (a : String) (bs : List (String × List String)) : String :=
   | ns => s!"{a}: {" + ".intercalate ns}"
 
 /-- The free lifetime names of a type. -/
-partial def freeLftsTy : Value → List String
+partial def freeLftsTy : Ty → List String
   | .mutBorrow ℓ τ τ' => optFree ℓ ++ freeLftsTy τ ++ freeLftsTy τ'
   | .shrBorrow ℓ τ => optFree ℓ ++ freeLftsTy τ
   | .tuple τs => τs.flatMap freeLftsTy
@@ -1091,12 +1091,12 @@ private def delabOptLft : DelabM Term := do
   else if e.isAppOfArity ``Option.none 1 then pure ⟨Syntax.node .none strLitKind #[atom "∅"]⟩
   else delab
 
-@[app_delab BorrowCheck.BC.Value.var]
+@[app_delab BorrowCheck.BC.Ty.var]
 def delabVar : Delab := do
   guard (← enabled)
   return identTerm (← getStringArg 0)
 
-@[app_delab BorrowCheck.BC.Value.adt]
+@[app_delab BorrowCheck.BC.Ty.adt]
 def delabAdt : Delab := do
   guard (← enabled)
   let T ← getStringArg 0
@@ -1106,7 +1106,7 @@ def delabAdt : Delab := do
   if args.isEmpty then return identTerm T
   return node `dAdt #[(identTerm T).raw, atom "<", sep args, atom ">"]
 
-@[app_delab BorrowCheck.BC.Value.cons]
+@[app_delab BorrowCheck.BC.Ty.cons]
 def delabCons : Delab := do
   guard (← enabled)
   let T ← getStringArg 0
@@ -1123,7 +1123,7 @@ def delabCons : Delab := do
     return node `dConsIdx
       (#[(identTerm T).raw, atom "::#", Syntax.mkNumLit (toString n), optGenerics τs] ++ args)
 
-@[app_delab BorrowCheck.BC.Value.tuple]
+@[app_delab BorrowCheck.BC.Ty.tuple]
 def delabTuple : Delab := do
   guard (← enabled)
   let τs ← withNaryArg 0 (delabListElems delab)
@@ -1146,7 +1146,7 @@ private def delabLftVarConstraint : DelabM Term := do
   let longer ← withNaryArg 1 delabOptLft
   return node `dOutlives #[shorter.raw, atom "<=", longer.raw]
 
-@[app_delab BorrowCheck.BC.Value.fnPtr]
+@[app_delab BorrowCheck.BC.Ty.fnPtr]
 def delabFnPtr : Delab := do
   guard (← enabled)
   let some n := (← withNaryArg 0 getExpr).nat? | failure
@@ -1173,7 +1173,7 @@ open Print in
     mode. -/
 def displayCtx (types : List PTypeDecl)
     (matchCtors : List (String × String × List (Option String)) := [])
-    (vars : List (String × Value) := []) : Ctx :=
+    (vars : List (String × Ty) := []) : Ctx :=
   { types, lenient := true, matchCtors, vars }
 
 open Print in
@@ -1215,7 +1215,7 @@ end
 /-- Run a printing function in the display context, or fail. -/
 def runDisplay (x : Print.PM α)
     (matchCtors : List (String × String × List (Option String)) := [])
-    (vars : List (String × Value) := []) : DelabM α := do
+    (vars : List (String × Ty) := []) : DelabM α := do
   match x.run (displayCtx (← crateTypes) matchCtors vars) with
   | .ok a => pure a
   | .error _ => failure

@@ -9,12 +9,12 @@ namespace BorrowCheck.LLBCA
 /-- Proof-only enumeration of the four retained reserved wrappers. -/
 inductive ReservedShell where
   | loan (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (p : BC.Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
-      (f : BC.Value) (ts : List BC.Value)
+      (p : BC.Ty) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+      (f : BC.Ty) (ts : List BC.Ty)
   | cyclicLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime)
-      (f : BC.Value) (ts : List BC.Value)
-  | activatedLoan (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value)
-  | activatedBorrow (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value)
+      (f : BC.Ty) (ts : List BC.Ty)
+  | activatedLoan (α : Option Lifetime) (p c : BC.Ty) (β : Option Lifetime) (f : BC.Ty)
+  | activatedBorrow (α : Option Lifetime) (p : BC.Ty) (β : Option Lifetime) (f : BC.Ty)
 
 def ReservedShell.wrap : ReservedShell → Value → Value
   | .loan res ℓ α₀ α p vis β₀ β f ts, c => .resLoan res ℓ α₀ α p c vis β₀ β f ts
@@ -94,7 +94,7 @@ private theorem ReservedShell.shape {D Δ Γ source target}
           cases vis with
           | false => simp only [ReservedShell.wrap, Value.toBC]
           | true => simp only [ReservedShell.wrap, Value.toBC]
-      | true => simpa only [ReservedShell.wrap, Value.toBC, BC.Value.shape] using h.shape
+      | true => simpa only [ReservedShell.wrap, Value.toBC, BC.Ty.shape] using h.shape
   | cyclicLoan vis =>
       cases vis with
       | false | true => simp only [ReservedShell.wrap, Value.toBC]
@@ -161,12 +161,12 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
   | resLoanDeadRight hτ hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt hτ
-      simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [hτ, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (s.sharedView hD h hs ht hΓ hi)
   | resBorrowRight hτ hi =>
       have hsmall := resBorrowRight_rank_ofOpt hτ
-      simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [hτ, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
       exact .resBorrowRight rfl (s.sharedView hD h hs ht hΓ hi)
   | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he

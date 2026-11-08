@@ -66,7 +66,7 @@ private theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
 
 private theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
     {Pi Q : PathElems} {i : Nat} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c) :
     EnvRead
@@ -100,7 +100,7 @@ private theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
 
 private theorem Write.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p₀ τ_p : BC.Value} {current nt out : Value}
+    {τ_p₀ τ_p : BC.Ty} {current nt out : Value}
     {P : PathElems}
     (hwrite :
       Write (.mutBorrow ℓ α₀ α τ_p₀ τ_p current) P nt out)
@@ -119,7 +119,7 @@ private theorem Write.mutBorrow_inv
 
 private theorem Read.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p₀ τ_p : BC.Value} {current r : Value} {P : PathElems}
+    {τ_p₀ τ_p : BC.Ty} {current r : Value} {P : PathElems}
     (hread :
       Read (.mutBorrow ℓ α₀ α τ_p₀ τ_p current) P r)
     (hP : P ≠ []) :
@@ -171,7 +171,7 @@ theorem write_read_cases {w w' nt r : Value}
 
 theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
     {v_c w witness : Value} {i : Nat} {Pi : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {source : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
@@ -249,7 +249,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
 theorem PlaceEval.mutBorrowReloc_out
     {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -368,7 +368,7 @@ theorem mutBorrowReloc_out_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
-    {τ_p τ₀ τ : BC.Value} {source : Path}
+    {τ_p τ₀ τ : BC.Ty} {source : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -448,8 +448,8 @@ theorem mutBorrowReloc_out_mutBorrow
 theorem mutBorrowReloc_in_mutLoan
     {Ω Ω' : Env} {v_c w : Value} {vis : Bool}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
-    {α β α₀ α' : Lifetime} {τ_p τ_f : BC.Value}
-    {τs : List BC.Value} {target : Path}
+    {α β α₀ α' : Lifetime} {τ_p τ_f : BC.Ty}
+    {τs : List BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -551,7 +551,7 @@ theorem mutBorrowReloc_in_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
-    {τ_p τ₀ τ : BC.Value} {target : Path}
+    {τ_p τ₀ τ : BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -680,7 +680,7 @@ theorem mutBorrowReloc_in_mutBorrow
 theorem mutBorrowReloc_in_simple
     {Ω Ω' : Env} {v_c w witness : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value} {target : Path}
+    {α β : Lifetime} {τ_p : BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -791,7 +791,7 @@ theorem mutBorrowReloc_in_simple
 
 private theorem read_mutLoan_leaf
     {vis : Bool} {k : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     {P : PathElems} {r : Value}
     (hread : Read (.mutLoan vis k α₀ α τ_f τs) P r) :
     r = .mutLoan vis k α₀ α τ_f τs := by
@@ -802,7 +802,7 @@ private theorem read_mutLoan_leaf
 private theorem mutBorrowReloc_vacated
     {Ω Ω' : Env} {v_c w r : Value}
     {i : Nat} {Pi R : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
@@ -838,7 +838,7 @@ private theorem mutBorrowReloc_vacated
 theorem mutBorrowReloc_old_inj
     {Ω Ω' : Env} {v_c w r₀ r₁ : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     {source target₀ target₁ : Path}
     (hlook : Ω.lookup i = some w)
     (hwrite :
@@ -905,9 +905,9 @@ theorem EnvRead.loanSet_subset_reloc
       simpa [Env.loanSet] using henv
 
 theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {source : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
     (hread : EnvRead Ω source (.resLoan res k a₀ a p c vis b₀ b f ts)) :
@@ -953,9 +953,9 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
       consAnon_envRead_succ.mpr ((hwrite.read_disjoint hd).mpr hread)⟩
 
 theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {target : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
     (hread : EnvRead (Env.consAnon (.mutBorrow ℓ α (some β) τ_p τ_p v_c) Ω')
@@ -1016,12 +1016,12 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {v_c : Value} {i : Nat} {Pi : PathElems}
     {ℓ : LoanId} {α β : Lifetime}
-    {τ_p τ_c : BC.Value}
+    {τ_p τ_c : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hto : v_c.toBC = τ_c)
-    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
+    (hwfτ : BC.Ty.ValidLifetimes Γ τ_p)
     (hcompat : BC.Compat D τ_p τ_c)
-    (hwfτp : BC.Value.WellFormed D Δ.toBC τ_p)
+    (hwfτp : BC.Ty.WellFormed D Δ.toBC τ_p)
     (hα : LftLive Γ α)
     (hβ : LftLive Γ β)
     (hαβ : LftGe Γ (some α) (some β))
@@ -1079,7 +1079,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 v_c.toBC.shape := by
             rw [hto]
             simpa only [Value.toBC, latestFuture,
-              BC.Value.shape] using
+              BC.Ty.shape] using
               hcompat.toShape
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwriteValue hreadV
@@ -1095,7 +1095,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           have halHead :
               Value.AllValidLifetimes Γ
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
-            exact ⟨hα, BC.LftLiveOpt_some.mpr hβ,
+            exact ⟨hα, BC.LftValid_some.mpr hβ,
               hwfτ, hwfτ, halCurrent⟩
           have hfreshSet : ℓ ∉ Ω.loanSet := by
             unfold Env.FreshLoan at hfresh

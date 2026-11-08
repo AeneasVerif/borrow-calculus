@@ -10,17 +10,17 @@ public import BorrowCheck.BC.Proofs.AnnotationEquivalenceCore
 `TypeDecl.Consistent` only binds the lifetimes of the declared fields outside their
 layout annotations, and instantiating a declared field sends a lifetime it does not
 bind to `∅`: an instantiated field may carry `∅` in its layout annotations.
-`Value.fillEmpty η` replaces every `∅` by a lifetime `η`. Outside the layout
+`Ty.fillEmpty η` replaces every `∅` by a lifetime `η`. Outside the layout
 annotations an instantiated field has no `∅`, so filling only changes its layout
-annotations (`Value.eraseLayout_fillEmpty`); and for `η` not bound by a declaration
-`T_d`, filling does not change an instantiation of `T_d` (`Value.substDecl_fillEmpty`),
+annotations (`Ty.eraseLayout_fillEmpty`); and for `η` not bound by a declaration
+`T_d`, filling does not change an instantiation of `T_d` (`Ty.substDecl_fillEmpty`),
 which sends both `∅` and `η` to `∅`.
 -/
 
 namespace BorrowCheck.BC
 
 /-- `τ` with every empty lifetime replaced by `η`. Proof-only. -/
-def Value.fillEmpty (η : Lifetime) (τ : Value) : Value :=
+def Ty.fillEmpty (η : Lifetime) (τ : Ty) : Ty :=
   τ.mapOptLifetimes (fun o => some (o.getD η))
 
 /-- Filling never produces an empty lifetime. -/
@@ -31,53 +31,53 @@ theorem LftVar.mapFree_fill_ne_none (η : Lifetime) :
   | some (.bound _) => by simp [LftVar.mapFree]
 
 /-- A filled type has no empty lifetime. -/
-theorem Value.noEmptyLifetime_fillEmpty (η : Lifetime) :
-    ∀ τ : Value, (τ.fillEmpty η).noEmptyLifetime := by
+theorem Ty.noEmptyLifetime_fillEmpty (η : Lifetime) :
+    ∀ τ : Ty, (τ.fillEmpty η).noEmptyLifetime := by
   have hne := LftVar.mapFree_fill_ne_none η
-  unfold Value.fillEmpty
-  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+  unfold Ty.fillEmpty
+  refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro _; simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
-  case var => intro _; simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
-  case symbolic => intro _ _; simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+  case lit => intro _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
+  case var => intro _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
+  case symbolic => intro _ _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
   case mutBorrow =>
     intro α _ _ ihp ihc
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, ihp, ihc⟩
   case mutLoan =>
     intro α _ ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, ih⟩
   case shrBorrow =>
     intro α _ ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, ih⟩
   case shrLoan =>
     intro α _ ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, ih⟩
   case resBorrow =>
     intro α _ β _ ihp ihf
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, hne β, ihp, ihf⟩
   case resLoan =>
     intro α _ _ β _ ihp ihc ihf
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨hne α, hne β, ihp, ihc, ihf⟩
   case box =>
     intro _ ih
-    simpa only [Value.mapOptLifetimes, Value.noEmptyLifetime] using ih
+    simpa only [Ty.mapOptLifetimes, Ty.noEmptyLifetime] using ih
   case bot =>
     intro _ ih
-    simpa only [Value.mapOptLifetimes, Value.noEmptyLifetime] using ih
+    simpa only [Ty.mapOptLifetimes, Ty.noEmptyLifetime] using ih
   case tuple =>
     intro τs ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime, List.mem_map]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime, List.mem_map]
     rintro _ ⟨τ, hτ, rfl⟩
     exact ih τ hτ
   case adt =>
     intro _ αs τs ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime, List.mem_map]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime, List.mem_map]
     refine ⟨?_, ?_⟩
     · rintro _ ⟨α, -, rfl⟩
       exact hne α
@@ -85,7 +85,7 @@ theorem Value.noEmptyLifetime_fillEmpty (η : Lifetime) :
       exact ih τ hτ
   case cons =>
     intro _ _ τs υs ihτ ihυ
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime, List.mem_map]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime, List.mem_map]
     refine ⟨?_, ?_⟩
     · rintro _ ⟨τ, hτ, rfl⟩
       exact ihτ τ hτ
@@ -93,7 +93,7 @@ theorem Value.noEmptyLifetime_fillEmpty (η : Lifetime) :
       exact ihυ υ hυ
   case fnPtr =>
     intro _ C τs _ ihs ih
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime, LftVarConstraint.mapFree,
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime, LftVarConstraint.mapFree,
       List.mem_map]
     refine ⟨?_, ?_, ih⟩
     · rintro _ ⟨c, -, rfl⟩
@@ -102,7 +102,7 @@ theorem Value.noEmptyLifetime_fillEmpty (η : Lifetime) :
       exact ihs τ hτ
   case ifThenElse =>
     intro _ _ _ ih₀ ih₁
-    simp only [Value.mapOptLifetimes, Value.noEmptyLifetime]
+    simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨ih₀, ih₁⟩
 
 /-- A map fixing every lifetime fixes a nonempty optional lifetime of a type. -/
@@ -113,89 +113,89 @@ theorem LftVar.mapFree_eq_self_of_ne_none {g : Option Lifetime → Option Lifeti
   | some (.bound _), _ => rfl
 
 /-- A map fixing every lifetime fixes a type without empty lifetime. -/
-theorem Value.mapOptLifetimes_eq_self {g : Option Lifetime → Option Lifetime}
+theorem Ty.mapOptLifetimes_eq_self {g : Option Lifetime → Option Lifetime}
     (hg : ∀ x, g (some x) = some x) :
-    ∀ τ : Value, τ.noEmptyLifetime → τ.mapOptLifetimes g = τ := by
+    ∀ τ : Ty, τ.noEmptyLifetime → τ.mapOptLifetimes g = τ := by
   have hα := LftVar.mapFree_eq_self_of_ne_none hg
-  have hlist : ∀ τs : List Value, (∀ τ ∈ τs, τ.noEmptyLifetime → τ.mapOptLifetimes g = τ) →
-      (∀ τ ∈ τs, τ.noEmptyLifetime) → τs.map (Value.mapOptLifetimes g) = τs := by
+  have hlist : ∀ τs : List Ty, (∀ τ ∈ τs, τ.noEmptyLifetime → τ.mapOptLifetimes g = τ) →
+      (∀ τ ∈ τs, τ.noEmptyLifetime) → τs.map (Ty.mapOptLifetimes g) = τs := by
     intro τs ih h
     conv_rhs => rw [← List.map_id τs]
     exact List.map_congr_left fun τ hτ => ih τ hτ (h τ hτ)
-  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+  refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro _ _; simp only [Value.mapOptLifetimes]
-  case var => intro _ _; simp only [Value.mapOptLifetimes]
-  case symbolic => intro _ _ _; simp only [Value.mapOptLifetimes]
+  case lit => intro _ _; simp only [Ty.mapOptLifetimes]
+  case var => intro _ _; simp only [Ty.mapOptLifetimes]
+  case symbolic => intro _ _ _; simp only [Ty.mapOptLifetimes]
   case mutBorrow =>
     intro α _ _ ihp ihc h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, ihp h.2.1, ihc h.2.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, ihp h.2.1, ihc h.2.2]
   case mutLoan =>
     intro α _ ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, ih h.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, ih h.2]
   case shrBorrow =>
     intro α _ ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, ih h.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, ih h.2]
   case shrLoan =>
     intro α _ ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, ih h.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, ih h.2]
   case resBorrow =>
     intro α _ β _ ihp ihf h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, hα β h.2.1, ihp h.2.2.1, ihf h.2.2.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, hα β h.2.1, ihp h.2.2.1, ihf h.2.2.2]
   case resLoan =>
     intro α _ _ β _ ihp ihc ihf h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hα α h.1, hα β h.2.1, ihp h.2.2.1, ihc h.2.2.2.1,
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hα α h.1, hα β h.2.1, ihp h.2.2.1, ihc h.2.2.2.1,
       ihf h.2.2.2.2]
   case box =>
     intro _ ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, ih h]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, ih h]
   case bot =>
     intro _ ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, ih h]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, ih h]
   case tuple =>
     intro τs ih h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hlist τs ih h]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hlist τs ih h]
   case adt =>
     intro _ αs τs ih h
-    simp only [Value.noEmptyLifetime] at h
+    simp only [Ty.noEmptyLifetime] at h
     have hαs : αs.map (LftVar.mapFree g) = αs := by
       conv_rhs => rw [← List.map_id αs]
       exact List.map_congr_left fun α hα' => hα α (h.1 α hα')
-    simp only [Value.mapOptLifetimes, hαs, hlist τs ih h.2]
+    simp only [Ty.mapOptLifetimes, hαs, hlist τs ih h.2]
   case cons =>
     intro _ _ τs υs ihτ ihυ h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, hlist τs ihτ h.1, hlist υs ihυ h.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, hlist τs ihτ h.1, hlist υs ihυ h.2]
   case fnPtr =>
     intro _ C τs _ ihs ih h
-    simp only [Value.noEmptyLifetime] at h
+    simp only [Ty.noEmptyLifetime] at h
     have hC : LftVarConstraint.mapFree g C = C := by
       unfold LftVarConstraint.mapFree
       conv_rhs => rw [← List.map_id C]
       refine List.map_congr_left fun c hc => ?_
       rw [hα _ (h.1 c hc).1, hα _ (h.1 c hc).2]
       rfl
-    simp only [Value.mapOptLifetimes, hC, hlist τs ihs h.2.1, ih h.2.2]
+    simp only [Ty.mapOptLifetimes, hC, hlist τs ihs h.2.1, ih h.2.2]
   case ifThenElse =>
     intro _ _ _ ih₀ ih₁ h
-    simp only [Value.noEmptyLifetime] at h
-    simp only [Value.mapOptLifetimes, ih₀ h.1, ih₁ h.2]
+    simp only [Ty.noEmptyLifetime] at h
+    simp only [Ty.mapOptLifetimes, ih₀ h.1, ih₁ h.2]
 
 /-- Filling a type without empty lifetime outside its layout annotations only changes its
     layout annotations. -/
-theorem Value.eraseLayout_fillEmpty {η : Lifetime} {τ : Value}
+theorem Ty.eraseLayout_fillEmpty {η : Lifetime} {τ : Ty}
     (h : τ.eraseLayout.noEmptyLifetime) : (τ.fillEmpty η).eraseLayout = τ.eraseLayout := by
-  rw [Value.fillEmpty, Value.eraseLayout_mapOptLifetimes]
-  exact Value.mapOptLifetimes_eq_self (fun _ => rfl) _ h
+  rw [Ty.fillEmpty, Ty.eraseLayout_mapOptLifetimes]
+  exact Ty.mapOptLifetimes_eq_self (fun _ => rfl) _ h
 
 /-- A lifetime not bound by `T_d` and the empty lifetime are instantiated alike. -/
 theorem TypeDecl.substLftVar_fill {T_d : TypeDecl} {η : Lifetime}
@@ -216,76 +216,76 @@ theorem TypeDecl.substLftVar_fill {T_d : TypeDecl} {η : Lifetime}
   | some (.bound _) => rfl
 
 /-- **Filling does not change an instantiation of a declaration not binding `η`.** -/
-theorem Value.substDecl_fillEmpty {T_d : TypeDecl} {η : Lifetime}
+theorem Ty.substDecl_fillEmpty {T_d : TypeDecl} {η : Lifetime}
     (hη : η ∉ T_d.boundLifetimes) :
-    ∀ (τ : Value) (αs : List (Option LftVar)) (τs : List Value),
+    ∀ (τ : Ty) (αs : List (Option LftVar)) (τs : List Ty),
       (τ.fillEmpty η).substDecl T_d αs τs = τ.substDecl T_d αs τs := by
   have hα := TypeDecl.substLftVar_fill hη
-  unfold Value.fillEmpty
-  have hlist : ∀ vs : List Value, (∀ v ∈ vs, ∀ (αs : List (Option LftVar)) (τs : List Value),
+  unfold Ty.fillEmpty
+  have hlist : ∀ vs : List Ty, (∀ v ∈ vs, ∀ (αs : List (Option LftVar)) (τs : List Ty),
       (v.mapOptLifetimes (fun o => some (o.getD η))).substDecl T_d αs τs =
         v.substDecl T_d αs τs) → ∀ αs τs,
-      (vs.map (Value.mapOptLifetimes (fun o => some (o.getD η)))).map
-          (Value.substDecl T_d αs τs) = vs.map (Value.substDecl T_d αs τs) := by
+      (vs.map (Ty.mapOptLifetimes (fun o => some (o.getD η)))).map
+          (Ty.substDecl T_d αs τs) = vs.map (Ty.substDecl T_d αs τs) := by
     intro vs ih αs τs
     simp only [List.map_map]
     exact List.map_congr_left fun v hv => ih v hv αs τs
-  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+  refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro _ _ _; simp only [Value.mapOptLifetimes]
-  case var => intro _ _ _; simp only [Value.mapOptLifetimes]
-  case symbolic => intro _ _ _ _; simp only [Value.mapOptLifetimes]
+  case lit => intro _ _ _; simp only [Ty.mapOptLifetimes]
+  case var => intro _ _ _; simp only [Ty.mapOptLifetimes]
+  case symbolic => intro _ _ _ _; simp only [Ty.mapOptLifetimes]
   case mutBorrow =>
     intro α _ _ ihp ihc αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ihp, ihc]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ihp, ihc]
   case mutLoan =>
     intro α _ ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ih]
   case shrBorrow =>
     intro α _ ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ih]
   case shrLoan =>
     intro α _ ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ih]
   case resBorrow =>
     intro α _ β _ ihp ihf αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ihp, ihf]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ihp, ihf]
   case resLoan =>
     intro α _ _ β _ ihp ihc ihf αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hα, ihp, ihc, ihf]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hα, ihp, ihc, ihf]
   case box =>
     intro _ ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, ih]
   case bot =>
     intro _ ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, ih]
   case tuple =>
     intro vs ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hlist vs ih]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hlist vs ih]
   case adt =>
     intro _ βs vs ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hlist vs ih, List.map_map,
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hlist vs ih, List.map_map,
       Function.comp_def, hα]
   case cons =>
     intro _ _ vs ws ihv ihw αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hlist vs ihv, hlist ws ihw]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hlist vs ihv, hlist ws ihw]
   case fnPtr =>
     intro _ C vs _ ihv ih αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, hlist vs ihv, ih,
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, hlist vs ihv, ih,
       TypeDecl.substConstraints, LftVarConstraint.mapFree, List.map_map, Function.comp_def, hα]
   case ifThenElse =>
     intro _ _ _ ih₀ ih₁ αs τs
-    simp only [Value.mapOptLifetimes, Value.substDecl, ih₀, ih₁]
+    simp only [Ty.mapOptLifetimes, Ty.substDecl, ih₀, ih₁]
 
 /-- Lifetime maps do not change the type variables. -/
-theorem Value.tyvars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
-    ∀ τ : Value, (τ.mapOptLifetimes g).tyvars = τ.tyvars := by
-  have hlist : ∀ vs : List Value, (∀ v ∈ vs, (v.mapOptLifetimes g).tyvars = v.tyvars) →
-      (vs.map (Value.mapOptLifetimes g)).foldl (fun acc τ => acc ∪ τ.tyvars) ∅ =
-        vs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ := by
+theorem Ty.typeVars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
+    ∀ τ : Ty, (τ.mapOptLifetimes g).typeVars = τ.typeVars := by
+  have hlist : ∀ vs : List Ty, (∀ v ∈ vs, (v.mapOptLifetimes g).typeVars = v.typeVars) →
+      (vs.map (Ty.mapOptLifetimes g)).foldl (fun acc τ => acc ∪ τ.typeVars) ∅ =
+        vs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ := by
     intro vs ih
     ext x
-    simp only [mem_foldl_union (f := Value.tyvars), List.mem_map]
+    simp only [mem_foldl_union (f := Ty.typeVars), List.mem_map]
     constructor
     · rintro (hx | ⟨τ, ⟨v, hv, rfl⟩, hx⟩)
       · exact .inl hx
@@ -293,45 +293,45 @@ theorem Value.tyvars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
     · rintro (hx | ⟨v, hv, hx⟩)
       · exact .inl hx
       · exact .inr ⟨_, ⟨v, hv, rfl⟩, by rwa [ih v hv]⟩
-  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+  refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro _; simp only [Value.mapOptLifetimes]
-  case var => intro _; simp only [Value.mapOptLifetimes]
-  case symbolic => intro _ _; simp only [Value.mapOptLifetimes]
+  case lit => intro _; simp only [Ty.mapOptLifetimes]
+  case var => intro _; simp only [Ty.mapOptLifetimes]
+  case symbolic => intro _ _; simp only [Ty.mapOptLifetimes]
   case mutBorrow =>
-    intro _ _ _ ihp ihc; simp only [Value.mapOptLifetimes, Value.tyvars, ihp, ihc]
-  case mutLoan => intro _ _ ih; simp only [Value.mapOptLifetimes, Value.tyvars, ih]
-  case shrBorrow => intro _ _ ih; simp only [Value.mapOptLifetimes, Value.tyvars, ih]
-  case shrLoan => intro _ _ ih; simp only [Value.mapOptLifetimes, Value.tyvars, ih]
+    intro _ _ _ ihp ihc; simp only [Ty.mapOptLifetimes, Ty.typeVars, ihp, ihc]
+  case mutLoan => intro _ _ ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih]
+  case shrBorrow => intro _ _ ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih]
+  case shrLoan => intro _ _ ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih]
   case resBorrow =>
-    intro _ _ _ _ ihp ihf; simp only [Value.mapOptLifetimes, Value.tyvars, ihp, ihf]
+    intro _ _ _ _ ihp ihf; simp only [Ty.mapOptLifetimes, Ty.typeVars, ihp, ihf]
   case resLoan =>
     intro _ _ _ _ _ ihp ihc ihf
-    simp only [Value.mapOptLifetimes, Value.tyvars, ihp, ihc, ihf]
-  case box => intro _ ih; simp only [Value.mapOptLifetimes, Value.tyvars, ih]
-  case bot => intro _ _; simp only [Value.mapOptLifetimes, Value.tyvars]
-  case tuple => intro vs ih; simp only [Value.mapOptLifetimes, Value.tyvars, hlist vs ih]
-  case adt => intro _ _ vs ih; simp only [Value.mapOptLifetimes, Value.tyvars, hlist vs ih]
+    simp only [Ty.mapOptLifetimes, Ty.typeVars, ihp, ihc, ihf]
+  case box => intro _ ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih]
+  case bot => intro _ _; simp only [Ty.mapOptLifetimes, Ty.typeVars]
+  case tuple => intro vs ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, hlist vs ih]
+  case adt => intro _ _ vs ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, hlist vs ih]
   case cons =>
-    intro _ _ _ ws _ ihw; simp only [Value.mapOptLifetimes, Value.tyvars, hlist ws ihw]
+    intro _ _ _ ws _ ihw; simp only [Ty.mapOptLifetimes, Ty.typeVars, hlist ws ihw]
   case fnPtr =>
-    intro _ _ vs _ ihv ih; simp only [Value.mapOptLifetimes, Value.tyvars, hlist vs ihv, ih]
+    intro _ _ vs _ ihv ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, hlist vs ihv, ih]
   case ifThenElse =>
-    intro _ _ _ ih₀ ih₁; simp only [Value.mapOptLifetimes, Value.tyvars, ih₀, ih₁]
+    intro _ _ _ ih₀ ih₁; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih₀, ih₁]
 
 /-- Filling preserves well-formedness. -/
-theorem Value.WellFormed.fillEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {τ : Value} (h : τ.WellFormed D Δ) (η : Lifetime) : (τ.fillEmpty η).WellFormed D Δ :=
-  Value.WellFormed.iff_closed_L.mpr
-    ⟨(Value.closedIn_mapOptLifetimes_iff _ τ).mpr h.closed,
-      (Value.WellFormedL.mapOptLifetimes_iff hD τ _ h.closed).mpr h.toL⟩
+theorem Ty.WellFormed.fillEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {τ : Ty} (h : τ.WellFormed D Δ) (η : Lifetime) : (τ.fillEmpty η).WellFormed D Δ :=
+  Ty.WellFormed.iff_closed_L.mpr
+    ⟨(Ty.closedIn_mapOptLifetimes_iff _ τ).mpr h.closed,
+      (Ty.WellFormedL.mapOptLifetimes_iff hD τ _ h.closed).mpr h.toL⟩
 
 /-- Filling a type without empty lifetime outside its layout annotations keeps its
     lifetimes. -/
-theorem Value.lifetimes_fillEmpty {η : Lifetime} {τ : Value}
+theorem Ty.lifetimes_fillEmpty {η : Lifetime} {τ : Ty}
     (h : τ.eraseLayout.noEmptyLifetime) : (τ.fillEmpty η).lifetimes = τ.lifetimes := by
-  rw [← Value.lifetimes_eraseLayout_eq, Value.eraseLayout_fillEmpty h,
-    Value.lifetimes_eraseLayout_eq]
+  rw [← Ty.lifetimes_eraseLayout_eq, Ty.eraseLayout_fillEmpty h,
+    Ty.lifetimes_eraseLayout_eq]
 
 /-- An optional lifetime of a type mapped to an optional free lifetime is itself an optional
     free lifetime. -/
@@ -346,36 +346,36 @@ theorem LftVar.ofOpt_toFree?_of_mapFree {g : Option Lifetime → Option Lifetime
     · simp [LftVar.mapFree, LftVar.ofOpt] at h
 
 /-- **Lifetime maps do not add type variables compared in the `fnptr` mode.** -/
-theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime → Option Lifetime} :
-    ∀ τ : Value, ∀ {a : String}, Value.InFnVars D (τ.mapOptLifetimes g) a →
-      Value.InFnVars D τ a := by
+theorem Ty.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime → Option Lifetime} :
+    ∀ τ : Ty, ∀ {a : String}, Ty.InFnVars D (τ.mapOptLifetimes g) a →
+      Ty.InFnVars D τ a := by
   have hfree : ∀ {α : Option LftVar} {β : Option Lifetime}, LftVar.mapFree g α = LftVar.ofOpt β →
       α = LftVar.ofOpt (LftVar.toFree? α) := fun h => (LftVar.ofOpt_toFree?_of_mapFree h).symm
-  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+  refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit =>
     intro _ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | _ => contradiction
   case var =>
     intro _ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | _ => contradiction
   case symbolic =>
     intro _ _ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | _ => contradiction
   case bot =>
     intro _ _ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | _ => contradiction
   case box =>
     intro _ ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | box heq h' =>
         injection heq with e
@@ -384,7 +384,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case shrBorrow =>
     intro α _ ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | shrBorrow heq h' =>
         injection heq with e₁ e₂
@@ -395,7 +395,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case mutLoan =>
     intro α _ ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | mutLoan heq h' =>
         injection heq with e₁ e₂
@@ -406,7 +406,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case shrLoan =>
     intro α _ ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | shrLoan heq h' =>
         injection heq with e₁ e₂
@@ -417,7 +417,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case mutBorrow =>
     intro α p c ihp ihc a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | mutBorrowPromised heq h' =>
         injection heq with e₁ e₂ e₃
@@ -434,7 +434,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case resBorrow =>
     intro α p β f ihp ihf a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | resBorrowPromised heq h' =>
         injection heq with e₁ e₂ e₃ e₄
@@ -451,7 +451,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case resLoan =>
     intro α p c β f ihp ihc ihf a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | resLoanPromised heq h' =>
         injection heq with e₁ e₂ e₃ e₄ e₅
@@ -477,7 +477,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case ifThenElse =>
     intro _ t₀ t₁ ih₀ ih₁ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | ifThenElseLeft heq h' =>
         injection heq with e₁ e₂ e₃
@@ -490,7 +490,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case tuple =>
     intro τs ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | tuple heq hi h' =>
         injection heq with e
@@ -501,7 +501,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case cons =>
     intro _ _ τs υs _ ihυ a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     cases h with
     | cons heq hk h' =>
         injection heq with e₁ e₂ e₃ e₄
@@ -512,7 +512,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case adt =>
     intro T αs τs ih a h
-    simp only [Value.mapOptLifetimes] at h
+    simp only [Ty.mapOptLifetimes] at h
     have hαs : ∀ {αs' : List (Option Lifetime)}, αs.map (LftVar.mapFree g) = αs'.map LftVar.ofOpt →
         αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
       intro αs' he
@@ -526,7 +526,7 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | adtCall heq hd hj hcall hmem =>
         injection heq with e₁ e₂ e₃
         subst e₁ e₃
-        rw [List.getElem_map, Value.tyvars_mapOptLifetimes] at hmem
+        rw [List.getElem_map, Ty.typeVars_mapOptLifetimes] at hmem
         exact .adtCall (αs := αs.map LftVar.toFree?) (by rw [← hαs e₂]) hd (by simpa using hj) hcall hmem
     | adtNotCall heq hd hj hcall h' =>
         injection heq with e₁ e₂ e₃
@@ -538,8 +538,8 @@ theorem Value.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime →
     | _ => contradiction
   case fnPtr =>
     intro n C τs τ _ _ a h
-    have ht := Value.tyvars_mapOptLifetimes g (.fnPtr n C τs τ)
-    simp only [Value.mapOptLifetimes] at h ht
+    have ht := Ty.typeVars_mapOptLifetimes g (.fnPtr n C τs τ)
+    simp only [Ty.mapOptLifetimes] at h ht
     cases h with
     | fnPtr heq hmem =>
         injection heq with e₁ e₂ e₃ e₄

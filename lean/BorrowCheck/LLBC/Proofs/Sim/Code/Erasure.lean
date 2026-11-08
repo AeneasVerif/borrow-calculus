@@ -25,7 +25,7 @@ def eraseOp : BC.Operand → BC.Operand
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map eraseOp)
   | .cons T n τs ops =>
-      .cons T n (τs.map BC.Value.eraseLifetimes) (ops.map eraseOp)
+      .cons T n (τs.map BC.Ty.eraseLifetimes) (ops.map eraseOp)
 
 /-- Erase the lifetimes of an rvalue. -/
 def eraseRv : BC.Rvalue → BC.Rvalue
@@ -38,7 +38,7 @@ def eraseRv : BC.Rvalue → BC.Rvalue
   | .new op₀ => .new (eraseOp op₀)
   | .cast op₀ τ_int => .cast (eraseOp op₀) τ_int
   | .fnPtr f n αs τs =>
-      .fnPtr f n (αs.map fun _ => .free erasedLft) (τs.map BC.Value.eraseLifetimes)
+      .fnPtr f n (αs.map fun _ => .free erasedLft) (τs.map BC.Ty.eraseLifetimes)
 
 mutual
 
@@ -48,7 +48,7 @@ def eraseStmt : BC.Statement → BC.Statement
   | .abort => .abort
   | .free p => .free p
   | .call p f αs τs ops =>
-      .call p f (αs.map fun _ => erasedLft) (τs.map BC.Value.eraseLifetimes) (ops.map eraseOp)
+      .call p f (αs.map fun _ => erasedLft) (τs.map BC.Ty.eraseLifetimes) (ops.map eraseOp)
   | .callPtr p op αs ops =>
       .callPtr p (eraseOp op) (αs.map fun _ => erasedLft) (ops.map eraseOp)
   | .return => .return
@@ -96,8 +96,8 @@ theorem eraseCtorBranches_eq_map (bs : BC.PartialMap Nat BC.Block) :
 def SameLifetimeErasure (b b' : BC.Block) : Prop :=
   eraseBlock b = eraseBlock b'
 
-theorem erased_list_relation {vs ws : List BC.Value}
-    (h : vs.map BC.Value.eraseLifetimes = ws.map BC.Value.eraseLifetimes) :
+theorem erased_list_relation {vs ws : List BC.Ty}
+    (h : vs.map BC.Ty.eraseLifetimes = ws.map BC.Ty.eraseLifetimes) :
     List.Forall₂ (fun v w => v.eraseLifetimes = w.eraseLifetimes) vs ws := by
   induction vs generalizing ws with
   | nil =>
@@ -111,27 +111,27 @@ theorem erased_list_relation {vs ws : List BC.Value}
           have he := List.cons.inj h
           exact .cons he.1 (ih he.2)
 
-theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
+theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Ty}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : w.WellFormed D δ := by
-  refine BC.Value.WellFormedL.toWF (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).1
-    (BC.Value.LC_of_mapOptLifetimes (fun _ => none) w ?_)
-  have hlc : v.eraseLifetimes.ClosedIn [] := BC.Value.LC_mapOptLifetimes (fun _ => none) v hv.closed
+  refine BC.Ty.WellFormedL.toWF (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).1
+    (BC.Ty.LC_of_mapOptLifetimes (fun _ => none) w ?_)
+  have hlc : v.eraseLifetimes.ClosedIn [] := BC.Ty.LC_mapOptLifetimes (fun _ => none) v hv.closed
   rw [he] at hlc
   exact hlc
 
-theorem value_compat_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
+theorem value_compat_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Ty}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : BC.Compat D v w :=
   (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).2.symm
 
 /-- `value_compat_of_erasure` from a well-formed layout. -/
-theorem value_compat_of_erasureLayout {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
+theorem value_compat_of_erasureLayout {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Ty}
     (hD : D.WellFormed) (hv : v.WellFormedLayout D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : BC.Compat D v w :=
   (compat_of_eraseLifetimes hD hv.toL (hv.closed _) he.symm).2.symm
 
-theorem value_shape_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
+theorem value_shape_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Ty}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : v.shape = w.shape :=
   (value_compat_of_erasure hD hv he).toShape
@@ -160,7 +160,7 @@ theorem operand_erasure_inv {op op' : BC.Operand}
     | .tuple ops => ∃ ops', op' = .tuple ops' ∧
         ops.map eraseOp = ops'.map eraseOp
     | .cons T n ts ops => ∃ ts' ops', op' = .cons T n ts' ops' ∧
-        ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes ∧
+        ts.map BC.Ty.eraseLifetimes = ts'.map BC.Ty.eraseLifetimes ∧
         ops.map eraseOp = ops'.map eraseOp := by
   cases op with
   | move p =>
@@ -212,7 +212,7 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
     | .new op => ∃ op', rv' = .new op' ∧ eraseOp op = eraseOp op'
     | .cast op τ_int => ∃ op', rv' = .cast op' τ_int ∧ eraseOp op = eraseOp op'
     | .fnPtr f n αs ts => ∃ βs ts', rv' = .fnPtr f n βs ts' ∧ αs.length = βs.length ∧
-        ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes := by
+        ts.map BC.Ty.eraseLifetimes = ts'.map BC.Ty.eraseLifetimes := by
   cases rv with
   | op op =>
       cases rv' with
@@ -290,7 +290,7 @@ theorem statement_erasure_inv {s s' : BC.Statement}
         eraseRv rv = eraseRv rv'
     | .call p f αs ts ops => ∃ βs ts' ops', s' = .call p f βs ts' ops' ∧
         αs.length = βs.length ∧
-        ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes ∧
+        ts.map BC.Ty.eraseLifetimes = ts'.map BC.Ty.eraseLifetimes ∧
         ops.map eraseOp = ops'.map eraseOp
     | .loop b => ∃ b', s' = .loop b' ∧ eraseBlock b = eraseBlock b'
     | .match p branches => ∃ branches', s' = .match p branches' ∧

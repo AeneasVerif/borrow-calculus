@@ -35,7 +35,7 @@ theorem Env.BindingImages.toBC_eq {Ω Ω' : Env}
     (h : Env.BindingImages Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
-  let f := fun p : Binder × BC.Value =>
+  let f := fun p : Binder × BC.Ty =>
     match p.1 with
     | .named x => some (x, p.2)
     | .anon => none

@@ -31,112 +31,112 @@ namespace BorrowCheck.BC
     to `α = none`) so that it stays a premise, as in the reference, instead of
     being substituted into the conclusion by the document generator. -/
 @[rules "Moveable types", "Moveable", typst "pmoveable" [true, true, true]]
-inductive Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
+inductive Ty.Moveable (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
   /-- Moveable-Literal -/
-  | lit : ∀ {v : Value} {τ_lit : Literal.Ty},
+  | lit : ∀ {v : Ty} {τ_lit : Literal.Ty},
       v = .lit τ_lit →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-Var -/
-  | var : ∀ {v : Value} {a : String},
+  | var : ∀ {v : Ty} {a : String},
       v = .var a →
       TyVarMove Δ a →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-MutableBorrow -/
-  | mutBorrow : ∀ {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrow : ∀ {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-SharedBorrow -/
-  | shrBorrow : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrBorrow α τ →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-ReservedBorrow -/
-  | resBorrow : ∀ {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrow : ∀ {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-Box -/
-  | box : ∀ {v τ : Value},
+  | box : ∀ {v τ : Ty},
       v = .box τ →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-Bot -/
-  | bot : ∀ {v τ : Value},
+  | bot : ∀ {v τ : Ty},
       v = .bot τ →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-FnPtr -/
-  | fnPtr : ∀ {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
-      {τ : Value},
+  | fnPtr : ∀ {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
+      {τ : Ty},
       v = .fnPtr n C τs τ →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-Tuple -/
-  | tuple : ∀ {v : Value} {τs : List Value},
+  | tuple : ∀ {v : Ty} {τs : List Ty},
       v = .tuple τs →
-      (∀ i (hi : i < τs.length), isMoveable D Δ τs[i]) →
-      isMoveable D Δ v
+      (∀ i (hi : i < τs.length), Moveable D Δ τs[i]) →
+      Moveable D Δ v
   /-- Moveable-Adt: an ADT is moveable only if it declares a move clause, and
       then only the type parameters that the clause selects have to be
       moveable. The reference writes the clause `C[j]`; the Lean
       lookup `C[j]? = some true` makes the clause false for an index `j` out of
       the range of `C` (Lean-only artefact). -/
-  | adt : ∀ {v : Value} {T : String} {T_d : TypeDecl} {C : List Bool}
-      {αs : List (Option Lifetime)} {τs : List Value},
+  | adt : ∀ {v : Ty} {T : String} {T_d : TypeDecl} {C : List Bool}
+      {αs : List (Option Lifetime)} {τs : List Ty},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       T_d.move = some C →
       τs.length = T_d.typeVars.length →
-      (∀ j (hj : j < τs.length), C[j]? = some true → isMoveable D Δ τs[j]) →
-      isMoveable D Δ v
+      (∀ j (hj : j < τs.length), C[j]? = some true → Moveable D Δ τs[j]) →
+      Moveable D Δ v
   /-- Moveable-Cons: a constructor application is moveable when all its fields
       are. -/
-  | cons : ∀ {v : Value} {T : String} {n : Nat} {τs υs : List Value},
+  | cons : ∀ {v : Ty} {T : String} {n : Nat} {τs υs : List Ty},
       v = .cons T n τs υs →
-      (∀ k (hk : k < υs.length), isMoveable D Δ υs[k]) →
-      isMoveable D Δ v
+      (∀ k (hk : k < υs.length), Moveable D Δ υs[k]) →
+      Moveable D Δ v
   /-- Moveable-MutableLoan -/
-  | mutLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .mutLoan α τ →
       LftVar.ofOpt α = none →
-      isMoveable D Δ τ →
-      isMoveable D Δ v
+      Moveable D Δ τ →
+      Moveable D Δ v
   /-- Moveable-SharedLoan -/
-  | shrLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrLoan α τ →
       LftVar.ofOpt α = none →
-      isMoveable D Δ τ →
-      isMoveable D Δ v
+      Moveable D Δ τ →
+      Moveable D Δ v
   /-- Moveable-ReservedLoan -/
-  | resLoan : ∀ {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+  | resLoan : ∀ {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
       LftVar.ofOpt α = none →
       LftVar.ofOpt β = none →
-      isMoveable D Δ τ_f →
-      isMoveable D Δ v
+      Moveable D Δ τ_f →
+      Moveable D Δ v
   /-- Moveable-Symbolic -/
-  | symbolic : ∀ {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
-      isMoveable D Δ v
+      Moveable D Δ v
   /-- Moveable-IfThenElse -/
-  | ifThenElse : ∀ {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElse : ∀ {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
-      isMoveable D Δ τ₀ →
-      isMoveable D Δ τ₁ →
-      isMoveable D Δ v
+      Moveable D Δ τ₀ →
+      Moveable D Δ τ₁ →
+      Moveable D Δ v
 
 /-! ### DocGen annotations -/
-attribute [docRule "Literal"] Value.isMoveable.lit
-attribute [docRule "Var"] Value.isMoveable.var
-attribute [docRule "MutableBorrow"] Value.isMoveable.mutBorrow
-attribute [docRule "SharedBorrow"] Value.isMoveable.shrBorrow
-attribute [docRule "ReservedBorrow"] Value.isMoveable.resBorrow
-attribute [docRule "Box"] Value.isMoveable.box
-attribute [docRule "Bot"] Value.isMoveable.bot
-attribute [docRule "FnPtr"] Value.isMoveable.fnPtr
-attribute [docRule "Tuple"] Value.isMoveable.tuple
-attribute [docRule "Adt"] Value.isMoveable.adt
-attribute [docRule "Cons"] Value.isMoveable.cons
-attribute [docRule "MutableLoan"] Value.isMoveable.mutLoan
-attribute [docRule "SharedLoan"] Value.isMoveable.shrLoan
-attribute [docRule "ReservedLoan"] Value.isMoveable.resLoan
-attribute [docRule "Symbolic"] Value.isMoveable.symbolic
-attribute [docRule "IfThenElse"] Value.isMoveable.ifThenElse
+attribute [docRule "Literal"] Ty.Moveable.lit
+attribute [docRule "Var"] Ty.Moveable.var
+attribute [docRule "MutableBorrow"] Ty.Moveable.mutBorrow
+attribute [docRule "SharedBorrow"] Ty.Moveable.shrBorrow
+attribute [docRule "ReservedBorrow"] Ty.Moveable.resBorrow
+attribute [docRule "Box"] Ty.Moveable.box
+attribute [docRule "Bot"] Ty.Moveable.bot
+attribute [docRule "FnPtr"] Ty.Moveable.fnPtr
+attribute [docRule "Tuple"] Ty.Moveable.tuple
+attribute [docRule "Adt"] Ty.Moveable.adt
+attribute [docRule "Cons"] Ty.Moveable.cons
+attribute [docRule "MutableLoan"] Ty.Moveable.mutLoan
+attribute [docRule "SharedLoan"] Ty.Moveable.shrLoan
+attribute [docRule "ReservedLoan"] Ty.Moveable.resLoan
+attribute [docRule "Symbolic"] Ty.Moveable.symbolic
+attribute [docRule "IfThenElse"] Ty.Moveable.ifThenElse
 
 end BorrowCheck.BC
 

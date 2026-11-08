@@ -14,7 +14,7 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
   match v with
   | .cyclicMutLoan _ ℓ _ _ _ _ =>
       ∃ next : Fin fuel,
-        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value}
+        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Ty}
           {child : Value},
           EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) →
           Value.PreparationFuel Ω next.val child

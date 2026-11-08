@@ -1,5 +1,5 @@
 /-
-  BorrowCheck.BC.Proofs.TyVars — the type variables of a type (`Value.tyvars`)
+  BorrowCheck.BC.Proofs.TyVars — the type variables of a type (`Ty.typeVars`)
   contain those of its components.
 -/
 module
@@ -11,7 +11,7 @@ public import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.BC
 
-theorem foldl_union_mem {τs : List Value} {f : Value → Finset String}
+theorem foldl_union_mem {τs : List Ty} {f : Ty → Finset String}
     {acc : Finset String} {x : String} :
     x ∈ τs.foldl (fun acc τ => acc ∪ f τ) acc ↔ x ∈ acc ∨ ∃ τ ∈ τs, x ∈ f τ := by
   induction τs generalizing acc with
@@ -28,37 +28,37 @@ theorem foldl_union_mem {τs : List Value} {f : Value → Finset String}
         · exact .inl (.inr h)
         · exact .inr ⟨τ', hτ', h⟩
 
-theorem foldl_union_sub {τs : List Value} {f : Value → Finset String} {τ : Value}
+theorem foldl_union_sub {τs : List Ty} {f : Ty → Finset String} {τ : Ty}
     (hτ : τ ∈ τs) : f τ ⊆ τs.foldl (fun acc τ => acc ∪ f τ) ∅ := by
   intro x hx
   exact foldl_union_mem.mpr (.inr ⟨τ, hτ, hx⟩)
 
-theorem Value.tyvars_tuple_sub {τs : List Value} {τ : Value} (hτ : τ ∈ τs) :
-    τ.tyvars ⊆ (Value.tuple τs).tyvars := by
-  simp only [Value.tyvars]
+theorem Ty.typeVars_tuple_sub {τs : List Ty} {τ : Ty} (hτ : τ ∈ τs) :
+    τ.typeVars ⊆ (Ty.tuple τs).typeVars := by
+  simp only [Ty.typeVars]
   exact foldl_union_sub hτ
 
-theorem Value.tyvars_adt_sub {T : String} {αs : List (Option LftVar)}
-    {τs : List Value} {τ : Value} (hτ : τ ∈ τs) :
-    τ.tyvars ⊆ (Value.adt T αs τs).tyvars := by
-  simp only [Value.tyvars]
+theorem Ty.typeVars_adt_sub {T : String} {αs : List (Option LftVar)}
+    {τs : List Ty} {τ : Ty} (hτ : τ ∈ τs) :
+    τ.typeVars ⊆ (Ty.adt T αs τs).typeVars := by
+  simp only [Ty.typeVars]
   exact foldl_union_sub hτ
 
-theorem Value.tyvars_cons_sub {T : String} {n : Nat} {τs υs : List Value}
-    {υ : Value} (hυ : υ ∈ υs) :
-    υ.tyvars ⊆ (Value.cons T n τs υs).tyvars := by
-  simp only [Value.tyvars]
+theorem Ty.typeVars_cons_sub {T : String} {n : Nat} {τs υs : List Ty}
+    {υ : Ty} (hυ : υ ∈ υs) :
+    υ.typeVars ⊆ (Ty.cons T n τs υs).typeVars := by
+  simp only [Ty.typeVars]
   exact foldl_union_sub hυ
 
-theorem Value.tyvars_fnPtr_in_sub {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ τ' : Value}
+theorem Ty.typeVars_fnPtr_in_sub {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ τ' : Ty}
     (hτ' : τ' ∈ τs) :
-    τ'.tyvars ⊆ (Value.fnPtr n C τs τ).tyvars := by
-  simp only [Value.tyvars]
+    τ'.typeVars ⊆ (Ty.fnPtr n C τs τ).typeVars := by
+  simp only [Ty.typeVars]
   exact (foldl_union_sub hτ').trans Finset.subset_union_left
 
-theorem Value.tyvars_fnPtr_out_sub {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    τ.tyvars ⊆ (Value.fnPtr n C τs τ).tyvars := by
-  simp only [Value.tyvars]
+theorem Ty.typeVars_fnPtr_out_sub {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
+    τ.typeVars ⊆ (Ty.fnPtr n C τs τ).typeVars := by
+  simp only [Ty.typeVars]
   exact Finset.subset_union_right
 
 end BorrowCheck.BC

@@ -131,7 +131,7 @@ theorem BlockSim.seqExit {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {k : Nat}
     yields the same function pointer, and the state stays related to the LLBC
     state after the operand evaluation. -/
 theorem EvalOp.sim_fnPtr {D : BC.DeclCtx} {S : State} {Ω Ω₀ : LLBC.Env} {op : BC.Operand}
-    {f : String} {τs : List BC.Value}
+    {f : String} {τs : List BC.Ty}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hop : LLBC.EvalOp D Ω op (.fnPtr f τs) Ω₀) :

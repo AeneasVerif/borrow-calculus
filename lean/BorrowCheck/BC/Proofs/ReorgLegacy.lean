@@ -45,9 +45,9 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       NoOutliveFrozen Γ Alpha →
-      Endable D Δ (Γ.killSet Alpha) Ω →
-      Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' →
-      Γ' = Γ.killSet Alpha →
+      Env.Endable D Δ (Γ.kill Alpha) Ω →
+      Env.EndLifetimes D (Γ.kill Alpha) Ω Ω' →
+      Γ' = Γ.kill Alpha →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | equiv :
       LftCtx.Le Γ Γ' →
@@ -81,31 +81,31 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | subtype :
       Γ' = Γ →
-      EnvSubtype D Δ Γ Ω Ω' →
-      Env.AllValidLifetimes Γ Ω' →
+      Env.Subtype D Δ Γ Ω Ω' →
+      Env.ValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | freshSymbolic : ∀ {s : SymbolId} {p : Place} {π : Path} {τ_lit : Literal.Ty},
-      s ∉ Ω.symbols →
-      EnvAccess Γ Ω p .mut (.lit τ_lit) π →
-      EnvWrite Ω π (.symbolic s τ_lit) Ω' →
+  | freshSymbolic : ∀ {s : SymbolicId} {p : Place} {π : Path} {τ_lit : Literal.Ty},
+      s ∉ Ω.symbolicIds →
+      Env.PlaceProj Γ Ω p .mut (.lit τ_lit) π →
+      Env.Write Ω π (.symbolic s τ_lit) Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : Place} {π π' : Path} {τ τ' : Value},
-      EnvAccess Γ Ω p .immut (.symbolic s (.val (.bool true))) π →
-      EnvAccess Γ Ω p' .mut τ π' →
+  | addIfThenElseTrue : ∀ {s : SymbolicId} {p p' : Place} {π π' : Path} {τ τ' : Ty},
+      Env.PlaceProj Γ Ω p .immut (.symbolic s (.val (.bool true))) π →
+      Env.PlaceProj Γ Ω p' .mut τ π' →
       Compat D τ τ' →
-      τ'.AllValidLifetimes Γ →
+      τ'.ValidLifetimes Γ →
       τ'.WellFormed D Δ →
-      EnvWrite Ω π' (.ifThenElse s τ τ') Ω' →
+      Env.Write Ω π' (.ifThenElse s τ τ') Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : Place} {π π' : Path} {τ τ' : Value},
-      EnvAccess Γ Ω p .immut (.symbolic s (.val (.bool false))) π →
-      EnvAccess Γ Ω p' .mut τ π' →
+  | addIfThenElseFalse : ∀ {s : SymbolicId} {p p' : Place} {π π' : Path} {τ τ' : Ty},
+      Env.PlaceProj Γ Ω p .immut (.symbolic s (.val (.bool false))) π →
+      Env.PlaceProj Γ Ω p' .mut τ π' →
       Compat D τ τ' →
-      τ'.AllValidLifetimes Γ →
+      τ'.ValidLifetimes Γ →
       τ'.WellFormed D Δ →
-      EnvWrite Ω π' (.ifThenElse s τ' τ) Ω' →
+      Env.Write Ω π' (.ifThenElse s τ' τ) Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
 

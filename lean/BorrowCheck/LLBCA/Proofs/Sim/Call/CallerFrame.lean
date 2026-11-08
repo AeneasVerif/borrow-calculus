@@ -68,12 +68,12 @@ def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :
     destination — well formed and valid in the caller's context, with the
     instantiated output type of `f` as BC view under the symbol map `ν`. -/
 def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
+    (ν : SymbolicId → SymbolicId) (f : String) (αs : List Lifetime) (τs : List BC.Ty)
     (v : Value) : Prop :=
   v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ ∧
     ∀ f_d, D.HasFunDecl f f_d →
-      v.toBCWithSymbols ν =
-        BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output
+      v.toBCWithSymbolicIds ν =
+        BC.Ty.substFunDecl f_d αs (τs.map (BC.Ty.substSymbolicIds ν)) f_d.output
 
 private theorem forall₂_mem_right {A B : Type} {R : A → B → Prop} {xs : List A} {ys : List B}
     (h : List.Forall₂ R xs ys) {y : B} (hy : y ∈ ys) : ∃ x ∈ xs, R x y := by
@@ -204,7 +204,7 @@ private theorem EnvWrite.named_mem {Ω Ω' : Env} {π : Path} {new : Value}
       exact ⟨u, hm, hu⟩
 
 /-- Writing a moved-out bottom keeps the validity of the erased view. -/
-private theorem ErasedValidTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Value}
+private theorem ErasedValidTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Ty}
     (hw : Write u P (.bot none τ) u') : ErasedValidTransport u u' := by
   intro Ξ hv
   exact Value.AllValidLifetimes.write hv hw.eraseHidden.eraseCyclicSets trivial

@@ -20,11 +20,11 @@ theorem wellFormed' (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFor
 theorem wpBlock_endLifetimes {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω : BorrowCheck.BC.Env} {b : BorrowCheck.BC.Block}
     {Q : BorrowCheck.BC.Outcome → Prop} {Alpha : Finset BorrowCheck.BC.Lifetime}
-    {bs : List (String × BorrowCheck.BC.Value)}
+    {bs : List (String × BorrowCheck.BC.Ty)}
     (hctx : BorrowCheck.BC.NoOutliveFrozen Γ Alpha)
-    (hendable : BorrowCheck.BC.Endable D Δ (killSetB Γ Alpha) Ω)
+    (hendable : BorrowCheck.BC.Env.Endable D Δ (killSetB Γ Alpha) Ω)
     (hend : List.Forall₂ (fun p p' => Prod.fst p = Prod.fst p' ∧
-      BorrowCheck.BC.Value.EndLifetimes D (killSetB Γ Alpha) (Prod.snd p) (Prod.snd p'))
+      BorrowCheck.BC.Ty.EndLifetimes D (killSetB Γ Alpha) (Prod.snd p) (Prod.snd p'))
       Ω.bindings bs)
     (h : WPBlock D Δ (killSetB Γ Alpha) { bindings := bs } b Q) : WPBlock D Δ Γ Ω b Q := by
   rw [← killSet_eq_killSetB] at hendable hend h
@@ -33,16 +33,16 @@ theorem wpBlock_endLifetimes {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.T
 /-- Reorg-Subtype to `⟨Ω.bindings.map f⟩`, with the environment subtyping
     stated binding by binding (used to weaken the type of a drop flag, which the
     hints of `bc_reorg` cannot express). -/
-theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Value → String × BorrowCheck.BC.Value)
+theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Ty → String × BorrowCheck.BC.Ty)
     {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω : BorrowCheck.BC.Env} {b : BorrowCheck.BC.Block}
     {Q : BorrowCheck.BC.Outcome → Prop}
     (hsub : ∀ p ∈ Ω.bindings, Prod.fst p = Prod.fst (f p) ∧
       BorrowCheck.BC.Subtype D Δ Γ ∅ (Prod.snd p) (Prod.snd (f p)))
-    (hvalid : BorrowCheck.BC.Env.AllValidLifetimes Γ { bindings := Ω.bindings.map f })
+    (hvalid : BorrowCheck.BC.Env.ValidLifetimes Γ { bindings := Ω.bindings.map f })
     (h : WPBlock D Δ Γ { bindings := Ω.bindings.map f } b Q) : WPBlock D Δ Γ Ω b Q := by
   refine wpBlock_directReorg (BorrowCheck.BC.DirectReorg.subtype rfl ?_ hvalid) h
-  rw [BorrowCheck.BC.EnvSubtype.iff_forall₂, List.forall₂_map_right_iff]
+  rw [BorrowCheck.BC.Env.Subtype.iff_forall₂, List.forall₂_map_right_iff]
   exact List.forall₂_same.mpr hsub
 
 /-- Eval-Switch-Symbolic, as a weakest precondition: an `if` on a symbolic
@@ -50,13 +50,13 @@ theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Value → String × Bor
     value of `s` (`Env.Expand`). -/
 theorem wpStmt_switchSymbolic {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω Ω_true Ω_false : BorrowCheck.BC.Env}
-    {p : BorrowCheck.BC.Place} {π : BorrowCheck.BC.Path} {s : BorrowCheck.BC.SymbolId}
+    {p : BorrowCheck.BC.Place} {π : BorrowCheck.BC.Path} {s : BorrowCheck.BC.SymbolicId}
     {branches : BorrowCheck.BC.PartialMap BorrowCheck.BC.Literal.Val BorrowCheck.BC.Block}
     {b_true b_false : BorrowCheck.BC.Block} {Q : BorrowCheck.BC.Outcome → Prop}
     (hdom : branches.dom = {.bool true, .bool false})
     (htrue : branches[BorrowCheck.BC.Literal.Val.bool true]? = some b_true)
     (hfalse : branches[BorrowCheck.BC.Literal.Val.bool false]? = some b_false)
-    (hacc : BorrowCheck.BC.EnvAccess Γ Ω p .immut (.symbolic s .bool) π)
+    (hacc : BorrowCheck.BC.Env.PlaceProj Γ Ω p .immut (.symbolic s .bool) π)
     (hexpT : BorrowCheck.BC.Env.Expand s true Ω Ω_true)
     (hT : WPBlock D Δ Γ Ω_true b_true Q)
     (hexpF : BorrowCheck.BC.Env.Expand s false Ω Ω_false)
@@ -134,7 +134,7 @@ theorem borrowChecks_move_after_copy' (ext : Externals) :
     -- _7 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_7", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _6 = move x.1
@@ -207,7 +207,7 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
   -- _7 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_7", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _6 = move x.1
@@ -306,7 +306,7 @@ theorem borrowChecks_fu_move_after_copy' (ext : Externals) :
     -- _6 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_6", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _y_5 = A(3isize, move x.1)
@@ -382,7 +382,7 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
   -- _6 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_6", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _z_5 = A(4isize, move x.1)
@@ -659,7 +659,7 @@ theorem borrowChecks_move_after_move' (ext : Externals) :
     -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _7 = move x.1
@@ -734,7 +734,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s1 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨1⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- y = B(move _5, move x.1)
@@ -767,7 +767,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.0
@@ -1159,7 +1159,7 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
     -- _10 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_10", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- z = B(move _7, move x.1)
@@ -1263,7 +1263,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _y_4 = B(move x.0, move _5)
@@ -1297,7 +1297,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s1 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨1⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _z_6 = B(move _7, move x.1)
@@ -1794,7 +1794,7 @@ theorem borrowChecks_copy_after_assign_after_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -1912,7 +1912,7 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -2030,7 +2030,7 @@ theorem borrowChecks_borrow_after_assign_after_move' (ext : Externals) :
   -- _10 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_10", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -2172,7 +2172,7 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -2324,7 +2324,7 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.1
@@ -2425,7 +2425,7 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.1

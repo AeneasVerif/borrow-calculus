@@ -20,7 +20,7 @@ namespace BorrowCheck.BC
     `Rv-SharedBorrow-Loan` and `Rv-FnPtr` conclude on `Ω` and `τ_fn`). -/
 @[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
 inductive EvalRv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (rv : Rvalue) :
-    Value → Env → Prop where
+    Ty → Env → Prop where
   /-- An operand is an rvalue (Lean-only).
 
       The reference uses one and the same judgement for operands and rvalues, so
@@ -34,12 +34,12 @@ inductive EvalRv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (rv : Rv
   /-- Rv-MutableBorrow -/
   | mutBorrow : ∀ {τ Ω' p τ_c τ_p π} {α β : Lifetime},
       rv = .mutBorrow p →
-      EnvAccess Γ Ω p .mut τ_c π →
+      Env.PlaceProj Γ Ω p .mut τ_c π →
       Compat D τ_p τ_c →
-      Value.AllValidLifetimes Γ τ_p →
+      Ty.ValidLifetimes Γ τ_p →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
+      Env.Write Ω π (.mutLoan (some α) τ_p) Ω' →
       τ = .mutBorrow (some β) τ_p τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Fresh. The result type is named `τ_rv`, as the reference
@@ -47,44 +47,44 @@ inductive EvalRv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (rv : Rv
       `Rv-SharedBorrow-Loan`). -/
   | shrBorrowFresh : ∀ {τ_rv Ω' p τ π} {α β : Lifetime},
       rv = .shrBorrow p →
-      EnvAccess Γ Ω p .noShrDeref τ π →
+      Env.PlaceProj Γ Ω p .noDerefShr τ π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      Value.AllValidLifetimes Γ τ →
-      EnvWrite Ω π (.shrLoan (some α) τ) Ω' →
+      Ty.ValidLifetimes Γ τ →
+      Env.Write Ω π (.shrLoan (some α) τ) Ω' →
       τ_rv = .shrBorrow (some β) τ →
       EvalRv D Δ Γ Ω rv τ_rv Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {τ_rv p τ_l τ π π' P} {α β : Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
-      EnvAccess Γ Ω p .immut (.shrBorrow (some α) τ_l) π →
+      Env.PlaceProj Γ Ω p .immut (.shrBorrow (some α) τ_l) π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      Access Γ τ_l P (.deref β) τ π' →
-      Value.AllValidLifetimes Γ τ →
+      Ty.PlaceProj Γ τ_l P (.deref β) τ π' →
+      Ty.ValidLifetimes Γ τ →
       τ_rv = .shrBorrow (some β) τ →
       EvalRv D Δ Γ Ω rv τ_rv Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {τ_rv p τ_l τ π π' P} {α β : Lifetime},
       rv = .shrBorrow (p ++ P) →
-      EnvAccess Γ Ω p .noShrDeref (.shrLoan (some α) τ_l) π →
+      Env.PlaceProj Γ Ω p .noDerefShr (.shrLoan (some α) τ_l) π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      Access Γ τ_l P (.deref β) τ π' →
-      Value.AllValidLifetimes Γ τ →
+      Ty.PlaceProj Γ τ_l P (.deref β) τ π' →
+      Ty.ValidLifetimes Γ τ →
       τ_rv = .shrBorrow (some β) τ →
       EvalRv D Δ Γ Ω rv τ_rv Ω
   /-- Rv-ReservedBorrow -/
   | resBorrow : ∀ {τ Ω' p τ_p τ_c τ_f π} {α β : Lifetime},
       rv = .resBorrow p →
-      EnvAccess Γ Ω p .mut τ_c π →
+      Env.PlaceProj Γ Ω p .mut τ_c π →
       LftLive Γ α →
       LftLe Γ (some α) (some β) →
       Compat D τ_p τ_c →
       Compat D τ_p τ_f →
-      τ_p.AllValidLifetimes Γ →
-      τ_f.AllValidLifetimes Γ →
-      EnvWrite Ω π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω' →
+      τ_p.ValidLifetimes Γ →
+      τ_f.ValidLifetimes Γ →
+      Env.Write Ω π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω' →
       τ = .resBorrow (some α) τ_p (some β) τ_f →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-FnPtr: the binder of the resulting pointer type is opened with fresh
@@ -106,29 +106,29 @@ inductive EvalRv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (rv : Rv
       constraints between optional free lifetimes, so that `open(βs, C)` leaves
       no bound lifetime. -/
   | fnPtr : ∀ {Γ' : LftCtx} {f : String}
-      {f_d : FunDecl} {n : Nat} {αs : List LftVar} {τs : List Value}
-      {βs : List Lifetime} {τ_fn : Value} {C : List LftVarConstraint}
-      {C_o : List LftOptConstraint} {τs' : List Value} {τ' : Value},
+      {f_d : FunDecl} {n : Nat} {αs : List LftVar} {τs : List Ty}
+      {βs : List Lifetime} {τ_fn : Ty} {C : List LftVarConstraint}
+      {C_o : List LftOptConstraint} {τs' : List Ty} {τ' : Ty},
       rv = .fnPtr f n αs τs →
       D.HasFunDecl f f_d →
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Values.lifetimes τs) →
+      Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Tys.lifetimes τs) →
       τ_fn = D.fnSig f βs (LftVar.openFreeList (βs.map some) αs) τs →
       D.fnSig f βs (LftVar.openFreeList (βs.map some) αs) τs = .fnPtr n C τs' τ' →
       (∀ i (hi : i < αs.length),
-        LftLiveNonempty (Γ.addLives βs) (LftVar.openFree (βs.map some) αs[i])) →
-      LftVarConstraint.openBody (βs.map some) C = C_o.map LftOptConstraint.toVar →
+        LftLiveOpt (Γ.addLives βs) (LftVar.openFree (βs.map some) αs[i])) →
+      LftVarConstraint.open (βs.map some) 0 C = C_o.map LftOptConstraint.toVar →
       Γ' = Γ.extend βs C_o →
-      (∀ j (hj : j < τs.length), Value.AllLiveLifetimes Γ τs[j]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
-      (∀ j (hj : j < τs.length), f_d.moveClause j = true →
-        τs[j].isMoveable D Δ) →
-      (∀ j (hj : j < τs.length), f_d.copyClause j = true →
+      (∀ j (hj : j < τs.length), Ty.LiveLifetimes Γ τs[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs.length), f_d.varIsMove j = true →
+        τs[j].Moveable D Δ) →
+      (∀ j (hj : j < τs.length), f_d.varIsCopy j = true →
         Copyable D Δ τs[j]) →
-      (∀ j (hj : j < τs.length), f_d.forgetClause j = true →
+      (∀ j (hj : j < τs.length), f_d.varIsForget j = true →
         Forgettable D Δ Γ' ∅ false τs[j]) →
-      (∀ j (hj : j < τs.length), τs[j].symbols = ∅) →
+      (∀ j (hj : j < τs.length), τs[j].symbolicIds = ∅) →
       EvalRv D Δ Γ Ω rv τ_fn Ω
   /-- Rv-BoolNot -/
   | boolNot : ∀ {τ Ω' op},

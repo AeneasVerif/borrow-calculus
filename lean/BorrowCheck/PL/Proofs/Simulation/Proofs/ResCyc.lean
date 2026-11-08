@@ -89,7 +89,7 @@ def NoRes (ℓ₀ : LLBC.LoanId) (v : LLBC.Value) : Prop :=
 
 /-! ## Node inversions -/
 
-theorem ResStep.resLoan_node {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Value}
+theorem ResStep.resLoan_node {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Ty}
     (h : NodeCase (ResStep ℓ₀) NoJump (.resLoan ℓ w τ) v') :
     ℓ = ℓ₀ ∧ ∃ w', v' = .cyclicResLoan ℓ τ w' ∧ ResCyc ℓ₀ w w' := by
   obtain ⟨hN, hlen, hch⟩ := h
@@ -99,7 +99,7 @@ theorem ResStep.resLoan_node {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Va
     exact ⟨rfl, w', rfl, hch 0 (by simp [children])⟩
   · cases hv
 
-theorem ResStep.resBorrow_node {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Value}
+theorem ResStep.resBorrow_node {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Ty}
     (h : NodeCase (ResStep ℓ₀) NoJump (.resBorrow ℓ τ) v') :
     ℓ = ℓ₀ ∧ v' = .cyclicResBorrow ℓ τ := by
   obtain ⟨hN, _⟩ := h
@@ -108,19 +108,19 @@ theorem ResStep.resBorrow_node {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Va
   · cases hv
     exact ⟨rfl, hv'⟩
 
-theorem ResStep.not_cyclicResLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Value}
+theorem ResStep.not_cyclicResLoan {ℓ : LLBC.LoanId} {w v' : LLBC.Value} {τ : BC.Ty}
     (h : ResStep ℓ₀ (.cyclicResLoan ℓ τ w) v') : False := by
   rcases h with ⟨_, _, _, hv, _⟩ | ⟨_, hv, _⟩
   · cases hv
   · cases hv
 
-theorem ResStep.not_cyclicResBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Value}
+theorem ResStep.not_cyclicResBorrow {ℓ : LLBC.LoanId} {v' : LLBC.Value} {τ : BC.Ty}
     (h : ResStep ℓ₀ (.cyclicResBorrow ℓ τ) v') : False := by
   rcases h with ⟨_, _, _, hv, _⟩ | ⟨_, hv, _⟩
   · cases hv
   · cases hv
 
-theorem ResCyc.resLoan_bwd {ℓ : LLBC.LoanId} {w' x : LLBC.Value} {τ : BC.Value}
+theorem ResCyc.resLoan_bwd {ℓ : LLBC.LoanId} {w' x : LLBC.Value} {τ : BC.Ty}
     (h : ResCyc ℓ₀ x (.resLoan ℓ w' τ)) : ∃ w, x = .resLoan ℓ w τ := by
   cases h with
   | refl hv => exact ⟨w', hv.symm⟩
@@ -136,7 +136,7 @@ theorem ResCyc.resLoan_bwd {ℓ : LLBC.LoanId} {w' x : LLBC.Value} {τ : BC.Valu
   | cyclicResLoan _ hv' | box _ hv' =>
       cases hv'
 
-theorem ResCyc.resBorrow_bwd {ℓ : LLBC.LoanId} {x : LLBC.Value} {τ : BC.Value}
+theorem ResCyc.resBorrow_bwd {ℓ : LLBC.LoanId} {x : LLBC.Value} {τ : BC.Ty}
     (h : ResCyc ℓ₀ x (.resBorrow ℓ τ)) : x = .resBorrow ℓ τ := by
   cases h with
   | refl hv => exact hv.symm
@@ -250,7 +250,7 @@ theorem ResCyc.relNode {D : BC.DeclCtx} {H : Heap} {σ : IdSubst} {Ω Ω' : LLBC
 
 /-- `Reorg-ReservedBorrow-Cyclic` preserves the simulation invariant. -/
 theorem sim_resCyc {D : BC.DeclCtx} {S : State} {Ω Ω' : LLBC.Env} {π_l : LLBC.Path}
-    {Pi_b : LLBC.PathElems} {v_c v'_c : LLBC.Value} {τ_l τ_b : BC.Value}
+    {Pi_b : LLBC.PathElems} {v_c v'_c : LLBC.Value} {τ_l τ_b : BC.Ty}
     (hl : LLBC.EnvRead Ω π_l (.resLoan ℓ₀ v_c τ_l))
     (hb : LLBC.Read v_c Pi_b (.resBorrow ℓ₀ τ_b))
     (hwv : LLBC.Write v_c Pi_b (.cyclicResBorrow ℓ₀ τ_b) v'_c)

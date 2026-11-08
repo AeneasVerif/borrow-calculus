@@ -36,11 +36,11 @@ inductive PopFrame : State → State → Prop where
 @[rules "PL call initialization", "Call",
   typst "plCallInit" [true, true, true, true, true, true, true, true] false]
 inductive CallInit (D : BC.DeclCtx) :
-    State → String → List BC.Lifetime → List BC.Value → List BC.Operand →
+    State → String → List BC.Lifetime → List BC.Ty → List BC.Operand →
       State → BC.Block → Prop where
   | init : ∀ {S S_e : State} {f : String} {f_d : BC.FunDecl}
-      {inputs locals : List (String × BC.Value)}
-      {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+      {inputs locals : List (String × BC.Ty)}
+      {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
       {vs : List Value} {σ : BC.Subst} {vars : List (String × Value)} {b : BC.Block},
       D.HasFunDecl f f_d →
       f_d.inputs = inputs → f_d.locals = locals →

@@ -53,7 +53,7 @@ theorem LftConstraint.mem_toFinset (lifetimes : Finset Lifetime)
 Moved unchanged from the definition layer (`BC/Substitution.lean`), where the
 instantiation is now the substitution `TypeDecl.substParams` /
 `FunDecl.substParams` (`Subst`). For every `τ`,
-`Value.subst (T_d.substParams αs τs) τ = Value.substDecl T_d (αs.map LftVar.ofOpt) τs τ`
+`Ty.subst (T_d.substParams αs τs) τ = Ty.substDecl T_d (αs.map LftVar.ofOpt) τs τ`
 (bridge lemma, to be proved by the proof migration). -/
 
 /-! ### Instantiating the binders of a declaration
@@ -75,8 +75,8 @@ def TypeDecl.lftArg {L : Type} (T_d : TypeDecl) (αs : List (Option L))
 
 /-- The actual type argument substituted for a bound type variable of `T_d`.
     `none` means the variable is not bound by the declaration. -/
-def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
-    (a : String) : Option Value :=
+def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Ty)
+    (a : String) : Option Ty :=
   match T_d.typeVars.findIdx? (fun b => b.name = a) with
   | some j => τs[j]?
   | none => none
@@ -103,11 +103,11 @@ def TypeDecl.substConstraints (T_d : TypeDecl) (αs : List (Option LftVar))
     substitutes free lifetimes and closed types, for which shifting is the
     identity). -/
 @[typst "tsubst" [true, true] false]
-def Value.substDecl (T_d : TypeDecl) :
-    List (Option LftVar) → List Value → Value → Value
+def Ty.substDecl (T_d : TypeDecl) :
+    List (Option LftVar) → List Ty → Ty → Ty
   | _, _, .lit l => .lit l
   | _, τs, .var a => (T_d.tyArg τs a).getD (.var a)
-  | αs, τs, .tuple vs => .tuple (vs.map (Value.substDecl T_d αs τs))
+  | αs, τs, .tuple vs => .tuple (vs.map (Ty.substDecl T_d αs τs))
   | αs, τs, .mutBorrow α τ_p τ_c =>
       .mutBorrow (T_d.substLftVar αs α)
         (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
@@ -127,17 +127,17 @@ def Value.substDecl (T_d : TypeDecl) :
   | αs, τs, .box τ => .box (τ.substDecl T_d αs τs)
   | αs, τs, .adt U βs υs =>
       .adt U (βs.map (T_d.substLftVar αs))
-        (υs.map (Value.substDecl T_d αs τs))
+        (υs.map (Ty.substDecl T_d αs τs))
   | αs, τs, .cons U n υs ws =>
       .cons U n
-        (υs.map (Value.substDecl T_d αs τs))
-        (ws.map (Value.substDecl T_d αs τs))
+        (υs.map (Ty.substDecl T_d αs τs))
+        (ws.map (Ty.substDecl T_d αs τs))
   | αs, τs, .bot τ => .bot (τ.substDecl T_d αs τs)
   | αs, τs, .fnPtr n C υs τ =>
       let αs' := αs.map (·.map (LftVar.shift 0))
-      let τs' := τs.map (Value.shiftLft 0)
+      let τs' := τs.map (Ty.shiftLft 0)
       .fnPtr n (T_d.substConstraints αs' C)
-        (υs.map (Value.substDecl T_d αs' τs')) (τ.substDecl T_d αs' τs')
+        (υs.map (Ty.substDecl T_d αs' τs')) (τ.substDecl T_d αs' τs')
   | _, _, .symbolic s τ => .symbolic s τ
   | αs, τs, .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
@@ -160,7 +160,7 @@ instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
 
 /-- The binders of a function declaration, packaged as a type declaration.
 
-    `Value.substDecl` reads only the *names* of the binders it substitutes, so
+    `Ty.substDecl` reads only the *names* of the binders it substitutes, so
     instantiating the binders of a function declaration is exactly instantiating
     those of this declaration; the variances it has to invent are never
     observed. -/
@@ -173,8 +173,8 @@ def FunDecl.binders (f_d : FunDecl) : TypeDecl :=
 /-- `σ(τ)`: instantiate the binders of `f_d` inside `τ`, at the lifetime arguments
     `αs` and the type arguments `τs`. -/
 @[typst "tsubstfun" [true, true, true, true] false]
-def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
-    (τ : Value) : Value :=
+def Ty.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Ty)
+    (τ : Ty) : Ty :=
   τ.substDecl f_d.binders (αs.map (fun α => some (.free α))) τs
 
 /-- `σ(α)`: the actual lifetime argument substituted for a lifetime bound by
@@ -192,8 +192,8 @@ variable (bridge with the former `TypeDecl.lftArg`, `TypeDecl.tyArg`,
 `FunDecl.lftSubst`) -/
 
 theorem TypeDecl.substParams_lft (T_d : TypeDecl) (αs : List (Option Lifetime))
-    (τs : List Value) (α : Lifetime) :
-    (T_d.substParams αs τs).lft α = T_d.lftArg αs α := by
+    (τs : List Ty) (α : Lifetime) :
+    (T_d.substParams αs τs).lftVars α = T_d.lftArg αs α := by
   simp only [TypeDecl.substParams, Subst.ofParams, TypeDecl.lftArg, List.findIdx?_map,
     Function.comp_def]
   cases T_d.lifetimes.findIdx? (fun b => decide (b.name = α)) with
@@ -210,17 +210,17 @@ theorem AdtLftForgettable.iff {D : DeclCtx} {Γ : LftCtx} {T : String}
   simp only [AdtLftForgettable, TypeDecl.substParams_lft]
 
 theorem TypeDecl.substParams_ty (T_d : TypeDecl) (αs : List (Option Lifetime))
-    (τs : List Value) (a : String) :
-    (T_d.substParams αs τs).ty a = (T_d.tyArg τs a).getD (.var a) := by
+    (τs : List Ty) (a : String) :
+    (T_d.substParams αs τs).tyVars a = (T_d.tyArg τs a).getD (.var a) := by
   simp only [TypeDecl.substParams, Subst.ofParams, TypeDecl.tyArg, List.findIdx?_map,
     Function.comp_def]
   cases T_d.typeVars.findIdx? (fun b => decide (b.name = a)) with
   | none => rfl
   | some j => rfl
 
-theorem FunDecl.substParams_lft (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
+theorem FunDecl.substParams_lft (f_d : FunDecl) (αs : List Lifetime) (τs : List Ty)
     (α : Lifetime) :
-    (f_d.substParams (αs.map some) τs).lft α = f_d.lftSubst αs α := by
+    (f_d.substParams (αs.map some) τs).lftVars α = f_d.lftSubst αs α := by
   simp only [FunDecl.substParams, Subst.ofParams, FunDecl.lftSubst]
   cases f_d.lifetimes.findIdx? (fun β => decide (β = α)) with
   | none => rfl
@@ -241,10 +241,10 @@ theorem LftDead.leDead {Γ : LftCtx} {α β : Option Lifetime}
   | refl heq => exact heq ▸ hdead
   | assum hc =>
       cases hdead with
-      | mem hα hn =>
+      | dead hα hn =>
           cases hα
           exact False.elim (hn (Γ.liveValid _ hc).2)
-      | empty hα => cases hα
+      | emptyDead hα => cases hα
   | trans h₁ h₂ ih₁ ih₂ => exact ih₁ (ih₂ hdead)
   | deadLe hd => exact hd
 
@@ -273,11 +273,11 @@ theorem TypeDecl.lftArg_some_bound {L : Type} {T_d : TypeDecl}
       exact ⟨b, hb, heq ▸ h⟩
 
 /-- Is this value a bottom? -/
-def Value.isBot : Value → Bool
+def Ty.isBot : Ty → Bool
   | .bot _ => true
   | _ => false
 
-abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop :=
+abbrev Tys.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Ty) : Prop :=
   ∀ τ ∈ τs, τ.WellFormed D Δ
 
 /-- Extend a path with further projections: `π ++ pe = ⟨π.pos, π.projs ++ pe⟩`. -/
@@ -305,7 +305,7 @@ def Path.Disjoint (p p' : Path) : Prop :=
 /-- Lifetime ending selects exactly the killed target context. -/
 @[typst "lend" [true, true] false]
 noncomputable def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
-  Γ.killSet Alpha
+  Γ.kill Alpha
 
 /-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
     `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
@@ -320,107 +320,107 @@ noncomputable def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : 
     one constructor per branch.
 
     Proof-only: the definition layer mechanizes `fn_vars` as the graph relation
-    `Value.FnVars` (`BC/TypeDeclWellFormed.lean`); this membership judgement is
+    `Ty.FnVars` (`BC/TypeDeclWellFormed.lean`); this membership judgement is
     kept for the proofs until they are migrated. -/
-inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
-  | tuple : ∀ {v : Value} {a : String} {τs : List Value} {i : Nat},
+inductive Ty.InFnVars (D : DeclCtx) : Ty → String → Prop where
+  | tuple : ∀ {v : Ty} {a : String} {τs : List Ty} {i : Nat},
       v = .tuple τs →
       (hi : i < τs.length) →
       InFnVars D τs[i] a →
       InFnVars D v a
-  | box : ∀ {v : Value} {a : String} {τ : Value},
+  | box : ∀ {v : Ty} {a : String} {τ : Ty},
       v = .box τ →
       InFnVars D τ a →
       InFnVars D v a
-  | shrBorrow : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {v : Ty} {a : String} {α : Option Lifetime} {τ : Ty},
       v = .shrBorrow α τ →
       InFnVars D τ a →
       InFnVars D v a
-  | mutLoan : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {v : Ty} {a : String} {α : Option Lifetime} {τ : Ty},
       v = .mutLoan α τ →
       InFnVars D τ a →
       InFnVars D v a
-  | shrLoan : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {v : Ty} {a : String} {α : Option Lifetime} {τ : Ty},
       v = .shrLoan α τ →
       InFnVars D τ a →
       InFnVars D v a
-  | mutBorrowPromised : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrowPromised : ∀ {v : Ty} {a : String} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
       InFnVars D τ_p a →
       InFnVars D v a
-  | mutBorrowCurrent : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrowCurrent : ∀ {v : Ty} {a : String} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
       InFnVars D τ_c a →
       InFnVars D v a
-  | resBorrowPromised : ∀ {v : Value} {a : String} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrowPromised : ∀ {v : Ty} {a : String} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
       InFnVars D τ_p a →
       InFnVars D v a
-  | resBorrowFuture : ∀ {v : Value} {a : String} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrowFuture : ∀ {v : Ty} {a : String} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
       InFnVars D τ_f a →
       InFnVars D v a
-  | resLoanPromised : ∀ {v : Value} {a : String} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : Value},
+  | resLoanPromised : ∀ {v : Ty} {a : String} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
       InFnVars D τ_p a →
       InFnVars D v a
-  | resLoanCurrent : ∀ {v : Value} {a : String} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : Value},
+  | resLoanCurrent : ∀ {v : Ty} {a : String} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
       InFnVars D τ_c a →
       InFnVars D v a
-  | resLoanFuture : ∀ {v : Value} {a : String} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : Value},
+  | resLoanFuture : ∀ {v : Ty} {a : String} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
       InFnVars D τ_f a →
       InFnVars D v a
-  | ifThenElseLeft : ∀ {v : Value} {a : String} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElseLeft : ∀ {v : Ty} {a : String} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
       InFnVars D τ₀ a →
       InFnVars D v a
-  | ifThenElseRight : ∀ {v : Value} {a : String} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElseRight : ∀ {v : Ty} {a : String} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
       InFnVars D τ₁ a →
       InFnVars D v a
-  | adtCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
+  | adtCall : ∀ {v : Ty} {a : String} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Ty} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      T_d.callClause j = true →
-      a ∈ τs[j].tyvars →
+      T_d.varIsCall j = true →
+      a ∈ τs[j].typeVars →
       InFnVars D v a
-  | adtNotCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
+  | adtNotCall : ∀ {v : Ty} {a : String} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Ty} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      ¬ T_d.callClause j = true →
+      ¬ T_d.varIsCall j = true →
       InFnVars D τs[j] a →
       InFnVars D v a
-  | cons : ∀ {v : Value} {a : String} {T : String} {n : Nat} {τs υs : List Value}
+  | cons : ∀ {v : Ty} {a : String} {T : String} {n : Nat} {τs υs : List Ty}
       {k : Nat},
       v = .cons T n τs υs →
       (hk : k < υs.length) →
       InFnVars D υs[k] a →
       InFnVars D v a
-  | fnPtr : ∀ {v : Value} {a : String} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value},
+  | fnPtr : ∀ {v : Ty} {a : String} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Ty} {τ : Ty},
       v = .fnPtr n C τs τ →
-      a ∈ (Value.fnPtr n C τs τ).tyvars →
+      a ∈ (Ty.fnPtr n C τs τ).typeVars →
       InFnVars D v a
 
 /-- `fn_vars(𝒟, τ)`: the type variables of `τ` compared in the `fnptr` mode
-    (`Value.InFnVars`). -/
-def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
-  { a | Value.InFnVars D τ a }
+    (`Ty.InFnVars`). -/
+def Ty.fnVars (D : DeclCtx) (τ : Ty) : Set String :=
+  { a | Ty.InFnVars D τ a }
 
 /-! ### Former inductive definitions of `valid(τ)` and `live(τ)`
 
 Moved unchanged (renamed, without DocGen registrations) from the definition
 layer (`BC/ValidLifetimes.lean`), where `Γ ⊢ valid(τ)` and `Γ ⊢ live(τ)` are
-now `∀ α? ∈ τ, lft_valid(Γ, α?)` and `∀ α? ∈ τ, Γ ⊢ α?` (`Value.allLifetimes`,
+now `∀ α? ∈ τ, lft_valid(Γ, α?)` and `∀ α? ∈ τ, Γ ⊢ α?` (`Ty.allLifetimes`,
 `doc/BC/04-lifetimes.typ`), so that the proofs can be migrated. -/
 
 /-- Former inductive definition of `Γ ⊢ valid(τ)` — every lifetime occurring
@@ -432,213 +432,213 @@ now `∀ α? ∈ τ, lft_valid(Γ, α?)` and `∀ α? ∈ τ, Γ ⊢ α?` (`Valu
     inductive predicate with one constructor per equation, so that its lifetime
     metavariables range over optional *free* lifetimes (`doc/BC/01-grammar.typ`,
     ⚠ Convention). -/
-inductive Value.AllValidLifetimesRec : LftCtx → Value → Prop where
+inductive Ty.ValidLifetimesRec : LftCtx → Ty → Prop where
   /-- Valid-Literal -/
-  | lit : ∀ {Γ : LftCtx} {v : Value} {τ_lit : Literal.Ty},
+  | lit : ∀ {Γ : LftCtx} {v : Ty} {τ_lit : Literal.Ty},
       v = .lit τ_lit →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ v
   /-- Valid-Var -/
-  | var : ∀ {Γ : LftCtx} {v : Value} {a : String},
+  | var : ∀ {Γ : LftCtx} {v : Ty} {a : String},
       v = .var a →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ v
   /-- Valid-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {v : Value} {τs : List Value},
+  | tuple : ∀ {Γ : LftCtx} {v : Ty} {τs : List Ty},
       v = .tuple τs →
-      (∀ i (hi : i < τs.length), AllValidLifetimesRec Γ τs[i]) →
-      AllValidLifetimesRec Γ v
+      (∀ i (hi : i < τs.length), ValidLifetimesRec Γ τs[i]) →
+      ValidLifetimesRec Γ v
   /-- Valid-MutBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrow : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
-      LftLiveOpt Γ α →
-      AllValidLifetimesRec Γ τ_p →
-      AllValidLifetimesRec Γ τ_c →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      ValidLifetimesRec Γ τ_p →
+      ValidLifetimesRec Γ τ_c →
+      ValidLifetimesRec Γ v
   /-- Valid-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrBorrow α τ →
-      LftLiveOpt Γ α →
-      AllValidLifetimesRec Γ τ →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      ValidLifetimesRec Γ τ →
+      ValidLifetimesRec Γ v
   /-- Valid-ReservedBorrow -/
-  | resBorrow : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrow : ∀ {Γ : LftCtx} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
-      LftLiveOpt Γ α →
-      LftLiveOpt Γ β →
-      AllValidLifetimesRec Γ τ_p →
-      AllValidLifetimesRec Γ τ_f →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      LftValid Γ β →
+      ValidLifetimesRec Γ τ_p →
+      ValidLifetimesRec Γ τ_f →
+      ValidLifetimesRec Γ v
   /-- Valid-MutLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .mutLoan α τ →
-      LftLiveOpt Γ α →
-      AllValidLifetimesRec Γ τ →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      ValidLifetimesRec Γ τ →
+      ValidLifetimesRec Γ v
   /-- Valid-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrLoan α τ →
-      LftLiveOpt Γ α →
-      AllValidLifetimesRec Γ τ →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      ValidLifetimesRec Γ τ →
+      ValidLifetimesRec Γ v
   /-- Valid-ReservedLoan -/
-  | resLoan : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+  | resLoan : ∀ {Γ : LftCtx} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
-      LftLiveOpt Γ α →
-      LftLiveOpt Γ β →
-      AllValidLifetimesRec Γ τ_p →
-      AllValidLifetimesRec Γ τ_c →
-      AllValidLifetimesRec Γ τ_f →
-      AllValidLifetimesRec Γ v
+      LftValid Γ α →
+      LftValid Γ β →
+      ValidLifetimesRec Γ τ_p →
+      ValidLifetimesRec Γ τ_c →
+      ValidLifetimesRec Γ τ_f →
+      ValidLifetimesRec Γ v
   /-- Valid-Box -/
-  | box : ∀ {Γ : LftCtx} {v τ : Value},
+  | box : ∀ {Γ : LftCtx} {v τ : Ty},
       v = .box τ →
-      AllValidLifetimesRec Γ τ →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ τ →
+      ValidLifetimesRec Γ v
   /-- Valid-Adt -/
-  | adt : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
-      {τs : List Value},
+  | adt : ∀ {Γ : LftCtx} {v : Ty} {T : String} {αs : List (Option Lifetime)}
+      {τs : List Ty},
       v = .adt T (αs.map LftVar.ofOpt) τs →
-      (∀ i (hi : i < αs.length), LftLiveOpt Γ αs[i]) →
-      (∀ j (hj : j < τs.length), AllValidLifetimesRec Γ τs[j]) →
-      AllValidLifetimesRec Γ v
+      (∀ i (hi : i < αs.length), LftValid Γ αs[i]) →
+      (∀ j (hj : j < τs.length), ValidLifetimesRec Γ τs[j]) →
+      ValidLifetimesRec Γ v
   /-- Valid-Cons -/
-  | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value},
+  | cons : ∀ {Γ : LftCtx} {v : Ty} {T : String} {n : Nat} {τs υs : List Ty},
       v = .cons T n τs υs →
-      (∀ k (hk : k < υs.length), AllValidLifetimesRec Γ υs[k]) →
-      AllValidLifetimesRec Γ v
+      (∀ k (hk : k < υs.length), ValidLifetimesRec Γ υs[k]) →
+      ValidLifetimesRec Γ v
   /-- Valid-Bottom -/
-  | bot : ∀ {Γ : LftCtx} {v τ : Value},
+  | bot : ∀ {Γ : LftCtx} {v τ : Ty},
       v = .bot τ →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ v
   /-- Valid-Symbolic -/
-  | symbolic : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {Γ : LftCtx} {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ v
   /-- Valid-IfThenElse -/
-  | ifThenElse : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElse : ∀ {Γ : LftCtx} {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
-      AllValidLifetimesRec Γ τ₀ →
-      AllValidLifetimesRec Γ τ₁ →
-      AllValidLifetimesRec Γ v
+      ValidLifetimesRec Γ τ₀ →
+      ValidLifetimesRec Γ τ₁ →
+      ValidLifetimesRec Γ v
   /-- Valid-FnPtr -/
-  | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {Γ : LftCtx} {v : Ty} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Ty} {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
       Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
-      LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
+      LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.open (βs.map some) 0 C) →
       (∀ i (hi : i < τs.length),
-        AllValidLifetimesRec (Γ.addLives βs) (τs[i].openBody (βs.map some))) →
-      AllValidLifetimesRec (Γ.addLives βs) (τ.openBody (βs.map some)) →
-      AllValidLifetimesRec Γ v
+        ValidLifetimesRec (Γ.addLives βs) (τs[i].open (βs.map some))) →
+      ValidLifetimesRec (Γ.addLives βs) (τ.open (βs.map some)) →
+      ValidLifetimesRec Γ v
 
-/-- Former `Γ ⊢ live(C)` (used by `Value.AllLiveLifetimesRec`): the lifetimes
+/-- Former `Γ ⊢ live(C)` (used by `Ty.LiveLifetimesRec`): the lifetimes
     of the constraints `C` are live. As for `LftVarConstraint.AllValid`, the lifetimes of the
     constraints range over optional free lifetimes. -/
 def LftVarConstraint.AllLive (Γ : LftCtx) (C : List LftVarConstraint) : Prop :=
-  ∀ c ∈ C, ∃ α β : Option Lifetime, c = ⟨α, β⟩ ∧ LftLiveNonempty Γ α ∧ LftLiveNonempty Γ β
+  ∀ c ∈ C, ∃ α β : Option Lifetime, c = ⟨α, β⟩ ∧ LftLiveOpt Γ α ∧ LftLiveOpt Γ β
 
 /-- Former inductive definition of `Γ ⊢ live(τ)` — like
-    `Value.AllValidLifetimesRec`, except that every lifetime occurring in `τ` must be *live* (in particular, not `∅`) under `Γ`, including
+    `Ty.ValidLifetimesRec`, except that every lifetime occurring in `τ` must be *live* (in particular, not `∅`) under `Γ`, including
     the lifetimes of the constraints of function pointers.
     See `doc/BC/04-lifetimes.typ`. The reference only spells out the
     function-pointer case and defines the others "similarly to `valid`": there is
     one constructor per equation of `valid`, liveness replacing validity. -/
-inductive Value.AllLiveLifetimesRec : LftCtx → Value → Prop where
+inductive Ty.LiveLifetimesRec : LftCtx → Ty → Prop where
   /-- Live-Literal -/
-  | lit : ∀ {Γ : LftCtx} {v : Value} {τ_lit : Literal.Ty},
+  | lit : ∀ {Γ : LftCtx} {v : Ty} {τ_lit : Literal.Ty},
       v = .lit τ_lit →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ v
   /-- Live-Var -/
-  | var : ∀ {Γ : LftCtx} {v : Value} {a : String},
+  | var : ∀ {Γ : LftCtx} {v : Ty} {a : String},
       v = .var a →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ v
   /-- Live-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {v : Value} {τs : List Value},
+  | tuple : ∀ {Γ : LftCtx} {v : Ty} {τs : List Ty},
       v = .tuple τs →
-      (∀ i (hi : i < τs.length), AllLiveLifetimesRec Γ τs[i]) →
-      AllLiveLifetimesRec Γ v
+      (∀ i (hi : i < τs.length), LiveLifetimesRec Γ τs[i]) →
+      LiveLifetimesRec Γ v
   /-- Live-MutBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrow : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
-      LftLiveNonempty Γ α →
-      AllLiveLifetimesRec Γ τ_p →
-      AllLiveLifetimesRec Γ τ_c →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LiveLifetimesRec Γ τ_p →
+      LiveLifetimesRec Γ τ_c →
+      LiveLifetimesRec Γ v
   /-- Live-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrBorrow α τ →
-      LftLiveNonempty Γ α →
-      AllLiveLifetimesRec Γ τ →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LiveLifetimesRec Γ τ →
+      LiveLifetimesRec Γ v
   /-- Live-ReservedBorrow -/
-  | resBorrow : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrow : ∀ {Γ : LftCtx} {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
-      LftLiveNonempty Γ α →
-      LftLiveNonempty Γ β →
-      AllLiveLifetimesRec Γ τ_p →
-      AllLiveLifetimesRec Γ τ_f →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LftLiveOpt Γ β →
+      LiveLifetimesRec Γ τ_p →
+      LiveLifetimesRec Γ τ_f →
+      LiveLifetimesRec Γ v
   /-- Live-MutLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .mutLoan α τ →
-      LftLiveNonempty Γ α →
-      AllLiveLifetimesRec Γ τ →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LiveLifetimesRec Γ τ →
+      LiveLifetimesRec Γ v
   /-- Live-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {Γ : LftCtx} {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrLoan α τ →
-      LftLiveNonempty Γ α →
-      AllLiveLifetimesRec Γ τ →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LiveLifetimesRec Γ τ →
+      LiveLifetimesRec Γ v
   /-- Live-ReservedLoan -/
-  | resLoan : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+  | resLoan : ∀ {Γ : LftCtx} {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
-      LftLiveNonempty Γ α →
-      LftLiveNonempty Γ β →
-      AllLiveLifetimesRec Γ τ_p →
-      AllLiveLifetimesRec Γ τ_c →
-      AllLiveLifetimesRec Γ τ_f →
-      AllLiveLifetimesRec Γ v
+      LftLiveOpt Γ α →
+      LftLiveOpt Γ β →
+      LiveLifetimesRec Γ τ_p →
+      LiveLifetimesRec Γ τ_c →
+      LiveLifetimesRec Γ τ_f →
+      LiveLifetimesRec Γ v
   /-- Live-Box -/
-  | box : ∀ {Γ : LftCtx} {v τ : Value},
+  | box : ∀ {Γ : LftCtx} {v τ : Ty},
       v = .box τ →
-      AllLiveLifetimesRec Γ τ →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ τ →
+      LiveLifetimesRec Γ v
   /-- Live-Adt -/
-  | adt : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
-      {τs : List Value},
+  | adt : ∀ {Γ : LftCtx} {v : Ty} {T : String} {αs : List (Option Lifetime)}
+      {τs : List Ty},
       v = .adt T (αs.map LftVar.ofOpt) τs →
-      (∀ i (hi : i < αs.length), LftLiveNonempty Γ αs[i]) →
-      (∀ j (hj : j < τs.length), AllLiveLifetimesRec Γ τs[j]) →
-      AllLiveLifetimesRec Γ v
+      (∀ i (hi : i < αs.length), LftLiveOpt Γ αs[i]) →
+      (∀ j (hj : j < τs.length), LiveLifetimesRec Γ τs[j]) →
+      LiveLifetimesRec Γ v
   /-- Live-Cons -/
-  | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value},
+  | cons : ∀ {Γ : LftCtx} {v : Ty} {T : String} {n : Nat} {τs υs : List Ty},
       v = .cons T n τs υs →
-      (∀ k (hk : k < υs.length), AllLiveLifetimesRec Γ υs[k]) →
-      AllLiveLifetimesRec Γ v
+      (∀ k (hk : k < υs.length), LiveLifetimesRec Γ υs[k]) →
+      LiveLifetimesRec Γ v
   /-- Live-Bottom -/
-  | bot : ∀ {Γ : LftCtx} {v τ : Value},
+  | bot : ∀ {Γ : LftCtx} {v τ : Ty},
       v = .bot τ →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ v
   /-- Live-Symbolic -/
-  | symbolic : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {Γ : LftCtx} {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ v
   /-- Live-IfThenElse -/
-  | ifThenElse : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElse : ∀ {Γ : LftCtx} {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
-      AllLiveLifetimesRec Γ τ₀ →
-      AllLiveLifetimesRec Γ τ₁ →
-      AllLiveLifetimesRec Γ v
+      LiveLifetimesRec Γ τ₀ →
+      LiveLifetimesRec Γ τ₁ →
+      LiveLifetimesRec Γ v
   /-- Live-FnPtr -/
-  | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {Γ : LftCtx} {v : Ty} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Ty} {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
       Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
-      LftVarConstraint.AllLive (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
+      LftVarConstraint.AllLive (Γ.addLives βs) (LftVarConstraint.open (βs.map some) 0 C) →
       (∀ i (hi : i < τs.length),
-        AllLiveLifetimesRec (Γ.addLives βs) (τs[i].openBody (βs.map some))) →
-      AllLiveLifetimesRec (Γ.addLives βs) (τ.openBody (βs.map some)) →
-      AllLiveLifetimesRec Γ v
+        LiveLifetimesRec (Γ.addLives βs) (τs[i].open (βs.map some))) →
+      LiveLifetimesRec (Γ.addLives βs) (τ.open (βs.map some)) →
+      LiveLifetimesRec Γ v
 
 end BorrowCheck.BC
 

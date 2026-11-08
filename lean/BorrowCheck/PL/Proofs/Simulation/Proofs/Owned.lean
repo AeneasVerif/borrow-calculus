@@ -63,10 +63,10 @@ theorem InReg.eq_of_snoc {ρ₀ ρ : LLBC.Path} {e : LLBC.PathElem} (h : InReg �
 inductive SStep (Ω : LLBC.Env) : LLBC.Path → LLBC.Path → Prop where
   | loan : ∀ {a b : LLBC.Path} {v : LLBC.Value},
       LLBC.EnvRead Ω a v → TransparentLoan v → b = a ++ [LLBC.PathElem.loan] → SStep Ω a b
-  | mutLoan : ∀ {a ρ_b b : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Value} {w : LLBC.Value},
+  | mutLoan : ∀ {a ρ_b b : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Ty} {w : LLBC.Value},
       LLBC.EnvRead Ω a (.mutLoan ℓ τ) → LLBC.EnvRead Ω ρ_b (.mutBorrow ℓ w) →
       b = ρ_b ++ [LLBC.PathElem.deref] → SStep Ω a b
-  | cyclicMutLoan : ∀ {a ρ_b b : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Value}
+  | cyclicMutLoan : ∀ {a ρ_b b : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Ty}
       {w : LLBC.Value},
       LLBC.EnvRead Ω a (.cyclicMutLoan ℓ τ) → LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b w) →
       b = ρ_b ++ [LLBC.PathElem.cycle] → SStep Ω a b

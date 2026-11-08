@@ -46,10 +46,10 @@ inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       Value.DissolveCorr D Δ Γ ℓ₀ v_f v v'
   | inner {v v' : Value} :
       (∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-        {τ'_f : BC.Value} {τ's : List BC.Value},
+        {τ'_f : BC.Ty} {τ's : List BC.Ty},
         ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's)) →
       (∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-        {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value},
+        {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value},
         ¬ Read v Q (.cyclicMutBorrow ℓ₀ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w)) →
       SubtypeSteps D Δ Γ v v' →
       Value.DissolveCorr D Δ Γ ℓ₀ v_f v v'
@@ -58,10 +58,10 @@ inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 private theorem Value.DissolveCorr.inner_dissolveAt_id
     {ℓ₀ : LoanId} {v_f v : Value}
     (hloan : ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-      {τ'_f : BC.Value} {τ's : List BC.Value},
+      {τ'_f : BC.Ty} {τ's : List BC.Ty},
       ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's))
     (hborrow : ∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value},
+      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value},
       ¬ Read v Q (.cyclicMutBorrow ℓ₀ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w)) :
     Value.dissolveAt ℓ₀ v_f v = v :=
   Value.dissolveAt_id hloan hborrow
@@ -81,22 +81,22 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       BC.LftLe Γ α β ∧
       Value.DissolveCorr D Δ Γ ℓ₀ v_f inner inner'
   sharedBorrowOrigin : ∀ {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value}
-    {β : Option Lifetime} {τ' : BC.Value},
+    {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {β : Option Lifetime} {τ' : BC.Ty},
     EnvRead Ω₂ π (.shrBorrow ℓ α₀ τ₀ β τ') →
     ∃ π₀ α τ,
       EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ'
   cyclicMutBorrowTarget : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value},
     ℓ ≠ ℓ₀ →
     EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) →
     ∃ π' β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
       EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
       Value.DissolveCorr D Δ Γ ℓ₀ v_f v_c v'_c
   cyclicResLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-      {f : BC.Value} {ts : List BC.Value} {current : Value},
+      {f : BC.Ty} {ts : List BC.Ty} {current : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) →
     ∃ π' vis' β' ts' current',
       EnvRead Ω₂ π' (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current') ∧
@@ -137,7 +137,7 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
     (himage : ∀ {old : Value}, Read v S old →
       Value.dissolveAt ℓ₀ v_f new = Value.dissolveAt ℓ₀ v_f old)
     (hthrough : ∀ {R : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value},
+      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value},
       Read v R (.cyclicMutBorrow ℓ₀ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w) → R <+: S → R = S) :
     Value.dissolveAt ℓ₀ v_f v' = Value.dissolveAt ℓ₀ v_f v := by
   induction hwrite with
@@ -332,7 +332,7 @@ private theorem EnvWrite.dissolveAt_image_outside
     (himage : ∀ {old : Value}, EnvRead Ω p old →
       Value.dissolveAt ℓ₀ v_f new = Value.dissolveAt ℓ₀ v_f old)
     (hthrough : ∀ {ρ : Path} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value},
+      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value},
       EnvRead Ω ρ (.cyclicMutBorrow ℓ₀ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w) → ρ = p)
     (hread : EnvRead Ω q v)
     (hnotInside : ¬ Path.IsPrefix p q) :
@@ -368,7 +368,7 @@ private theorem EnvWrite.dissolveAt_image_outside
 private theorem Env.dissolve_restored_id {allowDead : Bool}
     {Ω : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
@@ -397,11 +397,11 @@ private theorem Env.dissolve_restored_id {allowDead : Bool}
     so the second write cannot pass through one. -/
 private theorem Env.dissolve_mid_no_cyclicMutBorrow {allowDead : Bool}
     {Ω Ω₁ : Env} {π_b ρ : Path}
-    {ℓ₀ : LoanId} {β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {ℓ₀ : LoanId} {β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
-    {Α'_c : BC.LftSet} {β : Option Lifetime} {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value}
+    {Α'_c : BC.LftSet} {β : Option Lifetime} {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value}
     (hread : EnvRead Ω₁ ρ (.cyclicMutBorrow ℓ₀ Α'_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w)) :
     False := by
   rcases hwrite_b.read_cases hread with
@@ -427,7 +427,7 @@ private theorem Env.dissolve_mid_no_cyclicMutBorrow {allowDead : Bool}
 private theorem Env.dissolve_outer_target {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
@@ -494,14 +494,14 @@ private theorem Env.dissolve_outer_target {allowDead : Bool}
 private theorem Env.dissolve_retained_noLoan {allowDead : Bool}
     {Ω : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     {R : PathElems} {u : Value} (hroot : Read v_c R u) :
     ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool} {α : Option Lifetime}
-      {τ'_f : BC.Value} {τ's : List BC.Value},
+      {τ'_f : BC.Ty} {τ's : List BC.Ty},
       ¬ Read u Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's) := by
   intro Q vis A α τ'_f τ's hinner
   have hpath := hwf.cmlUnique hloan
@@ -515,12 +515,12 @@ private theorem Env.dissolve_retained_noLoan {allowDead : Bool}
 private theorem Env.dissolve_retained_noBorrow {allowDead : Bool}
     {Ω : Env} {π_b : Path}
     {ℓ₀ : LoanId} {β_b : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     {R : PathElems} {u : Value} (hroot : Read v_c R u) :
     ∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {w : Value},
+      {τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {w : Value},
       ¬ Read u Q (.cyclicMutBorrow ℓ₀ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c w) := by
   intro Q A β τ'_p_0 τ'_p τ'_c_0 τ'_c w hinner
   have hpath := hwf.cmbUnique hborrow
@@ -533,7 +533,7 @@ private theorem Env.dissolve_retained_noBorrow {allowDead : Bool}
 theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α_l β_b : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty}
     {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
@@ -647,7 +647,7 @@ environment **and** the value in one induction. -/
     composed path is `π_l`. -/
 private theorem Env.dissolve_occ_of_read {allowDead : Bool}
     {Ω : Env} {π_l ρ : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
-    {α_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    {α_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hroot : EnvRead Ω ρ v) :
@@ -673,7 +673,7 @@ private theorem Env.dissolve_occ_of_read {allowDead : Bool}
     `PlaceEval` constructor. -/
 private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
     {Ω₂ : Env} {ℓ₀ : LoanId} {v_f v v' out : Value}
-    {Α_l : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
+    {Α_l : BC.LftSet} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hD : D.WellFormed)
     (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
     {pre' : Path} {P : Projs} {capa : Capa}
@@ -683,7 +683,7 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
+        ∀ {τ : BC.Ty},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ)) :
     ∃ out' π',
@@ -691,7 +691,7 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
+        ∀ {τ : BC.Ty},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ) := by
   obtain ⟨out₁, π₁, hpe₁, hpres₁⟩ := houter
@@ -714,8 +714,8 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
     and what the two-step factorisation cannot express. -/
 private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
-    {β_b α_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
-    {τs : List BC.Value} {v_c v_f : Value}
+    {β_b α_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
@@ -735,7 +735,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt Γ π_l) Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
+        ∀ {τ : BC.Ty},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
@@ -1001,22 +1001,22 @@ This replaces `Env.SharedTransform.sbToSl` outright. `Env.SharedTransform` is
 
 theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     {π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
-    {α_l : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {v_c v_f : Value}
+    {α_l : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α α' : Option Lifetime} {τ τ' : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α α' : Option Lifetime} {τ τ' : BC.Ty},
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       EnvRead Ω₂ π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
       BC.LftLive Γ α₀) :
     ∀ {π_b' : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α' : Option Lifetime} {τ' : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α' : Option Lifetime} {τ' : BC.Ty},
       EnvRead Ω₂ π_b' (.shrBorrow ℓ α₀ τ₀ α' τ') →
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω₂ π_l' (.shrLoan vis' ℓ β' v_l') ∧

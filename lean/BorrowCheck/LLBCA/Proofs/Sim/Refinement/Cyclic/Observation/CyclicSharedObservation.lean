@@ -16,7 +16,7 @@ private def Value.placeTransparentChild : Value → Option Value
 private theorem SharedSubtypeVT.adt_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {T : String}
-    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
     (hal : v.AllValidLifetimes Γ)
     (hc : v.placeTransparentChild = some child) :
@@ -48,8 +48,8 @@ private theorem SharedSubtypeVT.adt_transparent
 private theorem SharedSubtypeVT.cml_adt_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {T : String}
-    {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {T : String}
+    {αs : List (Option BC.LftVar)} {τs' : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
@@ -72,8 +72,8 @@ private theorem SharedSubtypeVT.cml_adt_future
 private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {current : Value}
-    {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {current : Value}
+    {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
     (hl : BC.LftLive Γ β₀)
     (h : SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α p current vis β₀ β f ts) (.adt T αs τs)) :
     False := by
@@ -98,7 +98,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-      {τs τs' : List BC.Value} {vs : List Value},
+      {τs τs' : List BC.Ty} {vs : List Value},
       out = .adt T c cons αs τs vs →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
       SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
@@ -232,7 +232,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild hΩ.declsWf
       have hbase := hΩ.toWellFormed.cml_payload_view hr hborrow hm
-      have hsource := BC.SubtypeM.transRule hbase hview
+      have hsource := BC.SubtypeM.trans hbase hview
       subst P
       subst out
       obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
@@ -250,7 +250,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-      apply BC.SubtypeM.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl)
+      apply BC.SubtypeM.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.emptyDead rfl)
       rw [hentry, hc]
       exact hobs
 
@@ -263,7 +263,7 @@ theorem PlaceEval.snapshot_shared_constructor
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
+    {τs τs' : List BC.Ty} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)

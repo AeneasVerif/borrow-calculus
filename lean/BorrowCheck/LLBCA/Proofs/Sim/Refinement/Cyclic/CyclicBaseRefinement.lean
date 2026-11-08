@@ -72,7 +72,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
 theorem EnvWrite.refine_cyclicBase_raw
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -99,7 +99,7 @@ theorem EnvWrite.refine_cyclicBase_raw
 theorem EnvWrite.refine_cyclicBase_images
     {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
@@ -155,7 +155,7 @@ theorem EnvWrite.refine_cyclicBase_images
 theorem EnvWrite.refine_cyclicBase
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -271,7 +271,7 @@ image. The write can change that current, but only decreases its image. -/
 theorem EnvWrite.rebase_cyclicBase_from_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime}
-    {vis : Bool} {future₀ future old f_l : BC.Value} {suffix ts_l : List BC.Value}
+    {vis : Bool} {future₀ future old f_l : BC.Ty} {suffix ts_l : List BC.Ty}
     {current : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))

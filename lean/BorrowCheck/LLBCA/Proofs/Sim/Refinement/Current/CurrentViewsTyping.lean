@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     well-formedness facts, not from an assumed ordinary subtype. -/
 theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (h : CurrentViews D Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
@@ -26,7 +26,7 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {σ : BC.Value}
+    {v w : Value} {σ : BC.Ty}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)

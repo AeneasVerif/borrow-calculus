@@ -21,7 +21,7 @@ open BorrowCheck.BC (LftCtx LftLive LftDead)
 
     Proof-side auxiliary: the reference no longer defines an LLBCα endability
     predicate, and no LLBCα rule uses this one. It mirrors BC endability
-    (`BC.Value.Endable`) on the BC projection of the value, and is used by the
+    (`BC.Ty.Endable`) on the BC projection of the value, and is used by the
     simulation proofs (in particular for lifetime ending, where the context is
     `Γ.killSet Α`). Subvalues omitted from BC are not traversed. -/
 def Value.Endable
@@ -40,9 +40,9 @@ def Value.Endable
   /- Like the cyclic case below, a dead mutable borrow records that its *BC
      projection* is endable. Answering `True` would make LLBCα's `Endable`
      strictly weaker than BC's on this constructor, which breaks
-     `Value.Endable v → BC.Value.Endable v.toBC`. -/
+     `Value.Endable v → BC.Ty.Endable v.toBC`. -/
   | .deadMutBorrow α _ τ_p _ τ_c _ =>
-      (BC.Value.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ
+      (BC.Ty.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ
   | .cyclicMutLoan _ _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .cyclicMutBorrow _ _ β _ τ_p _ τ_c _ =>
@@ -53,7 +53,7 @@ def Value.Endable
            `(Γ ⊢ dead(β) → Γ ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
          i.e. the recursion into `τ_c` is unconditional and only the give-back
          check is guarded. -/
-      (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
+      (BC.Ty.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
   | .virtualMutLoan _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .fakeMutLoan _ v =>
@@ -66,16 +66,16 @@ def Value.Endable
       (latestFuture τ_p τs).Endable D Δ.toBC Γ ∧
       (LftDead Γ β → BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f)
   | .activatedResBorrow α τ_p β τ_f _ =>
-      (BC.Value.resBorrow α τ_p β τ_f).Endable D Δ.toBC Γ
+      (BC.Ty.resBorrow α τ_p β τ_f).Endable D Δ.toBC Γ
   | .cyclicResBorrow _ _ _ β _ τ_f τ_p τs =>
-      (BC.Value.mutBorrow β τ_f (latestFuture τ_p τs)).Endable D Δ.toBC Γ
+      (BC.Ty.mutBorrow β τ_f (latestFuture τ_p τs)).Endable D Δ.toBC Γ
   | .resLoan res _ _ α τ_p v_c _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ ∧
       (res = true → v_c.Endable D Δ Γ ∧
         (LftDead Γ α → BC.Subtype D Δ.toBC Γ ∅
           (.mutBorrow α τ_p v_c.toBC) (.bot (.mutBorrow α τ_p v_c.toBC))))
   | .activatedResLoan α τ_p τ_c β τ_f _ =>
-      (BC.Value.resLoan α τ_p τ_c β τ_f).Endable D Δ.toBC Γ
+      (BC.Ty.resLoan α τ_p τ_c β τ_f).Endable D Δ.toBC Γ
   | .cyclicResLoan _ _ _ _ _ τ_f τs _ =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .box v => v.Endable D Δ Γ
@@ -86,7 +86,7 @@ def Value.Endable
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else
-        ∃ αs, αs? = some αs ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
+        ∃ αs, αs? = some αs ∧ (BC.Ty.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
   | .fnPtr .. => True

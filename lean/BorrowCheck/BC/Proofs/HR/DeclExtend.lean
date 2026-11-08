@@ -32,7 +32,7 @@ def TypeDecl.extendArgs (T_d : TypeDecl) (αs : List (Option LftVar))
     βs.map (fun β => some (.free β))
 
 theorem TypeDecl.extendLfts_tyArg {T_d : TypeDecl} {βs : List Lifetime}
-    {τs : List Value} {a : String} :
+    {τs : List Ty} {a : String} :
     (T_d.extendLfts βs).tyArg τs a = T_d.tyArg τs a := rfl
 
 private theorem TypeDecl.findIdx?_eq_none_of_not_bound {T_d : TypeDecl} {γ : Lifetime}
@@ -91,59 +91,59 @@ theorem TypeDecl.lftArg_extend_none {T_d : TypeDecl} {αs : List (Option LftVar)
 /-- Shifting at the binder `k` leaves no lifetime bound by `k`. -/
 theorem LftVar.bind_openLft_map_shift (k : Nat) (bs : List (Option Lifetime))
     (x : Option LftVar) :
-    (x.map (LftVar.shift k)).bind (LftVar.openLft k bs) = x.map (LftVar.shift k) := by
+    (x.map (LftVar.shift k)).bind (LftVar.open bs k) = x.map (LftVar.shift k) := by
   rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
   · rfl
   · rfl
   · by_cases hd : k ≤ d
-    · simp [LftVar.shift, LftVar.openLft, hd, show d + 1 ≠ k by omega]
-    · simp [LftVar.shift, LftVar.openLft, hd, show d ≠ k by omega]
+    · simp [LftVar.shift, LftVar.open, hd, show d + 1 ≠ k by omega]
+    · simp [LftVar.shift, LftVar.open, hd, show d ≠ k by omega]
 
 /-- Shifting at the binder `k` leaves nothing for opening at `k` to replace. -/
-theorem Value.openLft_shiftLft (bs : List (Option Lifetime)) (τ : Value) :
-    ∀ k, (τ.shiftLft k).openLft k bs = τ.shiftLft k := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ k, (τ.shiftLft k).openLft k bs = τ.shiftLft k)
+theorem Ty.openLft_shiftLft (bs : List (Option Lifetime)) (τ : Ty) :
+    ∀ k, (τ.shiftLft k).open bs k = τ.shiftLft k := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ k, (τ.shiftLft k).open bs k = τ.shiftLft k)
     (motive_2 := fun τs => ∀ k,
-      (τs.map (Value.shiftLft k)).map (Value.openLft k bs) = τs.map (Value.shiftLft k))
+      (τs.map (Ty.shiftLft k)).map (Ty.open bs k) = τs.map (Ty.shiftLft k))
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.shiftLft, Value.openLft]
+  case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.open]
   case tuple =>
     intro τs ih k
-    simp only [Value.shiftLft, Value.openLft, ih k]
+    simp only [Ty.shiftLft, Ty.open, ih k]
   case mutBorrow =>
     intro α p q ihp ihq k
-    simp only [Value.shiftLft, Value.openLft, ihp k, ihq k, LftVar.bind_openLft_map_shift]
+    simp only [Ty.shiftLft, Ty.open, ihp k, ihq k, LftVar.bind_openLft_map_shift]
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i ih k
-    simp only [Value.shiftLft, Value.openLft, ih k, LftVar.bind_openLft_map_shift]
+    simp only [Ty.shiftLft, Ty.open, ih k, LftVar.bind_openLft_map_shift]
   case box | bot =>
     intros
     rename_i ih k
-    simp only [Value.shiftLft, Value.openLft, ih k]
+    simp only [Ty.shiftLft, Ty.open, ih k]
   case resBorrow =>
     intro α p β f ihp ihf k
-    simp only [Value.shiftLft, Value.openLft, ihp k, ihf k, LftVar.bind_openLft_map_shift]
+    simp only [Ty.shiftLft, Ty.open, ihp k, ihf k, LftVar.bind_openLft_map_shift]
   case resLoan =>
     intro α p q β f ihp ihq ihf k
-    simp only [Value.shiftLft, Value.openLft, ihp k, ihq k, ihf k,
+    simp only [Ty.shiftLft, Ty.open, ihp k, ihq k, ihf k,
       LftVar.bind_openLft_map_shift]
   case adt =>
     intro T αs τs ih k
-    simp only [Value.shiftLft, Value.openLft, ih k, List.map_map, Function.comp_def,
+    simp only [Ty.shiftLft, Ty.open, ih k, List.map_map, Function.comp_def,
       LftVar.bind_openLft_map_shift]
   case cons =>
     intro T n τs υs ih ihυ k
-    simp only [Value.shiftLft, Value.openLft, ih k, ihυ k]
+    simp only [Ty.shiftLft, Ty.open, ih k, ihυ k]
   case fnPtr =>
     intro n C τs τ ihs ih k
-    simp only [Value.shiftLft, Value.openLft, ihs (k + 1), ih (k + 1),
-      LftVarConstraint.shift, LftVarConstraint.openLft, List.map_map, Function.comp_def,
+    simp only [Ty.shiftLft, Ty.open, ihs (k + 1), ih (k + 1),
+      LftVarConstraint.shift, LftVarConstraint.open, List.map_map, Function.comp_def,
       LftVar.bind_openLft_map_shift]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
-    simp only [Value.shiftLft, Value.openLft, ih₀ k, ih₁ k]
+    simp only [Ty.shiftLft, Ty.open, ih₀ k, ih₁ k]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k
@@ -182,20 +182,20 @@ theorem TypeDecl.substLftVar_openLft_extend {T_d : TypeDecl} {βs : List Lifetim
     (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) (k : Nat) (αs : List (Option LftVar))
     {α : Option LftVar} (hα : ∀ β ∈ βs, β ∉ LftVar.freeLifetimes α) :
     (T_d.substLftVar (αs.map (·.map (LftVar.shift k))) α).bind
-        (LftVar.openLft k (βs.map some)) =
+        (LftVar.open (βs.map some) k) =
       (T_d.extendLfts βs).substLftVar (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs)
-        (α.bind (LftVar.openLft k (βs.map some))) := by
+        (α.bind (LftVar.open (βs.map some) k)) := by
   rcases α with _ | ⟨γ⟩ | ⟨d, i⟩
   · rfl
   · have hγ : γ ∉ βs := fun h => hα γ h (by simp [LftVar.freeLifetimes, LftVar.toFree?])
-    simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.openLft]
+    simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.open]
     by_cases hb : γ ∈ T_d.boundLifetimes
     · rw [TypeDecl.lftArg_extend_of_bound hb,
         ← TypeDecl.lftArg_map (f := (·.map (LftVar.shift k))) rfl,
         LftVar.bind_openLft_map_shift]
     · rw [TypeDecl.lftArg_extend_none hb hγ]
       simp only [TypeDecl.lftArg, TypeDecl.findIdx?_eq_none_of_not_bound hb, Option.bind_none]
-  · simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.openLft]
+  · simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.open]
     by_cases hd : d = k
     · simp only [hd, if_true, List.getElem?_map]
       cases hi : βs[i]? with
@@ -207,7 +207,7 @@ theorem TypeDecl.substLftVar_openLft_extend {T_d : TypeDecl} {βs : List Lifetim
     · simp only [hd, if_false]
 
 /-- The type-argument lookup commutes with mapping the arguments. -/
-theorem TypeDecl.tyArg_map_ext {T_d : TypeDecl} {τs : List Value} {e : Value → Value}
+theorem TypeDecl.tyArg_map_ext {T_d : TypeDecl} {τs : List Ty} {e : Ty → Ty}
     {a : String} : T_d.tyArg (τs.map e) a = (T_d.tyArg τs a).map e := by
   cases h : T_d.typeVars.findIdx? (fun b => b.name = a) with
   | none => simp [TypeDecl.tyArg, h]
@@ -217,12 +217,12 @@ theorem TypeDecl.tyArg_map_ext {T_d : TypeDecl} {τs : List Value} {e : Value �
 theorem TypeDecl.substConstraints_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
     (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) (k : Nat) (αs : List (Option LftVar))
     {C : List LftVarConstraint} (hC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes C) :
-    LftVarConstraint.openLft k (βs.map some)
+    LftVarConstraint.open (βs.map some) k
         (T_d.substConstraints (αs.map (·.map (LftVar.shift k))) C) =
       (T_d.extendLfts βs).substConstraints
         (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs)
-        (LftVarConstraint.openLft k (βs.map some) C) := by
-  simp only [LftVarConstraint.openLft, TypeDecl.substConstraints, List.map_map,
+        (LftVarConstraint.open (βs.map some) k C) := by
+  simp only [LftVarConstraint.open, TypeDecl.substConstraints, List.map_map,
     Function.comp_def]
   refine List.map_congr_left (fun c hc => ?_)
   have hs : ∀ β ∈ βs, β ∉ LftVar.freeLifetimes c.shorter := fun β hβ hm =>
@@ -236,74 +236,74 @@ private theorem fresh_of {βs : List Lifetime} {X Y : Finset Lifetime}
     (h : ∀ β ∈ βs, β ∉ X) (hs : Y ⊆ X) : ∀ β ∈ βs, β ∉ Y :=
   fun β hβ hm => h β hβ (hs hm)
 
-private theorem fresh_list_full {βs : List Lifetime} {X : Finset Lifetime} {τs : List Value}
+private theorem fresh_list_full {βs : List Lifetime} {X : Finset Lifetime} {τs : List Ty}
     (h : ∀ β ∈ βs, β ∉ X) (hs : τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ⊆ X) :
     ∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.fullLifetimes :=
-  fun β hβ _ hτ hm => h β hβ (hs (Values.mem_foldl_fullLifetimes hτ hm))
+  fun β hβ _ hτ hm => h β hβ (hs (Tys.mem_foldl_fullLifetimes hτ hm))
 
 /-- **Instantiation commutes with opening at fresh lifetimes.** Instantiating
     `T_d` at the arguments shifted past `k` binders and then opening the binder
     `k` with fresh `β⃗` is opening first and then instantiating the extension of
     `T_d` with `β⃗`, the fresh lifetimes being instantiated by themselves. -/
-theorem Value.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
-    (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) (τ : Value) :
-    ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
+theorem Ty.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
+    (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) (τ : Ty) :
+    ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Ty),
       (∀ β ∈ βs, β ∉ τ.fullLifetimes) →
-      (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k))).openLft
-          k (βs.map some) =
-        (τ.openLft k (βs.map some)).substDecl (T_d.extendLfts βs)
-          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Value.shiftLft k)) := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
+      (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Ty.shiftLft k))).open
+          (βs.map some) k =
+        (τ.open (βs.map some) k).substDecl (T_d.extendLfts βs)
+          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k)) := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Ty),
       (∀ β ∈ βs, β ∉ τ.fullLifetimes) →
-      (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k))).openLft
-          k (βs.map some) =
-        (τ.openLft k (βs.map some)).substDecl (T_d.extendLfts βs)
-          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Value.shiftLft k)))
-    (motive_2 := fun τs => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
+      (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Ty.shiftLft k))).open
+          (βs.map some) k =
+        (τ.open (βs.map some) k).substDecl (T_d.extendLfts βs)
+          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k)))
+    (motive_2 := fun τs => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Ty),
       (∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.fullLifetimes) →
-      (τs.map (Value.substDecl T_d (αs.map (·.map (LftVar.shift k)))
-          (ρs.map (Value.shiftLft k)))).map (Value.openLft k (βs.map some)) =
-        (τs.map (Value.openLft k (βs.map some))).map (Value.substDecl (T_d.extendLfts βs)
-          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Value.shiftLft k))))
+      (τs.map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift k)))
+          (ρs.map (Ty.shiftLft k)))).map (Ty.open (βs.map some) k) =
+        (τs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.extendLfts βs)
+          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k))))
     (t := τ)
-  case lit | symbolic => intros; simp only [Value.substDecl, Value.openLft]
+  case lit | symbolic => intros; simp only [Ty.substDecl, Ty.open]
   case var =>
     intro a k αs ρs _
-    simp only [Value.substDecl, Value.openLft, TypeDecl.extendLfts_tyArg,
+    simp only [Ty.substDecl, Ty.open, TypeDecl.extendLfts_tyArg,
       TypeDecl.tyArg_map_ext]
     cases T_d.tyArg ρs a with
-    | none => simp only [Option.map_none, Option.getD_none, Value.openLft]
-    | some ρ => simp only [Option.map_some, Option.getD_some, Value.openLft_shiftLft]
+    | none => simp only [Option.map_none, Option.getD_none, Ty.open]
+    | some ρ => simp only [Option.map_some, Option.getD_some, Ty.openLft_shiftLft]
   case tuple =>
     intro τs ih k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [ih k αs ρs (fresh_list_full h subset_rfl)]
   case mutBorrow =>
     intro α p q ihp ihq k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [TypeDecl.substLftVar_openLft_extend hT k αs (fresh_of h (by intro x hx; simp [hx])),
       ihp k αs ρs (fresh_of h (by intro x hx; simp [hx])),
       ihq k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i α p ih k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [TypeDecl.substLftVar_openLft_extend hT k αs (fresh_of h (by intro x hx; simp [hx])),
       ih k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case box | bot =>
     intros
     rename_i p ih k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [ih k αs ρs h]
   case resBorrow =>
     intro α p β f ihp ihf k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [TypeDecl.substLftVar_openLft_extend hT k αs (fresh_of h (by intro x hx; simp [hx])),
       TypeDecl.substLftVar_openLft_extend hT k αs (α := β)
         (fresh_of h (by intro x hx; simp [hx])),
@@ -311,8 +311,8 @@ theorem Value.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
       ihf k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case resLoan =>
     intro α p q β f ihp ihq ihf k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [TypeDecl.substLftVar_openLft_extend hT k αs (fresh_of h (by intro x hx; simp [hx])),
       TypeDecl.substLftVar_openLft_extend hT k αs (α := β)
         (fresh_of h (by intro x hx; simp [hx])),
@@ -321,8 +321,8 @@ theorem Value.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
       ihf k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case adt =>
     intro T γs τs ih k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [ih k αs ρs (fresh_list_full h Finset.subset_union_right)]
     congr 1
     simp only [List.map_map, Function.comp_def]
@@ -334,30 +334,30 @@ theorem Value.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
     exact ⟨γ, hγ, by simpa [LftVar.freeLifetimes] using hx⟩
   case cons =>
     intro T n τs υs ih ihυ k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [ih k αs ρs (fresh_list_full h Finset.subset_union_left),
       ihυ k αs ρs (fresh_list_full h Finset.subset_union_right)]
   case fnPtr =>
     intro n C τs τ ihs ih k αs ρs h
-    simp only [Value.fullLifetimes] at h
+    simp only [Ty.fullLifetimes] at h
     have hA : (αs.map (·.map (LftVar.shift k))).map (·.map (LftVar.shift 0)) =
         (αs.map (·.map (LftVar.shift 0))).map (·.map (LftVar.shift (k + 1))) := by
       simp only [List.map_map, Function.comp_def, Option.map_map,
         LftVar.shift_shift (Nat.zero_le k)]
-    have hR : (ρs.map (Value.shiftLft k)).map (Value.shiftLft 0) =
-        (ρs.map (Value.shiftLft 0)).map (Value.shiftLft (k + 1)) := by
+    have hR : (ρs.map (Ty.shiftLft k)).map (Ty.shiftLft 0) =
+        (ρs.map (Ty.shiftLft 0)).map (Ty.shiftLft (k + 1)) := by
       simp only [List.map_map, Function.comp_def,
-        fun τ => Value.shiftLft_shiftLft τ 0 k (Nat.zero_le k)]
-    simp only [Value.substDecl, Value.openLft, TypeDecl.extendArgs_map_shift, hA, hR]
+        fun τ => Ty.shiftLft_shiftLft τ 0 k (Nat.zero_le k)]
+    simp only [Ty.substDecl, Ty.open, TypeDecl.extendArgs_map_shift, hA, hR]
     rw [TypeDecl.substConstraints_openLft_extend hT (k + 1) _
         (fresh_of h (by intro x hx; simp [hx])),
       ihs (k + 1) _ _ (fresh_list_full h (by intro x hx; simp [hx])),
       ih (k + 1) _ _ (fresh_of h (by intro x hx; simp [hx]))]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k αs ρs h
-    simp only [Value.fullLifetimes] at h
-    simp only [Value.substDecl, Value.openLft]
+    simp only [Ty.fullLifetimes] at h
+    simp only [Ty.substDecl, Ty.open]
     rw [ih₀ k αs ρs (fresh_of h (by intro x hx; simp [hx])),
       ih₁ k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case nil => intros; rfl
@@ -436,26 +436,26 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       LftDead (Γ.extendPre βs' C') a := by
     intro a hd hne
     cases hd with
-    | @mem y hdeq hy =>
+    | @dead y hdeq hy =>
         subst hdeq
-        exact .mem rfl (fun h => (LftCtx.mem_extendPre_live.mp h).elim hy
+        exact .dead rfl (fun h => (LftCtx.mem_extendPre_live.mp h).elim hy
           (fun hb => hne y hb rfl))
-    | empty hdeq =>
+    | emptyDead hdeq =>
         subst hdeq
-        exact (.empty rfl)
+        exact (.emptyDead rfl)
   have hQd : ∀ {a}, LftDead (Γ_d.extendPre βs C) a →
       LftDead Γ_d a ∧ ∀ β ∈ βs, a ≠ some β := by
     intro a hd
     cases hd with
-    | @mem y hdeq hy =>
+    | @dead y hdeq hy =>
         subst hdeq
-        refine ⟨.mem rfl (fun h => hy (LftCtx.mem_extendPre_live.mpr (Or.inl h))), ?_⟩
+        refine ⟨.dead rfl (fun h => hy (LftCtx.mem_extendPre_live.mpr (Or.inl h))), ?_⟩
         rintro β hβ heq
         cases heq
         exact hy (LftCtx.mem_extendPre_live.mpr (Or.inr hβ))
-    | empty hdeq =>
+    | emptyDead hdeq =>
         subst hdeq
-        exact ⟨(.empty rfl), fun _ _ h => by cases h⟩
+        exact ⟨(.emptyDead rfl), fun _ _ h => by cases h⟩
   /- a lifetime dead on the source side (and not fresh) maps to a dead one -/
   have hdS : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extendPre βs' C') (s a) := by
     intro a hd
@@ -474,12 +474,12 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       LftDead (Γ.extend βs' C') (s (some u)) := by
     intro c hc u hcs hcl
     rcases hfree u with hu | ⟨y, hy⟩
-    · rw [hu]; exact (.empty rfl)
+    · rw [hu]; exact (.emptyDead rfl)
     · rw [hy, hE]
       by_cases hyl : y ∈ (Γ.extendPre βs' C').live
       · exact LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
           ⟨hyl, _, hcm hc, by rw [hcs, hy], hcl⟩)
-      · exact LftDead.killSet_mono _ (.mem rfl hyl)
+      · exact LftDead.killSet_mono _ (.dead rfl hyl)
   have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs' C') (s (some k)) := by
     intro k hk
     obtain ⟨_, c, hcC, hcs, hcl⟩ := LftCtx.mem_extendKilled.mp hk
@@ -504,19 +504,19 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       · rw [hE]
         exact hle'.killSet_mono _
     · rcases hfree u with hu | ⟨y, hy⟩
-      · rw [hu]; exact .deadLe (.empty rfl)
+      · rw [hu]; exact .deadLe (.emptyDead rfl)
       · by_cases hyl : y ∈ (Γ.extendPre βs' C').live
         · rcases hfree v with hv | ⟨y', hy'⟩
           · refine .deadLe (hkill hcC hcs ?_)
-            rw [hcl, hv]; exact (.empty rfl)
+            rw [hcl, hv]; exact (.emptyDead rfl)
           · by_cases hyl' : y' ∈ (Γ.extendPre βs' C').live
             · rw [hy, hy', hE]
               exact (LftLe.assum (LftCtx.mem_extendPre_constraints_of (hcm hcC)
                 (by rw [hcs, hy]) (by rw [hcl, hy']) hyl hyl')).killSet_mono _
             · refine .deadLe (hkill hcC hcs ?_)
-              rw [hcl, hy']; exact .mem rfl hyl'
+              rw [hcl, hy']; exact .dead rfl hyl'
         · rw [hy, hE]
-          exact .deadLe (LftDead.killSet_mono _ (.mem rfl hyl))
+          exact .deadLe (LftDead.killSet_mono _ (.dead rfl hyl))
   have hlift : ∀ {a b}, LftLe (Γ_d.extendPre βs C) a b →
       LftLe (Γ.extend βs' C') (s a) (s b) := by
     intro a b h
@@ -529,7 +529,7 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
     intro a hd
     rw [hEd] at hd
     cases hd with
-    | @mem x hdeq hx =>
+    | @dead x hdeq hx =>
         subst hdeq
         by_cases hxP : x ∈ (Γ_d.extendPre βs C).live
         · have hk : ∃ k ∈ Γ_d.extendKilled βs C,
@@ -537,10 +537,10 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
             Classical.byContradiction fun hn => hx (Finset.mem_filter.mpr ⟨hxP, hn⟩)
           obtain ⟨k, hkK, hle'⟩ := hk
           exact LftDead.leDead (hiii k hkK) (hlift hle')
-        · exact hii (.mem rfl hxP)
-    | empty hdeq =>
+        · exact hii (.dead rfl hxP)
+    | emptyDead hdeq =>
         subst hdeq
-        exact hii (.empty rfl)
+        exact hii (.emptyDead rfl)
   refine ⟨fun {a b} h => ?_, hD⟩
   induction h with
   | refl heq => exact .reflOld (congrArg s heq)
@@ -581,55 +581,55 @@ theorem TypeDecl.substLftVar_eq_self {T_d : TypeDecl} {αs : List (Option LftVar
 /-- **Instantiating at the identity.** A declaration without type arguments,
     whose lifetime arguments instantiate every free lifetime of `τ` by itself
     (and are not shifted under binders), leaves `τ` unchanged. -/
-theorem Value.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
+theorem Ty.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
     (hαs : αs.map (·.map (LftVar.shift 0)) = αs) (hty : ∀ a, T_d.tyArg [] a = none) :
-    ∀ τ : Value, (∀ x ∈ τ.fullLifetimes, T_d.lftArg αs x = some (.free x)) →
+    ∀ τ : Ty, (∀ x ∈ τ.fullLifetimes, T_d.lftArg αs x = some (.free x)) →
       τ.substDecl T_d αs [] = τ := by
-  have hl : ∀ {τs : List Value} {τ : Value} {x : Lifetime}, τ ∈ τs → x ∈ τ.fullLifetimes →
+  have hl : ∀ {τs : List Ty} {τ : Ty} {x : Lifetime}, τ ∈ τs → x ∈ τ.fullLifetimes →
       x ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ :=
-    fun hτ hx => Values.mem_foldl_fullLifetimes hτ hx
+    fun hτ hx => Tys.mem_foldl_fullLifetimes hτ hx
   intro τ
-  induction τ using Value.induct with
-  | lit | symbolic => intro; simp only [Value.substDecl]
-  | var a => intro; simp only [Value.substDecl, hty, Option.getD_none]
+  induction τ using Ty.induct with
+  | lit | symbolic => intro; simp only [Ty.substDecl]
+  | var a => intro; simp only [Ty.substDecl, hty, Option.getD_none]
   | tuple τs ih =>
       intro h
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine congrArg _ ((List.map_congr_left (fun τ hτ => ?_)).trans (List.map_id' _))
-      exact ih τ hτ (fun x hx => h x (by simpa only [Value.fullLifetimes] using hl hτ hx))
+      exact ih τ hτ (fun x hx => h x (by simpa only [Ty.fullLifetimes] using hl hτ hx))
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, ihp (fun x hx => h x (Or.inl (Or.inr hx))),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, ihp (fun x hx => h x (Or.inl (Or.inr hx))),
         ihc (fun x hx => h x (Or.inr hx)),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inl hx)))]
   | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, ih (fun x hx => h x (Or.inr hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, ih (fun x hx => h x (Or.inr hx)),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl hx))]
   | box τ ih | bot τ ih =>
       intro h
-      simp only [Value.fullLifetimes] at h
-      simp only [Value.substDecl, ih h]
+      simp only [Ty.fullLifetimes] at h
+      simp only [Ty.substDecl, ih h]
   | resLoan α p c β f ihp ihc ihf =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, ihp (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inr hx))))),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, ihp (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inr hx))))),
         ihc (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))), ihf (fun x hx => h x (Or.inr hx)),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inr hx)))]
   | resBorrow α p β f ihp ihf =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, ihp (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, ihp (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
         ihf (fun x hx => h x (Or.inr hx)),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inl (Or.inl hx)))),
         TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inr hx)))]
   | adt T βs τs ih =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl]
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl]
       congr 1
       · refine (List.map_congr_left (fun β hβ => TypeDecl.substLftVar_eq_self
           (fun x hx => h x (Or.inl ?_)))).trans (List.map_id' _)
@@ -646,8 +646,8 @@ theorem Value.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
         exact ih τ hτ (fun x hx => h x (Or.inr (hl hτ hx)))
   | cons T n τs υs ihτ ihυ =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl]
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl]
       congr 1
       · refine (List.map_congr_left (fun τ hτ => ?_)).trans (List.map_id' _)
         exact ihτ τ hτ (fun x hx => h x (Or.inl (hl hτ hx)))
@@ -655,8 +655,8 @@ theorem Value.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
         exact ihυ τ hτ (fun x hx => h x (Or.inr (hl hτ hx)))
   | fnPtr n C τs τ ihs ih =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, hαs, List.map_nil, ih (fun x hx => h x (Or.inr hx))]
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, hαs, List.map_nil, ih (fun x hx => h x (Or.inr hx))]
       congr 1
       · refine (List.map_congr_left (fun c hc => ?_)).trans (List.map_id' _)
         rw [TypeDecl.substLftVar_eq_self (fun x hx => h x (Or.inl (Or.inl
@@ -667,8 +667,8 @@ theorem Value.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
         exact ihs τ hτ (fun x hx => h x (Or.inl (Or.inr (hl hτ hx))))
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      simp only [Value.fullLifetimes, Finset.mem_union] at h
-      simp only [Value.substDecl, ih₀ (fun x hx => h x (Or.inl hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substDecl, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
 
 end BorrowCheck.BC

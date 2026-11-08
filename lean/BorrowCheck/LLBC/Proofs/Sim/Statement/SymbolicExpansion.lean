@@ -14,16 +14,16 @@ open private repr_futures repr_loan_compat repr_shrLoan_compat repr_bot_compat r
 /-- Selecting compatible Boolean views preserves the uninstantiated layout.
     Constructor layout arguments and bottom annotations are not traversed. -/
 theorem metadata_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
+    (symbol : BC.SymbolicId) (b : Bool) (v : BC.Ty)
     (hw : v.WellFormedV D δ) :
     BC.Compat D (v.expandFn symbol b) v :=
-  BC.Value.compat_expandRec symbol b v hw.toL hw.toLCv
+  BC.Ty.compat_expandRec symbol b v hw.toL hw.toLCv
 
 /-- Instantiate the compatible layouts, rather than commuting instantiation
     with expansion (which need not commute on type-variable images). -/
-theorem metadata_layout {D : BC.DeclCtx} {Δ : TyVarCtx} {τ w : BC.Value}
+theorem metadata_layout {D : BC.DeclCtx} {Δ : TyVarCtx} {τ w : BC.Ty}
     (hD : D.WellFormed) (hw : τ.WellFormedV D Δ.toBC)
-    (h : BC.Compat D (τ.subst Δ.layoutSubst) w) (s : SymbolId) (b : Bool)
+    (h : BC.Compat D (τ.subst Δ.layoutSubst) w) (s : SymbolicId) (b : Bool)
     (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D ((τ.expandFn s b).subst Δ.layoutSubst) w := by
   have hc := metadata_compat s b τ hw
@@ -33,7 +33,7 @@ theorem metadata_layout {D : BC.DeclCtx} {Δ : TyVarCtx} {τ w : BC.Value}
     conditional bit, and therefore retains the exact raw LLBC representation. -/
 theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) (h : ToLLBC D Δ v w)
-    (s : SymbolId) (b : Bool)
+    (s : SymbolicId) (b : Bool)
     (hΔc : Δ.TypesClosed := by types_closed) : ToLLBC D Δ (v.expandFn s b) w := by
   induction h with
   | lit hv he =>
@@ -71,10 +71,10 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       subst hv
       rename_i α τ_p_0 τ_p τ_c_0 τ_c τ
       simp only [Value.WeakWellFormed] at hw
-      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toV, hw.2.2.1.toV, by simp⟩
+      have htype : (BC.Ty.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toV, hw.2.2.1.toV, by simp⟩
       have hcompat := metadata_layout hD htype hc s b
-      simp only [BC.Value.expandFn] at hcompat
+      simp only [BC.Ty.expandFn] at hcompat
       simp only [Value.expandFn]
       exact .deadMutBorrowNone rfl hcompat he
   | cyclicMutLoan hv hc he =>
@@ -86,10 +86,10 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       subst hv
       rename_i v_c w w_c ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c τ
       simp only [Value.WeakWellFormed] at hw
-      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.2.1.toV, hw.2.2.2.2.1.toV, by simp⟩
+      have htype : (BC.Ty.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.2.1.toV, hw.2.2.2.2.1.toV, by simp⟩
       have hcompat := metadata_layout hD htype ht s b
-      simp only [BC.Value.expandFn] at hcompat
+      simp only [BC.Ty.expandFn] at hcompat
       simp only [Value.expandFn]
       exact .cyclicMutBorrow rfl hcompat (ih hw.2.2.1) he
   | virtualMutLoan hv hc ih =>
@@ -121,10 +121,10 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       subst hv
       rename_i α τ₀ τ τ'
       simp only [Value.WeakWellFormed] at hw
-      have htype : (BC.Value.shrBorrow α τ).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hw.1.toV, by simp⟩
+      have htype : (BC.Ty.shrBorrow α τ).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.shrBorrow_iff.mpr ⟨hw.1.toV, by simp⟩
       have hcompat := metadata_layout hD htype hc s b
-      simp only [BC.Value.expandFn] at hcompat
+      simp only [BC.Ty.expandFn] at hcompat
       simp only [Value.expandFn]
       exact .deadShrBorrowNone rfl hcompat he
   | resBorrow hv hc he =>
@@ -210,7 +210,7 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     binding's exact LLBC value. -/
 theorem envToLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {Ω_l : LLBC.Env}
     (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (h : EnvToLLBC D Δ Ω Ω_l) (s : SymbolId) (b : Bool)
+    (h : EnvToLLBC D Δ Ω Ω_l) (s : SymbolicId) (b : Bool)
     (hΔc : Δ.TypesClosed := by types_closed) :
     EnvToLLBC D Δ (Ω.expandFn s b) Ω_l := by
   induction h with
@@ -234,14 +234,14 @@ theorem envToLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {Ω_l : LLBC.Env}
         exact hw p (by simpa [Env.bindings] using Or.inr hp)
 
 private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {τ : BC.Value} {ts : List BC.Value} (hD : D.WellFormed)
+    {τ : BC.Ty} {ts : List BC.Ty} (hD : D.WellFormed)
     (hw : τ.WellFormed D Δ.toBC ∧
-      ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t) (s : SymbolId) (b : Bool) :
+      ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t) (s : SymbolicId) (b : Bool) :
     ((τ.expandFn s b).WellFormed D Δ.toBC ∧
-      ∀ t ∈ ts.map (BC.Value.expandFn s b),
+      ∀ t ∈ ts.map (BC.Ty.expandFn s b),
         t.WellFormed D Δ.toBC ∧ BC.Compat D (τ.expandFn s b) t) ∧
     BC.Compat D (latestFuture τ ts)
-      (latestFuture (τ.expandFn s b) (ts.map (BC.Value.expandFn s b))) := by
+      (latestFuture (τ.expandFn s b) (ts.map (BC.Ty.expandFn s b))) := by
   refine repr_futures hD (metadata_compat s b τ hw.1.toV).symm ?_ hw
   intro t ht
   obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
@@ -250,7 +250,7 @@ private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {ts ts' : List BC.Value} {vs ws : List Value}
+    {ts ts' : List BC.Ty} {vs ws : List Value}
     (hD : D.WellFormed) (hw : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ)
     (hlen : ts.length = ts'.length)
     (hargs : ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i])
@@ -272,18 +272,18 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     .adt (αs := αs.getD (List.replicate Td.lifetimes.length none))
       (αs' := αs.getD (List.replicate Td.lifetimes.length none))
       (by rw [coeLft_eq_map]) (by rw [coeLft_eq_map]) rfl hlen hargs
-  have hheaderSrc : BC.Value.WellFormedL D Δ.toBC
+  have hheaderSrc : BC.Ty.WellFormedL D Δ.toBC
       (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts) :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ((length_coe _).trans hchoose).symm, ht.symm⟩, (fun _x _hx => (hargsWf _x _hx).toL)⟩
-  have hheaderC : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).Closed := by
-    refine ⟨fun α hα => ?_, BC.Values.LC_iff.mpr fun τ hτ => (hargsWf τ hτ).closed⟩
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ((length_coe _).trans hchoose).symm, ht.symm⟩, (fun _x _hx => (hargsWf _x _hx).toL)⟩
+  have hheaderC : (BC.Ty.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).Closed := by
+    refine ⟨fun α hα => ?_, BC.Tys.LC_iff.mpr fun τ hτ => (hargsWf τ hτ).closed⟩
     rw [coeLft_eq_map] at hα
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
     exact BC.LftVar.LC_ofOpt [] a
   have hheaderWf := (BC.Compat.wellFormedL_iff hD hheader hheaderC).mp hheaderSrc
-  have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
+  have hshapes : ts.map BC.Ty.shape = ts'.map BC.Ty.shape := by
     have hs := hheader.toShape
-    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
+    simpa only [BC.Ty.shape, BC.Shape.adt.injEq, true_and] using hs
   have hnew : (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ := by
     refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW'⟩
     dsimp only
@@ -315,7 +315,7 @@ mutual
 /-- Expansion preserves the original weak local checks and the canonical BC
     view's compatibility, even where a variable or bottom annotation is kept. -/
 theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (b : Bool) (v : Value) (hw : v.WeakWellFormed D Δ) :
+    (s : SymbolicId) (b : Bool) (v : Value) (hw : v.WeakWellFormed D Δ) :
     (v.expandFn s b).WeakWellFormed D Δ ∧
       BC.Compat D v.toBC (v.expandFn s b).toBC := by
   cases v with
@@ -468,7 +468,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hc
       obtain ⟨hfuture, hcomp⟩ := futures_weak_compat hD ⟨hwf, hts⟩ s b
       have hnew : (Value.resLoan res ℓ α₀ α (tp.expandFn s b) (v.expandFn s b)
-          vis β₀ β (tf.expandFn s b) (ts.map (BC.Value.expandFn s b))).WeakWellFormed D Δ :=
+          vis β₀ β (tf.expandFn s b) (ts.map (BC.Ty.expandFn s b))).WeakWellFormed D Δ :=
         ⟨hcurrent, hchild.symm.trans (hcp.trans hp), hp.symm.trans (hpf.trans hf),
           wellFormed_expand hD s b hwp, hfuture⟩
       simp only [Value.expandFn]
@@ -477,8 +477,8 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | false =>
           cases vis with
           | false => simpa only [Value.toBC] using hcomp.toShape
-          | true => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
-      | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
+          | true => simpa only [Value.toBC, BC.Ty.shape] using hcomp.toShape
+      | true => simpa only [Value.toBC, BC.Ty.shape] using hchild.toShape
   | resBorrow res ℓ α₀ α tp ts β₀ β tf₀ tf =>
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
@@ -488,7 +488,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       have hf₀ := (metadata_compat s b tf₀ hwfpin.toV).symm
       obtain ⟨hcurrent, hcomp⟩ := futures_weak_compat hD ⟨hwp, hts⟩ s b
       have hnew : (Value.resBorrow res ℓ α₀ α (tp.expandFn s b)
-          (ts.map (BC.Value.expandFn s b)) β₀ β (tf₀.expandFn s b) (tf.expandFn s b)).WeakWellFormed
+          (ts.map (BC.Ty.expandFn s b)) β₀ β (tf₀.expandFn s b) (tf.expandFn s b)).WeakWellFormed
           D Δ :=
         ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
           wellFormed_expand hD s b hwf, hf.symm.trans (hfpin.trans hf₀),
@@ -497,22 +497,22 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
       cases res with
       | false =>
-          simp only [Value.toBC, BC.Value.shape]
+          simp only [Value.toBC, BC.Ty.shape]
           exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
       | true =>
-          simp only [Value.toBC, BC.Value.shape]
+          simp only [Value.toBC, BC.Ty.shape]
           exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
   | activatedResLoan α tp tc β tf v =>
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
-      obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Ty.WellFormed.resLoan_iff.mp hw.1
       have hp := (metadata_compat s b tp hwp₀.toV).symm
       have hc := (metadata_compat s b tc hwc₀.toV).symm
       have hf := (metadata_compat s b tf hwf₀.toV).symm
       obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.2.1
-      have hnewBC : (BC.Value.resLoan α (tp.expandFn s b) (tc.expandFn s b)
+      have hnewBC : (BC.Ty.resLoan α (tp.expandFn s b) (tc.expandFn s b)
           β (tf.expandFn s b)).WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.resLoan_iff.mpr
+        BC.Ty.WellFormed.resLoan_iff.mpr
           ⟨hp.symm.trans (hpc₀.trans hc), hp.symm.trans (hpf₀.trans hf),
             wellFormed_expand hD s b hwp₀, wellFormed_expand hD s b hwc₀,
             wellFormed_expand hD s b hwf₀, hα₀, hβ₀⟩
@@ -521,17 +521,17 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
       simp only [Value.expandFn]
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
-      simpa only [Value.toBC, BC.Value.shape] using hc.toShape
+      simpa only [Value.toBC, BC.Ty.shape] using hc.toShape
   | activatedResBorrow α tp β tf v =>
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
-      obtain ⟨hpf₀, hwp₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      obtain ⟨hpf₀, hwp₀, hwf₀, hα₀, hβ₀⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hw.1
       have hp := (metadata_compat s b tp hwp₀.toV).symm
       have hf := (metadata_compat s b tf hwf₀.toV).symm
       obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.2.1
-      have hnewBC : (BC.Value.resBorrow α (tp.expandFn s b)
+      have hnewBC : (BC.Ty.resBorrow α (tp.expandFn s b)
           β (tf.expandFn s b)).WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.resBorrow_iff.mpr
+        BC.Ty.WellFormed.resBorrow_iff.mpr
           ⟨hp.symm.trans (hpf₀.trans hf), wellFormed_expand hD s b hwp₀,
             wellFormed_expand hD s b hwf₀, hα₀, hβ₀⟩
       have hnew : (Value.activatedResBorrow α (tp.expandFn s b)
@@ -539,7 +539,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (.mutBorrow rfl rfl hf hp))⟩
       simp only [Value.expandFn]
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.toBC, BC.Ty.shape]
       exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
   | cyclicResLoan vis ℓ Α_c β₀ β tf ts v =>
       obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.1
@@ -619,7 +619,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
 termination_by sizeOf v
 
 theorem values_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (b : Bool) (vs : List Value) (hw : Values.WeakWellFormed D Δ vs) :
+    (s : SymbolicId) (b : Bool) (vs : List Value) (hw : Values.WeakWellFormed D Δ vs) :
     Values.WeakWellFormed D Δ (vs.map (Value.expandFn s b)) ∧
       List.Forall₂ (BC.Compat D) (vs.map Value.toBC)
         ((vs.map (Value.expandFn s b)).map Value.toBC) := by
@@ -635,11 +635,11 @@ end
 
 /- A physical path contracts only at a matching conditional in its source tree.
    This is a path computation, not an additional state invariant. -/
-def selected (s : SymbolId) : Value → Bool
+def selected (s : SymbolicId) : Value → Bool
   | .ifThenElse symbol _ _ _ _ => s == symbol
   | _ => false
 
-def contract (s : SymbolId) (v : Value) : PathElems → PathElems
+def contract (s : SymbolicId) (v : Value) : PathElems → PathElems
   | [] => []
   | e :: P =>
       match v.childAt e with
@@ -647,7 +647,7 @@ def contract (s : SymbolId) (v : Value) : PathElems → PathElems
       | some child =>
           if selected s v then contract s child P else e :: contract s child P
 
-private theorem selected_inv {s : SymbolId} {v : Value} (hs : selected s v = true) :
+private theorem selected_inv {s : SymbolicId} {v : Value} (hs : selected s v = true) :
     ∃ bit child τ_i_0 τ, v = .ifThenElse s bit child τ_i_0 τ := by
   cases v with
   | ifThenElse symbol bit child τ_i_0 τ =>
@@ -659,7 +659,7 @@ private theorem selected_inv {s : SymbolId} {v : Value} (hs : selected s v = tru
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr => cases hs
 
-private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
+private theorem child_expand {s : SymbolicId} {b : Bool} {v : Value}
     (hs : selected s v = false) (e : PathElem) :
     (v.expandFn s b).childAt e = (v.childAt e).map (Value.expandFn s b) := by
   cases v with
@@ -710,7 +710,7 @@ private theorem child_size {v child : Value} {e : PathElem}
       simp
       omega
 
-private theorem selected_child {s : SymbolId} {v child : Value} {e : PathElem}
+private theorem selected_child {s : SymbolicId} {v child : Value} {e : PathElem}
     (hs : selected s v = true) (hc : v.childAt e = some child) :
     ∃ bit τ_i_0 τ, v = .ifThenElse s bit child τ_i_0 τ ∧ e = .ifThenElse := by
   obtain ⟨bit, inner, τ_i_0, τ, rfl⟩ := selected_inv hs
@@ -723,7 +723,7 @@ private theorem selected_child {s : SymbolId} {v child : Value} {e : PathElem}
 
 /-- Forward physical reads use the source-driven contracted path; arbitrary
     read nodes may coincide after contraction, and no injectivity is asserted. -/
-theorem read_forward {v out : Value} {P : PathElems} (s : SymbolId) (b : Bool)
+theorem read_forward {v out : Value} {P : PathElems} (s : SymbolicId) (b : Bool)
     (hr : Read v P out) :
     Read (v.expandFn s b) (contract s v P) (out.expandFn s b) := by
   induction P generalizing v with
@@ -747,7 +747,7 @@ theorem read_forward {v out : Value} {P : PathElems} (s : SymbolId) (b : Bool)
 
 /-- Every target read comes from a source node whose own wrapper is retained.
     Deleted conditional roots are skipped rather than mistaken for endpoints. -/
-theorem read_back {v out : Value} {Q : PathElems} (s : SymbolId) (b : Bool)
+theorem read_back {v out : Value} {Q : PathElems} (s : SymbolicId) (b : Bool)
     (hr : Read (v.expandFn s b) Q out) :
     ∃ P source, Read v P source ∧ contract s v P = Q ∧
       out = source.expandFn s b ∧ selected s source = false := by
@@ -780,7 +780,7 @@ decreasing_by
 
 /-- Appending a physical suffix commutes with contraction after reading its
     source prefix, so retained owner edges can be transported structurally. -/
-theorem contract_append {v out : Value} {P : PathElems} (s : SymbolId)
+theorem contract_append {v out : Value} {P : PathElems} (s : SymbolicId)
     (hr : Read v P out) (Q : PathElems) :
     contract s v (P ++ Q) = contract s v P ++ contract s out Q := by
   induction P generalizing v with
@@ -795,7 +795,7 @@ theorem contract_append {v out : Value} {P : PathElems} (s : SymbolId)
       | false => simp only [Bool.false_eq_true, ↓reduceIte, List.cons_append, ih hr]
       | true => simp only [↓reduceIte, ih hr]
 
-private theorem endpoint_not_selected {s : SymbolId} {v : Value}
+private theorem endpoint_not_selected {s : SymbolicId} {v : Value}
     (h : v.loanId ≠ none ∨ v.mutBorrowId ≠ none) : selected s v = false := by
   cases hs : selected s v with
   | false => rfl
@@ -805,7 +805,7 @@ private theorem endpoint_not_selected {s : SymbolId} {v : Value}
 
 theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ)
-    (s : SymbolId) (b : Bool) (hs : selected s v = false) :
+    (s : SymbolicId) (b : Bool) (hs : selected s v = false) :
     WeakHeads.loan v = WeakHeads.loan (v.expandFn s b) ∧
       WeakHeads.borrow v = WeakHeads.borrow (v.expandFn s b) := by
   cases v with
@@ -848,7 +848,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | activatedResBorrow | activatedResLoan | box | adt | fnPtr =>
       simp [Value.expandFn, WeakHeads.loan, WeakHeads.borrow]
 
-theorem bindings_expand (s : SymbolId) (b : Bool) (Ω : Env) :
+theorem bindings_expand (s : SymbolicId) (b : Bool) (Ω : Env) :
     (Ω.expandFn s b).bindings =
       Ω.bindings.map (fun p => (p.1, p.2.expandFn s b)) := by
   cases Ω with
@@ -864,18 +864,18 @@ theorem bindings_expand (s : SymbolId) (b : Bool) (Ω : Env) :
               simpa only [Env.expandFn, Env.bindings, List.map_cons,
                 List.filterMap_cons, List.cons.injEq, true_and] using ih
 
-theorem lookup_expand (s : SymbolId) (b : Bool) (Ω : Env) (i : Nat) :
+theorem lookup_expand (s : SymbolicId) (b : Bool) (Ω : Env) (i : Nat) :
     (Ω.expandFn s b).lookup i = (Ω.lookup i).map (Value.expandFn s b) := by
   simp only [Env.lookup, bindings_expand, List.getElem?_map, Option.map_map]
   rfl
 
-def envContract (s : SymbolId) (Ω : Env) (π : Path) : Path :=
+def envContract (s : SymbolicId) (Ω : Env) (π : Path) : Path :=
   ⟨π.pos, match Ω.lookup π.pos with
     | some v => contract s v π.projs
     | none => π.projs⟩
 
 theorem envRead_forward {Ω : Env} {π : Path} {v : Value}
-    (s : SymbolId) (b : Bool) (hr : EnvRead Ω π v) :
+    (s : SymbolicId) (b : Bool) (hr : EnvRead Ω π v) :
     EnvRead (Ω.expandFn s b) (envContract s Ω π) (v.expandFn s b) := by
   cases hr with
   | base hl hr =>
@@ -885,7 +885,7 @@ theorem envRead_forward {Ω : Env} {π : Path} {v : Value}
       · simpa only [envContract, hl] using read_forward s b hr
 
 theorem envRead_back {Ω : Env} {ρ : Path} {w : Value}
-    (s : SymbolId) (b : Bool) (hr : EnvRead (Ω.expandFn s b) ρ w) :
+    (s : SymbolicId) (b : Bool) (hr : EnvRead (Ω.expandFn s b) ρ w) :
     ∃ π v, EnvRead Ω π v ∧ envContract s Ω π = ρ ∧
       w = v.expandFn s b ∧ selected s v = false := by
   cases hr with
@@ -898,7 +898,7 @@ theorem envRead_back {Ω : Env} {ρ : Path} {w : Value}
       simp only [envContract, hroot, hP]
 
 theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hw : Ω.WeakWellFormed D Δ Γ) (s : SymbolId) (b : Bool) :
+    {Ω : Env} (hw : Ω.WeakWellFormed D Δ Γ) (s : SymbolicId) (b : Bool) :
     (Ω.expandFn s b).WeakWellFormed D Δ Γ := by
   have hbindings : ∀ p ∈ (Ω.expandFn s b).bindings, p.2.WeakWellFormed D Δ := by
     intro p hp
@@ -915,9 +915,9 @@ theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro π ρ ρ' v v' he he' hr hr' hv hv'
     exact he'.symm.trans he
 
-private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Value}
-    {ts : List BC.Value} (hs : selected s v = false)
+private theorem cyclicMutLoan_source {s : SymbolicId} {b : Bool} {v : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Ty}
+    {ts : List BC.Ty} (hs : selected s v = false)
     (he : v.expandFn s b = .cyclicMutLoan vis ℓ Α_c α tf ts) :
     ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ Α_c α tf₀ ts₀ := by
   cases v with
@@ -937,9 +937,9 @@ private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
       simp [Value.expandFn] at he
 
-private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {g tf tp : BC.Value}
-    {ts : List BC.Value} (hs : selected s v = false)
+private theorem cyclicResBorrow_source {s : SymbolicId} {b : Bool} {v : Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {g tf tp : BC.Ty}
+    {ts : List BC.Ty} (hs : selected s v = false)
     (he : v.expandFn s b = .cyclicResBorrow ℓ Α_c β₀ β g tf tp ts) :
     ∃ g₀ tf₀ tp₀ ts₀, v = .cyclicResBorrow ℓ Α_c β₀ β g₀ tf₀ tp₀ ts₀ := by
   cases v with
@@ -959,7 +959,7 @@ private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
       simp [Value.expandFn] at he
 
-private theorem contract_cons_prefix {s : SymbolId} {v : Value}
+private theorem contract_cons_prefix {s : SymbolicId} {v : Value}
     (hs : selected s v = false) (e : PathElem) (Q : PathElems) :
     [e] <+: contract s v (e :: Q) := by
   cases hc : v.childAt e with
@@ -973,7 +973,7 @@ private theorem contract_cons_prefix {s : SymbolId} {v : Value}
 /-- A cyclic owner's first physical edge is retained; contractions strictly
     below it preserve the reviewed containment prefix. -/
 theorem owner_prefix {Ω : Env} {π ρ : Path} {v : Value} {e : PathElem}
-    (s : SymbolId) (hr : EnvRead Ω π v) (hs : selected s v = false)
+    (s : SymbolicId) (hr : EnvRead Ω π v) (hs : selected s v = false)
     (hp : (π ++ [e]).IsPrefix ρ) :
     (envContract s Ω π ++ [e]).IsPrefix (envContract s Ω ρ) := by
   cases hr with
@@ -993,7 +993,7 @@ theorem owner_prefix {Ω : Env} {π ρ : Path} {v : Value} {e : PathElem}
 
 /-- Conditional contraction preserves both original cyclic-owner containment
     clauses; it neither drops endpoints nor changes reserved initial lifetimes. -/
-theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (b : Bool) :
+theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolicId) (b : Bool) :
     (Ω.expandFn s b).ClosedCycles := by
   constructor
   · intro ρ vis ℓ A α tf ts hr
@@ -1010,7 +1010,7 @@ theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (
     obtain ⟨g₀, tf₀, tp₀, ts₀, rfl⟩ := cyclicResBorrow_source hs he.symm
     obtain ⟨π_l, vis, β_l, tf_l, ts_l, child, hl, hprefix⟩ := hclosed.2 hread
     refine ⟨envContract s Ω π_l, vis, β_l, tf_l.expandFn s b,
-      ts_l.map (BC.Value.expandFn s b), child.expandFn s b, ?_, ?_⟩
+      ts_l.map (BC.Ty.expandFn s b), child.expandFn s b, ?_, ?_⟩
     · simpa only [Value.expandFn] using envRead_forward s b hl
     · rw [← hπ]
       exact owner_prefix s hl rfl hprefix

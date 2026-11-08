@@ -18,19 +18,19 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Γ.kill Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
+      Ω'.noLifetimeFor (Γ.kill Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ HiddenEq Ω.outFrames Ω'.outFrames := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   have hcBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
+      EnvRead (Ω.endHardShrBorrows (Γ.kill Alpha)) π (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hinv.wellFormed
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
   have hbatchClosed :
-      ∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames.bindings,
+      ∀ b ∈ (Ω.endHardShrBorrows (Γ.kill Alpha)).outFrames.bindings,
         b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by
     rw [hbatchFrame]
     exact fun b hb => (closedCycles_outer_bindings hclosed b hb).erased

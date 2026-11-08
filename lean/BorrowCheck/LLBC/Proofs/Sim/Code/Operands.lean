@@ -47,23 +47,23 @@ theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- `BC.TypeDecl.fieldTypes_compat` from well-formed layouts. -/
 private theorem fieldTypes_compat_layout {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Ty}
     (hd : D.HasTypeDecl T T_d)
-    (hadt : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedLayout D Δ)
-    (hadt' : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormedLayout D Δ)
-    (hshape : τs.map BC.Value.shape = τs'.map BC.Value.shape)
+    (hadt : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedLayout D Δ)
+    (hadt' : (BC.Ty.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormedLayout D Δ)
+    (hshape : τs.map BC.Ty.shape = τs'.map BC.Ty.shape)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
     (hk' : k < (T_d.fieldTypes n αs' τs').length) :
     BC.Compat D (T_d.fieldTypes n αs τs)[k] (T_d.fieldTypes n αs' τs')[k] := by
-  obtain ⟨⟨T_d₀, hd₀, -, hlenτ⟩, hargs, -⟩ := BC.Value.WellFormedLayout.adt_iff.mp hadt
-  obtain ⟨⟨T_d₁, hd₁, -, hlenτ'⟩, hargs', -⟩ := BC.Value.WellFormedLayout.adt_iff.mp hadt'
+  obtain ⟨⟨T_d₀, hd₀, -, hlenτ⟩, hargs, -⟩ := BC.Ty.WellFormedLayout.adt_iff.mp hadt
+  obtain ⟨⟨T_d₁, hd₁, -, hlenτ'⟩, hargs', -⟩ := BC.Ty.WellFormedLayout.adt_iff.mp hadt'
   obtain rfl := hd.unique hd₀
   obtain rfl := hd.unique hd₁
   have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [BC.TypeDecl.fieldTypes] using hk
   have hfield := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk₀)
-  simp only [BC.TypeDecl.fieldTypes, List.getElem_map, BC.Value.subst_substParams]
-  exact BC.Value.compat_substDecl
+  simp only [BC.TypeDecl.fieldTypes, List.getElem_map, BC.Ty.subst_substParams]
+  exact BC.Ty.compat_substDecl
     ⟨hD, hlenτ, hlenτ', fun v hv => (hargs v hv).toL,
       fun v hv => (hargs' v hv).toL, hshape, fun v hv => (hargs v hv).closed _,
       fun v hv => (hargs' v hv).closed _⟩ hfield
@@ -148,7 +148,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have hrelτ := Program.erased_list_relation htypes
       have hτ_l : Td.typeVars.length = τs_l.length := by
         exact hτ.trans (by simpa only [List.length_map] using hrelτ.length_eq)
-      have hsourceArgs : ∀ t ∈ τs.map (BC.Value.subst Δ.layoutSubst),
+      have hsourceArgs : ∀ t ∈ τs.map (BC.Ty.subst Δ.layoutSubst),
           t.WellFormed D BC.TyVarCtx.empty := by
         intro t ht
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
@@ -156,41 +156,41 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have htargetArgs : ∀ t ∈ τs_l, t.WellFormed D BC.TyVarCtx.empty := by
         intro t ht
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-        have hi' : i < (τs.map (BC.Value.subst Δ.layoutSubst)).length := by
+        have hi' : i < (τs.map (BC.Ty.subst Δ.layoutSubst)).length := by
           rw [hrelτ.length_eq]
           exact hi
         exact Program.value_wf_of_erasure hs.1.declsWf
           (hsourceArgs _ (List.getElem_mem hi')) (hrelτ.get hi' hi)
-      have hheader : (BC.Value.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt)
-          (τs.map (BC.Value.subst Δ.layoutSubst))).WellFormedLayout D BC.TyVarCtx.empty :=
-        BC.Value.WellFormedLayout.adt_iff.mpr
+      have hheader : (BC.Ty.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt)
+          (τs.map (BC.Ty.subst Δ.layoutSubst))).WellFormedLayout D BC.TyVarCtx.empty :=
+        BC.Ty.WellFormedLayout.adt_iff.mpr
           ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs],
             by simpa only [List.length_map] using hτ⟩, fun t ht => (hsourceArgs t ht).toLayout, by
               simp [BC.TypeDecl.emptyLftArgs, BC.LftVar.ofOpt]⟩
-      have hheader' : (BC.Value.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) τs_l).WellFormedLayout D
+      have hheader' : (BC.Ty.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) τs_l).WellFormedLayout D
           BC.TyVarCtx.empty :=
-        BC.Value.WellFormedLayout.adt_iff.mpr
+        BC.Ty.WellFormedLayout.adt_iff.mpr
           ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs], hτ_l⟩,
             fun t ht => (htargetArgs t ht).toLayout, by
               simp [BC.TypeDecl.emptyLftArgs, BC.LftVar.ofOpt]⟩
-      have hshapes : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.shape =
-          τs_l.map BC.Value.shape := by
+      have hshapes : (τs.map (BC.Ty.subst Δ.layoutSubst)).map BC.Ty.shape =
+          τs_l.map BC.Ty.shape := by
         apply List.ext_getElem
         · simpa using hrelτ.length_eq
         · intro i hi hi'
           simp only [List.getElem_map]
-          have hi₀ : i < (τs.map (BC.Value.subst Δ.layoutSubst)).length := by
+          have hi₀ : i < (τs.map (BC.Ty.subst Δ.layoutSubst)).length := by
             simpa only [List.length_map] using hi
           have he := hrelτ.get hi₀ (by simpa only [List.length_map] using hi')
           simpa only [List.get_eq_getElem, List.getElem_map] using
             Program.value_shape_of_erasure hs.1.declsWf (hsourceArgs _ (List.getElem_mem hi₀)) he
       have hfieldEq : Td.fieldTypes n Td.emptyLftArgs
-          (τs.map (BC.Value.subst Δ.layoutSubst)) = τf.map (BC.Value.subst Δ.layoutSubst) := by
+          (τs.map (BC.Ty.subst Δ.layoutSubst)) = τf.map (BC.Ty.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst hs.1.declsWf hd (by omega), heq]
       have hflen : (Td.fieldTypes n Td.emptyLftArgs τs_l).length = τf.length := by
         have he : (Td.fieldTypes n Td.emptyLftArgs τs_l).length =
             (Td.fieldTypes n Td.emptyLftArgs
-              (τs.map (BC.Value.subst Δ.layoutSubst))).length := by simp [BC.TypeDecl.fieldTypes]
+              (τs.map (BC.Ty.subst Δ.layoutSubst))).length := by simp [BC.TypeDecl.fieldTypes]
         simpa only [hfieldEq, List.length_map] using he
       have hwslen : ws.length = (Td.fieldTypes n Td.emptyLftArgs τs_l).length :=
         hvals.length_eq.symm.trans (hlen.trans hflen.symm)
@@ -201,7 +201,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         have hif : i < τf.length := by omega
         have hif' : i < (Td.fieldTypes n Td.emptyLftArgs τs_l).length := by omega
         have hif₀ : i < (Td.fieldTypes n Td.emptyLftArgs
-            (τs.map (BC.Value.subst Δ.layoutSubst))).length := by
+            (τs.map (BC.Ty.subst Δ.layoutSubst))).length := by
           rw [hfieldEq, List.length_map]
           exact hif
         have hc := fieldTypes_compat_layout hs.1.declsWf hd hheader hheader' hshapes i hif₀ hif'
@@ -215,7 +215,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have hAnn : List.Forall₂ (fun t t' => BC.Compat D (t.subst Δ.layoutSubst) t') τs τs_l := by
         apply List.forall₂_of_length_eq_of_get (by simpa only [List.length_map] using hrelτ.length_eq)
         intro i hi hi'
-        have hi₀ : i < (τs.map (BC.Value.subst Δ.layoutSubst)).length := by simpa using hi
+        have hi₀ : i < (τs.map (BC.Ty.subst Δ.layoutSubst)).length := by simpa using hi
         have he := hrelτ.get hi₀ hi'
         simp only [List.get_eq_getElem, List.getElem_map] at he
         exact Program.value_compat_of_erasure hs.1.declsWf

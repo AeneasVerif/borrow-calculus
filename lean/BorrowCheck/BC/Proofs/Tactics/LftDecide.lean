@@ -244,8 +244,8 @@ theorem reflTransGen_of_lftLe {Γ : LftCtx} :
     intro b hx hb
     subst hx
     cases hdead with
-    | empty hdeq => cases hdeq
-    | mem hdeq hn =>
+    | emptyDead hdeq => cases hdeq
+    | dead hdeq hn =>
         cases hdeq
         exact absurd hb hn
 
@@ -277,14 +277,14 @@ theorem lftLe_iff_lftLeB (Γ : LftCtx) (x y : Option Lifetime) :
       · left; exact hβ
   · intro h
     match x, y, h with
-    | none, _, _ => exact LftLe.deadLe (LftDead.empty rfl)
+    | none, _, _ => exact LftLe.deadLe (LftDead.emptyDead rfl)
     | some β, none, h =>
       simp only [lftLeB, decide_eq_true_eq] at h
-      exact LftLe.deadLe (LftDead.mem rfl h)
+      exact LftLe.deadLe (LftDead.dead rfl h)
     | some β, some α, h =>
       simp only [lftLeB, Bool.or_eq_true, decide_eq_true_eq] at h
       rcases h with h | h
-      · exact LftLe.deadLe (LftDead.mem rfl h)
+      · exact LftLe.deadLe (LftDead.dead rfl h)
       · exact lftLe_of_reflTransGen (reach_sound _ _ _ h)
 
 theorem lftDead_iff (Γ : LftCtx) (x : Option Lifetime) :
@@ -292,16 +292,16 @@ theorem lftDead_iff (Γ : LftCtx) (x : Option Lifetime) :
   constructor
   · intro h
     cases h with
-    | mem hα hn =>
+    | dead hα hn =>
         subst hα
         exact hn
-    | empty hα =>
+    | emptyDead hα =>
         subst hα
         trivial
   · intro h
     match x, h with
-    | none, _ => exact (LftDead.empty rfl)
-    | some α, h => exact LftDead.mem rfl h
+    | none, _ => exact (LftDead.emptyDead rfl)
+    | some α, h => exact LftDead.dead rfl h
 
 /-! ### A computable `kill(Γ, Α)` -/
 
@@ -334,14 +334,14 @@ def killSetB (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
         exact hc.2 ⟨γ, hγ, Or.inr h⟩ }
 
 theorem killSet_eq_killSetB (Γ : LftCtx) (Alpha : Finset Lifetime) :
-    Γ.killSet Alpha = killSetB Γ Alpha := by
+    Γ.kill Alpha = killSetB Γ Alpha := by
   apply lftCtx_ext
   · ext β
-    simp only [LftCtx.killSet, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
+    simp only [LftCtx.kill, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
   · ext β
-    simp only [LftCtx.killSet, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
+    simp only [LftCtx.kill, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
   · ext c
-    simp only [LftCtx.killSet, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
+    simp only [LftCtx.kill, killSetB, Finset.mem_filter, lftLe_iff_lftLeB]
 
 /-! ### Lifetime contexts given by lists -/
 
@@ -381,14 +381,14 @@ theorem endLft_eq_endLftB (Γ : LftCtx) (x : Option Lifetime) :
     Γ.endLft x = endLftB Γ x := by
   unfold LftCtx.endLft
   cases x with
-  | none => simp [endLftB, LftDead.empty]
+  | none => simp [endLftB, LftDead.emptyDead]
   | some α =>
     by_cases h : α ∈ Γ.live
     · have hd : ¬ LftDead Γ (some α) := by
         rw [lftDead_iff]
         exact not_not.mpr h
       simp [endLftB, h, hd]
-    · have hd : LftDead Γ (some α) := LftDead.mem rfl h
+    · have hd : LftDead Γ (some α) := LftDead.dead rfl h
       simp [endLftB, h, hd]
 
 /-! ### Closedness of bound lifetimes -/

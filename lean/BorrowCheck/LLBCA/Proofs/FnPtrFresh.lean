@@ -53,8 +53,8 @@ theorem LftLe.freshBelow_of_live {Γ : LftCtx} {γ : Lifetime} {a b : Lifetime}
     LftLe (Γ.freshBelow γ) (some a) (some b) := by
   rcases h.freshBelow_or_dead (γ := γ) with hd | h'
   · cases hd with
-    | empty hdeq => cases hdeq
-    | mem hdeq hn =>
+    | emptyDead hdeq => cases hdeq
+    | dead hdeq hn =>
         cases hdeq
         exact absurd ha hn
   · exact h'
@@ -69,7 +69,7 @@ theorem LftLe.freshBelow_fresh {Γ : LftCtx} {γ l : Lifetime} (hl : LftLive Γ 
 theorem Ctx.Le.freshBelow {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     (hlive : ∀ a, LftLive Γ a → LftLive Γ' a) (γ : Lifetime) :
     Ctx.Le (Γ.freshBelow γ) (Γ'.freshBelow γ) := by
-  refine ⟨fun c hc => ?_, fun x hx => LftDead.mem rfl (fun hx' => hx ?_)⟩
+  refine ⟨fun c hc => ?_, fun x hx => LftDead.dead rfl (fun hx' => hx ?_)⟩
   · rcases Finset.mem_union.mp hc with hc | hc
     · exact LftLe.freshBelow_of_live (h.1 c hc) (hlive _ (Γ.liveValid c hc).1)
     · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
@@ -80,8 +80,8 @@ theorem Ctx.Le.freshBelow {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     · exact Finset.mem_insert_self _ _
     · by_contra hn
       cases h.2 x (fun hl => hn (Finset.mem_insert_of_mem hl)) with
-      | empty hdeq => cases hdeq
-      | mem hdeq hd =>
+      | emptyDead hdeq => cases hdeq
+      | dead hdeq hd =>
           cases hdeq
           exact hd hx'
 

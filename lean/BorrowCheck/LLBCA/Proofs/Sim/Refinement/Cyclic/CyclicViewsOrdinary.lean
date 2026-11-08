@@ -18,22 +18,22 @@ namespace BorrowCheck.LLBCA
 structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (v w : Value) : Prop where
   cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
-  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+    {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
     Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty},
     Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {cs : List Value} {d : Value},
+    {τs : List BC.Ty} {cs : List Value} {d : Value},
     Read v P (.adt T n false αs τs cs) → Read w P d →
     BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs).toBC
 
@@ -66,7 +66,7 @@ theorem CyclicRepr.OrdinaryBases.subread
 theorem CyclicRepr.OrdinaryBases.root_cml
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f σ : BC.Value} {τs σs : List BC.Value}
+    {τ_f σ : BC.Ty} {τs σs : List BC.Ty}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
       (.cyclicMutLoan vis ℓ Α_c α σ σs)) :
     BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs) := by
@@ -77,8 +77,8 @@ theorem CyclicRepr.OrdinaryBases.root_cml
 
 theorem CyclicRepr.OrdinaryBases.root_rb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts ts' : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value}
+    {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+    {ts ts' : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
       (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f)) :
     BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts) := by
@@ -90,7 +90,7 @@ theorem CyclicRepr.OrdinaryBases.root_rb
 theorem CyclicRepr.OrdinaryBases.root_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {f₀ f p p' : BC.Value} {ts ts' : List BC.Value}
+    {f₀ f p p' : BC.Ty} {ts ts' : List BC.Ty}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts')) :
     BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts) := by
@@ -318,7 +318,7 @@ theorem CyclicRepr.toBC_subtype
 
 /-- Latest future views decrease sharedly when the base and every suffix entry do. -/
 theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ' τ : BC.Value} {τs' τs : List BC.Value}
+    {τ' τ : BC.Ty} {τs' τs : List BC.Ty}
     (h : BC.SharedSubtype D Δ Γ τ' τ) (hs : List.Forall₂ (BC.SharedSubtype D Δ Γ) τs' τs) :
     BC.SharedSubtype D Δ Γ (latestFuture τ' τs') (latestFuture τ τs) := by
   induction hs generalizing τ' τ with
@@ -351,7 +351,7 @@ theorem CyclicRepr.toBC_sharedSubtype
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       have hlw : (latestFuture f ts').WellFormedL D Δ.toBC :=
-        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1.toL
+        BC.Ty.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1.toL
           (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2.2.2 _x _hx).toL)
       have hxs := hx.toSharedRec
       cases res with
@@ -371,8 +371,8 @@ theorem CyclicRepr.toBC_sharedSubtype
   | resBorrow res ℓ a₀ α p ts b₀ β f₀ f =>
       obtain ⟨ts', rfl, σs, hviews, xs, -, hx⟩ := h.invert
       have hlw : (latestFuture p ts').WellFormedL D Δ.toBC :=
-        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2 _x _hx).toL)
-      have hl := BC.SubtypeM.transRule (hx.toSharedRec)
+        BC.Ty.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2 _x _hx).toL)
+      have hl := BC.SubtypeM.trans (hx.toSharedRec)
         (latestFuture_sharedSubtype (τ := p) (.refl) hviews)
       cases res with
       | false =>
@@ -386,10 +386,10 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
       have hp' := hp.toSharedRec
       have hlw : (latestFuture p' ts').WellFormedL D Δ.toBC :=
-        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2 _x _hx).toL)
+        BC.Ty.WellFormedL.latestFuture hw.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2 _x _hx).toL)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl) (.refl)
-        (.transRule (hx.toSharedRec).of_empty_alpha (latestFuture_sharedSubtype hp'
+        (BC.SubtypeM.trans (hx.toSharedRec).of_empty_alpha (latestFuture_sharedSubtype hp'
             hviews).of_empty_alpha)
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
@@ -488,7 +488,7 @@ theorem CyclicRepr.toBC_sharedSubtype
               exact BC.SubtypeM.shrLoan_shared hc
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨τ'_f, τ's, rfl, hf, σs, hviews, xs, -, hx⟩ := h.invert
-      have hl := BC.SubtypeM.transRule
+      have hl := BC.SubtypeM.trans
         (hx.toSharedRec)
         (latestFuture_sharedSubtype hf hviews)
       cases vis with
@@ -563,7 +563,7 @@ theorem CyclicRepr.toBC_sharedSubtype
                   have hi₀ : i < cs.length := by omega
                   have hcw := (Values.WellFormed.get hcs i hi₀).toBC
                   simpa only [List.getElem_map] using
-                    BC.SubtypeM.transRule (hsubfields i hi' hi₀)
+                    BC.SubtypeM.trans (hsubfields i hi' hi₀)
                       ((htyped trivial i hi₀ (by omega)).toSharedRec)
 termination_by sizeOf v
 decreasing_by

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 /- An observation used only for transporting ordinary mutable-loan reads.
    Physical unary wrappers, including conditional payloads, do not distinguish
    branches; tuple and ADT fields do. Symbolic literals contain no loans. -/
-def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :=
+def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Ty) :=
   match v with
   | .mutLoan _ ℓ _ _ τ _ =>
       match Q with
@@ -41,7 +41,7 @@ decreasing_by
       omega
 
 theorem Read.mutLoanView {v : Value} {P : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ : BC.Value} {ts : List BC.Value}
+    {α₀ α : Lifetime} {τ : BC.Ty} {ts : List BC.Ty}
     (h : Read v P (.mutLoan vis ℓ α₀ α τ ts)) :
     v.mutLoanView (PathElems.branches P) = some (ℓ, τ) := by
   cases h with
@@ -65,7 +65,7 @@ termination_by P.length
 decreasing_by
   all_goals remove_invImage_assumptions; subst_vars; simp
 
-theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : BC.Value}
+theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : BC.Ty}
     (h : v.mutLoanView Q = some (ℓ, τ)) :
     ∃ P vis α₀ α ts, Read v P (.mutLoan vis ℓ α₀ α τ ts) ∧
       PathElems.branches P = Q := by
@@ -406,7 +406,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EnvSubtype.mutLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π₀ vis₀ β₀ β τs₀, EnvRead Ω π₀ (.mutLoan vis₀ ℓ β₀ β τ_f τs₀) ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs := by
@@ -420,7 +420,7 @@ theorem EnvSubtype.mutLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 theorem EnvSubtype.mutLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π' vis' β₀ β τs', EnvRead Ω' π' (.mutLoan vis' ℓ β₀ β τ_f τs') ∧
       π'.pos = π.pos ∧ PathElems.branches π'.projs = PathElems.branches π.projs := by

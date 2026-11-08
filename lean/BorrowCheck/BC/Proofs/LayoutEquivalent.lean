@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Proofs.Basic
 
 namespace BorrowCheck.BC
 
-theorem Value.LayoutEquivalent.symm {D : DeclCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.symm {D : DeclCtx} {v w : Ty}
     (h : LayoutEquivalent D v w) : LayoutEquivalent D w v := by
   induction h with
   | refl he => exact .refl he.symm
@@ -31,7 +31,7 @@ theorem Value.LayoutEquivalent.symm {D : DeclCtx} {v w : Value}
       exact .fnPtr hw hv hlen.symm (fun βs hβ i hi => ihs βs hβ i (by omega)) ih
   | ifThenElse hv hw ha hb iha ihb => exact .ifThenElse hw hv iha ihb
 
-theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
+theorem Ty.LayoutEquivalent.trans {D : DeclCtx} {v w u : Ty}
     (h : LayoutEquivalent D v w) (h' : LayoutEquivalent D w u) :
     LayoutEquivalent D v u := by
   induction h generalizing u with
@@ -159,11 +159,11 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
       | resBorrow he | resLoan he | box he | adt he | cons he | bot he | fnPtr he => cases he
 
-private theorem fold_symbols_eq {vs ws : List Value}
+private theorem fold_symbolicIds_eq {vs ws : List Ty}
     (hlen : vs.length = ws.length)
-    (hs : ∀ i (hi : i < vs.length), vs[i].symbols = ws[i].symbols) :
-    vs.foldl (fun acc v => acc ∪ v.symbols) ∅ =
-      ws.foldl (fun acc v => acc ∪ v.symbols) ∅ := by
+    (hs : ∀ i (hi : i < vs.length), vs[i].symbolicIds = ws[i].symbolicIds) :
+    vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
+      ws.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ := by
   apply Finset.ext
   intro s
   simp only [mem_foldl_union, Finset.notMem_empty, false_or]
@@ -175,61 +175,61 @@ private theorem fold_symbols_eq {vs ws : List Value}
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
     exact ⟨vs[i], List.getElem_mem (by omega), (hs i (by omega)).symm ▸ hs'⟩
 
-theorem Value.LayoutEquivalent.symbols {D : DeclCtx} {v w : Value}
-    (h : LayoutEquivalent D v w) : v.symbols = w.symbols := by
+theorem Ty.LayoutEquivalent.symbolicIds {D : DeclCtx} {v w : Ty}
+    (h : LayoutEquivalent D v w) : v.symbolicIds = w.symbolicIds := by
   induction h with
-  | refl he => exact congrArg Value.symbols he
+  | refl he => exact congrArg Ty.symbolicIds he
   | tuple hv hw hlen hs ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using fold_symbols_eq hlen ih
+      simpa only [Ty.symbolicIds] using fold_symbolicIds_eq hlen ih
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      simp only [Value.symbols, ihp, ihc]
+      simp only [Ty.symbolicIds, ihp, ihc]
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using ih
+      simpa only [Ty.symbolicIds] using ih
   | mutLoan hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using ih
+      simpa only [Ty.symbolicIds] using ih
   | shrLoan hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using ih
+      simpa only [Ty.symbolicIds] using ih
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
-      simp only [Value.symbols, ihp, ihf]
+      simp only [Ty.symbolicIds, ihp, ihf]
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
-      simp only [Value.symbols, ihp, ihc, ihf]
+      simp only [Ty.symbolicIds, ihp, ihc, ihf]
   | box hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using ih
+      simpa only [Ty.symbolicIds] using ih
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using fold_symbols_eq hlen ih
+      simpa only [Ty.symbolicIds] using fold_symbolicIds_eq hlen ih
   | cons hv hw hlent ht hlenv hs ih =>
       subst hv; subst hw
-      simpa only [Value.symbols] using fold_symbols_eq hlenv ih
+      simpa only [Ty.symbolicIds] using fold_symbolicIds_eq hlenv ih
   | bot hv hw hc =>
       subst hv; subst hw
-      simp only [Value.symbols]
+      simp only [Ty.symbolicIds]
   | @fnPtr _ _ n _ τs τs' τ τ' hv hw hlen hs h ihs ih =>
       subst hv; subst hw
       have hγ : (List.replicate n Lifetime.static).length = n := List.length_replicate
-      have ho : ∀ x : Value,
-          (x.openBody ((List.replicate n Lifetime.static).map some)).symbols = x.symbols :=
-        fun x => Value.symbols_openLft _ x 0
-      have ihs' : ∀ i (hi : i < τs.length), τs[i].symbols = (τs'[i]'(hlen ▸ hi)).symbols :=
+      have ho : ∀ x : Ty,
+          (x.open ((List.replicate n Lifetime.static).map some)).symbolicIds = x.symbolicIds :=
+        fun x => Ty.symbolicIds_openLft _ x 0
+      have ihs' : ∀ i (hi : i < τs.length), τs[i].symbolicIds = (τs'[i]'(hlen ▸ hi)).symbolicIds :=
         fun i hi => by simpa only [ho] using ihs _ hγ i hi
-      have ih' : τ.symbols = τ'.symbols := by simpa only [ho] using ih _ hγ
-      simp only [Value.symbols, ih', fold_symbols_eq hlen ihs']
+      have ih' : τ.symbolicIds = τ'.symbolicIds := by simpa only [ho] using ih _ hγ
+      simp only [Ty.symbolicIds, ih', fold_symbolicIds_eq hlen ihs']
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
-      simp only [Value.symbols, iha, ihb]
+      simp only [Ty.symbolicIds, iha, ihb]
 
-theorem Value.LayoutEquivalent.isBot {D : DeclCtx} {v w : Value}
+theorem Ty.LayoutEquivalent.isBot {D : DeclCtx} {v w : Ty}
     (h : LayoutEquivalent D v w) : v.isBot = w.isBot := by
   cases h with
-  | refl he => exact congrArg Value.isBot he
+  | refl he => exact congrArg Ty.isBot he
   | tuple hv hw => subst hv; subst hw; rfl
   | mutBorrow hv hw => subst hv; subst hw; rfl
   | shrBorrow hv hw => subst hv; subst hw; rfl
@@ -246,7 +246,7 @@ theorem Value.LayoutEquivalent.isBot {D : DeclCtx} {v w : Value}
 
 /-- Only binding values vary; names and their order are retained. -/
 def Env.LayoutEquivalent (D : DeclCtx) (Ω Ω' : Env) : Prop :=
-  List.Forall₂ (fun p q => p.1 = q.1 ∧ Value.LayoutEquivalent D p.2 q.2)
+  List.Forall₂ (fun p q => p.1 = q.1 ∧ Ty.LayoutEquivalent D p.2 q.2)
     Ω.bindings Ω'.bindings
 
 theorem Env.LayoutEquivalent.refl {D : DeclCtx} (Ω : Env) :
@@ -283,9 +283,9 @@ theorem Env.LayoutEquivalent.names {D : DeclCtx} {Ω Ω' : Env}
   | cons hp hs ih => simp only [List.map_cons, hp.1, ih]
 
 theorem Env.LayoutEquivalent.lookup {D : DeclCtx} {Ω Ω' : Env}
-    (h : LayoutEquivalent D Ω Ω') {i : Nat} {v : Value}
+    (h : LayoutEquivalent D Ω Ω') {i : Nat} {v : Ty}
     (hv : Ω.lookup i = some v) :
-    ∃ w, Ω'.lookup i = some w ∧ Value.LayoutEquivalent D v w := by
+    ∃ w, Ω'.lookup i = some w ∧ Ty.LayoutEquivalent D v w := by
   obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp hv
   obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hp
   have hlen := h.length_eq
@@ -298,25 +298,25 @@ theorem Env.LayoutEquivalent.lookup {D : DeclCtx} {Ω Ω' : Env}
 
 theorem Env.LayoutEquivalent.findVarPos {D : DeclCtx} {Ω Ω' : Env}
     (h : LayoutEquivalent D Ω Ω') (x : String) :
-    Ω.findVarPos x = Ω'.findVarPos x := by
+    Ω.pos x = Ω'.pos x := by
   have hn := congrArg (fun ns => ns.findIdx? (fun y => y == x)) h.names
-  simpa only [Env.findVarPos, List.findIdx?_map, Function.comp_def] using hn
+  simpa only [Env.pos, List.findIdx?_map, Function.comp_def] using hn
 
-theorem Env.LayoutEquivalent.symbols {D : DeclCtx} {Ω Ω' : Env}
-    (h : LayoutEquivalent D Ω Ω') : Ω.symbols = Ω'.symbols := by
-  unfold Env.symbols
+theorem Env.LayoutEquivalent.symbolicIds {D : DeclCtx} {Ω Ω' : Env}
+    (h : LayoutEquivalent D Ω Ω') : Ω.symbolicIds = Ω'.symbolicIds := by
+  unfold Env.symbolicIds
   apply List.rel_foldl
-    (R := fun p q : String × Value => p.1 = q.1 ∧ Value.LayoutEquivalent D p.2 q.2)
+    (R := fun p q : String × Ty => p.1 = q.1 ∧ Ty.LayoutEquivalent D p.2 q.2)
     (P := Eq) ?_ rfl h
   intro acc acc' he p q hpq
   subst he
-  change acc ∪ p.2.symbols = acc ∪ q.2.symbols
-  rw [hpq.2.symbols]
+  change acc ∪ p.2.symbolicIds = acc ∪ q.2.symbolicIds
+  rw [hpq.2.symbolicIds]
 
-theorem Value.LayoutEquivalent.set {D : DeclCtx} {vs ws : List Value}
+theorem Ty.LayoutEquivalent.set {D : DeclCtx} {vs ws : List Ty}
     (hlen : vs.length = ws.length)
     (hs : ∀ i (hi : i < vs.length), LayoutEquivalent D vs[i] ws[i])
-    (i : Nat) {v w : Value} (h : LayoutEquivalent D v w) :
+    (i : Nat) {v w : Ty} (h : LayoutEquivalent D v w) :
     ∀ j (hj : j < (vs.set i v).length),
       LayoutEquivalent D (vs.set i v)[j]
         ((ws.set i w)[j]'(by simpa only [List.length_set, ← hlen] using hj)) := by

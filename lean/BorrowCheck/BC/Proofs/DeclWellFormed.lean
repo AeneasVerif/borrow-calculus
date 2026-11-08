@@ -67,7 +67,7 @@ theorem TypeDecl.WellFormedCtors.types {D : DeclCtx} {T_d : TypeDecl}
 /-- `TypeDecl.WfForgettable`, read on the field types of a constructor. -/
 theorem TypeDecl.WfForgettable.types {D : DeclCtx} {T_d : TypeDecl} {hc : T_d.Consistent}
     (h : T_d.WfForgettable D hc) {C : Constructor} (hC : C ∈ T_d.constructors)
-    {τ : Value} (hτ : τ ∈ C.types) :
+    {τ : Ty} (hτ : τ ∈ C.types) :
     Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) ∅ false τ := by
   obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hC
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
@@ -83,7 +83,7 @@ theorem TypeDecl.WfForgettable.types {D : DeclCtx} {T_d : TypeDecl} {hc : T_d.Co
 /-- `TypeDecl.WfCopyable`, read on the field types of a constructor. -/
 theorem TypeDecl.WfCopyable.types {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCopyable D)
     {C : List Bool} (hC : T_d.copy = some C) {Ctor : Constructor}
-    (hCtor : Ctor ∈ T_d.constructors) {τ : Value} (hτ : τ ∈ Ctor.types) :
+    (hCtor : Ctor ∈ T_d.constructors) {τ : Ty} (hτ : τ ∈ Ctor.types) :
     Copyable D T_d.tyVarCtxCopy τ := by
   obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hCtor
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
@@ -99,8 +99,8 @@ theorem TypeDecl.WfCopyable.types {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCopy
 /-- `TypeDecl.WfMoveable`, read on the field types of a constructor. -/
 theorem TypeDecl.WfMoveable.types {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfMoveable D)
     {C : List Bool} (hC : T_d.move = some C) {Ctor : Constructor}
-    (hCtor : Ctor ∈ T_d.constructors) {τ : Value} (hτ : τ ∈ Ctor.types) :
-    τ.isMoveable D T_d.tyVarCtxMove := by
+    (hCtor : Ctor ∈ T_d.constructors) {τ : Ty} (hτ : τ ∈ Ctor.types) :
+    τ.Moveable D T_d.tyVarCtxMove := by
   obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hCtor
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
   have hctor : T_d.ctor n = T_d.constructors[n] := by

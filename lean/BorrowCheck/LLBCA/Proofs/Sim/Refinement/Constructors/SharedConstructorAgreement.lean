@@ -9,23 +9,23 @@ namespace BorrowCheck.LLBCA
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {σ : BC.Value} {T : String} {n : Nat}
-    {τs fields : List BC.Value}
+    {α : Option Lifetime} {σ : BC.Ty} {T : String} {n : Nat}
+    {τs fields : List BC.Ty}
     (h : BC.SharedSubtype D Δ Γ (.mutLoan α σ) (.cons T n τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
-  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
+  ⟨h.mutLoan_cons_dead, BC.SubtypeM.trans (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_cons_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {σ : BC.Value} {T : String} {n : Nat}
-    {τs fields : List BC.Value}
+    {α : Option Lifetime} {σ : BC.Ty} {T : String} {n : Nat}
+    {τs fields : List BC.Ty}
     (h : BC.SharedSubtype D Δ Γ (.shrLoan α σ) (.cons T n τs fields)) :
     BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
-  .transRule (.shrLoanRightOld rfl rfl (.refl)) h
+  BC.SubtypeM.trans (.shrLoanRightOld rfl rfl (.refl)) h
 
 /-- A partial constructor observation, not a physical path: conditional left
     alternatives and loan futures determine the tag; folded structs have tag zero. -/
-private noncomputable def constructorTag (D : BC.DeclCtx) (v : BC.Value) : Option Nat := by
+private noncomputable def constructorTag (D : BC.DeclCtx) (v : BC.Ty) : Option Nat := by
   classical
   exact match v with
   | .cons _ n _ _ => some n
@@ -38,7 +38,7 @@ private noncomputable def constructorTag (D : BC.DeclCtx) (v : BC.Value) : Optio
 termination_by sizeOf v
 
 private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w) :
+    {v w : BC.Ty} (h : BC.SharedSubtype D Δ Γ v w) :
     D.WellFormed → v.WellFormedV D Δ → ∀ n,
       constructorTag D w = some n → constructorTag D v = some n := by
   apply BC.SharedSubtype.recShared (t := h)
@@ -49,8 +49,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ hΓ_fb hv₀ hv₁
       _ _ _ _ _ _ _ _ _ _ _ _ hD _ k hk
     subst hΓ_fb
-    unfold BC.Value.replaceDead at hv₀ hv₁
-    obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
+    unfold BC.Ty.replaceDead at hv₀ hv₁
+    obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Ty.eq_fnPtr_of_mapOptLifetimes hv₁
     simp [constructorTag] at hk
   case refl =>
     intros
@@ -74,17 +74,17 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w a b child child' hv hw hab hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
-    exact ih hD (BC.Value.WellFormedV.mutLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.mutLoan_iff.mp hsrc).1 n hn
   case shrLoan =>
     intro Γ _ v w a b child child' hv hw _ hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
-    exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case sharedResLoan =>
     intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
-    exact ihf hD (BC.Value.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
+    exact ihf hD (BC.Ty.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
   case sharedResLoanActivate =>
     intro Γ _ v w a b p c f hv hw hd hpc hcf hD hsrc n hn
     subst_vars
@@ -99,12 +99,12 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w a child child' hv hw hd hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag]
-    exact ih hD (BC.Value.WellFormedV.mutLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.mutLoan_iff.mp hsrc).1 n hn
   case sharedShrLoanLeft =>
     intro Γ _ v w a child child' hv hw hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag]
-    exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case sharedMutLoanRight | shrLoanRight | mutLoanRight =>
     intro Γ _ v w a child child' hv hw hs ih hD hsrc n hn
     subst_vars
@@ -149,7 +149,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w left right left' right' s hv hw hl hr ihl ihr hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
-    exact ihl hD (BC.Value.WellFormedV.ifThenElse_iff.mp hsrc).2.1 n hn
+    exact ihl hD (BC.Ty.WellFormedV.ifThenElse_iff.mp hsrc).2.1 n hn
   case covariant | contravariant | invariant =>
     intros
     trivial
@@ -157,12 +157,12 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w a _ child child' hv hw hs _ _ ih hD hsrc n hn
     subst_vars
     rw [constructorTag]
-    exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case shrLoanDeadLeft =>
     intro Γ _ v w a child child' hv hw _ hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag]
-    exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
+    exact ih hD (BC.Ty.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case resLoanActivate =>
     intro Γ _ v w a b p c f hv hw hd hpc hcf hD hsrc n hn
     subst_vars
@@ -172,11 +172,11 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp hc hf ihc _ ihf hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
-    exact ihf hD (BC.Value.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
+    exact ihf hD (BC.Ty.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
 theorem _root_.BorrowCheck.BC.SharedSubtype.common_source_cons_index
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {σ : BC.Value} {T U : String} {c n : Nat}
-    {τs σs fields fields' : List BC.Value}
+    {σ : BC.Ty} {T U : String} {c n : Nat}
+    {τs σs fields fields' : List BC.Ty}
     (h : BC.SharedSubtype D Δ Γ σ (.cons T c τs fields))
     (h' : BC.SharedSubtype D Δ Γ σ (.cons U n σs fields'))
     (hD : D.WellFormed) (hw : σ.WellFormedV D Δ) : c = n := by
@@ -193,7 +193,7 @@ private def Value.consTransparentChild : Value → Option Value
 private theorem SharedSubtypeVT.cons_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {T : String} {c : Nat}
-    {τs fields : List BC.Value}
+    {τs fields : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
     (hal : v.AllValidLifetimes Γ)
     (hc : v.consTransparentChild = some child) :
@@ -225,8 +225,8 @@ private theorem SharedSubtypeVT.cons_transparent
 private theorem SharedSubtypeVT.cml_cons_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {T : String} {c : Nat}
-    {τs' fields : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {T : String} {c : Nat}
+    {τs' fields : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
       (.cons T c τs' fields)) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
@@ -247,8 +247,8 @@ private theorem SharedSubtypeVT.cml_cons_future
 
 private theorem SharedSubtypeVT.conditional_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {s : SymbolId} {b : Bool} {child : Value} {other₀ other : BC.Value}
-    {T : String} {c : Nat} {ts fields : List BC.Value}
+    {s : SymbolicId} {b : Bool} {child : Value} {other₀ other : BC.Ty}
+    {T : String} {c : Nat} {ts fields : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ (.ifThenElse s b child other₀ other) (.cons T c ts fields)) :
     SharedSubtypeVT D Δ Γ child (.cons T c ts fields) := by
   cases h with
@@ -271,7 +271,7 @@ private theorem SharedSubtypeVT.conditional_cons
 theorem SharedSubtypeVT.cons_index_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v : Value} {T U : String} {c n : Nat}
-    {τs σs fields fields' : List BC.Value}
+    {τs σs fields fields' : List BC.Ty}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω π v)
     (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
     (h' : SharedSubtypeVT D Δ Γ v (.cons U n σs fields')) : c = n := by
@@ -316,7 +316,7 @@ theorem SharedSubtypeVT.cons_index_eq
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
   | resBorrow hv ha hb hm hf hs =>
       have hh := hs.toShape
-      simp only [BC.Value.shape, reduceCtorEq] at hh
+      simp only [BC.Ty.shape, reduceCtorEq] at hh
   | virtualMutLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -360,8 +360,8 @@ theorem SharedSubtypeVT.cons_index_eq
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hc hΩ.declsWf
       have hbase := hΩ.toWellFormed.cml_payload_view hr hb hm
       have hbase' := hΩ.toWellFormed.cml_payload_view hr hb hm'
-      have hleft := BC.SubtypeM.transRule hbase hs.mutLoan_cons_inv.2
-      have hright := BC.SubtypeM.transRule hbase' hs'
+      have hleft := BC.SubtypeM.trans hbase hs.mutLoan_cons_inv.2
+      have hright := BC.SubtypeM.trans hbase' hs'
       exact BC.SharedSubtype.common_source_cons_index hleft hright hΩ.declsWf hw.toBC_V
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow

@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 theorem EnvWrite.initialViews_at
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ'₀ τ : BC.Ty} {α : Option Lifetime}
     (hread : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
@@ -33,11 +33,11 @@ theorem EnvWrite.initialViews_at
 theorem Write.initial_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     {α : Option Lifetime}
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀)
+    (hnewwf : BC.Ty.WellFormed D Δ.toBC τ'₀)
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
@@ -53,7 +53,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      exact ⟨hsrc.1, BC.SubtypeM.transRule hsub hsrc.2.1,
+      exact ⟨hsrc.1, BC.SubtypeM.trans hsub hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -179,11 +179,11 @@ theorem Write.initial_wellFormed
 theorem EnvWrite.initialRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ'₀ τ : BC.Ty} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
+    (hlive : ∀ Γ', τ₀.ValidLifetimes Γ' → τ'₀.ValidLifetimes Γ')
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
@@ -193,8 +193,8 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := BC.SubtypeM.transRule hsub hold.2.1
-  have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
+  have hcurrent := BC.SubtypeM.trans hsub hold.2.1
+  have hnewwf : BC.Ty.WellFormed D Δ.toBC τ'₀ := by
     obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
     exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf
       (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))) hwf.declsWf) hv

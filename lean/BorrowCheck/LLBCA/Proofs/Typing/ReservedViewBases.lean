@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
-    {p f₀ f promise current : BC.Value} {ts : List BC.Value}
+    {p f₀ f promise current : BC.Ty} {ts : List BC.Ty}
     (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)
     (hγ : BC.LftLive Γ γ)
     (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)

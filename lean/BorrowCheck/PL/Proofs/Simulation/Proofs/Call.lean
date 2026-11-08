@@ -48,7 +48,7 @@ theorem updAll_vals {s : Finset BlockId} : ∀ {H : Heap} {χs : List BlockId} {
   | _, _ :: _, [], hH, _, i, w, h => hH i w h
 
 theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {b : BC.Block}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)

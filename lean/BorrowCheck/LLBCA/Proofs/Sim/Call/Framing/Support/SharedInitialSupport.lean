@@ -10,19 +10,19 @@ namespace BorrowCheck.LLBCA.Call
 theorem prepare_initial_access_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_b : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ₀ σ : BC.Value} {Pi : BC.PathElems}
-    {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {α : Option Lifetime} {τ₀ σ : BC.Ty} {Pi : BC.PathElems}
+    {T : String} {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ))
-    (ha : BC.Access Γ σ Q .immut (.adt T αs τs) Pi) :
+    (ha : BC.Ty.PlaceProj Γ σ Q .immut (.adt T αs τs) Pi) :
     ∃ Ω₁ expanded leaf Pi₀,
       SupportedInitialPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ π_b (.shrBorrow ℓ α₀ expanded α σ) ∧
       BC.SharedSubtype D Δ.toBC Γ expanded τ₀ ∧
       BC.SharedSubtype D Δ.toBC Γ τ₀ expanded ∧
-      BC.Access Γ expanded Q .immut leaf Pi₀ ∧
+      BC.Ty.PlaceProj Γ expanded Q .immut leaf Pi₀ ∧
       BC.SharedSubtype D Δ.toBC Γ leaf (.adt T αs τs) ∧
-      (∀ Ξ, τ₀.AllValidLifetimes Ξ → expanded.AllValidLifetimes Ξ) ∧
+      (∀ Ξ, τ₀.ValidLifetimes Ξ → expanded.ValidLifetimes Ξ) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ τ₀ → BCValueAllFrozenDeep Ξ expanded) ∧
       BC.WriteRelated D Δ.toBC Γ expanded Pi₀ σ Pi ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by

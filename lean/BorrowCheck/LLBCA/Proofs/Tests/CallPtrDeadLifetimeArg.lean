@@ -42,14 +42,14 @@ Not imported by any aggregator (a test). -/
 namespace BorrowCheck.BC
 
 /-- `for<1> fn(&a u32) → ()`. -/
-abbrev e9.inner (a : Option LftVar) : Value :=
+abbrev e9.inner (a : Option LftVar) : Ty :=
   .fnPtr 1 [] [.shrBorrow a (.lit .u32)] (.tuple [])
 
 /-- `fn(for<1> fn(&a u32)) → ()`: the declared input type of `x`, `S_x[a]`. -/
-abbrev e9.arg (a : Option LftVar) : Value := .fnPtr 0 [] [e9.inner a] (.tuple [])
+abbrev e9.arg (a : Option LftVar) : Ty := .fnPtr 0 [] [e9.inner a] (.tuple [])
 
 /-- The visible input type `V = fn(for<1> fn(&⟨0,0⟩ u32))`. -/
-abbrev e9.V : Value := e9.arg (some (.bound ⟨0, 0⟩))
+abbrev e9.V : Ty := e9.arg (some (.bound ⟨0, 0⟩))
 
 /-- A live `λ` is not below a fresh `β` opened with no constraint, once a fresh `δ` is added
     below the live lifetimes: only `β`, `δ` and dead lifetimes are below `β`. -/
@@ -62,7 +62,7 @@ theorem e9.not_le_fresh {Γ : LftCtx} {β l δ : Lifetime} (hβ : β ∉ Γ.live
   have hβl : ∀ c ∈ (Γ.extend [β] []).constraints, c.longer ≠ β := by
     intro c hc he
     rw [LftCtx.extend_eq_killSet] at hc
-    simp only [LftCtx.killSet, Finset.mem_filter] at hc
+    simp only [LftCtx.killOpt, Finset.mem_filter] at hc
     have := hc.1
     simp only [LftCtx.extendPre, Finset.mem_union] at this
     rcases this with hc' | hc'
@@ -106,10 +106,10 @@ theorem e9.not_le_fresh {Γ : LftCtx} {β l δ : Lifetime} (hβ : β ∉ Γ.live
   · cases hd with
     | mem hn => exact hn (Finset.mem_insert_of_mem hlΞ)
 
-/-- `Γ.substDead γ` keeps a live lifetime. -/
+/-- `Γ.replaceDead γ` keeps a live lifetime. -/
 theorem e9.substDead_live {Γ : LftCtx} {γ l : Lifetime} (hl : l ∈ Γ.live) :
-    Γ.substDead γ (some l) = some l := by
-  unfold LftCtx.substDead
+    Γ.replaceDead γ (some l) = some l := by
+  unfold LftCtx.replaceDead
   rw [if_neg]
   intro hd
   cases hd with
@@ -136,15 +136,15 @@ theorem e9.inner_not_le (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet
         (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes) ∪ {l} :=
       hβs.not_mem (List.mem_singleton_self _)
     obtain ⟨δ, hδ⟩ := Lifetime.exists_fresh (((Γ.freshBelow γ).extend [β]
-      (LftVarConstraint.openFree ([β].map some) (LftVarConstraint.mapFree (Γ.substDead γ) []))).lifetimes ∪
+      (LftVarConstraint.openFree ([β].map some) (LftVarConstraint.mapFree (Γ.replaceDead γ) []))).lifetimes ∪
       (e9.inner (some (.free l))).allLifetimes ∪ (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes)
     obtain ⟨hlen₁, -, ιs, -, -, -, -, hargs₁, -⟩ := hp₁ γ hγ [β]
       (hβs.mono Finset.subset_union_left) δ hδ
     have h₂ := hargs₁ 0 (by simp)
-    simp only [List.getElem_cons_zero, List.map, Value.mapOptLifetimes, LftVar.mapFree,
-      Option.bind, e9.substDead_live hl, Value.openBody, Value.openLft,
-      LftVar.openLft, LftVarConstraint.openFree, LftVarConstraint.openBody,
-      LftVarConstraint.openLft, LftVarConstraint.mapFree] at h₂
+    simp only [List.getElem_cons_zero, List.map, Ty.mapOptLifetimes, LftVar.mapFree,
+      Option.bind, e9.substDead_live hl, Ty.open,
+      LftVar.open, LftVarConstraint.openFree,
+      LftVarConstraint.open, LftVarConstraint.mapFree] at h₂
     simp [SubR] at h₂
     have hle := (Subtype.shrBorrow_open (α := some β) (β := some l) h₂).1
     simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hβ
@@ -153,7 +153,7 @@ theorem e9.inner_not_le (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet
     have hlive : l ∈ (Γ.freshBelow γ).live := Finset.mem_insert_of_mem hl
     simp only [Finset.mem_union, not_or] at hδ
     exact e9.not_le_fresh hβΓ hlive (fun h => hβ.2 h.symm) (by
-      simpa [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+      simpa [LftVarConstraint.openFree, LftVarConstraint.open,
         LftVarConstraint.mapFree] using hδ.1.1) hle
 
 /-- **E9, the LLBCα obstruction.** For a live `λ`, `V` is not a subtype of
@@ -169,15 +169,15 @@ theorem e9.no_live_instance (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : Lf
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ e9.V.allLifetimes ∪
     (e9.arg (some (.free l))).allLifetimes)
   obtain ⟨δ, hδ⟩ := Lifetime.exists_fresh (((Γ.freshBelow γ).extend []
-    (LftVarConstraint.openFree ([].map some) (LftVarConstraint.mapFree (Γ.substDead γ) []))).lifetimes ∪
+    (LftVarConstraint.openFree ([].map some) (LftVarConstraint.mapFree (Γ.replaceDead γ) []))).lifetimes ∪
     e9.V.allLifetimes ∪ (e9.arg (some (.free l))).allLifetimes)
   obtain ⟨hlen₀, -, ιs, hιlen, -, -, -, hargs, -⟩ := hp γ hγ [] (by simp [Fresh]) δ hδ
   obtain rfl : ιs = [] := List.eq_nil_of_length_eq_zero hιlen
   have h₁ := hargs 0 (by simp)
-  simp only [List.getElem_cons_zero, List.map, Value.mapOptLifetimes, LftVar.mapFree,
-    Option.bind, e9.substDead_live hl, Value.openBody, Value.openLft,
-    LftVar.openLft, LftVarConstraint.openFree, LftVarConstraint.openBody,
-    LftVarConstraint.openLft, LftVarConstraint.mapFree] at h₁
+  simp only [List.getElem_cons_zero, List.map, Ty.mapOptLifetimes, LftVar.mapFree,
+    Option.bind, e9.substDead_live hl, Ty.open,
+    LftVar.open, LftVarConstraint.openFree,
+    LftVarConstraint.open, LftVarConstraint.mapFree] at h₁
   simp [SubR] at h₁
   exact e9.inner_not_le D Δ _ ∅ (Finset.mem_insert_of_mem
     ((LftCtx.extend_nil_live _ [] l).mpr (.inl (Finset.mem_insert_of_mem hl)))) h₁
@@ -191,20 +191,20 @@ theorem e9.ptr_not_subtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : Lft
   rcases Subtype.fnPtr_open_at h with he | hp
   · simp at he
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪
-    (Value.fnPtr 0 [] [e9.arg none] (.tuple [])).allLifetimes ∪
-    (Value.fnPtr 0 [] [e9.V] (.tuple [])).allLifetimes)
+    (Ty.fnPtr 0 [] [e9.arg none] (.tuple [])).allLifetimes ∪
+    (Ty.fnPtr 0 [] [e9.V] (.tuple [])).allLifetimes)
   obtain ⟨δ, hδ⟩ := Lifetime.exists_fresh (((Γ.freshBelow γ).extend []
-    (LftVarConstraint.openFree ([].map some) (LftVarConstraint.mapFree (Γ.substDead γ) []))).lifetimes ∪
-    (Value.fnPtr 0 [] [e9.arg none] (.tuple [])).allLifetimes ∪
-    (Value.fnPtr 0 [] [e9.V] (.tuple [])).allLifetimes)
+    (LftVarConstraint.openFree ([].map some) (LftVarConstraint.mapFree (Γ.replaceDead γ) []))).lifetimes ∪
+    (Ty.fnPtr 0 [] [e9.arg none] (.tuple [])).allLifetimes ∪
+    (Ty.fnPtr 0 [] [e9.V] (.tuple [])).allLifetimes)
   obtain ⟨hlen₀, -, ιs, hιlen, -, -, -, hargs, -⟩ := hp γ hγ [] (by simp [Fresh]) δ hδ
   obtain rfl : ιs = [] := List.eq_nil_of_length_eq_zero hιlen
   have h₁ := hargs 0 (by simp)
-  simp only [List.getElem_cons_zero, List.map, Value.mapOptLifetimes, LftVar.mapFree,
-    Option.bind, Value.openBody, Value.openLft,
-    LftVar.openLft, LftVarConstraint.openFree, LftVarConstraint.openBody,
-    LftVarConstraint.openLft, LftVarConstraint.mapFree] at h₁
-  simp [SubR, LftCtx.substDead, LftDead.empty, LftVar.openLft] at h₁
+  simp only [List.getElem_cons_zero, List.map, Ty.mapOptLifetimes, LftVar.mapFree,
+    Option.bind, Ty.open,
+    LftVar.open, LftVarConstraint.openFree,
+    LftVarConstraint.open, LftVarConstraint.mapFree] at h₁
+  simp [SubR, LftCtx.replaceDead, LftDead.emptyDead, LftVar.open] at h₁
   have hγl : γ ∈ (((Γ.freshBelow γ).extend [] []).freshBelow δ).live := Finset.mem_insert_of_mem
     ((LftCtx.extend_nil_live _ [] γ).mpr (.inl (Finset.mem_insert_self _ _)))
   exact e9.no_live_instance D Δ _ ∅ hγl h₁
@@ -241,7 +241,7 @@ theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
     False := by
   have hl := hlive 0 ⟨"a"⟩ rfl
   have ht := htype 0 (by simp [e9.decl]) "x" _ rfl
-  simp only [HasType, BC.Value.subst, BC.RenSubst.shift, List.map, Option.map,
+  simp only [HasType, BC.Ty.subst, BC.RenSubst.shift, List.map, Option.map,
     BC.LftVar.rename] at ht
   exact BC.e9.no_live_instance D Δ.toBC Γ₀ ∅ hl (.transRule hV ht)
 

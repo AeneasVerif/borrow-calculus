@@ -13,21 +13,21 @@ namespace BorrowCheck.LLBCA
 structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (bases : SnapTable) : Prop where
   cmb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value},
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c : Value},
     EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) → bases ℓ = c.toBC
   cml : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
     EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     BC.SnapErasure D Γ (Ω.alphaAt Γ π) (bases ℓ) (bases.lview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
-  rb : ∀ {π : Path} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+  rb : ∀ {π : Path} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+    {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
     EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   crb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty},
     EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
@@ -38,8 +38,8 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
-    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} {k : Nat} {s : Value}
+    {φ : BC.Ty}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
@@ -47,7 +47,7 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
 
 instance : CoeFun (Env.SnapshotTable D Δ Γ Ω bases)
     (fun _ => ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) → bases ℓ = c.toBC) :=
   ⟨Env.SnapshotTable.cmb⟩
 
@@ -66,8 +66,8 @@ theorem Env.WellFormed.snapshot_table
   classical
   have hD := hΩ.declsWf
   have hwf := hΩ.bindingsWf
-  have chooseBase : ∀ ℓ : LoanId, ∃ σ : BC.Value,
-      ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+  have chooseBase : ∀ ℓ : LoanId, ∃ σ : BC.Ty,
+      ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value},
         EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) → σ = v.toBC := by
     intro ℓ
     by_cases hex : ∃ π Α_c β τ_p_0 τ_p τ_c_0 τ_c v, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)
@@ -83,9 +83,9 @@ theorem Env.WellFormed.snapshot_table
       intro π Α_c β τ_p_0 τ_p τ_c_0 τ_c v hr
       exact (hex ⟨π, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr⟩).elim
   choose base hbase using chooseBase
-  have chooseL : ∀ ℓ : LoanId, ∃ e : BC.Value,
-      ∀ {π : Path} {vis : Bool} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-        {τs : List BC.Value},
+  have chooseL : ∀ ℓ : LoanId, ∃ e : BC.Ty,
+      ∀ {π : Path} {vis : Bool} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+        {τs : List BC.Ty},
         EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
         BC.SnapErasure D Γ (Ω.alphaAt Γ π) (base ℓ) e ∧
           BC.Subtype D Δ.toBC Γ ∅ e (latestFuture τ_f τs) := by
@@ -115,14 +115,14 @@ theorem Env.WellFormed.snapshot_table
       intro π vis Α_c α τ_f τs hr
       exact (hex ⟨π, vis, Α_c, α, τ_f, τs, hr⟩).elim
   choose lview hlview using chooseL
-  have chooseB : ∀ ℓ : LoanId, ∃ e : BC.Value,
-      (∀ {π : Path} {res : Bool} {α₀ α : Lifetime} {p : BC.Value}
-        {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+  have chooseB : ∀ ℓ : LoanId, ∃ e : BC.Ty,
+      (∀ {π : Path} {res : Bool} {α₀ α : Lifetime} {p : BC.Ty}
+        {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
           BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) ∧
       (∀ {π : Path} {Α_c : BC.LftSet} {β₀ : Lifetime}
-        {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+        {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty},
         EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
           BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) := by
@@ -208,7 +208,7 @@ theorem Env.WellFormed.snapshot_bounds_read
       crb := fun hq => by
         have h := htable.crb (hr.append hq)
         rwa [ha] at h
-      ready := fun hq => (BC.LftLiveOpt_some.mp ((hlive.read hq).2.1))
+      ready := fun hq => (BC.LftValid_some.mp ((hlive.read hq).2.1))
       ctx := htable.ctx
       erase := htable.erase
       eraseLe := htable.eraseLe

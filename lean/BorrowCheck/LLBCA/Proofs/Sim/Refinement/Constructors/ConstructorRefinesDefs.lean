@@ -12,7 +12,7 @@ namespace BorrowCheck.BC
     borrows admit changes underneath. Empty-future reserved loans refine their
     future, and nonempty-future reserved borrows refine their promise view;
     their other metadata and the remaining opaque forms stay fixed. -/
-def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
+def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
   match old, new with
   | .box σ, .box η => ConstructorRefines D σ η
   | .mutBorrow (some α) promise σ, .mutBorrow (some β) promise' η =>

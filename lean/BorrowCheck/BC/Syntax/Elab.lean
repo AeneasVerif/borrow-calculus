@@ -28,7 +28,7 @@
     position `i` ↦ `.bound ⟨d, i⟩`; any other lifetime `'a` ↦ `.free ⟨"a"⟩`
 
   Places, operands, rvalues
-  - `x` (an input or a local), `@out`, `*p`, `p.n` ↦ `⟨"x", []⟩`, `outPlace`, `p ++ [.deref]`, `p ++ [.field n]`
+  - `x` (an input or a local), `@out`, `*p`, `p.n` ↦ `⟨"x", []⟩`, `outPlace`, `p ++ [.deref]`, `p ++ [.tupleField n]`
   - `(p as T::C).k`, `(p as S).k`       ↦ `p ++ [.consField "T" n k]`, `n` the index of `C`
     (`0` for a struct `S`)
   - `move p`, `copy p`                    ↦ `.move p`, `.copy p`
@@ -275,16 +275,16 @@ partial def trTy (stx : Syntax) : TrM Term := do
   let k := stx.getKind
   if k == ``tyIdent then
     let n := nameStr stx[0]
-    if n == "bool" then return ← `(Value.lit Literal.Ty.bool)
+    if n == "bool" then return ← `(Ty.lit Literal.Ty.bool)
     if let some (c, _, _) := intTyOf? n then
-      return ← `(Value.lit (Literal.Ty.int $(mkCIdent c)))
+      return ← `(Ty.lit (Literal.Ty.int $(mkCIdent c)))
     let s ← read
-    if s.tyVars.contains n then return ← `(Value.var $(quote n))
+    if s.tyVars.contains n then return ← `(Ty.var $(quote n))
     match s.table.findType? n with
     | some ti =>
       unless ti.lifetimes.isEmpty && ti.typeVars.isEmpty do
         throwErrorAt stx "missing generic arguments for '{n}'"
-      `(Value.adt $(quote n) [] [])
+      `(Ty.adt $(quote n) [] [])
     | none => throwErrorAt stx "unknown type '{n}'"
   else if k == ``tyApp then
     let n := identStr stx[0]
@@ -292,33 +292,33 @@ partial def trTy (stx : Syntax) : TrM Term := do
     if n == "Box" then
       unless lfts.isEmpty && tys.size == 1 do
         throwErrorAt stx "Box takes exactly one type argument"
-      return ← `(Value.box $(← trTy tys[0]!))
+      return ← `(Ty.box $(← trTy tys[0]!))
     let some ti := (← read).table.findType? n
       | throwErrorAt stx[0] "unknown type '{n}'"
     unless lfts.size == ti.lifetimes.size && tys.size == ti.typeVars.size do
       throwErrorAt stx "'{n}' takes {ti.lifetimes.size} lifetime and {ti.typeVars.size} type arguments"
     let ls ← lfts.mapM trOptLft
     let ts ← tys.mapM trTy
-    `(Value.adt $(quote n) $(← mkList ls) $(← mkList ts))
+    `(Ty.adt $(quote n) $(← mkList ls) $(← mkList ts))
   else if k == ``tyMutRef then
     let τ ← trTy stx[3]
-    `(Value.mutBorrow $(← trOptLft stx[1]) $τ $τ)
+    `(Ty.mutBorrow $(← trOptLft stx[1]) $τ $τ)
   else if k == ``tyShrRef then
-    `(Value.shrBorrow $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.shrBorrow $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyMutBorrow then
-    `(Value.mutBorrow $(← trOptLft stx[1]) $(← trTy stx[4]) $(← trTy stx[6]))
+    `(Ty.mutBorrow $(← trOptLft stx[1]) $(← trTy stx[4]) $(← trTy stx[6]))
   else if k == ``tyMutLoan then
-    `(Value.mutLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.mutLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyShrLoan then
-    `(Value.shrLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.shrLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyBot then
-    `(Value.bot $(← trTy stx[2]))
+    `(Ty.bot $(← trTy stx[2]))
   else if k == ``tyTuple then
     let elems := stx[1].getSepArgs
     if elems.size == 1 then trTy elems[0]!
-    else `(Value.tuple $(← mkList (← elems.mapM trTy)))
+    else `(Ty.tuple $(← mkList (← elems.mapM trTy)))
   else if k == ``tyTuple1 then
-    `(Value.tuple [$(← trTy stx[1])])
+    `(Ty.tuple [$(← trTy stx[1])])
   else if k == ``tyFnPtr || k == ``tyFnPtrWhere then
     -- the parenthesized form has a leading `(`, a `where` and a closing `)`
     let o := if k == ``tyFnPtrWhere then 1 else 0
@@ -327,10 +327,10 @@ partial def trTy (stx : Syntax) : TrM Term := do
     checkNodup "lifetime binder" binderStx names
     withReader (fun s => { s with binders := names.toList :: s.binders }) do
       let ins ← stx[o + 3].getSepArgs.mapM trTy
-      let out ← if stx[o + 5].getNumArgs == 0 then `(Value.tuple []) else trTy stx[o + 5][1]
+      let out ← if stx[o + 5].getNumArgs == 0 then `(Ty.tuple []) else trTy stx[o + 5][1]
       let cs ← if k == ``tyFnPtrWhere then stx[o + 7].getSepArgs.mapM trLftVarConstraint
         else pure #[]
-      `(Value.fnPtr $(quote names.size) $(← mkList cs) $(← mkList ins) $out)
+      `(Ty.fnPtr $(quote names.size) $(← mkList cs) $(← mkList ins) $out)
   else throwErrorAt stx "unexpected type syntax"
 
 end
@@ -439,7 +439,7 @@ partial def trPlaceAux (stx : Syntax) : TrM (Term × Array Term) := do
   if k == ``placeField then
     let (x, ps) ← trPlaceAux stx[0]
     let some n := stx[2][0].getAtomVal.toNat? | throwErrorAt stx[2] "expected a field index"
-    return (x, ps.push (← `(Proj.field $(quote n))))
+    return (x, ps.push (← `(Proj.tupleField $(quote n))))
   throwErrorAt stx "unexpected place syntax"
 
 def trPlace (stx : Syntax) : TrM Term := do
@@ -910,7 +910,7 @@ def trFunItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
     let sig ← withReader (fun s => { s with freeLfts := some fi.lifetimes.toList }) do
       let ins ← inputsStx.mapM fun i => do `(($(quote (identStr i[0])), $(← trTy i[2])))
       checkNodup "input" (inputsStx.map (·[0])) (inputsStx.map (identStr ·[0]))
-      let out ← if outStx.getNumArgs == 0 then `(Value.tuple []) else trTy outStx[1]
+      let out ← if outStx.getNumArgs == 0 then `(Ty.tuple []) else trTy outStx[1]
       let cs ← (wheres.filter (·.getKind == ``bcLftConstraint)).mapM trLftConstraint
       pure (ins, out, cs)
     let (ins, out, cs) := sig
@@ -978,7 +978,7 @@ def elabCrate : CommandElab := fun stx => do
       if it.getKind == ``itemExternFn then
         let f := identStr (itemName it)
         fields := fields.push (← `(Lean.Parser.Command.structSimpleBinder|
-          $(mkIdent (externalsFieldName f "locals")):ident : List (String × BorrowCheck.BC.Value)))
+          $(mkIdent (externalsFieldName f "locals")):ident : List (String × BorrowCheck.BC.Ty)))
         fields := fields.push (← `(Lean.Parser.Command.structSimpleBinder|
           $(mkIdent (externalsFieldName f "body")):ident : BorrowCheck.BC.Block))
       else if it.getKind == ``itemExternType then

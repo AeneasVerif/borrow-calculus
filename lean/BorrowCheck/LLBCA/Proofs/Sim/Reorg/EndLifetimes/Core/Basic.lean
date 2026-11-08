@@ -18,8 +18,8 @@ namespace BC
 def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   NoOutliveFrozen Γ Alpha ∧
-  Endable D Δ (Γ.killSet Alpha) Ω ∧
-  Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
+  Env.Endable D Δ (Γ.kill Alpha) Ω ∧
+  Env.EndLifetimes D (Γ.kill Alpha) Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
 end BC
@@ -30,16 +30,16 @@ namespace LLBCA
 def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.NoOutliveFrozen Γ Alpha ∧
-  Endable D Δ (Γ.killSet Alpha) Ω ∧
+  Endable D Δ (Γ.kill Alpha) Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
-    ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe ∧
-    Ωe.noLifetimeFor (Γ.killSet Alpha) ∧
-    Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω'
+    ReorgEnd D Δ (Γ.kill Alpha) Ω Ωe ∧
+    Ωe.noLifetimeFor (Γ.kill Alpha) ∧
+    Env.EndLifetimes D (Γ.kill Alpha) Ωe Ω'
 
 theorem BC.LftCtx.dead_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {α : Lifetime} (hα : α ∈ Alpha) :
-    BC.LftDead (Γ.killSet Alpha) α := by
+    BC.LftDead (Γ.kill Alpha) α := by
   exact BorrowCheck.BC.LftDead.killSet_mem Γ hα
 
 theorem BC.NoOutliveFrozen.predecessor_not_seed
@@ -47,21 +47,21 @@ theorem BC.NoOutliveFrozen.predecessor_not_seed
     (hfrozen : Γ.frozen = ∅) (hc : c ∈ Γ.constraints)
     (hne : c.shorter ≠ c.longer) :
     BC.NoOutliveFrozen Γ {c.longer} ∧ BC.LftLive Γ c.shorter ∧
-      BC.LftDead (Γ.killSet {c.longer}) (some c.shorter) ∧
+      BC.LftDead (Γ.kill {c.longer}) (some c.shorter) ∧
       c.shorter ∉ ({c.longer} : Finset Lifetime) := by
   refine ⟨?_, (Γ.liveValid c hc).1, ?_, ?_⟩
   · intro α hα
     simp [BC.LftFrozen, hfrozen] at hα
-  · exact .mem rfl (fun hlive =>
+  · exact .dead rfl (fun hlive =>
       (Finset.mem_filter.mp hlive).2
         ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩)
   · simpa only [Finset.mem_singleton] using hne
 
 theorem LftCtxWellFormed.endLifetimesCtx
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    BC.EndCtx (Γ.killSet Alpha)
-      (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
-  BorrowCheck.BC.EndCtx.refl (Γ.killSet Alpha)
+    BC.EndCtx (Γ.kill Alpha)
+      (Γ.endLifetimes Alpha) (Γ.kill Alpha) :=
+  BorrowCheck.BC.EndCtx.refl (Γ.kill Alpha)
 /-! ### The frame dichotomy
 
 A binding that is not in the current frame is constrained by the *outer frames
@@ -110,7 +110,7 @@ theorem Env.frozenLifetimes_of_envRead_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
     invariant rules the outer frames out. -/
 theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
@@ -125,7 +125,7 @@ theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
 /-- The mutable-loan counterpart of `Env.lt_curFrame_of_envRead_mutBorrow`. -/
 theorem Env.lt_curFrame_of_envRead_mutLoan {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))

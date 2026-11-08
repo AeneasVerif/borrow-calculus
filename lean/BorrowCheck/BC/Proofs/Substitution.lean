@@ -88,14 +88,14 @@ private theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
   | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | @mem x hdeq hnot =>
+      | @dead x hdeq hnot =>
           subst hdeq
           have hx : x ∉ T_d.boundLifetimes := hnot
           simp only [Option.bind_some, TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
-          exact (.empty rfl)
-      | empty hdeq =>
+          exact (.emptyDead rfl)
+      | emptyDead hdeq =>
           subst hdeq
-          exact (.empty rfl)
+          exact (.emptyDead rfl)
 
 /-- The lifetime side of an instantiation: the ambient context `Γ` simulates the
 declaration-level context `Γ_d` along the substitution of `T_d`'s binders.
@@ -119,41 +119,41 @@ theorem LftSubstOk.of_entailed {T_d : TypeDecl} {Γ : LftCtx}
     LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) Γ := by
   refine ⟨fun h => LftLe.substDecl (hconsistent := hconsistent) hlft h, fun h => ?_⟩
   cases h with
-  | @mem x hdeq hlive =>
+  | @dead x hdeq hlive =>
       subst hdeq
       have hx : x ∉ T_d.boundLifetimes := hlive
       simp only [Option.bind_some, TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
-      exact (LftDead.empty rfl)
-  | empty hdeq =>
+      exact (LftDead.emptyDead rfl)
+  | emptyDead hdeq =>
       subst hdeq
-      exact (LftDead.empty rfl)
+      exact (LftDead.emptyDead rfl)
 
 /-- Killing a lifetime on both sides preserves the simulation. -/
 theorem LftSubstOk.kill {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {Γ_d Γ : LftCtx} (h : LftSubstOk T_d αs Γ_d Γ) (β : Option Lifetime) :
-    LftSubstOk T_d αs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) := by
-  have hdead : ∀ {α}, LftDead (Γ_d.kill β) α →
-      LftDead (Γ.kill (β.bind (T_d.lftArg αs))) (α.bind (T_d.lftArg αs)) := by
+    LftSubstOk T_d αs (Γ_d.killOpt β) (Γ.killOpt (β.bind (T_d.lftArg αs))) := by
+  have hdead : ∀ {α}, LftDead (Γ_d.killOpt β) α →
+      LftDead (Γ.killOpt (β.bind (T_d.lftArg αs))) (α.bind (T_d.lftArg αs)) := by
     intro α hd
     cases hd with
-    | @mem x hdeq hlive =>
+    | @dead x hdeq hlive =>
         subst hdeq
         by_cases hx : LftLive Γ_d x
-        · have hkilled : LftDead (Γ.kill (β.bind (T_d.lftArg αs)))
+        · have hkilled : LftDead (Γ.killOpt (β.bind (T_d.lftArg αs)))
               (β.bind (T_d.lftArg αs)) := by
             rcases β with _ | y
-            · exact (.empty rfl)
+            · exact (.emptyDead rfl)
             · cases hy : T_d.lftArg αs y with
-              | none => simpa only [Option.bind_some, hy] using LftDead.empty rfl
+              | none => simpa only [Option.bind_some, hy] using LftDead.emptyDead rfl
               | some z =>
                   simp only [Option.bind_some, hy]
                   exact LftDead.killed Γ (some z)
           exact .leDead hkilled
             ((h.1 (LftLive.le_of_not_live_kill hx hlive)).kill_mono _)
-        · exact (h.2 (LftDead.mem rfl hx)).kill_mono _
-    | empty hdeq =>
+        · exact (h.2 (LftDead.dead rfl hx)).kill_mono _
+    | emptyDead hdeq =>
         subst hdeq
-        exact (.empty rfl)
+        exact (.emptyDead rfl)
   refine ⟨?_, hdead⟩
   intro α γ hle
   induction hle with
@@ -164,7 +164,7 @@ theorem LftSubstOk.kill {T_d : TypeDecl} {αs : List (Option Lifetime)}
   | deadLe hd => exact .deadLe (hdead hd)
 
 /-- A type argument selected by a declaration is one of the arguments. -/
-theorem TypeDecl.tyArg_mem {T_d : TypeDecl} {ρs : List Value} {a : String} {ρ : Value}
+theorem TypeDecl.tyArg_mem {T_d : TypeDecl} {ρs : List Ty} {a : String} {ρ : Ty}
     (h : T_d.tyArg ρs a = some ρ) : ρ ∈ ρs := by
   unfold TypeDecl.tyArg at h
   split at h
@@ -176,56 +176,56 @@ type argument selected as `move` by the declaration is itself moveable.
 
 This is the substitution counterpart of `TypeDecl.WfMoveable`, whose conclusion is stated
 under `T_d.tyVarCtxMove`. -/
-theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
+theorem Ty.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List Ty}
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ j (hj : j < T_d.typeVars.length),
       TyVarMove T_d.tyVarCtxMove (T_d.typeVars[j]).name →
-      ∀ (hj' : j < τs.length), τs[j].isMoveable D Δ) :
-    ∀ τ : Value, τ.isMoveable D T_d.tyVarCtxMove →
-      (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).isMoveable D Δ := by
+      ∀ (hj' : j < τs.length), τs[j].Moveable D Δ) :
+    ∀ τ : Ty, τ.Moveable D T_d.tyVarCtxMove →
+      (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).Moveable D Δ := by
   intro τ h
   induction h with
-  | lit hv => subst hv; simp only [Value.substDecl]; exact .lit rfl
+  | lit hv => subst hv; simp only [Ty.substDecl]; exact .lit rfl
   | var hv h =>
       subst hv
       obtain ⟨i, hi, hname⟩ := TyVarMove.tyVarCtx_index h
       obtain ⟨j, hj, hfind, hjname⟩ := TypeDecl.findIdx?_isSome_of_mem hi hname
       have hjτ : j < τs.length := by omega
-      simp only [Value.substDecl, TypeDecl.tyArg, hfind,
+      simp only [Ty.substDecl, TypeDecl.tyArg, hfind,
         List.getElem?_eq_getElem hjτ, Option.getD_some]
       exact hargs j hj (hjname ▸ h) hjτ
   | mutBorrow hv =>
       subst hv
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
       exact .mutBorrow rfl
   | shrBorrow hv =>
       subst hv
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
       exact .shrBorrow rfl
   | resBorrow hv =>
       subst hv
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind]
       exact .resBorrow rfl
-  | box hv => subst hv; simp only [Value.substDecl]; exact .box rfl
-  | bot hv => subst hv; simp only [Value.substDecl]; exact .bot rfl
-  | fnPtr hv => subst hv; simp only [Value.substDecl]; exact .fnPtr rfl
-  | symbolic hv => subst hv; simp only [Value.substDecl]; exact .symbolic rfl
+  | box hv => subst hv; simp only [Ty.substDecl]; exact .box rfl
+  | bot hv => subst hv; simp only [Ty.substDecl]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Ty.substDecl]; exact .fnPtr rfl
+  | symbolic hv => subst hv; simp only [Ty.substDecl]; exact .symbolic rfl
   | tuple hv _ ih =>
       subst hv
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine .tuple rfl fun i hi => ?_
       simp only [List.getElem_map]
       exact ih i (by simpa using hi)
   | cons hv _ ih =>
       subst hv
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine .cons rfl fun k hk => ?_
       simp only [List.getElem_map]
       exact ih k (by simpa using hk)
   | adt hv hd hmove harity _ ih =>
       subst hv
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt, TypeDecl.map_substLftVar_ofOpt]
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt, TypeDecl.map_substLftVar_ofOpt]
       refine .adt rfl hd hmove (by simpa using harity) fun j hj hc => ?_
       simp only [List.getElem_map]
       exact ih j (by simpa using hj) hc
@@ -233,23 +233,23 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       subst hv
       rw [LftVar.ofOpt_eq_none] at hα
       subst hα
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
       exact .mutLoan rfl rfl ih
   | shrLoan hv hα _ ih =>
       subst hv
       rw [LftVar.ofOpt_eq_none] at hα
       subst hα
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
       exact .shrLoan rfl rfl ih
   | resLoan hv hα hβ _ ih =>
       subst hv
       rw [LftVar.ofOpt_eq_none] at hα hβ
       subst hα hβ
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.substLftVar_bind, Option.bind_none]
       exact .resLoan rfl rfl rfl ih
   | ifThenElse hv _ _ ih₀ ih₁ =>
       subst hv
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .ifThenElse rfl ih₀ ih₁
 
 
@@ -279,7 +279,7 @@ is why they are bundled and given a single `kill` lemma. -/
 
 /-- The simulation the subtyping substitution descends along. -/
 structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
-    (αs : List (Option Lifetime)) (ρs : List Value) (Γ_d Γ : LftCtx) : Prop where
+    (αs : List (Option Lifetime)) (ρs : List Ty) (Γ_d Γ : LftCtx) : Prop where
   lft : LftSubstOk T_d αs Γ_d Γ
   /- Pinned at `∅`: forgettability is monotone in the index, so this is the
      strongest form of the field, and `Forgettable.of_empty_alpha` reads it at
@@ -295,58 +295,58 @@ structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
 
 /-- The arguments of a `SubstOk` are well-formed layouts. -/
 theorem SubstOk.argsL {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) : ∀ v ∈ ρs, v.WellFormedLayout D Δ :=
   fun v hv => (h.args v hv).toLayout
 
 /-- Instantiating a type well formed at `Δ_d` along a `SubstOk` gives a type well
     formed at `Δ`. -/
 theorem SubstOk.wellFormed {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
-    (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) {τ : Value} (hτ : τ.WellFormed D Δ_d) :
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
+    (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) {τ : Ty} (hτ : τ.WellFormed D Δ_d) :
     (τ.substDecl T_d (αs.map LftVar.ofOpt) ρs).WellFormed D Δ :=
-  (Value.WellFormed.substTy_of hD h.len h.args h.names τ hτ).of_eraseFree hD
-    (Value.eraseFree_substDecl (fun v hv => (h.args v hv).closed) τ _
+  (Ty.WellFormed.substTy_of hD h.len h.args h.names τ hτ).of_eraseFree hD
+    (Ty.eraseFree_substDecl (fun v hv => (h.args v hv).closed) τ _
       (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα))
 
 /-- Killing a lifetime on both sides preserves the simulation. -/
 private theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (β : Option Lifetime) :
-    SubstOk D Δ Δ_d T_d αs ρs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) :=
+    SubstOk D Δ Δ_d T_d αs ρs (Γ_d.killOpt β) (Γ.killOpt (β.bind (T_d.lftArg αs))) :=
   ⟨h.lft.kill β, fun a hb => (h.var a hb).mono (Ctx.Le.kill_self _ _), h.len, h.args, h.names⟩
 
 /-- `SubstOk` without its `var` (forgettability) field: all that the shared-subtyping
     cases of the `substDecl` induction use. -/
 structure SubstOkS (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
-    (αs : List (Option Lifetime)) (ρs : List Value) (Γ_d Γ : LftCtx) : Prop where
+    (αs : List (Option Lifetime)) (ρs : List Ty) (Γ_d Γ : LftCtx) : Prop where
   lft : LftSubstOk T_d αs Γ_d Γ
   len : T_d.typeVars.length ≤ ρs.length
   args : ∀ v ∈ ρs, v.WellFormed D Δ
   names : ∀ a ∈ Δ_d.names, a ∈ T_d.boundTypeVars ∨ a ∈ Δ.names
 
 theorem SubstOk.toS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ :=
   ⟨h.lft, h.len, h.args, h.names⟩
 
 theorem SubstOkS.argsL {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) : ∀ v ∈ ρs, v.WellFormedLayout D Δ :=
   fun v hv => (h.args v hv).toLayout
 
 theorem SubstOkS.wellFormed {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
-    (h : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) {τ : Value} (hτ : τ.WellFormed D Δ_d) :
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
+    (h : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) {τ : Ty} (hτ : τ.WellFormed D Δ_d) :
     (τ.substDecl T_d (αs.map LftVar.ofOpt) ρs).WellFormed D Δ :=
-  (Value.WellFormed.substTy_of hD h.len h.args h.names τ hτ).of_eraseFree hD
-    (Value.eraseFree_substDecl (fun v hv => (h.args v hv).closed) τ _
+  (Ty.WellFormed.substTy_of hD h.len h.args h.names τ hτ).of_eraseFree hD
+    (Ty.eraseFree_substDecl (fun v hv => (h.args v hv).closed) τ _
       (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα))
 
 private theorem SubstOkS.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) (β : Option Lifetime) :
-    SubstOkS D Δ Δ_d T_d αs ρs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) :=
+    SubstOkS D Δ Δ_d T_d αs ρs (Γ_d.killOpt β) (Γ.killOpt (β.bind (T_d.lftArg αs))) :=
   ⟨h.lft.kill β, h.len, h.args, h.names⟩
 
 /-- The simulation along the binder of a function pointer: the lifetimes `β⃗`
@@ -354,7 +354,7 @@ private theorem SubstOkS.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     declaration and instantiated by the lifetimes `γ⃗` opening the target binder
     (fresh for the target context, the arguments and the type arguments). -/
 private theorem SubstOk.prepend {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) {βs γs : List Lifetime} (hnd : βs.Nodup)
     (hlen : γs.length = βs.length) (hβ : ∀ β ∈ βs, β ∉ Γ_d.live)
     (hγΓ : ∀ γ ∈ γs, γ ∉ Γ.live) (hγα : ∀ γ ∈ γs, some γ ∉ αs)
@@ -378,11 +378,11 @@ private theorem SubstOk.prepend {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDe
       LftDead Γ (a.bind ((T_d.prependLfts βs).lftArg (γs.map some ++ αs))) := by
     intro a hd
     rcases a with _ | x
-    · exact (.empty rfl)
+    · exact (.emptyDead rfl)
     · by_cases hx : x ∈ βs
       · obtain ⟨γ, hγ, he⟩ := hf_mem x hx
         simp only [Option.bind_some, he]
-        exact .mem rfl (hγΓ γ hγ)
+        exact .dead rfl (hγΓ γ hγ)
       · simp only [Option.bind_some, hf_not x hx]
         exact h.lft.2 hd
   have hlef : ∀ {a b : Option Lifetime}, LftLe Γ_d a b →
@@ -392,11 +392,11 @@ private theorem SubstOk.prepend {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDe
     by_cases hd : LftDead Γ_d a
     · exact .deadLe (hdeadf hd)
     · rcases a with _ | x
-      · exact absurd (.empty rfl) hd
+      · exact absurd (.emptyDead rfl) hd
       · rcases b with _ | y
-        · exact absurd (LftDead.leDead (.empty rfl) hab) hd
-        · have hx : x ∉ βs := fun hm => hd (.mem rfl (hβ x hm))
-          have hy : y ∉ βs := fun hm => hd (LftDead.leDead (.mem rfl (hβ y hm)) hab)
+        · exact absurd (LftDead.leDead (.emptyDead rfl) hab) hd
+        · have hx : x ∉ βs := fun hm => hd (.dead rfl (hβ x hm))
+          have hy : y ∉ βs := fun hm => hd (LftDead.leDead (.dead rfl (hβ y hm)) hab)
           simp only [Option.bind_some, hf_not x hx, hf_not y hy]
           exact h.lft.1 hab
   have hfav : ∀ x, x ∉ βs →
@@ -409,21 +409,21 @@ private theorem SubstOk.prepend {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDe
   refine (h.var a hb).weaken_extend (fun β hβ' => ⟨hγΓ β hβ', ?_, by simp⟩) _
   show β ∉ ((T_d.tyArg ρs a).getD (.var a)).fullLifetimes
   cases ht : T_d.tyArg ρs a with
-  | none => simp [Value.fullLifetimes]
+  | none => simp [Ty.fullLifetimes]
   | some v => simpa using hγρ β hβ' v (TypeDecl.tyArg_mem ht)
 
 /-- The algebra of the function-pointer cases: opening an instantiated component
     at `γ⃗` is instantiating the component opened at `β⃗` at the prepended
     declaration. -/
-private theorem Value.substDecl_openBody_prepend {T_d : TypeDecl} {βs γs : List Lifetime}
-    (hnd : βs.Nodup) (hlen : γs.length = βs.length) {x : Value}
-    (hx : ∀ β ∈ βs, β ∉ x.fullLifetimes) (αs : List (Option Lifetime)) {ρs : List Value}
-    (hρ : ρs.map (Value.shiftLft 0) = ρs) :
+private theorem Ty.substDecl_openBody_prepend {T_d : TypeDecl} {βs γs : List Lifetime}
+    (hnd : βs.Nodup) (hlen : γs.length = βs.length) {x : Ty}
+    (hx : ∀ β ∈ βs, β ∉ x.fullLifetimes) (αs : List (Option Lifetime)) {ρs : List Ty}
+    (hρ : ρs.map (Ty.shiftLft 0) = ρs) :
     (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
-        (ρs.map (Value.shiftLft 0))).openBody (γs.map some) =
-      (x.openBody (βs.map some)).substDecl (T_d.prependLfts βs)
+        (ρs.map (Ty.shiftLft 0))).open (γs.map some) =
+      (x.open (βs.map some)).substDecl (T_d.prependLfts βs)
         ((γs.map some ++ αs).map LftVar.ofOpt) ρs := by
-  have h := Value.substDecl_openLft_prepend (T_d := T_d) hnd hlen x 0 (αs.map LftVar.ofOpt) ρs hx
+  have h := Ty.substDecl_openLft_prepend (T_d := T_d) hnd hlen x 0 (αs.map LftVar.ofOpt) ρs hx
   have hpre : γs.map (fun γ => some (LftVar.free γ)) ++ αs.map LftVar.ofOpt =
       (γs.map some ++ αs).map LftVar.ofOpt := by
     simp [List.map_append, List.map_map, Function.comp_def, LftVar.ofOpt]
@@ -435,10 +435,10 @@ private theorem LftVarConstraint.openBody_substConstraints_prepend {T_d : TypeDe
     {βs γs : List Lifetime} (hnd : βs.Nodup) (hlen : γs.length = βs.length)
     {C : List LftVarConstraint} (hC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes C)
     (αs : List (Option Lifetime)) :
-    LftVarConstraint.openBody (γs.map some)
+    LftVarConstraint.open (γs.map some) 0
         (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C) =
       (T_d.prependLfts βs).substConstraints ((γs.map some ++ αs).map LftVar.ofOpt)
-        (LftVarConstraint.openBody (βs.map some) C) := by
+        (LftVarConstraint.open (βs.map some) 0 C) := by
   have h := TypeDecl.substConstraints_openLft_prepend (T_d := T_d) hnd hlen 0
     (αs.map LftVar.ofOpt) hC
   have hpre : γs.map (fun γ => some (LftVar.free γ)) ++ αs.map LftVar.ofOpt =
@@ -451,9 +451,9 @@ private theorem LftVarConstraint.openBody_substConstraints_prepend {T_d : TypeDe
 private theorem LftVarConstraint.closed_openBody_substConstraints_prepend {T_d : TypeDecl}
     {βs γs : List Lifetime} (hnd : βs.Nodup) (hlen : γs.length = βs.length)
     {C : List LftVarConstraint} (hC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes C)
-    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+    (hcl : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C))
     (αs : List (Option Lifetime)) :
-    LftVarConstraint.Closed (LftVarConstraint.openBody (γs.map some)
+    LftVarConstraint.Closed (LftVarConstraint.open (γs.map some) 0
         (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C)) := by
   rw [LftVarConstraint.openBody_substConstraints_prepend hnd hlen hC]
   intro c hc
@@ -467,7 +467,7 @@ private theorem LftVarConstraint.closed_openBody_substConstraints_prepend {T_d :
 private theorem LftVarConstraint.openFree_substConstraints_prepend {T_d : TypeDecl}
     {βs γs : List Lifetime} (hnd : βs.Nodup) (hlen : γs.length = βs.length)
     {C : List LftVarConstraint} (hC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes C)
-    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+    (hcl : LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C))
     (αs : List (Option Lifetime)) :
     LftVarConstraint.openFree (γs.map some)
         (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C) =
@@ -486,7 +486,7 @@ private theorem LftVarConstraint.openFree_substConstraints_prepend {T_d : TypeDe
     target binder, fresh for the target context, the instantiated pointers, the
     arguments and the type arguments. -/
 private theorem fnPtr_substDecl_setup {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx} {n : Nat}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx} {n : Nat}
     (_hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (X : Finset Lifetime) :
     ∃ γs : List Lifetime, Fresh n γs (Γ.lifetimes ∪ X) ∧ (∀ γ ∈ γs, γ ∉ Γ.live) ∧
       (∀ γ ∈ γs, some γ ∉ αs) ∧ (∀ γ ∈ γs, ∀ v ∈ ρs, γ ∉ v.fullLifetimes) := by
@@ -528,121 +528,120 @@ theorem TypeDecl.substConstraints_ofOpt_eq_mapFree (T : TypeDecl) (As : List (Op
 
 /-- Instantiating at free lifetime arguments is mapping the lifetimes, then substituting the
     types. -/
-theorem Value.substDecl_eq_substTy_mapOpt {T T' : TypeDecl} (hty : T'.typeVars = T.typeVars)
-    (As : List (Option Lifetime)) {ρs : List Value} (hρ : ρs.map (Value.shiftLft 0) = ρs) :
-    ∀ v : Value, v.substDecl T' (As.map LftVar.ofOpt) ρs =
+theorem Ty.substDecl_eq_substTy_mapOpt {T T' : TypeDecl} (hty : T'.typeVars = T.typeVars)
+    (As : List (Option Lifetime)) {ρs : List Ty} (hρ : ρs.map (Ty.shiftLft 0) = ρs) :
+    ∀ v : Ty, v.substDecl T' (As.map LftVar.ofOpt) ρs =
       (v.mapOptLifetimes (·.bind (T'.lftArg As))).substTy T ρs := by
   have htyArg : ∀ a, T'.tyArg ρs a = T.tyArg ρs a := by
     intro a; simp only [TypeDecl.tyArg, hty]
   intro v
-  induction v using Value.induct with
-  | lit => simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy]
-  | symbolic => simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy]
-  | var a => simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, htyArg]
+  induction v using Ty.induct with
+  | lit => simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy]
+  | symbolic => simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy]
+  | var a => simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, htyArg]
   | tuple τs ih =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, List.map_map]
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, List.map_map]
       exact congrArg _ (List.map_congr_left ih)
   | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ihp, ihc,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ihp, ihc,
         TypeDecl.substLftVar_ofOpt_eq_mapFree]
   | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ih,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ih,
         TypeDecl.substLftVar_ofOpt_eq_mapFree]
-  | box τ ih | bot τ ih => simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ih]
+  | box τ ih | bot τ ih => simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ih]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ihp, ihc, ihf,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ihp, ihc, ihf,
         TypeDecl.substLftVar_ofOpt_eq_mapFree]
   | resBorrow α p β f ihp ihf =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ihp, ihf,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ihp, ihf,
         TypeDecl.substLftVar_ofOpt_eq_mapFree]
   | adt U βs τs ih =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, List.map_map,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, List.map_map,
         Function.comp_def, TypeDecl.substLftVar_ofOpt_fun]
       rw [List.map_congr_left ih]
   | cons U n τs υs ihτ ihυ =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, List.map_map,
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, List.map_map,
         Function.comp_def]
       rw [List.map_congr_left ihτ, List.map_congr_left ihυ]
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.substDecl, LftVar.map_map_ofOpt_shift, hρ]
-      simp only [Value.mapOptLifetimes, Value.substTy, List.map_map, Function.comp_def, ih,
+      simp only [Ty.substDecl, LftVar.map_map_ofOpt_shift, hρ]
+      simp only [Ty.mapOptLifetimes, Ty.substTy, List.map_map, Function.comp_def, ih,
         TypeDecl.substConstraints_ofOpt_eq_mapFree]
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.substDecl, Value.mapOptLifetimes, Value.substTy, ih₀, ih₁]
+      simp only [Ty.substDecl, Ty.mapOptLifetimes, Ty.substTy, ih₀, ih₁]
 
-theorem TypeDecl.tyArg_map_mapOpt {T : TypeDecl} {ρs : List Value} {e : Value → Value}
+theorem TypeDecl.tyArg_map_mapOpt {T : TypeDecl} {ρs : List Ty} {e : Ty → Ty}
     {a : String} : T.tyArg (ρs.map e) a = (T.tyArg ρs a).map e := by
   cases h : T.typeVars.findIdx? (fun b => b.name = a) with
   | none => simp [TypeDecl.tyArg, h]
   | some j => simp [TypeDecl.tyArg, h, List.getElem?_map]
 
 /-- Mapping the lifetimes after a type-only substitution maps the substituted types too. -/
-theorem Value.mapOpt_substTy (T : TypeDecl) (ρs : List Value)
+theorem Ty.mapOpt_substTy (T : TypeDecl) (ρs : List Ty)
     (g : Option Lifetime → Option Lifetime) :
-    ∀ w : Value, (w.substTy T ρs).mapOptLifetimes g =
-      (w.mapOptLifetimes g).substTy T (ρs.map (Value.mapOptLifetimes g)) := by
+    ∀ w : Ty, (w.substTy T ρs).mapOptLifetimes g =
+      (w.mapOptLifetimes g).substTy T (ρs.map (Ty.mapOptLifetimes g)) := by
   intro w
-  induction w using Value.induct with
-  | lit => simp only [Value.substTy, Value.mapOptLifetimes]
-  | symbolic => simp only [Value.substTy, Value.mapOptLifetimes]
+  induction w using Ty.induct with
+  | lit => simp only [Ty.substTy, Ty.mapOptLifetimes]
+  | symbolic => simp only [Ty.substTy, Ty.mapOptLifetimes]
   | var a =>
-      simp only [Value.substTy, Value.mapOptLifetimes, TypeDecl.tyArg_map_mapOpt]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, TypeDecl.tyArg_map_mapOpt]
       cases T.tyArg ρs a with
-      | none => simp [Value.mapOptLifetimes]
+      | none => simp [Ty.mapOptLifetimes]
       | some v => rfl
   | tuple τs ih =>
-      simp only [Value.substTy, Value.mapOptLifetimes, List.map_map]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, List.map_map]
       exact congrArg _ (List.map_congr_left ih)
   | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [Value.substTy, Value.mapOptLifetimes, ihp, ihc]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, ihp, ihc]
   | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
-      simp only [Value.substTy, Value.mapOptLifetimes, ih]
-  | box τ ih | bot τ ih => simp only [Value.substTy, Value.mapOptLifetimes, ih]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, ih]
+  | box τ ih | bot τ ih => simp only [Ty.substTy, Ty.mapOptLifetimes, ih]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.substTy, Value.mapOptLifetimes, ihp, ihc, ihf]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, ihp, ihc, ihf]
   | resBorrow α p β f ihp ihf =>
-      simp only [Value.substTy, Value.mapOptLifetimes, ihp, ihf]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, ihp, ihf]
   | adt U βs τs ih =>
-      simp only [Value.substTy, Value.mapOptLifetimes, List.map_map, Function.comp_def]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, List.map_map, Function.comp_def]
       rw [List.map_congr_left ih]
   | cons U n τs υs ihτ ihυ =>
-      simp only [Value.substTy, Value.mapOptLifetimes, List.map_map, Function.comp_def]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, List.map_map, Function.comp_def]
       rw [List.map_congr_left ihτ, List.map_congr_left ihυ]
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.substTy, Value.mapOptLifetimes, List.map_map, Function.comp_def, ih]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, List.map_map, Function.comp_def, ih]
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.substTy, Value.mapOptLifetimes, ih₀, ih₁]
+      simp only [Ty.substTy, Ty.mapOptLifetimes, ih₀, ih₁]
 
-theorem Values.closed_mapOpt {ρs : List Value} (hρ : ∀ v ∈ ρs, v.Closed)
-    (g : Option Lifetime → Option Lifetime) : ∀ v ∈ ρs.map (Value.mapOptLifetimes g), v.Closed := by
+theorem Tys.closed_mapOpt {ρs : List Ty} (hρ : ∀ v ∈ ρs, v.Closed)
+    (g : Option Lifetime → Option Lifetime) : ∀ v ∈ ρs.map (Ty.mapOptLifetimes g), v.Closed := by
   intro v hv
   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
-  exact (Value.closedIn_mapOptLifetimes_iff g w).mpr (hρ w hw)
+  exact (Ty.closedIn_mapOptLifetimes_iff g w).mpr (hρ w hw)
 
 /-- **The component equation of the γ-replacement substitution.** The source component,
     replaced at the source (`g_d`), opened at `β⃗` and instantiated at `T'`, is the target
     component, instantiated at `T_d`, replaced at the target (`g`) and opened at `γ⃗`, when the
     two lifetime maps agree on the lifetimes of the component. -/
-theorem Value.substDecl_replace_comm {T_d T' : TypeDecl} (hty : T'.typeVars = T_d.typeVars)
-    (αs As : List (Option Lifetime)) {ρs : List Value} (hρc : ∀ v ∈ ρs, v.Closed)
+theorem Ty.substDecl_replace_comm {T_d T' : TypeDecl} (hty : T'.typeVars = T_d.typeVars)
+    (αs As : List (Option Lifetime)) {ρs : List Ty} (hρc : ∀ v ∈ ρs, v.Closed)
     (g_d g : Option Lifetime → Option Lifetime) {βs γs : List Lifetime}
-    (hβ : (βs.map some).map (·.bind (T'.lftArg As)) = γs.map some) (y₀ : Value)
+    (hβ : (βs.map some).map (·.bind (T'.lftArg As)) = γs.map some) (y₀ : Ty)
     (hnone : (g_d none).bind (T'.lftArg As) = g (none.bind (T_d.lftArg αs)))
     (hsome : ∀ x ∈ y₀.fullLifetimes,
       (g_d (some x)).bind (T'.lftArg As) = g ((some x).bind (T_d.lftArg αs))) :
-    ((y₀.mapOptLifetimes g_d).openBody (βs.map some)).substDecl T' (As.map LftVar.ofOpt)
-        (ρs.map (Value.mapOptLifetimes g)) =
-      ((y₀.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g).openBody (γs.map some) := by
-  have hρ' := Values.closed_mapOpt hρc g
-  rw [Value.substDecl_eq_substTy_mapOpt hty As (Values.shiftLft_of_closed hρ' 0),
-    Value.openBody, Value.mapOptLifetimes_openLft, Value.mapOptLifetimes_comp, hβ,
-    Value.substDecl_eq_substTy_mapOpt rfl αs (Values.shiftLft_of_closed hρc 0),
-    Value.mapOpt_substTy, Value.mapOptLifetimes_comp, Value.openBody,
-    ← Value.substTy_openLft hρ']
+    ((y₀.mapOptLifetimes g_d).open (βs.map some)).substDecl T' (As.map LftVar.ofOpt)
+        (ρs.map (Ty.mapOptLifetimes g)) =
+      ((y₀.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g).open (γs.map some) := by
+  have hρ' := Tys.closed_mapOpt hρc g
+  rw [Ty.substDecl_eq_substTy_mapOpt hty As (Tys.shiftLft_of_closed hρ' 0), Ty.mapOptLifetimes_openLft, Ty.mapOptLifetimes_comp, hβ,
+    Ty.substDecl_eq_substTy_mapOpt rfl αs (Tys.shiftLft_of_closed hρc 0),
+    Ty.mapOpt_substTy, Ty.mapOptLifetimes_comp,
+    ← Ty.substTy_openLft hρ']
   congr 2
-  exact Value.mapOptLifetimes_congr hnone y₀ hsome
+  exact Ty.mapOptLifetimes_congr hnone y₀ hsome
 
 /-- Opening, then instantiating, the constraints along a binding lifetime map. -/
 theorem LftVarConstraint.openFree_bindMap (f : Lifetime → Option Lifetime)
@@ -650,7 +649,7 @@ theorem LftVarConstraint.openFree_bindMap (f : Lifetime → Option Lifetime)
     (LftVarConstraint.openFree B C).map (LftOptConstraint.bindMap f) =
       LftVarConstraint.openFree (B.map (·.bind f))
         (LftVarConstraint.mapFree (·.bind f) C) := by
-  simp only [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+  simp only [LftVarConstraint.openFree, LftVarConstraint.open,
     LftVarConstraint.mapFree, List.map_map]
   refine List.map_congr_left fun c _ => ?_
   simp only [Function.comp_apply, LftVarConstraint.toFree, LftOptConstraint.bindMap,
@@ -675,9 +674,9 @@ theorem LftVarConstraint.openFree_replace_comm {T_d T' : TypeDecl}
 
 theorem LftVarConstraint.mapFree_openBody_gen (h : Option Lifetime → Option Lifetime)
     (B : List (Option Lifetime)) (X : List LftVarConstraint) :
-    LftVarConstraint.mapFree h (LftVarConstraint.openBody B X) =
-      LftVarConstraint.openLft 0 (B.map h) (LftVarConstraint.mapFree h X) := by
-  simp only [LftVarConstraint.mapFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+    LftVarConstraint.mapFree h (LftVarConstraint.open B 0 X) =
+      LftVarConstraint.open (B.map h) 0 (LftVarConstraint.mapFree h X) := by
+  simp only [LftVarConstraint.mapFree, LftVarConstraint.open,
     List.map_map, Function.comp_def, LftVar.mapFree_openLft]
 
 /-- `T_d` with its lifetime binders replaced by `L`. -/
@@ -710,16 +709,16 @@ theorem TypeDecl.withLfts_lftArg {T : TypeDecl} {F : Finset Lifetime}
 noncomputable def replaceArg (T_d : TypeDecl) (αs : List (Option Lifetime)) (Γ_d Γ : LftCtx)
     (γ_d γ : Lifetime) (βs γs : List Lifetime) : Lifetime → Option Lifetime := fun x =>
   if x ∈ βs then γs[βs.idxOf x]? else if x = γ_d then some γ
-  else if x ∈ Γ_d.live then Γ.substDead γ (T_d.lftArg αs x) else none
+  else if x ∈ Γ_d.live then Γ.replaceDead γ (T_d.lftArg αs x) else none
 
 theorem le_substDead_of_freshBelow (Γ : LftCtx) (γ : Lifetime) (q : Option Lifetime) :
-    LftLe (Γ.freshBelow γ) (some γ) (Γ.substDead γ q) := by
+    LftLe (Γ.freshBelow γ) (some γ) (Γ.replaceDead γ q) := by
   by_cases hq : LftDead Γ q
-  · rw [LftCtx.substDead, if_pos hq]; exact .refl
-  · rw [LftCtx.substDead, if_neg hq]
+  · rw [LftCtx.replaceDead, if_pos hq]; exact .refl
+  · rw [LftCtx.replaceDead, if_neg hq]
     rcases q with _ | y
-    · exact absurd (.empty rfl) hq
-    · have hy : y ∈ Γ.live := by by_contra hn; exact hq (.mem rfl hn)
+    · exact absurd (.emptyDead rfl) hq
+    · have hy : y ∈ Γ.live := by by_contra hn; exact hq (.dead rfl hn)
       exact .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨y, hy, rfl⟩))
 
 /-- **The base simulation** of the γ-replacement substitution, before the binder. -/
@@ -734,7 +733,7 @@ theorem replaceArg_base {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
     (∀ {a : Option Lifetime}, LftDead (Γ_d.freshBelow γ_d) a →
       LftDead (Γ.freshBelow γ) (a.bind (replaceArg T_d αs Γ_d Γ γ_d γ βs γs))) := by
   set f := replaceArg T_d αs Γ_d Γ γ_d γ βs γs with hf
-  have hlive : ∀ x ∈ Γ_d.live, f x = Γ.substDead γ (T_d.lftArg αs x) := by
+  have hlive : ∀ x ∈ Γ_d.live, f x = Γ.replaceDead γ (T_d.lftArg αs x) := by
     intro x hx
     have hxβ : x ∉ βs := fun hm => hβd x hm (Finset.mem_insert_of_mem hx)
     have hxγ : x ≠ γ_d := fun he => hγd (he ▸ hx)
@@ -746,10 +745,10 @@ theorem replaceArg_base {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
       LftDead (Γ.freshBelow γ) (a.bind f) := by
     intro a ha
     cases ha with
-    | empty hdeq =>
+    | emptyDead hdeq =>
         subst hdeq
-        exact (.empty rfl)
-    | @mem x hdeq hx =>
+        exact (.emptyDead rfl)
+    | @dead x hdeq hx =>
         subst hdeq
         show LftDead (Γ.freshBelow γ) (f x)
         by_cases hxβ : x ∈ βs
@@ -758,11 +757,11 @@ theorem replaceArg_base {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
           have : f βs[i] = some γs[i] := by
             simp only [hf, replaceArg, if_pos hxβ, hnd.idxOf_getElem, List.getElem?_eq_getElem hiγ]
           rw [this]
-          exact .mem rfl (hγs _ (List.getElem_mem hiγ))
+          exact .dead rfl (hγs _ (List.getElem_mem hiγ))
         · have hxγ : x ≠ γ_d := fun he => hx (he ▸ Finset.mem_insert_self _ _)
           have hxl : x ∉ Γ_d.live := fun hm => hx (Finset.mem_insert_of_mem hm)
           simp only [hf, replaceArg, if_neg hxβ, if_neg hxγ, if_neg hxl]
-          exact (.empty rfl)
+          exact (.emptyDead rfl)
   refine ⟨fun {a b} hab => ?_, hdead⟩
   induction hab with
   | refl he => exact .reflOld (congrArg (·.bind f) he)
@@ -795,36 +794,36 @@ theorem replaceArg_lftArg {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d 
 /-- The replacement map agrees with replacing after instantiating, on `∅`. -/
 theorem replaceArg_none {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ : LftCtx}
     {γ_d γ : Lifetime} {βs γs : List Lifetime} (hγdβ : γ_d ∉ βs) :
-    (Γ_d.substDead γ_d none).bind (replaceArg T_d αs Γ_d Γ γ_d γ βs γs) =
-      Γ.substDead γ (none.bind (T_d.lftArg αs)) := by
-  simp [LftCtx.substDead, LftDead.empty, replaceArg, hγdβ]
+    (Γ_d.replaceDead γ_d none).bind (replaceArg T_d αs Γ_d Γ γ_d γ βs γs) =
+      Γ.replaceDead γ (none.bind (T_d.lftArg αs)) := by
+  simp [LftCtx.replaceDead, LftDead.emptyDead, replaceArg, hγdβ]
 
 /-- The replacement map agrees with replacing after instantiating, on every lifetime of the
     source: a live one is neither in `β⃗` nor `γ_d`, a dead one is replaced on both sides. -/
 theorem replaceArg_some {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ : LftCtx}
     (hlft : LftSubstOk T_d αs Γ_d Γ) {γ_d γ : Lifetime} {βs γs : List Lifetime}
     (hγdβ : γ_d ∉ βs) (hβl : ∀ β ∈ βs, β ∉ Γ_d.live) (hγl : γ_d ∉ Γ_d.live) (x : Lifetime) :
-    (Γ_d.substDead γ_d (some x)).bind (replaceArg T_d αs Γ_d Γ γ_d γ βs γs) =
-      Γ.substDead γ ((some x).bind (T_d.lftArg αs)) := by
+    (Γ_d.replaceDead γ_d (some x)).bind (replaceArg T_d αs Γ_d Γ γ_d γ βs γs) =
+      Γ.replaceDead γ ((some x).bind (T_d.lftArg αs)) := by
   by_cases hx : x ∈ Γ_d.live
   · have hnd : ¬ LftDead Γ_d (some x) := fun hd => by exact LftDead.not_live hd hx
     have hxβ : x ∉ βs := fun hm => hβl x hm hx
     have hxγ : x ≠ γ_d := fun he => hγl (he ▸ hx)
-    simp only [LftCtx.substDead, if_neg hnd, Option.bind_some, replaceArg, if_neg hxβ,
+    simp only [LftCtx.replaceDead, if_neg hnd, Option.bind_some, replaceArg, if_neg hxβ,
       if_neg hxγ, if_pos hx]
-  · have hd : LftDead Γ_d (some x) := .mem rfl hx
+  · have hd : LftDead Γ_d (some x) := .dead rfl hx
     have hd' := hlft.2 hd
     simp only [Option.bind_some] at hd'
-    simp only [LftCtx.substDead, if_pos hd, Option.bind_some, if_pos hd', replaceArg,
+    simp only [LftCtx.replaceDead, if_pos hd, Option.bind_some, if_pos hd', replaceArg,
       if_neg hγdβ]
     simp
 
-theorem Value.WellFormed.mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {v : Value}
+theorem Ty.WellFormed.mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {v : Ty}
     (h : v.WellFormed D Δ) (g : Option Lifetime → Option Lifetime) :
     (v.mapOptLifetimes g).WellFormed D Δ := by
-  obtain ⟨hc, hl⟩ := Value.WellFormed.iff_closed_L.mp h
-  exact Value.WellFormed.iff_closed_L.mpr ⟨(Value.closedIn_mapOptLifetimes_iff g v).mpr hc,
-    (Value.WellFormedL.mapOptLifetimes_iff hD v g hc).mpr hl⟩
+  obtain ⟨hc, hl⟩ := Ty.WellFormed.iff_closed_L.mp h
+  exact Ty.WellFormed.iff_closed_L.mpr ⟨(Ty.closedIn_mapOptLifetimes_iff g v).mpr hc,
+    (Ty.WellFormedL.mapOptLifetimes_iff hD v g hc).mpr hl⟩
 
 /-- **A simulation through a fresh lifetime below the live ones.** A simulation `f` of
     `Ξ_d` in `Ξ` sending the live lifetimes of `Ξ_d` to live ones extends, by `δ ↦ δ'`, to a
@@ -844,21 +843,21 @@ theorem LftCtx.freshBelow_simulation {Ξ_d Ξ : LftCtx} {f : Lifetime → Option
       LftDead (Ξ.freshBelow δ') (a.bind (fun x => if x = δ then some δ' else f x)) := by
     intro a ha
     cases ha with
-    | empty hdeq =>
+    | emptyDead hdeq =>
         cases hdeq
-        exact (.empty rfl)
-    | mem hdeq hn =>
+        exact (.emptyDead rfl)
+    | dead hdeq hn =>
         cases hdeq
         rename_i x
         have hxδ : x ≠ δ := fun he => hn (he ▸ Finset.mem_insert_self _ _)
         have hxl : ¬ LftLive Ξ_d x := fun hl => hn (Finset.mem_insert_of_mem hl)
-        have hd := hdead (.mem rfl hxl)
+        have hd := hdead (.dead rfl hxl)
         rw [Option.bind_some] at hd ⊢
         rw [if_neg hxδ]
         rcases hfx : f x with _ | y
-        · exact (.empty rfl)
+        · exact (.emptyDead rfl)
         · rw [hfx] at hd
-          refine .mem rfl (fun hm => ?_)
+          refine .dead rfl (fun hm => ?_)
           rcases Finset.mem_insert.mp hm with he | hm
           · exact hfδ x (he ▸ hfx)
           · exact LftDead.some_iff.mp hd hm
@@ -895,7 +894,7 @@ theorem LftCtx.freshBelow_simulation {Ξ_d Ξ : LftCtx} {f : Lifetime → Option
     simulates the premise context `(Γ_d.freshBelow γ_d).extend β⃗ C` of a source pointer in
     `(Γ.freshBelow γ).extend γ⃗ …`. -/
 theorem SubstOkS.replace {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (hΓ : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) {γ_d γ : Lifetime} {βs γs : List Lifetime}
     (hγd : γ_d ∉ Γ_d.live) (hβd : ∀ β ∈ βs, β ∉ (Γ_d.freshBelow γ_d).live)
     (hnd : βs.Nodup) (hlen : γs.length = βs.length)
@@ -904,7 +903,7 @@ theorem SubstOkS.replace {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx} 
     SubstOkS D Δ Δ_d
       (T_d.withLfts (βs.toFinset ∪ insert γ_d Γ_d.live).toList)
       ((βs.toFinset ∪ insert γ_d Γ_d.live).toList.map (replaceArg T_d αs Γ_d Γ γ_d γ βs γs))
-      (ρs.map (Value.mapOptLifetimes (Γ.substDead γ)))
+      (ρs.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))
       ((Γ_d.freshBelow γ_d).extend βs C)
       ((Γ.freshBelow γ).extend γs
         (C.map (LftOptConstraint.bindMap (replaceArg T_d αs Γ_d Γ γ_d γ βs γs)))) := by
@@ -919,13 +918,13 @@ theorem SubstOkS.replace {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx} 
     simp only [hf, replaceArg, if_neg hxβ] at he
     split_ifs at he with h1 h2
     · cases he; exact hγγ hz'
-    · rw [LftCtx.substDead] at he
+    · rw [LftCtx.replaceDead] at he
       split_ifs at he
       · cases he; exact hγγ hz'
       · exact hγα z hz' (TypeDecl.lftArg_some_mem he)
   have hext := LftCtx.extend_simulation hbase.1 hbase.2 hβd hfav C
-  have htyArg : ∀ a, (T_d.withLfts F.toList).tyArg (ρs.map (Value.mapOptLifetimes (Γ.substDead γ))) a =
-      (T_d.tyArg ρs a).map (Value.mapOptLifetimes (Γ.substDead γ)) := by
+  have htyArg : ∀ a, (T_d.withLfts F.toList).tyArg (ρs.map (Ty.mapOptLifetimes (Γ.replaceDead γ))) a =
+      (T_d.tyArg ρs a).map (Ty.mapOptLifetimes (Γ.replaceDead γ)) := by
     intro a
     rw [← TypeDecl.tyArg_map_mapOpt]
     rfl
@@ -947,7 +946,7 @@ theorem SubstOkS.replace {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx} 
     fresh lifetime `δ` of the premise context `Γ''' = Γ''.freshBelow δ` of the instantiated
     function-pointer rules, mapped to a fresh `δ'`. -/
 theorem SubstOkS.replaceδ {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
     (hΓ : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ) {γ_d γ δ δ' : Lifetime} {βs γs : List Lifetime}
     (hγd : γ_d ∉ Γ_d.live) (hβd : ∀ β ∈ βs, β ∉ (Γ_d.freshBelow γ_d).live)
     (hnd : βs.Nodup) (hlen : γs.length = βs.length)
@@ -963,7 +962,7 @@ theorem SubstOkS.replaceδ {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx
       (T_d.withLfts (insert δ (βs.toFinset ∪ insert γ_d Γ_d.live)).toList)
       ((insert δ (βs.toFinset ∪ insert γ_d Γ_d.live)).toList.map
         (fun x => if x = δ then some δ' else replaceArg T_d αs Γ_d Γ γ_d γ βs γs x))
-      (ρs.map (Value.mapOptLifetimes (Γ.substDead γ)))
+      (ρs.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))
       (((Γ_d.freshBelow γ_d).extend βs C).freshBelow δ)
       (((Γ.freshBelow γ).extend γs
         (C.map (LftOptConstraint.bindMap (replaceArg T_d αs Γ_d Γ γ_d γ βs γs)))).freshBelow δ') := by
@@ -1003,21 +1002,21 @@ theorem SubstOkS.replaceδ {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx
   · intro a ha
     simpa [TypeDecl.boundTypeVars, TypeDecl.withLfts] using hΓ.names a ha
 
-theorem Value.WellFormedLayout.mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {v : Value} (h : v.WellFormedLayout D Δ) (g : Option Lifetime → Option Lifetime) :
+theorem Ty.WellFormedLayout.mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {v : Ty} (h : v.WellFormedLayout D Δ) (g : Option Lifetime → Option Lifetime) :
     (v.mapOptLifetimes g).WellFormedLayout D Δ :=
-  ((Value.WellFormedL.mapOptLifetimes_iff hD v g (Value.WellFormedLayout.closed v h)).mpr
-    h.toL).toLayout ((Value.closedIn_mapOptLifetimes_iff g v).mpr (Value.WellFormedLayout.closed v h))
+  ((Ty.WellFormedL.mapOptLifetimes_iff hD v g (Ty.WellFormedLayout.closed v h)).mpr
+    h.toL).toLayout ((Ty.closedIn_mapOptLifetimes_iff g v).mpr (Ty.WellFormedLayout.closed v h))
 
 /-- A replaced component, opened at lifetimes it does not mention, keeps a well-formed
     layout. -/
-theorem Value.WellFormedLayout.openBody_mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {βs : List Lifetime} {y : Value} (hy : (y.openBody (βs.map some)).WellFormedLayout D Δ)
+theorem Ty.WellFormedLayout.openBody_mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {βs : List Lifetime} {y : Ty} (hy : (y.open (βs.map some)).WellFormedLayout D Δ)
     (hβy : ∀ β ∈ βs, β ∉ y.fullLifetimes) (g : Option Lifetime → Option Lifetime) :
-    ((y.mapOptLifetimes g).openBody (βs.map some)).WellFormedLayout D Δ := by
+    ((y.mapOptLifetimes g).open (βs.map some)).WellFormedLayout D Δ := by
   let g' : Option Lifetime → Option Lifetime := fun a => if a ∈ βs.map some then a else g a
   have e1 : y.mapOptLifetimes g = y.mapOptLifetimes g' := by
-    refine Value.mapOptLifetimes_congr (by simp [g']) y (fun x hx => ?_)
+    refine Ty.mapOptLifetimes_congr (by simp [g']) y (fun x hx => ?_)
     have hxβ : some x ∉ βs.map some := by
       simp only [List.mem_map, Option.some.injEq, not_exists, not_and]
       intro β hβ he; exact hβy β hβ (he ▸ hx)
@@ -1025,7 +1024,7 @@ theorem Value.WellFormedLayout.openBody_mapOpt {D : DeclCtx} (hD : D.WellFormed)
   have e2 : (βs.map some).map g' = βs.map some := by
     conv_rhs => rw [← List.map_id (βs.map some)]
     exact List.map_congr_left fun a ha => by simp only [g', if_pos ha, id]
-  rw [e1, Value.openBody, ← e2, ← Value.mapOptLifetimes_openLft]
+  rw [e1, ← e2, ← Ty.mapOptLifetimes_openLft]
   exact hy.mapOpt hD g'
 
 set_option maxHeartbeats 800000 in
@@ -1038,16 +1037,16 @@ set_option maxHeartbeats 800000 in
     `(τ_fn.substDecl …).mapOptLifetimes (Γ.substDead γ)`. The IH is used at the declaration
     `T_d.withLfts (β⃗ ∪ {γ_d} ∪ live(Γ_d))` instantiated by `replaceArg` (`β⃗ ↦ γ⃗`, `γ_d ↦ γ`, a live
     `x` to `replace_dead(Γ, γ, θ x)`), at the replaced type arguments (`SubstOkS.replace`); the
-    two sides agree by `Value.substDecl_replace_comm` and
+    two sides agree by `Ty.substDecl_replace_comm` and
     `LftVarConstraint.openFree_replace_comm`. In the source premises every lifetime is live, so
     the replacement revives no dead lifetime of the derivation. -/
 private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
     {m : SubtypeMode}
-    {Γ_d : LftCtx} {τ_fn τ'_fn : Value} {γ_d δ : Lifetime} {n n' : Nat}
-    {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime}
+    {Γ_d : LftCtx} {τ_fn τ'_fn : Ty} {γ_d δ : Lifetime} {n n' : Nat}
+    {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty} {βs ιs : List Lifetime}
     (hγ : γ_d ∉ Γ_d.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes)
-    (hv₀ : τ_fn.mapOptLifetimes (Γ_d.substDead γ_d) = .fnPtr n C τs τ)
-    (hv₁ : τ'_fn.mapOptLifetimes (Γ_d.substDead γ_d) = .fnPtr n' C' τs' τ')
+    (hv₀ : τ_fn.mapOptLifetimes (Γ_d.replaceDead γ_d) = .fnPtr n C τs τ)
+    (hv₁ : τ'_fn.mapOptLifetimes (Γ_d.replaceDead γ_d) = .fnPtr n' C' τs' τ')
     (hlen : τs.length = τs'.length)
     (hfr : Fresh n' βs ((Γ_d.freshBelow γ_d).lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes))
     (hδ : δ ∉ ((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')).lifetimes ∪
@@ -1056,49 +1055,49 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     (hsat : (((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ).SatisfiesList
       (LftVarConstraint.openFree (ιs.map some) C))
     (ihargs : ∀ k (hk : k < τs.length) (T_d : TypeDecl) (αs : List (Option Lifetime))
-      (ρs : List Value) (Γ : LftCtx),
+      (ρs : List Ty) (Γ : LftCtx),
       SubstOkS D Δ Δ_d T_d αs ρs
         (((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ) Γ →
-      (τs'[k].openBody (βs.map some)).WellFormedLayout D Δ_d →
-      (τs[k].openBody (ιs.map some)).WellFormedLayout D Δ_d →
+      (τs'[k].open (βs.map some)).WellFormedLayout D Δ_d →
+      (τs[k].open (ιs.map some)).WellFormedLayout D Δ_d →
       SubtypeM D Δ Γ ∅ .fnptr
-        ((τs'[k].openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
-        ((τs[k].openBody (ιs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (ihret : ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+        ((τs'[k].open (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
+        ((τs[k].open (ιs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    (ihret : ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
       SubstOkS D Δ Δ_d T_d αs ρs
         (((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ) Γ →
-      (τ.openBody (ιs.map some)).WellFormedLayout D Δ_d →
-      (τ'.openBody (βs.map some)).WellFormedLayout D Δ_d →
+      (τ.open (ιs.map some)).WellFormedLayout D Δ_d →
+      (τ'.open (βs.map some)).WellFormedLayout D Δ_d →
       SubtypeM D Δ Γ ∅ .fnptr
-        ((τ.openBody (ιs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
-        ((τ'.openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ : LftCtx}
+        ((τ.open (ιs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
+        ((τ'.open (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty} {Γ : LftCtx}
     (hΓ : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ)
     (h₀ : τ_fn.WellFormedLayout D Δ_d)
     (h₁ : τ'_fn.WellFormedLayout D Δ_d) :
     SubtypeM D Δ Γ ∅ m
       (τ_fn.substDecl T_d (αs.map LftVar.ofOpt) ρs)
       (τ'_fn.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
-  obtain ⟨C₀, τs₀, τ₀, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
-  obtain ⟨C₀', τs₀', τ₀', rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
-  simp only [Value.mapOptLifetimes, Value.fnPtr.injEq] at hv₀ hv₁
+  obtain ⟨C₀, τs₀, τ₀, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₀
+  obtain ⟨C₀', τs₀', τ₀', rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₁
+  simp only [Ty.mapOptLifetimes, Ty.fnPtr.injEq] at hv₀ hv₁
   obtain ⟨-, rfl, rfl, rfl⟩ := hv₀
   obtain ⟨-, rfl, rfl, rfl⟩ := hv₁
-  have hρc : ∀ v ∈ ρs, v.Closed := fun v hv => Value.WellFormed.closed v (hΓ.args v hv)
-  have hρ0 : ρs.map (Value.shiftLft 0) = ρs := Values.shiftLft_of_closed hρc 0
-  have hsd : ∀ (m : Nat) (X : List LftVarConstraint) (ys : List Value) (y : Value),
-      (Value.fnPtr m X ys y).substDecl T_d (αs.map LftVar.ofOpt) ρs =
+  have hρc : ∀ v ∈ ρs, v.Closed := fun v hv => Ty.WellFormed.closed v (hΓ.args v hv)
+  have hρ0 : ρs.map (Ty.shiftLft 0) = ρs := Tys.shiftLft_of_closed hρc 0
+  have hsd : ∀ (m : Nat) (X : List LftVarConstraint) (ys : List Ty) (y : Ty),
+      (Ty.fnPtr m X ys y).substDecl T_d (αs.map LftVar.ofOpt) ρs =
         .fnPtr m (T_d.substConstraints (αs.map LftVar.ofOpt) X)
-          (ys.map (Value.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+          (ys.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) ρs))
           (y.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
     intro m X ys y
-    simp only [Value.substDecl, LftVar.map_map_ofOpt_shift, hρ0]
+    simp only [Ty.substDecl, LftVar.map_map_ofOpt_shift, hρ0]
   rw [hsd, hsd]
-  set S₀ : Value := .fnPtr n (T_d.substConstraints (αs.map LftVar.ofOpt) C₀)
-    (τs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+  set S₀ : Ty := .fnPtr n (T_d.substConstraints (αs.map LftVar.ofOpt) C₀)
+    (τs₀.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (τ₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) with hS₀
-  set S₁ : Value := .fnPtr n' (T_d.substConstraints (αs.map LftVar.ofOpt) C₀')
-    (τs₀'.map (Value.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+  set S₁ : Ty := .fnPtr n' (T_d.substConstraints (αs.map LftVar.ofOpt) C₀')
+    (τs₀'.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (τ₀'.substDecl T_d (αs.map LftVar.ofOpt) ρs) with hS₁
   obtain ⟨γ, hγΓ⟩ := Infinite.exists_notMem_finset (Γ.lifetimes ∪ S₀.fullLifetimes ∪ S₁.fullLifetimes)
   obtain ⟨γs, hγs⟩ := Fresh.exists ((Γ.freshBelow γ).lifetimes ∪ S₀.fullLifetimes ∪
@@ -1125,8 +1124,8 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
         List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
       simp only [Finset.mem_union]; tauto)
   have hβl : ∀ β ∈ βs, β ∉ Γ_d.live := fun β hb hm => hβd β hb (Finset.mem_insert_of_mem hm)
-  set g_d := Γ_d.substDead γ_d with hg_d
-  set g := Γ.substDead γ with hg
+  set g_d := Γ_d.replaceDead γ_d with hg_d
+  set g := Γ.replaceDead γ with hg
   set F := βs.toFinset ∪ insert γ_d Γ_d.live with hF
   set f := replaceArg T_d αs Γ_d Γ γ_d γ βs γs with hf
   set T' := T_d.withLfts F.toList with hT'
@@ -1155,18 +1154,18 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
         (LftVarConstraint.mapFree g (T_d.substConstraints (αs.map LftVar.ofOpt) C₀')) := by
     rw [← hC₁eq, hfun]
   rw [hctx] at hS
-  have hW₀ : (Value.fnPtr n (LftVarConstraint.mapFree g_d C₀) (τs₀.map (Value.mapOptLifetimes g_d))
+  have hW₀ : (Ty.fnPtr n (LftVarConstraint.mapFree g_d C₀) (τs₀.map (Ty.mapOptLifetimes g_d))
       (τ₀.mapOptLifetimes g_d)).WellFormedLayout D Δ_d := by
-    simpa only [Value.mapOptLifetimes] using h₀.mapOpt hD g_d
-  have hW₁ : (Value.fnPtr n' (LftVarConstraint.mapFree g_d C₀')
-      (τs₀'.map (Value.mapOptLifetimes g_d)) (τ₀'.mapOptLifetimes g_d)).WellFormedLayout D Δ_d := by
-    simpa only [Value.mapOptLifetimes] using h₁.mapOpt hD g_d
-  obtain ⟨-, hw₀s, hw₀⟩ := Value.WellFormedLayout.fnPtr_at hD hW₀ hιlen
-  obtain ⟨hclr₁, hW₁s, hW₁τ⟩ := Value.WellFormedLayout.fnPtr_at hD hW₁ hfr.1
-  obtain ⟨hcl₁', -, -⟩ := Value.WellFormedLayout.fnPtr_at hD h₁ hγs.1
+    simpa only [Ty.mapOptLifetimes] using h₀.mapOpt hD g_d
+  have hW₁ : (Ty.fnPtr n' (LftVarConstraint.mapFree g_d C₀')
+      (τs₀'.map (Ty.mapOptLifetimes g_d)) (τ₀'.mapOptLifetimes g_d)).WellFormedLayout D Δ_d := by
+    simpa only [Ty.mapOptLifetimes] using h₁.mapOpt hD g_d
+  obtain ⟨-, hw₀s, hw₀⟩ := Ty.WellFormedLayout.fnPtr_at hD hW₀ hιlen
+  obtain ⟨hclr₁, hW₁s, hW₁τ⟩ := Ty.WellFormedLayout.fnPtr_at hD hW₁ hfr.1
+  obtain ⟨hcl₁', -, -⟩ := Ty.WellFormedLayout.fnPtr_at hD h₁ hγs.1
   have hcl : ∀ (l : List Lifetime) (X : List LftVarConstraint),
-      LftVarConstraint.Closed (LftVarConstraint.openBody (l.map some) X) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (l.map some)
+      LftVarConstraint.Closed (LftVarConstraint.open (l.map some) 0 X) →
+      LftVarConstraint.Closed (LftVarConstraint.open (l.map some) 0
         (LftVarConstraint.mapFree g (T_d.substConstraints (αs.map LftVar.ofOpt) X))) := by
     intro l X hX
     rw [TypeDecl.substConstraints_ofOpt_eq_mapFree, LftVarConstraint.mapFree_comp]
@@ -1194,12 +1193,12 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
   have hsubl : ∀ o, ∃ y, g o = some y ∧ y ∈ (Γ.freshBelow γ).live := by
     intro o
     by_cases hd : LftDead Γ o
-    · exact ⟨γ, by rw [hg, LftCtx.substDead, if_pos hd], Finset.mem_insert_self _ _⟩
+    · exact ⟨γ, by rw [hg, LftCtx.replaceDead, if_pos hd], Finset.mem_insert_self _ _⟩
     · rcases o with _ | x
-      · exact absurd (.empty rfl) hd
-      · refine ⟨x, by rw [hg, LftCtx.substDead, if_neg hd], Finset.mem_insert_of_mem ?_⟩
+      · exact absurd (.emptyDead rfl) hd
+      · refine ⟨x, by rw [hg, LftCtx.replaceDead, if_neg hd], Finset.mem_insert_of_mem ?_⟩
         by_contra hn
-        exact hd (.mem rfl hn)
+        exact hd (.dead rfl hn)
   have hclt := hcl γs C₀' hcl₁'
   have hΓ₂live : ∀ y, y ∈ (Γ.freshBelow γ).live ∨ y ∈ γs → y ∈ Γ₂.live := fun y hy =>
     LftCtx.mem_extend_replaced_live (C := T_d.substConstraints (αs.map LftVar.ofOpt) C₀') hclt hy
@@ -1209,7 +1208,7 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     split_ifs at hx with h1 h2 h3
     · exact hδ'γs (List.mem_of_getElem? hx)
     · cases hx; exact hδ'Γ (LftCtx.mem_lifetimes_freshBelow Γ _)
-    · rw [LftCtx.substDead] at hx
+    · rw [LftCtx.replaceDead] at hx
       split_ifs at hx
       · cases hx; exact hδ'Γ (LftCtx.mem_lifetimes_freshBelow Γ _)
       · exact hδ'α (List.mem_filterMap.mpr ⟨_, TypeDecl.lftArg_some_mem hx, rfl⟩)
@@ -1258,17 +1257,17 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     · simp only [Option.bind_some, hf']
       exact if_neg (fun (he : x = δ) => ho (by rw [he]))
   have hgd : ∀ x, g_d (some x) ≠ some δ := fun x he => by
-    rw [hg_d, LftCtx.substDead] at he
+    rw [hg_d, LftCtx.replaceDead] at he
     split_ifs at he with hd
     · exact hδγd (Option.some.inj he).symm
     · have hx : x ∈ Γ_d.live := by
         by_contra hn
-        exact hd (.mem rfl hn)
+        exact hd (.dead rfl hn)
       rw [Option.some.inj he] at hx
       exact hδl (LftCtx.mem_extend_replaced_live hclr₁
         (Or.inl (Finset.mem_insert_of_mem hx)))
   have hgdn : g_d none ≠ some δ := fun he => by
-    rw [hg_d, LftCtx.substDead, if_pos (.empty rfl)] at he
+    rw [hg_d, LftCtx.replaceDead, if_pos (.emptyDead rfl)] at he
     exact hδγd (Option.some.inj he).symm
   have hnone'' : (g_d none).bind (T''.lftArg As'') = g (none.bind (T_d.lftArg αs)) := by
     rw [hbind _ hgdn, ← hfun]; exact hnone
@@ -1302,36 +1301,36 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     obtain ⟨y, hy, hyl⟩ := hιlive' ι₀ hι₀
     simp only [hy, Option.getD_some]
     exact hyl
-  obtain ⟨hcl₀', -, -⟩ := Value.WellFormedLayout.fnPtr_at hD h₀ hιs'len
+  obtain ⟨hcl₀', -, -⟩ := Ty.WellFormedLayout.fnPtr_at hD h₀ hιs'len
   have hC₀eq'' := LftVarConstraint.openFree_replace_comm αs As'' g_d g hιmap C₀ hnone''
     (fun x _ => hsome'' x)
   have hcomp'' : ∀ (l l' : List Lifetime),
-      (l.map some).map (·.bind (T''.lftArg As'')) = l'.map some → ∀ y₀ : Value,
+      (l.map some).map (·.bind (T''.lftArg As'')) = l'.map some → ∀ y₀ : Ty,
       (∀ x ∈ y₀.fullLifetimes,
         (g_d (some x)).bind (T''.lftArg As'') = g ((some x).bind (T_d.lftArg αs))) →
-      ((y₀.mapOptLifetimes g_d).openBody (l.map some)).substDecl T'' (As''.map LftVar.ofOpt)
-        (ρs.map (Value.mapOptLifetimes g)) =
-      ((y₀.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g).openBody (l'.map some) :=
-    fun l l' hl y₀ hy => Value.substDecl_replace_comm (T_d := T_d) (T' := T'') rfl αs As'' hρc
+      ((y₀.mapOptLifetimes g_d).open (l.map some)).substDecl T'' (As''.map LftVar.ofOpt)
+        (ρs.map (Ty.mapOptLifetimes g)) =
+      ((y₀.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g).open (l'.map some) :=
+    fun l l' hl y₀ hy => Ty.substDecl_replace_comm (T_d := T_d) (T' := T'') rfl αs As'' hρc
       g_d g hl y₀ hnone'' hy
-  have hr₀ : Value.replaceDead Γ γ S₀ = .fnPtr n
+  have hr₀ : Ty.replaceDead Γ γ S₀ = .fnPtr n
       (LftVarConstraint.mapFree g (T_d.substConstraints (αs.map LftVar.ofOpt) C₀))
-      ((τs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) ρs)).map (Value.mapOptLifetimes g))
+      ((τs₀.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) ρs)).map (Ty.mapOptLifetimes g))
       ((τ₀.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g) := by
-    simp only [hS₀, hg, Value.replaceDead, Value.mapOptLifetimes]
-  have hr₁ : Value.replaceDead Γ γ S₁ = .fnPtr n'
+    simp only [hS₀, hg, Ty.replaceDead, Ty.mapOptLifetimes]
+  have hr₁ : Ty.replaceDead Γ γ S₁ = .fnPtr n'
       (LftVarConstraint.mapFree g (T_d.substConstraints (αs.map LftVar.ofOpt) C₀'))
-      ((τs₀'.map (Value.substDecl T_d (αs.map LftVar.ofOpt) ρs)).map (Value.mapOptLifetimes g))
+      ((τs₀'.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) ρs)).map (Ty.mapOptLifetimes g))
       ((τ₀'.substDecl T_d (αs.map LftVar.ofOpt) ρs).mapOptLifetimes g) := by
-    simp only [hS₁, hg, Value.replaceDead, Value.mapOptLifetimes]
+    simp only [hS₁, hg, Ty.replaceDead, Ty.mapOptLifetimes]
   refine SubtypeM.fnPtrOld (γ := γ) (βs := γs) (δ := δ') (ιs := ιs')
-    (Value.not_mem_union_lifetimes_of_full hγΓ) rfl hr₀ hr₁ (by simpa using hlen)
-    (hγs.mono ((Value.union_lifetimes_subset_fullLifetimes _ _ _).trans
+    (Ty.not_mem_union_lifetimes_of_full hγΓ) rfl hr₀ hr₁ (by simpa using hlen)
+    (hγs.mono ((Ty.union_lifetimes_subset_fullLifetimes _ _ _).trans
       Finset.subset_union_left))
     hclt rfl (by
       simp only [Finset.mem_union, not_or]
-      exact ⟨⟨hδ'Γ₂, fun hm => hδ'S₀ (Value.lifetimes_subset_fullLifetimes _ hm)⟩,
-        fun hm => hδ'S₁ (Value.lifetimes_subset_fullLifetimes _ hm)⟩) rfl
+      exact ⟨⟨hδ'Γ₂, fun hm => hδ'S₀ (Ty.lifetimes_subset_fullLifetimes _ hm)⟩,
+        fun hm => hδ'S₁ (Ty.lifetimes_subset_fullLifetimes _ hm)⟩) rfl
     hιs'len hlive_rule (hcl ιs' C₀ hcl₀') ?_ (fun k hk => ?_) ?_
   · rw [← hC₀eq'']
     intro c hc
@@ -1342,10 +1341,10 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     simp only [List.getElem_map]
     rw [← hcomp'' βs γs hβmap'' τs₀'[k] (fun x _ => hsome'' x),
       ← hcomp'' ιs ιs' hιmap τs₀[k] (fun x _ => hsome'' x)]
-    have hk₀' : k < (τs₀.map (Value.mapOptLifetimes g_d)).length := by simpa using hk₀
-    have := ihargs k (by simpa using hk₀) T'' As'' (ρs.map (Value.mapOptLifetimes g)) _ hS₃
+    have hk₀' : k < (τs₀.map (Ty.mapOptLifetimes g_d)).length := by simpa using hk₀
+    have := ihargs k (by simpa using hk₀) T'' As'' (ρs.map (Ty.mapOptLifetimes g)) _ hS₃
       (by
-        have hk₁' : k < (τs₀'.map (Value.mapOptLifetimes g_d)).length := by simpa using hk₁
+        have hk₁' : k < (τs₀'.map (Ty.mapOptLifetimes g_d)).length := by simpa using hk₁
         simpa only [List.getElem_map] using hW₁s _ (List.getElem_mem hk₁'))
       (by simpa only [List.getElem_map] using hw₀s _ (List.getElem_mem hk₀'))
     simpa only [List.getElem_map] using this
@@ -1360,7 +1359,7 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     motive. Transporting a `Subtype` and transporting a `Forgettable` through a
     declaration's instantiation therefore need identical case analyses; this
     macro holds them once so the two theorems below can each apply their own
-    recursor, at well-formed endpoints (`Value.WellFormedLayout`), without duplicating ~250
+    recursor, at well-formed endpoints (`Ty.WellFormedLayout`), without duplicating ~250
     lines of proof. The shared
     premise of `Subtype-SharedBorrow` goes through `SharedSubtype.substDeclS`, so the
     shared motives of these recursions are trivial. -/
@@ -1373,12 +1372,12 @@ set_option hygiene false in
 public meta section
 macro_rules
   | `(tactic| wf_sub) => `(tactic| (
-      try simp only [Value.WellFormedLayout.tuple_iff, Value.WellFormedLayout.mutBorrow_iff,
-        Value.WellFormedLayout.shrBorrow_iff, Value.WellFormedLayout.mutLoan_iff,
-        Value.WellFormedLayout.shrLoan_iff, Value.WellFormedLayout.resLoan_iff,
-        Value.WellFormedLayout.resBorrow_iff, Value.WellFormedLayout.box_iff,
-        Value.WellFormedLayout.bot_iff, Value.WellFormedLayout.ifThenElse_iff,
-        Value.WellFormedLayout.adt_iff, Value.WellFormedLayout.cons_iff] at *
+      try simp only [Ty.WellFormedLayout.tuple_iff, Ty.WellFormedLayout.mutBorrow_iff,
+        Ty.WellFormedLayout.shrBorrow_iff, Ty.WellFormedLayout.mutLoan_iff,
+        Ty.WellFormedLayout.shrLoan_iff, Ty.WellFormedLayout.resLoan_iff,
+        Ty.WellFormedLayout.resBorrow_iff, Ty.WellFormedLayout.box_iff,
+        Ty.WellFormedLayout.bot_iff, Ty.WellFormedLayout.ifThenElse_iff,
+        Ty.WellFormedLayout.adt_iff, Ty.WellFormedLayout.cons_iff] at *
       try casesm* _ ∧ _
       try and_intros
       all_goals (first
@@ -1395,44 +1394,44 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Literal.Val.toType]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Literal.Val.toType]
           exact .literalValue rfl rfl
       case symbolicElim =>
           intros; subst_vars
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .symbolicElim rfl rfl (by decide)
       case symbolicSubtype =>
           intros; rename_i he₀ he₁ hs ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .symbolicSubtype rfl rfl (by decide)
-            (by simpa only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
+            (by simpa only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case ifThenElse =>
           intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .ifThenElse rfl rfl (ih₀ T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)) (ih₁ T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case fSymbolic =>
           intros; subst_vars
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .symbolic rfl
       case fIfThenElse =>
           intros; rename_i he hs₀ hs₁ ih₀ ih₁ T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst he
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .ifThenElse rfl (ih₀ T_d αs ρs Γ hΓ (by wf_sub)) (ih₁ T_d αs ρs Γ hΓ (by wf_sub))
       case resLoan =>
           intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           have hp := ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           have hc := ihc T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           rw [Finset.image_empty] at hp
@@ -1444,7 +1443,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           have hp := ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           have hf := ihf T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           rw [Finset.image_empty] at hf
@@ -1455,49 +1454,49 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           apply SubtypeM.resLoanActivate rfl rfl (by decide) (hΓ.lft.2 hd)
             (Compat.substDeclL hD hΓ.len hΓ.argsL hcf (by wf_sub) (by wf_sub))
-          simpa only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Finset.image_empty] using
+          simpa only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Finset.image_empty] using
             ih T_d αs ρs Γ hΓ (by wf_sub)
       case resBorrowActivate =>
           intros; rename_i he₀ he₁ hd T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .resBorrowActivate rfl rfl (by decide) (hΓ.lft.2 hd)
       case resLoanDeadRight =>
           intros; rename_i he₀ he₁ hd hpc hcf T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .resLoanDeadRight rfl rfl (by decide) (hΓ.lft.2 hd)
             (Compat.substDeclL hD hΓ.len hΓ.argsL hpc (by wf_sub) (by wf_sub))
             (Compat.substDeclL hD hΓ.len hΓ.argsL hcf (by wf_sub) (by wf_sub))
       case resBorrowRight =>
           intros; rename_i he₀ he₁ _ _ _ _ _ _ _
           subst he₀; subst he₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .resBorrowRight rfl rfl
       case fResLoan =>
           intros; rename_i hv _ _ ihc ihf T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           apply Forgettable.resLoan rfl
-          · simpa only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ihc T_d αs ρs Γ hΓ (by wf_sub)
-          · simpa only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ihf T_d αs ρs Γ hΓ (by wf_sub)
+          · simpa only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ihc T_d αs ρs Γ hΓ (by wf_sub)
+          · simpa only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ihf T_d αs ρs Γ hΓ (by wf_sub)
       case fResBorrow =>
           intros; rename_i hv _ ih T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           apply Forgettable.resBorrow rfl
-          simpa only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ih T_d αs ρs Γ hΓ (by wf_sub)
+          simpa only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt] using ih T_d αs ρs Γ hΓ (by wf_sub)
       case refl =>
           intros; rename_i he₀ _ _ _ _ _ _ _
           exact .reflOld (by rw [he₀])
@@ -1507,13 +1506,13 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₂
           replace h₀ := hw₀.arityOk; replace h₂ := hw₁.arityOk
           have hwm := (hs₀.wellFormedLayout_iff hD).mp hw₀
-          exact .transRule (ih₀ T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ T_d αs ρs Γ hΓ hwm hw₁)
+          exact SubtypeM.trans (ih₀ T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ T_d αs ρs Γ hΓ hwm hw₁)
       case mutBorrow =>
           intros; rename_i hv₀ hv₁ hge _ _ ihp ihc T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           /- The promise sits at `∅`, which is fixed by the renaming; the
              current value's filtered index travels along it. -/
           have hsp := ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
@@ -1526,21 +1525,21 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           exact .shrBorrow rfl rfl (hΓ.lft.1 hge) (SharedSubtype.substDeclS hD hs Γ hΓ.toS (by wf_sub) (by wf_sub))
       case mutLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           exact .mutLoan rfl rfl (hΓ.lft.1 hle) (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case shrLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           /- The premise sits at `insert β Α`, and the renaming distributes over
              `insert`, which is exactly the index the rebuilt rule needs. -/
           have hin := ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
@@ -1551,7 +1550,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           exact .shrLoanSubsumedOld rfl rfl (by decide) (Finset.mem_image_of_mem _ hmem)
             (hΓ.lft.1 hle) (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case box =>
@@ -1559,14 +1558,14 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           exact .box rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case tuple =>
           intros; rename_i hv₀ hv₁ hlen _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
           simp only [List.length_map] at hi
           simp only [List.getElem_map]
@@ -1576,7 +1575,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .botOld rfl rfl (ihf T_d αs ρs Γ hΓ (by wf_sub))
             (Compat.substDeclL hD hΓ.len hΓ.argsL hcp (by wf_sub) (by wf_sub)) nofun
       case mutLoanDeadLeft =>
@@ -1584,7 +1583,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           exact .mutLoanDeadLeftOld rfl rfl (by decide) (hΓ.lft.2 hdead) (ih T_d αs ρs Γ hΓ (by wf_sub)
               (by wf_sub))
       case shrLoanDeadLeft =>
@@ -1592,7 +1591,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           exact .shrLoanDeadLeftOld rfl rfl (by decide) (hΓ.lft.2 hdead) (ih T_d αs ρs Γ hΓ (by wf_sub)
               (by wf_sub))
       case mutLoanRightForget =>
@@ -1600,7 +1599,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₁ ⊢
           exact .mutLoanRightForgetOld rfl rfl (by decide) (ihsub T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by
               wf_sub)) (ihf T_d αs ρs Γ hΓ (by wf_sub))
       case mutLoanRight =>
@@ -1608,14 +1607,14 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₁ ⊢
           exact .mutLoanRightOld rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
       case shrLoanRight =>
           intros; rename_i hv₀ hv₁ _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₁ ⊢
           have hin := ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           rw [Finset.image_insert] at hin
           exact .shrLoanRightOld rfl rfl hin
@@ -1626,7 +1625,7 @@ macro_rules
           subst hv₀; subst hv₁
           have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
           have hpc' := Compat.substDeclL hD hΓ.len hΓ.argsL hpc (αs := αs) (by wf_sub) (by wf_sub)
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
             at hc' ⊢
           exact .mutBorrowDeadRightOld rfl rfl (by decide) (hΓ.lft.2 hdead)
             (ihf T_d αs ρs Γ hΓ (by wf_sub)) hpc' hc'
@@ -1636,7 +1635,7 @@ macro_rules
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
           have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
             at hc' ⊢
           exact .shrBorrowDeadRightOld rfl rfl (by decide) (hΓ.lft.2 hdead)
             (ihf T_d αs ρs Γ hΓ (by wf_sub)) hc'
@@ -1646,7 +1645,7 @@ macro_rules
             h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
           refine .adtOld rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
             (by simpa using hlenτ) (fun j hj => ?_)
           · simp only [List.length_map] at hi
@@ -1654,7 +1653,7 @@ macro_rules
             exact LftComp.substDecl hΓ.lft (hcomp i hi)
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            by_cases hcj : T_da.callClause j = true
+            by_cases hcj : T_da.varIsCall j = true
             · have hM : T_da.adtMode j .regular = .fnptr := by
                 unfold TypeDecl.adtMode; rw [if_pos hcj]
               have haj := hargs j hj
@@ -1671,7 +1670,7 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
           obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
           refine .cons rfl rfl (by simpa using hlenτ) ?_ (by simpa using hlenυ) (fun k hk => ?_)
@@ -1688,11 +1687,11 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
           obtain ⟨T_d₁, hd₁, hlen₁, hτ₁⟩ := h₁
           obtain rfl := hd₁.unique hd
-          have harity : Values.ArityOk D τf := by
+          have harity : Tys.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
           have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
             subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₁
@@ -1716,11 +1715,11 @@ macro_rules
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
           obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
           obtain rfl := hd₀.unique hd
-          have harity : Values.ArityOk D τf := by
+          have harity : Tys.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
           have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
             subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₀
@@ -1772,7 +1771,7 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           /- The simulation supplies the type argument at `∅`; forgettability is
              monotone in the index, so it reads at the image index too. -/
           exact (hΓ.var nm htv).change_indices.of_empty_alpha
@@ -1781,14 +1780,14 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           exact .box rfl (ih T_d αs ρs Γ hΓ (by wf_sub))
       case fTuple =>
           intros; rename_i hv _ ih T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           refine .tuple rfl (fun i hi => ?_)
           simp only [List.length_map] at hi
           simp only [List.getElem_map]
@@ -1798,14 +1797,14 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .lit rfl
       case fMutBorrow =>
           intros; rename_i hv _ _ ihsub ihf T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           /- The subtyping premise sits at `∅`, which the renaming fixes. -/
           have hsub := ihsub T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by wf_sub)
           have hfc := ihf T_d αs ρs Γ hΓ (by wf_sub)
@@ -1817,21 +1816,21 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .shrBorrow rfl
       case fMutLoan =>
           intros; rename_i hv _ hcond ih T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           exact .mutLoan rfl (ih T_d αs ρs Γ hΓ (by wf_sub)) (hcond.imp id (fun hd => hΓ.lft.2 hd))
       case fShrLoan =>
           intros; rename_i hv _ hcond ih T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           /- The subsuming loan of the third disjunct is renamed along with the
              index, so `Finset.mem_image_of_mem` names its instantiation. -/
           have hin := ih T_d αs ρs Γ hΓ (by wf_sub)
@@ -1844,7 +1843,7 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           obtain ⟨_, _, _, h₀⟩ := h₀
           refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) ?_
@@ -1865,7 +1864,7 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           obtain ⟨_, _, _, _, h₀⟩ := h₀
           refine .cons rfl hd (by simpa only [List.length_map] using hlenτ) hn
             (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
@@ -1877,7 +1876,7 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv; subst hτf
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
           obtain rfl := hd₀.unique hd
           refine .structOld rfl hd (by simpa only [List.length_map] using hlenα)
@@ -1888,13 +1887,13 @@ macro_rules
           simp only [List.getElem_map]
           exact ih k hk T_d αs ρs Γ hΓ
             (TypeDecl.fieldTypes_wellFormedLayout_of_args hD hd hlen₀
-              (Value.WellFormedLayout.adt_iff.mp hw₀).2.1 k hk)
+              (Ty.WellFormedLayout.adt_iff.mp hw₀).2.1 k hk)
       case fBot =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .bot rfl
       case fnPtr =>
           intros
@@ -1911,7 +1910,7 @@ macro_rules
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
-          simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .fnPtr rfl))
 end
 
@@ -1920,22 +1919,22 @@ end
     at a `SubstOkS`: the `fnptr` mode has no rule reading forgettability, and the index `Α`
     is irrelevant there (`SubtypeM.fnptr_alpha`). The conclusion is at `Α = ∅`. -/
 theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
-    {Γ_d : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    {Γ_d : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty}
     (h : SubtypeM D Δ_d Γ_d Α m v₀ v₁) (hm : m = .fnptr) :
-    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
       SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
       v₀.WellFormedLayout D Δ_d → v₁.WellFormedLayout D Δ_d →
       SubtypeM D Δ Γ ∅ .fnptr (v₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
         (v₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
   refine SubtypeM.recAll
     (motive_1 := fun Γ_d _ m w₀ w₁ _ => m = .fnptr →
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SubtypeM D Δ Γ ∅ .fnptr (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
           (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (motive_2 := fun Γ_d m var w₀ w₁ _ => m = .fnptr →
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SubtypeMV D Δ Γ .fnptr var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
@@ -1962,44 +1961,44 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   case transRule =>
       intro Γ_d _ _ w₀ wₘ w₁ hs₀ _ ih₀ ih₁ hm T_d αs ρs Γ hΓ hw₀ hw₂
       have hwm := (hs₀.wellFormedLayout_iff hD).mp hw₀
-      exact .transRule (ih₀ hm T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ hm T_d αs ρs Γ hΓ hwm hw₂)
+      exact SubtypeM.trans (ih₀ hm T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ hm T_d αs ρs Γ hΓ hwm hw₂)
   case literalValue =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ _ _
       subst he₀; subst he₁
-      simp only [Value.substDecl, Literal.Val.toType]
+      simp only [Ty.substDecl, Literal.Val.toType]
       exact .literalValue rfl rfl
   case mutBorrow =>
       intros; rename_i hv₀ hv₁ hge _ _ ihp ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .mutBorrow rfl rfl (hΓ.lft.1 hge) (ihp hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
   case shrBorrow =>
       intros; rename_i hv₀ hv₁ hge _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁ hm
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .shrBorrow rfl rfl (hΓ.lft.1 hge) (ih rfl T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case mutLoan =>
       intros; rename_i hv₀ hv₁ hle _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .mutLoan rfl rfl (hΓ.lft.1 hle)
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
   case shrLoan =>
       intros; rename_i hv₀ hv₁ hle _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .shrLoanOld rfl rfl (hΓ.lft.1 hle)
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
   case resBorrow =>
       intros; rename_i hv₀ hv₁ hα hβ _ _ ihp ihf hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resBorrow rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ)
         ((ihp hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
         (ihf hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
@@ -2009,13 +2008,13 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   case resBorrowRight =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ _ _
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resBorrowRight rfl rfl
   case resLoan =>
       intros; rename_i hv₀ hv₁ hα hβ _ _ _ ihp ihc ihf hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resLoan rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ)
         (ihp hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
         ((ihc hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
@@ -2033,13 +2032,13 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       intros; rename_i hv₀ hv₁ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .box rfl rfl (ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case tuple =>
       intros; rename_i hv₀ hv₁ hlen _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
@@ -2049,9 +2048,9 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       have hw₀ := h₀; have hw₁ := h₁
       obtain ⟨τ'', hτ⟩ := hbot hm
       subst hv₀; subst hv₁; subst hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       have hc := Compat.substDeclL hD hΓ.len hΓ.argsL hcp (αs := αs) (by wf_sub) (by wf_sub)
-      simp only [Value.substDecl] at hc
+      simp only [Ty.substDecl] at hc
       exact .botOld rfl rfl (.bot rfl) hc (fun _ => ⟨_, rfl⟩)
   case mutLoanDeadLeft =>
       intros; rename_i hne _ _ _ hm _ _ _ _ _ _ _
@@ -2066,14 +2065,14 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       intros; rename_i hv₀ hv₁ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .mutLoanRightOld rfl rfl
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
   case shrLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .shrLoanRightOld rfl rfl
         ((ih hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).fnptr_alpha _)
   case mutBorrowDeadRight =>
@@ -2086,7 +2085,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁ hm
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .adtOld rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
         (by simpa using hlenτ) (fun j hj => ?_)
       · simp only [List.length_map] at hi
@@ -2099,7 +2098,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine .cons rfl rfl (by simpa using hlenτ) ?_ (by simpa using hlenυ) (fun k hk => ?_)
       · intro j hj
         simp only [List.length_map] at hj
@@ -2114,13 +2113,13 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       have hw₀ := h₀; have hw₁ := h₁
       have h₁' := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.ArityOk] at h₁'
+      simp only [Ty.ArityOk] at h₁'
       obtain ⟨T_d₁, hd₁, hlen₁, hτ₁⟩ := h₁'
       obtain rfl := hd₁.unique hd
       have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
         subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₁
       have hsub := le_of_eq hlen₁
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .consAdtOld rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ) ?_ hn rfl ?_ ?_
           (by simpa using harity)
       · intro j hj
@@ -2139,13 +2138,13 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       have hw₀ := h₀; have hw₁ := h₁
       have h₀' := hw₀.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.ArityOk] at h₀'
+      simp only [Ty.ArityOk] at h₀'
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀'
       obtain rfl := hd₀.unique hd
       have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
         subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₀
       have hsub := le_of_eq hlen₀
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .adtStructOld rfl rfl hd (by simpa using hlenα) hone (by simpa using hlenτ) ?_ rfl
         ?_ ?_ (by simpa using harity)
       · intro j hj
@@ -2175,7 +2174,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hm T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst he₀; subst he₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .ifThenElse rfl rfl (ih₀ hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
         (ih₁ hm T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case sharedShrLoanLeft =>
@@ -2226,9 +2225,9 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
 
 /-- `SubtypeM.substDeclFn` for the variance-indexed comparisons of Subtype-Adt. -/
 theorem SubtypeMV.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
-    {Γ_d : LftCtx} {var : Variance} {v₀ v₁ : Value}
+    {Γ_d : LftCtx} {var : Variance} {v₀ v₁ : Ty}
     (h : SubtypeMV D Δ_d Γ_d .fnptr var v₀ v₁) {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ : LftCtx}
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ : LftCtx}
     (hΓ : SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ)
     (h₀ : v₀.WellFormedLayout D Δ_d) (h₁ : v₁.WellFormedLayout D Δ_d) :
     SubtypeMV D Δ Γ .fnptr var (v₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
@@ -2248,9 +2247,9 @@ theorem SubtypeMV.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFor
     of the instantiated arguments is needed. The conclusion lives at the target context
     `Δ`, at `Α = ∅` (`Α` is irrelevant in shared mode). -/
 theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
+    {αs : List (Option Lifetime)} {ρs : List Ty}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {v₀ v₁ : Value}
+    {Γ_d : LftCtx} {v₀ v₁ : Ty}
     (h : SharedSubtype D Δ_d Γ_d v₀ v₁) :
     ∀ Γ : LftCtx, SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
       v₀.WellFormedLayout D Δ_d → v₁.WellFormedLayout D Δ_d →
@@ -2258,12 +2257,12 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
   revert T_d αs ρs
   refine @SharedSubtype.recShared D Δ_d
     (fun Γ_d _ w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SharedSubtype D Δ Γ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d var w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SharedSubtypeV D Δ Γ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
@@ -2282,27 +2281,27 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, Literal.Val.toType]
+      simp only [Ty.substDecl, Literal.Val.toType]
       exact .literalValue rfl rfl
   case symbolicElim =>
       intros; subst_vars
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .symbolicElim rfl rfl (by decide)
   case symbolicSubtype =>
       intros; rename_i he₀ he₁ hs ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .symbolicSubtype rfl rfl (by decide)
-        (by simpa only [Value.substDecl, TypeDecl.substLftVar_bind,
+        (by simpa only [Ty.substDecl, TypeDecl.substLftVar_bind,
             TypeDecl.map_substLftVar_ofOpt] using ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .ifThenElse rfl rfl
         (ih₀ T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)) (ih₁ T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case sharedResLoan =>
@@ -2310,7 +2309,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .sharedResLoan rfl rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) (Compat.substDeclL hD hΓ.len
           hΓ.argsL hp (by wf_sub) (by wf_sub))
         (ihc T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha (ihf T_d αs ρs Γ hΓ
@@ -2320,7 +2319,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .resBorrow rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ)
         (ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha (ihf T_d αs ρs Γ hΓ
             (by wf_sub) (by wf_sub))
@@ -2329,7 +2328,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .sharedResLoanActivate rfl rfl rfl (hΓ.lft.2 hd)
         (Compat.substDeclL hD hΓ.len hΓ.argsL hpc (by wf_sub) (by wf_sub)) (Compat.substDeclL hD
             hΓ.len hΓ.argsL hcf (by wf_sub) (by wf_sub))
@@ -2338,21 +2337,21 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resBorrowActivate rfl rfl (by decide) (hΓ.lft.2 hd)
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resLoanDeadRight rfl rfl (by decide) (hΓ.lft.2 hd)
         (Compat.substDeclL hD hΓ.len hΓ.argsL hpc (by wf_sub) (by wf_sub)) (Compat.substDeclL hD
             hΓ.len hΓ.argsL hcf (by wf_sub) (by wf_sub))
   case resBorrowRight =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ _
       subst he₀; subst he₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .resBorrowRight rfl rfl
   case refl =>
       intros; rename_i heq _ _ _ _ _ _ _
@@ -2360,13 +2359,13 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
   case transRule =>
       intro Γ_d _ w₀ wₘ w₁ hs₀ hs₁ ih₀ ih₁ T_d αs ρs Γ hΓ hw₀ hw₂
       have hwm := (hs₀.wellFormedLayout_iff hD).mp hw₀
-      exact .transRule (ih₀ T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ T_d αs ρs Γ hΓ hwm hw₂)
+      exact SubtypeM.trans (ih₀ T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ T_d αs ρs Γ hΓ hwm hw₂)
   case mutBorrow =>
       intros; rename_i hv₀ hv₁ hge _ _ ihp ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .mutBorrow rfl rfl (hΓ.lft.1 hge) (ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
         (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha
   case shrBorrow =>
@@ -2374,35 +2373,35 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .shrBorrow rfl rfl (hΓ.lft.1 hge) (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case mutLoan =>
       intros; rename_i hv₀ hv₁ hle _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .mutLoan rfl rfl (hΓ.lft.1 hle) (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case shrLoan =>
       intros; rename_i hv₀ hv₁ _ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact SubtypeM.shrLoan_shared (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case box =>
       intros; rename_i hv₀ hv₁ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, Ty.ArityOk] at h₀ h₁ ⊢
       exact .box rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case tuple =>
       intros; rename_i hv₀ hv₁ hlen _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, Ty.ArityOk] at h₀ h₁ ⊢
       refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
@@ -2412,7 +2411,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .sharedBotOld rfl rfl rfl (Compat.substDeclL hD hΓ.len hΓ.argsL hcp (by wf_sub)
           (by wf_sub))
   case sharedMutBorrowDeadRight =>
@@ -2420,35 +2419,35 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
       have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
       exact .sharedMutBorrowDeadRightOld rfl rfl rfl (hΓ.lft.2 hdead) hc'
   case sharedShrBorrowDeadRight =>
       intros; rename_i hv₀ hv₁ hdead hc T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
       have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
       exact .sharedShrBorrowDeadRightOld rfl rfl rfl (hΓ.lft.2 hdead) hc'
   case mutBorrowDeadRight =>
       intros; rename_i hv₀ hv₁ hdead _ _ hc T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
       have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
       exact .sharedMutBorrowDeadRightOld rfl rfl rfl (hΓ.lft.2 hdead) hc'
   case shrBorrowDeadRight =>
       intros; rename_i hv₀ hv₁ hdead _ hc T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
       have hc' := Compat.substDeclL hD hΓ.len hΓ.argsL hc (αs := αs) (by wf_sub) (by wf_sub)
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind] at hc' ⊢
       exact .sharedShrBorrowDeadRightOld rfl rfl rfl (hΓ.lft.2 hdead) hc'
   case mutLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ hdead _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ ⊢
       exact .mutLoanDeadLeftOld rfl rfl (by decide) (hΓ.lft.2 hdead) (ih T_d αs ρs Γ hΓ (by wf_sub) (by
           wf_sub))
   case sharedShrLoanLeft =>
@@ -2456,28 +2455,28 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ ⊢
       exact .sharedShrLoanLeftOld rfl rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case sharedMutLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₁ ⊢
       exact .sharedMutLoanRightOld rfl rfl rfl (ih T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by wf_sub))
   case shrLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₁ ⊢
       exact .shrLoanRightOld rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha
   case adt =>
       intros
       rename_i T_a T_da αsa αs'a τsa τs'a hv₀ hv₁ hd hlenα hcomp hlenτ hargs ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .adtOld rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
         (by simpa using hlenτ) (fun j hj => ?_)
       · simp only [List.length_map] at hi
@@ -2485,7 +2484,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         exact LftComp.substDecl hΓ.lft (hcomp i hi)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
-        by_cases hcj : T_da.callClause j = true
+        by_cases hcj : T_da.varIsCall j = true
         · have hM : T_da.adtMode j .shared = .fnptr := by
             unfold TypeDecl.adtMode; rw [if_pos hcj]
           have haj := hargs j hj
@@ -2502,7 +2501,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, Ty.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
       obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
       refine .cons rfl rfl (by simpa using hlenτ) ?_ (by simpa using hlenυ) (fun k hk => ?_)
@@ -2519,11 +2518,11 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
       obtain ⟨T_d₁, hd₁, hlen₁, hτ₁⟩ := h₁
       obtain rfl := hd₁.unique hd
-      have harity : Values.ArityOk D τf := by
+      have harity : Tys.ArityOk D τf := by
         rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
       have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
         subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₁
@@ -2546,11 +2545,11 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt, Ty.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
       obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
       obtain rfl := hd₀.unique hd
-      have harity : Values.ArityOk D τf := by
+      have harity : Tys.ArityOk D τf := by
         rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
       have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
         subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₀
@@ -2597,7 +2596,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact .sharedBotOld rfl rfl rfl
         (Compat.substDeclL hD hΓ.len hΓ.argsL hcp.symm (by wf_sub) (by wf_sub))
   case mutLoanRightForget =>
@@ -2605,36 +2604,36 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₁ ⊢
       exact .sharedMutLoanRightOld rfl rfl rfl (ih T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by wf_sub))
   case mutLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₁ ⊢
       exact .mutLoanRightOld rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case shrLoanSubsumed =>
       intros; rename_i hv₀ hv₁ _ _ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ ⊢
       exact .sharedShrLoanLeftOld rfl rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case shrLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ _ _ ih T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ ⊢
       exact .sharedShrLoanLeftOld rfl rfl rfl (ih T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
   case resLoanActivate =>
       intros; rename_i hv₀ hv₁ hd hcf _ T_d αs ρs Γ hΓ h₀ h₁
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      have hpc := (Value.WellFormedLayout.resLoan_iff.mp hw₀).1
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      have hpc := (Ty.WellFormedLayout.resLoan_iff.mp hw₀).1
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
       exact .sharedResLoanActivate rfl rfl rfl (hΓ.lft.2 hd)
         (Compat.substDeclL hD hΓ.len hΓ.argsL hpc (by wf_sub) (by wf_sub))
         (Compat.substDeclL hD hΓ.len hΓ.argsL hcf (by wf_sub) (by wf_sub))
@@ -2643,7 +2642,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       have hw₀ := h₀; have hw₁ := h₁
       replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
       subst hv₀; subst hv₁
-      simp only [Value.substDecl, TypeDecl.substLftVar_bind, Value.ArityOk] at h₀ h₁ ⊢
+      simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Ty.ArityOk] at h₀ h₁ ⊢
       exact .resLoan rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ)
         (ihp T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub))
         (ihc T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha
@@ -2651,9 +2650,9 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
 
 /-- `SharedSubtype.substDeclS` at a full `SubstOk`. -/
 theorem SharedSubtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
+    {αs : List (Option Lifetime)} {ρs : List Ty}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {v₀ v₁ : Value}
+    {Γ_d : LftCtx} {v₀ v₁ : Ty}
     (h : SharedSubtype D Δ_d Γ_d v₀ v₁) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
       v₀.WellFormedLayout D Δ_d → v₁.WellFormedLayout D Δ_d →
@@ -2662,33 +2661,33 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDe
 
 /-- Public access to the declaration-substitution induction. -/
 theorem SharedSubtype.substituteDecl {D : DeclCtx} {Δ_d Δ : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
-    {v₀ v₁ : Value} (hD : D.WellFormed) (h : SharedSubtype D Δ_d Γ_d v₀ v₁)
+    {αs : List (Option Lifetime)} {ρs : List Ty} {Γ_d Γ : LftCtx}
+    {v₀ v₁ : Ty} (hD : D.WellFormed) (h : SharedSubtype D Δ_d Γ_d v₀ v₁)
     (hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (h₀ : v₀.WellFormedLayout D Δ_d) (h₁ : v₁.WellFormedLayout D Δ_d) :
     SharedSubtype D Δ Γ (v₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (v₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) :=
   SharedSubtype.substDecl hD h Γ hΓ h₀ h₁
 
 private theorem Subtype.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
-    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value} (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
-    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Ty} (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
+    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
       SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
       w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
       Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
         (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
   refine @Subtype.recSub D Δ_d
     (fun Γ_d Α_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
           (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.WellFormedLayout D Δ_d →
         Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
@@ -2706,9 +2705,9 @@ private theorem Subtype.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.
 /-- **Subtyping between well-formed types is preserved by instantiating a declaration's
     binders.** -/
 theorem Subtype.substDeclCS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
+    {αs : List (Option Lifetime)} {ρs : List Ty}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value}
+    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Ty}
     (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
       w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
@@ -2718,26 +2717,26 @@ theorem Subtype.substDeclCS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
   exact Subtype.substDeclAux hD h T_d αs ρs Γ hΓ h₀.toLayout h₁.toLayout
 
 private theorem Forgettable.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
-    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Value}
+    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ_d Γ_d Α_d inside v) :
-    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
       SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormedLayout D Δ_d →
       Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) inside
         (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
   refine @Forgettable.recSub D Δ_d
     (fun Γ_d Α_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
           (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Ty) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.WellFormedLayout D Δ_d →
         Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
@@ -2755,9 +2754,9 @@ private theorem Forgettable.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
 /-- **Forgettability of a well-formed type is preserved by instantiating a declaration's
     binders.** -/
 theorem Forgettable.substDeclCS {D : DeclCtx} {Δ Δ_d : TyVarCtx}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Value}
+    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ_d Γ_d Α_d inside v) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormed D Δ_d →
       Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) inside
@@ -2768,9 +2767,9 @@ theorem Forgettable.substDeclCS {D : DeclCtx} {Δ Δ_d : TyVarCtx}
 /-- `Forgettable.substDeclCS` read at the empty index, a fixed point of the declaration's
     lifetime renaming. -/
 theorem Forgettable.substDeclCS_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Ty}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {inside : Bool} {v : Value}
+    {Γ_d : LftCtx} {inside : Bool} {v : Ty}
     (h : Forgettable D Δ_d Γ_d ∅ inside v) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormed D Δ_d →
       Forgettable D Δ Γ ∅ inside (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
@@ -2819,7 +2818,7 @@ theorem lftDecl_lftArg_none {L : Type} {F : Finset Lifetime}
       have hβα : β = α := (congrArg LftBinder.name hβ).trans he
       exact (ha (hβα ▸ Finset.mem_toList.mp hb)).elim
 
-theorem lftDecl_tyArg {F : Finset Lifetime} {τs : List Value} {a : String} :
+theorem lftDecl_tyArg {F : Finset Lifetime} {τs : List Ty} {a : String} :
     (lftDecl F).tyArg τs a = none := by
   simp [TypeDecl.tyArg, lftDecl]
 
@@ -2837,15 +2836,15 @@ forgettable hands down forgettability to each of its instantiated field
 types. -/
 theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Ty}
     (hd : D.HasTypeDecl T T_d)
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ v ∈ τs, v.WellFormedL D Δ)
     (hτlc : ∀ v ∈ τs, v.ClosedIn [])
     (hlft : AdtLftForgettable D Γ T αs)
     (hvars : ∀ j (hj : j < τs.length),
-      T_d.forgetClause j = true → Forgettable D Δ Γ ∅ false τs[j])
-    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
+      T_d.varIsForget j = true → Forgettable D Δ Γ ∅ false τs[j])
+    (n : Nat) {τ : Ty} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Forgettable D Δ Γ ∅ false τ := by
   rw [TypeDecl.fieldTypes_eq_substDecl] at hτ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
@@ -2861,7 +2860,7 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
   obtain ⟨T_dl, hdl, hcons⟩ := AdtLftForgettable.iff.mp hlft
   rw [hdl.unique hd] at hcons
   have hwτ : ∀ v ∈ τs, v.WellFormed D Δ := fun v hv =>
-    Value.WellFormed.iff_closed_L.mpr ⟨hτlc v hv, hargs v hv⟩
+    Ty.WellFormed.iff_closed_L.mpr ⟨hτlc v hv, hargs v hv⟩
   have hfw : f.WellFormed D T_d.tyVarCtx := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
     exact (hD.wellFormedCtors hd).types hctor i hi

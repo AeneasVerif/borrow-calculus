@@ -22,7 +22,7 @@ open BorrowCheck.BC (LftCtx)
     linkage. Exact materialization uses source and target validity in the same
     checking context; it does not depend on generic ending transport. -/
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
       Env.WellFormedAndLive D Δ Γ Ω →
@@ -32,12 +32,12 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.MutBorrowLinked D Δ Γ Ω →
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
-      BC.Value.AllValidLifetimes Γ τ' →
+      BC.Ty.ValidLifetimes Γ τ' →
       D.WellFormed →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
-  have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
+  have htargets : ∀ σ ∈ [τ'], BC.Ty.ValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'

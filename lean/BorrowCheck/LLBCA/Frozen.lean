@@ -38,7 +38,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
     unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
-    `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`.
+    `BC.Ty.AllFrozen`, `BC.Ty.ValidLifetimes` and `Value.noLifetimeFor`.
 
     Frozenness is only defined on optional free lifetimes (`doc/BC/01-grammar.typ`,
     ⚠ Convention): a lifetime is seen as an optional free lifetime
@@ -50,7 +50,7 @@ namespace BorrowCheck.LLBCA
     `C_o` between optional free lifetimes (coercion artefact of the
     ⚠ Convention): a function pointer whose opened constraints leave a bound
     lifetime is not frozen. -/
-def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
+def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Ty → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
@@ -77,12 +77,12 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .bot _ => True
   | .fnPtr n C τs τ =>
       ∃ (βs : List Lifetime) (C_o : List BC.LftOptConstraint),
-        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) ∧
-        BC.LftVarConstraint.openBody (βs.map some) C = C_o.map BC.LftOptConstraint.toVar ∧
-        (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs.map some) C),
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Ty.fnPtr n C τs τ).lifetimes) ∧
+        BC.LftVarConstraint.open (βs.map some) 0 C = C_o.map BC.LftOptConstraint.toVar ∧
+        (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.open (βs.map some) 0 C),
           α ∈ (Γ.addFrozen βs).frozen) ∧
-        (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.openBody (βs.map some))) ∧
-        BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.openBody (βs.map some))
+        (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.open (βs.map some))) ∧
+        BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.open (βs.map some))
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
   termination_by τ => τ.size

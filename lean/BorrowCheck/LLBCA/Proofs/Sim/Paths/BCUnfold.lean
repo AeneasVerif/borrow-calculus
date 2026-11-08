@@ -1,8 +1,8 @@
 /-
   One-step unfoldings of the BC lifetime predicates.
 
-  `BC.Value.AllValidLifetimes` and `BC.Value.AllLiveLifetimes` are stated with
-  `BC.Value.allLifetimes`. The non-recursive `…Step` predicates below restate
+  `BC.Ty.ValidLifetimes` and `BC.Ty.LiveLifetimes` are stated with
+  `BC.Ty.allLifetimes`. The non-recursive `…Step` predicates below restate
   them at a known head constructor by a plain `match` (a lifetime of the type
   must be valid, `BC.LftLiveOptV`, bound lifetimes being ignored):
   `hal.unfoldStep.1` and `.ofUnfoldStep ⟨…⟩` work at a known head.
@@ -20,140 +20,140 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-- One unfolding step of `BC.Value.AllValidLifetimes`. -/
-def bcValidStep (Γ : LftCtx) : BC.Value → Prop
+/-- One unfolding step of `BC.Ty.ValidLifetimes`. -/
+def bcValidStep (Γ : LftCtx) : BC.Ty → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => BC.Values.AllValidLifetimes Γ τs
+  | .tuple τs => BC.Tys.ValidLifetimes Γ τs
   | .mutBorrow α τ_p τ_c =>
-      BC.LftLiveOptV Γ α ∧
-        BC.Value.AllValidLifetimes Γ τ_p ∧ BC.Value.AllValidLifetimes Γ τ_c
+      BC.LftValidV Γ α ∧
+        BC.Ty.ValidLifetimes Γ τ_p ∧ BC.Ty.ValidLifetimes Γ τ_c
   | .shrBorrow α τ =>
-      BC.LftLiveOptV Γ α ∧ BC.Value.AllValidLifetimes Γ τ
+      BC.LftValidV Γ α ∧ BC.Ty.ValidLifetimes Γ τ
   | .mutLoan α τ =>
-      BC.LftLiveOptV Γ α ∧ BC.Value.AllValidLifetimes Γ τ
+      BC.LftValidV Γ α ∧ BC.Ty.ValidLifetimes Γ τ
   | .shrLoan α τ =>
-      BC.LftLiveOptV Γ α ∧ BC.Value.AllValidLifetimes Γ τ
+      BC.LftValidV Γ α ∧ BC.Ty.ValidLifetimes Γ τ
   | .resBorrow α τ_p β τ_f =>
-      BC.LftLiveOptV Γ α ∧
-      BC.LftLiveOptV Γ β ∧
-        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+      BC.LftValidV Γ α ∧
+      BC.LftValidV Γ β ∧
+        τ_p.ValidLifetimes Γ ∧ τ_f.ValidLifetimes Γ
   | .resLoan α τ_p τ_c β τ_f =>
-      BC.LftLiveOptV Γ α ∧
-      BC.LftLiveOptV Γ β ∧
-        τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
-  | .box τ => BC.Value.AllValidLifetimes Γ τ
+      BC.LftValidV Γ α ∧
+      BC.LftValidV Γ β ∧
+        τ_p.ValidLifetimes Γ ∧ τ_c.ValidLifetimes Γ ∧ τ_f.ValidLifetimes Γ
+  | .box τ => BC.Ty.ValidLifetimes Γ τ
   | .adt _ αs τs =>
-      (∀ α ∈ αs, BC.LftLiveOptV Γ α) ∧
-        BC.Values.AllValidLifetimes Γ τs
-  | .cons _ _ _ υs => BC.Values.AllValidLifetimes Γ υs
+      (∀ α ∈ αs, BC.LftValidV Γ α) ∧
+        BC.Tys.ValidLifetimes Γ τs
+  | .cons _ _ _ υs => BC.Tys.ValidLifetimes Γ υs
   | .bot _ => True
   | .symbolic _ _ => True
-  | .ifThenElse _ τ₀ τ₁ => τ₀.AllValidLifetimes Γ ∧ τ₁.AllValidLifetimes Γ
+  | .ifThenElse _ τ₀ τ₁ => τ₀.ValidLifetimes Γ ∧ τ₁.ValidLifetimes Γ
   | .fnPtr _ C τs τ =>
-      (∀ c ∈ C, BC.LftLiveOptV Γ c.shorter ∧ BC.LftLiveOptV Γ c.longer) ∧
-        BC.Values.AllValidLifetimes Γ τs ∧ τ.AllValidLifetimes Γ
+      (∀ c ∈ C, BC.LftValidV Γ c.shorter ∧ BC.LftValidV Γ c.longer) ∧
+        BC.Tys.ValidLifetimes Γ τs ∧ τ.ValidLifetimes Γ
 
-theorem bcValidStep_iff {Γ : LftCtx} {τ : BC.Value} :
-    BC.Value.AllValidLifetimes Γ τ ↔ bcValidStep Γ τ := by
+theorem bcValidStep_iff {Γ : LftCtx} {τ : BC.Ty} :
+    BC.Ty.ValidLifetimes Γ τ ↔ bcValidStep Γ τ := by
   cases τ with
-  | lit => exact BC.Value.AllValidLifetimes_lit
-  | var => exact BC.Value.AllValidLifetimes_var
-  | tuple => exact BC.Value.AllValidLifetimes_tuple
-  | mutBorrow => exact BC.Value.AllValidLifetimes_mutBorrow
-  | shrBorrow => exact BC.Value.AllValidLifetimes_shrBorrow
-  | mutLoan => exact BC.Value.AllValidLifetimes_mutLoan
-  | shrLoan => exact BC.Value.AllValidLifetimes_shrLoan
-  | resBorrow => exact BC.Value.AllValidLifetimes_resBorrow
-  | resLoan => exact BC.Value.AllValidLifetimes_resLoan
-  | box => exact BC.Value.AllValidLifetimes_box
-  | adt => exact BC.Value.AllValidLifetimes_adt
-  | cons => exact BC.Value.AllValidLifetimes_cons
-  | bot => exact BC.Value.AllValidLifetimes_bot
-  | symbolic => exact BC.Value.AllValidLifetimes_symbolic
-  | ifThenElse => exact BC.Value.AllValidLifetimes_ifThenElse
-  | fnPtr => exact BC.Value.AllValidLifetimes_fnPtr
+  | lit => exact BC.Ty.ValidLifetimes_lit
+  | var => exact BC.Ty.ValidLifetimes_var
+  | tuple => exact BC.Ty.ValidLifetimes_tuple
+  | mutBorrow => exact BC.Ty.ValidLifetimes_mutBorrow
+  | shrBorrow => exact BC.Ty.ValidLifetimes_shrBorrow
+  | mutLoan => exact BC.Ty.ValidLifetimes_mutLoan
+  | shrLoan => exact BC.Ty.ValidLifetimes_shrLoan
+  | resBorrow => exact BC.Ty.ValidLifetimes_resBorrow
+  | resLoan => exact BC.Ty.ValidLifetimes_resLoan
+  | box => exact BC.Ty.ValidLifetimes_box
+  | adt => exact BC.Ty.ValidLifetimes_adt
+  | cons => exact BC.Ty.ValidLifetimes_cons
+  | bot => exact BC.Ty.ValidLifetimes_bot
+  | symbolic => exact BC.Ty.ValidLifetimes_symbolic
+  | ifThenElse => exact BC.Ty.ValidLifetimes_ifThenElse
+  | fnPtr => exact BC.Ty.ValidLifetimes_fnPtr
 
-theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Value}
-    (h : BC.Value.AllValidLifetimes Γ τ) : bcValidStep Γ τ :=
+theorem _root_.BorrowCheck.BC.Ty.ValidLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Ty}
+    (h : BC.Ty.ValidLifetimes Γ τ) : bcValidStep Γ τ :=
   bcValidStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Value}
-    (h : bcValidStep Γ τ) : BC.Value.AllValidLifetimes Γ τ :=
+theorem _root_.BorrowCheck.BC.Ty.ValidLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Ty}
+    (h : bcValidStep Γ τ) : BC.Ty.ValidLifetimes Γ τ :=
   bcValidStep_iff.mpr h
 
-/-- One unfolding step of `BC.Values.AllValidLifetimes`. -/
-def bcValidsStep (Γ : LftCtx) : List BC.Value → Prop
+/-- One unfolding step of `BC.Tys.ValidLifetimes`. -/
+def bcValidsStep (Γ : LftCtx) : List BC.Ty → Prop
   | [] => True
-  | τ :: τs => BC.Value.AllValidLifetimes Γ τ ∧ BC.Values.AllValidLifetimes Γ τs
+  | τ :: τs => BC.Ty.ValidLifetimes Γ τ ∧ BC.Tys.ValidLifetimes Γ τs
 
-theorem bcValidsStep_iff {Γ : LftCtx} {τs : List BC.Value} :
-    BC.Values.AllValidLifetimes Γ τs ↔ bcValidsStep Γ τs := by
+theorem bcValidsStep_iff {Γ : LftCtx} {τs : List BC.Ty} :
+    BC.Tys.ValidLifetimes Γ τs ↔ bcValidsStep Γ τs := by
   cases τs with
-  | nil => simp [BC.Values.AllValidLifetimes, bcValidsStep]
-  | cons τ τs => simp [BC.Values.AllValidLifetimes, bcValidsStep]
+  | nil => simp [BC.Tys.ValidLifetimes, bcValidsStep]
+  | cons τ τs => simp [BC.Tys.ValidLifetimes, bcValidsStep]
 
-theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.unfoldStep {Γ : LftCtx}
-    {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs) : bcValidsStep Γ τs :=
+theorem _root_.BorrowCheck.BC.Tys.ValidLifetimes.unfoldStep {Γ : LftCtx}
+    {τs : List BC.Ty} (h : BC.Tys.ValidLifetimes Γ τs) : bcValidsStep Γ τs :=
   bcValidsStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.ofUnfoldStep {Γ : LftCtx}
-    {τs : List BC.Value} (h : bcValidsStep Γ τs) : BC.Values.AllValidLifetimes Γ τs :=
+theorem _root_.BorrowCheck.BC.Tys.ValidLifetimes.ofUnfoldStep {Γ : LftCtx}
+    {τs : List BC.Ty} (h : bcValidsStep Γ τs) : BC.Tys.ValidLifetimes Γ τs :=
   bcValidsStep_iff.mpr h
 
-/-- One unfolding step of `BC.Value.AllLiveLifetimes`. -/
-def bcLiveStep (Γ : LftCtx) : BC.Value → Prop
+/-- One unfolding step of `BC.Ty.LiveLifetimes`. -/
+def bcLiveStep (Γ : LftCtx) : BC.Ty → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => BC.Values.AllLiveLifetimes Γ τs
+  | .tuple τs => BC.Tys.LiveLifetimes Γ τs
   | .mutBorrow α τ_p τ_c =>
-      BC.LftLiveNonemptyV Γ α ∧ BC.Value.AllLiveLifetimes Γ τ_p ∧
-        BC.Value.AllLiveLifetimes Γ τ_c
-  | .shrBorrow α τ => BC.LftLiveNonemptyV Γ α ∧ BC.Value.AllLiveLifetimes Γ τ
-  | .mutLoan α τ => BC.LftLiveNonemptyV Γ α ∧ BC.Value.AllLiveLifetimes Γ τ
-  | .shrLoan α τ => BC.LftLiveNonemptyV Γ α ∧ BC.Value.AllLiveLifetimes Γ τ
+      BC.LftLiveOptV Γ α ∧ BC.Ty.LiveLifetimes Γ τ_p ∧
+        BC.Ty.LiveLifetimes Γ τ_c
+  | .shrBorrow α τ => BC.LftLiveOptV Γ α ∧ BC.Ty.LiveLifetimes Γ τ
+  | .mutLoan α τ => BC.LftLiveOptV Γ α ∧ BC.Ty.LiveLifetimes Γ τ
+  | .shrLoan α τ => BC.LftLiveOptV Γ α ∧ BC.Ty.LiveLifetimes Γ τ
   | .resBorrow α τ_p β τ_f =>
-      BC.LftLiveNonemptyV Γ α ∧ BC.LftLiveNonemptyV Γ β ∧
-        τ_p.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
+      BC.LftLiveOptV Γ α ∧ BC.LftLiveOptV Γ β ∧
+        τ_p.LiveLifetimes Γ ∧ τ_f.LiveLifetimes Γ
   | .resLoan α τ_p τ_c β τ_f =>
-      BC.LftLiveNonemptyV Γ α ∧ BC.LftLiveNonemptyV Γ β ∧
-        τ_p.AllLiveLifetimes Γ ∧ τ_c.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
-  | .box τ => BC.Value.AllLiveLifetimes Γ τ
-  | .adt _ αs τs => (∀ α ∈ αs, BC.LftLiveNonemptyV Γ α) ∧ BC.Values.AllLiveLifetimes Γ τs
-  | .cons _ _ _ υs => BC.Values.AllLiveLifetimes Γ υs
+      BC.LftLiveOptV Γ α ∧ BC.LftLiveOptV Γ β ∧
+        τ_p.LiveLifetimes Γ ∧ τ_c.LiveLifetimes Γ ∧ τ_f.LiveLifetimes Γ
+  | .box τ => BC.Ty.LiveLifetimes Γ τ
+  | .adt _ αs τs => (∀ α ∈ αs, BC.LftLiveOptV Γ α) ∧ BC.Tys.LiveLifetimes Γ τs
+  | .cons _ _ _ υs => BC.Tys.LiveLifetimes Γ υs
   | .bot _ => True
   | .symbolic _ _ => True
-  | .ifThenElse _ τ₀ τ₁ => τ₀.AllLiveLifetimes Γ ∧ τ₁.AllLiveLifetimes Γ
+  | .ifThenElse _ τ₀ τ₁ => τ₀.LiveLifetimes Γ ∧ τ₁.LiveLifetimes Γ
   | .fnPtr _ C τs τ =>
-      (∀ c ∈ C, BC.LftLiveNonemptyV Γ c.shorter ∧ BC.LftLiveNonemptyV Γ c.longer) ∧
-        BC.Values.AllLiveLifetimes Γ τs ∧ τ.AllLiveLifetimes Γ
+      (∀ c ∈ C, BC.LftLiveOptV Γ c.shorter ∧ BC.LftLiveOptV Γ c.longer) ∧
+        BC.Tys.LiveLifetimes Γ τs ∧ τ.LiveLifetimes Γ
 
-theorem bcLiveStep_iff {Γ : LftCtx} {τ : BC.Value} :
-    BC.Value.AllLiveLifetimes Γ τ ↔ bcLiveStep Γ τ := by
+theorem bcLiveStep_iff {Γ : LftCtx} {τ : BC.Ty} :
+    BC.Ty.LiveLifetimes Γ τ ↔ bcLiveStep Γ τ := by
   cases τ with
-  | lit => exact BC.Value.AllLiveLifetimes_lit
-  | var => exact BC.Value.AllLiveLifetimes_var
-  | tuple => exact BC.Value.AllLiveLifetimes_tuple
-  | mutBorrow => exact BC.Value.AllLiveLifetimes_mutBorrow
-  | shrBorrow => exact BC.Value.AllLiveLifetimes_shrBorrow
-  | mutLoan => exact BC.Value.AllLiveLifetimes_mutLoan
-  | shrLoan => exact BC.Value.AllLiveLifetimes_shrLoan
-  | resBorrow => exact BC.Value.AllLiveLifetimes_resBorrow
-  | resLoan => exact BC.Value.AllLiveLifetimes_resLoan
-  | box => exact BC.Value.AllLiveLifetimes_box
-  | adt => exact BC.Value.AllLiveLifetimes_adt
-  | cons => exact BC.Value.AllLiveLifetimes_cons
-  | bot => exact BC.Value.AllLiveLifetimes_bot
-  | symbolic => exact BC.Value.AllLiveLifetimes_symbolic
-  | ifThenElse => exact BC.Value.AllLiveLifetimes_ifThenElse
-  | fnPtr => exact BC.Value.AllLiveLifetimes_fnPtr
+  | lit => exact BC.Ty.LiveLifetimes_lit
+  | var => exact BC.Ty.LiveLifetimes_var
+  | tuple => exact BC.Ty.LiveLifetimes_tuple
+  | mutBorrow => exact BC.Ty.LiveLifetimes_mutBorrow
+  | shrBorrow => exact BC.Ty.LiveLifetimes_shrBorrow
+  | mutLoan => exact BC.Ty.LiveLifetimes_mutLoan
+  | shrLoan => exact BC.Ty.LiveLifetimes_shrLoan
+  | resBorrow => exact BC.Ty.LiveLifetimes_resBorrow
+  | resLoan => exact BC.Ty.LiveLifetimes_resLoan
+  | box => exact BC.Ty.LiveLifetimes_box
+  | adt => exact BC.Ty.LiveLifetimes_adt
+  | cons => exact BC.Ty.LiveLifetimes_cons
+  | bot => exact BC.Ty.LiveLifetimes_bot
+  | symbolic => exact BC.Ty.LiveLifetimes_symbolic
+  | ifThenElse => exact BC.Ty.LiveLifetimes_ifThenElse
+  | fnPtr => exact BC.Ty.LiveLifetimes_fnPtr
 
-theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Value}
-    (h : BC.Value.AllLiveLifetimes Γ τ) : bcLiveStep Γ τ :=
+theorem _root_.BorrowCheck.BC.Ty.LiveLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Ty}
+    (h : BC.Ty.LiveLifetimes Γ τ) : bcLiveStep Γ τ :=
   bcLiveStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Value}
-    (h : bcLiveStep Γ τ) : BC.Value.AllLiveLifetimes Γ τ :=
+theorem _root_.BorrowCheck.BC.Ty.LiveLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Ty}
+    (h : bcLiveStep Γ τ) : BC.Ty.LiveLifetimes Γ τ :=
   bcLiveStep_iff.mpr h
 
 end BorrowCheck.LLBCA

@@ -307,7 +307,7 @@ theorem read_varPayloads_subset {v w : Value} {P : PathElems}
   exact read_var_mem_payloads (hr.append hq)
 
 theorem sequence_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τs : List BC.Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τs : List BC.Ty}
     (h : subtypedValSequence D Δ Γ Α Λ v τs v') :
     varPayloads v' = varPayloads v := by
   induction τs generalizing Λ v with

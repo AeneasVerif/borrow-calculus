@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 private theorem Value.childAt_deadMutBorrow_eq {α β : Option Lifetime}
-    {a b c d a' b' c' d' : BC.Value} {v? : Option Value} (e : PathElem) :
+    {a b c d a' b' c' d' : BC.Ty} {v? : Option Value} (e : PathElem) :
     (Value.deadMutBorrow α a b c d v?).childAt e =
       (Value.deadMutBorrow β a' b' c' d' v?).childAt e := by
   cases v? with
@@ -24,7 +24,7 @@ private theorem Value.childAt_deadMutBorrow_eq {α β : Option Lifetime}
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl
 
 private theorem Value.childAt_deadShrBorrow_eq {α β : Option Lifetime}
-    {a b a' b' : BC.Value} {v? : Option Value} (e : PathElem) :
+    {a b a' b' : BC.Ty} {v? : Option Value} (e : PathElem) :
     (Value.deadShrBorrow α a b v?).childAt e = (Value.deadShrBorrow β a' b' v?).childAt e := by
   cases v? with
   | none =>
@@ -43,8 +43,8 @@ theorem Read.no_owned_read_of_loanFree {source target : Value} {P : PathElems}
       rw [hf] at hm
       simp at hm
 
-theorem Read.ifThenElse_payload {s : SymbolId} {b : Bool} {v out : Value}
-    {τ_i_0 τ : BC.Value} {P : PathElems} (h : Read (.ifThenElse s b v τ_i_0 τ) P out)
+theorem Read.ifThenElse_payload {s : SymbolicId} {b : Bool} {v out : Value}
+    {τ_i_0 τ : BC.Ty} {P : PathElems} (h : Read (.ifThenElse s b v τ_i_0 τ) P out)
     (hne : Value.ifThenElse s b v τ_i_0 τ ≠ out) :
     ∃ Q, P = .ifThenElse :: Q ∧ Read v Q out := by
   have hc : ∀ e, (Value.ifThenElse s b v τ_i_0 τ).childAt e =
@@ -95,11 +95,11 @@ private theorem subset_accumulatedLoanSet
     well-formed value is a well-formed BC type. -/
 private theorem wf_latestFuture {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     {Α : BC.LftSet} {allowDead : Bool}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hread : Read v Q (.mutLoan vis ℓ α₀ α τ_f τs)) (hD : D.WellFormed := by assumption) :
-    BC.Value.WellFormedL D Δ.toBC (latestFuture τ_f τs) :=
+    BC.Ty.WellFormedL D Δ.toBC (latestFuture τ_f τs) :=
   mutLoan_wf_view (hwf.read hread).choose_spec (latestFuture_mem τ_f τs)
 
 /-- Membership in the index a shared loan hands to its payload. -/
@@ -172,11 +172,11 @@ inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 structure Value.MutLoanTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value},
+    {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty},
     Read source Q (.mutLoan vis ℓ α₀ α τ_f τs) →
     ∃ (Q' : PathElems) (vis' : Bool) (β : Lifetime)
-      (τs' : List BC.Value),
+      (τs' : List BC.Ty),
       Read target Q' (.mutLoan vis' ℓ α₀ β τ_f τs') ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
@@ -1049,10 +1049,10 @@ theorem Subtype.mutLoanTarget {Δ : TyVarCtx} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hread : Read v Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ (Q' : PathElems) (vis' : Bool) (β : Lifetime)
-      (τs' : List BC.Value),
+      (τs' : List BC.Ty),
       Read v' Q' (.mutLoan vis' ℓ α₀ β τ_f τs') ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
@@ -1064,11 +1064,11 @@ theorem Subtype.mutLoanTarget {Δ : TyVarCtx} (hD : D.WellFormed)
 structure Value.MutLoanOrigins
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis' : Bool} {ℓ : LoanId}
-    {α₀ β : Lifetime} {τ_f : BC.Value}
-    {τs' : List BC.Value},
+    {α₀ β : Lifetime} {τ_f : BC.Ty}
+    {τs' : List BC.Ty},
     Read target Q (.mutLoan vis' ℓ α₀ β τ_f τs') →
     ∃ (Q₀ : PathElems) (vis : Bool) (α : Lifetime)
-      (τs : List BC.Value),
+      (τs : List BC.Ty),
       Read source Q₀ (.mutLoan vis ℓ α₀ α τ_f τs) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
@@ -1968,10 +1968,10 @@ theorem Subtype.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
-    {τ_f : BC.Value} {τs' : List BC.Value}
+    {τ_f : BC.Ty} {τs' : List BC.Ty}
     (hread : Read v' Q (.mutLoan vis' ℓ α₀ β τ_f τs')) :
     ∃ (Q₀ : PathElems) (vis : Bool) (α : Lifetime)
-      (τs : List BC.Value),
+      (τs : List BC.Ty),
       Read v Q₀ (.mutLoan vis ℓ α₀ α τ_f τs) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
@@ -1984,10 +1984,10 @@ structure Value.MutBorrowTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value},
     Read source Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) →
     ∃ (Q' : PathElems) (β : Option Lifetime)
-      (τ'_p : BC.Value) (v'_c : Value),
+      (τ'_p : BC.Ty) (v'_c : Value),
       Read target Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p ∧
@@ -2838,10 +2838,10 @@ theorem Subtype.mutBorrowTarget (hD : D.WellFormed) {Δ : TyVarCtx}
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (Q' : PathElems) (β : Option Lifetime)
-      (τ'_p : BC.Value) (v'_c : Value),
+      (τ'_p : BC.Ty) (v'_c : Value),
       Read v' Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p ∧
@@ -2852,10 +2852,10 @@ structure Value.MutBorrowOrigins
     (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value},
     Read target Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) →
     ∃ (Q₀ : PathElems) (β₀ : Lifetime)
-      (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
+      (β : Option Lifetime) (σ_p : BC.Ty) (w_c : Value),
       Read source Q₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
 
@@ -3670,10 +3670,10 @@ theorem Subtype.mutBorrowOrigin {Δ : TyVarCtx}
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hread : Read v' Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (Q₀ : PathElems) (β₀ : Lifetime)
-      (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
+      (β : Option Lifetime) (σ_p : BC.Ty) (w_c : Value),
       Read v Q₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q :=
   hsub.mutBorrowOrigins.read hread
@@ -4602,30 +4602,30 @@ def Value.NotCyclicRoot : Value → Prop
 structure Value.CyclicLinksR (R : Value → Value → Prop)
     (source target : Value) : Prop where
   loanTarget : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
     Read source Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ (Q' : PathElems) (vis' : Bool) (β : Option Lifetime)
-      (τs' : List BC.Value),
+      (τs' : List BC.Ty),
       Read target Q' (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') ∧
       PathElems.branches Q' = PathElems.branches Q
   loanOrigin : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
     Read target Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ (Q₀ : PathElems) (vis₀ : Bool) (β : Option Lifetime)
-      (τs₀ : List BC.Value),
+      (τs₀ : List BC.Ty),
       Read source Q₀ (.cyclicMutLoan vis₀ ℓ Α_c β τ_f τs₀) ∧
       PathElems.branches Q₀ = PathElems.branches Q
   borrowTarget : ∀ {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value},
     Read source Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) →
-    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value)
+    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty)
       (v'_c : Value),
       Read target Q' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧ R v_c v'_c ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q
   borrowOrigin : ∀ {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value},
     Read target Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) →
-    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value)
+    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Ty)
       (v₀_c : Value),
       Read source Q₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧ R v₀_c v_c ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
@@ -4656,9 +4656,9 @@ theorem Value.CyclicLinks.toR {R : Value → Value → Prop}
     retained value is literally preserved. -/
 theorem Value.CyclicLinks.borrowTarget {v w : Value} (h : v.CyclicLinks w)
     {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hread : Read v Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value),
+    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty),
       Read w Q' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q := by
   obtain ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hread', hrel, hb⟩ :=
@@ -4669,9 +4669,9 @@ theorem Value.CyclicLinks.borrowTarget {v w : Value} (h : v.CyclicLinks w)
 /-- The `Eq`-flavoured reading of `Value.CyclicLinksR.borrowOrigin`. -/
 theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks w)
     {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hread : Read w Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value),
+    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Ty),
       Read v Q₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q := by
   obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread₀, hrel, hb⟩ :=
@@ -5089,7 +5089,7 @@ private theorem cyclicLinks_fields {S T : Value} {vs vs' : List Value}
     type; a cyclic mutable loan is a leaf. -/
 private theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
     {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
+    {α β : Option Lifetime} {τ_f : BC.Ty} {τs τs' : List BC.Ty} :
     Value.CyclicLinksR R (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs)
       (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') := by
   have hS : ∀ {e : PathElem} {u : Value},
@@ -5119,7 +5119,7 @@ private theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
     simp at heq
 
 private theorem Value.CyclicLinks.cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
+    {α β : Option Lifetime} {τ_f : BC.Ty} {τs τs' : List BC.Ty} :
     (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).CyclicLinks
       (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') :=
   Value.CyclicLinksR.cyclicMutLoan
@@ -5127,7 +5127,7 @@ private theorem Value.CyclicLinks.cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId}
 /-- The only child of a cyclic mutable borrow is its retained value, reached
     through `cycle`. -/
 private theorem childAt_cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value} {e' : PathElem} {u : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value} {e' : PathElem} {u : Value}
     (hc : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).childAt e' = some u) :
     e' = PathElem.cycle ∧ u = v_c := by
   cases e' with
@@ -5143,7 +5143,7 @@ private theorem childAt_cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {α : 
     general form the two retained values only have to be related by `R`. -/
 theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
     {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {v_c v'_c : Value}
     (hrel : R v_c v'_c) (hinner : Value.CyclicLinksR R v_c v'_c) :
     Value.CyclicLinksR R (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
       (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) := by
@@ -5193,7 +5193,7 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
 
 private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet}
     {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c : Value} :
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Ty} {v_c : Value} :
     (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).CyclicLinks
       (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) :=
   Value.CyclicLinksR.cyclicMutBorrow rfl Value.CyclicLinks.refl

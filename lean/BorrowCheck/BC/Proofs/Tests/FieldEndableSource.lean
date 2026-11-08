@@ -33,13 +33,13 @@ namespace BorrowCheck.BC.Tests.FieldEndableSource
 open BorrowCheck.BC
 
 /-- The declared field of `O`. -/
-def field (b c : Lifetime) : Value :=
+def field (b c : Lifetime) : Ty :=
   .adt "W" [] [.box (.mutLoan (some (.free b))
     (.resLoan (some (.free b)) (.tuple [.var "Y", .var "X"]) (.tuple [.var "Y", .var "X"])
       (some (.free c)) (.tuple [.var "Y", .bot (.var "X")])))]
 
 /-- The forgettable supertype of the field. -/
-def target (c : Lifetime) : Value :=
+def target (c : Lifetime) : Ty :=
   .adt "W" [] [.box (.mutLoan (some (.free c)) (.tuple [.var "Y", .bot (.var "X")]))]
 
 theorem field_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {W_d : TypeDecl}
@@ -56,11 +56,11 @@ theorem field_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {W_d : Typ
   have hloan : Forgettable D Δ Γ ∅ true
       (.mutLoan (some (.free c)) (.tuple [.var "Y", .bot (.var "X")])) :=
     .mutLoan (β := some c) rfl hcur (.inl rfl)
-  have hdead : LftDead (Γ.kill (some b)) (some b) := by
+  have hdead : LftDead (Γ.killOpt (some b)) (some b) := by
     refine .mem fun hb => ?_
-    simp only [LftCtx.kill, LftCtx.killSet, Finset.mem_filter] at hb
+    simp only [LftCtx.killOpt, LftCtx.killOpt, Finset.mem_filter] at hb
     exact hb.2 ⟨b, Finset.mem_singleton_self b, .refl rfl⟩
-  have hres : SubtypeM D Δ (Γ.kill (some b)) ∅ .regular
+  have hres : SubtypeM D Δ (Γ.killOpt (some b)) ∅ .regular
       (.mutLoan (some (.free c)) (.tuple [.var "Y", .bot (.var "X")]))
       (.resLoan (some (.free b)) (.tuple [.var "Y", .var "X"]) (.tuple [.var "Y", .var "X"])
         (some (.free c)) (.tuple [.var "Y", .bot (.var "X")])) := by

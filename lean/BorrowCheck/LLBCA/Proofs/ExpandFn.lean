@@ -18,13 +18,13 @@ expansions only differ from it in the layout annotations of their BC types.
 namespace BorrowCheck.LLBCA
 
 /-- `expand(s, b, v)` computed structurally; the BC types are expanded with
-    `BC.Value.expandFn`. -/
-def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
+    `BC.Ty.expandFn`. -/
+def Value.expandFn (s : SymbolicId) (b : Bool) : Value → Value
   | .lit q v_lit => .lit q v_lit
   | .var a v => .var a (expandFn s b v)
   | .tuple vs => .tuple (vs.map (expandFn s b))
   | .mutLoan vis ℓ α₀ α τ_f τs =>
-      .mutLoan vis ℓ α₀ α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
+      .mutLoan vis ℓ α₀ α (τ_f.expandFn s b) (τs.map (BC.Ty.expandFn s b))
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (expandFn s b v)
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
@@ -34,13 +34,13 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       .deadMutBorrow α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
         (τ_c.expandFn s b) (some (expandFn s b v))
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      .cyclicMutLoan vis ℓ Α_c α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
+      .cyclicMutLoan vis ℓ Α_c α (τ_f.expandFn s b) (τs.map (BC.Ty.expandFn s b))
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
         (τ_c.expandFn s b) (expandFn s b v)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (expandFn s b v) (τ_f.expandFn s b)
-        (τs.map (BC.Value.expandFn s b))
+        (τs.map (BC.Ty.expandFn s b))
   | .fakeMutLoan α v => .fakeMutLoan α (expandFn s b v)
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expandFn s b v)
   | .shrBorrow ℓ α₀ τ₀ α τ =>
@@ -49,25 +49,25 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .deadShrBorrow α τ₀ τ (some v) =>
       .deadShrBorrow α (τ₀.expandFn s b) (τ.expandFn s b) (some (expandFn s b v))
   | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      .resBorrow res ℓ α₀ α (τ_p.expandFn s b) (τs.map (BC.Value.expandFn s b))
+      .resBorrow res ℓ α₀ α (τ_p.expandFn s b) (τs.map (BC.Ty.expandFn s b))
         β₀ β (τ_f_0.expandFn s b) (τ_f.expandFn s b)
   | .activatedResBorrow α τ_p β τ_f v =>
       .activatedResBorrow α (τ_p.expandFn s b) β (τ_f.expandFn s b) (expandFn s b v)
   | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       .cyclicResBorrow ℓ Α_c β₀ β (τ_f_0.expandFn s b) (τ_f.expandFn s b) (τ_p.expandFn s b)
-        (τs.map (BC.Value.expandFn s b))
+        (τs.map (BC.Ty.expandFn s b))
   | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α (τ_p.expandFn s b) (expandFn s b v)
-        vis β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
+        vis β₀ β (τ_f.expandFn s b) (τs.map (BC.Ty.expandFn s b))
   | .activatedResLoan α τ_p τ_c β τ_f v =>
       .activatedResLoan α (τ_p.expandFn s b) (τ_c.expandFn s b) β
         (τ_f.expandFn s b) (expandFn s b v)
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
-      .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
+      .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Ty.expandFn s b))
         (expandFn s b v)
   | .box v => .box (expandFn s b v)
   | .adt T n cons αs τs vs =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Value.expandFn s b))
+      .adt T n cons αs (if cons then τs else τs.map (BC.Ty.expandFn s b))
         (vs.map (expandFn s b))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandFn s b v)) τ
@@ -79,7 +79,7 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
 
 /-- `expand(s, b, Ω)` computed structurally (`Value.expandFn`); the frames are
     kept. -/
-def Env.expandFn (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+def Env.expandFn (s : SymbolicId) (b : Bool) (Ω : Env) : Env :=
   ⟨Ω.elems.map fun
     | .binding binder v => .binding binder (v.expandFn s b)
     | .frame => .frame⟩

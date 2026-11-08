@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.CoherentInitialProjection
 
 namespace BorrowCheck.BC
 
-def Value.sourceDepth : Value → Option Nat
+def Ty.sourceDepth : Ty → Option Nat
   | .mutLoan none c | .shrLoan _ c => c.sourceDepth
   | .resLoan _ _ _ none f => f.sourceDepth
   | .resLoan (some _) _ c (some _) _ => c.sourceDepth.map Nat.succ
@@ -15,7 +15,7 @@ def Value.sourceDepth : Value → Option Nat
   | .adt .. | .cons .. | .resBorrow _ _ (some _) _ => some 0
   | _ => none
 
-def Value.reservedCurrent : Value → Option Value
+def Ty.reservedCurrent : Ty → Option Ty
   | .mutLoan _ c | .shrLoan _ c => c.reservedCurrent
   | .resLoan _ _ _ none f => f.reservedCurrent
   | .resLoan _ _ c (some _) _ => some c

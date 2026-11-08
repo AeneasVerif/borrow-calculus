@@ -31,9 +31,9 @@ private theorem optional_fixed {ρ : Lifetime → Lifetime} {α : Option Lifetim
   | none => rfl
   | some α => exact congrArg some (h α (Finset.mem_singleton_self _))
 
-private theorem type_list_fixed {ρ : Lifetime → Lifetime} {τs : List BC.Value}
+private theorem type_list_fixed {ρ : Lifetime → Lifetime} {τs : List BC.Ty}
     (h : ∀ α ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅, ρ α = α) :
-    τs.map (BC.Value.substLifetimes ρ) = τs :=
+    τs.map (BC.Ty.substLifetimes ρ) = τs :=
   map_fixed (fun τ hτ => substLifetimes_fixed τ (fullLifetimes_support_of_mem h hτ))
 
 private theorem lftSet_fixed {ρ : Lifetime → Lifetime} {Α : BC.LftSet}
@@ -241,7 +241,7 @@ theorem runtimeEnv_substLifetimes_fixed {ρ : Lifetime → Lifetime} (Ω : Env)
 /-- The off-signature lift fixes the actual caller value representation, not
 only its visible lifetime support or BC image. -/
 theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {ρ : Lifetime → Lifetime}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env} {ρ : Lifetime → Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω) (hfull : SubstFreshFull σ f_d τs Ω)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ f_d.lifetimes, ρ α = α) :
@@ -257,7 +257,7 @@ theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC
 /-- The collapse map used by instantiated bodies also fixes all saved caller
 values, even where their layout mentions a nonlive lifetime. -/
 theorem collapse_lift_fixes_caller {f_d : BC.FunDecl} {σ : BC.RenSubst}
-    {τs : List BC.Value} {Ω : Env} {α β : Lifetime}
+    {τs : List BC.Ty} {Ω : Env} {α β : Lifetime}
     (hfull : SubstFreshFull σ f_d τs Ω) (ha : α ∉ f_d.lifetimes) :
     Ω.substLifetimes (fun γ => if γ = σ.applyLft α then σ.applyLft β else γ) = Ω := by
   apply runtimeEnv_substLifetimes_fixed
@@ -276,8 +276,8 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))
-    (hs : BC.EnvSubtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
-    (hv : BC.Env.AllValidLifetimes Γ Ω_t) :
+    (hs : BC.Env.Subtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
+    (hv : BC.Env.ValidLifetimes Γ Ω_t) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
       Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ (Ω'_c.pushCallFrame Ω) ∧

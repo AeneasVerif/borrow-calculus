@@ -148,7 +148,7 @@ theorem Write.eraseHidden {v n o : Value} {P : PathElems} (h : Write v P n o) :
         rfl ih
 
 section Expand
-variable (s : SymbolId) (b : Bool)
+variable (s : SymbolicId) (b : Bool)
 
 mutual
 /-- Erasing hidden-loan lifetimes commutes with conditional simplification. -/
@@ -323,7 +323,7 @@ decreasing_by
     | simp_wf
 
 /-- Compatibility with a BC type only sees the BC view. -/
-theorem CompatType.eraseHidden {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
+theorem CompatType.eraseHidden {D : BC.DeclCtx} {v : Value} {τ : BC.Ty}
     (h : CompatType D v τ) : CompatType D v.eraseHiddenLoanLifetimes τ := by
   unfold CompatType
   rw [Value.toBC_eraseHidden]
@@ -436,7 +436,7 @@ theorem Read.of_eraseHidden {v r : Value} {P : PathElems}
 
 /-- Only a cyclic mutable loan erases to a cyclic mutable loan. -/
 theorem Value.eq_cyclicMutLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : v.eraseHiddenLoanLifetimes = .cyclicMutLoan vis ℓ Α_c α τ_f τs) :
     v = .cyclicMutLoan vis ℓ Α_c α τ_f τs := by
   match v, h with
@@ -452,7 +452,7 @@ theorem Value.eq_cyclicMutLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : Lo
 
 /-- Only a cyclic mutable borrow erases to a cyclic mutable borrow. -/
 theorem Value.eq_cyclicMutBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {w : Value}
     (h : v.eraseHiddenLoanLifetimes = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w) :
     ∃ w', v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w' := by
   match v, h with
@@ -471,7 +471,7 @@ theorem Value.eq_cyclicMutBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
 
 /-- Only a cyclic reserved borrow erases to a cyclic reserved borrow. -/
 theorem Value.eq_cyclicResBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
-    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty}
     (h : v.eraseHiddenLoanLifetimes = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :
     v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs := by
   match v, h with
@@ -488,7 +488,7 @@ theorem Value.eq_cyclicResBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
 
 /-- Only a cyclic reserved loan erases to a cyclic reserved loan. -/
 theorem Value.eq_cyclicResLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : LoanId}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {w : Value}
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {w : Value}
     (h : v.eraseHiddenLoanLifetimes = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w) :
     ∃ w', v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w' := by
   match v, h with

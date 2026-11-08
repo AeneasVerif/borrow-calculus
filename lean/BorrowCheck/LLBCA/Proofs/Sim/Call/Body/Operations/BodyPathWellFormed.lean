@@ -9,81 +9,81 @@ public import BorrowCheck.BC.Proofs.HR.LayoutRename
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
+theorem access_read {Γ : BC.LftCtx} {τ τ' : BC.Ty}
     {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
-    (h : BC.Access Γ τ P k τ' Pi) : BC.Read τ Pi τ' := by
+    (h : BC.Ty.PlaceProj Γ τ P k τ' Pi) : BC.Ty.Read τ Pi τ' := by
   induction h with
-  | base hp he hPi => exact .baseOld hPi he
+  | base hp he hPi => exact .emptyOld hPi he
   | derefBox hv hp hPi hs ih => exact .derefBox hv hPi ih
-  | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow (α := some _) hv hPi ih
-  | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow (α := some _) hv hPi ih
-  | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
-  | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
-  | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
+  | derefMutBorrow hv hp hPi hk hs ih => exact .mutBorrow (α := some _) hv hPi ih
+  | derefShrBorrow hv hp hPi hk hs ih => exact .shrBorrow (α := some _) hv hPi ih
+  | enterMutLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
+  | enterShrLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
+  | enterResLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
   | fieldTuple hv hg hp hPi hs ih => exact .fieldTupleOld hv hg hPi ih
   | fieldCons hv hg hp hPi hs ih => exact .fieldConsOld hv hg hPi ih
 
 theorem envAccess_read {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
-    {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (h : BC.EnvAccess Γ Ω p k τ π) : BC.EnvRead Ω π τ := by
+    {k : BC.Capa} {τ : BC.Ty} {π : BC.Path}
+    (h : BC.Env.PlaceProj Γ Ω p k τ π) : BC.Env.Read Ω π τ := by
   cases h with
   | base hf hl ha hπ =>
       subst π
       exact .baseOld hl (access_read ha)
 
 theorem read_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
+    {τ τ' : BC.Ty} {Pi : BC.PathElems} (h : BC.Ty.Read τ Pi τ') :
     τ.WellFormedL D Δ → τ'.WellFormedL D Δ := by
   induction h with
-  | base hp he => subst he; exact id
-  | derefBox hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
-  | derefMutBorrow hv hp hs ih =>
+  | empty hp he => subst he; exact id
+  | derefBox hv hp hs ih => subst hv; simpa only [BC.Ty.WellFormedL] using ih
+  | mutBorrow hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedL] at hw
+      simp only [BC.Ty.WellFormedL] at hw
       exact ih hw.2.2
-  | derefShrBorrow hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
-  | mutLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
-  | shrLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
+  | shrBorrow hv hp hs ih => subst hv; simpa only [BC.Ty.WellFormedL] using ih
+  | mutLoan hv hp hs ih => subst hv; simpa only [BC.Ty.WellFormedL] using ih
+  | shrLoan hv hp hs ih => subst hv; simpa only [BC.Ty.WellFormedL] using ih
   | resLoan hv hp hs ih =>
       subst hv
       intro hw
-      exact ih (BC.Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1
+      exact ih (BC.Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.1
   | fieldTuple hv hg hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedL] at hw
+      simp only [BC.Ty.WellFormedL] at hw
       exact ih (hw _ (List.mem_of_getElem? hg))
   | fieldCons hv hg hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedL] at hw
+      simp only [BC.Ty.WellFormedL] at hw
       exact ih (hw.2.2 _ (List.mem_of_getElem? hg))
 
-theorem read_lc {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
+theorem read_lc {τ τ' : BC.Ty} {Pi : BC.PathElems} (h : BC.Ty.Read τ Pi τ') :
     τ.ClosedIn [] → τ'.ClosedIn [] := by
   induction h with
-  | base hp he => subst he; exact id
+  | empty hp he => subst he; exact id
   | derefBox hv hp hs ih => subst hv; exact ih
-  | derefMutBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2.2
-  | derefShrBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2
+  | mutBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2.2
+  | shrBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2
   | mutLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2
   | shrLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2
   | resLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2.2.1
   | fieldTuple hv hg hp hs ih =>
       subst hv
-      exact fun hl => ih (BC.Values.LC_iff.mp hl _ (List.mem_of_getElem? hg))
+      exact fun hl => ih (BC.Tys.LC_iff.mp hl _ (List.mem_of_getElem? hg))
   | fieldCons hv hg hp hs ih =>
       subst hv
-      exact fun hl => ih (BC.Values.LC_iff.mp hl.2 _ (List.mem_of_getElem? hg))
+      exact fun hl => ih (BC.Tys.LC_iff.mp hl.2 _ (List.mem_of_getElem? hg))
 
 theorem read_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ')
+    {τ τ' : BC.Ty} {Pi : BC.PathElems} (h : BC.Ty.Read τ Pi τ')
     (hw : τ.WellFormedV D Δ) : τ'.WellFormedV D Δ :=
   ⟨read_lc h hw.1, read_wellFormedL h hw.2⟩
 
 theorem lookup_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ω : BC.Env} {i : Nat} {τ : BC.Value}
+    {Ω : BC.Env} {i : Nat} {τ : BC.Ty}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : Ω.lookup i = some τ) :
     τ.WellFormedV D Δ := by
   cases hg : Ω.bindings[i]? with
@@ -93,21 +93,21 @@ theorem lookup_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact he ▸ hw p (List.mem_of_getElem? hg)
 
 theorem envRead_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ω : BC.Env} {π : BC.Path} {τ : BC.Value}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BC.EnvRead Ω π τ) :
+    {Ω : BC.Env} {π : BC.Path} {τ : BC.Ty}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BC.Env.Read Ω π τ) :
     τ.WellFormedV D Δ := by
   cases h with
   | base hl hr => exact read_wellFormed hr (lookup_wellFormed hw hl)
 
 theorem envAccess_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BC.EnvAccess Γ Ω p k τ π) :
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Ty} {π : BC.Path}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BC.Env.PlaceProj Γ Ω p k τ π) :
     τ.WellFormedV D Δ :=
   envRead_wellFormed hw (envAccess_read h)
 
 theorem envAccess_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (h : BC.EnvAccess Γ Ω p k τ π) :
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Ty} {π : BC.Path}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (h : BC.Env.PlaceProj Γ Ω p k τ π) :
     τ.WellFormedL D Δ := by
   cases envAccess_read h with
   | @base τ₀ hl hr =>
@@ -119,7 +119,7 @@ theorem envAccess_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
           exact read_wellFormedL hr (he ▸ hw q (List.mem_of_getElem? hg))
 
 theorem update_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ω : BC.Env} {i : Nat} {τ : BC.Value}
+    {Ω : BC.Env} {i : Nat} {τ : BC.Ty}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hτ : τ.WellFormedV D Δ) :
     ∀ p ∈ (Ω.update i τ).bindings, p.2.WellFormedV D Δ := by
   cases hg : Ω.bindings[i]? with
@@ -134,8 +134,8 @@ theorem update_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       · simp only [List.getElem_set, if_neg he]
         exact hw _ (List.getElem_mem (by simpa using hj))
 
-private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
-    {τ τ' : BC.Value} (hg : τs[i]? = some τ) (hc : BC.Compat D τ' τ) :
+private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Ty} {i : Nat}
+    {τ τ' : BC.Ty} (hg : τs[i]? = some τ) (hc : BC.Compat D τ' τ) :
     ∀ j (hj : j < τs.length),
       BC.Compat D ((τs.set i τ')[j]'(by simpa using hj)) τs[j] := by
   obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
@@ -147,14 +147,14 @@ private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
     exact .refl
 
 private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {T : String} {n : Nat} {τs υs υs' : List BC.Value}
-    (hw : (BC.Value.cons T n τs υs).WellFormedL D Δ)
+    {T : String} {n : Nat} {τs υs υs' : List BC.Ty}
+    (hw : (BC.Ty.cons T n τs υs).WellFormedL D Δ)
     (hlen : υs'.length = υs.length)
     (hc : ∀ j (hj : j < υs'.length),
       BC.Compat D υs'[j] (υs[j]'(by omega))) :
     BC.Compat D (.cons T n τs υs') (.cons T n τs υs) := by
   obtain ⟨hargs, ⟨T_d, hd, hτ, hn, hf, hfields⟩, hwfields⟩ :=
-    BC.Value.WellFormedL.cons_iff.mp hw
+    BC.Ty.WellFormedL.cons_iff.mp hw
   have hold : BC.Compat D (.cons T n τs υs)
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
     refine .consAdtOld rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp)
@@ -172,51 +172,51 @@ private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- Compatibility at the actual written path preserves the enclosing layout.
 In particular, raw Write alone is not treated as a well-formedness guarantee. -/
 theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {τ τ_n out : BC.Value} {Pi : BC.PathElems} (h : BC.Write τ Pi τ_n out) :
-    ∀ {old : BC.Value}, BC.Read τ Pi old → τ.WellFormedL D Δ →
+    {τ τ_n out : BC.Ty} {Pi : BC.PathElems} (h : BC.Ty.Write τ Pi τ_n out) :
+    ∀ {old : BC.Ty}, BC.Ty.Read τ Pi old → τ.WellFormedL D Δ →
       BC.Compat D τ_n old → BC.Compat D out τ := by
   induction h with
-  | base hp ho =>
+  | empty hp ho =>
       subst hp; subst ho
       intro old hr hw hc
-      have he := BC.Read.eq_of_nil hr
+      have he := BC.Ty.Read.eq_of_nil hr
       subst old
       exact hc
   | derefBox hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.derefBox rfl rfl (.empty rfl)) hr
       exact .box rfl rfl (ih ht hw hc)
-  | derefMutBorrow hv hp ho hs ih =>
+  | mutBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.mutBorrow rfl rfl (.empty rfl)) hr
       exact .mutBorrow rfl rfl (.refl) (ih ht hw.2.2 hc)
-  | derefShrBorrow hv hp ho hs ih =>
+  | shrBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.shrBorrow rfl rfl (.empty rfl)) hr
       exact .shrBorrow rfl rfl (ih ht hw hc)
   | mutLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.mutLoan rfl rfl (.empty rfl)) hr
       exact .mutLoan rfl (.trans (ih ht hw hc) (BC.Compat.mutLoan rfl (.refl)).symm)
   | shrLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.shrLoan rfl rfl (.empty rfl)) hr
       exact .shrLoan rfl (.trans (ih ht hw hc) (BC.Compat.shrLoan rfl (.refl)).symm)
   | resLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have hw := BC.Value.WellFormedL.resLoan_iff.mp hw
-      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl)) hr
+      have hw := BC.Ty.WellFormedL.resLoan_iff.mp hw
+      have ht := BC.Ty.Read.tail_of_prefix (.resLoan rfl rfl (.empty rfl)) hr
       have hchild := ih ht hw.2.2.2.1 hc
       have hcf := hw.1.symm.trans hw.2.1
       exact .resLoan rfl (hw.1.trans hchild.symm) (hchild.trans hcf)
@@ -224,8 +224,8 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.base rfl)) hr
+      simp only [BC.Ty.WellFormedL] at hw
+      have ht := BC.Ty.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.empty rfl)) hr
       have hchild := ih ht (hw _ (List.mem_of_getElem? hg)) hc
       refine .tuple rfl rfl List.length_set ?_
       intro j hj
@@ -233,23 +233,23 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fieldCons hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have hfields := (BC.Value.WellFormedL.cons_iff.mp hw).2.2
-      have ht := BC.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.base rfl)) hr
+      have hfields := (BC.Ty.WellFormedL.cons_iff.mp hw).2.2
+      have ht := BC.Ty.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.empty rfl)) hr
       have hchild := ih ht (hfields _ (List.mem_of_getElem? hg)) hc
       exact cons_fields_compat hw List.length_set
         (fun j hj => set_compat hg hchild j (by simpa using hj))
 
 theorem write_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {τ τ_n out old : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write τ Pi τ_n out) (hr : BC.Read τ Pi old)
+    {τ τ_n out old : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write τ Pi τ_n out) (hr : BC.Ty.Read τ Pi old)
     (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) :
     out.WellFormedV D Δ :=
   have hcl := (BC.Compat.closed_iff hD (write_compat h hr hw.2 hc)).mpr hw.1
   ⟨hcl, ((write_compat h hr hw.2 hc).wellFormedL_iff hD hcl).mpr hw.2⟩
 
 theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {Ω Ω' : BC.Env} {π : BC.Path} {τ old : BC.Value}
-    (h : BC.EnvWrite Ω π τ Ω') (hr : BC.EnvRead Ω π old)
+    {Ω Ω' : BC.Env} {π : BC.Path} {τ old : BC.Ty}
+    (h : BC.Env.Write Ω π τ Ω') (hr : BC.Env.Read Ω π old)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D τ old) :
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases h with

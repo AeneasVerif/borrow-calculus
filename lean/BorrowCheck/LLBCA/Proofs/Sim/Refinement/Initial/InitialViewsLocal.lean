@@ -10,19 +10,19 @@ public import BorrowCheck.BC.Proofs.Basic
 namespace BorrowCheck.LLBCA
 
 theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
   h.toBC_eq.trans ht
 
 theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
   simpa only [CompatType, h.toBC_eq] using ht
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
 theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {v w : Value} {τ : BC.Ty}
     (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht
 
@@ -219,7 +219,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       obtain ⟨η₀, rfl, hs'⟩ := h'.invert
-      exact ⟨rfl, .transRule hs' hs⟩
+      exact ⟨rfl, BC.SubtypeM.trans hs' hs⟩
   | box c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert

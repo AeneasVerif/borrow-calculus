@@ -534,7 +534,7 @@ theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
       rw [hP, hP', hQ]
 
 private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {σ σ' ρ : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -604,7 +604,7 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
 
 private theorem reloc_disj_reflect_simple {Ω : Env}
     {v w w' r₁ r₂ : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {σ₁ σ₁' σ₂ σ₂' : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -1041,7 +1041,7 @@ theorem update_forall_restore {P : Value → Prop}
 
 theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
-    {τ_v : BC.Value}
+    {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hwrite : Write w Pi (.bot none τ_v) w')
@@ -1165,7 +1165,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
   · simp
 
 theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1196,7 +1196,7 @@ theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     environment. An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
 theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1225,7 +1225,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
 
 theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : PathElems}
-    {τ_v τ_h : BC.Value}
+    {τ_v τ_h : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -1298,12 +1298,12 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       MutRead w' Pi (.bot none τ_h) :=
     hread_v.write_new hwrite
   have hvShape : v.toBC.shape = τ_h.shape :=
-    (congrArg BC.Value.shape hto).trans
+    (congrArg BC.Ty.shape hto).trans
       hshape.symm
   have hwf_w : w.WellFormed D Δ Γ ∅ :=
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
-      (by simpa [Value.toBC, BC.Value.shape] using hvShape)
+      (by simpa [Value.toBC, BC.Ty.shape] using hvShape)
       hnoBot (Value.UnfoldedPath.write hwrite hpath) hwf.declsWf
   have hal_w : w.AllValidLifetimes Γ :=
     Value.AllValidLifetimes.write hal_w' hreverse hal_v

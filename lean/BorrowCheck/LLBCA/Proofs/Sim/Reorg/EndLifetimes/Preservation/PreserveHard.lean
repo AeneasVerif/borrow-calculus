@@ -11,14 +11,14 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
-    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
+    (hstep : DirectReorgEnd D Δ (Γ.kill Alpha) Ω Ω')
     (htransform :
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
-      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
+      old.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π) true →
+      Value.EndTransform D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π)
         Ω.loanSet old new)
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
        caller may assume that the write position's own index `Ω.alphaAt (Γ.killSet Alpha) π` and
@@ -26,34 +26,34 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
        what lets it move the replacement's well-formedness across with
        `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
     (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside new)
+      ForgetSide Γ Alpha (Ω.alphaAt (Γ.kill Alpha) π) Α inside old →
+      Forgettable D Δ (Γ.kill Alpha) Α inside old →
+      Forgettable D Δ (Γ.kill Alpha) Α inside new)
     (hback :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+      BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
-      old.Endable D Δ (Γ.killSet Alpha) →
-      new.Endable D Δ (Γ.killSet Alpha))
+      old.Endable D Δ (Γ.kill Alpha) →
+      new.Endable D Δ (Γ.kill Alpha))
     (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+      old.NoHardPendingIn (Γ.kill Alpha) →
+      new.NoHardPendingIn (Γ.kill Alpha))
     (hnewCovered :
-      old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
-      new.HardCovered D Δ (Γ.killSet Alpha))
+      old.HardHeadLive (Γ.kill Alpha) →
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.kill Alpha)) →
+      new.HardCovered D Δ (Γ.kill Alpha))
     (hnewFrozen :
-      old.Frozen (Γ.killSet Alpha) →
-      new.Frozen (Γ.killSet Alpha))
+      old.Frozen (Γ.kill Alpha) →
+      new.Frozen (Γ.kill Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
-    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
+    (hend' : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
+      Ω'.NoHardShrBorrow (Γ.kill Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode →
-      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode := by
+      old.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π) mode →
+      new.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π) mode := by
     intro mode hm
     have hmt : mode = true := hm rfl
     subst hmt
@@ -69,7 +69,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
+      target.WellFormed D Δ (Γ.kill Alpha) ∅ true := by
     intro root target hlook hwriteValue
     /- At the root the environment-level descent index is the value-level one. -/
     simp only [Env.alphaAt, hlook] at hnewWf hnewForget

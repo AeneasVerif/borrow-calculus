@@ -17,24 +17,24 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω_r : BC.Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current returned : Value}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
-    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hdead : BC.LftDead (Γ.kill Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
-    (hs : subtypedValSequence D Δ (Γ.killSet Alpha)
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
+    (hcurrent : HasType D Δ (Γ.kill Alpha) ∅ current p_b)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_b f_l)
+    (hs : subtypedValSequence D Δ (Γ.kill Alpha)
+      (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
-    (hw : returned.WellFormed D Δ (Γ.killSet Alpha)
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true)
+    (hw : returned.WellFormed D Δ (Γ.kill Alpha)
+      (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b)) true)
     (hl : returned.AllValidLifetimes Γ)
     (hto : returned.toBC = latestFuture p_b ts_b)
-    (hmass : returned.hardCountIn (Γ.killSet Alpha) ≤ current.hardCountIn (Γ.killSet Alpha))
+    (hmass : returned.hardCountIn (Γ.kill Alpha) ≤ current.hardCountIn (Γ.kill Alpha))
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -43,13 +43,13 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
-    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω₂ ∧
+    ReorgEnd.Checked D Δ (Γ.kill Alpha) Ω Ω₂ ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω₂ ∧
-    Ω₂.NoHardShrBorrow (Γ.killSet Alpha) ∧
-    Ω₂.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) := by
+    Ω₂.NoHardShrBorrow (Γ.kill Alpha) ∧
+    Ω₂.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) := by
   classical
   have hD := hinv.wellFormed.declsWf
-  have hwCurrent : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
+  have hwCurrent : current.WellFormed D Δ (Γ.kill Alpha) ∅ true :=
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.2.2.1.to_empty_alpha
       (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hlinks := subtypedValSequence.links hD
@@ -58,16 +58,16 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src
-          (Ω.alphaAt (Γ.killSet Alpha) π_b) π_b := by
-    rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
+        OuterSharedLoans (Γ.kill Alpha) Ω ∅ π_src v_src P_src
+          (Ω.alphaAt (Γ.kill Alpha) π_b) π_b := by
+    rcases Env.outerSharedLoans_alphaAt (Γ := Γ.kill Alpha)
         hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hborrow hinv.wellFormed.declsWf with hwalk | hf
     · exact hwalk
-    · exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)).elim
-  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=
+    · exact (hdead.not_live ((Γ.kill Alpha).frozenLive hf.1)).elim
+  have hstep : DirectReorgEnd D Δ (Γ.kill Alpha) Ω Ω₂ :=
     .resBorrowActivate hloan hborrow hdead hdisj hsrc houter
       hs rfl rfl rfl rfl rfl rfl rfl hwLoan hwBorrow
-  have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
+  have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.kill Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
   have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
     hwLoan hwBorrow
@@ -128,24 +128,24 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.transfer_two_writes
         hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan hwLoan hb₁ hwBorrow
         (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
-          (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+          (fun hf => hdead.not_live ((Γ.kill Alpha).frozenLive hf.1)))
         (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
-          (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+          (fun hf => hdead.not_live ((Γ.kill Alpha).frozenLive hf.1)))
         (by simp only [Value.activationMutLoan, Value.reservedFutureView,
               apply_ite Call.varPayloads, Call.varPayloads, ite_self])
         (by simp only [Call.varPayloads])
         (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
               using Call.sequence_varPayloads hs)
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }, hnosb₂, ?_⟩
-  have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
-  have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
-  have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h
+  have hbalanceL := Env.hardCount_write_balance (Γ := Γ.kill Alpha) hloan hwLoan
+  have hbalanceB := Env.hardCount_write_balance (Γ := Γ.kill Alpha) hb₁ hwBorrow
+  have hn : ¬ BC.LftLive (Γ.kill Alpha) α₀ := fun h => hdead.not_live h
   have hcountL :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).hardCountIn
-          (Γ.killSet Alpha) =
-      (if ¬ BC.LftLive (Γ.killSet Alpha) β₀ then 1 else 0) +
-        (if ¬ BC.LftLive (Γ.killSet Alpha) (β_l.getD β₀) then 1 else 0) := by
+          (Γ.kill Alpha) =
+      (if ¬ BC.LftLive (Γ.kill Alpha) β₀ then 1 else 0) +
+        (if ¬ BC.LftLive (Γ.kill Alpha) (β_l.getD β₀) then 1 else 0) := by
     cases res with
     | false => exact Value.activationMutLoan_hardCountIn
     | true =>
@@ -155,9 +155,9 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
-      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).hardCountIn (Γ.killSet Alpha) =
-      (if ¬ BC.LftLive (Γ.killSet Alpha) β₀ then 1 else 0) +
-        returned.hardCountIn (Γ.killSet Alpha) := by
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).hardCountIn (Γ.kill Alpha) =
+      (if ¬ BC.LftLive (Γ.kill Alpha) β₀ then 1 else 0) +
+        returned.hardCountIn (Γ.kill Alpha) := by
     cases res_b with
     | false => exact Value.hardCountIn_mutBorrow
     | true =>
@@ -169,7 +169,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)] at hbalanceB
   dsimp only at hbalanceL hbalanceB
   rw [if_pos hn] at hbalanceL hbalanceB
-  have hfallback := activationFuture_count_le (Γ.killSet Alpha) β₀ β_l
+  have hfallback := activationFuture_count_le (Γ.kill Alpha) β₀ β_l
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.1
   omega
 
@@ -179,28 +179,28 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r : BC.Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current : Value}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
-    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hdead : BC.LftDead (Γ.kill Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
-    (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
+    (hcurrent : HasType D Δ (Γ.kill Alpha) ∅ current p_b)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_b f_l)
+    (hnh : current.NoHardPendingIn (Γ.kill Alpha)) :
     ∃ Ω₁ Ω₂ returned,
-      subtypedValSequence D Δ (Γ.killSet Alpha)
-        (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
+      subtypedValSequence D Δ (Γ.kill Alpha)
+        (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b))
         Ω.loanSet current (p_b :: ts_b) returned ∧
       returned.toBC = latestFuture p_b ts_b ∧
-      returned.WellFormed D Δ (Γ.killSet Alpha)
-        (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true ∧
+      returned.WellFormed D Δ (Γ.kill Alpha)
+        (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b)) true ∧
       returned.AllValidLifetimes Γ ∧
-      (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+      (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Γ.kill Alpha) (some α)) →
         returned.hardCount Α ≤ current.hardCount Α) ∧
-      SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current returned ∧
+      SequenceLinks D Δ (Γ.kill Alpha) Ω.loanSet current returned ∧
       EnvWrite Ω π_l
         (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
           (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
@@ -209,22 +209,22 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
             (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
         else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂ ∧
-      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω₂ ∧
+      ReorgEnd.Checked D Δ (Γ.kill Alpha) Ω Ω₂ ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω₂ ∧
-      Ω₂.NoHardShrBorrow (Γ.killSet Alpha) ∧
-      Ω₂.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) := by
+      Ω₂.NoHardShrBorrow (Γ.kill Alpha) ∧
+      Ω₂.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) := by
   have hD := hinv.wellFormed.declsWf
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
   have hrCurrent := hloan.append (.resLoan rfl rfl (.base rfl rfl))
-  have hcurWf : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
+  have hcurWf : current.WellFormed D Δ (Γ.kill Alpha) ∅ true :=
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
-    (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
-  have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
+    (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b)))
+  have hseq : subtypeSequence D Δ (Γ.kill Alpha)
+      (BC.LftSet.filterLe (Γ.kill Alpha) (some β₀) (Ω.alphaAt (Γ.kill Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
     ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
   obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
@@ -253,7 +253,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
 
 private theorem EnvWrite.resLoan_current_read
     {Ω Ω' : Env} {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
-    {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {old new : Value}
+    {α : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {old new : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α p old vis β₀ β f ts))
     (hw : EnvWrite Ω (π ++ [PathElem.loan]) new Ω') :
     EnvRead Ω' π (.resLoan res ℓ α₀ α p new vis β₀ β f ts) := by
@@ -275,33 +275,33 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
     {π_l π_b π_i : Path} {res res_b res_b_i vis : Bool} {ℓ k : LoanId}
     {α₀ α_b β₀ a₀ a_b b₀ : Lifetime}
     {β_l b_l α_l β_b a_l b_b : Option Lifetime}
-    {p_l f_l p_b f_b_0 f_b p_i f_i p_ib f_ib_0 f_ib : BC.Value}
-    {ts_l ts_b ts_i ts_ib : List BC.Value} {current : Value}
+    {p_l f_l p_b f_b_0 f_b p_i f_i p_ib f_ib_0 f_ib : BC.Ty}
+    {ts_l ts_b ts_i ts_ib : List BC.Ty} {current : Value}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hloan : EnvRead Ω π_l
       (.resLoan res ℓ α₀ α_l p_l
         (.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i) vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hinnerBorrow : EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib_0 f_ib))
-    (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
-    (hpromise : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ p_i p_ib)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_ib f_i)
-    (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
+    (hinnerDead : BC.LftDead (Γ.kill Alpha) (some a₀))
+    (hpromise : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ p_i p_ib)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_ib f_i)
+    (hnh : current.NoHardPendingIn (Γ.kill Alpha))
     (houterPos : π_l.pos ≠ π_b.pos)
     (hinnerLoanPos : π_i.pos ≠ π_l.pos)
     (hinnerBorrowPos : π_i.pos ≠ π_b.pos) :
     ∃ Ω_n,
-      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω_n ∧
+      ReorgEnd.Checked D Δ (Γ.kill Alpha) Ω Ω_n ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_n ∧
-      Ω_n.NoHardShrBorrow (Γ.killSet Alpha) ∧
-      Ω_n.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
+      Ω_n.NoHardShrBorrow (Γ.kill Alpha) ∧
+      Ω_n.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) ∧
       EnvRead Ω_n π_l
         (.resLoan res ℓ α₀ α_l p_l (.activationMutLoan true k b₀ b_l f_i ts_i) vis β₀ β_l f_l ts_l) ∧
       EnvRead Ω_n π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) := by
   have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner hinv.wellFormed.declsWf
-  have htyped : HasType D Δ (Γ.killSet Alpha) ∅ current p_ib :=
+  have htyped : HasType D Δ (Γ.kill Alpha) ∅ current p_ib :=
     BC.Subtype.trans (hwInner.2.2.2.2.2.2.2.1 rfl).2.1 hpromise
   have hdisj : Path.Disjoint (π_l ++ [PathElem.loan]) π_i :=
     Path.disjoint_of_pos_ne (by simpa using hinnerLoanPos.symm)
@@ -328,40 +328,40 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
     {π_l π_b π_i : Path} {res res_b res_b_i vis : Bool} {ℓ k : LoanId}
     {α₀ α_b β₀ a₀ a_b b₀ : Lifetime}
     {β_l b_l α_l β_b a_l b_b : Option Lifetime}
-    {p_l f_l p_b f_b_0 f_b p_i f_i p_ib f_ib_0 f_ib : BC.Value}
-    {ts_l ts_b ts_i ts_ib : List BC.Value} {current : Value}
+    {p_l f_l p_b f_b_0 f_b p_i f_i p_ib f_ib_0 f_ib : BC.Ty}
+    {ts_l ts_b ts_i ts_ib : List BC.Ty} {current : Value}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hloan : EnvRead Ω π_l
       (.resLoan res ℓ α₀ α_l p_l
         (.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i) vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hinnerBorrow : EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib_0 f_ib))
-    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅
+    (hdead : BC.LftDead (Γ.kill Alpha) (some α₀))
+    (hinnerDead : BC.LftDead (Γ.kill Alpha) (some a₀))
+    (hcurrent : HasType D Δ (Γ.kill Alpha) ∅
       (.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i) p_b)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
-    (hpromise_i : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ p_i p_ib)
-    (hfuture_i : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_ib f_i)
-    (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
-    (hb₀ : BC.LftLive (Γ.killSet Alpha) b₀)
-    (hb_l : BC.LftLiveOpt (Γ.killSet Alpha) b_l)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_b f_l)
+    (hpromise_i : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ p_i p_ib)
+    (hfuture_i : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_ib f_i)
+    (hnh : current.NoHardPendingIn (Γ.kill Alpha))
+    (hb₀ : BC.LftLive (Γ.kill Alpha) b₀)
+    (hb_l : BC.LftValid (Γ.kill Alpha) b_l)
     (houterPos : π_l.pos ≠ π_b.pos)
     (hinnerLoanPos : π_i.pos ≠ π_l.pos)
     (hinnerBorrowPos : π_i.pos ≠ π_b.pos) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.kill Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
-      Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω_r := by
+      Ω'.NoHardShrBorrow (Γ.kill Alpha) ∧
+      Ω'.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) ∧
+      BC.Env.EndLifetimes D (Γ.kill Alpha) Ω'.toBC Ω_r := by
   obtain ⟨Ω_n, hsteps_n, hi_n, hn_n, hm_n, hl_n, hb_n⟩ :=
     hinv.normalize_hidden_resLoan_current hnosb hloan hborrow hinnerBorrow hinnerDead
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos
-  have htyped : HasType D Δ (Γ.killSet Alpha) ∅ (.activationMutLoan true k b₀ b_l f_i ts_i) p_b := by
+  have htyped : HasType D Δ (Γ.kill Alpha) ∅ (.activationMutLoan true k b₀ b_l f_i ts_i) p_b := by
     simpa only [HasType, Value.toBC, Value.activationMutLoan_toBC, ↓reduceIte] using hcurrent
-  have hnh_n : (Value.activationMutLoan true k b₀ b_l f_i ts_i).NoHardPendingIn (Γ.killSet Alpha) :=
+  have hnh_n : (Value.activationMutLoan true k b₀ b_l f_i ts_i).NoHardPendingIn (Γ.kill Alpha) :=
     Value.activationMutLoan_noHard hb₀ hb_l
   obtain ⟨Ω₁, Ω', returned, hs, ht, hw, hl, hc, hlinks,
       hwL, hwB, hsteps, hi, hn, hm⟩ :=

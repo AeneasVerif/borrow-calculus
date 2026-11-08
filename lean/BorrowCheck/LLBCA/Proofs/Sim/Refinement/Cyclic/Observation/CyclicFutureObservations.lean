@@ -7,8 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 namespace BorrowCheck.LLBCA
 
 private theorem lower_member {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {xs ys : List BC.Value} (h : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) xs ys)
-    {τ : BC.Value} (hm : τ ∈ ys) :
+    {xs ys : List BC.Ty} (h : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) xs ys)
+    {τ : BC.Ty} (hm : τ ∈ ys) :
     ∃ σ, σ ∈ xs ∧ BC.SharedSubtype D Δ.toBC Γ σ τ := by
   induction h with
   | nil => cases hm
@@ -22,7 +22,7 @@ private theorem lower_member {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ordinary-chain validity or retained-payload typing. -/
 theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
-    {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value}
+    {τ_f τ'_f τ_view τ : BC.Ty} {τs τs' xs : List BC.Ty}
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
@@ -34,10 +34,10 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hm)
   exact .cyclicMutLoan rfl hm'
-    (BC.SubtypeM.transRule (.mutLoan rfl rfl (.refl) hs) hview)
+    (BC.SubtypeM.trans (.mutLoan rfl rfl (.refl) hs) hview)
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :
+    (Α : BC.LftSet) (τ : BC.Ty) (n : Nat) :
     subtypeSequence D Δ Γ Α τ (List.replicate n τ) := by
   induction n with
   | zero => trivial
@@ -47,7 +47,7 @@ theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ordinary chain reflexive at every index. Choosing and typing that new
     base against the actual retained payload remains a separate obligation. -/
 theorem cyclic_future_uniform {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {τ_f τ'_f : BC.Value} {τs : List BC.Value}
+    {Α : BC.LftSet} {τ_f τ'_f : BC.Ty} {τs : List BC.Ty}
     (hD : D.WellFormed) (hw' : τ'_f.WellFormed D Δ.toBC)
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : subtypeSequence D Δ Γ Α τ_f τs) :

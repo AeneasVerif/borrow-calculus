@@ -474,7 +474,7 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
   · exact hℓ
 
 @[simp] theorem Value.loanSet_mutBorrow (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ₀ τ : BC.Value) (v : Value) :
+    (α : Option Lifetime) (τ₀ τ : BC.Ty) (v : Value) :
     (Value.mutBorrow ℓ α₀ α τ₀ τ v).loanSet = insert ℓ v.loanSet := by
   ext k
   simp [Value.loanSet, Value.loans]
@@ -486,7 +486,7 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
   simp [Value.loanSet, Value.loans]
 
 @[simp] theorem Value.loanSet_virtualMutLoan (α₀ α : Lifetime) (v : Value)
-    (τ_f : BC.Value) (τs : List BC.Value) :
+    (τ_f : BC.Ty) (τs : List BC.Ty) :
     (Value.virtualMutLoan α₀ α v τ_f τs).loanSet = v.loanSet := by
   simp only [Value.loanSet, Value.loans]
 
@@ -498,13 +498,13 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
     (Value.box v).loanSet = v.loanSet := by
   simp only [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_bot_some (v : Value) (τ : BC.Value) :
+@[simp] theorem Value.loanSet_bot_some (v : Value) (τ : BC.Ty) :
     (Value.bot (some v) τ).loanSet = v.loanSet := by
   simp only [Value.loanSet, Value.loans]
 
 
-@[simp] theorem latestFuture_append (τ_f : BC.Value)
-    (τs τs' : List BC.Value) :
+@[simp] theorem latestFuture_append (τ_f : BC.Ty)
+    (τs τs' : List BC.Ty) :
     latestFuture τ_f (τs ++ τs') =
       latestFuture (latestFuture τ_f τs) τs' := by
   induction τs generalizing τ_f with

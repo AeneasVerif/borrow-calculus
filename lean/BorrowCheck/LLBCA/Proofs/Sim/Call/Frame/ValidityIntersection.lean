@@ -21,18 +21,18 @@ private theorem live_intersection {Γ Ξ : BC.LftCtx} {α : Lifetime}
     BC.LftLive (liveIntersection Γ Ξ) α := Finset.mem_inter.mpr ⟨hΓ, hΞ⟩
 
 private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
-    (hΓ : BC.LftLiveOpt Γ α) (hΞ : BC.LftLiveOpt Ξ α) :
-    BC.LftLiveOpt (liveIntersection Γ Ξ) α := by
+    (hΓ : BC.LftValid Γ α) (hΞ : BC.LftValid Ξ α) :
+    BC.LftValid (liveIntersection Γ Ξ) α := by
   rcases α with _ | α
   · exact Or.inl rfl
-  · exact BC.LftLiveOpt_some.mpr
-      (live_intersection (BC.LftLiveOpt_some.mp hΓ) (BC.LftLiveOpt_some.mp hΞ))
+  · exact BC.LftValid_some.mpr
+      (live_intersection (BC.LftValid_some.mp hΓ) (BC.LftValid_some.mp hΞ))
 
 
-theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
-    (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
-    τ.AllValidLifetimes (liveIntersection Γ Ξ) :=
-  BC.Value.AllValidLifetimes.of_both τ (fun _ h₁ h₂ => live_intersection h₁ h₂) hΓ hΞ
+theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Ty}
+    (hΓ : τ.ValidLifetimes Γ) (hΞ : τ.ValidLifetimes Ξ) :
+    τ.ValidLifetimes (liveIntersection Γ Ξ) :=
+  BC.Ty.ValidLifetimes.of_both τ (fun _ h₁ h₂ => live_intersection h₁ h₂) hΓ hΞ
 
 
 private theorem values_valid_iff {Γ : BC.LftCtx} {vs : List Value} :

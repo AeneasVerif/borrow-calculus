@@ -22,15 +22,15 @@ def reservedFuturePath (vis : Bool) (β : Option Lifetime) (P : PathElems) : Pat
   if vis && β.isNone then .loan :: P else P
 
 def Value.activationMutLoan (vis : Bool) (ℓ : LoanId) (β₀ : Lifetime)
-    (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) : Value :=
+    (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) : Value :=
   (Value.mutLoan (vis && β.isSome) ℓ β₀ (β.getD β₀) τ_f τs).reservedFutureView vis β
 
 def Value.activationCyclicResLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime)
-    (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v_c : Value) : Value :=
+    (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) (v_c : Value) : Value :=
   (Value.cyclicResLoan (vis && β.isSome) ℓ Α_c β₀ (β.getD β₀) τ_f τs v_c).reservedFutureView vis β
 
 variable {v : Value} {vis : Bool} {β : Option Lifetime}
-  {res : Bool} {α : Option Lifetime} {p c f : BC.Value} {β₀ : Lifetime} {β' : Option Lifetime}
+  {res : Bool} {α : Option Lifetime} {p c f : BC.Ty} {β₀ : Lifetime} {β' : Option Lifetime}
 
 theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
     reservedFuturePath vis β (e :: Q) = reservedFuturePath vis β [e] ++ Q := by
@@ -72,7 +72,7 @@ theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
     (v.reservedFutureView vis β).AllValidLifetimes Γ ↔ v.AllValidLifetimes Γ := by
   unfold reservedFutureView
   split
-  · exact ⟨fun h => h.2, fun h => ⟨BC.LftLiveOpt_none, h⟩⟩
+  · exact ⟨fun h => h.2, fun h => ⟨BC.LftValid_none, h⟩⟩
   · rfl
 
 @[simp] theorem Value.reservedFutureView_endable :
@@ -147,7 +147,7 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
 
 @[simp] theorem Value.activationMutLoan_toBC :
     (activationMutLoan vis ℓ β₀ β τ_f τs).toBC =
-      if vis then BC.Value.mutLoan β (latestFuture τ_f τs) else latestFuture τ_f τs := by
+      if vis then BC.Ty.mutLoan β (latestFuture τ_f τs) else latestFuture τ_f τs := by
   cases β with
   | none =>
       cases vis with
@@ -160,7 +160,7 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
 
 @[simp] theorem Value.activationCyclicResLoan_toBC :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).toBC =
-      if vis then BC.Value.mutLoan β (latestFuture τ_f τs) else latestFuture τ_f τs := by
+      if vis then BC.Ty.mutLoan β (latestFuture τ_f τs) else latestFuture τ_f τs := by
   cases β with
   | none =>
       cases vis with
@@ -182,8 +182,8 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
   rfl
 
 theorem Value.activationMutLoan_weakWellFormed
-    (h : BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
+    (h : BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).WeakWellFormed D Δ := by
   unfold activationMutLoan
   rw [reservedFutureView_weakWellFormed]
@@ -191,8 +191,8 @@ theorem Value.activationMutLoan_weakWellFormed
 
 theorem Value.activationCyclicResLoan_weakWellFormed {v_c : Value}
     (hc : v_c.WeakWellFormed D Δ)
-    (h : BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
+    (h : BC.Ty.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WeakWellFormed D Δ := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_weakWellFormed]
@@ -220,7 +220,7 @@ theorem activationFuture_count_le (Γ : BC.LftCtx) (β₀ : Lifetime) (β : Opti
   | some β =>
       by_cases hβ : BC.LftLive Γ β
       · simp [hβ]
-      · have h₀ := (BC.LftDead.mem rfl hβ).leDead hbound
+      · have h₀ := (BC.LftDead.dead rfl hβ).leDead hbound
         simp [hβ, h₀.not_live]
 
 theorem activationFuture_bound (h : BC.LftLe Γ (some β₀) β) :
@@ -234,21 +234,21 @@ theorem activationFuture_hidden (h : BC.LftLe Γ (some β₀) β)
     (hidden : (vis && β.isSome) = false) :
     BC.LftDead Γ (some (β.getD β₀)) := by
   cases β with
-  | none => exact (BC.LftDead.empty rfl).leDead h
+  | none => exact (BC.LftDead.emptyDead rfl).leDead h
   | some β => exact hv (by simpa using hidden)
 
-theorem activationFuture_live (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β) :
+theorem activationFuture_live (h₀ : BC.LftLive Γ β₀) (h : BC.LftValid Γ β) :
     BC.LftLive Γ (β.getD β₀) := by
   cases β with
   | none => exact h₀
-  | some β => exact BC.LftLiveOpt_some.mp h
+  | some β => exact BC.LftValid_some.mp h
 
 theorem Value.activationMutLoan_wellFormed
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hf : BC.Value.WellFormed D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hf : BC.Ty.WellFormed D Δ.toBC τ_f)
+    (hts : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ Α allowDead := by
   unfold activationMutLoan
   rw [reservedFutureView_wellFormed]
@@ -260,8 +260,8 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
     (hc : v_c.WellFormed D Δ Γ Α_c true)
     (hforget : Forgettable D Δ Γ ∅ true v_c)
-    (hf : BC.Value.WellFormed D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hf : BC.Ty.WellFormed D Δ.toBC τ_f)
+    (hts : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_wellFormed]
@@ -269,19 +269,19 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
     hs, hc, hforget, hf, hts⟩
 
 theorem Value.activationMutLoan_allValid
-    (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β)
-    (hf : BC.Value.AllValidLifetimes Γ τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    (h₀ : BC.LftLive Γ β₀) (h : BC.LftValid Γ β)
+    (hf : BC.Ty.ValidLifetimes Γ τ_f)
+    (hts : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Γ τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).AllValidLifetimes Γ := by
   unfold activationMutLoan
   rw [reservedFutureView_allValid]
   exact ⟨h₀, activationFuture_live h₀ h, hf, hts⟩
 
 theorem Value.activationCyclicResLoan_allValid {v_c : Value}
-    (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β)
-    (hA : ∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) (hc : v_c.AllValidLifetimes Γ)
-    (hf : BC.Value.AllValidLifetimes Γ τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    (h₀ : BC.LftLive Γ β₀) (h : BC.LftValid Γ β)
+    (hA : ∀ γ ∈ Α_c, BC.LftValid Γ γ) (hc : v_c.AllValidLifetimes Γ)
+    (hf : BC.Ty.ValidLifetimes Γ τ_f)
+    (hts : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Γ τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).AllValidLifetimes Γ := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_allValid]
@@ -296,7 +296,7 @@ theorem SharedSubtypeVT.reservedFutureView {v : Value}
   · exact h
 
 theorem Value.activationMutLoan_noHard
-    (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β) :
+    (h₀ : BC.LftLive Γ β₀) (h : BC.LftValid Γ β) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).NoHardPendingIn Γ := by
   unfold activationMutLoan reservedFutureView
   split

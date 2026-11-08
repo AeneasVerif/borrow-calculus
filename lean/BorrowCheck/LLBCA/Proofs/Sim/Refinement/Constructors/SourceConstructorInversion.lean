@@ -7,43 +7,43 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorOb
 
 namespace BorrowCheck.BC
 
-def Value.CurrentRefinementOpaque : Value → Prop
+def Ty.CurrentRefinementOpaque : Ty → Prop
   | .lit _ | .var _ | .bot _ | .fnPtr .. | .mutBorrow none _ _ | .shrBorrow none _
   | .mutLoan (some _) _ | .resLoan none _ _ (some _) _ | .resBorrow _ _ none _ => True
   | _ => False
 
-private theorem Value.CurrentRefinementOpaque.not_head {v : Value}
+private theorem Ty.CurrentRefinementOpaque.not_head {v : Ty}
     (h : v.CurrentRefinementOpaque) : ¬ v.ConstructorHead := by
   cases v with
   | symbolic | ifThenElse => cases h
-  | lit | var | bot | fnPtr => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+  | lit | var | bot | fnPtr => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
   | mutBorrow a p c =>
       cases a with
-      | none => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+      | none => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
       | some => cases h
   | shrBorrow a c =>
       cases a with
-      | none => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+      | none => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
       | some => cases h
   | mutLoan a c =>
       cases a with
       | none => cases h
-      | some => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+      | some => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
   | resLoan a p c b f =>
       cases a with
       | some => cases h
       | none =>
           cases b with
           | none => cases h
-          | some => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+          | some => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
   | resBorrow a p b f =>
       cases b with
-      | none => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+      | none => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
       | some => cases h
   | tuple | box | shrLoan | adt | cons => cases h
 
 theorem SourceConstructorRefines.eq_of_opaque
-    {D : DeclCtx} {Γ : LftCtx} {old new : Value}
+    {D : DeclCtx} {Γ : LftCtx} {old new : Ty}
     (h : SourceConstructorRefines D Γ old new) (ho : old.CurrentRefinementOpaque) : new = old := by
   induction h using SourceConstructorRefines.shapeRec with
   | legacy h => exact h.eq_of_not_head ho.not_head
@@ -60,14 +60,14 @@ theorem SourceConstructorRefines.eq_of_opaque
 
 theorem SourceConstructorRefines.resLoan_some_inv
     {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {b : LftVar}
-    {p c f target : Value}
+    {p c f target : Ty}
     (h : SourceConstructorRefines D Γ (.resLoan a p c (some b) f) target) :
     ∃ current, target = .resLoan a p current (some b) f ∧ SourceConstructorRefines D Γ c current := by
-  generalize he : Value.resLoan a p c (some b) f = source at h
+  generalize he : Ty.resLoan a p c (some b) f = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a p c b f with
   | legacy h =>
       subst he
-      have heq := h.eq_of_not_head (by simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true])
+      have heq := h.eq_of_not_head (by simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true])
       exact ⟨c, heq, .refl c⟩
   | resLoanCurrent ha hb h ih =>
       cases he
@@ -80,10 +80,10 @@ theorem SourceConstructorRefines.resLoan_some_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.box_inv
-    {D : DeclCtx} {Γ : LftCtx} {old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {old target : Ty}
     (h : SourceConstructorRefines D Γ (.box old) target) :
     ∃ new, target = .box new ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.box old = source at h
+  generalize he : Ty.box old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing old with
   | legacy h =>
       subst he
@@ -106,10 +106,10 @@ theorem SourceConstructorRefines.box_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.shrBorrow_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Lifetime} {old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Lifetime} {old target : Ty}
     (h : SourceConstructorRefines D Γ (.shrBorrow (some a) old) target) :
     ∃ new, target = .shrBorrow (some a) new ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.shrBorrow (some a) old = source at h
+  generalize he : Ty.shrBorrow (some a) old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a old with
   | legacy h =>
       subst he
@@ -136,10 +136,10 @@ theorem SourceConstructorRefines.shrBorrow_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.mutLoan_none_inv
-    {D : DeclCtx} {Γ : LftCtx} {old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {old target : Ty}
     (h : SourceConstructorRefines D Γ (.mutLoan none old) target) :
     ∃ new, target = .mutLoan none new ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.mutLoan none old = source at h
+  generalize he : Ty.mutLoan none old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing old with
   | legacy h =>
       subst he
@@ -163,10 +163,10 @@ theorem SourceConstructorRefines.mutLoan_none_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.shrLoan_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {old target : Ty}
     (h : SourceConstructorRefines D Γ (.shrLoan a old) target) :
     ∃ new, target = .shrLoan a new ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.shrLoan a old = source at h
+  generalize he : Ty.shrLoan a old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a old with
   | legacy h =>
       subst he
@@ -190,10 +190,10 @@ theorem SourceConstructorRefines.shrLoan_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.resLoan_none_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {p c old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {p c old target : Ty}
     (h : SourceConstructorRefines D Γ (.resLoan a p c none old) target) :
     ∃ new, target = .resLoan a p c none new ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.resLoan a p c none old = source at h
+  generalize he : Ty.resLoan a p c none old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a p c old with
   | legacy h =>
       subst he
@@ -220,10 +220,10 @@ theorem SourceConstructorRefines.resLoan_none_inv
   | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.resBorrow_some_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {b : LftVar} {f old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {b : LftVar} {f old target : Ty}
     (h : SourceConstructorRefines D Γ (.resBorrow a old (some b) f) target) :
     ∃ new, target = .resBorrow a new (some b) f ∧ SourceConstructorRefines D Γ old new := by
-  generalize he : Value.resBorrow a old (some b) f = source at h
+  generalize he : Ty.resBorrow a old (some b) f = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a b f old with
   | legacy h =>
       subst he
@@ -250,11 +250,11 @@ theorem SourceConstructorRefines.resBorrow_some_inv
   | resLoanFuture => cases he
 
 theorem SourceConstructorRefines.tuple_inv
-    {D : DeclCtx} {Γ : LftCtx} {old : List Value} {target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {old : List Ty} {target : Ty}
     (h : SourceConstructorRefines D Γ (.tuple old) target) :
     ∃ new, target = .tuple new ∧ old.length = new.length ∧
       ∀ i (hi : i < old.length) (hi' : i < new.length), SourceConstructorRefines D Γ old[i] new[i] := by
-  generalize he : Value.tuple old = source at h
+  generalize he : Ty.tuple old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing old with
   | legacy h =>
       subst he
@@ -286,11 +286,11 @@ theorem SourceConstructorRefines.tuple_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.cons_inv
-    {D : DeclCtx} {Γ : LftCtx} {T : String} {n : Nat} {args old : List Value} {target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {n : Nat} {args old : List Ty} {target : Ty}
     (h : SourceConstructorRefines D Γ (.cons T n args old) target) :
     ∃ new, target = .cons T n args new ∧ old.length = new.length ∧
       ∀ i (hi : i < old.length) (hi' : i < new.length), SourceConstructorRefines D Γ old[i] new[i] := by
-  generalize he : Value.cons T n args old = source at h
+  generalize he : Ty.cons T n args old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing T n args old with
   | legacy h =>
       subst he
@@ -324,14 +324,14 @@ theorem SourceConstructorRefines.cons_inv
 
 theorem SourceConstructorRefines.adt_inv
     {D : DeclCtx} {Γ : LftCtx} {T : String} {as : List (Option LftVar)}
-    {args : List Value} {target : Value}
+    {args : List Ty} {target : Ty}
     (h : SourceConstructorRefines D Γ (.adt T as args) target) :
     target = .adt T as args ∨ ∃ n fields Td, target = .cons T n args fields ∧
       D.HasTypeDecl T Td ∧ n < Td.constructors.length ∧
       (Td.fieldTypes n (as.map LftVar.toFree?) args).length = fields.length ∧
       ∀ i (hi : i < (Td.fieldTypes n (as.map LftVar.toFree?) args).length) (hi' : i < fields.length),
         SourceConstructorRefines D Γ (Td.fieldTypes n (as.map LftVar.toFree?) args)[i] fields[i] := by
-  generalize he : Value.adt T as args = source at h
+  generalize he : Ty.adt T as args = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing T as args with
   | legacy h =>
       subst he

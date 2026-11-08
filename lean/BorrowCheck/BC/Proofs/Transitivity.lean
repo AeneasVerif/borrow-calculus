@@ -22,14 +22,14 @@ namespace BorrowCheck.BC
 
 `Subtype-Trans` is a rule of the judgement, so there is nothing to prove. -/
 theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ v₂ : Value}
+    {v₀ v₁ v₂ : Ty}
     (h₀ : Subtype D Δ Γ Α v₀ v₁) (h₁ : Subtype D Δ Γ Α v₁ v₂) : Subtype D Δ Γ Α v₀ v₂ :=
-  .transRule h₀ h₁
+  SubtypeM.trans h₀ h₁
 
 /-- **Forgettability is preserved backwards along subtyping**: this is the rule
 Forgettable-Subtype. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Ty}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a :=
@@ -38,7 +38,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- `Forgettable.of_subtype`, under the name used by callers that previously
     supplied well-formedness in parts. -/
 theorem Forgettable.of_subtypeRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Ty}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a :=
@@ -46,7 +46,7 @@ theorem Forgettable.of_subtypeRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Directional alias of `Forgettable.of_subtype`. -/
 theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Ty}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a :=
@@ -54,7 +54,7 @@ theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Directional alias of `Forgettable.of_subtype`. -/
 theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Ty}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a :=
@@ -77,9 +77,9 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         (∀ {Γ : LftCtx} {a b c : Value}, Subtype D Δ Γ a b → Subtype D Δ Γ b c →
           sizeOf b < m + 1 → sizeOf a + sizeOf c < k → Subtype D Δ Γ a c) ∧
         (∀ {Γ : LftCtx} {a b : Value}, Subtype D Δ Γ a b → Subtype D Δ Γ b (.bot b) →
-          sizeOf b < m + 1 → sizeOf a + sizeOf (Value.bot b) < k → Subtype D Δ Γ a (.bot a)) by
+          sizeOf b < m + 1 → sizeOf a + sizeOf (Ty.bot b) < k → Subtype D Δ Γ a (.bot a)) by
       exact ⟨fun {Γ a b c} h0 h1 hb => (key2 (sizeOf a + sizeOf c + 1)).1 h0 h1 hb (Nat.lt_succ_self _),
-             fun {Γ a b} h0 h1 hb => (key2 (sizeOf a + sizeOf (Value.bot b) + 1)).2 h0 h1 hb (Nat.lt_succ_self _)⟩
+             fun {Γ a b} h0 h1 hb => (key2 (sizeOf a + sizeOf (Ty.bot b) + 1)).2 h0 h1 hb (Nat.lt_succ_self _)⟩
     intro k
     induction k with
     | zero =>
@@ -93,7 +93,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         · exact ihm.1 h0 h1 h
         · exact ihk.1 h0 h1 hb hs
       have ihf : ∀ {Γ' : LftCtx} {a b : Value}, Subtype D Δ Γ' a b → Subtype D Δ Γ' b (.bot b) →
-          (sizeOf b < m ∨ (sizeOf b < m + 1 ∧ sizeOf a + sizeOf (Value.bot b) < k)) →
+          (sizeOf b < m ∨ (sizeOf b < m + 1 ∧ sizeOf a + sizeOf (Ty.bot b) < k)) →
           Subtype D Δ Γ' a (.bot a) := by
         intro Γ' a b h0 h1 hor
         rcases hor with h | ⟨hb, hs⟩
@@ -557,7 +557,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         | refl heq => subst heq; exact hb
         | botBot he0 he1 hcompat =>
             subst he0
-            exact Subtype.botBot rfl rfl (Compat_iff_shape.mpr (by simp [Value.shape]))
+            exact Subtype.botBot rfl rfl (Compat_iff_shape.mpr (by simp [Ty.shape]))
         | @mutLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
             subst he0; subst he1
             have hself := ihf hs hb (by simp at *; omega)
@@ -615,7 +615,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
             | mutLoanDeadLeft he0' he1' hdB hsB =>
                 injection he0' with eβ eσ; subst_vars
-                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.mutLoan.sizeOf_spec])
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Ty.mutLoan.sizeOf_spec])
                 have h2 := ihf (hs.mono (Ctx.Le.kill_dead hdB)) h1 (by simp at *; omega)
                 exact SubtypeM.mutLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
                   (Subtype.retarget h2 (Compat.symm (Compat.mutLoan rfl Compat.refl)) (le_refl _))
@@ -641,7 +641,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
             | shrLoanDeadLeft he0' he1' hdB hsB =>
                 injection he0' with eβ eσ; subst_vars
-                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.shrLoan.sizeOf_spec])
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Ty.shrLoan.sizeOf_spec])
                 have h2 := ihf hs h1 (by simp at *; omega)
                 exact SubtypeM.shrLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
                   (Subtype.retarget h2 (Compat.symm (Compat.shrLoan rfl Compat.refl)) (le_refl _))
@@ -724,7 +724,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
             | mutLoanDeadLeft he0' he1' hdB hsB =>
                 injection he0' with eβ eσ; subst_vars
-                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.mutLoan.sizeOf_spec])
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Ty.mutLoan.sizeOf_spec])
                 exact ihf (hs.mono (Ctx.Le.kill_dead hdB)) h1 (by simp at *; omega)
             | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
             | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
@@ -748,7 +748,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
             | shrLoanDeadLeft he0' he1' hdB hsB =>
                 injection he0' with eβ eσ; subst_vars
-                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.shrLoan.sizeOf_spec])
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Ty.shrLoan.sizeOf_spec])
                 exact ihf hs h1 (by simp at *; omega)
             | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
             | shrLoanRight _ he1' _ => exact absurd he1' (by simp)

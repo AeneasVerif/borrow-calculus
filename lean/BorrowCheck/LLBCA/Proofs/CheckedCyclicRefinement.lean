@@ -18,8 +18,8 @@ open BorrowCheck.BC (LftCtx)
 
 /-- A future-view sequence extended at its end, whose latest view decreases at the
     empty index. -/
-def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Value)
-    (τs τs' : List BC.Value) : Prop :=
+def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Ty)
+    (τs τs' : List BC.Ty) : Prop :=
   ∃ xs, τs' = τs ++ xs ∧ BC.Subtype D Δ.toBC Γ ∅ (latestFuture b τs') (latestFuture b τs)
 
 mutual
@@ -130,16 +130,16 @@ end
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value},
+    {τ_f : BC.Ty} {τ_s : List BC.Ty},
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
-    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
-    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
-      (τ_s_b : List BC.Value),
+    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Ty)
+      (τ_s_b : List BC.Ty),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
 

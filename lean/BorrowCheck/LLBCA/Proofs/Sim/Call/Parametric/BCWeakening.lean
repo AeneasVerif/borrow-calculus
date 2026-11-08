@@ -23,11 +23,11 @@ namespace BorrowCheck.BC
 /-- Proven together: the judgements are mutually defined. -/
 private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a) :
-    (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
+    (∀ {Γ : LftCtx} {v₀ v₁ : Ty} (h : SharedSubtype D Δ Γ v₀ v₁),
       (fun Γ v₀ v₁ _ => SharedSubtype D Δ' Γ v₀ v₁) Γ v₀ v₁ h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁),
+    (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁),
       (fun Γ Α v₀ v₁ _ => Subtype D Δ' Γ Α v₀ v₁) Γ Α v₀ v₁ h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
+    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
       (h : Forgettable D Δ Γ Α inside v),
       (fun Γ Α inside v _ => Forgettable D Δ' Γ Α inside v) Γ Α inside v h) := by
   refine ⟨@SharedSubtype.rec D Δ
@@ -304,170 +304,170 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
 
 /-- Shared subtyping is monotone in the forget constraints of `Δ`. -/
 theorem SharedSubtype.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
+    {v₀ v₁ : Ty} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
     (h : SharedSubtype D Δ Γ v₀ v₁) : SharedSubtype D Δ' Γ v₀ v₁ :=
   (subtypeBlock_tyVarMono hf).1 h
 
 /-- Subtyping is monotone in the forget constraints of `Δ`. -/
 theorem Subtype.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
+    {v₀ v₁ : Ty} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
     (h : Subtype D Δ Γ Α v₀ v₁) : Subtype D Δ' Γ Α v₀ v₁ :=
   (subtypeBlock_tyVarMono hf).2.1 h
 
 /-- Forgettability is monotone in the forget constraints of `Δ`. -/
 theorem Forgettable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {v : Value} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
+    {inside : Bool} {v : Ty} (hf : ∀ a, TyVarForget Δ a → TyVarForget Δ' a)
     (h : Forgettable D Δ Γ Α inside v) : Forgettable D Δ' Γ Α inside v :=
   (subtypeBlock_tyVarMono hf).2.2 h
 
 /-- Well-formedness is monotone in the names of `Δ`. -/
-theorem Value.WellFormedL.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+theorem Ty.WellFormedL.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hn : ∀ a, a ∈ Δ.names → a ∈ Δ'.names) :
-    ∀ {τ : Value}, τ.WellFormedL D Δ → τ.WellFormedL D Δ' := by
+    ∀ {τ : Ty}, τ.WellFormedL D Δ → τ.WellFormedL D Δ' := by
   intro τ
-  induction τ using Value.induct with
-  | lit _ => intro _; rw [Value.WellFormedL.lit_iff]; trivial
+  induction τ using Ty.induct with
+  | lit _ => intro _; rw [Ty.WellFormedL.lit_iff]; trivial
   | var a =>
       intro h
-      rw [Value.WellFormedL.var_iff] at h ⊢
+      rw [Ty.WellFormedL.var_iff] at h ⊢
       exact hn a h
   | tuple τs ih =>
       intro h
-      rw [Value.WellFormedL.tuple_iff] at h ⊢
+      rw [Ty.WellFormedL.tuple_iff] at h ⊢
       exact fun w hw => ih w hw (h w hw)
   | mutBorrow _ τ_p τ_c ihp ihc =>
       intro h
-      rw [Value.WellFormedL.mutBorrow_iff] at h ⊢
+      rw [Ty.WellFormedL.mutBorrow_iff] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow _ _ ih =>
       intro h
-      rw [Value.WellFormedL.shrBorrow_iff] at h ⊢
+      rw [Ty.WellFormedL.shrBorrow_iff] at h ⊢
       exact ih h
   | mutLoan _ _ ih =>
       intro h
-      rw [Value.WellFormedL.mutLoan_iff] at h ⊢
+      rw [Ty.WellFormedL.mutLoan_iff] at h ⊢
       exact ih h
   | shrLoan _ _ ih =>
       intro h
-      rw [Value.WellFormedL.shrLoan_iff] at h ⊢
+      rw [Ty.WellFormedL.shrLoan_iff] at h ⊢
       exact ih h
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro h
-      rw [Value.WellFormedL.resLoan_iff] at h ⊢
+      rw [Ty.WellFormedL.resLoan_iff] at h ⊢
       exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | resBorrow _ _ _ _ ihp ihf =>
       intro h
-      rw [Value.WellFormedL.resBorrow_iff] at h ⊢
+      rw [Ty.WellFormedL.resBorrow_iff] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihf h.2.2⟩
   | box _ ih =>
       intro h
-      rw [Value.WellFormedL.box_iff] at h ⊢
+      rw [Ty.WellFormedL.box_iff] at h ⊢
       exact ih h
   | adt T αs τs ih =>
       intro h
-      rw [Value.WellFormedL.adt_iff] at h ⊢
+      rw [Ty.WellFormedL.adt_iff] at h ⊢
       exact ⟨h.1, fun w hw => ih w hw (h.2 w hw)⟩
   | cons T n τs υs ihτ ihυ =>
       intro h
-      rw [Value.WellFormedL.cons_iff] at h ⊢
+      rw [Ty.WellFormedL.cons_iff] at h ⊢
       exact ⟨fun w hw => ihτ w hw (h.1 w hw), h.2.1, fun w hw => ihυ w hw (h.2.2 w hw)⟩
   | bot _ ih =>
       intro h
-      rw [Value.WellFormedL.bot_iff] at h ⊢
+      rw [Ty.WellFormedL.bot_iff] at h ⊢
       exact ih h
   | fnPtr n C τs τ ihs ih =>
       intro h
-      rw [Value.WellFormedL.fnPtr_iff] at h ⊢
+      rw [Ty.WellFormedL.fnPtr_iff] at h ⊢
       exact ⟨fun w hw => ihs w hw (h.1 w hw), ih h.2⟩
-  | symbolic s l => intro _; rw [Value.WellFormedL.symbolic_iff]; trivial
+  | symbolic s l => intro _; rw [Ty.WellFormedL.symbolic_iff]; trivial
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      rw [Value.WellFormedL.ifThenElse_iff] at h ⊢
+      rw [Ty.WellFormedL.ifThenElse_iff] at h ⊢
       exact ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
 
 /-- Closed well-formedness is monotone in the names of `Δ`. -/
-theorem Value.WellFormed.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
-    (hn : ∀ a, a ∈ Δ.names → a ∈ Δ'.names) {τ : Value}
+theorem Ty.WellFormed.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+    (hn : ∀ a, a ∈ Δ.names → a ∈ Δ'.names) {τ : Ty}
     (h : τ.WellFormed D Δ) : τ.WellFormed D Δ' :=
-  ⟨h.1, Value.WellFormedL.tyVarMono hn h.2⟩
+  ⟨h.1, Ty.WellFormedL.tyVarMono hn h.2⟩
 
 /-- Callability is monotone in the call constraints of `Δ`. -/
-theorem Value.CallAt.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+theorem Ty.CallAt.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     {live : Option LftVar → List Nat → Prop}
     (hc : ∀ a, TyVarCall Δ a → TyVarCall Δ' a) :
-    ∀ (τ : Value) {A : List Nat}, τ.CallAt D Δ live A → τ.CallAt D Δ' live A := by
+    ∀ (τ : Ty) {A : List Nat}, τ.CallAt D Δ live A → τ.CallAt D Δ' live A := by
   intro τ
-  induction τ using Value.induct with
-  | lit => intro _ _; simp only [Value.CallAt]
+  induction τ using Ty.induct with
+  | lit => intro _ _; simp only [Ty.CallAt]
   | var a =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact hc a h
   | tuple τs ih =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact fun τ hτ => ih τ hτ (h τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow α τ ih =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact ⟨h.1, ih h.2⟩
   | box τ ih =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact ih h
   | adt T αs τs ih =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
       exact ⟨T_d, hT, hC, hα, fun τ hτ' => ih τ hτ' (hτ τ hτ')⟩
   | cons T n τs υs ihτ ihυ =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact fun υ hυ => ihυ υ hυ (h υ hυ)
   | fnPtr n C τs τ ihs ih =>
       intro _ h
-      simp only [Value.CallAt] at h ⊢
+      simp only [Ty.CallAt] at h ⊢
       exact ⟨fun τ' hτ' => ihs τ' hτ' (h.1 τ' hτ'), ih h.2⟩
   | mutLoan =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | shrLoan =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | resLoan =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | resBorrow =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | bot =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | symbolic =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
   | ifThenElse =>
       intro _ h
-      simp only [Value.CallAt] at h
+      simp only [Ty.CallAt] at h
 
 /-- Moveability is monotone in the move constraints of `Δ`. -/
-theorem Value.isMoveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+theorem Ty.Moveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hm : ∀ a, TyVarMove Δ a → TyVarMove Δ' a) :
-    ∀ {τ : Value}, τ.isMoveable D Δ → τ.isMoveable D Δ' := by
+    ∀ {τ : Ty}, τ.Moveable D Δ → τ.Moveable D Δ' := by
   intro τ
-  induction τ using Value.induct with
+  induction τ using Ty.induct with
   | lit => intro _; trivial
   | var a =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       exact hm a h
   | tuple τs ih =>
       intro h
-      rw [Value.isMoveable_tuple] at h ⊢
+      rw [Ty.isMoveable_tuple] at h ⊢
       exact fun w hw => ih w hw (h w hw)
   | mutBorrow => intro _; trivial
   | shrBorrow => intro _; trivial
@@ -475,19 +475,19 @@ theorem Value.isMoveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
   | box => intro _; trivial
   | mutLoan α τ ih =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       exact ⟨h.1, ih h.2⟩
   | shrLoan α τ ih =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       exact ⟨h.1, ih h.2⟩
   | resLoan α τ_p τ_c β τ_f _ _ ihf =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       exact ⟨h.1, h.2.1, ihf h.2.2⟩
   | adt T αs τs ih =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       obtain ⟨T_d, C, hd, hC, hsel⟩ := h
       refine ⟨T_d, C, hd, hC, ?_⟩
       clear hd hC
@@ -497,20 +497,20 @@ theorem Value.isMoveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
           cases C with
           | nil => trivial
           | cons b bs =>
-              simp only [Values.isMoveableSel] at hsel ⊢
+              simp only [Tys.isMoveableSel] at hsel ⊢
               exact ⟨fun hb => ih τ (List.mem_cons_self ..) (hsel.1 hb),
                 ihs (fun w hw => ih w (List.mem_cons_of_mem _ hw)) bs hsel.2⟩
   | cons T n τs υs _ ihυ =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
-      have key : ∀ (ws : List Value), (∀ w ∈ ws, w ∈ υs) →
-          Values.isMoveable D Δ ws → Values.isMoveable D Δ' ws := by
+      simp only [Ty.Moveable] at h ⊢
+      have key : ∀ (ws : List Ty), (∀ w ∈ ws, w ∈ υs) →
+          Tys.Moveable D Δ ws → Tys.Moveable D Δ' ws := by
         intro ws
         induction ws with
         | nil => intro _ _; trivial
         | cons w ws ihw =>
             intro hsub hws
-            simp only [Values.isMoveable] at hws ⊢
+            simp only [Tys.Moveable] at hws ⊢
             exact ⟨ihυ w (hsub w (List.mem_cons_self ..)) hws.1,
               ihw (fun x hx => hsub x (List.mem_cons_of_mem _ hx)) hws.2⟩
       exact key υs (fun _ hw => hw) h
@@ -519,7 +519,7 @@ theorem Value.isMoveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
   | symbolic => intro _; trivial
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      simp only [Value.isMoveable] at h ⊢
+      simp only [Ty.Moveable] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 
 end BorrowCheck.BC

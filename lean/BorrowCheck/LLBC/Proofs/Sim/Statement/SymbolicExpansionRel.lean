@@ -4,7 +4,7 @@
 
   `Expand-FnPtr` only chooses its opening lifetimes fresh for the lifetimes of the type
   outside its layout annotations, so the BC types of an expansion only coincide with the
-  structural ones up to their layout annotations (`BC.Value.Expand.compat`). The weak
+  structural ones up to their layout annotations (`BC.Ty.Expand.compat`). The weak
   invariants and the LLBC images only depend on layouts, hence are preserved by any
   expansion. Proof-only.
 -/
@@ -26,20 +26,20 @@ open private adt_weak_compat selected_inv child_size selected_child endpoint_not
 
 /-- A BC expansion of a well-formed type is compatible with it. -/
 private theorem bc_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {s : SymbolId} {b : Bool} {τ τ' : BC.Value} (h : BC.Value.Expand s b τ τ')
+    {s : SymbolicId} {b : Bool} {τ τ' : BC.Ty} (h : BC.Ty.Expand s b τ τ')
     (hw : τ.WellFormed D δ) : BC.Compat D τ τ' :=
   (h.compat hD hw.toL (hw.closed _)).symm
 
 /-- A BC expansion of a well-formed type is well formed. -/
 private theorem bc_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {s : SymbolId} {b : Bool} {τ τ' : BC.Value} (h : BC.Value.Expand s b τ τ')
+    {s : SymbolicId} {b : Bool} {τ τ' : BC.Ty} (h : BC.Ty.Expand s b τ τ')
     (hw : τ.WellFormed D δ) : τ'.WellFormed D δ :=
   h.wellFormed hD hw
 
 /-- Every element of a pointwise expansion is the expansion of an element. -/
-private theorem values_expand_mem {s : SymbolId} {b : Bool} {ts ts' : List BC.Value}
-    (h : BC.Values.Expand s b ts ts') {t' : BC.Value} (ht' : t' ∈ ts') :
-    ∃ t ∈ ts, BC.Value.Expand s b t t' := by
+private theorem values_expand_mem {s : SymbolicId} {b : Bool} {ts ts' : List BC.Ty}
+    (h : BC.Tys.Expand s b ts ts') {t' : BC.Ty} (ht' : t' ∈ ts') :
+    ∃ t ∈ ts, BC.Ty.Expand s b t t' := by
   induction h with
   | nil => simp at ht'
   | cons hx _ ih =>
@@ -50,8 +50,8 @@ private theorem values_expand_mem {s : SymbolId} {b : Bool} {ts ts' : List BC.Va
 
 /-- The future views of a loan after an arbitrary expansion. -/
 private theorem futures_weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {s : SymbolId} {b : Bool} {τ τ' : BC.Value} {ts ts' : List BC.Value}
-    (hτ : BC.Value.Expand s b τ τ') (hts : BC.Values.Expand s b ts ts')
+    {s : SymbolicId} {b : Bool} {τ τ' : BC.Ty} {ts ts' : List BC.Ty}
+    (hτ : BC.Ty.Expand s b τ τ') (hts : BC.Tys.Expand s b ts ts')
     (hw : τ.WellFormed D Δ.toBC ∧
       ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t) :
     (τ'.WellFormed D Δ.toBC ∧
@@ -66,7 +66,7 @@ private theorem futures_weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D
 /-- **An arbitrary expansion preserves the weak local checks and the canonical BC
     view's compatibility** (`weak_compat` for the structural expansion). -/
 theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {s : SymbolId} {b : Bool} {v v' : Value} (h : Value.Expand s b v v') :
+    {s : SymbolicId} {b : Bool} {v v' : Value} (h : Value.Expand s b v v') :
     v.WeakWellFormed D Δ → v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   induction h with
   | lit h h' =>
@@ -236,8 +236,8 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | false =>
           cases vis with
           | false => simpa only [Value.toBC] using hcomp.toShape
-          | true => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
-      | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
+          | true => simpa only [Value.toBC, BC.Ty.shape] using hcomp.toShape
+      | true => simpa only [Value.toBC, BC.Ty.shape] using hchild.toShape
   | @resBorrow v v' res ℓ α₀ α β₀ β τ_p τ'_p τ_f_0 τ'_f_0 τ_f τ'_f τ_s τ'_s h h' hp' hs hf₀'
       hf' =>
       subst h h'
@@ -256,45 +256,45 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
       cases res with
       | false =>
-          simp only [Value.toBC, BC.Value.shape]
+          simp only [Value.toBC, BC.Ty.shape]
           exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
       | true =>
-          simp only [Value.toBC, BC.Value.shape]
+          simp only [Value.toBC, BC.Ty.shape]
           exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
   | @activatedResLoan v v' α β τ_p τ'_p τ_c τ'_c τ_f τ'_f v_c v'_c h h' hp' hc' hf' _ ih =>
       subst h h'
       intro hw
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
-      obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Ty.WellFormed.resLoan_iff.mp hw.1
       have hp := bc_compat hD hp' hwp₀
       have hc := bc_compat hD hc' hwc₀
       have hf := bc_compat hD hf' hwf₀
       obtain ⟨hcurrent, hchild⟩ := ih hw.2.1
-      have hnewBC : (BC.Value.resLoan α τ'_p τ'_c β τ'_f).WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.resLoan_iff.mpr
+      have hnewBC : (BC.Ty.resLoan α τ'_p τ'_c β τ'_f).WellFormed D Δ.toBC :=
+        BC.Ty.WellFormed.resLoan_iff.mpr
           ⟨hp.symm.trans (hpc₀.trans hc), hp.symm.trans (hpf₀.trans hf),
             bc_wf hD hp' hwp₀, bc_wf hD hc' hwc₀, bc_wf hD hf' hwf₀, hα₀, hβ₀⟩
       have hnew : (Value.activatedResLoan α τ'_p τ'_c β τ'_f v'_c).WeakWellFormed D Δ :=
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
-      simpa only [Value.toBC, BC.Value.shape] using hc.toShape
+      simpa only [Value.toBC, BC.Ty.shape] using hc.toShape
   | @activatedResBorrow v v' α β τ_p τ'_p τ_f τ'_f v_c v'_c h h' hp' hf' _ ih =>
       subst h h'
       intro hw
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
-      obtain ⟨hpf₀, hwp₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      obtain ⟨hpf₀, hwp₀, hwf₀, hα₀, hβ₀⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hw.1
       have hp := bc_compat hD hp' hwp₀
       have hf := bc_compat hD hf' hwf₀
       obtain ⟨hcurrent, hchild⟩ := ih hw.2.1
-      have hnewBC : (BC.Value.resBorrow α τ'_p β τ'_f).WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.resBorrow_iff.mpr
+      have hnewBC : (BC.Ty.resBorrow α τ'_p β τ'_f).WellFormed D Δ.toBC :=
+        BC.Ty.WellFormed.resBorrow_iff.mpr
           ⟨hp.symm.trans (hpf₀.trans hf), bc_wf hD hp' hwp₀, bc_wf hD hf' hwf₀, hα₀, hβ₀⟩
       have hnew : (Value.activatedResBorrow α τ'_p β τ'_f v'_c).WeakWellFormed D Δ :=
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (.mutBorrow rfl rfl hf hp))⟩
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.toBC, BC.Ty.shape]
       exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
   | @cyclicResLoan v v' vis ℓ Α_c β₀ β τ_f τ'_f τ_s τ'_s v_c v'_c h h' hf' hs _ ih =>
       subst h h'
@@ -410,16 +410,16 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
 
 /-- An arbitrary expansion keeps the instantiated layout (`metadata_layout` for the
     structural expansion). -/
-theorem metadata_layout_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {τ τ' w : BC.Value}
-    {s : SymbolId} {b : Bool} (hD : D.WellFormed) (hw : τ.WellFormedV D Δ.toBC)
-    (hexp : BC.Value.Expand s b τ τ') (h : BC.Compat D (τ.subst Δ.layoutSubst) w)
+theorem metadata_layout_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {τ τ' w : BC.Ty}
+    {s : SymbolicId} {b : Bool} (hD : D.WellFormed) (hw : τ.WellFormedV D Δ.toBC)
+    (hexp : BC.Ty.Expand s b τ τ') (h : BC.Compat D (τ.subst Δ.layoutSubst) w)
     (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ'.subst Δ.layoutSubst) w :=
   (Call.compat_layout hD hw.toL.arityOk (bc_compat hD hexp hw.toWF)).symm.trans h
 
 /-- **An arbitrary expansion retains the exact raw LLBC representation** (`toLLBC` for
     the structural expansion). -/
-theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v v' : Value}
+theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} {v v' : Value}
     (hD : D.WellFormed) (h : Value.Expand s b v v')
     (hΔc : Δ.TypesClosed := by types_closed) :
     ∀ {w : LLBC.Value}, v.WeakWellFormed D Δ → ToLLBC D Δ v w → ToLLBC D Δ v' w := by
@@ -476,8 +476,8 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v
       intro w hw ht
       rw [ToLLBC.cases_iff] at ht ⊢
       obtain ⟨τ, rfl, hcompat⟩ := ht
-      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toV, hw.2.2.1.toV, by simp⟩
+      have htype : (BC.Ty.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toV, hw.2.2.1.toV, by simp⟩
       exact ⟨τ, rfl, metadata_layout_rel hD htype (.mutBorrow rfl rfl hp hc) hcompat⟩
   | @cyclicMutBorrow v v' ℓ Α_c α τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c v_c v'_c h h' _
       hp _ hc _ ih =>
@@ -485,8 +485,8 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v
       intro w hw ht
       rw [ToLLBC.cases_iff] at ht ⊢
       obtain ⟨τ, w_c, rfl, hcompat, ht⟩ := ht
-      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.2.1.toV, hw.2.2.2.2.1.toV, by simp⟩
+      have htype : (BC.Ty.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.2.1.toV, hw.2.2.2.2.1.toV, by simp⟩
       exact ⟨τ, w_c, rfl, metadata_layout_rel hD htype (.mutBorrow rfl rfl hp hc) hcompat,
         ih hw.2.2.1 ht⟩
   | virtualMutLoan h h' _ _ _ ih =>
@@ -521,8 +521,8 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v
       intro w hw ht
       rw [ToLLBC.cases_iff] at ht ⊢
       obtain ⟨τ'', rfl, hc⟩ := ht
-      have htype : (BC.Value.shrBorrow α τ).WellFormedV D Δ.toBC :=
-        BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hw.1.toV, by simp⟩
+      have htype : (BC.Ty.shrBorrow α τ).WellFormedV D Δ.toBC :=
+        BC.Ty.WellFormedV.shrBorrow_iff.mpr ⟨hw.1.toV, by simp⟩
       exact ⟨τ'', rfl, metadata_layout_rel hD htype (.shrBorrow rfl rfl hτ) hc⟩
   | resBorrow h h' hp _ _ _ =>
       subst h h'
@@ -609,7 +609,7 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v
 
 /-- An arbitrary expansion of an environment keeps its exact LLBC image
     (`envToLLBC` for the structural expansion). -/
-theorem envToLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool}
+theorem envToLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (hexp : Env.Expand s b Ω Ω')
     (h : EnvToLLBC D Δ Ω Ω_l) (hΔc : Δ.TypesClosed := by types_closed) :
@@ -654,8 +654,8 @@ private theorem rel_some_right {α β : Type} {R : α → β → Prop} {b : β} 
 
 /-- An expansion of a conditional on the expanded symbol is an expansion of its
     payload. -/
-private theorem expand_ite_same {s : SymbolId} {b bit : Bool} {v₀ v' : Value}
-    {τ_i_0 τ : BC.Value} (h : Value.Expand s b (.ifThenElse s bit v₀ τ_i_0 τ) v') :
+private theorem expand_ite_same {s : SymbolicId} {b bit : Bool} {v₀ v' : Value}
+    {τ_i_0 τ : BC.Ty} (h : Value.Expand s b (.ifThenElse s bit v₀ τ_i_0 τ) v') :
     Value.Expand s b v₀ v' := by
   cases h with
   | ifThenElseSame he hv =>
@@ -671,7 +671,7 @@ private theorem expand_ite_same {s : SymbolId} {b bit : Bool} {v₀ v' : Value}
 
 /-- The children of an expansion are expansions of the children, at an unselected
     node. -/
-private theorem child_rel {s : SymbolId} {b : Bool} {v v' : Value}
+private theorem child_rel {s : SymbolicId} {b : Bool} {v v' : Value}
     (h : Value.Expand s b v v') (hs : selected s v = false) (e : PathElem) :
     Option.Rel (Value.Expand s b) (v.childAt e) (v'.childAt e) := by
   have hlist : ∀ {vs vs' : List Value} (hlen : vs.length = vs'.length),
@@ -779,7 +779,7 @@ private theorem child_rel {s : SymbolId} {b : Bool} {v v' : Value}
 
 /-- Forward reads through an arbitrary expansion use the contracted path
     (`read_forward` for the structural expansion). -/
-theorem read_forward_rel {s : SymbolId} {b : Bool} {v v' out : Value} {P : PathElems}
+theorem read_forward_rel {s : SymbolicId} {b : Bool} {v v' out : Value} {P : PathElems}
     (hr : Read v P out) (h : Value.Expand s b v v') :
     ∃ out', Read v' (contract s v P) out' ∧ Value.Expand s b out out' := by
   induction P generalizing v v' with
@@ -806,7 +806,7 @@ theorem read_forward_rel {s : SymbolId} {b : Bool} {v v' out : Value} {P : PathE
 
 /-- Every read through an arbitrary expansion comes from a source node whose own
     wrapper is retained (`read_back` for the structural expansion). -/
-theorem read_back_rel {s : SymbolId} {b : Bool} {v v' out : Value} {Q : PathElems}
+theorem read_back_rel {s : SymbolicId} {b : Bool} {v v' out : Value} {Q : PathElems}
     (h : Value.Expand s b v v') (hr : Read v' Q out) :
     ∃ P source, Read v P source ∧ contract s v P = Q ∧
       Value.Expand s b source out ∧ selected s source = false := by
@@ -838,7 +838,7 @@ decreasing_by
 
 /-- The mutable-link observations of an unselected node survive an arbitrary
     expansion (`heads` for the structural expansion). -/
-theorem heads_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v v' : Value}
+theorem heads_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} {v v' : Value}
     (hD : D.WellFormed) (h : Value.Expand s b v v') (hw : v.WeakWellFormed D Δ)
     (hs : selected s v = false) :
     WeakHeads.loan v = WeakHeads.loan v' ∧ WeakHeads.borrow v = WeakHeads.borrow v' := by
@@ -890,7 +890,7 @@ theorem heads_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {b : Bool} {v 
       simp [WeakHeads.loan, WeakHeads.borrow]
 
 /-- The bindings of an arbitrary expansion of an environment are pointwise expansions. -/
-theorem bindings_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
+theorem bindings_rel {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
     List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.Expand s b p.2 p'.2)
       Ω.bindings Ω'.bindings := by
   obtain ⟨es⟩ := Ω
@@ -905,7 +905,7 @@ theorem bindings_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s 
       · simp only [List.filterMap_cons]
         exact .cons ⟨rfl, hv⟩ ih
 
-private theorem lookup_forward {s : SymbolId} {b : Bool} {Ω Ω' : Env} {i : Nat} {root : Value}
+private theorem lookup_forward {s : SymbolicId} {b : Bool} {Ω Ω' : Env} {i : Nat} {root : Value}
     (h : Env.Expand s b Ω Ω') (hl : Ω.lookup i = some root) :
     ∃ root', Ω'.lookup i = some root' ∧ Value.Expand s b root root' := by
   obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp (bindings_rel h)
@@ -916,7 +916,7 @@ private theorem lookup_forward {s : SymbolId} {b : Bool} {Ω Ω' : Env} {i : Nat
   refine ⟨(Ω'.bindings[i]'hi').2, ?_, (hget i hi hi').2⟩
   simp only [Env.lookup, List.getElem?_eq_getElem hi', Option.map_some]
 
-private theorem lookup_back {s : SymbolId} {b : Bool} {Ω Ω' : Env} {i : Nat} {root' : Value}
+private theorem lookup_back {s : SymbolicId} {b : Bool} {Ω Ω' : Env} {i : Nat} {root' : Value}
     (h : Env.Expand s b Ω Ω') (hl : Ω'.lookup i = some root') :
     ∃ root, Ω.lookup i = some root ∧ Value.Expand s b root root' := by
   obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp (bindings_rel h)
@@ -927,7 +927,7 @@ private theorem lookup_back {s : SymbolId} {b : Bool} {Ω Ω' : Env} {i : Nat} {
   refine ⟨(Ω.bindings[i]'hi).2, ?_, (hget i hi hi').2⟩
   simp only [Env.lookup, List.getElem?_eq_getElem hi, Option.map_some]
 
-theorem envRead_forward_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} {π : Path} {v : Value}
+theorem envRead_forward_rel {s : SymbolicId} {b : Bool} {Ω Ω' : Env} {π : Path} {v : Value}
     (hexp : Env.Expand s b Ω Ω') (hr : EnvRead Ω π v) :
     ∃ v', EnvRead Ω' (envContract s Ω π) v' ∧ Value.Expand s b v v' := by
   cases hr with
@@ -938,7 +938,7 @@ theorem envRead_forward_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} {π : Path}
       · simpa only [envContract] using hl'
       · simpa only [envContract, hl] using hr'
 
-theorem envRead_back_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} {ρ : Path} {w : Value}
+theorem envRead_back_rel {s : SymbolicId} {b : Bool} {Ω Ω' : Env} {ρ : Path} {w : Value}
     (hexp : Env.Expand s b Ω Ω') (hr : EnvRead Ω' ρ w) :
     ∃ π v, EnvRead Ω π v ∧ envContract s Ω π = ρ ∧
       Value.Expand s b v w ∧ selected s v = false := by
@@ -952,7 +952,7 @@ theorem envRead_back_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env} {ρ : Path} {w
 /-- **An arbitrary expansion preserves weak well-formedness** (`env_weakWellFormed` for
     the structural expansion). -/
 theorem env_weakWellFormed_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {s : SymbolId} {b : Bool} {Ω Ω' : Env} (hw : Ω.WeakWellFormed D Δ Γ)
+    {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (hw : Ω.WeakWellFormed D Δ Γ)
     (hexp : Env.Expand s b Ω Ω') : Ω'.WeakWellFormed D Δ Γ := by
   have hbindings : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ := by
     intro p' hp'
@@ -972,9 +972,9 @@ theorem env_weakWellFormed_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro π ρ ρ' v v' he he' hr hr' hv hv'
     exact he'.symm.trans he
 
-private theorem cyclicMutLoan_source_rel {s : SymbolId} {b : Bool} {v w : Value}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Value}
-    {ts : List BC.Value} (h : Value.Expand s b v w) (hs : selected s v = false)
+private theorem cyclicMutLoan_source_rel {s : SymbolicId} {b : Bool} {v w : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Ty}
+    {ts : List BC.Ty} (h : Value.Expand s b v w) (hs : selected s v = false)
     (he : w = .cyclicMutLoan vis ℓ Α_c α tf ts) :
     ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ Α_c α tf₀ ts₀ := by
   cases h with
@@ -996,9 +996,9 @@ private theorem cyclicMutLoan_source_rel {s : SymbolId} {b : Bool} {v w : Value}
       subst h h'
       cases he
 
-private theorem cyclicResBorrow_source_rel {s : SymbolId} {b : Bool} {v w : Value}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {g tf tp : BC.Value}
-    {ts : List BC.Value} (h : Value.Expand s b v w) (hs : selected s v = false)
+private theorem cyclicResBorrow_source_rel {s : SymbolicId} {b : Bool} {v w : Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {g tf tp : BC.Ty}
+    {ts : List BC.Ty} (h : Value.Expand s b v w) (hs : selected s v = false)
     (he : w = .cyclicResBorrow ℓ Α_c β₀ β g tf tp ts) :
     ∃ g₀ tf₀ tp₀ ts₀, v = .cyclicResBorrow ℓ Α_c β₀ β g₀ tf₀ tp₀ ts₀ := by
   cases h with
@@ -1020,8 +1020,8 @@ private theorem cyclicResBorrow_source_rel {s : SymbolId} {b : Bool} {v w : Valu
       subst h h'
       cases he
 
-private theorem cyclicMutBorrow_target_rel {s : SymbolId} {b : Bool} {w : Value}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value}
+private theorem cyclicMutBorrow_target_rel {s : SymbolicId} {b : Bool} {w : Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {tp₀ tp tc₀ tc : BC.Ty}
     {child : Value} (h : Value.Expand s b (.cyclicMutBorrow ℓ Α_c β tp₀ tp tc₀ tc child) w) :
     ∃ tp₀' tp' tc₀' tc' child', w = .cyclicMutBorrow ℓ Α_c β tp₀' tp' tc₀' tc' child' := by
   cases h with
@@ -1037,9 +1037,9 @@ private theorem cyclicMutBorrow_target_rel {s : SymbolId} {b : Bool} {w : Value}
   | activatedResLoan h | cyclicResLoan h | adtCons h | adt h | botNone h | botSome h
   | fnPtr h => cases h
 
-private theorem cyclicResLoan_target_rel {s : SymbolId} {b : Bool} {w : Value}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {tf : BC.Value}
-    {ts : List BC.Value} {child : Value}
+private theorem cyclicResLoan_target_rel {s : SymbolicId} {b : Bool} {w : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {tf : BC.Ty}
+    {ts : List BC.Ty} {child : Value}
     (h : Value.Expand s b (.cyclicResLoan vis ℓ Α_c β₀ β tf ts child) w) :
     ∃ tf' ts' child', w = .cyclicResLoan vis ℓ Α_c β₀ β tf' ts' child' := by
   cases h with
@@ -1057,7 +1057,7 @@ private theorem cyclicResLoan_target_rel {s : SymbolId} {b : Bool} {w : Value}
 
 /-- **An arbitrary expansion preserves cycle containment** (`env_closedCycles` for the
     structural expansion). -/
-theorem env_closedCycles_rel {s : SymbolId} {b : Bool} {Ω Ω' : Env}
+theorem env_closedCycles_rel {s : SymbolicId} {b : Bool} {Ω Ω' : Env}
     (hclosed : Ω.ClosedCycles) (hexp : Env.Expand s b Ω Ω') : Ω'.ClosedCycles := by
   constructor
   · intro ρ vis ℓ A α tf ts hr

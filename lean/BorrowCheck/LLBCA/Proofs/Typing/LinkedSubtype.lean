@@ -90,7 +90,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
     obtain ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, hpf⟩ := hroot
     apply child_unary (e := .deref)
-    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule hp hpf⟩
+    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, BC.SubtypeM.trans hp hpf⟩
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl

@@ -48,10 +48,10 @@ theorem substFallback_eq_map (σ : BC.Subst) (b : Option BC.Block) :
   | none => rfl
   | some b => rfl
 
-theorem isLitType_subst_eq {σ : BC.Subst} {τ : BC.Value} (h : τ.IsLitType) :
+theorem isLitType_subst_eq {σ : BC.Subst} {τ : BC.Ty} (h : τ.IsLitType) :
     τ.subst σ = τ := by
-  obtain ⟨l, rfl⟩ := BC.Value.IsLitType.exists_lit h
-  simp only [BC.Value.subst]
+  obtain ⟨l, rfl⟩ := BC.Ty.IsLitType.exists_lit h
+  simp only [BC.Ty.subst]
 
 end BorrowCheck.LLBCA.Call
 

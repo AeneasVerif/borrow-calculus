@@ -12,9 +12,9 @@ namespace BorrowCheck.LLBCA.Call
     coverage uses literal membership, including singleton literal types. -/
 theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
-    {τ_lit : BC.Value} {branches : BC.PartialMap BC.Literal.Val BC.Block}
+    {τ_lit : BC.Ty} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block} {Out : Set BC.Outcome}
-    (ha : BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+    (ha : BC.Env.PlaceProj (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       p .immut τ_lit π)
     (hlit : τ_lit.IsLitType)
     (hcover : fallback = none → ∀ lv : BC.Literal.Val, lv.HasType τ_lit →

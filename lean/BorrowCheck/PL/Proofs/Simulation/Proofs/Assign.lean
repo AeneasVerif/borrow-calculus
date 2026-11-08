@@ -73,7 +73,7 @@ theorem Assign.sim {S : State} {Ω Ω₁ Ω₂ : LLBC.Env} {n : Nat} {p : BC.Pla
   exact ⟨⟨Hr₂, S₁.env⟩, PL.EvalStmt.assign rfl hev hpl hvc hW rfl, henv', hcl', σ', hsep', hrel'⟩
 
 theorem Free.sim {S : State} {Ω Ω₁ : LLBC.Env} {n : Nat} {p : BC.Place}
-    {v : LLBC.Value} {id_box : LLBC.BoxId} {ρ : LLBC.Path} {τ_bot : BC.Value}
+    {v : LLBC.Value} {id_box : LLBC.BoxId} {ρ : LLBC.Path} {τ_bot : BC.Ty}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hplace : LLBC.Place Ω p .mut (.box id_box v) ρ)

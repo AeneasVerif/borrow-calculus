@@ -35,11 +35,11 @@ theorem exists_freshLoanSet (Λ : Finset LoanId) : ∃ ℓ, ℓ ∉ Λ := by
 abbrev Value.FieldsLive (Γ : LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ v
 
-abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Value) : Prop :=
-  BC.Value.AllValidLifetimes Γ τ
+abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Ty) : Prop :=
+  BC.Ty.ValidLifetimes Γ τ
 
-private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Value}
-    (h : τ.AllValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
+private theorem BC.Ty.ValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Ty}
+    (h : τ.ValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
   exact h
 
 private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
@@ -48,7 +48,7 @@ private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
 
 def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (Ω : Env) (Λ : Finset LoanId)
-    (source : Value) (targetTy : BC.Value) (allowDead : Bool := false) : Prop :=
+    (source : Value) (targetTy : BC.Ty) (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
     Subtype D Δ Γ Α Λ source target ∧
     target.toBC = targetTy ∧
@@ -60,7 +60,7 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
 
 def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : BC.LftSet) (Ω : Env)
-    (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value)
+    (Λ : Finset LoanId) (source : Value) (targetTy : BC.Ty)
     (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
     Subtype D Δ Γ Α Λ source target ∧

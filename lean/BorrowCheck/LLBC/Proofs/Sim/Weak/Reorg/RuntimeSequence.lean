@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.WeakWellFormed.virtual_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {α₀ α : Lifetime} {β : Option Lifetime} {v vf : Value}
-    {tf : BC.Value} {ts : List BC.Value} {Α : BC.LftSet}
+    {tf : BC.Ty} {ts : List BC.Ty} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π (.virtualMutLoan α₀ α v tf ts))
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet v (tf :: ts) vf)
@@ -27,7 +27,7 @@ theorem Env.WeakWellFormed.virtual_giveBack
     (hprep.read hparent.readback).1
   have hshape : (Value.virtualMutLoan α₀ α vf tf ts).toBC.shape =
       (Value.fakeMutLoan β vf).toBC.shape := by
-    simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
+    simp [Value.toBC, BC.Ty.shape, hseq.latest_toBC]
   apply (hparent.replace hw).weak_runtime_metadata hparent.readback hprep hnew
   · exact BC.Compat.ofShapeRec (hprep.read hparent.readback).toBC hnew.toBC
       (hprep.read hparent.readback).toBC_closed hnew.toBC_closed hshape

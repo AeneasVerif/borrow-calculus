@@ -29,7 +29,7 @@ open BorrowCheck.BC (LftCtx)
     constraints of `Δ` are kept, and every new constraint is on a name that
     `Δ` does not contain. -/
 structure TyVarCtx.FreshExt (Δ Δ' : TyVarCtx) : Prop where
-  types : ∀ {a : String} {τ : BC.Value}, Δ.types a = some τ → Δ'.types a = some τ
+  types : ∀ {a : String} {τ : BC.Ty}, Δ.types a = some τ → Δ'.types a = some τ
   constraints : ∀ {c : BC.TyVarConstraint}, c ∈ Δ.constraints → c ∈ Δ'.constraints
   fresh : ∀ {c : BC.TyVarConstraint}, c ∈ Δ'.constraints → Δ.Contains c.name →
     c ∈ Δ.constraints
@@ -70,24 +70,24 @@ end TyVarCtx.FreshExt
 variable {D : BC.DeclCtx}
 
 theorem HasType.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {v : Value}
-    {τ : BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ') (h : HasType D Δ Γ Α v τ) :
+    {τ : BC.Ty} (hΔ : TyVarCtx.FreshExt Δ Δ') (h : HasType D Δ Γ Α v τ) :
     HasType D Δ' Γ Α v τ :=
   BC.Subtype.tyVarMono hΔ.forget h
 
 theorem subtypeSequence.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {τ_f : BC.Value} {τs : List BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
+    {τ_f : BC.Ty} {τs : List BC.Ty} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : subtypeSequence D Δ Γ Α τ_f τs) : subtypeSequence D Δ' Γ Α τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
   | cons τ τs ih => exact ⟨BC.Subtype.tyVarMono hΔ.forget h.1, ih h.2⟩
 
 theorem relatedMutb.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {α_l₀ α_b₀ : Lifetime}
-    {τ_f τ_p : BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
+    {τ_f τ_p : BC.Ty} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) : relatedMutb D Δ' Γ α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, BC.Subtype.tyVarMono hΔ.forget h.2⟩
 
 theorem SharedSubtypeVT.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {v : Value}
-    {τ : BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ') (h : SharedSubtypeVT D Δ Γ v τ) :
+    {τ : BC.Ty} (hΔ : TyVarCtx.FreshExt Δ Δ') (h : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ' Γ v τ := by
   induction h with
   | lit hv hτ hs => exact .lit hv hτ (hs.tyVarMono hΔ.forget)
@@ -265,19 +265,19 @@ theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     intros; rename_i hv hf
     exact .cyclicResBorrow hv (hf.tyVarMono hΔ.forget)
 
-private theorem wfRec_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ') {τ : BC.Value}
-    (h : BC.Value.WellFormedL D Δ.toBC τ) : BC.Value.WellFormedL D Δ'.toBC τ :=
-  BC.Value.WellFormedL.tyVarMono hΔ.names h
+private theorem wfRec_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ') {τ : BC.Ty}
+    (h : BC.Ty.WellFormedL D Δ.toBC τ) : BC.Ty.WellFormedL D Δ'.toBC τ :=
+  BC.Ty.WellFormedL.tyVarMono hΔ.names h
 
 private theorem wfRecs_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ')
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.WellFormedL D Δ.toBC τ) :
-    ∀ τ ∈ τs, BC.Value.WellFormedL D Δ'.toBC τ :=
+    {τs : List BC.Ty} (h : ∀ τ ∈ τs, BC.Ty.WellFormedL D Δ.toBC τ) :
+    ∀ τ ∈ τs, BC.Ty.WellFormedL D Δ'.toBC τ :=
   fun τ hτ => wfRec_ext hΔ (h τ hτ)
 
 /-- The function-pointer clause of `Value.WellFormed` only uses BC judgements,
     all monotone in `Δ`. -/
 private theorem fnPtr_wf_ext {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead : Bool} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {allowDead : Bool} {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hΔ : TyVarCtx.FreshExt Δ Δ')
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ' Γ Α allowDead := by
@@ -285,15 +285,15 @@ private theorem fnPtr_wf_ext {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   obtain ⟨f_d, hf, hlen, ⟨n, C, τs_fn, τ', he, κs, hκ, hsig, hcall, hsat⟩, hwfn, hwfτ,
     hsym, hval, hmove, hforget, hcallτ, hinst, hpin, hwf0, hshape⟩ := hwf
   refine ⟨f_d, hf, hlen, ⟨n, C, τs_fn, τ', he, κs, hκ, hsig.tyVarMono hΔ.forget,
-    BC.Value.CallAt.tyVarMono hΔ.call _ hcall, hsat⟩, wfRec_ext hΔ hwfn,
-    fun τ hτ => BC.Value.WellFormed.tyVarMono hΔ.names (hwfτ τ hτ), hsym, hval,
-    fun j τ_j hj hc => BC.Value.isMoveable.tyVarMono hΔ.move (hmove j τ_j hj hc),
+    BC.Ty.CallAt.tyVarMono hΔ.call _ hcall, hsat⟩, wfRec_ext hΔ hwfn,
+    fun τ hτ => BC.Ty.WellFormed.tyVarMono hΔ.names (hwfτ τ hτ), hsym, hval,
+    fun j τ_j hj hc => BC.Ty.Moveable.tyVarMono hΔ.move (hmove j τ_j hj hc),
     fun j τ_j hj hc => (hforget j τ_j hj hc).tyVarMono hΔ.forget,
-    fun j τ_j hj hc => BC.Value.CallAt.tyVarMono hΔ.call _ (hcallτ j τ_j hj hc),
+    fun j τ_j hj hc => BC.Ty.CallAt.tyVarMono hΔ.call _ (hcallτ j τ_j hj hc),
     fun γ hγ j τ_j hj => ?_, hpin.tyVarMono hΔ.forget, wfRec_ext hΔ hwf0, hshape⟩
   obtain ⟨τ'_j, hinst', hwf', hm', hf'⟩ := hinst γ hγ j τ_j hj
-  exact ⟨τ'_j, hinst', BC.Value.WellFormed.tyVarMono hΔ.names hwf',
-    fun hc => BC.Value.isMoveable.tyVarMono hΔ.move (hm' hc),
+  exact ⟨τ'_j, hinst', BC.Ty.WellFormed.tyVarMono hΔ.names hwf',
+    fun hc => BC.Ty.Moveable.tyVarMono hΔ.move (hm' hc),
     fun hc => (hf' hc).tyVarMono hΔ.forget⟩
 
 /-- **Local well-formedness survives a fresh type-variable extension.** The
@@ -331,7 +331,7 @@ theorem Value.WellFormed.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.Lft
         | var name w =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := hwf
             exact ⟨τ, hΔ.types hlookup, ih hwfInner (by simp at hsize; omega),
-              htype.tyVarExt hΔ, hfrozen, BC.Value.WellFormed.tyVarMono hΔ.names hwfτ,
+              htype.tyVarExt hΔ, hfrozen, BC.Ty.WellFormed.tyVarMono hΔ.names hwfτ,
               fun hc => (hforget (hΔ.forget_back ⟨τ, hlookup⟩ hc)).tyVarExt hΔ⟩
         | tuple vs => exact listKey vs (by simp at hsize; omega) hwf
         | mutLoan _ _ _ _ _ _ =>
@@ -411,20 +411,20 @@ theorem Value.WellFormed.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.Lft
     (see the spike report, S1). -/
 theorem TyVarCtx.WellFormed.freshExt {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     (h : TyVarCtx.WellFormed D Δ Γ) (hΔ : TyVarCtx.FreshExt Δ Δ')
-    (hnew : ∀ {a : String} {τ : BC.Value}, Δ'.types a = some τ → ¬ Δ.Contains a →
-      τ.hasNoVariable ∧ τ.symbols = ∅ ∧ τ.WellFormed D BC.TyVarCtx.empty ∧
+    (hnew : ∀ {a : String} {τ : BC.Ty}, Δ'.types a = some τ → ¬ Δ.Contains a →
+      τ.hasNoVariable ∧ τ.symbolicIds = ∅ ∧ τ.WellFormed D BC.TyVarCtx.empty ∧
         τ.AllFrozen Γ)
     (hcopy : ∀ {a : String}, TyVarCopy Δ' a → ¬ Δ.Contains a →
       ∃ τ, Δ'.types a = some τ ∧ BC.Copyable D BC.TyVarCtx.empty τ)
     (hmove : ∀ {a : String}, TyVarMove Δ' a → ¬ Δ.Contains a →
-      ∃ τ, Δ'.types a = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty)
+      ∃ τ, Δ'.types a = some τ ∧ τ.Moveable D BC.TyVarCtx.empty)
     (hforget : ∀ {a : String}, TyVarForget Δ' a → ¬ Δ.Contains a →
       ∃ τ, Δ'.types a = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ false τ) :
     TyVarCtx.WellFormed D Δ' Γ := by
   classical
   /- An entry of `Δ'` is either an old entry (unchanged) or a new one. -/
-  have hsplit : ∀ {a : String} {τ : BC.Value}, Δ'.types a = some τ →
+  have hsplit : ∀ {a : String} {τ : BC.Ty}, Δ'.types a = some τ →
       Δ.types a = some τ ∨ ¬ Δ.Contains a := by
     intro a τ ha
     by_cases hc : Δ.Contains a
@@ -440,7 +440,7 @@ theorem TyVarCtx.WellFormed.freshExt {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     · exact h.concrete ho
     · exact (hnew ha hn).1
   · rcases hsplit ha with ho | hn
-    · exact h.symbols ho
+    · exact h.symbolicIds ho
     · exact (hnew ha hn).2.1
   · rcases hsplit ha with ho | hn
     · exact h.typesWf ho

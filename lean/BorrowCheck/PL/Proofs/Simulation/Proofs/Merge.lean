@@ -237,7 +237,7 @@ theorem AM.ops : AgreeOps D AM where
 
 section MergeEnv
 
-variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Value} {w : LLBC.Value}
+variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Ty} {w : LLBC.Value}
 
 /-- The node `w` has the children `vs`, reached by fields. -/
 structure Node (w : LLBC.Value) (vs : List LLBC.Value) : Prop where
@@ -470,7 +470,7 @@ theorem pendEnv_eq (tmp : String) (φs : List BlockId) :
 
 /-- The facts of the old (pushed) state used by the merge. -/
 structure MgSetup (D : BC.DeclCtx) (Ω : LLBC.Env) (tmp : String) (vs : List LLBC.Value)
-    (τ : BC.Value) (w : LLBC.Value) (Ω_l : Env) (σ : IdSubst) (φ : BlockId)
+    (τ : BC.Ty) (w : LLBC.Value) (Ω_l : Env) (σ : IdSubst) (φ : BlockId)
     (φs : List BlockId) : Prop where
   node : Node w vs
   env : EnvInv D ((consNamedList tmp vs.reverse Ω).cons (.named tmp) (.bot τ))
@@ -489,7 +489,7 @@ structure MgSetup (D : BC.DeclCtx) (Ω : LLBC.Env) (tmp : String) (vs : List LLB
 
 section MergeLoc
 
-variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Value} {w : LLBC.Value}
+variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Ty} {w : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {φs : List BlockId}
 
 namespace MgSetup
@@ -720,7 +720,7 @@ theorem _root_.BorrowCheck.PL.HeapRead.transfer {H₁ H₂ : Heap} {q : Path} {x
 
 section MergeRel
 
-variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Value} {w : LLBC.Value}
+variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Ty} {w : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {φs : List BlockId}
 
 namespace MgSetup
@@ -1014,7 +1014,7 @@ theorem mapM_layoutCompat :
 
 section MergeLocal
 
-variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Value} {w : LLBC.Value}
+variable {Ω : LLBC.Env} {tmp : String} {vs : List LLBC.Value} {τ : BC.Ty} {w : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {φs : List BlockId} {H₁ H₂ : Heap} {w_l : Value}
   {vs_l : List Value}
 
@@ -1080,7 +1080,7 @@ theorem localOK
       change j = 0 at h0
       subst h0
       exact hne _ (read_bot_inv (EnvRead.cons_zero.mp hb)).2
-    have htr : ∀ {π' : Path} {τ' : BC.Value} {v' : Value}, x_l = .ptr π' τ' →
+    have htr : ∀ {π' : Path} {τ' : BC.Ty} {v' : Value}, x_l = .ptr π' τ' →
         HeapRead H₁ π' v' → HeapRead H₂ π' v' := by
       intro π' τ' v' hxp hh
       obtain ⟨h1, h2⟩ := hnp _ _ _ (hxp ▸ hx)

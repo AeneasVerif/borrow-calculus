@@ -42,10 +42,10 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
-    Endable D Δ (Γ.killSet Alpha) Ω := by
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC) :
+    Endable D Δ (Γ.kill Alpha) Ω := by
   intro x v hp
-  have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.killSet Alpha) :=
+  have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.kill Alpha) :=
     hall x v.toBC (bindingsToBC_mem_named hp)
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
@@ -59,7 +59,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (hTyFrozen : ∀ {name : String} {τ : BC.Value},
+    (hTyFrozen : ∀ {name : String} {τ : BC.Ty},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (hTyForget : ∀ {name : String},
       TyVarForget Δ name →
@@ -128,67 +128,67 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha) Ω)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
-      Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
+      Γ.frozen ⊆ (Γ.kill Alpha).frozen := by
     rw [hgroup.killSet_frozen]
-  have hallFrozen : ∀ {τ : BC.Value},
-      τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
+  have hallFrozen : ∀ {τ : BC.Ty},
+      τ.AllFrozen Γ → τ.AllFrozen (Γ.kill Alpha) := by
     intro τ hτ
     have hopt : ∀ {β : Option BC.LftVar},
         BC.LftFrozenOptOrBound Γ β →
-        BC.LftFrozenOptOrBound (Γ.killSet Alpha) β := by
+        BC.LftFrozenOptOrBound (Γ.kill Alpha) β := by
       intro β hβ
       rcases β with _ | ⟨β⟩ | b
       · exact hβ
       · exact hfrozenSubset hβ
       · exact hβ
-    induction τ using BC.Value.induct with
-    | lit => simp only [BC.Value.AllFrozen]
-    | var => simp only [BC.Value.AllFrozen]
+    induction τ using BC.Ty.induct with
+    | lit => simp only [BC.Ty.AllFrozen]
+    | var => simp only [BC.Ty.AllFrozen]
     | tuple τs ihs =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         intro τ hmem
         exact ihs τ hmem (hτ τ hmem)
     | mutBorrow β τ_p τ_c ihp ihc =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ihp hτ.2.1, ihc hτ.2.2⟩
     | shrBorrow β τ ih
     | mutLoan β τ ih
     | shrLoan β τ ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ih hτ.2⟩
     | resLoan α p c β f ihp ihc ihf =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihc hτ.2.2.2.1, ihf hτ.2.2.2.2⟩
     | resBorrow α p β f ihp ihf =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihf hτ.2.2.2⟩
     | box τ ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ih hτ
     | fnPtr n C τs τ ihs ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨fun α hα => hfrozenSubset (hτ.1 α hα),
           fun τ' hτ' => ihs τ' hτ' (hτ.2.1 τ' hτ'), ih hτ.2.2⟩
     | adt T αs τs ihs =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),
           fun τ' hτ' => ihs τ' hτ' (hτ.2 τ' hτ')⟩
     | cons T n τs υs ihτ ihυ =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
-    | bot => simp only [BC.Value.AllFrozen]
-    | symbolic => simp only [BC.Value.AllFrozen]
+    | bot => simp only [BC.Ty.AllFrozen]
+    | symbolic => simp only [BC.Ty.AllFrozen]
     | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨ih₀ hτ.1, ih₁ hτ.2⟩
   have hfrozenCtx :
-      BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
+      BC.Ctx.Le Γ.frozenOnly (Γ.kill Alpha).frozenOnly := by
     constructor
     · intro c hc
       have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
@@ -196,7 +196,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
           (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩)
     · intro β hβ
-      exact BC.LftDead.mem rfl (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
+      exact BC.LftDead.dead rfl (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   have hsame : Env.CyclicPairsSameFrame Ω := by
     constructor
@@ -243,8 +243,8 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
   hinv.toReorgInvariantOf hgroup
     (Endable.endableOrNoHard (Env.SimInvariant.endable_of_toBC

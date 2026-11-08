@@ -19,7 +19,7 @@ simulation lemmas, so — per
 namespace BorrowCheck.BC
 
 /-- A lifetime of a type is frozen, or bound by an enclosing function-pointer
-    binder: `Value.AllFrozen` recurses structurally into the bodies of function
+    binder: `Ty.AllFrozen` recurses structurally into the bodies of function
     pointers, whose bound lifetimes are instantiated with frozen lifetimes when
     the pointer is called (as `LLBCA.LftFrozenOrBound`). -/
 def LftFrozenOptOrBound (Γ : LftCtx) : Option LftVar → Prop
@@ -34,7 +34,7 @@ def LftFrozenOptOrBound (Γ : LftCtx) : Option LftVar → Prop
 
 /-- Every semantically inspected lifetime is frozen; constructor layout
     arguments are not inspected. -/
-def Value.AllFrozen (Γ : LftCtx) : Value → Prop
+def Ty.AllFrozen (Γ : LftCtx) : Ty → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, τ.AllFrozen Γ

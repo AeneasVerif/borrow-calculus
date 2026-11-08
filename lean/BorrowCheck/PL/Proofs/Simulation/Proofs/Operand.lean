@@ -163,7 +163,7 @@ theorem Copy.layoutWf {v w : LLBC.Value} (h : LLBC.Copy D v w) (hwf : LayoutWf D
 /-- Every shared borrow of a copy comes from a shared borrow of the source, along
     fields and shared-loan contents. -/
 theorem Copy.sb_bwd {v w : LLBC.Value} (h : LLBC.Copy D v w) :
-    ∀ {X : LLBC.PathElems} {ℓ : LLBC.LoanId} {τ' : BC.Value},
+    ∀ {X : LLBC.PathElems} {ℓ : LLBC.LoanId} {τ' : BC.Ty},
       LLBC.Read w X (.shrBorrow ℓ τ') →
       ∃ X' τ, LLBC.Read v X' (.shrBorrow ℓ τ) ∧ BC.Compat D τ τ' ∧
         ∀ e ∈ X', e ≠ LLBC.PathElem.cycle := by
@@ -323,7 +323,7 @@ theorem read_lit_inv {lv : BC.Literal.Val} {X : LLBC.PathElems} {x : LLBC.Value}
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
   | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
 
-theorem read_fnPtr_inv {f : String} {τs : List BC.Value} {X : LLBC.PathElems}
+theorem read_fnPtr_inv {f : String} {τs : List BC.Ty} {X : LLBC.PathElems}
     {x : LLBC.Value} (h : LLBC.Read (.fnPtr f τs) X x) : X = [] ∧ x = .fnPtr f τs := by
   cases h with
   | base hX hx => exact ⟨hX, hx⟩
@@ -368,7 +368,7 @@ theorem VInv.pushLit {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp 
 
 /-- Pushing a function pointer to a declared function. -/
 theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp Hv Ω_p Ω)
-    {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} (hf : D.HasFunDecl f f_d)
+    {f : String} {f_d : BC.FunDecl} {τs : List BC.Ty} (hf : D.HasFunDecl f f_d)
     (hlen : τs.length = f_d.typeVars.length) :
     ∃ φ, φ ∉ Hv.dom ∧ VInv D S tmp (Hv.update φ (.value (.fnPtr f τs)))
       (.binding tmp φ :: Ω_p) (Ω.cons (.named tmp) (.fnPtr f τs)) := by

@@ -22,14 +22,14 @@ theorem InitialViews.loan_eq
 
 theorem InitialViews.cyclicBorrow_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    {v w : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
     (h : InitialViews D Δ Γ v (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) :
     ∃ c, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ InitialViews D Δ Γ c w :=
   h.invert_back
 
 theorem InitialViews.hasType
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {v w : Value} {τ : BC.Ty}
     (h : InitialViews D Δ Γ v w)
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht

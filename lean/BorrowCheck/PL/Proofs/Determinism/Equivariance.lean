@@ -317,7 +317,7 @@ theorem PopFrame.rename (σ : BlockRenaming) {S S' : State} (h : PopFrame S S') 
       rw [Heap.rename_update, Block.rename_freed]
 
 theorem CallInit.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
-    {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+    {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
     {ops : List BC.Operand} {S_e : State} {b : BC.Block}
     (h : CallInit D S f αs τs ops S_e b) :
     CallInit D (S.rename σ) f αs τs ops (S_e.rename σ) b := by

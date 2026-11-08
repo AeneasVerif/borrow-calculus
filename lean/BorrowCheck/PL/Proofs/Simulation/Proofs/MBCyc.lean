@@ -14,28 +14,28 @@ at `Pi_l` replaced by `CML ℓ τ_l`. Old and new values are related by
 back along `cG`. -/
 
 /-- The jump steps of the rule. -/
-def CJump (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) (u u' : LLBC.Value) :
+def CJump (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) (u u' : LLBC.Value) :
     Prop :=
   (u = .mutBorrow ℓ v ∧ u' = .cyclicMutBorrow ℓ τ_b v') ∨
     (u = .mutLoan ℓ τ_l ∧ u' = .cyclicMutLoan ℓ τ_l)
 
 /-- The loan jump alone. -/
-def CJumpL (ℓ : LLBC.LoanId) (τ_l : BC.Value) (u u' : LLBC.Value) : Prop :=
+def CJumpL (ℓ : LLBC.LoanId) (τ_l : BC.Ty) (u u' : LLBC.Value) : Prop :=
   u = .mutLoan ℓ τ_l ∧ u' = .cyclicMutLoan ℓ τ_l
 
 /-- The relation of the rule. -/
-abbrev CRel (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) :
+abbrev CRel (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (CJump ℓ v v' τ_l τ_b)
 
 /-- Root agreement: a congruence or one of the two jumps. -/
-def CAgree (D : BC.DeclCtx) (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value)
+def CAgree (D : BC.DeclCtx) (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty)
     (w w' : LLBC.Value) : Prop :=
   Agree D NoNode (CJump ℓ v v' τ_l τ_b) w w' ∨ CJump ℓ v v' τ_l τ_b w w'
 
 /-- The premises of the rule together with the old invariant. -/
 structure CSetup (D : BC.DeclCtx) (Ω Ω' : LLBC.Env) (π_b : LLBC.Path) (Pi_l : LLBC.PathElems)
-    (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hb : LLBC.EnvRead Ω π_b (.mutBorrow ℓ v)
   hr : LLBC.Read v Pi_l (.mutLoan ℓ τ_l)
@@ -68,7 +68,7 @@ theorem Skel.monoJ {N J J' : LLBC.Value → LLBC.Value → Prop}
   | box hv hv' _ ih => exact .box hv hv' ih
 
 variable {D : BC.DeclCtx} {Ω Ω' : LLBC.Env} {π_b : LLBC.Path} {Pi_l : LLBC.PathElems}
-  {ℓ : LLBC.LoanId} {v v' : LLBC.Value} {τ_l τ_b : BC.Value}
+  {ℓ : LLBC.LoanId} {v v' : LLBC.Value} {τ_l τ_b : BC.Ty}
 
 /-! ## Paths -/
 

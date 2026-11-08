@@ -93,18 +93,18 @@ theorem Values.Exposed.of_get {vs : List Value} (h : ∀ i (hi : i < vs.length),
 /-! ### One realization step -/
 
 /-- An annotation is replaced by one of its erasures. -/
-def AnnotStep (D : BC.DeclCtx) (Γ : LftCtx) (x x' : BC.Value) : Prop :=
+def AnnotStep (D : BC.DeclCtx) (Γ : LftCtx) (x x' : BC.Ty) : Prop :=
   ∃ F, BC.SnapErasure D Γ F x x'
 
 /-- A view sequence is kept, or extended by one erasure of its latest view. -/
-def SuffixStep (D : BC.DeclCtx) (Γ : LftCtx) (b : BC.Value) (τs τs' : List BC.Value) :
+def SuffixStep (D : BC.DeclCtx) (Γ : LftCtx) (b : BC.Ty) (τs τs' : List BC.Ty) :
     Prop :=
   τs' = τs ∨ ∃ e, τs' = τs ++ [e] ∧ AnnotStep D Γ (latestFuture b τs) e
 
-theorem AnnotStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {x : BC.Value} : AnnotStep D Γ x x :=
+theorem AnnotStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {x : BC.Ty} : AnnotStep D Γ x x :=
   ⟨∅, .refl⟩
 
-theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs : List BC.Value} :
+theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Ty} {τs : List BC.Ty} :
     SuffixStep D Γ b τs τs :=
   Or.inl rfl
 
@@ -127,54 +127,54 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
       v = .fakeMutLoan α c → w = .fakeMutLoan α c' → Value.Realized D Γ c c' →
       Value.Realized D Γ v w
   | mutBorrow : ∀ {v w c c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value},
+      {τ_p_0 τ_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p c → w = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' →
       Value.Realized D Γ c c' → Value.Realized D Γ v w
   | shrLoan : ∀ {v w c c' : Value} {vis vis' : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan vis ℓ α c → w = .shrLoan vis' ℓ α c' →
       (vis' = vis ∨ vis' = false) → Value.Realized D Γ c c' → Value.Realized D Γ v w
   | adt : ∀ {v w : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value},
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs ws : List Value},
       v = .adt T n cons αs τs vs → w = .adt T n cons αs τs ws →
       (hlen : vs.length = ws.length) →
       (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
       Value.Realized D Γ v w
-  | ifThenElse : ∀ {v w c c' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ τ' : BC.Value},
+  | ifThenElse : ∀ {v w c c' : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ τ' : BC.Ty},
       v = .ifThenElse s b c τ_i_0 τ → w = .ifThenElse s b c' τ_i_0 τ' →
       Value.Realized D Γ c c' → AnnotStep D Γ τ τ' → Value.Realized D Γ v w
   | mutLoan : ∀ {v w : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs τs' : List BC.Value},
+      {τ_f : BC.Ty} {τs τs' : List BC.Ty},
       v = .mutLoan vis ℓ α₀ α τ_f τs → w = .mutLoan vis ℓ α₀ α τ_f τs' →
       SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
   | virtualMutLoan : ∀ {v w c : Value} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs τs' : List BC.Value},
+      {τ_f : BC.Ty} {τs τs' : List BC.Ty},
       v = .virtualMutLoan α₀ α c τ_f τs → w = .virtualMutLoan α₀ α c τ_f τs' →
       SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
   | cyclicMutLoan : ∀ {v w : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value},
+      {α : Option Lifetime} {τ_f : BC.Ty} {τs τs' : List BC.Ty},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τs → w = .cyclicMutLoan vis ℓ Α_c α τ_f τs' →
       SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
   | resLoan : ∀ {v w c c' : Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-      {α β : Option Lifetime} {p f : BC.Value} {ts ts' : List BC.Value},
+      {α β : Option Lifetime} {p f : BC.Ty} {ts ts' : List BC.Ty},
       v = .resLoan res ℓ α₀ α p c vis β₀ β f ts →
       w = .resLoan res ℓ α₀ α p c' vis β₀ β f ts' →
       Value.Realized D Γ c c' → SuffixStep D Γ f ts ts' → Value.Realized D Γ v w
   | cyclicResLoan : ∀ {v w c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β₀ β : Lifetime} {f : BC.Value} {ts ts' : List BC.Value},
+      {β₀ β : Lifetime} {f : BC.Ty} {ts ts' : List BC.Ty},
       v = .cyclicResLoan vis ℓ Α_c β₀ β f ts c → w = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c →
       SuffixStep D Γ f ts ts' → Value.Realized D Γ v w
   | resBorrow : ∀ {v w : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-      {β : Option Lifetime} {p f₀ f : BC.Value} {ts ts' : List BC.Value},
+      {β : Option Lifetime} {p f₀ f : BC.Ty} {ts ts' : List BC.Ty},
       v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f → w = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f →
       SuffixStep D Γ p ts ts' → Value.Realized D Γ v w
   | cyclicResBorrow : ∀ {v w : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β : Option Lifetime} {f₀ f p : BC.Value} {ts ts' : List BC.Value},
+      {β : Option Lifetime} {f₀ f p : BC.Ty} {ts ts' : List BC.Ty},
       v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts → w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' →
       SuffixStep D Γ p ts ts' → Value.Realized D Γ v w
-  | activatedResLoan : ∀ {v w u : Value} {α β : Option Lifetime} {p c f f' : BC.Value},
+  | activatedResLoan : ∀ {v w u : Value} {α β : Option Lifetime} {p c f f' : BC.Ty},
       v = .activatedResLoan α p c β f u → w = .activatedResLoan α p c β f' u →
       AnnotStep D Γ f f' → Value.Realized D Γ v w
-  | activatedResBorrow : ∀ {v w u : Value} {α β : Option Lifetime} {p p' f : BC.Value},
+  | activatedResBorrow : ∀ {v w u : Value} {α β : Option Lifetime} {p p' f : BC.Ty},
       v = .activatedResBorrow α p β f u → w = .activatedResBorrow α p' β f u →
       AnnotStep D Γ p p' → Value.Realized D Γ v w
 
@@ -204,14 +204,14 @@ theorem HiddenJustified.of_subsumed {Γ : LftCtx} {F Α : BC.LftSet} {α : Optio
 
 /-- `latestFuture_bcWellFormed` for a suffix whose entries are well formed alongside
     another fact (as in the weak invariant of loans and reserved borrows). -/
-theorem latestFuture_bcWellFormed_and {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}
-    {τs : List BC.Value} {P : BC.Value → Prop} (hb : b.WellFormed D Δ)
+theorem latestFuture_bcWellFormed_and {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Ty}
+    {τs : List BC.Ty} {P : BC.Ty → Prop} (hb : b.WellFormed D Δ)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ ∧ P τ) : (latestFuture b τs).WellFormed D Δ :=
   latestFuture_bcWellFormed hb fun τ hτ => (hτs τ hτ).1
 
 /-- Appending an erasure of the latest view to a well-formed view sequence. -/
 theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α F : BC.LftSet} {b e : BC.Value} {τs : List BC.Value}
+    {Α F : BC.LftSet} {b e : BC.Ty} {τs : List BC.Ty}
     (hD : D.WellFormed) (hseq : subtypeSequence D Δ Γ Α b τs)
     (hb : b.WellFormed D Δ.toBC) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hFA : BC.AlphaRetarget Γ F Α) (he : BC.SnapErasure D Γ F (latestFuture b τs) e) :
@@ -230,7 +230,7 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- A realized value lies below the erasure it realizes; with well-formed images this
     makes it compatible with the source image. -/
 theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
-    {x y e : BC.Value} (hD : D.WellFormed) (hy : BC.Subtype D Δ.toBC Γ ∅ y e)
+    {x y e : BC.Ty} (hD : D.WellFormed) (hy : BC.Subtype D Δ.toBC Γ ∅ y e)
     (he : BC.SnapErasure D Γ F x e) (hx : x.WellFormed D Δ.toBC)
     (hyw : y.WellFormedL D Δ.toBC) (hyc : y.Closed := by lcv_close) : BC.Compat D y x :=
   .trans (hy.toCompatRec hD hyw hyc) (he.compat hD hx).symm
@@ -239,7 +239,7 @@ theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.Lf
     exposed value in permissive mode, at an index covered by the value's local index,
     is realized by a well-formed value whose image lies below it at the empty index. -/
 theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    (hD : D.WellFormed) (s : Value) {Α F : BC.LftSet} {e : BC.Value}
+    (hD : D.WellFormed) (s : Value) {Α F : BC.LftSet} {e : BC.Ty}
     (hs : s.WellFormed D Δ Γ Α true) (hx : s.Exposed) (hFA : BC.AlphaRetarget Γ F Α)
     (he : BC.SnapErasure D Γ F s.toBC e) :
     ∃ d, Value.Realized D Γ s d ∧ BC.Subtype D Δ.toBC Γ ∅ d.toBC e ∧
@@ -302,7 +302,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
       obtain ⟨c', f', rfl, hc, hf⟩ := he.inv_resLoan
-      rw [BC.Value.WellFormed.resLoan_iff] at hbc
+      rw [BC.Ty.WellFormed.resLoan_iff] at hbc
       obtain ⟨hpc, hpf, hpw, hcw, hfw, hα, hβ⟩ := hbc
       refine ⟨.activatedResLoan α p c β f' u, .activatedResLoan rfl rfl ⟨F, hf⟩, ?_, ?_⟩
       · simp only [Value.toBC]
@@ -310,23 +310,23 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           ((hc.sound hD hcw).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
           (.refl)
       · refine ⟨hdead, ?_, hu, ?_⟩
-        · exact BC.Value.WellFormed.resLoan_iff.mpr
+        · exact BC.Ty.WellFormed.resLoan_iff.mpr
             ⟨hpc, hpf.trans (hf.compat hD hfw), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
-        · exact .transRule ht (.mutLoan rfl rfl (.refl)
+        · exact BC.SubtypeM.trans ht (.mutLoan rfl rfl (.refl)
             ((hf.sound hD hfw).retarget_alpha hFA))
   | activatedResBorrow α p β f u =>
       obtain ⟨hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
       obtain ⟨p', rfl, hp⟩ := he.inv_resBorrow
-      rw [BC.Value.WellFormed.resBorrow_iff] at hbc
+      rw [BC.Ty.WellFormed.resBorrow_iff] at hbc
       obtain ⟨hpf, hpw, hfw, hα, hβ⟩ := hbc
       refine ⟨.activatedResBorrow α p' β f u, .activatedResBorrow rfl rfl ⟨_, hp⟩, ?_, ?_⟩
       · simp only [Value.toBC]
         exact .refl
       · refine ⟨?_, hu, ?_⟩
-        · exact BC.Value.WellFormed.resBorrow_iff.mpr
+        · exact BC.Ty.WellFormed.resBorrow_iff.mpr
             ⟨(hp.compat hD hpw).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
-        · exact .transRule ht (.mutBorrow rfl rfl (.refl) (.refl)
+        · exact BC.SubtypeM.trans ht (.mutBorrow rfl rfl (.refl) (.refl)
             ((hp.sound hD hpw).retarget_alpha hFA.filterLe))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
@@ -480,7 +480,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SubtypeM.transRule hpin hsub, hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SubtypeM.trans hpin hsub, hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl) hle
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -492,7 +492,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SubtypeM.transRule hpin hsub, hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SubtypeM.trans hpin hsub, hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl)
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -605,21 +605,21 @@ decreasing_by
 
 /-! ### The realization toolkit -/
 
-theorem AnnotStep.le {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
+theorem AnnotStep.le {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Ty}
     (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (hD : D.WellFormed) (hx : x.WellFormed D Δ)
     (Γ' : LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G x' x := by
   obtain ⟨F, he⟩ := h
   exact he.le hD hx Γ' G
 
-theorem AnnotStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
+theorem AnnotStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Ty}
     (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (hD : D.WellFormed) (hx : x.WellFormed D Δ)
     (Γ' : LftCtx) :
     BC.SharedSubtype D Δ Γ' x' x := by
   obtain ⟨F, he⟩ := h
   exact he.shared hD hx Γ'
 
-theorem SuffixStep.le {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs τs' : List BC.Value}
+theorem SuffixStep.le {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Ty} {τs τs' : List BC.Ty}
     (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (hD : D.WellFormed)
     (hb : (latestFuture b τs).WellFormed D Δ) (Γ' : LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G (latestFuture b τs') (latestFuture b τs) := by
@@ -628,8 +628,8 @@ theorem SuffixStep.le {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs τs' : 
   · rw [latestFuture_append_one]
     exact he.le Δ hD hb Γ' G
 
-theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
-    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx)
+theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Ty}
+    {τs τs' : List BC.Ty} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx)
     (hD : D.WellFormed) (hb : (latestFuture b τs).WellFormed D Δ) (Γ' : LftCtx) :
     BC.SharedSubtype D Δ Γ' (latestFuture b τs') (latestFuture b τs) := by
   rcases h with rfl | ⟨e, rfl, he⟩
@@ -637,14 +637,14 @@ theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
   · rw [latestFuture_append_one]
     exact he.shared Δ hD hb Γ'
 
-theorem AnnotStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
+theorem AnnotStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Ty}
     (h : AnnotStep D Γ x x') {Δ : BC.TyVarCtx} (hD : D.WellFormed) (hx : x.WellFormed D Δ) :
     x'.WellFormed D Δ := by
   obtain ⟨F, he⟩ := h
   exact he.wellFormed hD hx
 
-theorem SuffixStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
-    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') {Δ : BC.TyVarCtx}
+theorem SuffixStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Ty}
+    {τs τs' : List BC.Ty} (h : SuffixStep D Γ b τs τs') {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (hx : (latestFuture b τs).WellFormed D Δ) :
     (latestFuture b τs').WellFormed D Δ := by
   rcases h with rfl | ⟨e, rfl, he⟩
@@ -653,8 +653,8 @@ theorem SuffixStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
     exact he.wellFormed hD hx
 
 /-- An extension keeps every old view and the base. -/
-theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : LftCtx} {b τ : BC.Value}
-    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (hτ : τ ∈ b :: τs) :
+theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : LftCtx} {b τ : BC.Ty}
+    {τs τs' : List BC.Ty} (h : SuffixStep D Γ b τs τs') (hτ : τ ∈ b :: τs) :
     τ ∈ b :: τs' := by
   rcases h with rfl | ⟨e, rfl, -⟩
   · exact hτ
@@ -680,26 +680,26 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       have hi' : i < vs.length := by simpa [hlen] using hi
       have hiW : i < ws.length := by simpa using hi
       simpa only [List.getElem_map] using ih i hi'
-        (BC.Value.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
+        (BC.Ty.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
         Γ' G
   | box hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .box rfl rfl
-        (ih (BC.Value.WellFormed.box_iff.mp hwS) Γ' G)
+        (ih (BC.Ty.WellFormed.box_iff.mp hwS) Γ' G)
   | fakeMutLoan hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan rfl rfl (.refl)
-        (ih ((BC.Value.WellFormed.mutLoan_iff.mp hwS).1) Γ' G)
+        (ih ((BC.Ty.WellFormed.mutLoan_iff.mp hwS).1) Γ' G)
   | mutBorrow hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl) (.refl)
-        (ih ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ' _)
+        (ih ((BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ' _)
   | @shrLoan v w c c' vis vis' ℓ α hv hw hvis _ ih =>
       subst hv hw
       intro hwS Γ' G
@@ -708,7 +708,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | false => simpa only [Value.toBC] using hwS
         | true =>
             simp only [Value.toBC] at hwS
-            exact (BC.Value.WellFormed.shrLoan_iff.mp hwS).1
+            exact (BC.Ty.WellFormed.shrLoan_iff.mp hwS).1
       rcases hvis with rfl | rfl
       · cases vis' with
         | false => simpa only [Value.toBC] using ih hc Γ' G
@@ -732,7 +732,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           have hi' : i < vs.length := by simpa [hlen] using hi
           have hiW : i < ws.length := by simpa using hi
           simpa only [List.getElem_map] using ih i hi'
-            ((BC.Value.WellFormed.cons_iff.mp hwS).2.2 _
+            ((BC.Ty.WellFormed.cons_iff.mp hwS).2.2 _
                 (List.mem_map_of_mem (List.getElem_mem hi'))) Γ' G
       | false =>
           cases αs with
@@ -745,13 +745,13 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (hτ.le Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ' G)
-            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ' G)
+            (hτ.le Δ hD (BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ' G)
+            (ih ((BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ' G)
       | true =>
           simp only [Value.toBC, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ' G)
-            (hτ.le Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ' G)
+            (ih ((BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ' G)
+            (hτ.le Δ hD (BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ' G)
   | @mutLoan v w vis ℓ α₀ α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
@@ -762,13 +762,13 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl)
-            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
+            (hs.le Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | virtualMutLoan hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl)
-        (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
+        (hs.le Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @cyclicMutLoan v w vis ℓ Α_c α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
@@ -779,7 +779,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan rfl rfl (.refl)
-            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
+            (hs.le Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @resLoan v w c c' res vis ℓ α₀ β₀ α β p f ts ts' hv hw _ hs ih =>
       subst hv hw
       intro hwS Γ' G
@@ -792,12 +792,12 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           | true =>
               simp only [Value.toBC] at hwS ⊢
               exact .mutLoan rfl rfl (.refl)
-                (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
+                (hs.le Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resLoan rfl rfl (.refl) (.refl) (.refl)
-            (ih ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ' _)
-            (hs.le Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
+            (ih ((BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ' _)
+            (hs.le Δ hD (BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
   | @cyclicResLoan v w c vis ℓ Α_c β₀ β f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
@@ -808,7 +808,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl)
-            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
+            (hs.le Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
@@ -816,31 +816,31 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutBorrow rfl rfl (.refl) (.refl)
-            (hs.le Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
+            (hs.le Δ hD (BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resBorrow (α := some α) (α' := some α) (β := β) (β' := β) rfl rfl (.refl)
-            (.refl) (hs.le Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _)
+            (.refl) (hs.le Δ hD (BC.Ty.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _)
             (.refl)
   | cyclicResBorrow hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl) (.refl)
-            (hs.le Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
+            (hs.le Δ hD (BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
   | activatedResLoan hv hw hf =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .resLoan rfl rfl (.refl) (.refl) (.refl)
             (.refl)
-            (hf.le Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
+            (hf.le Δ hD (BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .resBorrow rfl rfl (.refl) (.refl)
-            (hp.le Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _) (.refl)
+            (hp.le Δ hD (BC.Ty.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _) (.refl)
 
 /-- A realization step lowers the image sharedly. -/
 theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
@@ -859,26 +859,26 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       have hi' : i < vs.length := by simpa [hlen] using hi
       have hiW : i < ws.length := by simpa using hi
       simpa only [List.getElem_map] using ih i hi'
-        (BC.Value.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
+        (BC.Ty.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
         Γ'
   | box hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .box rfl rfl
-        (ih (BC.Value.WellFormed.box_iff.mp hwS) Γ')
+        (ih (BC.Ty.WellFormed.box_iff.mp hwS) Γ')
   | fakeMutLoan hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan rfl rfl (.refl)
-        (ih ((BC.Value.WellFormed.mutLoan_iff.mp hwS).1) Γ')
+        (ih ((BC.Ty.WellFormed.mutLoan_iff.mp hwS).1) Γ')
   | mutBorrow hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl) (.refl)
-        (ih ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ').of_empty_alpha
+        (ih ((BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ').of_empty_alpha
   | @shrLoan v w c c' vis vis' ℓ α hv hw hvis _ ih =>
       subst hv hw
       intro hwS Γ'
@@ -887,7 +887,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | false => simpa only [Value.toBC] using hwS
         | true =>
             simp only [Value.toBC] at hwS
-            exact (BC.Value.WellFormed.shrLoan_iff.mp hwS).1
+            exact (BC.Ty.WellFormed.shrLoan_iff.mp hwS).1
       rcases hvis with rfl | rfl
       · cases vis' with
         | false => simpa only [Value.toBC] using ih hc Γ'
@@ -911,7 +911,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           have hi' : i < vs.length := by simpa [hlen] using hi
           have hiW : i < ws.length := by simpa using hi
           simpa only [List.getElem_map] using ih i hi'
-            ((BC.Value.WellFormed.cons_iff.mp hwS).2.2 _
+            ((BC.Ty.WellFormed.cons_iff.mp hwS).2.2 _
                 (List.mem_map_of_mem (List.getElem_mem hi'))) Γ'
       | false =>
           cases αs with
@@ -924,13 +924,13 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (hτ.shared Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ')
-            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ')
+            (hτ.shared Δ hD (BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ')
+            (ih ((BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ')
       | true =>
           simp only [Value.toBC, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ')
-            (hτ.shared Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ')
+            (ih ((BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ')
+            (hτ.shared Δ hD (BC.Ty.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ')
   | @mutLoan v w vis ℓ α₀ α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ'
@@ -941,13 +941,13 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
+            (hs.shared Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | virtualMutLoan hv hw hs =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl)
-        (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
+        (hs.shared Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @cyclicMutLoan v w vis ℓ Α_c α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ'
@@ -958,7 +958,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan rfl rfl (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
+            (hs.shared Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @resLoan v w c c' res vis ℓ α₀ β₀ α β p f ts ts' hv hw _ hs ih =>
       subst hv hw
       intro hwS Γ'
@@ -971,12 +971,12 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           | true =>
               simp only [Value.toBC] at hwS ⊢
               exact .mutLoan rfl rfl (.refl)
-                (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
+                (hs.shared Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ')
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resLoan rfl rfl (.refl) (.refl) (.refl)
-            (ih ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ').of_empty_alpha
-            (hs.shared Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
+            (ih ((BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ').of_empty_alpha
+            (hs.shared Δ hD (BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
   | @cyclicResLoan v w c vis ℓ Α_c β₀ β f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ'
@@ -987,7 +987,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
+            (hs.shared Δ hD (BC.Ty.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ'
@@ -995,37 +995,37 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutBorrow rfl rfl (.refl) (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ').of_empty_alpha
+            (hs.shared Δ hD (BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ').of_empty_alpha
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resBorrow (α := some α) (α' := some α) (β := β) (β' := β) rfl rfl (.refl)
             (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ').of_empty_alpha
+            (hs.shared Δ hD (BC.Ty.WellFormed.resBorrow_iff.mp hwS).2.1 Γ').of_empty_alpha
                 (.refl)
   | cyclicResBorrow hv hw hs =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl) (.refl)
-            (hs.shared Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ').of_empty_alpha
+            (hs.shared Δ hD (BC.Ty.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ').of_empty_alpha
   | activatedResLoan hv hw hf =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .resLoan rfl rfl (.refl) (.refl) (.refl)
             (.refl)
-            (hf.shared Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
+            (hf.shared Δ hD (BC.Ty.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .resBorrow rfl rfl (.refl) (.refl)
-          (hp.shared Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ').of_empty_alpha .refl
+          (hp.shared Δ hD (BC.Ty.WellFormed.resBorrow_iff.mp hwS).2.1 Γ').of_empty_alpha .refl
 
 /-! ### Inversion on the realized node -/
 
 theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {y : Value}
+    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {y : Value}
     (h : Value.Realized D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ τs', y = .cyclicMutLoan vis ℓ Α_c α τ_f τs' ∧ SuffixStep D Γ τ_f τs τs' := by
   cases h with
@@ -1039,7 +1039,7 @@ theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
       cases hv
 
 theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool} {ℓ : LoanId}
-    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty}
     {y : Value} (h : Value.Realized D Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) y) :
     ∃ ts', y = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧ SuffixStep D Γ p ts ts' := by
   cases h with
@@ -1053,8 +1053,8 @@ theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
       cases hv
 
 theorem Value.Realized.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
-    {ts : List BC.Value} {y : Value}
+    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Ty}
+    {ts : List BC.Ty} {y : Value}
     (h : Value.Realized D Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) y) :
     ∃ ts', y = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' ∧ SuffixStep D Γ p ts ts' := by
   cases h with
@@ -1206,7 +1206,7 @@ theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
 /-! ### Realizing a cyclic representation -/
 
 theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {b : BC.Value} {τs τs' τs'' : List BC.Value} (h : ViewExt D Δ Γ b τs τs')
+    {b : BC.Ty} {τs τs' τs'' : List BC.Ty} (h : ViewExt D Δ Γ b τs τs')
     (hs : SuffixStep D Γ' b τs' τs'') (hD : D.WellFormed)
     (hw : (latestFuture b τs').WellFormed D Δ.toBC) : ViewExt D Δ Γ b τs τs'' := by
   obtain ⟨xs, rfl, hle⟩ := h
@@ -1334,7 +1334,7 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | activatedResLoan hv hw hf =>
       subst hv hw
       intro hws
-      have hwf := (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1
+      have hwf := (BC.Ty.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1
       obtain ⟨u₀, f₀, rfl, hf₀, hu⟩ := hrel.invert_back
       refine ⟨rfl, Or.inr ?_, hu⟩
       rcases hf₀ with rfl | hf₀
@@ -1343,7 +1343,7 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro hws
-      have hwp := (BC.Value.WellFormed.resBorrow_iff.mp hws.1).2.1
+      have hwp := (BC.Ty.WellFormed.resBorrow_iff.mp hws.1).2.1
       obtain ⟨u₀, p₀, rfl, hp₀, hu⟩ := hrel.invert_back
       exact ⟨rfl, (hp.le Δ.toBC hD hwp Γ ∅).trans hp₀, hu⟩
 
@@ -1385,7 +1385,7 @@ theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
     `A` against it. -/
 theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : TyVarCtx)
     (Γ : LftCtx) :
-    ∃ R : BC.LftSet → String → Nat → List (Option Lifetime) → List BC.Value → Nat → Value →
+    ∃ R : BC.LftSet → String → Nat → List (Option Lifetime) → List BC.Ty → Nat → Value →
         Value,
       (∀ A T n αs τs k s, Value.Realized D Γ s (R A T n αs τs k s)) ∧
       ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
@@ -1395,7 +1395,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
           (R A T n αs τs k s).WellFormed D Δ Γ A true := by
   classical
   have h : ∀ (A : BC.LftSet) (T : String) (n : Nat) (αs : List (Option Lifetime))
-      (τs : List BC.Value) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
+      (τs : List BC.Ty) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
         ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
           s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
           s.toBC.LCv [] → φ.LCv [] →
@@ -1430,20 +1430,20 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
 theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value}
     (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value}, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
+      {τ_f : BC.Ty} {τs : List BC.Ty}, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       ∃ σ σs, w = .cyclicMutLoan vis ℓ Α_c α σ σs ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs))
-    (hrb : ∀ {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-      {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    (hrb : ∀ {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+      {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
       v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f →
       ∃ ts', w = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts))
     (hcrb : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {f₀ f p : BC.Value} {ts : List BC.Value}, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
+      {f₀ f p : BC.Ty} {ts : List BC.Ty}, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ∃ p' ts', w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts' ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts))
     (hadt : ∀ {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {cs : List Value}, v = .adt T n false αs τs cs →
+      {τs : List BC.Ty} {cs : List Value}, v = .adt T n false αs τs cs →
       BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs).toBC)
     (hchild : ∀ e c, v.childAt e = some c →
       ∃ d, w.childAt e = some d ∧ CyclicRepr.OrdinaryBases D Δ Γ c d) :
@@ -1503,7 +1503,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 /-- Exposure follows from the root and the children. -/
 theorem Value.Exposed.of_childAt {v : Value}
     (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value}, v = .adt T n cons αs τs vs → cons = true)
+      {τs : List BC.Ty} {vs : List Value}, v = .adt T n cons αs τs vs → cons = true)
     (hchild : ∀ e c, v.childAt e = some c → c.Exposed) : v.Exposed := by
   cases v with
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
@@ -1568,11 +1568,11 @@ theorem Value.RealizedStar.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Val
   induction h with
   | refl => exact .refl
   | tail hpre hstep ih =>
-      exact .transRule
+      exact BC.SubtypeM.trans
         (hstep.toBC_shared Δ hD (Value.RealizedStar.toBC_wellFormed hpre hD hwS) Γ') ih
 
 theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c y : Value}
+    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c y : Value}
     (h : Value.Realized D Γ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) y) :
     y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
   cases h with
@@ -1582,7 +1582,7 @@ theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ :
   | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
 theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Ty} {ts : List BC.Ty}
     {c y : Value} (h : Value.Realized D Γ (.cyclicResLoan vis ℓ Α_c β₀ β f ts c) y) :
     ∃ ts', y = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c ∧ SuffixStep D Γ f ts ts' := by
   cases h with
@@ -1595,7 +1595,7 @@ theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
 theorem Value.RealizedStar.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c y : Value}
+    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) y) :
     y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
   induction h with
@@ -1605,8 +1605,8 @@ theorem Value.RealizedStar.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {�
       exact hstep.inv_cyclicMutBorrow
 
 theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {y : Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ τs', y = .cyclicMutLoan vis ℓ Α_c α τ_f τs' ∧ ∃ xs, τs' = τs ++ xs ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture τ_f τs).WellFormed D Δ →
@@ -1625,7 +1625,7 @@ theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis
         exact ⟨he.wellFormed hD hw', fun Γ' G => (he.le Δ hD hw' Γ' G).trans (hle' Γ' G)⟩
 
 theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Ty} {ts : List BC.Ty}
     {c y : Value} (h : Value.RealizedStar D Γ (.cyclicResLoan vis ℓ Α_c β₀ β f ts c) y) :
     ∃ ts', y = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c := by
   induction h with
@@ -1636,8 +1636,8 @@ theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis
       exact ⟨ts'', rfl⟩
 
 theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
-    {ts : List BC.Value} {y : Value}
+    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Ty}
+    {ts : List BC.Ty} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) y) :
     ∃ ts', y = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture p ts).WellFormed D Δ →
@@ -1653,8 +1653,8 @@ theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {�
       exact ⟨hs.wellFormed hD hw', fun Γ' G => (hs.le Δ hD hw' Γ' G).trans (hle' Γ' G)⟩
 
 theorem Value.RealizedStar.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
-    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value}
-    {ts : List BC.Value} {y : Value}
+    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Ty}
+    {ts : List BC.Ty} {y : Value}
     (h : Value.RealizedStar D Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) y) :
     ∃ ts', y = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture p ts).WellFormed D Δ →
@@ -1686,7 +1686,7 @@ theorem Value.RealizedStar.inv_var {D : BC.DeclCtx} {Γ : BC.LftCtx} {x : String
       exact hstep.inv_var
 
 theorem Value.Realized.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p c f : BC.Value} {u y : Value}
+    {α β : Option Lifetime} {p c f : BC.Ty} {u y : Value}
     (h : Value.Realized D Γ (.activatedResLoan α p c β f u) y) :
     ∃ f', y = .activatedResLoan α p c β f' u ∧ AnnotStep D Γ f f' := by
   cases h with
@@ -1701,7 +1701,7 @@ theorem Value.Realized.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
 /-- A chain of realizations of an activated reserved loan only changes its future, by
     a shared-decreasing chain of erasures. -/
 theorem Value.RealizedStar.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p c f : BC.Value} {u y : Value}
+    {α β : Option Lifetime} {p c f : BC.Ty} {u y : Value}
     (h : Value.RealizedStar D Γ (.activatedResLoan α p c β f u) y) :
     ∃ f', y = .activatedResLoan α p c β f' u ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → f.WellFormed D Δ →
@@ -1713,10 +1713,10 @@ theorem Value.RealizedStar.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx
       obtain ⟨f'', rfl, hs⟩ := hstep.inv_activatedResLoan
       refine ⟨f'', rfl, fun Δ hD hw => ?_⟩
       obtain ⟨hw', hle'⟩ := hle Δ hD hw
-      exact ⟨hs.wellFormed hD hw', fun Γ' => .transRule (hs.shared Δ hD hw' Γ') (hle' Γ')⟩
+      exact ⟨hs.wellFormed hD hw', fun Γ' => BC.SubtypeM.trans (hs.shared Δ hD hw' Γ') (hle' Γ')⟩
 
 theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value}
     {y : Value} (h : Value.Realized D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) y) :
     y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? := by
   cases h with
@@ -1727,7 +1727,7 @@ theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv | activatedResBorrow hv => cases hv
 
 theorem Value.RealizedStar.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value}
     {y : Value} (h : Value.RealizedStar D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) y) :
     y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? := by
   induction h with
@@ -1737,7 +1737,7 @@ theorem Value.RealizedStar.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact hstep.inv_deadMutBorrow
 
 theorem Value.Realized.inv_deadShrBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ₀ τ : BC.Value} {v? : Option Value}
+    {α : Option Lifetime} {τ₀ τ : BC.Ty} {v? : Option Value}
     {y : Value} (h : Value.Realized D Γ (.deadShrBorrow α τ₀ τ v?) y) :
     y = .deadShrBorrow α τ₀ τ v? := by
   cases h with
@@ -1748,7 +1748,7 @@ theorem Value.Realized.inv_deadShrBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv | activatedResBorrow hv => cases hv
 
 theorem Value.RealizedStar.inv_deadShrBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ₀ τ : BC.Value} {v? : Option Value}
+    {α : Option Lifetime} {τ₀ τ : BC.Ty} {v? : Option Value}
     {y : Value} (h : Value.RealizedStar D Γ (.deadShrBorrow α τ₀ τ v?) y) :
     y = .deadShrBorrow α τ₀ τ v? := by
   induction h with
@@ -1758,7 +1758,7 @@ theorem Value.RealizedStar.inv_deadShrBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact hstep.inv_deadShrBorrow
 
 theorem Value.Realized.inv_bot {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {o : Option Value} {τ : BC.Value}
+    {o : Option Value} {τ : BC.Ty}
     {y : Value} (h : Value.Realized D Γ (.bot o τ) y) :
     y = .bot o τ := by
   cases h with
@@ -1769,7 +1769,7 @@ theorem Value.Realized.inv_bot {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv | activatedResBorrow hv => cases hv
 
 theorem Value.RealizedStar.inv_bot {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {o : Option Value} {τ : BC.Value}
+    {o : Option Value} {τ : BC.Ty}
     {y : Value} (h : Value.RealizedStar D Γ (.bot o τ) y) :
     y = .bot o τ := by
   induction h with
@@ -1832,7 +1832,7 @@ theorem Value.RealizedStar.inv_fakeMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact ⟨y0, rfl⟩
 
 theorem Value.Realized.inv_virtualMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α₀ α : Lifetime} {c : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α : Lifetime} {c : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     {y : Value} (h : Value.Realized D Γ (.virtualMutLoan α₀ α c τ_f τs) y) :
     ∃ c' τs', y = .virtualMutLoan α₀ α c' τ_f τs' := by
   cases h with
@@ -1846,7 +1846,7 @@ theorem Value.Realized.inv_virtualMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResBorrow hv => cases hv
 
 theorem Value.RealizedStar.inv_virtualMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α₀ α : Lifetime} {c : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α : Lifetime} {c : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     {y : Value} (h : Value.RealizedStar D Γ (.virtualMutLoan α₀ α c τ_f τs) y) :
     ∃ c' τs', y = .virtualMutLoan α₀ α c' τ_f τs' := by
   induction h with
@@ -1857,7 +1857,7 @@ theorem Value.RealizedStar.inv_virtualMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact ⟨y0, y1, rfl⟩
 
 theorem Value.Realized.inv_activatedResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p f : BC.Value} {c : Value}
+    {α β : Option Lifetime} {p f : BC.Ty} {c : Value}
     {y : Value} (h : Value.Realized D Γ (.activatedResBorrow α p β f c) y) :
     ∃ p' c', y = .activatedResBorrow α p' β f c' := by
   cases h with
@@ -1871,7 +1871,7 @@ theorem Value.Realized.inv_activatedResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv => cases hv
 
 theorem Value.RealizedStar.inv_activatedResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p f : BC.Value} {c : Value}
+    {α β : Option Lifetime} {p f : BC.Ty} {c : Value}
     {y : Value} (h : Value.RealizedStar D Γ (.activatedResBorrow α p β f c) y) :
     ∃ p' c', y = .activatedResBorrow α p' β f c' := by
   induction h with
@@ -1882,8 +1882,8 @@ theorem Value.RealizedStar.inv_activatedResBorrow {D : BC.DeclCtx} {Γ : BC.LftC
       exact ⟨y0, y1, rfl⟩
 
 theorem Value.RealizedStar.inv_cyclicMutLoan_shared {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {y : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ xs, y = .cyclicMutLoan vis ℓ Α_c α τ_f (τs ++ xs) ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture τ_f τs).WellFormed D Δ →
@@ -1901,7 +1901,7 @@ theorem Value.RealizedStar.inv_cyclicMutLoan_shared {D : BC.DeclCtx} {Γ : BC.Lf
       · refine ⟨xs ++ [e], by simp, fun Δ hD hw => ?_⟩
         obtain ⟨hw', hle'⟩ := hle Δ hD hw
         rw [← List.append_assoc, latestFuture_append_one]
-        exact ⟨he.wellFormed hD hw', fun Γ' => .transRule (he.shared Δ hD hw' Γ') (hle' Γ')⟩
+        exact ⟨he.wellFormed hD hw', fun Γ' => BC.SubtypeM.trans (he.shared Δ hD hw' Γ') (hle' Γ')⟩
 
 end BorrowCheck.LLBCA
 

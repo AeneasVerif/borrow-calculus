@@ -14,7 +14,7 @@ mutual
 @[rules "Compatible annotation changes", "EqModComp",
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
-  | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)}
+  | lit : ∀ {v v' : Value} {q : Option (SymbolicId × Bool)}
       {transparent transparent' : Bool} {lit : BC.Literal.Val},
       v = .lit q ⟨transparent, lit⟩ →
       v' = .lit q ⟨transparent', lit⟩ →
@@ -29,40 +29,40 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v = .box w → EqModComp D w w' →
       v' = .box w' → EqModComp D v v'
   | mutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId}
-      {α₀ α : Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      {α₀ α : Lifetime} {τ_f τ'_f : BC.Ty} {τ_s τ'_s : List BC.Ty},
       v = .mutLoan vis ℓ α₀ α τ_f τ_s →
       BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τ'_s, BC.Compat D τ'_f τ) →
       v' = .mutLoan vis ℓ α₀ α τ'_f τ'_s →
       EqModComp D v v'
   | mutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p τ'_p : BC.Value},
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p τ'_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       BC.Compat D τ_p τ'_p → EqModComp D v_c v'_c →
       v' = .mutBorrow ℓ α₀ α τ_p_0 τ'_p v'_c →
       EqModComp D v v'
   | deadMutBorrow : ∀ {v v' : Value}
-      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value} {w w' : Option Value},
+      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Ty} {w w' : Option Value},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c w →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c → EqModCompOpt D w w' →
       v' = .deadMutBorrow α τ_p_0 τ'_p τ_c_0 τ'_c w' →
       EqModComp D v v'
   | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      {α : Option Lifetime} {τ_f τ'_f : BC.Ty} {τ_s τ'_s : List BC.Ty},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s →
       BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τ'_s, BC.Compat D τ'_f τ) →
       v' = .cyclicMutLoan vis ℓ Α_c α τ'_f τ'_s →
       EqModComp D v v'
   | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value},
+      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Ty},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
       EqModComp D v_c v'_c →
       v' = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       EqModComp D v v'
   | virtualMutLoan : ∀ {v v' w w' : Value} {α₀ α : Lifetime}
-      {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      {τ_f τ'_f : BC.Ty} {τ_s τ'_s : List BC.Ty},
       v = .virtualMutLoan α₀ α w τ_f τ_s →
       EqModComp D w w' → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τ'_s, BC.Compat D τ'_f τ) →
@@ -76,32 +76,32 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v = .shrLoan vis ℓ α w → EqModComp D w w' →
       v' = .shrLoan vis' ℓ α w' → EqModComp D v v'
   | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ τ' : BC.Value},
+      {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ τ' : BC.Ty},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       BC.Compat D τ₀ τ'₀ → BC.Compat D τ τ' →
       v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
       EqModComp D v v'
   | deadShrBorrow : ∀ {v v' : Value}
-      {α : Option Lifetime} {τ₀ τ τ' : BC.Value} {w w' : Option Value},
+      {α : Option Lifetime} {τ₀ τ τ' : BC.Ty} {w w' : Option Value},
       v = .deadShrBorrow α τ₀ τ w →
       BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .deadShrBorrow α τ₀ τ' w' → EqModComp D v v'
   | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-      {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ_f τ'_f : BC.Value}
-      {τs τs' : List BC.Value},
+      {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ_f τ'_f : BC.Ty}
+      {τs τs' : List BC.Ty},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       v' = .resBorrow res ℓ α₀ α τ'_p τs' β₀ β τ_f_0 τ'_f →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'
   | activatedResBorrow : ∀ {v v' v_b v'_b : Value} {α β : Option Lifetime}
-      {τ_p τ'_p τ_f τ'_f : BC.Value},
+      {τ_p τ'_p τ_f τ'_f : BC.Ty},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       v' = .activatedResBorrow α τ'_p β τ'_f v'_b →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       EqModComp D v_b v'_b → EqModComp D v v'
   | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β : Option Lifetime} {τ_f_0 τ_f τ'_f τ_p τ'_p : BC.Value} {τs τs' : List BC.Value},
+      {β : Option Lifetime} {τ_f_0 τ_f τ'_f τ_p τ'_p : BC.Ty} {τs τs' : List BC.Ty},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       v' = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ'_f τ'_p τs' →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
@@ -109,27 +109,27 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v v'
   | resLoan : ∀ {v v' v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ'_p τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
+      {τ_p τ'_p τ_f τ'_f : BC.Ty} {τs τs' : List BC.Ty},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'
   | activatedResLoan : ∀ {v v' v_l v'_l : Value} {α β : Option Lifetime}
-      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
+      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Ty},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c → BC.Compat D τ_f τ'_f →
       EqModComp D v_l v'_l → EqModComp D v v'
   | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
+      {β₀ β : Lifetime} {τ_f τ'_f : BC.Ty} {τs τs' : List BC.Ty},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
       v' = .cyclicResLoan vis ℓ Α_c β₀ β τ'_f τs' v'_c →
       BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
       {υs υs' : List Value},
       v = .adt Τ n cons αs? τs υs →
       (cons = true ↔ αs? = none) →
@@ -143,16 +143,16 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
   | fnPtr : ∀ {v v' : Value} {f : String}
-      {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value},
+      {τs : List BC.Ty} {τ_fn τ'_fn τ_fn_0 : BC.Ty},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       BC.Compat D τ_fn τ'_fn →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       EqModComp D v v'
-  | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Value},
+  | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Ty},
       v = .bot w τ → BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .bot w' τ' → EqModComp D v v'
-  | ifThenElse : ∀ {source target v v' : Value} {s : SymbolId} {b : Bool}
-      {τ_i_0 τ τ' : BC.Value},
+  | ifThenElse : ∀ {source target v v' : Value} {s : SymbolicId} {b : Bool}
+      {τ_i_0 τ τ' : BC.Ty},
       source = .ifThenElse s b v τ_i_0 τ →
       target = .ifThenElse s b v' τ_i_0 τ' →
       EqModComp D v v' →

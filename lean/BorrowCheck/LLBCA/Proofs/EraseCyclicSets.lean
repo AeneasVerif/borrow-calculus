@@ -143,7 +143,7 @@ theorem Write.eraseCyclicSets {v n o : Value} {P : PathElems} (h : Write v P n o
         rfl ih
 
 section Expand
-variable (s : SymbolId) (b : Bool)
+variable (s : SymbolicId) (b : Bool)
 
 mutual
 /-- Erasing the stored cyclic sets commutes with conditional simplification. -/
@@ -316,7 +316,7 @@ decreasing_by
     | simp_wf
 
 /-- Compatibility with a BC type only sees the BC view. -/
-theorem CompatType.eraseCyclicSets {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
+theorem CompatType.eraseCyclicSets {D : BC.DeclCtx} {v : Value} {τ : BC.Ty}
     (h : CompatType D v τ) : CompatType D v.eraseCyclicSets τ := by
   unfold CompatType
   rw [Value.toBC_eraseCyclicSets]
@@ -430,7 +430,7 @@ theorem Read.of_eraseCyclicSets {v r : Value} {P : PathElems}
 
 /-- Only a cyclic mutable loan erases to a cyclic mutable loan. -/
 theorem Value.eq_cyclicMutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .cyclicMutLoan vis ℓ Α_c α τ_f τs) :
     ∃ Α', v = .cyclicMutLoan vis ℓ Α' α τ_f τs := by
   match v, h with
@@ -449,7 +449,7 @@ theorem Value.eq_cyclicMutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ 
 
 /-- Only a cyclic mutable borrow erases to a cyclic mutable borrow. -/
 theorem Value.eq_cyclicMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value}
+    {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {w : Value}
     (h : v.eraseCyclicSets = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w) :
     ∃ Α' w', v = .cyclicMutBorrow ℓ Α' β τ_p_0 τ_p τ_c_0 τ_c w' := by
   match v, h with
@@ -468,8 +468,8 @@ theorem Value.eq_cyclicMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
 
 /-- Only a cyclic reserved borrow erases to a cyclic reserved borrow. -/
 theorem Value.eq_cyclicResBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value}
-    {τs : List BC.Value}
+    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Ty}
+    {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :
     ∃ Α', v = .cyclicResBorrow ℓ Α' β₀ β τ_f_0 τ_f τ_p τs := by
   match v, h with
@@ -488,7 +488,7 @@ theorem Value.eq_cyclicResBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
 
 /-- Only a cyclic reserved loan erases to a cyclic reserved loan. -/
 theorem Value.eq_cyclicResLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {w : Value}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {w : Value}
     (h : v.eraseCyclicSets = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w) :
     ∃ Α' w', v = .cyclicResLoan vis ℓ Α' β₀ β τ_f τs w' := by
   match v, h with

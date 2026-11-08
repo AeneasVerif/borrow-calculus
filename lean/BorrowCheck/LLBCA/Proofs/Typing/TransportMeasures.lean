@@ -6,19 +6,19 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 
 namespace BorrowCheck.LLBCA
 
-@[simp] theorem latestFuture_append_one (τ_f τ' : BC.Value) (τs : List BC.Value) :
+@[simp] theorem latestFuture_append_one (τ_f τ' : BC.Ty) (τs : List BC.Ty) :
     latestFuture τ_f (τs ++ [τ']) = τ' := by
   induction τs generalizing τ_f with
   | nil => rfl
   | cons τ τs ih => exact ih τ
 
-noncomputable def bcValueWork (τ : BC.Value) : Nat := 4 * (sizeOf τ + 1)
+noncomputable def bcValueWork (τ : BC.Ty) : Nat := 4 * (sizeOf τ + 1)
 
-noncomputable def bcListWork : List BC.Value → Nat
+noncomputable def bcListWork : List BC.Ty → Nat
   | [] => 0
   | τ :: τs => bcValueWork τ + bcListWork τs
 
-@[simp] theorem bcListWork_append_one (τs : List BC.Value) (τ : BC.Value) :
+@[simp] theorem bcListWork_append_one (τs : List BC.Ty) (τ : BC.Ty) :
     bcListWork (τs ++ [τ]) = bcListWork τs + bcValueWork τ := by
   induction τs with
   | nil => simp [bcListWork]
@@ -254,9 +254,9 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime} {vs : List Value}
   | nil => simp [Values.hardCount]
   | cons head tail ih => simp only [List.cons_append, Values.hardCount, ih, Nat.add_assoc]
 
-theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
-    (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] :=
+theorem BC.Tys.ValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Ty}
+    (h : BC.Tys.ValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
+    BC.Ty.ValidLifetimes Γ τs[i] :=
   h _ (List.getElem_mem hi)
 
 end BorrowCheck.LLBCA

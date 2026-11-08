@@ -18,9 +18,9 @@ open BorrowCheck.BC (LftCtx)
 
 
 private theorem bc_valid_get {Γ : LftCtx}
-    {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
+    {τs : List BC.Ty} (h : BC.Tys.ValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] := by
+    BC.Ty.ValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
@@ -34,15 +34,15 @@ private theorem bc_valid_get {Γ : LftCtx}
     pre-open-binders `SharedReservedRoot.access`, removed upstream.) -/
 private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {observe : Bool} {observer : Option Lifetime}
-    {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
+    {current σ τ : BC.Ty} {P : BC.Projs} {Pi : BC.PathElems}
     {k : BC.Capa} {n : Nat} (hr : SharedReservedRoot D Δ Γ observe observer current σ)
-    (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
+    (hal : σ.ValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
     (P = [] ∧ τ = σ) ∨
-    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.ValidLifetimes Γ ∧
       BC.SharedSubtype D Δ Γ σ inner) ∨
-    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.ValidLifetimes Γ ∧
       observe = true ∧ BC.SharedSubtype D Δ Γ current inner ∧
-        (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        (k = .mut ∨ k = .immut ∨ k = .noDerefShr ∨
           ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) observer)) := by
   cases hacc with
   | base hp ht hi => exact Or.inl ⟨hp, ht⟩
@@ -68,7 +68,7 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | derefMutBorrow hv hp hi ha hs | derefSharedBorrow hv hp hi ha hs =>
       subst hv
       exact ((hr : BC.LftDead Γ (some _)).not_live
-        (BC.LftLiveOptV_free.mp hal.unfoldStep.1)).elim
+        (BC.LftValidV_free.mp hal.unfoldStep.1)).elim
   | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
       subst hv
       simp only [SharedReservedRoot] at hr
@@ -88,15 +88,15 @@ set_option maxHeartbeats 3000000 in
     that consumes fuel resets `V` to `∅`. -/
 private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     ∀ (n m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
-      {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
-      {τ : BC.Value} {Pi : BC.PathElems},
+      {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
+      {τ : BC.Ty} {Pi : BC.PathElems},
     Env.WellFormedAndLive D Δ Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     AccessFuel Γ n σ P k τ Pi → Capa.Sim k k' → ∀ (v : Value),
     SharedSubtypeVT D Δ Γ v σ →
-    ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Value), σ = σ₀ →
+    ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Ty), σ = σ₀ →
     ∀ (pre ρ : Path),
-      Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ σ → EnvRead Ω ρ v →
+      Value.AllValidLifetimes Γ v → BC.Ty.ValidLifetimes Γ σ → EnvRead Ω ρ v →
       Env.ZeroReach Ω V v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
@@ -126,10 +126,10 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           rw [BC.LftVar.monadLift_inj] at hα
           subst hα
           cases hd with
-          | empty hempty₀ =>
+          | emptyDead hempty₀ =>
               subst hempty₀
               cases hl
-          | mem hdeq hn =>
+          | dead hdeq hn =>
               cases hdeq
               exact (hn hl).elim
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
@@ -561,7 +561,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hsourceWf.deadMutBorrow_lifetime_eq_none
               hal
           subst hnone
-          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+          exact (hge.not_le_none (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -584,7 +584,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst_free
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           exact (LftCtxWellFormed.not_live_of_dead
-            (BC.LftDead.leDead hsourceWf.2.1 hge) (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+            (BC.LftDead.leDead hsourceWf.2.1 hge) (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -689,7 +689,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             injection hvσ with hα' hτp hτc
             subst_vars
             exact ((hdeadb : BC.LftDead _ (some _)).not_live
-              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+              (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -705,7 +705,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             injection hvσ with hα' hτ'
             subst_vars
             exact ((hdeadb : BC.LftDead _ (some _)).not_live
-              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+              (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -772,14 +772,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hsourceWf.deadShrBorrow_lifetime_eq_none
               hal
           subst hnone
-          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+          exact (hge.not_le_none (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
+        (BC.LftLiveOpt.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -789,7 +789,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
+        (BC.LftLiveOpt.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -871,7 +871,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with hα hτp hτc
           subst_free
           exact (LftCtxWellFormed.not_live_of_dead hdeadR
-            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+            (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -888,7 +888,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with hα hτ
           subst_free
           exact (LftCtxWellFormed.not_live_of_dead hdeadR
-            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+            (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -931,7 +931,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
   | adt hv hσ hview =>
-      -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
+      -- A folded ADT admits no projection in BC, so only `Ty.PlaceProj-Base` applies.
       subst hv
       subst hσ
       subst σ₀
@@ -1006,14 +1006,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
 
 theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
-    {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
+    {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
+    {τ : BC.Ty} {Pi : BC.PathElems}
+    (hacc : BC.Ty.PlaceProj Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
     (hrel : SharedSubtypeVT D Δ Γ v σ)
     (P₀ : BC.Projs) (hP₀ : P = P₀)
-    (σ₀ : BC.Value) (hσ₀ : σ = σ₀) :
+    (σ₀ : BC.Ty) (hσ₀ : σ = σ₀) :
     ∀ (pre ρ : Path),
-      Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ σ → EnvRead Ω ρ v →
+      Value.AllValidLifetimes Γ v → BC.Ty.ValidLifetimes Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
       SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
@@ -1025,8 +1025,8 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access Γ σ P k τ Pi) (v : Value) :
+    {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {τ : BC.Ty} {Pi : BC.PathElems}
+    (hacc : BC.Ty.PlaceProj Γ σ P k τ Pi) (v : Value) :
     k = .immut → ∀ (pre ρ : Path), v.toBC = σ →
       Value.AllValidLifetimes Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
@@ -1041,9 +1041,9 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 
 theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {π : BC.Path}
+    {τ : BC.Ty} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
       Place Γ Ω p .immut v π' ∧ SharedSubtypeVT D Δ Γ v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by

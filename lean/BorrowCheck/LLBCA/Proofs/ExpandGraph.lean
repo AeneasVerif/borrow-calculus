@@ -15,22 +15,22 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 namespace BorrowCheck.LLBCA
 
-private theorem bc_expand (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    {τ : BC.Value} (h : τ.WellFormed D δ) : BC.Value.Expand s b τ (τ.expandFn s b) :=
-  BC.Value.Expand.expandFn s b τ (BC.Value.ClosedIn.toLCv h.closed)
+private theorem bc_expand (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {δ : BC.TyVarCtx}
+    {τ : BC.Ty} (h : τ.WellFormed D δ) : BC.Ty.Expand s b τ (τ.expandFn s b) :=
+  BC.Ty.Expand.expandFn s b τ (BC.Ty.ClosedIn.toLCv h.closed)
 
-private theorem bc_expands (s : SymbolId) (b : Bool) {τs : List BC.Value}
-    (h : ∀ τ ∈ τs, τ.Closed) : BC.Values.Expand s b τs (τs.map (BC.Value.expandFn s b)) := by
+private theorem bc_expands (s : SymbolicId) (b : Bool) {τs : List BC.Ty}
+    (h : ∀ τ ∈ τs, τ.Closed) : BC.Tys.Expand s b τs (τs.map (BC.Ty.expandFn s b)) := by
   induction τs with
   | nil => exact List.Forall₂.nil
   | cons τ τs ih =>
       exact List.Forall₂.cons
-        (BC.Value.Expand.expandFn s b τ (BC.Value.ClosedIn.toLCv (h τ (List.mem_cons_self ..))))
+        (BC.Ty.Expand.expandFn s b τ (BC.Ty.ClosedIn.toLCv (h τ (List.mem_cons_self ..))))
         (ih (fun t ht => h t (List.mem_cons_of_mem _ ht)))
 
 /-- The structural expansion of a weakly well-formed value is an expansion: its
     expanded type annotations are well formed, hence closed. -/
-theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ : TyVarCtx}
     (v : Value) (hw : v.WeakWellFormed D Δ) : Value.Expand s b v (v.expandFn s b) := by
   induction hsz : sizeOf v using Nat.strong_induction_on generalizing v with
   | _ N ih =>
@@ -44,8 +44,8 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
     rw [List.getElem_map]
     exact ih' _ (lt_trans (List.sizeOf_lt_of_mem (List.getElem_mem hk)) hlt)
       (hws.mem (List.getElem_mem hk))
-  have hclosed : ∀ {τs : List BC.Value} {P : BC.Value → Prop},
-      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ P τ) → ∀ τ ∈ τs, τ.Closed :=
+  have hclosed : ∀ {τs : List BC.Ty} {P : BC.Ty → Prop},
+      (∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ ∧ P τ) → ∀ τ ∈ τs, τ.Closed :=
     fun h τ hτ => (h τ hτ).1.closed
   cases v with
   | lit q v_lit => rw [Value.expandFn]; exact .lit rfl rfl
@@ -116,8 +116,8 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       have hc := hw.1.closed
       rw [Value.expandFn]
       exact .activatedResBorrow rfl rfl
-        (BC.Value.Expand.expandFn s b τ_p (BC.Value.ClosedIn.toLCv hc.2.1))
-        (BC.Value.Expand.expandFn s b τ_f (BC.Value.ClosedIn.toLCv hc.2.2.2))
+        (BC.Ty.Expand.expandFn s b τ_p (BC.Ty.ClosedIn.toLCv hc.2.1))
+        (BC.Ty.Expand.expandFn s b τ_f (BC.Ty.ClosedIn.toLCv hc.2.2.2))
         (ih' _ (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega) hw.2.1)
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       rw [Value.expandFn]
@@ -131,9 +131,9 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       have hc := hw.1.closed
       rw [Value.expandFn]
       exact .activatedResLoan rfl rfl
-        (BC.Value.Expand.expandFn s b τ_p (BC.Value.ClosedIn.toLCv hc.2.1))
-        (BC.Value.Expand.expandFn s b τ_c (BC.Value.ClosedIn.toLCv hc.2.2.1))
-        (BC.Value.Expand.expandFn s b τ_f (BC.Value.ClosedIn.toLCv hc.2.2.2.2))
+        (BC.Ty.Expand.expandFn s b τ_p (BC.Ty.ClosedIn.toLCv hc.2.1))
+        (BC.Ty.Expand.expandFn s b τ_c (BC.Ty.ClosedIn.toLCv hc.2.2.1))
+        (BC.Ty.Expand.expandFn s b τ_f (BC.Ty.ClosedIn.toLCv hc.2.2.2.2))
         (ih' _ (by simp only [Value.activatedResLoan.sizeOf_spec]; omega) hw.2.1)
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v₀ =>
       rw [Value.expandFn]
@@ -176,7 +176,7 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
 
 /-- The structural expansion of an environment whose bindings are weakly well
     formed is an expansion. -/
-theorem Env.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Env.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Ω : Env) (hw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     Env.Expand s b Ω (Ω.expandFn s b) := by
   obtain ⟨es⟩ := Ω

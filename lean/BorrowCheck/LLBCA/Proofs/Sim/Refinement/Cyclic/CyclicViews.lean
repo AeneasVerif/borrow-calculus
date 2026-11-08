@@ -12,27 +12,27 @@ public import BorrowCheck.BC.Proofs.Basic
 
 namespace BorrowCheck.LLBCA
 
-theorem ViewExt.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b : BC.Value}
-    {τs : List BC.Value} : ViewExt D Δ Γ b τs τs :=
+theorem ViewExt.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b : BC.Ty}
+    {τs : List BC.Ty} : ViewExt D Δ Γ b τs τs :=
   ⟨[], by simp, .refl⟩
 
 theorem List.forall₂_sharedSubtype_refl {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    (τs : List BC.Value) : List.Forall₂ (BC.SharedSubtype D Δ Γ) τs τs := by
+    (τs : List BC.Ty) : List.Forall₂ (BC.SharedSubtype D Δ Γ) τs τs := by
   induction τs with
   | nil => exact .nil
   | cons τ τs ih => exact .cons (.refl) ih
 
 /-- An extension keeps every old view and the base. -/
-theorem ViewExt.mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b τ : BC.Value}
-    {τs τs' : List BC.Value} (h : ViewExt D Δ Γ b τs τs') (hτ : τ ∈ b :: τs) :
+theorem ViewExt.mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b τ : BC.Ty}
+    {τs τs' : List BC.Ty} (h : ViewExt D Δ Γ b τs τs') (hτ : τ ∈ b :: τs) :
     τ ∈ b :: τs' := by
   obtain ⟨xs, rfl, -⟩ := h
   rcases List.mem_cons.mp hτ with rfl | hτ
   · exact List.mem_cons_self
   · exact List.mem_cons_of_mem _ (List.mem_append_left _ hτ)
 
-theorem ViewExt.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b : BC.Value}
-    {τs τs' : List BC.Value} (h : ViewExt D Δ Γ b τs τs') :
+theorem ViewExt.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {b : BC.Ty}
+    {τs τs' : List BC.Ty} (h : ViewExt D Δ Γ b τs τs') :
     (latestFuture b τs').shape = (latestFuture b τs).shape := by
   obtain ⟨xs, -, hle⟩ := h
   exact hle.toShape
@@ -269,8 +269,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_25 => cases h
 
 private theorem bot_annot_weakWf {D : BC.DeclCtx} {Δ : TyVarCtx} {o : Option Value}
-    {τ : BC.Value} (h : (Value.bot o τ).WeakWellFormed D Δ) :
-    BC.Value.WellFormed D Δ.toBC τ := by
+    {τ : BC.Ty} (h : (Value.bot o τ).WeakWellFormed D Δ) :
+    BC.Ty.WellFormed D Δ.toBC τ := by
   cases o with
   | none => exact h
   | some v => exact h.2.2
@@ -303,7 +303,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, f', rfl, hf, hc⟩ := h.invert
       have hsource := hv.1
       have htarget := hw.2.1
-      rw [BC.Value.WellFormed.resLoan_iff] at hsource htarget
+      rw [BC.Ty.WellFormed.resLoan_iff] at hsource htarget
       exact .activatedResLoan rfl rfl (.refl) (.refl)
         (hsource.2.1.symm.trans htarget.2.1)
         (hc.toRaw hD hv.2.1 hw.2.2.1)
@@ -311,7 +311,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, p', rfl, hp, hc⟩ := h.invert
       have hsource := hv.1
       have htarget := hw.1
-      rw [BC.Value.WellFormed.resBorrow_iff] at hsource htarget
+      rw [BC.Ty.WellFormed.resBorrow_iff] at hsource htarget
       exact .activatedResBorrow rfl rfl (hp.toCompatRec_target hD hsource.2.1.toL).symm
         (.refl) (hc.toRaw hD hv.2.1 hw.2.1)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>

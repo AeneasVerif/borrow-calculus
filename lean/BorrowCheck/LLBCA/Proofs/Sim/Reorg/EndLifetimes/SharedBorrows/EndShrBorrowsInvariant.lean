@@ -548,7 +548,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.1 hval.2.2.1 rfl
         have htyped' :
-            HasType D Δ (Γ.kill (some α₀)) Α
+            HasType D Δ (Γ.killOpt (some α₀)) Α
               (inner.endHardShrBorrows Ξ) τ_f :=
           BC.Subtype.trans
               ((hinner.subtypeBack.mono
@@ -620,7 +620,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             .leDead hfixed hwf.1
           have htargetWf :
               (Value.deadShrBorrow none τ₀ τ none).WellFormed D Δ Γ Α allowDead :=
-            ⟨(.empty rfl), hwf.2.2.2, hwf.2.1, hwf.2.2.1, trivial⟩
+            ⟨(.emptyDead rfl), hwf.2.2.2, hwf.2.1, hwf.2.2.1, trivial⟩
           exact ⟨by
               simpa [Value.endHardShrBorrows, hmem] using htargetWf,
             by

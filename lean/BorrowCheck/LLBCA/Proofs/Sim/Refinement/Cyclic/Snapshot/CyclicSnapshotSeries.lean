@@ -14,7 +14,7 @@ noncomputable def Env.cyclicSnapshots (tables : List SnapTable) (Ω : Env) : Env
   tables.foldl (fun Ω bases => Ω.cyclicSnapshot bases) Ω
 
 /-- A latest future through a replicated suffix is the base or the replicated view. -/
-theorem latestFuture_replicate_cases (b r : BC.Value) (n : Nat) :
+theorem latestFuture_replicate_cases (b r : BC.Ty) (n : Nat) :
     latestFuture b (List.replicate n r) = b ∨ latestFuture b (List.replicate n r) = r := by
   cases n with
   | zero => exact .inl rfl
@@ -83,7 +83,7 @@ theorem Value.cyclicSnapshots_fakeMutLoan
 
 theorem Value.cyclicSnapshots_cmb
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v : Value) :
+    (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) (v : Value) :
     (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v).cyclicSnapshots tables hidden A =
       .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshots tables true Α_c) := by
   induction tables generalizing v with
@@ -94,7 +94,7 @@ theorem Value.cyclicSnapshots_cmb
 
 theorem Value.cyclicSnapshots_virtualMutLoan
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v : Value) :
+    (α₀ α : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) (v : Value) :
     (Value.virtualMutLoan α₀ α v τ_f τs).cyclicSnapshots tables hidden A =
       .virtualMutLoan α₀ α (v.cyclicSnapshots tables hidden A) τ_f τs := by
   induction tables generalizing v with
@@ -105,7 +105,7 @@ theorem Value.cyclicSnapshots_virtualMutLoan
 
 theorem Value.cyclicSnapshots_bot
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (τ : BC.Value) (v : Value) :
+    (τ : BC.Ty) (v : Value) :
     (Value.bot (some v) τ).cyclicSnapshots tables hidden A =
       .bot (some (v.cyclicSnapshots tables hidden A)) τ := by
   induction tables generalizing v with
@@ -116,7 +116,7 @@ theorem Value.cyclicSnapshots_bot
 
 theorem Value.cyclicSnapshots_activatedResLoan
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
+    (α : Option Lifetime) (p c : BC.Ty) (β : Option Lifetime) (f : BC.Ty) (v : Value) :
     ∃ f', (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden A =
       .activatedResLoan α p c β f' (v.cyclicSnapshots tables hidden A) := by
   induction tables generalizing f v with
@@ -127,7 +127,7 @@ theorem Value.cyclicSnapshots_activatedResLoan
 
 theorem Value.cyclicSnapshots_activatedResBorrow
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
+    (α : Option Lifetime) (p : BC.Ty) (β : Option Lifetime) (f : BC.Ty) (v : Value) :
     ∃ p', (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden A =
       .activatedResBorrow α p' β f (v.cyclicSnapshots tables hidden A) := by
   induction tables generalizing p v with
@@ -138,7 +138,7 @@ theorem Value.cyclicSnapshots_activatedResBorrow
 
 theorem Value.cyclicSnapshots_cml
     (tables : List SnapTable) (hidden vis : Bool) (A : BC.LftSet)
-    (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) :
     ∃ σ σs, (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshots tables hidden A =
       .cyclicMutLoan vis ℓ Α_c α σ σs := by
   induction tables generalizing τ_f τs with
@@ -192,7 +192,7 @@ theorem EnvRead.cyclicSnapshots_fakeMutLoan {Ω : Env} {π : Path} {α : Option 
   exact ⟨c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_virtualMutLoan {Ω : Env} {π : Path} {α₀ α : Lifetime}
-    {c : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    {c : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : EnvRead Ω π (.virtualMutLoan α₀ α c τ_f τs)) (tables : List SnapTable) :
     ∃ c' τs', EnvRead (Ω.cyclicSnapshots tables) π (.virtualMutLoan α₀ α c' τ_f τs') := by
   obtain ⟨w, hw, c', τs', rfl⟩ := h.cyclicSnapshots_shape
@@ -206,7 +206,7 @@ theorem EnvRead.cyclicSnapshots_virtualMutLoan {Ω : Env} {π : Path} {α₀ α 
   exact ⟨c', τs', hw⟩
 
 theorem EnvRead.cyclicSnapshots_activatedResBorrow {Ω : Env} {π : Path}
-    {α β : Option Lifetime} {p f : BC.Value} {c : Value}
+    {α β : Option Lifetime} {p f : BC.Ty} {c : Value}
     (h : EnvRead Ω π (.activatedResBorrow α p β f c)) (tables : List SnapTable) :
     ∃ p' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResBorrow α p' β f c') := by
   obtain ⟨w, hw, p', c', rfl⟩ := h.cyclicSnapshots_shape
@@ -220,7 +220,7 @@ theorem EnvRead.cyclicSnapshots_activatedResBorrow {Ω : Env} {π : Path}
   exact ⟨p', c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
-    {α β : Option Lifetime} {p cur f : BC.Value} {c : Value}
+    {α β : Option Lifetime} {p cur f : BC.Ty} {c : Value}
     (h : EnvRead Ω π (.activatedResLoan α p cur β f c)) (tables : List SnapTable) :
     ∃ f' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResLoan α p cur β f' c') := by
   obtain ⟨w, hw, f', c', rfl⟩ := h.cyclicSnapshots_shape
@@ -234,7 +234,7 @@ theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
     ⟨f, c, rfl⟩ tables
   exact ⟨f', c', hw⟩
 
-theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : Value}
+theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Ty} {c : Value}
     (h : EnvRead Ω π (.bot (some c) τ)) (tables : List SnapTable) :
     ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.bot (some c') τ) := by
   obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
@@ -248,7 +248,7 @@ theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : 
   exact ⟨c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_deadMutBorrow {Ω : Env} {π : Path} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c : Value}
     (h : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c))) (tables : List SnapTable) :
     ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c')) := by
   obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
@@ -262,7 +262,7 @@ theorem EnvRead.cyclicSnapshots_deadMutBorrow {Ω : Env} {π : Path} {α : Optio
   exact ⟨c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_deadShrBorrow {Ω : Env} {π : Path} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {c : Value}
+    {τ₀ τ : BC.Ty} {c : Value}
     (h : EnvRead Ω π (.deadShrBorrow α τ₀ τ (some c))) (tables : List SnapTable) :
     ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadShrBorrow α τ₀ τ (some c')) := by
   obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
@@ -276,7 +276,7 @@ theorem EnvRead.cyclicSnapshots_deadShrBorrow {Ω : Env} {π : Path} {α : Optio
   exact ⟨c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_cml {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (tables : List SnapTable) :
     ∃ σ σs, EnvRead (Ω.cyclicSnapshots tables) π (.cyclicMutLoan vis ℓ Α_c α σ σs) := by
   obtain ⟨w, hw, σ, σs, rfl⟩ := h.cyclicSnapshots_shape
@@ -292,7 +292,7 @@ theorem EnvRead.cyclicSnapshots_cml {Ω : Env} {π : Path} {vis : Bool} {ℓ : L
 
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v))
     (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π

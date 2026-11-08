@@ -485,39 +485,39 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Α : Finset Lifetime} {Ω_e : Env},
       BC.NoOutliveFrozen Γ Α →
-      Env.EndableDying D Δ (Γ.killSet Α) Ω →
-      Γ' = Γ.killSet Α →
-      ReorgEnd D Δ (Γ.killSet Α) Ω Ω_e →
-      Ω_e.noLifetimeFor (Γ.killSet Α) →
+      Env.EndableDying D Δ (Γ.kill Α) Ω →
+      Γ' = Γ.kill Α →
+      ReorgEnd D Δ (Γ.kill Α) Ω Ω_e →
+      Ω_e.noLifetimeFor (Γ.kill Α) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
       Ω_e.ClosedCycles →
-      Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω' →
+      Env.EndLifetimes D (Γ.kill Α) Ω_e Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | freshSymbolic : ∀ {s : SymbolId} {p : BC.Place} {π : Path}
-      {q : Option (SymbolId × Bool)} {v_lit : Literal},
-      s ∉ Ω.symbols →
+  | freshSymbolic : ∀ {s : SymbolicId} {p : BC.Place} {π : Path}
+      {q : Option (SymbolicId × Bool)} {v_lit : Literal},
+      s ∉ Ω.symbolicIds →
       Place Γ Ω p .mut (.lit q v_lit) π →
       (q = none ∨ ∃ s₀, q = some (s₀, false)) →
       EnvWrite Ω π (.lit (some (s, true)) v_lit) Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+  | addIfThenElseTrue : ∀ {s : SymbolicId} {p p' : BC.Place} {π π' : Path}
+      {v : Value} {τ' : BC.Ty} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
-      τ'.AllValidLifetimes Γ →
+      τ'.ValidLifetimes Γ →
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s true v τ' τ') Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+  | addIfThenElseFalse : ∀ {s : SymbolicId} {p p' : BC.Place} {π π' : Path}
+      {v : Value} {τ' : BC.Ty} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
-      τ'.AllValidLifetimes Γ →
+      τ'.ValidLifetimes Γ →
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s false v τ' τ') Ω' →
       Γ' = Γ →

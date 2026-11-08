@@ -7,7 +7,7 @@ public import BorrowCheck.BC.Proofs.Subtyping
 namespace BorrowCheck.BC
 
 /-- Proof-only scalar observation through loan and symbolic wrappers. -/
-def Value.ScalarAdmits (lit : Literal.Val) : Value → Prop
+def Ty.ScalarAdmits (lit : Literal.Val) : Ty → Prop
   | .lit ty | .symbolic _ ty => ty = .val lit ∨ ty = lit.ty
   | .mutLoan _ τ | .shrLoan _ τ => τ.ScalarAdmits lit
   | .resLoan _ _ _ _ τ => τ.ScalarAdmits lit
@@ -15,7 +15,7 @@ def Value.ScalarAdmits (lit : Literal.Val) : Value → Prop
   | _ => True
 
 theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {a b : Value} (h : SharedSubtype D Δ Γ a b)
+    {Γ : LftCtx} {a b : Ty} (h : SharedSubtype D Δ Γ a b)
     (lit : Literal.Val) : a.ScalarAdmits lit → b.ScalarAdmits lit := by
   apply SharedSubtype.recShared
     (motive_1 := fun _ _ a b _ => a.ScalarAdmits lit → b.ScalarAdmits lit)
@@ -50,7 +50,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
   case fnPtr =>
     intros
     rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _
-    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
+    obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₁
     trivial
   case resLoan | sharedResLoan =>
     intros

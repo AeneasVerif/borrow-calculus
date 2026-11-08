@@ -49,7 +49,7 @@ theorem liftContext_source_constraint {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lif
   .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨c, hc, rfl⟩))
 
 theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) (α : Lifetime) :
@@ -73,7 +73,7 @@ theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Deadness reflects through the total substitution even with duplicate actual
 signature lifetimes; only off-signature names use injectivity. -/
 theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) :
@@ -82,12 +82,12 @@ theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
       BC.LftDead (liftContext Γ Ξ σ.applyLft) (α.map σ.applyLft) := by
     intro α ha
     cases ha with
-    | empty hα =>
+    | emptyDead hα =>
         subst hα
-        exact .empty rfl
-    | @mem a hα hn =>
+        exact .emptyDead rfl
+    | @dead a hα hn =>
         subst hα
-        exact .mem rfl (fun hl => hn ((liftContext_source_live_iff hσ hfresh hsig a).mp hl))
+        exact .dead rfl (fun hl => hn ((liftContext_source_live_iff hσ hfresh hsig a).mp hl))
   refine ⟨rfl, ?_, hd⟩
   intro α β hl
   induction hl with
@@ -107,10 +107,10 @@ theorem liftContext_initial_equiv {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetim
     · exact ha
     · exact hlive β hβ
   have hfreeze : BC.Ctx.Le Γ Γ.freeze :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
   have hto : BC.Ctx.Le Γ.freeze (liftContext Γ Ξ σ) :=
     ⟨fun _ hc => liftContext_caller_constraint hc,
-      fun α hn => .mem rfl (fun hl => hn (hback α hl))⟩
+      fun α hn => .dead rfl (fun hl => hn (hback α hl))⟩
   have hfrom : BC.Ctx.Le (liftContext Γ Ξ σ) Γ.freeze := by
     refine ⟨?_, ?_⟩
     · intro c hc
@@ -120,7 +120,7 @@ theorem liftContext_initial_equiv {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetim
         obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
         exact hfreeze.lftLe (hconstraints d hd)
     · intro α hn
-      exact .mem rfl (fun hl => hn ((liftContext_live Γ Ξ σ α).mpr (Or.inl hl)))
+      exact .dead rfl (fun hl => hn ((liftContext_live Γ Ξ σ α).mpr (Or.inl hl)))
   constructor
   · refine ⟨fun α hα => (liftContext_live Γ Ξ σ α).mpr (Or.inl hα), ?_,
       fun _ _ h => hto.lftLe h⟩
@@ -152,7 +152,7 @@ theorem callee_liftContext_equiv {D : BC.DeclCtx} {f_d : BC.FunDecl}
     exact hαs _ (List.mem_of_getElem? (hσ i _ (List.getElem?_eq_getElem hi)))
   · intro c hc
     have hback : BC.Ctx.Le Γ.freeze Γ :=
-      ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
+      ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
     exact hback.lftLe (hcontext.le (.assum hc))
 
 /-- Global ordering preservation also preserves deadness, so context ordering
@@ -163,10 +163,10 @@ theorem lftCtx_le_live_iff {Ξ Ξ' : BC.LftCtx} (h : Ξ.Le Ξ') (α : Lifetime) 
   intro ha
   by_contra hn
   obtain ⟨β, hβ⟩ := BC.Lifetime.exists_fresh Ξ'.live
-  exact hβ (BC.LftLe.live (h.2.2 α β (BC.LftLe.deadLe (BC.LftDead.mem rfl hn))) ha)
+  exact hβ (BC.LftLe.live (h.2.2 α β (BC.LftLe.deadLe (BC.LftDead.dead rfl hn))) ha)
 
 theorem liftContext_le {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ' α) (h : Ξ.Le Ξ') :
@@ -185,7 +185,7 @@ theorem liftContext_le {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
         obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
         exact hm.le (h.2.2 _ _ (.assum hd))
     · intro α hn
-      exact .mem rfl (fun ha => hn ((hv α).mpr ha))
+      exact .dead rfl (fun ha => hn ((hv α).mpr ha))
   refine ⟨fun α ha => (hv α).mp ha, ?_, fun _ _ hl => hc.lftLe hl⟩
   intro α ha
   rcases Finset.mem_union.mp ha with ha | ha
@@ -201,10 +201,10 @@ theorem liftContext_addLive (Γ Ξ : BC.LftCtx) (σ : Lifetime → Lifetime) (α
   · rfl
 
 theorem type_argument_endable_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime} {τ : BC.Value}
+    {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime} {τ : BC.Ty}
     (hD : D.WellFormed) (hgroup : BC.NoOutliveFrozen (liftContext Γ Ξ σ) Alpha)
-    (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ) :
-    τ.Endable D Δ ((liftContext Γ Ξ σ).killSet Alpha) :=
+    (hw : τ.WellFormed D Δ) (hl : τ.ValidLifetimes Γ) (he : τ.Endable D Δ Γ) :
+    τ.Endable D Δ ((liftContext Γ Ξ σ).kill Alpha) :=
   type_argument_endable hD (fun _ hc => liftContext_caller_constraint hc)
     (liftContext_caller_frozen Γ Ξ σ) hgroup hw hl he
 
