@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -158,7 +160,7 @@ theorem arguments_sim_framed_namespace
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) ∧
-      (∀ k ≤ ops.length, Env.HeldPinned ((List.range k).map υs).reverse (Ωs k)) := by
+      (∀ k ≤ ops.length, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k)) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -171,7 +173,7 @@ theorem arguments_sim_framed_namespace
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < i, (υs k).toBCWithSymbols ν = υr k) ∧
-      (∀ k ≤ i, Env.HeldPinned ((List.range k).map υs).reverse (Ωs k)) := by
+      (∀ k ≤ i, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k)) := by
     intro i hi
     induction i with
     | zero =>
@@ -264,6 +266,7 @@ theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       have hnh : ∀ a ∈ v.toBC.lifetimes, a ∉ Ω.hidden := hi.hiddenWf.not_mem_named hmem
       exact (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
         (hσ.mono_on fun a ha hlive =>
-          ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hlive).resolve_right (hnh a ha))
+          ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1
+            (BC.LftLive.hctx_iff.mp hlive)).resolve_right (hnh a ha))
 
 end BorrowCheck.LLBCA.Call

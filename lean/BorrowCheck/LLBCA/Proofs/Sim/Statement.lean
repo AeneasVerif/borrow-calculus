@@ -34,6 +34,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Simulation
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 import BorrowCheck.Tactics.Termination
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -157,7 +159,8 @@ private theorem namespace_image_wellFormed_live
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      have hσ := toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl
+      have hσ := toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf)
+        (Value.AllValidLifetimes.hctx_iff.mp hl) rfl
       have hnh : ∀ a ∈ v.toBC.lifetimes, a ∉ Ω.hidden := hi.hiddenWf.not_mem_named hmem
       exact ⟨hw.toBC_V.substSymbols ν,
         (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
@@ -302,7 +305,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               Read b.2 P (.var name w) → w.Frozen Γ := by
             intro b hb P name w hr
             exact (Call.var_payload_frozen_of_wf (hinv.core.wellFormedAndLive.bindingsWf b hb) hr).mono
-              (by rw [BC.LftCtx.extend_nil_frozen])
+              (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])
           obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
             Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwr
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
@@ -430,7 +433,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               Read b.2 P (.var name w) → w.Frozen Γ := by
             intro b hb P name w hr
             exact (Call.var_payload_frozen_of_wf (hinv.core.wellFormedAndLive.bindingsWf b hb) hr).mono
-              (by rw [BC.LftCtx.extend_nil_frozen])
+              (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])
           obtain ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hplace, hηs, hbranch⟩ :=
             Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv hv hacc hdecl
           have hcb : c ∈ branches := hcover c hc
@@ -456,14 +459,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             have hbodyc := hbodies c _ hget
             rw [hΓs c _ hget] at hbodyc
             obtain ⟨i_r, Pi⟩ := π
-            obtain ⟨i_l, c', υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
+            obtain ⟨i_l, c', θ₀, υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
               unfold_transfer η hinv haccm hdecl
             obtain ⟨heqv, -⟩ := Place.adt_agree hwfΩ.toWellFormed (Place.immut_of_mut hpl) hplace
             injection heqv with _ hcc'
             subst hcc'
             have hfc := hfresh c' _ hget
-            obtain ⟨Ω₀, Ω₁, τs₁, υs₀, φ₀, hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁, hinv₁, hsub, hall, -⟩ :=
-              reveal_sim hD hinv haccm hdecl hc' hpl hm hu hbot hnd (hlenη ▸ hfc) hwrite
+            obtain ⟨Ω₀, Ω₁, θ₁, τs₁, υs₀, φ₀, hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁, hinv₁, hsub, hall,
+              -⟩ := reveal_sim hD hinv haccm hdecl hc' hpl hm hu hbot hnd (hlenη ▸ hfc) hwrite
             have hγΓ : ∀ γ ∈ γs c', γ ∉ Γ.lifetimes := by
               intro γ hγ hΓm
               have hm' : γ ∈ (γs c').toFinset ∩ Γ.lifetimes :=
@@ -496,7 +499,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               block_sim hD hbchk hbsymbols η η.injective hinv₁ (outs c') hbody
             obtain ⟨root, hl₀, -⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
                 Read root (BC.PathElems.toLLBCA Pi)
-                  (.adt T c' false (some αs) τs₁ υs₀ (γs c') none φ₀) := by
+                  (.adt T c' false (some (αs, θ₁)) τs₁ υs₀ (γs c') none φ₀) := by
               cases place_envRead hpl₀ with
               | base hl hrd => exact ⟨_, hl, hrd⟩
             have hw₁' : EnvWrite (Ω₀.rename (renameMap (γs c') (γs c')))
@@ -559,7 +562,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   Read p.2 P (.var name w) → w.Frozen Γ := by
                 intro p hp P name w hr
                 exact (Call.var_payload_frozen_of_wf (hinv.core.wellFormedAndLive.bindingsWf p hp) hr).mono
-                  (by rw [BC.LftCtx.extend_nil_frozen])
+                  (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
                 source_loop_entry (blockSymbols b) hinv hinj hv hle hsub hvalid
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=

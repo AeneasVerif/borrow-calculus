@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 public import BorrowCheck.LLBCA.Proofs.Symbols
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

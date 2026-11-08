@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimeReorganization
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

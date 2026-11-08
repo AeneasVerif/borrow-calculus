@@ -60,8 +60,11 @@
     ↦ a `TypeDecl` whose constructors are the variants, in order; `struct S…`
     has a single unnamed constructor. A variant `C(τ…)` or `C { x: τ, … }` ↦
     `Constructor.mk (some "C") [] [Field.mk none τ, …]` (resp. `Field.mk (some "x") τ`),
-    the constructor of a struct ↦ `Constructor.mk none [] […]`: the syntax has no
-    existential lifetimes, so every constructor has none (`[]`).
+    the constructor of a struct ↦ `Constructor.mk none [] […]`.
+  - `C(exists 'g…, τ…)`, `C { exists 'g…, x: τ, … }` (also for structs) ↦
+    `Constructor.mk (some "C") [⟨"g"⟩, …] […]`: the existential lifetimes of the
+    constructor, pairwise distinct and distinct from the lifetime parameters, are
+    free lifetimes `.free ⟨"g"⟩` in its fields only (not in the `where` clauses).
     Variances `v` are mandatory: `+`, `-`, `=`.
   - `fn f<'a…, A: B + …, …>(x: τ…) -> τ where 'b <= 'a, A: B + … { let y: τ; … }`
     ↦ a `FunDecl` (`-> τ` omitted: `()`).
@@ -739,22 +742,35 @@ def trVariance (stx : Syntax) : TrM Term := do
 
 /-- The fields of a variant or a struct: `(τ…)` or `{x: τ…}`. -/
 def fieldsOf (stx : Syntax) : Array (Option String × Syntax) :=
-  -- `group['(', null[τ…], ')']` or `group['{', null[bcField…], '}']`
-  if firstAtom stx == "(" then stx[1].getSepArgs.map fun τ => (none, τ)
-  else stx[1].getSepArgs.map fun f =>
+  -- `group['(', (bcExists)?, null[τ…], ')']` or `group['{', (bcExists)?, null[bcField…], '}']`
+  if firstAtom stx == "(" then stx[2].getSepArgs.map fun τ => (none, τ)
+  else stx[2].getSepArgs.map fun f =>
     (if f[0].getNumArgs == 0 then none else some (identStr f[0][0]), f[1])
 
-/-- The constructors of an item: `(name, fields)`. -/
-def itemCtors (stx : Syntax) : Array (Option String × Array (Option String × Syntax)) :=
+/-- The existential lifetimes `exists 'a, …,` of a variant or a struct (`lftP` nodes). -/
+def existsOf (stx : Syntax) : Array Syntax :=
+  -- `stx[1]` is `null[]` or `null[bcExists['exists', null[group[lftP, ',']…]]]`
+  if stx[1].getNumArgs == 0 then #[] else stx[1][0][1].getArgs.map (·[0])
+
+/-- A constructor of an item: its name, existential lifetimes and fields. -/
+structure CtorSyntax where
+  name : Option String
+  exists_ : Array Syntax
+  fields : Array (Option String × Syntax)
+
+/-- The constructors of an item. -/
+def itemCtors (stx : Syntax) : Array CtorSyntax :=
   let k := stx.getKind
+  let ofGroup (n : Option String) (g : Syntax) : CtorSyntax := ⟨n, existsOf g, fieldsOf g⟩
   if k == ``itemEnum then
     stx[6].getSepArgs.map fun v =>
-      (some (identStr v[0]), if v[1].getNumArgs == 0 then #[] else fieldsOf v[1][0])
+      if v[1].getNumArgs == 0 then ⟨some (identStr v[0]), #[], #[]⟩
+      else ofGroup (some (identStr v[0])) v[1][0]
   else if k == ``itemStructTuple then
-    #[(none, stx[4].getSepArgs.map fun τ => (none, τ))]
+    #[ofGroup none (mkNullNode #[stx[3], stx[4], stx[5], stx[6]])]
   else if k == ``itemStructNamed then
-    #[(none, fieldsOf (mkNullNode #[stx[5], stx[6], stx[7]]))]
-  else if k == ``itemStructUnit then #[(none, #[])]
+    #[ofGroup none (mkNullNode #[stx[5], stx[6], stx[7], stx[8]])]
+  else if k == ``itemStructUnit then #[⟨none, #[], #[]⟩]
   else #[]
 
 def isTypeItem (stx : Syntax) : Bool :=
@@ -767,7 +783,7 @@ def whereOf (stx : Syntax) : Array Syntax :=
   let k := stx.getKind
   let w :=
     if k == ``itemEnum then stx[3]
-    else if k == ``itemStructTuple then stx[6]
+    else if k == ``itemStructTuple then stx[7]
     else if k == ``itemStructNamed then stx[3]
     else if k == ``itemStructUnit then stx[3]
     else if k == ``itemExternType then stx[4]
@@ -780,7 +796,7 @@ def whereOf (stx : Syntax) : Array Syntax :=
 def hasOf (stx : Syntax) : Syntax :=
   let k := stx.getKind
   if k == ``itemEnum then stx[4]
-  else if k == ``itemStructTuple then stx[7]
+  else if k == ``itemStructTuple then stx[8]
   else if k == ``itemStructNamed then stx[4]
   else if k == ``itemStructUnit then stx[4]
   else if k == ``itemExternType then stx[5]
@@ -797,8 +813,8 @@ def typeInfoOf (stx : Syntax) : TypeInfo :=
   { name := identStr (itemName stx)
     lifetimes := (ps.filter (·.2.2)).map (·.2.1)
     typeVars := (ps.filter (!·.2.2)).map (·.2.1)
-    ctors := ctors.map (·.1)
-    fieldNames := ctors.map fun c => c.2.map (·.1)
+    ctors := ctors.map (·.name)
+    fieldNames := ctors.map fun c => c.fields.map (·.1)
     external := stx.getKind == ``itemExternType }
 
 /-- The parameters of a function: lifetimes, and type parameters (`bcTyVar`
@@ -844,10 +860,19 @@ def trTypeItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
         pure ⟨Syntax.mkApp (mkIdent (S ++ externalsFieldName ti.name "constructors")) #[e]⟩
       else
         let cs := itemCtors stx
-        checkNodup "constructor" (cs.map fun _ => stx) (cs.filterMap (·.1))
-        mkList (← cs.mapM fun (n, fs) => do
-          let fs' ← fs.mapM fun (fn, τ) => do `(Field.mk $(quote fn) $(← trTy τ))
-          `(Constructor.mk $(quote n) [] $(← mkList fs')))
+        checkNodup "constructor" (cs.map fun _ => stx) (cs.filterMap (·.name))
+        mkList (← cs.mapM fun c => do
+          -- the existential lifetimes are free lifetimes of the fields of their
+          -- constructor only, distinct from each other and from the parameters
+          let ex := c.exists_.map lftStr
+          checkNodup "existential lifetime" c.exists_ ex
+          for (l, a) in c.exists_.zip ex do
+            if ti.lifetimes.contains a then
+              throwErrorAt l "the existential lifetime '{a} is a lifetime parameter of '{ti.name}'"
+          withReader (fun s => { s with freeLfts := some (ti.lifetimes ++ ex).toList }) do
+            let fs' ← c.fields.mapM fun (fn, τ) => do `(Field.mk $(quote fn) $(← trTy τ))
+            let exs ← ex.mapM fun a => `(Lifetime.mk $(quote a))
+            `(Constructor.mk $(quote c.name) $(← mkList exs) $(← mkList fs')))
     let tvNames := ti.typeVars
     let move ← match has.move with
       | some sel => `(some $(← selClause tvNames sel))

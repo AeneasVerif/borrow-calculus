@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 import BorrowCheck.Tactics.Termination
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -155,7 +157,9 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | adt T n cons αs τs vs ηs ζ φ =>
       have hvs := h.adt_values
       obtain ⟨T_d, hd, hshape, hα, hτ, hmlt, hcons₃, hnc, hlen, hc, ht, -, hwt⟩ := h
-      refine ⟨T_d, hd, hshape, hα, hτ, hmlt, hcons₃, hnc, hlen, hc,
+      refine ⟨T_d, hd, hshape,
+        fun αs θ₀ he => let h := hα αs θ₀ he; ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.mono hΓ⟩,
+        hτ, hmlt, hcons₃, hnc, hlen, hc,
         fun hcons i hi hi' => (ht hcons i hi hi').mono (hΓ.kill ζ), ?_, hwt⟩
       apply values_wf_of_get
       intro i hi
@@ -218,7 +222,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     { declsWf := h.declsWf
       tyVarsWf := hty
       bindingsWf := fun p hp => value_wf_restore h.declsWf hΓh hΓ'h
-        (fun hr => (hvars p hp hr).mono (by simp only [BC.LftCtx.extend_nil_frozen]; rfl))
+        (fun hr => (hvars p hp hr).mono (Env.frozen_subset_wfCtx Γ' Ω))
         (fun hr η hη => (BC.LftCtx.extend_nil_live _ _ η).2
           (Or.inr (List.mem_flatMap.mpr ⟨p, hp, hr.hidden_subset η hη⟩)))
         (h.bindingsWf p hp)
@@ -248,7 +252,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSlH := ?_
-      allLive := fun p hp => Value.AllValidLifetimes.monoLive hliveh (h.allLive p hp) }
+      allLive := fun p hp => Value.AllValidLifetimes.hctx_iff.mpr <| Value.AllValidLifetimes.monoLive hliveh (Value.AllValidLifetimes.hctx_iff.mp <| h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel⟩ := h.mlToMbH hr
     exact ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel.mono hΓh⟩
@@ -300,7 +304,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
-    (houter : Env.OuterFramesFrozen Γ' (Env.consAnonList held Ω))
+    (houter : Env.OuterFrozen Γ' (Env.consAnonList held Ω))
     (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
@@ -329,8 +333,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.AnonDroppable.mono hle h.core.anonDroppable
       (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
         (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩,
-    h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩, h.hiddenPinned, ?_, ?_,
-    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe hle⟩
+    h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
+    Env.HiddenPinned.iff_pre.mpr (Env.HiddenPinned.iff_pre.mp h.hiddenPinned), ?_, ?_,
+    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hle fun _ _ h _ => .inl h)⟩
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr
@@ -338,7 +343,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
   · /- The borrows outside the current frame whose initial lifetime is frozen in `Γ` (the
        callee's context) but not in `Γ'` (the caller's) keep the kill-steps carried across the
        call (`hkill`); the others keep those of `Γ`. -/
-    refine ⟨?_, ?_⟩
+    have hfks := Env.FrozenKillStepsHeld.iff_pre.mp h.frozenKillSteps
+    refine Env.FrozenKillStepsHeld.iff_pre.mpr ⟨?_, ?_⟩
     · intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase, hfold⟩
       by_cases hres_case : (Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∈ Γ.frozen ∧
           α₀ ∉ Γ'.frozen
@@ -349,7 +355,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
           rcases hcase with hh | ⟨hout, hfr'⟩
           · exact Or.inl hh
           · exact Or.inr ⟨hout, fun hfr => hres_case ⟨hout, hfr, hfr'⟩⟩
-        obtain ⟨h₁, h₂⟩ := h.frozenKillSteps.1 π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase', hfold⟩
+        obtain ⟨h₁, h₂⟩ := hfks.1 π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase', hfold⟩
         exact ⟨fun hc => HasType.mono hle (h₁ hc),
           fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
     · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcase hfold hheld
@@ -361,7 +367,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hle₀ := held_le_curFrame held Ω
           unfold Env.OutsideCurFrame at hout
           omega
-      exact HasType.mono hle (h.frozenKillSteps.2 π_b ℓ α₀ α τ_p_0 τ_p w hr hcase' hfold hheld)
+      exact HasType.mono hle (hfks.2 π_b ℓ α₀ α τ_p_0 τ_p w hr hcase' hfold hheld)
   · /- The hard lifetimes frozen in `Γ` but not in `Γ'` are covered by the carried copy
        (`hrev`); the others by `outer_revealed_covered` in `Γ`. -/
     intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
@@ -413,7 +419,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
-    (houter : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω))
+    (houter : Env.OuterFrozen Γ (Env.consAnonList held Ω))
     (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden

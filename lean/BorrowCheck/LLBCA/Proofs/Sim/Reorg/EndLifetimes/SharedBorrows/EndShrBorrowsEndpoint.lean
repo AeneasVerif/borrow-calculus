@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -278,7 +280,9 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             /- A folded ADT's image ignores its fields. -/
             cases αs with
             | none => simpa [Value.endHardShrBorrows, Value.toBC] using hend
-            | some lfts => simpa [Value.endHardShrBorrows, Value.toBC] using hend
+            | some hdr =>
+                obtain ⟨lfts, θ₀⟩ := hdr
+                simpa [Value.endHardShrBorrows, Value.toBC] using hend
         | true =>
             cases hend with
             | cons hsource htarget hlenτ hcomponentsτ hlenυ
@@ -361,7 +365,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) true)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
     BC.Env.EndLifetimes D (Γ.killSet Alpha)
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).toBC target := by
+      (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)).toBC target := by
   cases target with
   | mk targets =>
       unfold Env.toBC at hend ⊢

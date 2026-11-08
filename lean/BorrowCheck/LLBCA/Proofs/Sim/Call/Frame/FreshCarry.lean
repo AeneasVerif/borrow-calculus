@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The kill-step carry across a fresh lifetime
 
@@ -38,7 +40,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
     obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
       h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
     obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
-    obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames (k + 1) hr
+    obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
     obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read hr'
     have hnot' : α ∉ w.toBC.lifetimes :=
       hnot (toBC_allLive (hwf.weak hw.declsWf) (hw.allLive_read hr') rfl)
@@ -52,7 +54,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
     · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
   intro π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
-  obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames (k + 1) hr
+  obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
   have hlb := hw.allLive_read hb
   obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read hb
   have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=

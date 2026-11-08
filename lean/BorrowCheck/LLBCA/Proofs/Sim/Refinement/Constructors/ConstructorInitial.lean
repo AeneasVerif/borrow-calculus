@@ -1057,10 +1057,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
 
 /-- The facts of the local well-formedness of a folded ADT value that exclude its constructor
     views: hidden lifetimes or a fold anchor imply existential lifetimes
-    (`ζ^? ≠ ∅ ⇒ η⃗ ≠ []` and `|η⃗| = |exists(T_d, n)|`). -/
+    (`ζ^? ≠ ∅ ⇒ η⃗ ≠ []` and `|η⃗| = |exists(T_d, n)|`), and the shape `T<…>` of its pinned
+    initial header `θ₀`. -/
 def Value.FoldedHidden (D : BC.DeclCtx) : Value → Prop
-  | .adt T n false _ _ _ ηs ζ _ => (ζ ≠ none → ηs ≠ []) ∧ (ηs ≠ [] →
-      ∃ T_d, D.HasTypeDecl T T_d ∧ n < T_d.constructors.length ∧ T_d.ctorExists n ≠ [])
+  | .adt T n false αs? _ _ ηs ζ _ => (ζ ≠ none → ηs ≠ []) ∧ (ηs ≠ [] →
+      ∃ T_d, D.HasTypeDecl T T_d ∧ n < T_d.constructors.length ∧ T_d.ctorExists n ≠ []) ∧
+      ∀ αs θ₀, αs? = some (αs, θ₀) → ∃ αs₀ τs₀, θ₀ = .adt T αs₀ τs₀
   | _ => True
 
 theorem Value.WellFormed.foldedHidden
@@ -1071,10 +1073,12 @@ theorem Value.WellFormed.foldedHidden
       cases cons with
       | true => trivial
       | false =>
-          obtain ⟨T_d, hT, -, -, -, hn, -, hnc, -⟩ := hw
+          obtain ⟨T_d, hT, -, hα, -, hn, -, hnc, -⟩ := hw
           obtain ⟨hlen, -, hanc⟩ := hnc rfl
-          refine ⟨hanc, fun hne => ⟨T_d, hT, hn, fun hex => ?_⟩⟩
-          exact hne (List.length_eq_zero_iff.mp (by rw [hlen, hex]; rfl))
+          refine ⟨hanc, fun hne => ⟨T_d, hT, hn, fun hex => ?_⟩, fun αs θ₀ he => ?_⟩
+          · exact hne (List.length_eq_zero_iff.mp (by rw [hlen, hex]; rfl))
+          · obtain ⟨αs₀, τs₀, rfl, -⟩ := (hα αs θ₀ he).2.1
+            exact ⟨_, _, rfl⟩
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | resBorrow | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan
@@ -1083,7 +1087,7 @@ theorem Value.WellFormed.foldedHidden
 theorem SharedSubtypeVT.adt_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs ηs ζ φ) (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
     (hT : D.HasTypeDecl T T_d) (hηs : ηs = [])
@@ -1224,15 +1228,15 @@ private theorem constructorChoice_of_shared
     `Subtype-Adt-Struct` excludes existential lifetimes. -/
 theorem Value.FoldedHidden.not_cons
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {T U : String} {n c : Nat} {αs? : Option (List (Option Lifetime))}
-    {αs : List (Option BC.LftVar)}
-    {τs τs' σs fs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+    {T U : String} {n c : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
+    {τs σs fs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
-    (h : (Value.adt T n false αs? τs υs ηs ζ φ).FoldedHidden D)
+    (h : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).FoldedHidden D)
     (hne : ηs ≠ [] ∨ ζ ≠ none)
-    (hs : BC.SharedSubtype D Δ Γ (.adt T αs τs') (.cons U c σs fs)) :
+    (hs : BC.SharedSubtype D Δ Γ θ₀ (.cons U c σs fs)) :
     False := by
-  obtain ⟨T_d, hT, hn, hex⟩ := h.2 (hne.elim id h.1)
+  obtain ⟨αs₀, τs₀, rfl⟩ := h.2.2 αs θ₀ rfl
+  obtain ⟨T_d, hT, hn, hex⟩ := h.2.1 (hne.elim id h.1)
   have hshape := hs.toShape
   simp only [BC.Value.shape] at hshape
   injection hshape with hU

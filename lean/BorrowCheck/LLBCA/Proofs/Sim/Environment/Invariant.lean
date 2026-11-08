@@ -14,6 +14,10 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Proofs.Anchors
+public import BorrowCheck.LLBCA.Proofs.WfCtx
+public import BorrowCheck.LLBCA.Proofs.ProtW
+public import BorrowCheck.LLBCA.Proofs.FrzMono
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.WellFormed
@@ -70,7 +74,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       lifetimes are live (`doc/Proofs/llbca.typ`, § Self-referential values). A top-level
       binding has no enclosing shared loan, so its index is `∅`. -/
   bindingsWf : ∀ p ∈ Ω.bindings,
-    p.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ allowDead
+    p.2.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ allowDead
   /-- Every mutable loan has a matching mutable borrow (`relatedMutb`), which may be a pinned
       mutable borrow (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned links*).
       The obligation is imposed on visible and hidden loans alike: hiding a loan
@@ -89,7 +93,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_p_0 τ_p : BC.Value) (v_cur : Value),
         (EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∨
           ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ α_b τ_p_0 τ_p τ_c v_cur)) ∧
-        relatedMutb D Δ (Γ.extend Ω.hidden []) α_l₀ α_b₀ τ_f τ_p
+        relatedMutb D Δ (Env.wfCtx Γ Ω) α_l₀ α_b₀ τ_f τ_p
   /-- Every mutable borrow has a matching mutable loan (`relatedMutb`). -/
   mbToMlH : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
       {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_cur : Value},
@@ -97,7 +101,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
-        relatedMutb D Δ (Γ.extend Ω.hidden []) α_l₀ α_b₀ τ_f τ_p
+        relatedMutb D Δ (Env.wfCtx Γ Ω) α_l₀ α_b₀ τ_f τ_p
   /-- Every cyclic mutable loan has a matching cyclic mutable borrow, whose
       content is typed at the loan's *base future type*. A cyclic mutable
       borrow is a dead borrow, so `Value.WellFormed` deliberately does not relate
@@ -115,7 +119,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_f
+        HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ_f
   /-- Every cyclic mutable borrow has a matching cyclic mutable loan, storing
       the same lifetime set `Α_c`. -/
   cmbToCmlH : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
@@ -124,7 +128,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-        HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_f
+        HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ_f
   /-- Pending reservations agree on both real lifetimes and both base contracts. -/
   rlToRbH : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
@@ -133,16 +137,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
         (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_f_b τ_f_l
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_f_b τ_f_l
   rbToRlH : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) →
       ∃ (π_l : Path) (res vis : Bool) (α_l β_l : Option Lifetime)
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_f_b τ_f_l
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_f_b τ_f_l
   /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type.
       Both halves of the pair store the same lifetime set `Α_c`. -/
   crlToCrbH : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -151,16 +155,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
         (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
-        HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_f_b τ_f_l
+        HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_f_b τ_f_l
   crbToCrlH : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
       ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
         (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
-        HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_f_b τ_f_l
+        HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_f_b τ_f_l
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -180,8 +184,8 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
-        EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe (Γ.extend Ω.hidden []) (some α₀) β ∧
-        SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v_l τ₀
+        EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe (Env.wfCtx Γ Ω) (some α₀) β ∧
+        SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},
@@ -213,6 +217,12 @@ theorem BC.Ctx.Le.extend_nil (Γ : LftCtx) (X : List Lifetime) :
   · intro x hx
     exact BC.LftDead.mem fun hΓ => hx ((BC.LftCtx.extend_nil_live Γ X x).2 (Or.inl hΓ))
 
+/-- `Env.wfCtx Γ Ω` derives the constraints of `Γ`. Read off the body `Γ ∪ {hidden(Ω), ∅}`
+    (`Env.wfCtx_eq_extend`): `Γ^Ω` does not derive them once a fold has a live anchor. -/
+theorem Env.wfCtx_le_self (Γ : LftCtx) (Ω : Env) : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ := by
+  rw [Env.wfCtx_eq_extend]
+  exact BC.Ctx.Le.extend_nil Γ _
+
 /-- A lifetime dead in `Γ ∪ {X, ∅}` is dead in `Γ`. -/
 theorem BC.LftDead.of_extend_nil {Γ : LftCtx} {X : List Lifetime} {α : Option Lifetime}
     (h : BC.LftDead (Γ.extend X []) α) : BC.LftDead Γ α := by
@@ -234,10 +244,71 @@ theorem BC.LftCtx.extend_nil_of_live {Γ : LftCtx} {X : List Lifetime}
   simp only [LftCtx.extend, LftCtx.killSet] at hlive ⊢
   simp [hlive]
 
+/-- `Env.wfCtx Γ Ω = Γ` when the hidden lifetimes of `Ω` are live in `Γ`. Read off the body
+    `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_eq_extend`): `Γ^Ω` also adds the anchor constraints. -/
+theorem Env.wfCtx_eq_self_of_live {Γ : LftCtx} {Ω : Env} (h : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
+    Env.wfCtx Γ Ω = Γ := by
+  rw [Env.wfCtx_eq_extend]
+  exact BC.LftCtx.extend_nil_of_live h
+
+/-- `Env.wfCtx Γ Ω = Γ` when `Ω` hides no lifetime (twin: no anchor pair without a hidden
+    lifetime, `frz ⊆ hidden`). -/
+theorem Env.wfCtx_of_hidden_nil {Γ : LftCtx} {Ω : Env} (h : Ω.hidden = []) :
+    Env.wfCtx Γ Ω = Γ :=
+  Env.wfCtx_eq_self_of_live (by simp [h])
+
 /-- `Γ ∪ {X, ∅}` keeps the constraints of `Γ`. -/
 theorem BC.LftCtx.mem_extend_nil_constraints {Γ : LftCtx} {X : List Lifetime}
     {c : BC.LftConstraint} : c ∈ (Γ.extend X []).constraints ↔ c ∈ Γ.constraints := by
   simp [LftCtx.extend, LftCtx.killSet]
+
+/-- From a hidden lifetime of `Ω` unknown to `Γ`, `Env.wfCtx Γ Ω` orders it only below hidden
+    lifetimes (twin: `Env.hctx_lftLe_hidden`). -/
+theorem Env.wfCtx_lftLe_hidden {Γ : LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {a b : Option Lifetime} (h : BC.LftLe (Env.wfCtx Γ Ω) a b) :
+    ∀ x, a = some x → x ∈ Ω.hidden → ∃ y, b = some y ∧ y ∈ Ω.hidden := by
+  rw [Env.wfCtx_eq_extend] at h
+  induction h with
+  | refl heq =>
+      intro x hx hm
+      subst heq
+      exact ⟨x, hx, hm⟩
+  | assum hc =>
+      intro x hx hm
+      cases hx
+      exact absurd (Γ.liveValid _ (BC.LftCtx.mem_extend_nil_constraints.mp hc)).1 (hX _ hm)
+  | trans _ _ ih₁ ih₂ =>
+      intro x hx hm
+      obtain ⟨y, hy, hym⟩ := ih₁ x hx hm
+      exact ih₂ y hy hym
+  | deadLe hd =>
+      intro x hx hm
+      subst hx
+      cases hd with
+      | mem hn => exact absurd ((BC.LftCtx.extend_nil_live Γ Ω.hidden x).2 (.inr hm)) hn
+
+/-- From a lifetime of `Γ`, `Env.wfCtx Γ Ω` orders it below a hidden lifetime or as `Γ` does
+    (twin: `Env.hctx_lftLe_reflect`). -/
+theorem Env.wfCtx_lftLe_reflect {Γ : LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {a b : Option Lifetime} (h : BC.LftLe (Env.wfCtx Γ Ω) a b) :
+    ∀ x, a = some x → x ∈ Γ.live → (∃ y, b = some y ∧ y ∈ Ω.hidden) ∨ BC.LftLe Γ a b := by
+  rw [Env.wfCtx_eq_extend] at h
+  induction h with
+  | refl heq => exact fun _ _ _ => .inr (.refl heq)
+  | assum hc => exact fun _ _ _ => .inr (.assum (BC.LftCtx.mem_extend_nil_constraints.mp hc))
+  | trans _ h₂ ih₁ ih₂ =>
+      intro x hx hl
+      rcases ih₁ x hx hl with ⟨y, hy, hym⟩ | h
+      · exact .inl (Env.wfCtx_lftLe_hidden hX (by rw [Env.wfCtx_eq_extend]; exact h₂) y hy hym)
+      · obtain ⟨y, hy, hyl⟩ := h.live_right x hx hl
+        rcases ih₂ y hy hyl with h' | h'
+        · exact .inl h'
+        · exact .inr (.trans h h')
+  | deadLe hd =>
+      intro x hx hl
+      subst hx
+      cases hd with
+      | mem hn => exact absurd ((BC.LftCtx.extend_nil_live Γ Ω.hidden x).2 (.inl hl)) hn
 
 /-- Lifetime inclusion survives adding live lifetimes `X` that `Γ` does not know, as long
     as the shorter side is not among them. -/
@@ -350,11 +421,26 @@ end
 theorem Env.HiddenWf.toEnd {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
     (Alpha : Finset Lifetime)
     (hc : ∀ b v, (b, v) ∈ Ω.bindings →
-      v.AnchorsContained ((Γ.killSet Alpha).extend Ω.hidden [])) :
+      v.AnchorsContained (Env.hctx (Γ.killSet Alpha) Ω)) :
     Env.HiddenWfEnd Γ Alpha Ω :=
   ⟨h.1, h.2.1, h.2.2.1, fun b v hv => (h.2.2.2 b v hv).anchorsDead, hc⟩
 
-/-- `mlToMbH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `mlToMbH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.mlToMb_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value}
+    (hr : EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs)) :
+    ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
+        (τ_p_0 τ_p : BC.Value) (v_cur : Value),
+        (EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∨
+          ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ α_b τ_p_0 τ_p τ_c v_cur)) ∧
+        relatedMutb D Δ Γ' α_l₀ α_b₀ τ_f τ_p := by
+  obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := h.mlToMbH hr
+  exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel.1, hrel.2.mono hcl⟩
+
+/-- `mlToMbH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime} {τ_f : BC.Value}
@@ -364,11 +450,24 @@ theorem Env.WellFormed.mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
         (τ_p_0 τ_p : BC.Value) (v_cur : Value),
         (EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur) ∨
           ∃ τ_c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α_b₀ α_b τ_p_0 τ_p τ_c v_cur)) ∧
-        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p := by
-  obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := h.mlToMbH hr
-  exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel.1, hrel.2.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p :=
+  h.mlToMb_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `mbToMlH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `mbToMlH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.mbToMl_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime} {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {v_cur : Value}
+    (hr : EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_cur)) :
+    ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
+        (τ_f : BC.Value) (τs : List BC.Value),
+        EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
+        relatedMutb D Δ Γ' α_l₀ α_b₀ τ_f τ_p := by
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl, hrel⟩ := h.mbToMlH hr
+  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl, hrel.1, hrel.2.mono hcl⟩
+
+/-- `mbToMlH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime} {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value}
@@ -377,11 +476,23 @@ theorem Env.WellFormed.mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
-        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p := by
-  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl, hrel⟩ := h.mbToMlH hr
-  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl, hrel.1, hrel.2.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p :=
+  h.mbToMl_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `cmlToCmbH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `cmlToCmbH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.cmlToCmb_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hr : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+        EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
+        HasType D Δ Γ' ∅ v_c τ_f := by
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, ht⟩ := h.cmlToCmbH hr
+  exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, ht.mono hcl⟩
+
+/-- `cmlToCmbH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
@@ -389,11 +500,24 @@ theorem Env.WellFormed.cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     (hr : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_f := by
-  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, ht⟩ := h.cmlToCmbH hr
-  exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, ht.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        HasType D Δ Γ ∅ v_c τ_f :=
+  h.cmlToCmb_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `cmbToCmlH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `cmbToCmlH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.cmbToCml_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hr : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
+        (τ_f : BC.Value) (τs : List BC.Value),
+        EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
+        HasType D Δ Γ' ∅ v_c τ_f := by
+  obtain ⟨π_l, vis, α, τ_f, τs, hl, ht⟩ := h.cmbToCmlH hr
+  exact ⟨π_l, vis, α, τ_f, τs, hl, ht.mono hcl⟩
+
+/-- `cmbToCmlH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
@@ -402,11 +526,26 @@ theorem Env.WellFormed.cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-        HasType D Δ Γ ∅ v_c τ_f := by
-  obtain ⟨π_l, vis, α, τ_f, τs, hl, ht⟩ := h.cmbToCmlH hr
-  exact ⟨π_l, vis, α, τ_f, τs, hl, ht.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        HasType D Δ Γ ∅ v_c τ_f :=
+  h.cmbToCml_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `rlToRbH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `rlToRbH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.rlToRb_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
+    {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value}
+    (hr : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l)) :
+    ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
+        (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_f_b τ_f_l := by
+  obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hb, hp, hf⟩ := h.rlToRbH hr
+  exact ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hb,
+    hp.mono hcl, hf.mono hcl⟩
+
+/-- `rlToRbH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.rlToRb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
@@ -416,12 +555,26 @@ theorem Env.WellFormed.rlToRb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
         (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l := by
-  obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hb, hp, hf⟩ := h.rlToRbH hr
-  exact ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hb,
-    hp.mono (BC.Ctx.Le.extend_nil Γ _), hf.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l :=
+  h.rlToRb_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `rbToRlH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `rbToRlH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.rbToRl_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
+    {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value}
+    (hr : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b)) :
+    ∃ (π_l : Path) (res vis : Bool) (α_l β_l : Option Lifetime)
+        (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
+        EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_f_b τ_f_l := by
+  obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl, hp, hf⟩ := h.rbToRlH hr
+  exact ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl,
+    hp.mono hcl, hf.mono hcl⟩
+
+/-- `rbToRlH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.rbToRl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
@@ -431,12 +584,26 @@ theorem Env.WellFormed.rbToRl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l := by
-  obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl, hp, hf⟩ := h.rbToRlH hr
-  exact ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl,
-    hp.mono (BC.Ctx.Le.extend_nil Γ _), hf.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l :=
+  h.rbToRl_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `crlToCrbH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `crlToCrbH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.crlToCrb_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+    {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value}
+    (hr : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c)) :
+    ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
+        (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
+        HasType D Δ Γ' ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_f_b τ_f_l := by
+  obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hb, ht, hf⟩ := h.crlToCrbH hr
+  exact ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hb,
+    ht.mono hcl, hf.mono hcl⟩
+
+/-- `crlToCrbH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.crlToCrb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
@@ -446,12 +613,26 @@ theorem Env.WellFormed.crlToCrb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
         (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l := by
-  obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hb, ht, hf⟩ := h.crlToCrbH hr
-  exact ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hb,
-    ht.mono (BC.Ctx.Le.extend_nil Γ _), hf.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l :=
+  h.crlToCrb_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `crbToCrlH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `crbToCrlH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.crbToCrl_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
+    {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+    (hr : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b)) :
+    ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
+        (τ_s_l : List BC.Value) (v_c : Value),
+        EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
+        HasType D Δ Γ' ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC Γ' ∅ τ_f_b τ_f_l := by
+  obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl, ht, hf⟩ := h.crbToCrlH hr
+  exact ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl,
+    ht.mono hcl, hf.mono hcl⟩
+
+/-- `crbToCrlH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.crbToCrl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
@@ -461,27 +642,49 @@ theorem Env.WellFormed.crbToCrl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
         (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l := by
-  obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl, ht, hf⟩ := h.crbToCrlH hr
-  exact ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl,
-    ht.mono (BC.Ctx.Le.extend_nil Γ _), hf.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l :=
+  h.crbToCrl_le (Env.wfCtx_le_self Γ Ω) hr
 
-/-- `sbToSlH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
+/-- `sbToSlH` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormed.sbToSl_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    (hr : EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
+        EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ' (some α₀) β ∧
+        SharedSubtypeVT D Δ Γ' v_l τ₀ := by
+  obtain ⟨π_l, vis, β, v_l, hl, hle, hs⟩ := h.sbToSlH hr
+  exact ⟨π_l, vis, β, v_l, hl, hcl.lftLe hle,
+    hs.mono hcl⟩
+
+/-- `sbToSlH` in `Γ`, through `Env.wfCtx_le_self`. -/
 theorem Env.WellFormed.sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hr : EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ)) :
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        SharedSubtypeVT D Δ Γ v_l τ₀ := by
-  obtain ⟨π_l, vis, β, v_l, hl, hle, hs⟩ := h.sbToSlH hr
-  exact ⟨π_l, vis, β, v_l, hl, (BC.Ctx.Le.extend_nil Γ _).lftLe hle,
-    hs.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+        SharedSubtypeVT D Δ Γ v_l τ₀ :=
+  h.sbToSl_le (Env.wfCtx_le_self Γ Ω) hr
 
 /-- The hidden lifetimes of an environment with a new anonymous binding. -/
 theorem Env.hidden_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).hidden = v.hidden ++ Ω.hidden := by
   simp [Env.hidden, Env.consAnon, Env.bindings]
+
+/-- The folds of an environment with a new anonymous binding. -/
+theorem Env.folds_consAnon (v : Value) (Ω : Env) :
+    (Env.consAnon v Ω).folds = v.folds ++ Ω.folds := by
+  simp [Env.folds, Env.consAnon, Env.bindings]
+
+/-- A value without hidden lifetimes has no anchor pair. -/
+theorem Value.foldAnchors_eq_nil_of_hidden_nil {v : Value} (h : v.hidden = []) :
+    v.folds.flatMap foldAnchors = [] := by
+  rw [Value.hidden_eq_folds, List.flatMap_eq_nil_iff] at h
+  rw [List.flatMap_eq_nil_iff]
+  intro f hf
+  simp [foldAnchors, h f hf]
 
 /-- `Γ ∪ {X, ∅}` only depends on the elements of `X`. -/
 theorem BC.LftCtx.extend_nil_congr (Γ : LftCtx) {X Y : List Lifetime}
@@ -504,6 +707,52 @@ theorem Env.hidden_consAnonList (vs : List Value) (Ω : Env) :
   induction vs with
   | nil => rfl
   | cons v vs ih => simp [Env.consAnonList, Env.hidden_consAnon, ih]
+
+/-- The folds of an environment with new anonymous bindings. -/
+theorem Env.folds_consAnonList (vs : List Value) (Ω : Env) :
+    (Env.consAnonList vs Ω).folds = vs.flatMap Value.folds ++ Ω.folds := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp [Env.consAnonList, Env.folds_consAnon, ih]
+
+theorem Values.mem_folds {vs : List Value} {f : List Lifetime × Option Lifetime} :
+    f ∈ Values.folds vs ↔ ∃ v ∈ vs, f ∈ v.folds := by
+  induction vs with
+  | nil => simp [Values.folds]
+  | cons v vs ih => simp [Values.folds, ih]
+
+/-- `Γ^Ω` only depends on the set of folds of `Ω`. -/
+theorem Env.hctx_eq_of_folds_mem {Γ : LftCtx} {Ω₁ Ω₂ : Env}
+    (h : ∀ f, f ∈ Ω₁.folds ↔ f ∈ Ω₂.folds) : Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
+  Env.hctx_congr (fun x => by
+      rw [Env.hidden_eq_folds, Env.hidden_eq_folds, List.mem_flatMap, List.mem_flatMap]
+      exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, (h f).mp hf, hx⟩,
+        fun ⟨f, hf, hx⟩ => ⟨f, (h f).mpr hf, hx⟩⟩)
+    (fun p => by
+      simp only [Env.anchors, List.mem_flatMap]
+      exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, (h f).mp hf, hx⟩,
+        fun ⟨f, hf, hx⟩ => ⟨f, (h f).mpr hf, hx⟩⟩)
+
+/-- Pushing a tuple or its components, in reverse order, gives the same `Γ^Ω`. -/
+theorem Env.hctx_consAnon_tuple (Γ : LftCtx) (vs : List Value) (Ω : Env) :
+    Env.hctx Γ (Env.consAnon (.tuple vs) Ω) = Env.hctx Γ (Env.consAnonList vs.reverse Ω) :=
+  Env.hctx_eq_of_folds_mem fun f => by
+    simp [Env.folds_consAnon, Env.folds_consAnonList, Value.folds, Values.mem_folds]
+
+/-- Pushing an ADT value with an empty hidden list, or its fields in reverse order, gives the same
+    `Γ^Ω`. -/
+theorem Env.hctx_consAnon_adt_nil (Γ : LftCtx) (T : String) (n : Nat) (c : Bool)
+    (αs : Option AdtHeader) (τargs : List BC.Value) (vs : List Value) (ζ : Option Lifetime)
+    (φ : Bool) (Ω : Env) :
+    Env.hctx Γ (Env.consAnon (.adt T n c αs τargs vs [] ζ φ) Ω) =
+      Env.hctx Γ (Env.consAnonList vs.reverse Ω) :=
+  Env.hctx_congr
+    (fun x => by
+      rw [Env.hidden_eq_folds, Env.hidden_eq_folds]
+      simp [Env.folds_consAnon, Env.folds_consAnonList, Value.folds, Values.mem_folds])
+    (fun p => by
+      simp [Env.anchors, Env.folds_consAnon, Env.folds_consAnonList, Value.folds,
+        Values.mem_folds, foldAnchors])
 
 /-- Pushing an anonymous value without hidden lifetimes whose fold anchors are hidden keeps
     `hidden_wf`. -/
@@ -537,6 +786,17 @@ theorem Env.OuterFramesFrozen.of_allFrozen {Γ : LftCtx} {Ω : Env}
 theorem BC.LftCtx.live_extend_nil {Γ : LftCtx} {X : List Lifetime} {α : Lifetime}
     (h : BC.LftLive Γ α) : BC.LftLive (Γ.extend X []) α :=
   (BC.LftCtx.extend_nil_live Γ X α).2 (Or.inl h)
+
+/-- A live lifetime of `Γ` is live in `Γ^Ω`. -/
+theorem Env.live_hctx {Γ : LftCtx} {Ω : Env} {α : Lifetime} (h : BC.LftLive Γ α) :
+    BC.LftLive (Env.hctx Γ Ω) α :=
+  (Env.hctx_live_iff Γ Ω α).mpr (BC.LftCtx.live_extend_nil h)
+
+/-- A hidden lifetime of `Ω` is live in `Γ^Ω`. -/
+theorem Env.live_hctx_of_hidden {Γ : LftCtx} {Ω : Env} {α : Lifetime} (h : α ∈ Ω.hidden) :
+    BC.LftLive (Env.hctx Γ Ω) α := by
+  rw [BC.LftLive, Env.hctx_live]
+  exact Finset.mem_union_right _ (List.mem_toFinset.mpr h)
 
 /-- In `Γ ∪ {X, ∅}`, a lifetime of `X` unknown to `Γ` is only below itself. -/
 theorem BC.LftLe.extend_nil_of_mem {Γ : LftCtx} {X : List Lifetime} {β : Lifetime}
@@ -661,7 +921,8 @@ theorem BC.LftCtx.killSet_filter_not_mem {Γ : LftCtx} {X : List Lifetime}
     `Γ`. -/
 theorem Env.AllValidLifetimes.of_bindings {Γ : LftCtx} {Ω : Env}
     (h : ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2) : Env.AllValidLifetimes Γ Ω :=
-  fun p hp => (h p hp).monoLive fun _ hα => BC.LftCtx.live_extend_nil hα
+  fun p hp => Value.AllValidLifetimes.hctx_iff.mpr
+    ((h p hp).monoLive fun _ hα => BC.LftCtx.live_extend_nil hα)
 
 /-- Local well-formedness of the bindings in `Γ ∪ {hidden(Ω), ∅}` from their
     well-formedness in `Γ`, for an environment without hidden lifetimes. -/
@@ -752,27 +1013,26 @@ private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    BC.LftLe Γ (some α₀) (some α) ∧
-      ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs := by
+    BC.LftLe (Env.wfCtx Γ Ω) (some α₀) (some α) ∧
+      ∃ Α : BC.LftSet, subtypeSequence D Δ (Env.wfCtx Γ Ω) Α τ_f τs := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
       obtain ⟨hle, Α, hseq⟩ := hroot.vmlLinked hinner hwf.declsWf
-      exact ⟨(BC.Ctx.Le.extend_nil Γ _).lftLe hle, Α, hseq.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+      exact ⟨hle, Α, hseq⟩
 
 private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    ∃ Α : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α v τ_f := by
+    ∃ Α : BC.LftSet, HasType D Δ ((Env.wfCtx Γ Ω).kill (some α₀)) Α v τ_f := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      obtain ⟨Α, ht⟩ := hroot.vmlTyped hinner hwf.declsWf
-      exact ⟨Α, ht.mono ((BC.Ctx.Le.extend_nil Γ _).kill _)⟩
+      exact hroot.vmlTyped hinner hwf.declsWf
 
 /-! ### UNICITY, derived per-kind forms
 
@@ -918,6 +1178,23 @@ theorem Value.mutBorrowId_eq_some_of_not_pinned {v : Value} {ℓ : LoanId}
   · exact Or.inr (Or.inr (Or.inr h4))
   · exact (hn a b c d e w rfl).elim
 
+/-- `outer_frozen` in `Γ^Ω` gives it in the stored `Γ`: a lifetime of `frz(Γ, Ω)` is hidden, and
+    `hidden_wf` and `hidden_pinned` keep the hidden lifetimes out of the outer named bindings. -/
+theorem Env.OuterFrozen.toStored {Γ : LftCtx} {Ω : Env} (h : Env.OuterFrozen Γ Ω)
+    (hhw : Env.HiddenWf Γ Ω) (hpin : Env.HiddenPinned Γ Ω) : Env.OuterFramesFrozen Γ Ω := by
+  intro x v hm a ha
+  have hbind := Env.mem_bindings_of_mem_outFrames hm
+  rcases Finset.mem_union.mp (h x v hm ha) with hf | hf
+  · exact hf
+  · have hah : a ∈ Ω.hidden.toFinset := Env.frz_subset_hidden Γ Ω hf
+    rcases Finset.mem_union.mp ha with ha | ha
+    · have hm' := Finset.mem_inter.mpr ⟨hah, ha⟩
+      rw [hhw.2.2.1 x v hbind] at hm'
+      exact absurd hm' (Finset.notMem_empty a)
+    · have hm' := Finset.mem_inter.mpr ⟨hah, ha⟩
+      rw [Env.HiddenPinned.iff_pre.mp hpin x v hbind] at hm'
+      exact absurd hm' (Finset.notMem_empty a)
+
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
     intermediate operand results; only anonymous bindings in the persistent base
@@ -929,10 +1206,11 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   wellFormedAndLive : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω)
   /-- Persistent anonymous bindings are droppable, in `Γ ∪ {hidden(Ω), ∅}` (with the held
       prefix), as the bindings' well-formedness. -/
-  anonDroppable : Env.AnonDroppable D Δ (Γ.extend (Env.consAnonList held Ω).hidden []) Ω
-  /-- The *outer frames are frozen* invariant, up to the hidden lifetimes of the held values
-      too: they are bindings of the reference's environment. -/
-  outerFrozen : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω)
+  anonDroppable : Env.AnonDroppable D Δ (Env.wfCtx Γ (Env.consAnonList held Ω)) Ω
+  /-- The *outer frames are frozen* invariant `outer_frozen(Γ, Ω)`, in `Γ^Ω` (L9), up to the
+      hidden lifetimes of the held values too: they are bindings of the reference's
+      environment. -/
+  outerFrozen : Env.OuterFrozen Γ (Env.consAnonList held Ω)
 
 /-- Lean-only (owner decision H1): the live-form clause
     of `frozen_kill_steps` for a folded value lying in one of the `h` anonymous bindings on top of
@@ -941,7 +1219,7 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     BC sees. -/
 def Env.InsideFoldedNotHidingHeld (h : Nat) (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
   ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value) (v : Value),
     π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ π_f.pos < h ∧
     Ω.bindings[π_f.pos]? = some (BC.Binder.anon, v) ∧ v.VisibleAlongUpToFolded π_f.projs ∧
@@ -957,9 +1235,29 @@ def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : 
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (α₀ ∈ Ω.hidden.toFinset \ Env.protW Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) →
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Env.wfCtx Γ Ω) ∅ w τ_p
+
+/-- `Env.FrozenKillStepsHeld` with no protected lifetime and empty anchor chains. -/
+def Env.FrozenKillStepsHeldPre (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
+    (Ω : Env) : Prop :=
+  Env.FrozenKillStepsPre D Δ Γ Ω ∧
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) →
     (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
-    Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p
+    Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Env.wfCtx Γ Ω) ∅ w τ_p
+
+/-- `Env.FrozenKillStepsHeld` with no protected lifetime and empty anchor chains. Read off the
+    bodies of `Env.protW` and `Env.chainW`. -/
+theorem Env.FrozenKillStepsHeld.iff_pre {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} : Env.FrozenKillStepsHeld D Δ Γ h Ω ↔ Env.FrozenKillStepsHeldPre D Δ Γ h Ω := by
+  unfold Env.FrozenKillStepsHeld Env.FrozenKillStepsHeldPre
+  simp only [Env.FrozenKillSteps.iff_pre, Env.frozenKillCond_iff_pre,
+    Env.InsideFoldedHidingChain.iff_pre]
 
 theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
     Env.FrozenKillStepsHeld D Δ Γ 0 Ω ↔ Env.FrozenKillSteps D Δ Γ Ω := by
@@ -994,10 +1292,11 @@ def Value.hardInitLfts : Value → Finset Lifetime
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => {β₀}
   | _ => ∅
 
-/-- The typed containers whose content is typed against stored types and never subtyped: the
-    pinned and cyclic mutable borrows and the folded ADT values. -/
+/-- The typed containers whose content is typed against stored types: the pinned and cyclic
+    mutable borrows, the activated reserved loans and borrows, and the folded ADT values. -/
 def Value.IsContentContainer : Value → Prop
-  | .pinnedMutBorrow .. | .cyclicMutBorrow .. => True
+  | .pinnedMutBorrow .. | .cyclicMutBorrow .. | .activatedResLoan .. | .activatedResBorrow .. =>
+      True
   | .adt _ _ false _ _ _ _ _ _ => True
   | _ => False
 
@@ -1005,7 +1304,7 @@ def Value.IsContentContainer : Value → Prop
     below a typed container `y` at a visible path of a named binding outside the current frame,
     a node `u` other than a mutable borrow, read along a path crossing no forgettability source,
     with a hard initial lifetime neither frozen nor hidden, has an ancestor-or-self `w` strictly
-    below `y` whose BC view is forgettable in `Γ ∪ {hidden(Ω), ∅}`. Such a lifetime was hidden
+    below `y` whose BC view is forgettable in `Env.wfCtx Γ Ω`. Such a lifetime was hidden
     at the call and revealed by a callee (`reports/bc3-assess-outer-bot.md` §2). -/
 def Env.OuterRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (x : String) (root : Value) (Q₀ : PathElems) (e : PathElem) (R : PathElems)
@@ -1016,13 +1315,13 @@ def Env.OuterRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω 
     (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (∃ a ∈ u.hardInitLfts, a ∉ Γ.frozen ∧ a ∉ Ω.hidden) →
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC
+      ∃ Α inside, BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w.toBC
 
-/-- Contained fold anchors of an environment: `anchors_contained(Γ ∪ {hidden(Ω), ∅}, v)` for every
+/-- Contained fold anchors of an environment: `anchors_contained(Γ^Ω, v)` for every
     binding `(b, v)` of `Ω` (`doc/Proofs/llbca.typ`, § Self-referential values, *Contained fold
     anchors*). -/
 def Env.AnchorsContained (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained (Γ.extend Ω.hidden [])
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained (Env.hctx Γ Ω)
 
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
@@ -1040,7 +1339,7 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `hidden_wf(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
   hiddenWf : Env.HiddenWf Γ (Env.consAnonList held Ω)
   /-- `hidden_pinned(Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
-  hiddenPinned : Env.HiddenPinned (Env.consAnonList held Ω)
+  hiddenPinned : Env.HiddenPinned Γ (Env.consAnonList held Ω)
   /-- `pinned_links(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
   pinnedLinks : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω)
   /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values), with
@@ -1055,14 +1354,19 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       anchors*). -/
   anchorsContained : Env.AnchorsContained Γ (Env.consAnonList held Ω)
 
+/-- The *outer frames are frozen* invariant in the stored `Γ` (`Env.OuterFrozen.toStored`). -/
+theorem Env.SimInvariant.outerFrozenStored {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ held Ω) :
+    Env.OuterFramesFrozen Γ (Env.consAnonList held Ω) :=
+  hinv.core.outerFrozen.toStored hinv.hiddenWf hinv.hiddenPinned
+
 /-- `outer_revealed_covered` only reads the named bindings of the outer frames: it survives a step
-    that keeps them, does not unfreeze nor unhide a lifetime, and weakens
-    `Γ ∪ {hidden(Ω), ∅}`. -/
+    that keeps them, does not unfreeze nor unhide a lifetime, and weakens `Env.wfCtx Γ Ω`. -/
 theorem Env.OuterRevealedCovered.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
     (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhid : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden ∨ a ∈ Γ'.frozen)
-    (hle : BC.Ctx.Le (Γ.extend Ω.hidden []) (Γ'.extend Ω'.hidden [])) :
+    (hle : BC.Ctx.Le (Env.wfCtx Γ Ω) (Env.wfCtx Γ' Ω')) :
     Env.OuterRevealedCovered D Δ Γ' Ω' := by
   intro x root Q₀ e R y c u hmem hvis hy hyc hc hu hfree hmb ⟨a, ha, hfz, hh⟩
   obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ := h x root Q₀ e R y c u (hout _ hmem) hvis hy hyc hc
@@ -1073,14 +1377,23 @@ theorem Env.OuterRevealedCovered.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {
   exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
 
 /-- `Env.OuterRevealedCovered.of_outFrames` in the same context, with the same hidden
-    lifetimes. -/
+    lifetimes and the same `Env.wfCtx`. -/
+theorem Env.OuterRevealedCovered.of_outFrames_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω) :
+    Env.OuterRevealedCovered D Δ Γ Ω' :=
+  h.of_outFrames hout subset_rfl (fun a ha => .inl ((hhid a).mpr ha))
+    (by rw [hW]; exact BC.Ctx.Le.refl _)
+
+/-- `Env.OuterRevealedCovered.of_outFrames_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
 theorem Env.OuterRevealedCovered.of_outFrames_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ Ω' :=
-  h.of_outFrames hout subset_rfl (fun a ha => .inl ((hhid a).mpr ha))
-    (by rw [BC.LftCtx.extend_nil_congr Γ hhid]; exact BC.Ctx.Le.refl _)
+  h.of_outFrames_wfCtx hout hhid (Env.wfCtx_congr_hidden Γ hhid)
 
 /-- `Env.OuterRevealedCovered.of_outFrames_hidden` with held values. -/
 theorem Env.OuterRevealedCovered.consAnonList {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1109,7 +1422,18 @@ theorem Env.OuterRevealedCovered.envRead {Ω : Env} {x : String} {root y c w : V
     (hy.append (Read.cons_iff.mpr ⟨c, hyc, hw⟩))
 
 /-- `outer_revealed_covered` survives a write in the current frame that keeps the hidden
-    lifetimes. -/
+    lifetimes and `Env.wfCtx`. -/
+theorem Env.OuterRevealedCovered.envWrite_of_lt_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {v : Value} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hw : EnvWrite Ω π v Ω') (hlt : π.pos < Ω.curFrame.bindings.length)
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω) :
+    Env.OuterRevealedCovered D Δ Γ Ω' := by
+  obtain ⟨-, -, rfl⟩ := hw
+  exact h.of_outFrames_wfCtx (fun p hp => by
+    rwa [Env.outFrames_bindings_update_of_lt _ _ _ hlt] at hp) hhid hW
+
+/-- `outer_revealed_covered` survives a write in the current frame that keeps the hidden
+    lifetimes. Read off the body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
 theorem Env.OuterRevealedCovered.envWrite_of_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hw : EnvWrite Ω π v Ω') (hlt : π.pos < Ω.curFrame.bindings.length)
@@ -1190,7 +1514,7 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
   constructor
   · intro hπ_l
     obtain ⟨π_b₀, β₀, τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v_c₀, hborrow₀, _⟩ :=
-      hwf.cmlToCmb ((htransfer hπ_l).mp hloan')
+      hwf.cmlToCmbH ((htransfer hπ_l).mp hloan')
     have hπ_b₀ : S π_b₀.pos :=
       (hresp (h.1 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
     have hpath : π_b₀ = π_b :=
@@ -1198,7 +1522,7 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hpath ▸ hπ_b₀
   · intro hπ_b
     obtain ⟨π_l₀, vis₀, α₀, τ_f₀, τs₀, hloan₀, _⟩ :=
-      hwf.cmbToCml ((htransfer hπ_b).mp hborrow')
+      hwf.cmbToCmlH ((htransfer hπ_b).mp hborrow')
     have hπ_l₀ : S π_l₀.pos :=
       (hresp (h.1 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
     have hpath : π_l₀ = π_l :=
@@ -1223,7 +1547,7 @@ private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyV
   constructor
   · intro hπ_l
     obtain ⟨π_b₀, β₀, τ_f₀₀, τ_f₀, τ_p₀, τs₀, hborrow₀, _⟩ :=
-      hwf.crlToCrb ((htransfer hπ_l).mp hloan')
+      hwf.crlToCrbH ((htransfer hπ_l).mp hloan')
     have hπ_b₀ : S π_b₀.pos :=
       (hresp (h.2 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
     have hpath : π_b₀ = π_b :=
@@ -1231,7 +1555,7 @@ private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyV
     exact hpath ▸ hπ_b₀
   · intro hπ_b
     obtain ⟨π_l₀, vis₀, β₀, τ_f₀, τs₀, v₀, hloan₀, _⟩ :=
-      hwf.crbToCrl ((htransfer hπ_b).mp hborrow')
+      hwf.crbToCrlH ((htransfer hπ_b).mp hborrow')
     have hπ_l₀ : S π_l₀.pos :=
       (hresp (h.2 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
     have hpath : π_l₀ = π_l :=
@@ -1551,14 +1875,27 @@ def Env.PinnedLinksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : LftCtx) (Ω : Env) 
       BC.Subtype D Δ.toBC Ξ ∅ τ_p τ_f ∧
       HasType D Δ Ξ ∅ v_c τ_f
 
-theorem Env.PinnedLinks.at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (h : Env.PinnedLinks D Δ Γ Ω) : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω :=
+theorem Env.PinnedLinks.at_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.PinnedLinks D Δ Γ Ω) : Env.PinnedLinksAt D Δ (Env.wfCtx Γ Ω) Ω :=
   fun _ _ _ _ _ _ _ _ hr => h _ _ _ _ _ _ _ _ hr
 
+theorem Env.PinnedLinksAt.toPinnedLinks_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : Env.PinnedLinksAt D Δ (Env.wfCtx Γ Ω) Ω) :
+    Env.PinnedLinks D Δ Γ Ω :=
+  fun _ _ _ _ _ _ _ _ hr => h hr
+
+/-- `Env.PinnedLinks.at_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
+theorem Env.PinnedLinks.at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.PinnedLinks D Δ Γ Ω) : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω :=
+  Env.wfCtx_eq_extend Γ Ω ▸ h.at_wfCtx
+
+/-- `Env.PinnedLinksAt.toPinnedLinks_wfCtx` from `Γ ∪ {hidden(Ω), ∅}`. Read off the body of
+    `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
 theorem Env.PinnedLinksAt.toPinnedLinks {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω) :
     Env.PinnedLinks D Δ Γ Ω :=
-  fun _ _ _ _ _ _ _ _ hr => h hr
+  Env.PinnedLinksAt.toPinnedLinks_wfCtx (Env.wfCtx_eq_extend Γ Ω ▸ h)
 
 theorem Env.PinnedLinksAt.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {Ω : Env} (h : Env.PinnedLinksAt D Δ Ξ Ω) : Env.PinnedLoans Ω := by
@@ -1657,7 +1994,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
       "no hard head" (`Env.EndableOrNoHard`), the hard heads being checked in
       `kill(Γ, Α) ∪ {hidden(Ω), ∅}`, where the hidden lifetimes never die. -/
-  endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) Ω
+  endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) (Env.wfCtx (Γ.killSet Alpha) Ω) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
@@ -1666,7 +2003,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable, in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
-  anonDroppable : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
+  anonDroppable : Env.AnonDroppable D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) Ω
   /-- Matching CRL and CRB reads agree on whether they are under a variable
       wrapper, separately from their current-frame/outer-frame parity. -/
   cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω
@@ -1685,82 +2022,121 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 theorem Env.ReorgInvariant.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
     (h : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) : Env.PinnedLoans Ω :=
-  h.pinnedLinks.at.pinnedLoans
+  h.pinnedLinks.at_wfCtx.pinnedLoans
 
-/-- Anonymous droppability lowered from `kill(Γ, Α) ∪ {hidden(Ω), ∅}` to `kill(Γ, Α)`. -/
-theorem Env.ReorgInvariant.anonDroppable_lower {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env} (h : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
-    Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-  fun hm hb => (h.anonDroppable hm hb).lower
-    (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
-      (Or.inr (List.mem_flatMap.mpr ⟨_, hm, hη⟩)))
-    (h.hiddenWf.2.2.2.1 _ _ hm)
-    (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mp hc)
-    (fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inl hx))
-
-/-- Every value reachable in a well-formed environment is well-formed, in
-    `Γ ∪ {hidden(Ω), ∅}`. -/
-theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- Every value reachable in a well-formed environment is well-formed, in `Env.wfCtx Γ Ω`. -/
+theorem Env.WellFormed.readValue_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Env.wfCtx Γ Ω) Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.read hinner hwf.declsWf
 
-/-- The retained content of a cyclic reserved loan is forgettable, in `Γ ∪ {hidden(Ω), ∅}`. -/
+/-- `Env.WellFormed.readValue_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
+theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true :=
+  Env.wfCtx_eq_extend Γ Ω ▸ hwf.readValue_wfCtx hread
+
+/-- The retained content of a cyclic reserved loan is forgettable, in `Env.wfCtx Γ Ω`. -/
+theorem Env.WellFormed.crlCurrentForgettable_wfCtx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
+    Forgettable D Δ (Env.wfCtx Γ Ω) ∅ true v_c := by
+  obtain ⟨Α, hw⟩ := hwf.readValue_wfCtx hread
+  exact hw.2.2.2.2.1
+
+/-- `Env.WellFormed.crlCurrentForgettable_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of
+    `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
 theorem Env.WellFormed.crlCurrentForgettableH
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
-    Forgettable D Δ (Γ.extend Ω.hidden []) ∅ true v_c := by
-  obtain ⟨Α, hw⟩ := hwf.readValue hread
-  exact hw.2.2.2.2.1
+    Forgettable D Δ (Γ.extend Ω.hidden []) ∅ true v_c :=
+  Env.wfCtx_eq_extend Γ Ω ▸ hwf.crlCurrentForgettable_wfCtx hread
 
+theorem Env.WellFormedAndLive.wellFormed_of_envRead_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
+    (hread : EnvRead Ω ρ v) :
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Env.wfCtx Γ Ω) Α true :=
+  hwf.toWellFormed.readValue_wfCtx hread
+
+/-- `Env.WellFormedAndLive.wellFormed_of_envRead_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the
+    body of `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hread : EnvRead Ω ρ v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-      have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.read hinner hwf.declsWf
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true :=
+  Env.wfCtx_eq_extend Γ Ω ▸ hwf.wellFormed_of_envRead_wfCtx hread
 
+theorem Env.WellFormed.wellFormed_read_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Env.wfCtx Γ Ω) Α true :=
+  hwf.readValue_wfCtx hread
+
+/-- `Env.WellFormed.wellFormed_read_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of
+    `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α true :=
+  Env.wfCtx_eq_extend Γ Ω ▸ hwf.readValue_wfCtx hread
+
+/-- `Env.WellFormed.wellFormed_read` in `Γ`, when `Env.wfCtx Γ Ω = Γ`. -/
+theorem Env.WellFormed.wellFormed_read_of_wfCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hcl : Env.wfCtx Γ Ω = Γ)
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
+      rw [hcl] at hroot
       exact hroot.read hinner hwf.declsWf
 
+/-- `Env.WellFormed.bindingsWf` in `Γ`, when `Env.wfCtx Γ Ω = Γ`. -/
+theorem Env.WellFormed.bindingsWf_of_wfCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hcl : Env.wfCtx Γ Ω = Γ) :
+    ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead := by
+  have h := hwf.bindingsWf
+  rw [hcl] at h
+  exact h
+
 /-- `Env.WellFormed.wellFormed_read` in `Γ`, when the hidden lifetimes are already live there
-    (so that `Γ ∪ {hidden(Ω), ∅} = Γ`). -/
+    (through `Env.wfCtx_eq_self_of_live`). -/
 theorem Env.WellFormed.wellFormed_read_of_live {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hlive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
-  rw [← BC.LftCtx.extend_nil_of_live hlive]
-  exact hwf.wellFormed_read hread
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true :=
+  hwf.wellFormed_read_of_wfCtx_eq (Env.wfCtx_eq_self_of_live hlive) hread
 
-/-- `Env.WellFormed.bindingsWf` in `Γ`, when the hidden lifetimes are already live there. -/
+/-- `Env.WellFormed.bindingsWf` in `Γ`, when the hidden lifetimes are already live there
+    (through `Env.wfCtx_eq_self_of_live`). -/
 theorem Env.WellFormed.bindingsWf_of_live {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hlive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
-    ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead := by
-  rw [← BC.LftCtx.extend_nil_of_live hlive]
-  exact hwf.bindingsWf
+    ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead :=
+  hwf.bindingsWf_of_wfCtx_eq (Env.wfCtx_eq_self_of_live hlive)
 
 theorem Env.AllValidLifetimes.read
     {Γ : LftCtx} {Ω : Env}
@@ -1771,7 +2147,7 @@ theorem Env.AllValidLifetimes.read
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := h (b_mem, _) h_mem
-      exact hroot.read hinner
+      exact Value.AllValidLifetimes.hctx_iff.mp (hroot.read hinner)
 
 theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value} {allowDead : Bool}
@@ -1781,7 +2157,7 @@ theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
   | base hlook hr =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hal := hwf.allLive (b_mem, _) h_mem
-      exact hal.read hr
+      exact Value.AllValidLifetimes.hctx_iff.mp (hal.read hr)
 
 /-! ### Well-formedness of a value paired with an environment
 
@@ -1812,7 +2188,7 @@ theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
       match v with | .shrLoan _ _ a _ => a | _ => none) heq
     exact he
   rw [hβ] at hle
-  exact BC.LftLe.not_le_none (hinv.allLive.read hb).1 hle
+  exact BC.LftLe.not_le_none (Value.AllValidLifetimes.wfCtx_iff.mpr (hinv.allLive.read hb)).1 hle
 
 end BorrowCheck.LLBCA
 

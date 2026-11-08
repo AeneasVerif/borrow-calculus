@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # Policy P's pins after Reorg-EndLifetimes
 
@@ -185,7 +187,7 @@ theorem end_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
         (.inl (by unfold Env.OutsideCurFrame at hcur; omega))
         (fun π_b ℓ' a₀ p₀ p w hrb hvb ha => by
           obtain ⟨hcb, -⟩ := hinv.hiddenPinnedPending π_b _ hrb hvb a₀
-            (by simp [Value.ownInitLfts]) ha
+            (by simp [Value.ownInitLfts]) ha (Env.notMem_protW _ _ _)
           exact hpre hrb hvb hcb ha)
     have hlt' := EnvWrite.deadMbCount_pin hget hrr hw
     have hpa : root.PinAlong π.projs := .of_visibleAlong hva

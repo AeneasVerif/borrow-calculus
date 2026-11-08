@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Env
+public import BorrowCheck.LLBCA.Anchors
 public import BorrowCheck.BC.Path
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Rvalue
@@ -166,7 +167,7 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v_i Pi v' →
       Read v projs v'
   | fieldAdt : ∀ {v v' υ_f : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {αs? : Option AdtHeader} {τs : List BC.Value}
       {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
       {projs Pi : PathElems},
       v = .adt T n cons αs? τs υs ηs ζ φ →
@@ -308,7 +309,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v_i Pi v_n v_i' →
       Write v projs v_n out
   | fieldAdt : ∀ {v v_n out υ_f υ' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {αs? : Option AdtHeader} {τs : List BC.Value}
       {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
       {projs Pi : PathElems},
       v = .adt T n cons αs? τs υs ηs ζ φ →
@@ -479,7 +480,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Adt -/
   | fieldAdt : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n : Nat}
-      {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {cons : Bool} {αs? : Option AdtHeader} {τs : List BC.Value}
       {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
       {P Q : Projs} {k : Capa},
       v = .adt T n cons αs? τs υs ηs ζ φ →
@@ -489,14 +490,14 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Γ, Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
-    evaluate its projections from the empty prefix path, in `Γ ∪ {hidden(Ω), ∅}`. -/
+    evaluate its projections from the empty prefix path, in `Γ^Ω`. -/
 @[rules_ext PlaceEval "Place", typst "jplaceg" [true, true, true, true, true, true]]
 inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     (v' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {v : Value},
       Ω.findVarPos place.var = some i →
       Ω.lookup i = some v →
-      PlaceEval (Γ.extend Ω.hidden []) Ω ⟨i, []⟩ v place.elems k v' π →
+      PlaceEval (Env.hctx Γ Ω) Ω ⟨i, []⟩ v place.elems k v' π →
       Place Γ Ω place k v' π
 
 /-- **Outer shared loans**, `Γ, Ω, Α, π ⊢ v[P] ⇓ Α', π'`.
@@ -607,7 +608,7 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.field i]) v_i Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldAdt : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v υ_f : Value} {T : String}
-      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+      {n : Nat} {cons : Bool} {αs? : Option AdtHeader}
       {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {f : Nat} {P Q : Projs},
       v = .adt T n cons αs? τs υs ηs ζ φ →

@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicObservation
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -90,16 +92,16 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval (Γ.extend Ω.hidden []) Ω pre v P k out π) :
+    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+      {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
       {τs τs' : List BC.Value} {vs : List Value} {ηs ζ φ},
       out = .adt T c cons αs τs vs ηs ζ φ →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d → T_d.ctorExists c = [] →
-      SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
+      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-        SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
+        SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
@@ -245,15 +247,15 @@ theorem PlaceEval.snapshot_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval (Γ.extend Ω.hidden []) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
-    (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+    (hs : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-      SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w
+      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w
         (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧

@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

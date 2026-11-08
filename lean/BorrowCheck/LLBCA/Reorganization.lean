@@ -5,6 +5,9 @@ public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.WellFormed
+public import BorrowCheck.LLBCA.Anchors
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -131,10 +134,19 @@ def Env.VisiblePathUpToFolded (Ω : Env) (π : Path) : Prop :=
     values, *Frozen kill-steps*). -/
 def Env.InsideFoldedHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
   ∃ (π_f : Path) (e : PathElem) (S : List PathElem) (Tau : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
     EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
+
+/-- `π` lies inside a folded value of `Ω` hiding `α₀` or a lifetime of the anchor chain of `α₀`
+    (`Env.chainW`) (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen kill-steps*). -/
+def Env.InsideFoldedHidingChain (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (e : PathElem) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ (α₀ ∈ ηs ∨ ∃ η ∈ ηs, η ∈ Env.chainW Ω α₀)
 
 /-- `π` is visible in a folded value of `Ω` not hiding `α₀`: a strict prefix of `π`, visible in
     `Ω` up to folded values, reads a folded ADT value whose hidden lifetimes do not contain
@@ -143,7 +155,7 @@ def Env.InsideFoldedHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
     § Self-referential values, *Frozen kill-steps*). -/
 def Env.InsideFoldedNotHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
   ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
     π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ Ω.VisiblePathUpToFolded π_f ∧
     EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
@@ -163,24 +175,27 @@ def Env.PinnedLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : 
     EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
-      BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ_p τ_f ∧
-      HasType D Δ (Γ.extend Ω.hidden []) ∅ v_c τ_f
+      BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ_p τ_f ∧
+      HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ_f
 
 /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)`: a mutable borrow at a path that is not visible, whose
-    initial lifetime is hidden, or lies outside the current frame and is not frozen, keeps its
-    kill-step; a dead one keeps it with its initial lifetime live, and so does a live one that
-    becomes visible when a folded value not hiding its initial lifetime is unfolded; a live one
-    inside a folded value hiding its initial lifetime is exempt (`doc/Proofs/llbca.typ`,
-    § Self-referential values, *Frozen kill-steps*). -/
+    initial lifetime is hidden and not protected (`Env.protW`), or lies outside the current frame
+    and is neither frozen nor hidden, keeps its kill-step; a dead one keeps it with its initial
+    lifetime live, and so does a live one that becomes visible when a folded value not hiding its
+    initial lifetime is unfolded; a live one inside a folded value hiding its initial lifetime or
+    a lifetime of its anchor chain (`Env.chainW`) is exempt (`doc/Proofs/llbca.typ`,
+    § Self-referential values, *Frozen kill-steps*). The protected lifetimes and the anchor chains
+    are empty in the invariant as stated. -/
 @[typst "pfrozenkillsteps" [true, true, true, true] false]
 def Env.FrozenKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
-    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)
+    (α₀ ∈ Ω.hidden.toFinset \ Env.protW Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Env.wfCtx Γ Ω) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Env.wfCtx Γ Ω).kill (some α₀)) ∅ w τ_p)
 
 abbrev Values.noLifetimeFor
     (Γ : LftCtx) (vs : List Value) : Prop :=
@@ -375,14 +390,15 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
         BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
       EndLifetimes D Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs ρs : List BC.Value}
+      {αs αs' : List (Option Lifetime)} {θ₀ θ'₀ : BC.Value} {τs ρs : List BC.Value}
       {υs υs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ : Bool},
-      v = .adt T n false (some αs) τs υs ηs ζ φ →
-      v' = .adt T n false (some αs') ρs υs' ηs ζ' φ →
+      v = .adt T n false (some (αs, θ₀)) τs υs ηs ζ φ →
+      v' = .adt T n false (some (αs', θ'₀)) ρs υs' ηs ζ' φ →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), αs'[i] = Γ.endLft αs[i]) →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
+      BC.Value.EndLifetimes D Γ θ₀ θ'₀ →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       ζ' = Γ.endLft ζ →
@@ -420,7 +436,7 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
 
 @[typst "pnolft" [true, true] false]
 def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor (Γ.extend Ω.hidden [])
+  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor (Env.hctx Γ Ω)
 
 /-- The frame shape of an environment: `true` at a `Frame`, `false` at a binding.
 
@@ -442,7 +458,7 @@ def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
   List.Forall₂
     (fun p p' =>
       p.1 = p'.1 ∧
-      Value.EndLifetimes D (Γ.extend Ω.hidden []) p.2 p'.2)
+      Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "lsubst" [true, true] false]
@@ -506,7 +522,7 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
         (v_c.substLifetimes σ)
   | .box v => .box (v.substLifetimes σ)
   | .adt T n cons αs? τs vs ηs ζ φ =>
-      .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map σ)))
+      .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map σ), θ₀.substLifetimes σ)))
         (τs.map (BC.Value.substLifetimes σ))
         (vs.map (Value.substLifetimes σ)) (ηs.map σ) (ζ.map σ) φ
   | .bot none τ =>
@@ -600,7 +616,7 @@ def Value.rename (ρ : Lifetime → Lifetime) : Value → Value
   | .adt T n true none τs vs ηs ζ φ =>
       .adt T n true none τs (vs.map (Value.rename ρ)) (ηs.map ρ) (ζ.map ρ) φ
   | .adt T n cons αs? τs vs ηs ζ φ =>
-      .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map ρ)))
+      .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map ρ), renameBC ρ θ₀)))
         (τs.map (renameBC ρ))
         (vs.map (Value.rename ρ)) (ηs.map ρ) (ζ.map ρ) φ
   | .bot none τ => .bot none τ
@@ -642,7 +658,7 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  EnvSubtypeAux D Δ (Γ.extend Ω.hidden []) Ω.loanSet Ω.elems Ω'.elems
+  EnvSubtypeAux D Δ (Env.wfCtx Γ Ω) Ω.loanSet Ω.elems Ω'.elems
 
 /-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
     declaration, at lifetime arguments that are not dead and with endable
@@ -740,7 +756,7 @@ end
     (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendabledyingenv" [true, true, true, true] false]
 def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ (Γ.extend Ω.hidden []) ∅
+  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ (Env.hctx Γ Ω) ∅
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
@@ -1070,7 +1086,7 @@ inductive FoldValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ζ : Option 
       {αs' : List (Option Lifetime)} {τs τs' τf : List BC.Value} {υs : List Value}
       {φ : Bool},
       v₀ = .adt T n true none τs υs [] none false →
-      v₁ = .adt T n false (some αs') τs' υs γs ζ φ →
+      v₁ = .adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs ζ φ →
       D.HasTypeDecl T T_d →
       n < T_d.constructors.length →
       αs'.length = T_d.lifetimes.length →
@@ -1140,7 +1156,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.NoOutliveFrozen Γ Α →
       Env.EndableDying D Δ (Γ.killSet Α) Ω →
       Γ' = Γ.killSet Α →
-      ReorgEnd D Δ ((Γ.killSet Α).extend Ω.hidden []) Ω Ω_e →
+      ReorgEnd D Δ (Env.wfCtx (Γ.killSet Α) Ω) Ω Ω_e →
       Ω_e.noLifetimeFor (Γ.killSet Α) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
@@ -1190,11 +1206,11 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
       hidden lifetimes under the fresh names `γ⃗`, renamed in all of `Ω`. -/
   | unfold : ∀ {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
       {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
       {ρ : Lifetime → Lifetime},
-      Place Γ Ω p .mut (.adt T 0 false (some αs) τs υs ηs ζ φ) π →
-      LftDead (Γ.extend Ω.hidden []) ζ →
+      Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π →
+      LftDead (Env.hctx Γ Ω) ζ →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
@@ -1258,7 +1274,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | pinDeadMutBorrow : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
       {v_c : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
-      BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p →
       EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'

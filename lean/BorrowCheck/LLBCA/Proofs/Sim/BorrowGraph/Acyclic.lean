@@ -161,7 +161,8 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
   have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
     simp [Env.consAnonList, Env.bindings_consAnon]
   have hzero := hrv.zeroLoans ((hwf.bindingsWf _ hmem).to_allowDead hwf.declsWf)
-    (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
+    (Value.AllValidLifetimes.wfCtx_iff.mpr <| Value.AllValidLifetimes.hctx_iff.mp <|
+      hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
   intro ℓ n hd
   exact Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hinv₁.borrowDepAcyclic hzero hpl hwrite hd
 

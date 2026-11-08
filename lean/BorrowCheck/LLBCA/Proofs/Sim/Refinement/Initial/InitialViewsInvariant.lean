@@ -38,16 +38,16 @@ theorem InitialViews.hasType
     linkage after initial refinements. Only local target WF is assumed. -/
 theorem Env.InitialViews.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.InitialViews D Δ (Γ.extend Ω.hidden []) Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Γ.extend Ω'.hidden []) ∅ false)
-    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
-    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω) :
+    (hΩ : Env.InitialViews D Δ (Env.wfCtx Γ Ω) Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
+    (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ false)
+    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω)
+    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω) :
     Env.WellFormed D Δ Γ Ω' := by
-  have hctx : Ω'.hidden = Ω.hidden := hΩ.hidden_eq
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := hbindings
+    bindingsWf := by rw [hW]; exact hbindings
     mlToMbH := ?_
     mbToMlH := ?_
     cmlToCmbH := ?_
@@ -80,7 +80,7 @@ theorem Env.InitialViews.wellFormed
       obtain ⟨child', he', hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
       exact hwf.conditionalAgreement ho ho' }
-  · rw [hctx]
+  · rw [hW]
     intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
@@ -93,7 +93,7 @@ theorem Env.InitialViews.wellFormed
     · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
       obtain ⟨d, rfl, hd⟩ := hborrow.invert
       exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hb'⟩, hpair⟩
-  · rw [hctx]
+  · rw [hW]
     intro π ℓ α₀ α τ_p_0 τ_p c hb
     cases hb with
     | base hlook hr =>
@@ -103,7 +103,7 @@ theorem Env.InitialViews.wellFormed
         have heq := hloan.invert
         subst loan
         exact ⟨π_l, vis, β₀, β, τ_f, τs, hl', hpair⟩
-  · rw [hctx]
+  · rw [hW]
     intro π vis ℓ Α_c α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
@@ -112,7 +112,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
     exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', hd.hasType ht⟩
-  · rw [hctx]
+  · rw [hW]
     intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.cyclicBorrow_back
@@ -121,7 +121,7 @@ theorem Env.InitialViews.wellFormed
     have heq := hloan.invert
     subst loan
     exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasType ht⟩
-  · rw [hctx]
+  · rw [hW]
     intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
@@ -130,7 +130,7 @@ theorem Env.InitialViews.wellFormed
     have heq := hborrow.invert
     subst borrow
     exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb', hp, hf⟩
-  · rw [hctx]
+  · rw [hW]
     intro π res_b ℓ a₀ α b₀ β p f₀ f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     have heq : old = .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f := hrel.invert_back
@@ -139,7 +139,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
-  · rw [hctx]
+  · rw [hW]
     intro π vis ℓ Α_c b₀ β f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
@@ -148,7 +148,7 @@ theorem Env.InitialViews.wellFormed
     have heq := hborrow.invert
     subst borrow
     exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', hc.hasType ht, hf⟩
-  · rw [hctx]
+  · rw [hW]
     intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := hrel.invert_back
@@ -157,7 +157,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
     exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', hc.hasType ht, hf⟩
-  · rw [hctx]
+  · rw [hW]
     intro π ℓ α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>

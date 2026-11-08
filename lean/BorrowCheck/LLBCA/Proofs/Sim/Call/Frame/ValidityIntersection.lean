@@ -146,9 +146,10 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
       | some αs =>
           exact ⟨fun α ha => var_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
             fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
-            var_live_intersection hΓ.2.2.1 hΞ.2.2.1,
+            bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            var_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
             values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
-              (values_valid_iff.mp hΓ.2.2.2 v hv) (values_valid_iff.mp hΞ.2.2.2 v hv))⟩
+              (values_valid_iff.mp hΓ.2.2.2.2 v hv) (values_valid_iff.mp hΞ.2.2.2.2 v hv))⟩
   | bot v τ =>
       cases v with
       | none => trivial

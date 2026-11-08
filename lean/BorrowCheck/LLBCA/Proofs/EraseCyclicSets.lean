@@ -239,8 +239,8 @@ theorem Value.AllValidLifetimes.eraseCyclicSets {Γ : BC.LftCtx} :
       cases αs with
       | none => exact ⟨h.1, Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, h.2.2.1,
-            Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.2.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.2.2.2.2⟩
   | .bot none _, h | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseCyclicSets (v := w) h
   | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseCyclicSets (v := w) h.1, h.2⟩
@@ -274,7 +274,7 @@ theorem Value.toBC_eraseCyclicSets (v : Value) :
       apply List.map_congr_left
       intro w hw
       exact Value.toBC_eraseCyclicSets w
-  | .adt _ _ false none _ _ _ _ _ | .adt _ _ false (some _) _ _ _ _ _ =>
+  | .adt _ _ false none _ _ _ _ _ | .adt _ _ false (some (_, _)) _ _ _ _ _ =>
       simp only [Value.eraseCyclicSets, Value.toBC]
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]

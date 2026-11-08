@@ -20,6 +20,7 @@ import BorrowCheck.BC
 import BorrowCheck.BC.Proofs.Tactics.Lemmas
 import BorrowCheck.BC.Proofs.Tactics.LftDecide
 import BorrowCheck.BC.Proofs.Tactics.AllValid
+import BorrowCheck.BC.Proofs.Tactics.Extend
 import BorrowCheck.BC.Tactics.Trace
 
 namespace BorrowCheck.BC.Tactics
@@ -79,7 +80,7 @@ def splitLemmas : List Name :=
 /-- The equations used to normalize the arguments of a judgement (BC functions
     defined by well-founded recursion do not reduce by unification). -/
 def normLemmas : List Name :=
-  [``Value.allLifetimes, ``Value.lifetimes, ``Value.symbols, ``Value.typeVars,
+  [``Value.allLifetimes, ``Value.lifetimes, ``Value.restrictedLfts, ``Value.symbols, ``Value.typeVars,
    ``Value.tyvars, ``Value.substDecl, ``TypeDecl.fieldTypes, ``Value.substFunDecl,
    ``Value.noEmptyLifetime, ``Value.substLifetimes, ``Env.substLifetimes,
    ``Value.openBody, ``Value.openLft, ``Value.closeBody, ``Value.closeLft, ``Value.shiftLft,
@@ -162,7 +163,8 @@ def tryDecide (g : MVarId) : TacticM Bool := do
       addLives_live, LftVar.openFree, LftVar.openBody, LftVar.openLft, LftVar.toFree?,
       LftVar.ofOpt, List.map_cons, List.map_nil, ite_true, Option.map_some,
       LftVarConstraint.toFree, Option.bind_some, LftCtx.lifetimes,
-      lftLe_iff_lftLeB, killSet_eq_killSetB, NoOutliveFrozen, TyVarForget, TyVarMove,
+      lftLe_iff_lftLeB, killSet_eq_killSetB, extendConstraints_image_toFinset,
+      addLives_eq_extendB, extend_eq_extendB, NoOutliveFrozen, TyVarForget, TyVarMove,
       TyVarCopy, LftGe, variance_le_iff, WfVarLft, TypeDecl.lftVariance,
       TypeDecl.tyVarVariance, Variance.compose, Variance.reverse, List.getElem_cons_zero,
       List.getElem_cons_succ, List.getElem?_cons_zero, List.getElem?_cons_succ]

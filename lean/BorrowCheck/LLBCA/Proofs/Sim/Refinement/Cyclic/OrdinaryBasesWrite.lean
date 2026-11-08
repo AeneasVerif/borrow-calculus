@@ -39,7 +39,7 @@ private theorem Write.source_read_cases {v w old new x : Value} {P Q : PathElems
 
 /-- A write strictly below a folded value keeps its BC view. -/
 private theorem Write.adt_folded_toBC {T : String} {n : Nat}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {cs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {cs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {e : PathElem} {S : PathElems}
     {new d : Value} (hw : Write (.adt T n false αs τs cs ηs ζ φ) (e :: S) new d) :
     d.toBC = (Value.adt T n false αs τs cs ηs ζ φ).toBC := by
@@ -49,7 +49,7 @@ private theorem Write.adt_folded_toBC {T : String} {n : Nat}
       subst h1 h2 h3 h4 h5 h6 h7 h8 h9 hout
       cases αs with
       | none => simp only [Value.toBC]
-      | some αs => simp only [Value.toBC]
+      | some hd => obtain ⟨αs, θ₀⟩ := hd; simp only [Value.toBC]
   | base hP => cases hP
   | _ => simp_all
 

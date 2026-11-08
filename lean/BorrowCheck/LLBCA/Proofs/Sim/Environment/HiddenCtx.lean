@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
+public import BorrowCheck.LLBCA.Proofs.WfCtxP1
 
 @[expose] public section
 
@@ -92,43 +93,49 @@ theorem TyVarCtx.WellFormed.extend_nil_iff_any {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact TyVarCtx.WellFormed.extend_nil_iff fun x hx => by
     simpa using (List.mem_filter.mp hx).2
 
-/-- Environment well-formedness only depends on `Γ ∪ {hidden(Ω), ∅}`, besides the
-    type-variable context. -/
-theorem Env.WellFormed.congr_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
+/-- Environment well-formedness only depends on `Env.wfCtx Γ Ω`, besides the type-variable
+    context. -/
+theorem Env.WellFormed.congr_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ₁ Ω allowDead)
-    (hext : Γ₁.extend Ω.hidden [] = Γ₂.extend Ω.hidden [])
+    (hext : Env.wfCtx Γ₁ Ω = Env.wfCtx Γ₂ Ω)
     (hty : TyVarCtx.WellFormed D Δ Γ₂) : Env.WellFormed D Δ Γ₂ Ω allowDead where
   declsWf := h.declsWf
   tyVarsWf := hty
-  bindingsWf := by rw [← hext]; exact h.bindingsWf
-  mlToMbH := by rw [← hext]; exact h.mlToMbH
-  mbToMlH := by rw [← hext]; exact h.mbToMlH
-  cmlToCmbH := by rw [← hext]; exact h.cmlToCmbH
-  cmbToCmlH := by rw [← hext]; exact h.cmbToCmlH
-  rlToRbH := by rw [← hext]; exact h.rlToRbH
-  rbToRlH := by rw [← hext]; exact h.rbToRlH
-  crlToCrbH := by rw [← hext]; exact h.crlToCrbH
-  crbToCrlH := by rw [← hext]; exact h.crbToCrlH
-  sbToSlH := by rw [← hext]; exact h.sbToSlH
+  bindingsWf := hext ▸ h.bindingsWf
+  mlToMbH := hext ▸ h.mlToMbH
+  mbToMlH := hext ▸ h.mbToMlH
+  cmlToCmbH := hext ▸ h.cmlToCmbH
+  cmbToCmlH := hext ▸ h.cmbToCmlH
+  rlToRbH := hext ▸ h.rlToRbH
+  rbToRlH := hext ▸ h.rbToRlH
+  crlToCrbH := hext ▸ h.crlToCrbH
+  crbToCrlH := hext ▸ h.crbToCrlH
+  sbToSlH := hext ▸ h.sbToSlH
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   symbolicAgreement := h.symbolicAgreement
   symbolicConditionalAgreement := h.symbolicConditionalAgreement
   conditionalAgreement := h.conditionalAgreement
 
+/-- Environment well-formedness only depends on `Γ ∪ {hidden(Ω), ∅}`, besides the
+    type-variable context (through `Env.wfCtx_eq_extend`). -/
+theorem Env.WellFormed.congr_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
+    {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ₁ Ω allowDead)
+    (hext : Γ₁.extend Ω.hidden [] = Γ₂.extend Ω.hidden [])
+    (hty : TyVarCtx.WellFormed D Δ Γ₂) : Env.WellFormed D Δ Γ₂ Ω allowDead :=
+  h.congr_wfCtx (by rw [Env.wfCtx_eq_extend, Env.wfCtx_eq_extend, hext]) hty
+
 /-- With the hidden lifetimes of `Ω` unknown to `Γ`, environment well-formedness in `Γ` and in
     `Γ ∪ {hidden(Ω), ∅}` coincide. -/
 theorem Env.WellFormed.extend_hidden_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) :
     Env.WellFormed D Δ (Γ.extend Ω.hidden []) Ω allowDead ↔ Env.WellFormed D Δ Γ Ω allowDead := by
-  have hext : (Γ.extend Ω.hidden []).extend Ω.hidden [] = Γ.extend Ω.hidden [] :=
-    BC.LftCtx.extend_nil_of_live fun x hx =>
-      (BC.LftCtx.extend_nil_live Γ Ω.hidden x).2 (Or.inr hx)
+  have hext := Env.wfCtx_extend_hidden Γ Ω
   constructor
   · intro h
-    exact h.congr_hidden hext ((TyVarCtx.WellFormed.extend_nil_iff hX).mp h.tyVarsWf)
+    exact h.congr_wfCtx hext ((TyVarCtx.WellFormed.extend_nil_iff hX).mp h.tyVarsWf)
   · intro h
-    exact h.congr_hidden hext.symm ((TyVarCtx.WellFormed.extend_nil_iff hX).mpr h.tyVarsWf)
+    exact h.congr_wfCtx hext.symm ((TyVarCtx.WellFormed.extend_nil_iff hX).mpr h.tyVarsWf)
 
 /-- Extending twice with the hidden lifetimes of `Ω` is extending once. -/
 theorem BC.LftCtx.extend_hidden_idem (Γ : BC.LftCtx) (Ω : Env) :
@@ -167,6 +174,7 @@ theorem Env.WellFormedAndLive.extend_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
            allLive := ?_ }
   have hl := h.allLive
   unfold Env.AllValidLifetimes at hl ⊢
+  simp only [Value.AllValidLifetimes.hctx_iff] at hl ⊢
   rw [BC.LftCtx.extend_hidden_idem]
   exact hl
 
@@ -246,6 +254,42 @@ theorem BC.Subtype.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_left _ hx))
     (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_right _ hx))
     hw₀ hc₀ hc₁ h
+
+/-- BC subtyping in `Γ` holds in `Γ^Ω` when the types do not mention a hidden lifetime of `Ω`
+    (`Subtype.keep`): `Γ^Ω` keeps the constraints of `Γ` and only adds the hidden lifetimes. -/
+theorem BC.Subtype.hctx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
+    (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
+    BorrowCheck.BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ τ₀ τ₁ :=
+  BorrowCheck.BC.Subtype.keep (F := Γ.live ∪ (τ₀.lifetimes ∪ τ₁.lifetimes)) hD
+    Finset.subset_union_left
+    (fun _ hc => Env.mem_hctx_constraints.mpr (.inl hc))
+    (fun x hx hn hl => by
+      rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden x).1 ((Env.hctx_live_iff Γ Ω x).1 hl) with
+        h | h
+      · exact hn h
+      · rcases Finset.mem_union.mp hx with h' | h'
+        · exact hn h'
+        · rcases Finset.mem_union.mp h' with h'' | h''
+          · exact h₀ x h h''
+          · exact h₁ x h h'')
+    (fun _ hβ => by simp at hβ)
+    (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_left _ hx))
+    (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_right _ hx))
+    hw₀ hc₀ hc₁ h
+
+/-- BC subtyping in `Γ` holds in `Env.wfCtx Γ Ω` when the types do not mention a hidden lifetime
+    of `Ω` (twin: `BC.Subtype.hctx_of_not_mem`). -/
+theorem BC.Subtype.wfCtx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
+    (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
+    BorrowCheck.BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ₀ τ₁ := by
+  rw [Env.wfCtx_eq_extend]
+  exact BC.Subtype.extend_nil_of_not_mem hD h₀ h₁ hw₀ hc₀ hc₁ h
 
 /-- BC forgettability in `Γ` holds in `Γ ∪ {X, ∅}` when the type does not mention a lifetime of
     `X` (`Forgettable.keep`). -/

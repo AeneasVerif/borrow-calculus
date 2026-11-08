@@ -65,6 +65,8 @@ structure PField where
 
 structure PCtor where
   name : Option String
+  /-- The existential lifetimes. -/
+  exists_ : List String := []
   fields : List PField
 
 /-- A type declaration; `ctors = none` for an external type. -/
@@ -395,12 +397,11 @@ def typeDecl (e : Expr) : MetaM PTypeDecl := do
   let ctors ← if ← isListLit args[3]! then
       some <$> (← list args[3]!).mapM fun c => do
         let (_, cArgs) ← head c
-        unless (← list cArgs[1]!).isEmpty do
-          throwError "#bc_print: existential lifetimes are not supported by the syntax{indentExpr c}"
+        let ex ← (← list cArgs[1]!).mapM fun γ => return (← lifetime γ).name
         let fs ← (← list cArgs[2]!).mapM fun f => do
           let (_, fArgs) ← head f
           return { name := ← (← option fArgs[0]!).mapM str, ty := ← value fArgs[1]! : PField }
-        return { name := ← (← option cArgs[0]!).mapM str, fields := fs : PCtor }
+        return { name := ← (← option cArgs[0]!).mapM str, exists_ := ex, fields := fs : PCtor }
     else pure none
   return {
     name := ← str args[0]!
@@ -868,7 +869,7 @@ def pTypeDecl (d : PTypeDecl) : PM Format := do
   let xs := d.typeVars.map (·.1)
   let allFields := (d.ctors.getD []).flatMap (·.fields.map (·.ty))
   let avoid := d.lifetimes.map (·.1) ++ d.constraints.flatMap (fun c => [c.shorter.name, c.longer.name]) ++
-    allFields.flatMap freeLftsTy
+    allFields.flatMap freeLftsTy ++ (d.ctors.getD []).flatMap (·.exists_)
   withReader (fun s => { s with tyVars := xs, avoid }) do
   let hasClause (B : String) (sel : List String) : String :=
     if sel.isEmpty then s!"has {B}"
@@ -886,22 +887,26 @@ def pTypeDecl (d : PTypeDecl) : PM Format := do
   let pField (f : PField) : PM String := do
     let τ ← pTy .comma f.ty
     pure (match f.name with | some x => s!"{x}: {τ}" | none => τ)
+  -- `exists 'g, …,` before the fields of a constructor with existential lifetimes
+  let pExists (ex : List String) : String :=
+    if ex.isEmpty then "" else s!"exists {commaSep (ex.map (s!"'{·}"))}, "
   let item ← match d.ctors with
     | none => pure f!"external type {d.name}{gen}{wh};"
-    | some [⟨none, fs⟩] =>
-      if fs.isEmpty then pure f!"struct {d.name}{gen}{wh};"
-      else if fs.all (·.name.isNone) then
-        pure f!"struct {d.name}{gen}({commaSep (← fs.mapM pField)}){wh};"
+    | some [⟨none, ex, fs⟩] =>
+      if fs.isEmpty && ex.isEmpty then pure f!"struct {d.name}{gen}{wh};"
+      else if fs.all (·.name.isNone) && !fs.isEmpty then
+        pure f!"struct {d.name}{gen}({pExists ex}{commaSep (← fs.mapM pField)}){wh};"
       else
         pure (braces f!"struct {d.name}{gen}{wh} "
-          ((← fs.mapM pField).map fun s => f!"{s},"))
+          ((if ex.isEmpty then [] else [f!"exists {commaSep (ex.map (s!"'{·}"))},"]) ++
+            (← fs.mapM pField).map fun s => f!"{s},"))
     | some cs => do
       let lines ← cs.mapM fun c => do
         let some C := c.name | throw s!"a constructor of the enum '{d.name}' has no name"
-        if c.fields.isEmpty then pure f!"{C},"
-        else if c.fields.all (·.name.isNone) then
-          pure f!"{C}({commaSep (← c.fields.mapM pField)}),"
-        else pure f!"{C} \{ {commaSep (← c.fields.mapM pField)} },"
+        if c.fields.isEmpty && c.exists_.isEmpty then pure f!"{C},"
+        else if c.fields.all (·.name.isNone) && !c.fields.isEmpty then
+          pure f!"{C}({pExists c.exists_}{commaSep (← c.fields.mapM pField)}),"
+        else pure f!"{C} \{ {pExists c.exists_}{commaSep (← c.fields.mapM pField)} },"
       pure (braces f!"enum {d.name}{gen}{wh} " lines)
   return item
 

@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldEvidence
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -72,7 +74,7 @@ theorem EnvWrite.read_below_iff {Ω Ω' : Env} {π : Path} {old new x : Value}
 
 /-- A folded value does not lie strictly above a visible position. -/
 theorem EnvRead.not_folded_above_visible {Ω : Env} {ρ : Path} {e : PathElem} {R : PathElems}
-    {T : String} {n : Nat} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hρ : EnvRead Ω ρ (.adt T n false αs τs υs ηs ζ φ)) (hvis : Ω.VisiblePath (ρ ++ (e :: R))) :
     False := by
@@ -246,11 +248,11 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hend₁ : BC.Endable D Δ.toBC Γ (Ω₁.toBCWithSymbols σ))
     (hdvp : Env.DeadVisiblePinned γs Ω₁)
     {π : Path} {T : String} {n : Nat} {τs τs' : List BC.Value}
-    {αs' : List (Option Lifetime)} {υs : List Value} {Ω' : Env}
+    {αs' : List (Option Lifetime)} {θ'₀ : BC.Value} {υs : List Value} {Ω' : Env}
     (hfv : FoldValue D Δ (hideBase Γ γs) none γs (.adt T n true none τs υs [] none false)
-      (.adt T n false (some αs') τs' υs γs none false))
+      (.adt T n false (some (αs', θ'₀)) τs' υs γs none false))
     (hrπ : EnvRead Ω₁ π (.adt T n true none τs υs [] none false))
-    (hw : EnvWrite Ω₁ π (.adt T n false (some αs') τs' υs γs none false) Ω')
+    (hw : EnvWrite Ω₁ π (.adt T n false (some (αs', θ'₀)) τs' υs γs none false) Ω')
     (hmemH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω₁.hidden ∨ a ∈ γs) (hvisπ : Ω₁.VisiblePath π)
     (hcurπ : ¬ Ω₁.OutsideCurFrame π)
     (hviews : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.curFrame.bindings →
@@ -365,7 +367,7 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     -- a named binding)
     have hcurb : ¬ Ω₁.OutsideCurFrame (π ++ (.field k :: S)) := hcurπ
     have hc : ∀ e, (Value.adt T n true none τs υs [] none false).childAt e =
-        (Value.adt T n false (some αs') τs' υs γs none false).childAt e := by
+        (Value.adt T n false (some (αs', θ'₀)) τs' υs γs none false).childAt e := by
       intro e
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl
@@ -386,7 +388,7 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       | some a =>
           rcases hfold with hα | hfold
           · cases hα
-          · exact hfold ⟨π, .field k, S, T, n, some αs', τs', υs, γs, none, false, rfl, rfl,
+          · exact hfold ⟨π, .field k, S, T, n, some (αs', θ'₀), τs', υs, γs, none, false, rfl, rfl,
               hw.read_written, hγ⟩
     have hh₁ : α₀ ∈ Ω₁.hidden := hαcase.resolve_left hγ
     by_cases hSv' : υ.VisibleAlong S
@@ -402,7 +404,7 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
             cases hl'
             exact hrd
       have hpin : Ω₁.hidden.toFinset ∩ root.initLfts = ∅ :=
-        hcons ▸ hinv₁.hiddenPinned x root (by
+        hcons ▸ Env.HiddenPinned.iff_pre.mp hinv₁.hiddenPinned x root (by
           rw [hcons]
           exact List.mem_of_getElem? hget)
       have hmem : α₀ ∈ Ω₁.hidden.toFinset ∩ root.initLfts :=
@@ -410,7 +412,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       rw [hpin] at hmem
       simp at hmem
     -- transported from `Ω₁`
-    have hf₁ : Env.FrozenKillSteps D Δ (hideBase Γ γs) Ω₁ := hinv₁.frozenKillSteps.1
+    have hf₁ : Env.FrozenKillStepsPre D Δ (hideBase Γ γs) Ω₁ :=
+      Env.FrozenKillSteps.iff_pre.mp hinv₁.frozenKillSteps.1
     have hnv₁ : ¬ Ω₁.VisiblePath (π ++ (.field k :: S)) := fun hv => hSv' (by
       have h := ((hrπ.visiblePath_append (.field k :: S)).mp hv).2
       simp only [Value.VisibleAlong] at h
@@ -618,11 +621,11 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hend₁ : BC.Endable D Δ.toBC Γ (Ω₁.toBCWithSymbols σ))
     (hdvp : Env.DeadVisiblePinned γs Ω₁)
     {π : Path} {T : String} {n : Nat} {τs τs' : List BC.Value}
-    {αs' : List (Option Lifetime)} {υs : List Value} {Ω' : Env}
+    {αs' : List (Option Lifetime)} {θ'₀ : BC.Value} {υs : List Value} {Ω' : Env}
     (hfv : FoldValue D Δ (hideBase Γ γs) none γs (.adt T n true none τs υs [] none false)
-      (.adt T n false (some αs') τs' υs γs none false))
+      (.adt T n false (some (αs', θ'₀)) τs' υs γs none false))
     (hrπ : EnvRead Ω₁ π (.adt T n true none τs υs [] none false))
-    (hw : EnvWrite Ω₁ π (.adt T n false (some αs') τs' υs γs none false) Ω')
+    (hw : EnvWrite Ω₁ π (.adt T n false (some (αs', θ'₀)) τs' υs γs none false) Ω')
     (hcurπ : ¬ Ω₁.OutsideCurFrame π)
     (hviews : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.curFrame.bindings →
       ∀ a ∈ v.toBC.lifetimes, a ∉ γs)
@@ -630,7 +633,8 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     Env.FrozenKillSteps D Δ (Γ.killSet γs.toFinset) Ω' := by
   have hextK : (Γ.killSet γs.toFinset).extend Ω'.hidden [] =
       (hideBase Γ γs).extend Ω₁.hidden [] := hh.kill_extend hmemH
-  have hf : Env.FrozenKillSteps D Δ (hideBase Γ γs) Ω₁ := hinv₁.frozenKillSteps.1
+  have hf : Env.FrozenKillStepsPre D Δ (hideBase Γ γs) Ω₁ :=
+    Env.FrozenKillSteps.iff_pre.mp hinv₁.frozenKillSteps.1
   have hfrz : (Γ.killSet γs.toFinset).frozen = (hideBase Γ γs).frozen := by
     rw [hh.kill_frozen, hh.base_frozen]
   have hlen := hw.curFrame_bindings_length
@@ -639,6 +643,7 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
     simp at h'
   have hvis' : Ω'.VisiblePath π := (hw.visiblePath_iff π hnoext).mpr hvisπ
+  refine Env.FrozenKillSteps.iff_pre.mpr ?_
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   rcases EnvWrite.read_cases hw hr with ⟨hd, hr₀⟩ | ⟨S, hS, -⟩ | ⟨S, hπ, -, -, -, -⟩
   · have hqext : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) := fun e S he =>
@@ -652,7 +657,7 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · obtain ⟨hn, hs⟩ := hf π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr₀,
         fun hv => hnv ((hw.visiblePath_iff π_b hqext).mpr hv), hsub,
         hfold.imp_right fun hn' hi => hn' (hi.write_disjoint hw hvisπ hd)⟩
-      rw [hextK]
+      rw [Env.wfCtx_eq_extend, hextK]
       exact ⟨fun hα => hn (hα.imp_right (hw.insideFoldedNotHiding_iff π_b hqext).mp), hs⟩
     · have hα₀ : α₀ ∈ γs ∧ α₀ ∉ Ω₁.hidden ∧ ¬ Ω₁.OutsideCurFrame π_b := by
         simp only [not_or, not_and, not_not] at hsub

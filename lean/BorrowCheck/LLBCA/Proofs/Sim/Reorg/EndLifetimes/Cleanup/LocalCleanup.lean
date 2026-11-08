@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -35,7 +37,7 @@ private theorem singletonEnv.allValid
   intro p hp
   simp [singletonEnv, Env.consAnon] at hp
   subst p
-  exact h.monoLive fun _ ha => BC.LftCtx.live_extend_nil ha
+  exact Value.AllValidLifetimes.hctx_iff.mpr <| h.monoLive fun _ ha => BC.LftCtx.live_extend_nil ha
 
 private theorem singletonEnv.allNoHard
     {Γ : BC.LftCtx} {v : Value}
@@ -212,7 +214,7 @@ theorem Value.simpleEndRun
     simp [singletonEnv, Env.hidden]
   have hvValid : v'.AllValidLifetimes (Γ.extend v.hidden []) := by
     have h := hvalid' (.anon, v') (by simp [singletonEnv, Env.consAnon])
-    rwa [hhid, hvh] at h
+    rwa [Value.AllValidLifetimes.hctx_iff, hhid, hvh] at h
   have hvHard : v'.NoHardPendingIn Ξ := by
     exact hhard'
       (.anon, v')

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.ReservedReturn
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -598,7 +599,8 @@ theorem Env.returnReserved_mutLoan_target
     exact ⟨π, visible, a, suffix, (hwrite.read_disjoint ⟨hp, hn⟩).mpr hr⟩
 
 include hloan hborrow hcut hlinks hwrite in
-theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
     ∀ {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.mutLoan visible k a₀ a future suffix) →
@@ -609,7 +611,7 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
   intro π visible k a₀ a future suffix hr
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, hpos, hbranch⟩ :=
     Env.returnReserved_mutLoan_origin hloan hcut hlinks hwrite hr
-  obtain ⟨π_b, b₀, b, promise₀, promise, value, hb, hfix, htype⟩ := hwf.mlToMb hs
+  obtain ⟨π_b, b₀, b, promise₀, promise, value, hb, hfix, htype⟩ := hwf.mlToMb_le hcl hs
   rcases hb with hb | ⟨τ_c, hb⟩
   · obtain ⟨π_b', b', promise', value', hb', hpos', htrace, hbelow⟩ :=
       Env.returnReserved_mutBorrow_target hloan hborrow hcut hlinks hwrite hb
@@ -620,7 +622,8 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
       .transRule hbelow htype⟩
 
 include hloan hborrow hcut hlinks hwrite in
-theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
     ∀ {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
       {promise₀ promise : BC.Value} {value : Value},
       EnvRead Ω' π (.mutBorrow k a₀ a promise₀ promise value) →
@@ -636,7 +639,7 @@ theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
     (hpos.symm.trans hpos₁.symm) (htrace₁.trans htrace)
   subst π₁
   cases hr.det ht
-  obtain ⟨π_l₀, visible, b₀, b_l, future, suffix, hl, hfix, htype⟩ := hwf.mbToMl hs
+  obtain ⟨π_l₀, visible, b₀, b_l, future, suffix, hl, hfix, htype⟩ := hwf.mbToMl_le hcl hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=
     Env.returnReserved_mutLoan_target hloan hborrow hcut hlinks hwrite hl
   exact ⟨π_l₁, visible₁, b₀, b_l₁, future, suffix₁, hl₁, hfix, .transRule hbelow htype⟩
@@ -787,7 +790,8 @@ theorem Env.returnReserved_cmb_target
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, htypes⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
     ∀ {π : Path} {Α_c : BC.LftSet} {visible : Bool} {k : LoanId} {a : Option Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.cyclicMutLoan visible k Α_c a future suffix) →
@@ -797,14 +801,15 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   intro π A visible k a future suffix hr
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, -, -⟩ :=
     Env.returnReserved_cml_origin hloan hcut hlinks hwrite hr
-  obtain ⟨π_b, b, promise₀, promise, currentType₀, currentType, value, hb, htype⟩ := hwf.cmlToCmb hs
+  obtain ⟨π_b, b, promise₀, promise, currentType₀, currentType, value, hb, htype⟩ := hwf.cmlToCmb_le hcl hs
   obtain ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', -, -, htypes⟩ :=
     Env.returnReserved_cmb_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hb
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', htypes htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
     ∀ {π : Path} {Α_c : BC.LftSet} {k : LoanId} {a : Option Lifetime}
       {promise₀ promise currentType₀ currentType : BC.Value} {value : Value},
       EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType value) →
@@ -814,7 +819,7 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
   obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
-  obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
+  obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml_le hcl hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=
     Env.returnReserved_cml_target hloan hborrow hcut hlinks hwrite hl
   exact ⟨π_l₁, visible₁, b_l₁, future, suffix₁, hl₁, htypes htype⟩
@@ -925,10 +930,10 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
+    (hcl : Env.wfCtx Γ Ω = Γ) :
     Env.ReservedPairs D Δ Γ Ω' := by
-  have hpairs := hwf.reservedPairs
-  rw [BC.LftCtx.extend_nil_of_live hhidLive] at hpairs
+  have hpairs := hwf.reservedPairs_wfCtx
+  rw [hcl] at hpairs
   apply hpairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=

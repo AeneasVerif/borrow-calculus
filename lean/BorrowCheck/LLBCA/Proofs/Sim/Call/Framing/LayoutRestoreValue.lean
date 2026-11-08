@@ -30,7 +30,8 @@ def erasedType : BC.Value := .tuple []
 
 mutual
 /-- Proof-only: `v` with every stored BC type replaced by `erasedType`, except inside the typed
-    containers (pinned and cyclic mutable borrows, folded values), whose contents are kept as
+    containers (pinned and cyclic mutable borrows, activated reserved loans and borrows, folded
+    values), whose contents are kept as
     they are, as is the payload of a `var`. Two values with the same erasure differ in their
     stored BC types only, and only outside the typed containers. -/
 def Value.eraseTypes : Value → Value
@@ -52,13 +53,13 @@ def Value.eraseTypes : Value → Value
   | .deadShrBorrow α _ _ => .deadShrBorrow α erasedType erasedType
   | .resBorrow res ℓ α₀ α _ _ β₀ β _ _ =>
       .resBorrow res ℓ α₀ α erasedType [] β₀ β erasedType erasedType
-  | .activatedResBorrow α _ β _ c => .activatedResBorrow α erasedType β erasedType c.eraseTypes
+  | .activatedResBorrow α _ β _ c => .activatedResBorrow α erasedType β erasedType c
   | .cyclicResBorrow ℓ Α_c β₀ β _ _ _ _ =>
       .cyclicResBorrow ℓ Α_c β₀ β erasedType erasedType erasedType []
   | .resLoan res ℓ α₀ α _ c vis β₀ β _ _ =>
       .resLoan res ℓ α₀ α erasedType c.eraseTypes vis β₀ β erasedType []
   | .activatedResLoan α _ _ β _ c =>
-      .activatedResLoan α erasedType erasedType β erasedType c.eraseTypes
+      .activatedResLoan α erasedType erasedType β erasedType c
   | .cyclicResLoan vis ℓ Α_c β₀ β _ _ c =>
       .cyclicResLoan vis ℓ Α_c β₀ β erasedType [] c.eraseTypes
   | .box c => .box c.eraseTypes
@@ -191,7 +192,8 @@ theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x)
               simp only [Value.eraseTypes, Value.childAt, Values.eraseTypes_eq_map,
                 List.getElem?_map]
           | deref | loan | bot | var | cycle | ifThenElse => rfl
-  | pinnedMutBorrow | cyclicMutBorrow => simp [Value.IsContentContainer] at hc
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
+      simp [Value.IsContentContainer] at hc
   | bot o τ =>
       cases o with
       | none =>
@@ -212,7 +214,8 @@ theorem Value.childAt_eraseTypes_container {v : Value} (hc : v.IsContentContaine
       cases cons with
       | false => cases e with | _ => rfl
       | true => simp [Value.IsContentContainer] at hc
-  | pinnedMutBorrow | cyclicMutBorrow => cases e with | _ => rfl
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
+      cases e with | _ => rfl
   | _ => simp [Value.IsContentContainer] at hc
 
 /-- The erasure keeps the typed containers. -/
@@ -1150,7 +1153,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   (Values.WellFormed.get hwfs i hi) (Values.AllValidLifetimes.get hval.2 i hi) hli
               obtain ⟨fs, hlenf, hfs⟩ := exists_list_of_index hex
               refine ⟨.adt T k true none us fs [] none false,
-                fun Λ => .adt rfl rfl hconsNone hconsNone hlτ hcτ (fun _ _ h => nomatch h)
+                fun Λ => .adt rfl rfl hconsNone hconsNone hlτ hcτ (fun _ _ _ _ h => nomatch h)
                   (fun h => absurd rfl h) rfl rfl (fun h => absurd rfl h) hlenf.symm
                   (fun i hi => (hfs i (hlenf ▸ hi)).1 _) (fun h => nomatch h), ?_,
                 ⟨hval.1, Values.allValidLifetimes_of_get fun i hi => (hfs i hi).2.2.1⟩, ?_⟩
@@ -1166,10 +1169,10 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 simp only [List.getElem_map]
                 exact (hfs i (by simpa only [List.length_map] using h₁)).2.2.2
           | false =>
-              obtain ⟨αs', rfl⟩ := Option.ne_none_iff_exists'.mp
+              obtain ⟨⟨αs', θ'⟩, rfl⟩ := Option.ne_none_iff_exists'.mp
                 (fun h => Bool.false_ne_true (hconsNone.mpr h))
-              simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, forall_const]
-                at hhas hvslen
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+                forall_const] at hhas hvslen
               simp only [Value.toBC] at hle
               obtain ⟨ws, rfl, hlen, hs⟩ := BC.Value.LayoutEquivalent.inv_adt hle
               have hfacts : ∀ j (hj : j < τs.length), ws[j].WellFormed D Δ.toBC := fun j hj =>
@@ -1189,7 +1192,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 | some a => trivial
               have hwfA : (BC.Value.adt T (↑αs' : List (Option BC.LftVar)) τs).WellFormed D
                   Δ.toBC :=
-                BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαlen αs' rfl], hτlen.symm⟩,
+                BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hT, by simp [(hαlen αs' θ' rfl).1], hτlen.symm⟩,
                   hwfτs, hclosed⟩
               have hsH := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfA hle).2 Γ Α
                 .regular).1
@@ -1206,13 +1209,14 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   (fun τ hτ => (hwfτs τ hτ).toV) (fun τ hτ => (hwfws τ hτ).toL) hs j hj₀
                 exact BC.Subtype.trans (hhas j hj hj₀)
                   ((BC.Value.LayoutEquivalent.restoreFacts hD hwfF hLE).2 (Γ.kill ζ) Α .regular).1
-              refine ⟨.adt T k false (some αs') ws vs ηs ζ φ,
+              refine ⟨.adt T k false (some (αs', θ')) ws vs ηs ζ φ,
                 fun Λ => .adt rfl rfl hconsNone hconsNone hlen
                   (fun j hj => (hs j hj).compat (hwfτs _ (List.getElem_mem hj)) (hfacts j hj))
-                  (fun a a' ha ha' => by cases ha; cases ha'; exact hsH)
+                  (fun a θa a' θa' ha ha' => by cases ha; cases ha'; exact ⟨rfl, hsH⟩)
                   (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h) rfl
                   (fun j hj => .refl rfl)
-                  (fun _ => ⟨T_d, αs', rfl, hT, hαlen αs' rfl, hk, (hconsF rfl).1, hfield⟩),
+                  (fun _ => ⟨T_d, αs', θ', rfl, fun h => absurd h (by decide), hT,
+                    (hαlen αs' θ' rfl).1, hk, (hconsF rfl).1, hfield⟩),
                 by simp only [Value.toBC], ⟨hval.1, fun τ hτ => ?_, hval.2.2.1, hval.2.2.2⟩,
                 by simp only [Value.eraseTypes]⟩
               obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ

@@ -19,6 +19,8 @@ public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
 public import BorrowCheck.BC.Proofs.HR.CallPtrInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.FnPtrCollapse
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -54,16 +56,21 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
-  refine ⟨⟨?_, by rw [← hhid]; exact hanon, ?_⟩, ?_, hacyc.tail_consAnonList, ?_,
+  refine ⟨⟨?_, by rw [Env.wfCtx_eq_extend, ← hhid]; exact hanon, ?_⟩, ?_,
+    hacyc.tail_consAnonList, ?_,
     hpin', hlinks', hfks',
     horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp) (fun a => by rw [hhid]),
     Env.AnchorsContained.of_subset hac (fun a => by rw [hhid])
+      (fun p hp => by
+        simpa [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds] using hp)
       (fun b v hm => ⟨b, by
         simp only [Env.consAnonList, Env.bindings_consAnon]
         exact List.mem_cons_of_mem _ hm⟩)⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
-  · exact hfrozen.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)
+  · exact (hfrozen.stored.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil (v := .fnPtr f τs τ_fn τ_fn_0)
+        rfl).symm)
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
   · exact Env.HiddenWf.tail_consAnon (v := .fnPtr f τs τ_fn τ_fn_0) hhw (by simp [Value.hidden])
 
@@ -128,7 +135,7 @@ private theorem named_erasedValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     {Ω : Env} {y : String} {u : Value} (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hu : (BC.Binder.named y, u) ∈ Ω.bindings) :
     u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.extend Ω.hidden []) := by
-  have h := hi.core.wellFormedAndLive.allLive (.named y, u)
+  have h := Value.AllValidLifetimes.hctx_iff.mp <| hi.core.wellFormedAndLive.allLive (.named y, u)
     (by simpa only [Env.consAnonList] using hu)
   simpa only [Env.consAnonList] using h.eraseHidden.eraseCyclicSets
 
@@ -181,7 +188,7 @@ private theorem Value.toBC_eq_fnPtr :
   | .activatedResBorrow .., _, _, _, _, h | .cyclicResBorrow .., _, _, _, _, h
   | .resLoan true .., _, _, _, _, h | .resLoan false _ _ _ _ _ true .., _, _, _, _, h
   | .activatedResLoan .., _, _, _, _, h | .cyclicResLoan true .., _, _, _, _, h | .box _, _, _, _, _, h
-  | .adt _ _ true .., _, _, _, _, h | .adt _ _ false (some _) .., _, _, _, _, h
+  | .adt _ _ true .., _, _, _, _, h | .adt _ _ false (some (_, _)) .., _, _, _, _, h
   | .adt _ _ false none .., _, _, _, _, h | .bot .., _, _, _, _, h
   | .ifThenElse _ true .., _, _, _, _, h | .ifThenElse _ false .., _, _, _, _, h => by
       simp [Value.toBC] at h
@@ -221,8 +228,9 @@ theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftC
     (hto : v.toBCWithSymbols ν = .fnPtr n C τs τ_out) :
     ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 ∧ τ_fn.substSymbols ν = .fnPtr n C τs τ_out := by
   obtain ⟨n', C', τs', τ', hX⟩ := BC.Value.substSymbols_eq_fnPtr hto
-  have hcopy : ∀ {v₀ : Value}, Copy D Δ Γ v₀ v → ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 := by
-    intro v₀ hc
+  have hcopy : ∀ {Ξ : BC.LftCtx} {v₀ : Value}, Copy D Δ Ξ v₀ v →
+      ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 := by
+    intro Ξ v₀ hc
     obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := Copy.not_loan hc
     rcases Value.toBC_eq_fnPtr hX with hfn | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ |
       ⟨_, _, _, he⟩ | ⟨_, _, _, _, _, _, _, _, _, he⟩ | ⟨_, _, _, _, _, _, _, he⟩
@@ -773,19 +781,6 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
       rwa [EnvSubtype.hidden_eq hs] at ha)
 
 
-/-- `Value.HardHeadLive` in the intersection of two contexts. -/
-private theorem Value.HardHeadLive.inter {A B C : BC.LftCtx}
-    (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) :
-    ∀ {v : Value}, v.HardHeadLive A → v.HardHeadLive B → v.HardHeadLive C := by
-  intro v h₁ h₂
-  cases v with
-  | mutLoan | mutBorrow | cyclicResLoan | cyclicResBorrow => exact hl _ h₁ h₂
-  | resBorrow => exact ⟨hl _ h₁.1 h₂.1, hl _ h₁.2 h₂.2⟩
-  | resLoan => exact ⟨fun hr => hl _ (h₁.1 hr) (h₂.1 hr), hl _ h₁.2 h₂.2⟩
-  | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
-  | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
-  | ifThenElse | cyclicMutLoan | virtualMutLoan | shrBorrow => trivial
-
 /-- `Value.NoHardPendingIn` in the intersection of two contexts. -/
 private theorem Value.NoHardPendingIn.inter {A B C : BC.LftCtx}
     (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) {v : Value}
@@ -812,204 +807,163 @@ theorem _root_.BorrowCheck.LLBCA.Value.NoHardPendingIn.hardHeadsLive {Γ : BC.Lf
     (h : v.NoHardPendingIn Γ) : v.HardHeadsLive Γ :=
   fun _ _ hr => (h.read hr).hardHeadLive
 
-/-- Hard heads live in two contexts are covered in a context containing the lifetimes live in
-    both. -/
-private theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.hardCovered_inter
-    {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
-    {v : Value} (hA : v.HardHeadsLive A) (hB : v.HardHeadsLive B) :
+/-- A mutable borrow whose kill-step holds in `C`: its content is to be covered on its own. -/
+private def _root_.BorrowCheck.LLBCA.Value.KillHead (D : BC.DeclCtx) (Δ : TyVarCtx) (C : BC.LftCtx) (c : Value) : Prop :=
+  ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    c = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ BC.Subtype D Δ.toBC (C.kill (some α₀)) ∅ w.toBC τ_p
+
+/-- Covered by endable sources node by node: a node whose BC view is forgettable is covered by it;
+    every other node read along a path crossing no forgettability source, below no node whose BC
+    view is forgettable, has its hard head live, is covered, or is a mutable borrow covered by its
+    kill-step, but at and below `S` (if any), where the node at `S` is covered; the content of every
+    forgettability source is covered. -/
+private theorem Value.HardCovered.of_nodes {D : BC.DeclCtx} {Δ : TyVarCtx} {C : BC.LftCtx}
+    {v : Value} (S : Option PathElems)
+    (hS : ∀ T c, S = some T → Read v T c → c.HardCovered D Δ C)
+    (hF : ∀ P c e d, Read v P c → c.forgetSourceAt e = some d → d.HardCovered D Δ C)
+    (h : ∀ P c, Read v P c → v.ForgetFreeAlong P → (∀ T, S = some T → ¬ T <+: P) →
+      (∀ P₁ P₂ d, P = P₁ ++ P₂ → P₂ ≠ [] → Read v P₁ d →
+        ¬ ∃ Α inside, BC.Forgettable D Δ.toBC C Α inside d.toBC) →
+      c.HardHeadLive C ∨ c.HardCovered D Δ C ∨ c.KillHead D Δ C) :
     v.HardCovered D Δ C := by
-  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v S with
   | h n ih =>
       subst hsize
-      exact .node (Value.HardHeadLive.inter hl hA.hardHeadLive hB.hardHeadLive)
-        fun e c hc => ih (sizeOf c) (Value.sizeOf_childAt hc) (hA.childAt hc) (hB.childAt hc) rfl
+      by_cases hfv : ∃ Α inside, BC.Forgettable D Δ.toBC C Α inside v.toBC
+      · obtain ⟨Α, inside, hf⟩ := hfv
+        exact .forgettable hf
+      have hcons : ∀ {e : PathElem} {c : Value} {P : PathElems} {d : Value}, v.childAt e = some c →
+          Read c P d → Read v (e :: P) d := fun hc hr => Read.cons_iff.mpr ⟨_, hc, hr⟩
+      have hnf0 : ∀ P₁ P₂ d, ([] : PathElems) = P₁ ++ P₂ → P₂ ≠ [] → Read v P₁ d →
+          ¬ ∃ Α inside, BC.Forgettable D Δ.toBC C Α inside d.toBC := by
+        intro P₁ P₂ d hP hne
+        exact absurd (List.append_eq_nil_iff.mp hP.symm).2 hne
+      /- a child: the content of a forgettability source, or covered by induction -/
+      have hchild : ∀ {e : PathElem} {c : Value} (S' : Option PathElems), v.childAt e = some c →
+          (∀ T d, S' = some T → Read c T d → d.HardCovered D Δ C) →
+          (∀ P d, Read c P d → (∀ T, S' = some T → ¬ T <+: P) →
+            ∀ T, S = some T → ¬ T <+: e :: P) →
+          c.HardCovered D Δ C := by
+        intro e c S' hc hS' hT
+        cases hs : v.forgetSourceAt e with
+        | some d =>
+            obtain rfl : d = c :=
+              Option.some.inj ((Value.childAt_of_forgetSourceAt hs).symm.trans hc)
+            exact hF [] v e d (.base rfl rfl) hs
+        | none =>
+            refine ih (sizeOf c) (Value.sizeOf_childAt hc) S' hS'
+              (fun P c' e' d' hr hs' => hF (e :: P) c' e' d' (hcons hc hr) hs')
+              (fun P d hr hfr hn hnf => h (e :: P) d (hcons hc hr)
+                ⟨hs, fun c' hc' => by rw [hc] at hc'; cases hc'; exact hfr⟩ (hT P d hr hn)
+                ?_) rfl
+            intro P₁ P₂ d' hP hne hr₁
+            cases P₁ with
+            | nil =>
+                obtain rfl : d' = v := Read.det hr₁ (.base rfl rfl)
+                exact hfv
+            | cons e₁ P₁ =>
+                simp only [List.cons_append, List.cons.injEq] at hP
+                obtain ⟨rfl, hP⟩ := hP
+                obtain ⟨c₁, hc₁, hr₁'⟩ := Read.cons_iff.mp hr₁
+                obtain rfl : c₁ = c := Option.some.inj (hc₁.symm.trans hc)
+                exact hnf P₁ P₂ d' hP hne hr₁'
+      cases S with
+      | none =>
+          rcases h [] v (.base rfl rfl) trivial (fun _ h => by cases h) hnf0 with hh | hc |
+              ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hk⟩
+          · exact .node hh fun e c hc =>
+              hchild none hc (fun _ _ h => by cases h) fun _ _ _ _ _ h => by cases h
+          · exact hc
+          · exact .killStep rfl hk
+              (hchild (e := .deref) none rfl (fun _ _ h => by cases h) fun _ _ _ _ _ h => by cases h)
+      | some T =>
+          cases T with
+          | nil => exact hS [] v rfl (.base rfl rfl)
+          | cons e₀ T =>
+              have hroot : ∀ T', some (e₀ :: T) = some T' → ¬ T' <+: [] := fun T' hT' hp => by
+                cases hT'
+                exact List.cons_ne_nil _ _ (List.prefix_nil.mp hp)
+              rcases h [] v (.base rfl rfl) trivial hroot hnf0 with hh | hc | ⟨ℓ, α₀, α, τ_p_0,
+                  τ_p, w, rfl, hk⟩
+              · refine .node hh fun e c hc => ?_
+                by_cases he : e = e₀
+                · subst he
+                  exact hchild (some T) hc
+                    (fun T' d hT' hr => hS (e :: T') d (by cases hT'; rfl) (hcons hc hr))
+                    fun P d hr hn T' hT' hp => by
+                      cases hT'
+                      exact hn T rfl (List.cons_prefix_cons.mp hp).2
+                · exact hchild none hc (fun _ _ h => by cases h)
+                    fun P d hr _ T' hT' hp => by
+                      cases hT'
+                      exact he (List.cons_prefix_cons.mp hp).1.symm
+              · exact hc
+              · refine .killStep rfl hk ?_
+                by_cases he : PathElem.deref = e₀
+                · subst he
+                  exact hchild (e := .deref) (some T) rfl
+                    (fun T' d hT' hr => hS (.deref :: T') d (by cases hT'; rfl) (hcons rfl hr))
+                    fun P d hr hn T' hT' hp => by
+                      cases hT'
+                      exact hn T rfl (List.cons_prefix_cons.mp hp).2
+                · exact hchild (e := .deref) none rfl (fun _ _ h => by cases h)
+                    fun P d hr _ T' hT' hp => by
+                      cases hT'
+                      exact he (List.cons_prefix_cons.mp hp).1.symm
 
-/-- One step of `Value.HardCovered.of_write_noHard`. -/
-private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {A B C : BC.LftCtx} {n n' c c' : Value} {e : PathElem}
-    (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
-    (hn : n.HardHeadsLive A) (hnB : n'.NoHardPendingIn B)
-    (hhead : n.HardHeadLive A → n'.HardHeadLive A)
-    (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
-    (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
-    (hc : c.HardHeadsLive A → c'.NoHardPendingIn B → c'.HardCovered D Δ C) :
-    n'.HardCovered D Δ C := by
-  refine .node (Value.HardHeadLive.inter hl (hhead hn.hardHeadLive) hnB.hardHeadLive)
-    fun e' c'' h => ?_
-  by_cases he : e' = e
-  · subst he
-    rw [hchild'] at h
-    cases h
-    exact hc (hn.childAt hchild) (hnB.childAt hchild')
-  · exact Value.HardHeadsLive.hardCovered_inter hl (hn.childAt (hother e' c'' h he))
-      (hnB.childAt h).hardHeadsLive
+/-- A typed container blocking a child `toBC` does not convert is a content container: an
+    unfolded ADT value converts its fields. -/
+private theorem Value.IsTypedContainer.isContentContainer_of_blocked {y c : Value} {e : PathElem}
+    (h : y.IsTypedContainer) (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none) :
+    y.IsContentContainer := by
+  cases y with
+  | adt T n cons =>
+      cases cons with
+      | false => trivial
+      | true => cases e <;> simp_all [Value.childAt, Value.visibleChildAt]
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => trivial
+  | _ => simp [Value.IsTypedContainer] at h
 
-/-- Writing a value covered by endable sources into a value whose hard heads are live in `A`
-    gives a value covered by endable sources, when the result has no hard head in `B` and the
-    heads are checked in a context `C` containing the lifetimes live in both. -/
-private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) :
-    ∀ {u w u' : Value} {P : PathElems}, Write u P w u' → w.HardCovered D Δ C →
-      u.HardHeadsLive A → u'.NoHardPendingIn B → u'.HardCovered D Δ C := by
-  intro u w u' P hwrite
-  induction hwrite with
-  | base hP hout =>
-      intro hw' _ _
-      subst hP hout
-      exact hw'
-  | var hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | var => exact absurd rfl he
-          | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | derefBox hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | deref => exact absurd rfl he
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | derefMutBorrow hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | deref => exact absurd rfl he
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | cyclicMutBorrow hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | cycle => exact absurd rfl he
-          | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | pinnedMutBorrow hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | deref => exact absurd rfl he
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | virtualMutLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | fakeMutLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | bot hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | bot => exact absurd rfl he
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | shrLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | activatedResBorrow hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | resLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | activatedResLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | cyclicResLoan hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | loan => exact absurd rfl he
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | ifThenElse hv hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      exact Value.HardCovered.noHard_step hl hn hnB id rfl rfl
-        (fun e' c'' h he => by
-          cases e' with
-          | ifThenElse => exact absurd rfl he
-          | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | @fieldTuple _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      have hlt := (List.getElem?_eq_some_iff.mp hi).1
-      exact Value.HardCovered.noHard_step hl hn hnB id (e := .field i) hi
-        (by simp only [Value.childAt, List.getElem?_set_self hlt])
-        (fun e' c'' h he => by
-          cases e' with
-          | field j =>
-              have hji : i ≠ j := fun hij => he (by rw [hij])
-              simpa only [Value.childAt, List.getElem?_set_ne hji] using h
-          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
-  | @fieldAdt _ _ _ _ _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
-      intro hw' hn hnB
-      subst hv hP hout
-      have hlt := (List.getElem?_eq_some_iff.mp hi).1
-      exact Value.HardCovered.noHard_step hl hn hnB id (e := .field i) hi
-        (by simp only [Value.childAt, List.getElem?_set_self hlt])
-        (fun e' c'' h he => by
-          cases e' with
-          | field j =>
-              have hji : i ≠ j := fun hij => he (by rw [hij])
-              simpa only [Value.childAt, List.getElem?_set_ne hji] using h
-          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
-        (fun hc hc' => ih hw' hc hc')
+/-- A path visible all along enters, at each of its nodes, a child that `toBC` converts. -/
+private theorem Value.VisibleAlong.visibleChildAt_of_read {v y : Value} :
+    ∀ {Q : PathElems} {e : PathElem} {R : PathElems}, v.VisibleAlong (Q ++ e :: R) →
+      Read v Q y → ∃ c, y.visibleChildAt e = some c
+  | [], e, R, hv, hr => by
+      obtain rfl : y = v := Read.det hr (.base rfl rfl)
+      obtain ⟨c, hc, -⟩ := Value.visibleAlong_cons.mp hv
+      exact ⟨c, hc⟩
+  | e' :: Q, e, R, hv, hr => by
+      obtain ⟨c, hc, hv'⟩ := Value.visibleAlong_cons.mp hv
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      obtain rfl : c' = c :=
+        Option.some.inj (hc'.symm.trans (Value.childAt_of_visibleChildAt hc))
+      exact Value.VisibleAlong.visibleChildAt_of_read hv' hr'
+
+/-- A path crossing no forgettability source enters no forgettability source on the way. -/
+private theorem Value.ForgetFreeAlong.forgetSourceAt_none :
+    ∀ {v y : Value} {Q R : PathElems} {e : PathElem},
+      v.ForgetFreeAlong (Q ++ e :: R) → Read v Q y → y.forgetSourceAt e = none
+  | v, y, [], R, e, hf, hr => by
+      obtain rfl : y = v := Read.det hr (.base rfl rfl)
+      exact hf.1
+  | v, y, e' :: Q, R, e, hf, hr => by
+      obtain ⟨c, hc, hrest⟩ := Read.cons_iff.mp hr
+      exact Value.ForgetFreeAlong.forgetSourceAt_none (hf.2 c hc) hrest
+
+/-- The hard heads of a value frozen in `Γ₀` are live in a context where `Γ₀`'s frozen
+    lifetimes are. -/
+private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value} (h : u.Frozen Γ₀)
+    (hl : ∀ a ∈ Γ₀.frozen, BC.LftLive Γh a) : u.HardHeadLive Γh := by
+  cases u with
+  | mutLoan => exact hl _ h.1
+  | mutBorrow => exact hl _ h.1
+  | resLoan => exact ⟨fun _ => hl _ h.1, hl _ h.2.2.1⟩
+  | resBorrow => exact ⟨hl _ h.1, hl _ h.2.2.1⟩
+  | cyclicResLoan => exact hl _ h.1
+  | cyclicResBorrow => exact hl _ h.1
+  | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => trivial
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
     `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
@@ -1065,7 +1019,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             held_value_wellFormed hinv₁ (List.mem_singleton_self _)
           have hvalidv : (vl 0).AllValidLifetimes
               ((Γ.freshBelow γ).extend (Env.consAnonList [vl 0] (Ωl 1)).hidden []) :=
-            hinv₁.core.wellFormedAndLive.allLive (.anon, vl 0)
+            Value.AllValidLifetimes.hctx_iff.mp <| hinv₁.core.wellFormedAndLive.allLive (.anon, vl 0)
               (by rw [Env.bindings_consAnonList]; exact List.mem_append_left _ (by simp))
           obtain ⟨f, τs_v, τ_fn, τ_fn_0, hvl, hτfn⟩ :=
             callPtr_operand_fnPtr heop
@@ -1209,126 +1163,346 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                        except for the binding receiving the output, which is covered by the
                        output's BC supertype, the visible output type (all its lifetimes live) -/
                     intro x u' hmem
-                    have hcallerΩ : CallerTransport Ω (Ωl 1) := EvalOp.callerTransport heop
-                    have hvalidCaller : ∀ {y : String} {u : Value},
-                        (.named y, u) ∈ (Ωl 1).curFrame.bindings →
-                          u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-                            (Γ.extend Ω.hidden []) := by
-                      intro y u hu
-                      obtain ⟨u₀, hu₀, ht₀⟩ := hcallerΩ hu
-                      exact ht₀ _ (named_erasedValid hi (Env.mem_bindings_of_mem_curFrame hu₀))
                     /- after the call, `u'` has no hard head dead in
-                       `Γ.freshBelow γ ∪ hidden(Ωr)`; a lifetime live there and in
-                       `Γ ∪ hidden(Ω)` is live in `Γ ∪ hidden(Ωr)`, since `γ ∉ hidden(Ω)` -/
+                       `Γ.freshBelow γ ∪ hidden(Ωr)`: a hard head dead in `Γ ∪ hidden(Ωr)` is `γ` -/
                     have hmemR : (BC.Binder.named x, u') ∈
                         (Env.consAnonList [] Ωr).bindings := by
                       simpa only [Env.consAnonList] using Env.mem_bindings_of_mem_curFrame hmem
                     have hu'V := hir.core.wellFormedAndLive.allLive _ hmemR
                     simp only [Env.consAnonList] at hu'V
                     have hu'B : u'.NoHardPendingIn ((Γ.freshBelow γ).extend Ωr.hidden []) :=
-                      Value.AllValidLifetimes.noHardPendingIn hu'V
-                    have hl : ∀ a, BC.LftLive (Γ.extend Ω.hidden []) a →
-                        BC.LftLive ((Γ.freshBelow γ).extend Ωr.hidden []) a →
-                        BC.LftLive (Γ.extend Ωr.hidden []) a := by
-                      intro a h₁ h₂
-                      have h₁' := (BC.LftCtx.extend_nil_live _ _ a).1 h₁
-                      have h₂' := (BC.LftCtx.extend_nil_live _ _ a).1 h₂
-                      refine (BC.LftCtx.extend_nil_live _ _ a).2 ?_
-                      rcases h₁' with h₁' | h₁'
-                      · exact Or.inl h₁'
-                      · rcases h₂' with h₂' | h₂'
-                        · rcases Finset.mem_insert.mp h₂' with rfl | h₂'
-                          · exact absurd h₁' hγX
-                          · exact Or.inl h₂'
-                        · exact Or.inr h₂'
-                    obtain ⟨u, hu, u_m, ht, hcase⟩ := hcaller_c hmem
-                    have hnoHard_m : u_m.NoHardPendingIn (Γ.extend Ω.hidden []) :=
-                      Value.NoHardPendingIn.of_eraseHidden
-                        (Value.NoHardPendingIn.of_eraseCyclicSets
-                          (Value.AllValidLifetimes.noHardPendingIn (ht _ (hvalidCaller hu))))
-                    /- TODO(selfref): Q6 (`reports/bc3-r10w1-frames.md`, Round 14). `hcallee` is
-                       false as stated: a hidden lifetime `h` of a caller folded value F2 may be
-                       the initial lifetime of a borrow at a position BC does not see in another
-                       caller value F1 (Reorg-Fold renames nothing; `hidden_wf` and
-                       `hidden_pinned` only constrain what BC sees); the callee unfolds F2 through
-                       a borrow (Reorg-Unfold renames `h` in all of `Ω`) and collapses the revealed
-                       name into `γ`, so F1 gets the hard head `γ`. `endable_dying` still holds
-                       there: `Value.HardHeadLive` now checks only the heads `endable_dying`
-                       checks, and a `⊥` content or a hidden loan is covered by its
-                       forgettability (`Value.HardCovered.forgettable`,
-                       `Value.HardCovered.node_forgetSource`), so `hcallee` must be restated as
-                       `HardCovered` (not `HardHeadsLive`). The consumers are in place:
-                       `Value.HardCovered.killStep` (a mutable borrow covered by its kill-step) and
-                       `.resKillStep`/`.cyclicResKillStep` (a reserved borrow covered by its
-                       kill-step and the forgettability of its latest promise, produced from
-                       forgettability by `Forgettable.forgetAlong_resBorrow`), all handled by
-                       `hardCovered_endableEvidence` and the end-of-phase preservation. Missing:
-                       the kill-steps of the mutable borrows at positions BC does not see, which
-                       `frozen_kill_steps` gives before the call and in the callee but drops at the
-                       collapse (a `FrameTransport` component, as for `ContextRestoration`), and
-                       the coverage of a reserved borrow below a folded field or a typed container
-                       (`reports/bc3-assess-res-fks.md` §2.2 (b)–(c)). -/
-                    have hcallee : ∀ {w : Value}, u_m.NoHardPendingIn (Γ.extend Ω.hidden []) →
-                        NamedView u_m w → w.HardHeadsLive (Γ.extend Ω.hidden []) := by
-                      intro w hm hw
-                      sorry
-                    rcases hcase with hv | ⟨u_c, P, w, hv, hPv, hwr⟩
-                    · exact Or.inr (Or.inr (Value.HardHeadsLive.hardCovered_inter hl
-                        (hcallee hnoHard_m hv) hu'B.hardHeadsLive))
-                    · refine Or.inr (Or.inr (Value.HardCovered.of_write_noHard hl hwr ?_
-                        (hcallee hnoHard_m hv) hu'B))
-                      have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
-                      obtain ⟨hwS, hsubS⟩ := hsig f_d hdecl
-                      obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
-                      have hid : χ ∘ ν = id := funext hχ
-                      have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
-                        (List.map_congr_left (fun τ hτ =>
-                          BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans
-                          (List.map_id _)
-                      have heq := hPv.2 f_d hdecl
-                      rw [hτsγ, Value.toBCWithSymbols] at heq
-                      have hsubχ := hsubS.substSymbols_of_compatRec hD
-                        (fun hw hl => hw.compat_substSymbols hl χ) hwS.toL hwS.closed
-                        hcwf.2.closed
-                      rw [← heq, BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id]
-                        at hsubχ
-                      have hlT := BC.Value.allLive_substSymbols χ _ hcwf.1
-                      have hsubΓ : BC.Subtype D Δ.toBC Γ ∅ w.toBC (τ_out.substSymbols χ) := by
-                        have h := BC.Subtype.mono
-                          (BC.Ctx.Le.killSet_self (Γ.freshBelow γ) {γ}) hsubχ
-                        rwa [BC.LftCtx.killSet_freshBelow hfresh.1] at h
-                      /- the cover is stated in `Γ ∪ {hidden(Ωr), ∅}`: neither side mentions a
-                         hidden lifetime, all their lifetimes being live in `Γ.freshBelow γ` -/
-                      have hXnl : ∀ x ∈ Ωr.hidden, x ∉ (Γ.freshBelow γ).live := fun x hx =>
-                        hir.hiddenWf.not_live x (by simpa [Env.consAnonList] using hx)
-                      have hfree : ∀ x ∈ Ωr.hidden, x ∉ w.toBC.lifetimes := by
-                        intro x hx hm
-                        rw [← value_lifetimes_substSymbols ν, heq] at hm
-                        rcases BC.Value.mem_substDecl_lifetimes _ hm with h | ⟨τ, hτ, hmτ⟩
-                        · obtain ⟨α, hα, hαx⟩ := List.mem_map.mp h
-                          cases hαx
-                          exact hXnl x hx (hlγ x hα)
-                        · rw [hinst] at hτ
-                          obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ
-                          rcases BC.allLifetimes_replaceDead
-                              (BC.Value.lifetimes_subset_allLifetimes _ hmτ) with h | ⟨-, hnd⟩
-                          · subst h
-                            exact hXnl _ hx hγlive
-                          · exact hXnl x hx (by_contra fun hn => hnd (BC.LftDead.mem hn))
-                      have hTfree : ∀ x ∈ Ωr.hidden, x ∉ (τ_out.substSymbols χ).lifetimes :=
-                        fun x hx hm => hXnl x hx
-                          (Finset.mem_insert_of_mem (BC.Value.lifetimes_allLive hlT.allValid x hm))
-                      obtain ⟨⟨Xw, hwW, -⟩, -⟩ := hPv
-                      have hwL := (hwW.weak hD).toBCWF.toL
-                      have hcw := (hwW.weak hD).toBC_closed
-                      have hlTX : (τ_out.substSymbols χ).AllLiveLifetimes
-                          (Γ.extend Ωr.hidden []) :=
-                        hlT.mono fun _ h => BC.LftCtx.live_extend_nil h
-                      exact .source
-                        (BC.Subtype.extend_nil_of_not_mem hD hfree hTfree hwL hcw
-                          ((hsubΓ.closed_iff hD).mp hcw) hsubΓ)
-                        (BC.Value.AllLiveLifetimes.endable _ (hcwf.2.substSymbols χ) hlTX)
-                        hlTX.allValid)
+                      Value.AllValidLifetimes.noHardPendingIn (Value.AllValidLifetimes.hctx_iff.mp hu'V)
+                    obtain ⟨u, hu, u_m, htu, hcase⟩ := hcaller_c hmem
+                    have hmemΩ : (BC.Binder.named x, u') ∈ Ωr.bindings :=
+                      Env.mem_bindings_of_mem_curFrame hmem
+                    have hu'W := hir.core.wellFormedAndLive.bindingsWf _ hmemR
+                    simp only [Env.consAnonList] at hu'W
+                    have hXnl' : ∀ x ∈ Ωr.hidden, x ∉ (Γ.freshBelow γ).live := fun x hx =>
+                      hir.hiddenWf.not_live x (by simpa [Env.consAnonList] using hx)
+                    /- ending `γ` weakens the context -/
+                    have hle : BC.Ctx.Le ((Γ.freshBelow γ).extend Ωr.hidden [])
+                        (Γ.extend Ωr.hidden []) := by
+                      have h := BC.Ctx.Le.killSet_self (Γ.freshBelow γ) {γ}
+                      rw [BC.LftCtx.killSet_freshBelow hfresh.1] at h
+                      exact BC.Ctx.Le.extend_nil_mono h hXnl'
+                        fun x hx hl => hXnl' x hx (Finset.mem_insert_of_mem hl)
+                    have hlΓ : ∀ a, BC.LftLive ((Γ.freshBelow γ).extend Ωr.hidden []) a →
+                        a ≠ γ → BC.LftLive (Γ.extend Ωr.hidden []) a := by
+                      intro a ha hne
+                      rcases (BC.LftCtx.extend_nil_live _ _ a).1 ha with h | h
+                      · rcases Finset.mem_insert.mp h with h | h
+                        · exact absurd h hne
+                        · exact (BC.LftCtx.extend_nil_live _ _ a).2 (.inl h)
+                      · exact (BC.LftCtx.extend_nil_live _ _ a).2 (.inr h)
+                    /- `γ` is fresh for the caller: it is no initial lifetime of `u_m` -/
+                    have hγm : γ ∉ u_m.initLfts := by
+                      obtain ⟨u₀, hu₀, ht₀⟩ := EvalOp.callerTransport heop hu
+                      have hval := htu _ (ht₀ _ (named_erasedValid hi
+                        (Env.mem_bindings_of_mem_curFrame hu₀)))
+                      intro hm
+                      have hl := Value.initLfts_live _ hval γ (by
+                        rwa [Value.initLfts_eraseCyclicSets,
+                          Value.initLfts_eraseHiddenLoanLifetimes])
+                      rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden γ).1 hl with h | h
+                      · exact hγΓ h
+                      · exact hγX h
+                    /- a node visible in `u'`, outside the write, has its own initial lifetimes in
+                       those of `u_m` -/
+                    have hown : ∀ {Pc : PathElems} {c : Value}, Read u' Pc c →
+                        u'.VisibleAlong Pc →
+                        (NamedView u_m u' ∨
+                          ∃ u_c P w, NamedView u_m u_c ∧ Write u_c P w u' ∧ ¬ P <+: Pc) →
+                        γ ∉ c.ownInitLfts := by
+                      intro Pc c hr hvis hcase' hm
+                      apply hγm
+                      rcases hcase' with hv | ⟨u_c, P, w, hv, hwr, hn⟩
+                      · rw [← hv.2]
+                        exact Read.initLfts_subset hr hvis (Value.ownInitLfts_subset_initLfts c hm)
+                      · have hvis_c : u_c.VisibleAlong Pc :=
+                          (hwr.visibleAlong_iff Pc fun e S h => hn ⟨e :: S, h.symm⟩).mp hvis
+                        rw [← hv.2]
+                        rcases hwr.read_cases hr with ⟨-, hs⟩ | ⟨S, hS, -⟩ |
+                            ⟨S, -, hne, old, hold, hwo⟩
+                        · exact Read.initLfts_subset hs hvis_c
+                            (Value.ownInitLfts_subset_initLfts c hm)
+                        · exact absurd ⟨S, hS.symm⟩ hn
+                        · obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hne
+                          rw [hwo.ownInitLfts_cons] at hm
+                          exact Read.initLfts_subset hold hvis_c
+                            (Value.ownInitLfts_subset_initLfts old hm)
+                    have hcc : Ωr.ClosedCycles := by
+                      simpa only [Env.consAnonList_nil] using hir.closedCycles
+                    /- a node visible in `u'`, outside the write, has its hard head live in
+                       `Γ ∪ hidden(Ωr)`: its own initial lifetimes are not `γ`, the `β₀ ≥ α₀` of a
+                       reserved borrow is live with `α₀`, and no cyclic reserved borrow is visible
+                       (it lies in the loan of its cyclic reserved loan, `closed_cycles`) -/
+                    have hvisLive : ∀ {Pc : PathElems} {c : Value}, Read u' Pc c →
+                        u'.VisibleAlong Pc →
+                        (NamedView u_m u' ∨
+                          ∃ u_c P w, NamedView u_m u_c ∧ Write u_c P w u' ∧ ¬ P <+: Pc) →
+                        c.HardHeadLive (Γ.extend Ωr.hidden []) := by
+                      intro Pc c hr hvis hcase'
+                      have hne : ∀ a ∈ c.ownInitLfts, a ≠ γ := fun a ha h =>
+                        hown hr hvis hcase' (h ▸ ha)
+                      have hh' := (hu'B.read hr).hardHeadLive
+                      obtain ⟨Αc, hwc⟩ := hu'W.read hr hD
+                      cases c with
+                      | mutLoan => exact hlΓ _ hh' (hne _ (by simp [Value.ownInitLfts]))
+                      | mutBorrow => exact hlΓ _ hh' (hne _ (by simp [Value.ownInitLfts]))
+                      | resLoan =>
+                          exact ⟨fun hr' => hlΓ _ (hh'.1 hr') (hne _ (by simp [Value.ownInitLfts])),
+                            hlΓ _ hh'.2 (hne _ (by simp [Value.ownInitLfts]))⟩
+                      | resBorrow =>
+                          have hα₀ := hlΓ _ hh'.1 (hne _ (by simp [Value.ownInitLfts]))
+                          exact ⟨hα₀, (hle.lftLe hwc.2.2.1).live hα₀⟩
+                      | cyclicResLoan => exact hlΓ _ hh' (hne _ (by simp [Value.ownInitLfts]))
+                      | cyclicResBorrow =>
+                          exfalso
+                          obtain ⟨i, hi_lt, hi_eq⟩ := List.mem_iff_getElem.mp hmem
+                          have hget : Ωr.bindings[i]? = some (BC.Binder.named x, u') := by
+                            rw [← Env.curFrame_bindings_getElem? hi_lt, List.getElem?_eq_getElem hi_lt,
+                              hi_eq]
+                          have hlook : Ωr.lookup i = some u' := by
+                            simp only [Env.lookup, hget, Option.map_some]
+                          obtain ⟨π_l, vis, β', τ_f', τs', v_c, hrl, hpos, R, hR⟩ :=
+                            hcc.2 (EnvRead.base (π := ⟨i, Pc⟩) hlook hr)
+                          cases hrl with
+                          | base hl hrd =>
+                              change π_l.pos = i at hpos
+                              rw [hpos, hlook] at hl
+                              cases hl
+                              change (π_l.projs ++ [PathElem.loan]) ++ R = Pc at hR
+                              subst hR
+                              rw [List.append_assoc, List.singleton_append] at hvis
+                              obtain ⟨_, hc⟩ := Value.VisibleAlong.visibleChildAt_of_read hvis hrd
+                              simp [Value.visibleChildAt] at hc
+                      | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+                      | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+                      | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot
+                      | fnPtr | ifThenElse => trivial
+                    /- the content of a forgettability source is covered by its forgettability -/
+                    have hF : ∀ P c e d, Read u' P c → c.forgetSourceAt e = some d →
+                        d.HardCovered D Δ (Γ.extend Ωr.hidden []) := by
+                      intro P c e d hr hs
+                      obtain ⟨Αc, hwc⟩ := hu'W.read hr hD
+                      obtain ⟨Αd, inside, hfd⟩ := hwc.forgetSource hs
+                      obtain ⟨Αd', hwd⟩ := hwc.read
+                        (Read.cons_iff.mpr ⟨d, Value.childAt_of_forgetSourceAt hs, .base rfl rfl⟩) hD
+                      exact .forgettable ((hfd.toBC hwd).mono hle)
+                    /- `γ` is no hard head of the caller's environment at the call -/
+                    have havγ : ∀ a ∈ ({γ} : Finset Lifetime), (Ωl 1).AvoidsHard a := by
+                      intro a ha
+                      obtain rfl := Finset.mem_singleton.mp ha
+                      have hΩ : Ω.AvoidsHard a := by
+                        intro b hb
+                        have hv := hi.core.wellFormedAndLive.allLive b
+                          (by simpa only [Env.consAnonList] using hb)
+                        simp only [Env.consAnonList] at hv
+                        refine Value.AvoidsHard.of_noHardPendingIn
+                          (Value.AllValidLifetimes.noHardPendingIn
+                            (Value.AllValidLifetimes.hctx_iff.mp hv)) fun hl => ?_
+                        rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hl with h | h
+                        · exact hγΓ h
+                        · exact hγX h
+                      exact (EvalOp.avoidsHard heop hΩ).2
+                    have hγF : ({γ} : Finset Lifetime) ⊆ (Γ.freshBelow γ).live :=
+                      Finset.singleton_subset_iff.mpr hγlive
+                    /- **The residual nodes below a typed container** (Q6): a node `c` of a named
+                       caller binding `u'` after the call, outside the output written at the
+                       destination, whose hard head is dead in `Γ ∪ hidden(Ωr)` but live in
+                       `Γ.freshBelow γ ∪ hidden(Ωr)`, i.e. is `γ` (the hidden lifetime `h` of a
+                       caller folded value, revealed by the callee and collapsed into `γ`), read
+                       along a path crossing no forgettability source below a typed container at a
+                       visible path, and below no node whose BC view is forgettable. The callee
+                       body's depth-0 carry with the tracked set `{γ}` (`CallerFreshFacts`, through
+                       `CallInductionStep`) gives a mutable borrow its kill-step and another node
+                       a forgettable ancestor-or-self below the container, which is the node
+                       itself; the visible store never enters the container's content
+                       (`Value.FreshCovered.write_beside`). -/
+                    have hres : ∀ {Pc Q₀ R : PathElems} {e : PathElem} {y d c : Value},
+                        Pc = Q₀ ++ e :: R → u'.VisibleAlong Q₀ → Read u' Q₀ y →
+                        y.IsContentContainer → y.childAt e = some d → Read d R c →
+                        u'.ForgetFreeAlong Pc →
+                        ¬ c.HardHeadLive (Γ.extend Ωr.hidden []) →
+                        c.HardHeadLive ((Γ.freshBelow γ).extend Ωr.hidden []) →
+                        (∀ P₁ P₂ d', Pc = P₁ ++ P₂ → P₂ ≠ [] → Read u' P₁ d' →
+                          ¬ ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ωr.hidden []) Α
+                            inside d'.toBC) →
+                        (u'.FreshCovered D Δ ((Γ.freshBelow γ).extend Ωr.hidden []) {γ} ∨
+                          ∃ u_c P w, u_c.FreshCovered D Δ ((Γ.freshBelow γ).extend Ωr.hidden [])
+                            {γ} ∧ u_c.VisibleAlong P ∧ Write u_c P w u' ∧ ¬ P <+: Pc) →
+                        c.HardCovered D Δ (Γ.extend Ωr.hidden []) ∨
+                          c.KillHead D Δ (Γ.extend Ωr.hidden []) := by
+                      intro Pc Q₀ R e y d c hPc hQv hy hct hyd hdR hfree hh hh' hnf hfc
+                      subst hPc
+                      obtain ⟨hK, hC⟩ : (∀ ℓ α₀ α τ_p_0 τ_p w,
+                            Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ ({γ} : Finset Lifetime) →
+                            HasType D Δ (((Γ.freshBelow γ).extend Ωr.hidden []).kill (some α₀)) ∅
+                              w τ_p) ∧
+                          (∀ u, Read d R u → u'.ForgetFreeAlong (Q₀ ++ e :: R) →
+                            (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+                            (∃ a ∈ u.hardInitLfts, a ∈ ({γ} : Finset Lifetime)) →
+                            ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read d R₁ w ∧ ∃ Α inside,
+                              BC.Forgettable D Δ.toBC ((Γ.freshBelow γ).extend Ωr.hidden []) Α
+                                inside w.toBC) := by
+                        rcases hfc with hfc | ⟨u_c, P, w, hfc, hvisP, hwr, hn⟩
+                        · exact ⟨fun ℓ α₀ α τ_p_0 τ_p w hr hF =>
+                            hfc.1 Q₀ e R y d ℓ α₀ α τ_p_0 τ_p w hQv hy hct hyd hr hF,
+                            fun u hu hfr hmb hob => hfc.2 Q₀ e R y d u hQv hy hct hyd hu hfr hmb hob⟩
+                        · exact hfc.write_beside hvisP hwr hQv hy hct hyd hn
+                      by_cases hmb : ∃ ℓ α₀ α τ_p_0 τ_p w, c = .mutBorrow ℓ α₀ α τ_p_0 τ_p w
+                      · obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl⟩ := hmb
+                        have hα : α₀ = γ := by
+                          by_contra hne
+                          exact hh (hlΓ _ hh' hne)
+                        subst hα
+                        exact .inr ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl,
+                          HasType.mono (hle.kill (some α₀))
+                            (hK ℓ α₀ α τ_p_0 τ_p w hdR (Finset.mem_singleton_self _))⟩
+                      simp only [not_exists] at hmb
+                      have hγ : γ ∈ c.hardInitLfts := by
+                        by_contra hγ
+                        apply hh
+                        have hne : ∀ a ∈ c.hardInitLfts, a ≠ γ := fun a ha h => hγ (h ▸ ha)
+                        cases c with
+                        | mutLoan => exact hlΓ _ hh' (hne _ (by simp [Value.hardInitLfts]))
+                        | mutBorrow => exact absurd rfl (hmb _ _ _ _ _ _)
+                        | resLoan res =>
+                            refine ⟨fun hr' => hlΓ _ (hh'.1 hr') (hne _ ?_),
+                              hlΓ _ hh'.2 (hne _ (by cases res <;> simp [Value.hardInitLfts]))⟩
+                            subst hr'
+                            simp [Value.hardInitLfts]
+                        | resBorrow =>
+                            exact ⟨hlΓ _ hh'.1 (hne _ (by simp [Value.hardInitLfts])),
+                              hlΓ _ hh'.2 (hne _ (by simp [Value.hardInitLfts]))⟩
+                        | cyclicResLoan => exact hlΓ _ hh' (hne _ (by simp [Value.hardInitLfts]))
+                        | cyclicResBorrow => exact hlΓ _ hh' (hne _ (by simp [Value.hardInitLfts]))
+                        | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+                        | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+                        | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot
+                        | fnPtr | ifThenElse => trivial
+                      obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
+                        hC c hdR hfree hmb ⟨γ, hγ, Finset.mem_singleton_self _⟩
+                      have hf' := hf.mono hle
+                      by_cases hR₂ : R₂ = []
+                      · subst hR₂
+                        rw [List.append_nil] at hR
+                        subst hR
+                        obtain rfl := Read.det hw hdR
+                        exact .inl (.forgettable hf')
+                      · exact absurd ⟨Α, inside, hf'⟩ (hnf (Q₀ ++ e :: R₁) R₂ w
+                          (by rw [hR]; simp) hR₂ (hy.append (Read.cons_iff.mpr ⟨d, hyd, hw⟩)))
+                    /- every node along a path crossing no forgettability source, outside the
+                       write: its hard head is live, or it lies below a typed container -/
+                    have hnode : ∀ {Pc : PathElems} {c : Value}, Read u' Pc c →
+                        u'.ForgetFreeAlong Pc →
+                        (NamedView u_m u' ∨
+                          ∃ u_c P w, NamedView u_m u_c ∧ Write u_c P w u' ∧ ¬ P <+: Pc) →
+                        (u'.FreshCovered D Δ ((Γ.freshBelow γ).extend Ωr.hidden []) {γ} ∨
+                          ∃ u_c P w, u_c.FreshCovered D Δ ((Γ.freshBelow γ).extend Ωr.hidden [])
+                            {γ} ∧ u_c.VisibleAlong P ∧ Write u_c P w u' ∧ ¬ P <+: Pc) →
+                        (∀ P₁ P₂ d', Pc = P₁ ++ P₂ → P₂ ≠ [] → Read u' P₁ d' →
+                          ¬ ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ωr.hidden []) Α
+                            inside d'.toBC) →
+                        c.HardHeadLive (Γ.extend Ωr.hidden []) ∨
+                          c.HardCovered D Δ (Γ.extend Ωr.hidden []) ∨
+                            c.KillHead D Δ (Γ.extend Ωr.hidden []) := by
+                      intro Pc c hr hfree hcase' hfc hnf
+                      by_cases hh : c.HardHeadLive (Γ.extend Ωr.hidden [])
+                      · exact .inl hh
+                      have hh' := (hu'B.read hr).hardHeadLive
+                      rcases Read.visibleAlong_cover' hr with hvis |
+                          ⟨Q₀, e, R, y, d, rfl, hQv, hy, hyd, hyv, hdR⟩
+                      · exact absurd (hvisLive hr hvis hcase') hh
+                      have hfe := Value.ForgetFreeAlong.forgetSourceAt_none hfree hy
+                      rcases Value.visibleBlocked_cases hyd hyv with ⟨name, rfl⟩ | htc |
+                          ⟨α₀, α, τ_f, τs, rfl⟩ | ⟨ℓ, α₀, α, τ_p, vis, β₀, β, τ_f, τs, rfl⟩ |
+                          ⟨vis, ℓ, Α_c, β₀, β, τ_f, τs, rfl⟩ | ⟨τ, rfl⟩
+                      · exact absurd (Value.Frozen.hardHeadLive_of ((hvarsR _ hmemΩ hy).read hdR)
+                          fun a ha => (BC.LftCtx.extend_nil_live _ _ a).2
+                            (.inl (Γ.frozenLive (hf ha)))) hh
+                      · exact .inr (hres rfl hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked htc hyd hyv)
+                          hyd hdR hfree hh hh' hnf hfc)
+                      · cases e with
+                        | loan => simp [Value.forgetSourceAt] at hfe
+                        | var | deref | cycle | bot | field | ifThenElse =>
+                            simp [Value.childAt] at hyd
+                      · cases e with
+                        | loan => simp [Value.forgetSourceAt] at hfe
+                        | var | deref | cycle | bot | field | ifThenElse =>
+                            simp [Value.childAt] at hyd
+                      · cases e with
+                        | loan => simp [Value.forgetSourceAt] at hfe
+                        | var | deref | cycle | bot | field | ifThenElse =>
+                            simp [Value.childAt] at hyd
+                      · cases e with
+                        | bot => simp [Value.forgetSourceAt] at hfe
+                        | var | deref | loan | cycle | field | ifThenElse =>
+                            simp [Value.childAt] at hyd
+                    rcases hcase with ⟨hv, hPb⟩ | ⟨u_c, P, w, hv, hPb, hPv, hvisP, hwr⟩
+                    · exact Or.inr (Or.inr (Value.HardCovered.of_nodes none
+                        (fun _ _ h => by cases h) hF fun Pc c hr hfree _ hnf =>
+                          hnode hr hfree (.inl hv) (.inl (hPb {γ} hγF havγ)) hnf))
+                    · have hwcov : w.HardCovered D Δ (Γ.extend Ωr.hidden []) := by
+                        have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+                        obtain ⟨hwS, hsubS⟩ := hsig f_d hdecl
+                        obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
+                        have hid : χ ∘ ν = id := funext hχ
+                        have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
+                          (List.map_congr_left (fun τ hτ =>
+                            BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans
+                            (List.map_id _)
+                        have heq := hPv.2 f_d hdecl
+                        rw [hτsγ, Value.toBCWithSymbols] at heq
+                        have hsubχ := hsubS.substSymbols_of_compatRec hD
+                          (fun hw hl => hw.compat_substSymbols hl χ) hwS.toL hwS.closed
+                          hcwf.2.closed
+                        rw [← heq, BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id]
+                          at hsubχ
+                        have hlT := BC.Value.allLive_substSymbols χ _ hcwf.1
+                        have hsubΓ : BC.Subtype D Δ.toBC Γ ∅ w.toBC (τ_out.substSymbols χ) := by
+                          have h := BC.Subtype.mono
+                            (BC.Ctx.Le.killSet_self (Γ.freshBelow γ) {γ}) hsubχ
+                          rwa [BC.LftCtx.killSet_freshBelow hfresh.1] at h
+                        /- the cover is stated in `Γ ∪ {hidden(Ωr), ∅}`: neither side mentions a
+                           hidden lifetime, all their lifetimes being live in `Γ.freshBelow γ` -/
+                        have hXnl : ∀ x ∈ Ωr.hidden, x ∉ (Γ.freshBelow γ).live := fun x hx =>
+                          hir.hiddenWf.not_live x (by simpa [Env.consAnonList] using hx)
+                        have hfree : ∀ x ∈ Ωr.hidden, x ∉ w.toBC.lifetimes := by
+                          intro x hx hm
+                          rw [← value_lifetimes_substSymbols ν, heq] at hm
+                          rcases BC.Value.mem_substDecl_lifetimes _ hm with h | ⟨τ, hτ, hmτ⟩
+                          · obtain ⟨α, hα, hαx⟩ := List.mem_map.mp h
+                            cases hαx
+                            exact hXnl x hx (hlγ x hα)
+                          · rw [hinst] at hτ
+                            obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ
+                            rcases BC.allLifetimes_replaceDead
+                                (BC.Value.lifetimes_subset_allLifetimes _ hmτ) with h | ⟨-, hnd⟩
+                            · subst h
+                              exact hXnl _ hx hγlive
+                            · exact hXnl x hx (by_contra fun hn => hnd (BC.LftDead.mem hn))
+                        have hTfree : ∀ x ∈ Ωr.hidden, x ∉ (τ_out.substSymbols χ).lifetimes :=
+                          fun x hx hm => hXnl x hx (Finset.mem_insert_of_mem
+                            (BC.Value.lifetimes_allLive hlT.allValid x hm))
+                        obtain ⟨⟨Xw, hwW, -⟩, -⟩ := hPv
+                        have hwL := (hwW.weak hD).toBCWF.toL
+                        have hcw := (hwW.weak hD).toBC_closed
+                        have hlTX : (τ_out.substSymbols χ).AllLiveLifetimes
+                            (Γ.extend Ωr.hidden []) :=
+                          hlT.mono fun _ h => BC.LftCtx.live_extend_nil h
+                        exact .source
+                          (BC.Subtype.extend_nil_of_not_mem hD hfree hTfree hwL hcw
+                            ((hsubΓ.closed_iff hD).mp hcw) hsubΓ)
+                          (BC.Value.AllLiveLifetimes.endable _ (hcwf.2.substSymbols χ) hlTX)
+                          hlTX.allValid
+                      refine Or.inr (Or.inr (Value.HardCovered.of_nodes (some P)
+                        (fun T c hT hr => ?_) hF fun Pc c hr hfree hn hnf =>
+                          hnode hr hfree (.inr ⟨u_c, P, w, hv, hwr, hn P rfl⟩)
+                            (.inr ⟨u_c, P, w, hPb {γ} hγF havγ, hvisP, hwr, hn P rfl⟩) hnf))
+                      cases hT
+                      obtain rfl := Read.det hr hwr.readback
+                      exact hwcov)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
                 .callPtrBodyReturn (σ := σ) (ρ := ρ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)

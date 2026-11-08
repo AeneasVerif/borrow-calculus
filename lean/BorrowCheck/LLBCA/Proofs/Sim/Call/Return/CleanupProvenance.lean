@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenan
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveSimple
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEndpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ClosedPayloads
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -15,21 +16,23 @@ deadness in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`, whose hidden lifetimes i
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []))
+    (hnoShr : Ω.NoHardShrBorrow (Env.wfCtx (Γ.killSet Alpha) Ω))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω') :
+    (h : SimpleReorgEnd (Env.wfCtx (Γ.killSet Alpha) Ω) Ω Ω') :
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
+      Ω'.NoHardShrBorrow (Env.wfCtx (Γ.killSet Alpha) Ω') ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   induction h with
   | refl => exact ⟨hinv, hnoShr, hvars⟩
   | tail hprefix hlast ih =>
       obtain ⟨hi, hn, hv⟩ := ih
-      rw [← SimpleReorgEnd.hidden_eq hprefix] at hlast
-      have hwfΞ := (Env.WellFormed.extend_hidden_iff
-        (Env.HiddenWfEnd.not_live_killSet hi.hiddenWf Alpha)).mpr hi.wellFormed
+      rw [← Env.wfCtx_congr (ReorgEnd.hctx_eq
+        (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) hprefix))] at hlast
+      have hwfΞ := hi.wellFormed.congr_wfCtx (Env.wfCtx_idem _ _).symm
+        (TyVarCtx.WellFormed.wfCtx_of (Env.HiddenWfEnd.not_live_killSet hi.hiddenWf Alpha)
+          hi.wellFormed.tyVarsWf)
       have hv' := binding_var_frozen_iff.mpr
         (hlast.var_payload_property hwfΞ Value.Frozen.hiddenShrLoanEnd
           (binding_var_frozen_iff.mp hv))
@@ -42,30 +45,32 @@ in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []))
-    (hnoHard : Ω.AllNoHard ((Γ.killSet Alpha).extend Ω.hidden []))
+    (hnoShr : Ω.NoHardShrBorrow (Env.wfCtx (Γ.killSet Alpha) Ω))
+    (hnoHard : Ω.AllNoHard (Env.wfCtx (Γ.killSet Alpha) Ω))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' ∧
+    ∃ Ω', SimpleReorgEnd (Env.wfCtx (Γ.killSet Alpha) Ω) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
-      Ω'.AllNoHard ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
-      Ω'.pendingCount ((Γ.killSet Alpha).extend Ω'.hidden []) = 0 ∧
+      Ω'.NoHardShrBorrow (Env.wfCtx (Γ.killSet Alpha) Ω') ∧
+      Ω'.AllNoHard (Env.wfCtx (Γ.killSet Alpha) Ω') ∧
+      Ω'.pendingCount (Env.wfCtx (Γ.killSet Alpha) Ω') = 0 ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
-  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live :=
-    fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)
-  have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
-    (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
-  have hfuture : Ω.PendingFuturesValid ((Γ.killSet Alpha).extend Ω.hidden []) := by
-    have h : Ω.PendingFuturesValid
-        (((Γ.killSet Alpha).extend Ω.hidden []).extend Ω.hidden []) :=
+  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.wfCtx (Γ.killSet Alpha) Ω).live :=
+    fun x hx => (Env.wfCtx_live_iff _ _ x).2 (Or.inr hx)
+  have hwfΞ : Env.WellFormed D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) Ω true :=
+    hinv.wellFormed.congr_wfCtx (Env.wfCtx_idem _ _).symm
+      (TyVarCtx.WellFormed.wfCtx_of hX hinv.wellFormed.tyVarsWf)
+  have hfuture : Ω.PendingFuturesValid (Env.wfCtx (Γ.killSet Alpha) Ω) := by
+    have h : Ω.PendingFuturesValid (Env.wfCtx (Env.wfCtx (Γ.killSet Alpha) Ω) Ω) :=
       Env.AllNoHard.pendingFuturesValid hnoHard hwfΞ
-    rwa [BC.LftCtx.extend_nil_of_live hliveΞ] at h
+    rwa [Env.wfCtx_idem] at h
   obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard hfuture
   obtain ⟨hi, hs, hv⟩ := simpleReorgEnd_var_frozen hinv hnoShr hvars hsteps
-  have hhid := SimpleReorgEnd.hidden_eq hsteps
+  have hhid : Env.wfCtx (Γ.killSet Alpha) Ω' = Env.wfCtx (Γ.killSet Alpha) Ω :=
+    Env.wfCtx_congr (ReorgEnd.hctx_eq
+    (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) hsteps))
   refine ⟨Ω', hsteps, hi, hs, ?_, ?_, hv⟩
   · rw [hhid]
     exact hh
@@ -148,18 +153,18 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) ∧
+    ReorgEnd D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) Ω
+        (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)) ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) ∧
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).NoHardShrBorrow
-        ((Γ.killSet Alpha).extend Ω.hidden []) ∧
-      (∀ b ∈ (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).bindings,
+        (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)) ∧
+      (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)).NoHardShrBorrow
+        (Env.wfCtx (Γ.killSet Alpha) Ω) ∧
+      (∀ b ∈ (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)).bindings,
         ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hdead : ∀ a, ¬ BC.LftLive (Γ.killSet Alpha) a →
       BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem hn
-  have hdeadΞ : ∀ a, ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a →
-      BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a) := fun _ hn => .mem hn
+  have hdeadΞ : ∀ a, ¬ BC.LftLive (Env.wfCtx (Γ.killSet Alpha) Ω) a →
+      BC.LftDead (Env.wfCtx (Γ.killSet Alpha) Ω) (some a) := fun _ hn => .mem hn
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left
@@ -167,7 +172,7 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Env.endHardShrBorrows_reorg hdeadΞ Ω, hinv.endHardShrTarget hend',
     Env.endHardShrBorrows_noHardShr,
     endHardShrBorrows_var_frozen
-      (fun a ha => (BC.LftCtx.extend_nil_live _ _ a).2
+      (fun a ha => (Env.wfCtx_live_iff _ _ a).2
         (Or.inl (hinv.group.frozen_live (hf ha)))) hvars⟩
 
 end BorrowCheck.LLBCA.Call

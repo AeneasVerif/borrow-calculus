@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -207,11 +209,12 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs ζ ζ' φ φ'
       hsource htarget hshape hshape' hlenτ hcompτ hargs hη hφ hζ hex hlen hcomponents hfields ih Α' hΑ
     refine .adt hsource htarget hshape hshape' hlenτ hcompτ
-      (fun xs ys hx hy => (hargs xs ys hx hy).mono_alpha hΑ) hη hφ hζ hex hlen
+      (fun xs θ ys θ' hx hy => let h := hargs xs θ ys θ' hx hy; ⟨h.1, h.2.mono_alpha hΑ⟩)
+      hη hφ hζ hex hlen
       (fun k hk => ih k hk Α' hΑ) ?_
     intro hcons'
-    obtain ⟨T_d, αs', hsome, hd, hlenα, hnlt, hηl, hhas⟩ := hfields hcons'
-    refine ⟨T_d, αs', hsome, hd, hlenα, hnlt, hηl, ?_⟩
+    obtain ⟨T_d, αs', θ'₀, hsome, hfold, hd, hlenα, hnlt, hηl, hhas⟩ := hfields hcons'
+    refine ⟨T_d, αs', θ'₀, hsome, hfold, hd, hlenα, hnlt, hηl, ?_⟩
     intro τf hτf k hk hk'
     exact BC.Subtype.mono_alpha (hhas τf hτf k hk hk') hΑ
   case bot =>
@@ -267,6 +270,216 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       hsource htarget hle hprefix hseq hdead Α' hΑ
     exact .cyclicMutLoan hsource htarget hle hprefix
       (hseq.relax_alpha (alpha_le_of_subset hΑ)) hdead
+
+/-- Weakening the context with the same live lifetimes keeps the members of `filterLe`. -/
+private theorem filterLe_subset_of_le {Γ Γ' : LftCtx} (hle : BC.Ctx.Le Γ Γ')
+    (hlive : ∀ x, x ∈ Γ.live → x ∈ Γ'.live) (μ : Option Lifetime) (Α : BC.LftSet) :
+    BC.LftSet.filterLe Γ μ Α ⊆ BC.LftSet.filterLe Γ' μ Α := by
+  intro β hβ
+  rcases BC.LftSet.filterLe_ctxLe hle β hβ with h | h
+  · exact h
+  · obtain ⟨hl, -⟩ := BC.LftSet.mem_filterLe.mp hβ
+    cases β with
+    | none => exact absurd hl id
+    | some b =>
+        cases h with
+        | mem hn => exact absurd (hlive b hl) hn
+
+/-- LLBCα subtyping is monotone along a context weakening that keeps every live lifetime live
+    (`BC.Ctx.Le` alone does not keep liveness, which Subtype-VirtualMutableLoan-Right and the
+    `filterLe` indices of the borrow rules read). -/
+theorem Subtype.mono_live {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Α Λ v v') (hle : BC.Ctx.Le Γ Γ')
+    (hlive : ∀ x, x ∈ Γ.live → x ∈ Γ'.live) :
+    Subtype D Δ Γ' Α Λ v v' := by
+  have hF := filterLe_subset_of_le hle hlive
+  have hfg : ∀ {Α : BC.LftSet} {inside : Bool} {w : Value},
+      Forgettable D Δ Γ Α inside w → Forgettable D Δ Γ' Α inside w :=
+    fun h => h.mono hle fun η _ hη => hlive η hη
+  have hdd : ∀ {a : Option Lifetime}, BC.LftDead Γ a → BC.LftDead Γ' a := hle.lftDead
+  apply Subtype.rec (t := hsub)
+    (motive := fun Α Λ source target _ => Subtype D Δ Γ' Α Λ source target)
+  case fnPtr =>
+    intro Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub
+    exact .fnPtr hs ht hshape (BC.Subtype.mono hle hsub)
+  case literalValue =>
+    intro Α Λ source target lit hs ht
+    exact .literalValue hs ht
+  case symbolicElim =>
+    intro Α Λ source target s lv hs ht
+    exact .symbolicElim hs ht
+  case symbolicSubtype =>
+    intro Α Λ source target s vis lv lv' hs ht hi ih
+    exact .symbolicSubtype hs ht ih
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hs ht hi hb ih
+    exact .ifThenElse hs ht ih (BC.Subtype.mono hle hb)
+  case resLoan =>
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih
+    exact .resLoan hs ht (hle.lftLe ha) (hle.lftLe hb) (BC.Subtype.mono hle hp)
+      (ih.mono_alpha (hF _ _)) hpre (hseq.mono hle) (fun h => hdd (hd h)) (fun h => hfg (hf h))
+      (fun h => BC.Subtype.mono hle (hty h)) (fun h => hdd (hvis h))
+  case resBorrow =>
+    intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hs ht ha hb hpre hseq hf hd
+    exact .resBorrow hs ht (hle.lftLe ha) (hle.lftLe hb) hpre
+      ((hseq.mono hle).relax_alpha (alpha_le_of_subset (hF _ _))) (BC.Subtype.mono hle hf)
+      (fun h => hdd (hd h))
+  case cyclicResLoan =>
+    intro Α Λ source target c vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd
+    exact .cyclicResLoan hs ht (hle.lftLe hb) hpre (hseq.mono hle) (fun h => hdd (hd h))
+  case cyclicResBorrow =>
+    intro Α Λ source target ℓ Α_c β₀ β β' f₀ f f' p ts ts' hs ht hb hpre hf hseq
+    exact .cyclicResBorrow hs ht (hle.lftLe hb) hpre (BC.Subtype.mono hle hf)
+      ((hseq.mono hle).relax_alpha (alpha_le_of_subset (hF _ _)))
+  case activatedResLoan =>
+    intro Α Λ source target l l' α α' β β' p p' c c' f f' hs ht hb hd hl hty ih
+    exact .activatedResLoan hs ht (BC.Subtype.mono hle hb) (hdd hd) ih (BC.Subtype.mono hle hty)
+  case activatedResBorrow =>
+    intro Α Λ source target b b' α α' β β' p p' f f' hs ht hb hl hty ih
+    exact .activatedResBorrow hs ht (BC.Subtype.mono hle hb) ih (BC.Subtype.mono hle hty)
+  case activatedResLoanLeft =>
+    intro Α Λ source target l α β p c f hs hf hd hl he ih
+    exact .activatedResLoanLeft hs (BC.Forgettable.mono hle hf) (hdd hd) ih he
+  case activatedResBorrowLeft =>
+    intro Α Λ source target b α β p f hs hd hl he ih
+    exact .activatedResBorrowLeft hs (hdd hd) ih he
+  case activatedResLoanRight =>
+    intro Α Λ source target α β p c f ht hd hpc hcf hs
+    exact .activatedResLoanRight ht (hdd hd) hpc hcf (BC.Subtype.mono hle hs)
+  case activatedResBorrowRight =>
+    intro Α Λ source target α β p f ht hs
+    exact .activatedResBorrowRight ht (BC.Subtype.mono hle hs)
+  case refl =>
+    intro Α Λ source target heq
+    exact .refl heq
+  case transRule =>
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
+    exact .transRule ih₀₁ ih₁₂
+  case mutBorrow =>
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+      v_c v'_c hsource htarget hβ hp hcur ih
+    exact .mutBorrow hsource htarget (hle.lftLe hβ) (BC.Subtype.mono hle hp)
+      (ih.mono_alpha (hF _ _))
+  case deadMutBorrow =>
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+      hsource htarget hβ hp hc
+    exact .deadMutBorrow hsource htarget (hle.lftLe hβ) (BC.Subtype.mono hle hp)
+      (BC.Subtype.mono hle hc)
+  case shrBorrow =>
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
+      hsource htarget hβ hshared
+    exact .shrBorrow hsource htarget (hle.lftLe hβ) (BC.SharedSubtype.mono hle hshared)
+  case deadShrBorrow =>
+    intro Α Λ source target α β τ₀ τ τ'
+      hsource htarget hβ hshared
+    exact .deadShrBorrow hsource htarget (hle.lftLe hβ) (BC.SharedSubtype.mono hle hshared)
+  case mutLoan =>
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+      hsource htarget hβ hprefix hseq hdead
+    exact .mutLoan hsource htarget (hle.lftLe hβ) hprefix (hseq.mono hle)
+      (fun h => hdd (hdead h))
+  case virtualMutLoan =>
+    intro Α Λ source target inner inner' α₀ α β τ_f
+      τs τs' hsource htarget hβ hprefix hinner
+      hseq hbase hforget ih
+    exact .virtualMutLoan hsource htarget (hle.lftLe hβ) hprefix ih (hseq.mono hle)
+      (BC.Subtype.mono (hle.kill _) hbase) (hfg hforget)
+  case fakeMutLoan =>
+    intro Α Λ source target inner inner' α β
+      hsource htarget hβ hinner ih
+    exact .fakeMutLoan hsource htarget (hle.lftLe hβ) ih
+  case virtualMutLoanDeadLeft =>
+    intro Α Λ source target inner α₀ α τ_f τs vl
+      hsource hdead hlen hfirst hlast hsubs htos ih
+    exact .virtualMutLoanDeadLeft vl hsource (hdd hdead) hlen hfirst hlast
+      (fun i hi => ih i hi) htos
+  case fakeMutLoanDeadLeft =>
+    intro Α Λ source target inner α hsource hdead hinner ih
+    exact .fakeMutLoanDeadLeft hsource (hdd hdead) ih
+  case shrLoan =>
+    intro Α Λ source target inner inner' vis vis' ℓ α β
+      hsource htarget hβ hguard hinner ih
+    refine .shrLoan hsource htarget (hle.lftLe hβ) ?_ ih
+    intro hvis
+    rcases hguard hvis with hdead | ⟨γ, hγ, hγle⟩
+    · exact Or.inl (hdd hdead)
+    · exact Or.inr ⟨γ, hγ, hle.lftLe hγle⟩
+  case shrLoanDeadLeft =>
+    intro Α Λ source target inner vis ℓ α
+      hsource hdead hinner ih
+    exact .shrLoanDeadLeft hsource (hdd hdead) ih
+  case box =>
+    intro Α Λ source target inner inner'
+      hsource htarget hinner ih
+    exact .box hsource htarget ih
+  case tuple =>
+    intro Α Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
+    exact .tuple hsource htarget hlen (fun i hi => ih i hi)
+  case adt =>
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs ζ ζ' φ φ'
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hη hφ hζ hex hlen hcomponents hfields ih
+    refine .adt hsource htarget hshape hshape' hlenτ hcompτ
+      (fun xs θ ys θ' hx hy => let h := hargs xs θ ys θ' hx hy; ⟨h.1, BC.Subtype.mono hle h.2⟩)
+      hη hφ hζ hex hlen
+      (fun k hk => ih k hk) ?_
+    intro hcons'
+    obtain ⟨T_d, αs', θ'₀, hsome, hfold, hd, hlenα, hnlt, hηl, hhas⟩ := hfields hcons'
+    refine ⟨T_d, αs', θ'₀, hsome, hfold, hd, hlenα, hnlt, hηl, ?_⟩
+    intro τf hτf k hk hk'
+    exact BC.Subtype.mono (hle.kill _) (hhas τf hτf k hk hk')
+  case bot =>
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih
+    exact .bot hsource htarget ih (hfg hforget) hcompat
+  case botBotEmpty =>
+    intro Α Λ source target τ τ'
+      hsource htarget hcompat
+    exact .botBotEmpty hsource htarget hcompat
+  case botBotValue =>
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih
+    exact .botBotValue hsource htarget hcompat ih (hfg hforget) htype
+  case virtualMutLoanRight =>
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hα hinner hforget hbase hseq ih
+    exact .virtualMutLoanRight hsource htarget (hlive _ hα) ih (hfg hforget)
+      (BC.Subtype.mono (hle.kill _) hbase) (hseq.mono hle)
+  case fakeMutLoanRight =>
+    intro Α Λ source target inner inner' α
+      hsource htarget hinner ih
+    exact .fakeMutLoanRight hsource htarget ih
+  case shrLoanRight =>
+    intro Α Λ source target inner inner' vis ℓ α
+      hsource htarget hfresh hfreshSource hguard hinner ih
+    refine .shrLoanRight hsource htarget hfresh hfreshSource ?_ ih
+    intro hvis
+    obtain ⟨γ, hγ, hγle⟩ := hguard hvis
+    exact ⟨γ, hγ, hle.lftLe hγle⟩
+  case cyclicMutBorrow =>
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
+      hsource htarget hβ hp hc
+    exact .cyclicMutBorrow hsource htarget (hle.lftLe hβ) (BC.Subtype.mono hle hp)
+      (BC.Subtype.mono hle hc)
+  case pinnedMutBorrow =>
+    intro Α Λ source target ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c
+      hsource htarget hβ hp hc
+    exact .pinnedMutBorrow hsource htarget (hle.lftLe hβ) (BC.Subtype.mono hle hp)
+      (BC.Subtype.mono hle hc)
+  case cyclicMutLoan =>
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+      hsource htarget hβ hprefix hseq hdead
+    exact .cyclicMutLoan hsource htarget (hle.lftLe hβ) hprefix (hseq.mono hle)
+      (fun h => hdd (hdead h))
+
+/-- Subtyping in `Γ ∪ {hidden(Ω), ∅}` gives subtyping in `Γ^Ω` (same live lifetimes, more
+    constraints and frozen lifetimes). -/
+theorem Subtype.hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {v v' : Value} (h : Subtype D Δ (Γ.extend Ω.hidden []) Α Λ v v') :
+    Subtype D Δ (Env.hctx Γ Ω) Α Λ v v' :=
+  h.mono_live (Env.extend_le_hctx Γ Ω) fun x hx => (Env.hctx_live_iff Γ Ω x).mpr hx
 
 /-- `subtypedValSequence` is monotone in the enclosing shared-loan set. -/
 theorem subtypedValSequence.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}

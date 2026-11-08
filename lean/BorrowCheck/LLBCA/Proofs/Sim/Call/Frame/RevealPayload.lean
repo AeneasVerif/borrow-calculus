@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The return carry of `outer_revealed_covered`
 
@@ -110,6 +112,17 @@ theorem Env.RevealPayload.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {G : 
   rw [hout] at hmem
   exact h x root Q₀ e R y c u hmem
 
+/-- `Env.RevealPayload.of_outFrames_eq` at every depth. -/
+theorem Env.RevealPayload.iterate_of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {G : BC.LftCtx} {F : Finset Lifetime} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
+    (k : Nat) (h : Env.RevealPayload D Δ G F (Env.outFrames^[k] Ω)) :
+    Env.RevealPayload D Δ G F (Env.outFrames^[k] Ω') := by
+  cases k with
+  | zero => exact h.of_outFrames_eq hout
+  | succ k =>
+      rw [Function.iterate_succ_apply, hout]
+      rwa [Function.iterate_succ_apply] at h
+
 /-- `outer_revealed_covered` gives the payload of the lifetimes it does not exempt. -/
 theorem _root_.BorrowCheck.LLBCA.Env.OuterRevealedCovered.revealPayload {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -121,15 +134,16 @@ theorem _root_.BorrowCheck.LLBCA.Env.OuterRevealedCovered.revealPayload {D : BC.
 
 /-- Proof-only (`reports/bc3-hcs-design-v16.md` §5.10): **the covers of `outer_revealed_covered`
     that a callee's invariant drops are carried from `Ω` in the context `Ξ` to `Ω'` in the context
-    `Ξ'`**, at every depth `k` below the current frame, for every set `F` of tracked hard initial
-    lifetimes in `L`. They are typed in the step's own context, thawed
+    `Ξ'`**, at every depth `k` (the frames below the current one of `Env.outFrames^[k] Ω`;
+    depth `0`: for a callee body, its caller's own frame), for every set `F` of tracked hard
+    initial lifetimes in `L`. They are typed in the step's own context, thawed
     (`Ξ.thaw ∪ {hidden(Ω), ∅}`), so the names frozen in the callee are tracked, and given back to
     the caller once, at the return. -/
 def Env.RevealCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-    Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k + 1] Ω) →
-    Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k + 1] Ω')
+    Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
+    Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k] Ω')
 
 theorem Env.RevealCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     (Ξ : BC.LftCtx) (Ω : Env) : Env.RevealCarry D Δ L Ξ Ω Ξ Ω :=
@@ -152,9 +166,12 @@ theorem Env.RevealCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : F
     (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden [])) :
     Env.RevealCarry D Δ L Ξ Ω Ξ' Ω' := by
   intro k F _ h
-  rw [Function.iterate_succ_apply, hout]
-  rw [Function.iterate_succ_apply] at h
-  exact h.mono hle (Finset.Subset.refl _)
+  cases k with
+  | zero => exact (h.of_outFrames_eq hout).mono hle (Finset.Subset.refl _)
+  | succ k =>
+      rw [Function.iterate_succ_apply, hout]
+      rw [Function.iterate_succ_apply] at h
+      exact h.mono hle (Finset.Subset.refl _)
 
 /-- **The carry across a change of context keeping the environment.** -/
 theorem Env.RevealCarry.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
@@ -176,12 +193,12 @@ theorem Env.RevealCarry.of_iterate {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden []))
     (hstep : ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-      Env.outFrames^[k + 1] Ω' ≠ Env.outFrames^[k + 1] Ω →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k + 1] Ω) →
-      Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k + 1] Ω')) :
+      Env.outFrames^[k] Ω' ≠ Env.outFrames^[k] Ω →
+      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k] Ω')) :
     Env.RevealCarry D Δ L Ξ Ω Ξ' Ω' := by
   intro k F hF h
-  by_cases heq : Env.outFrames^[k + 1] Ω' = Env.outFrames^[k + 1] Ω
+  by_cases heq : Env.outFrames^[k] Ω' = Env.outFrames^[k] Ω
   · rw [heq]
     exact h.mono hle (Finset.Subset.refl _)
   · exact hstep k F hF heq h

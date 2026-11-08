@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.SharedFreshFrame
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -44,7 +46,7 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
       exact read_no_var_of_not_frozen
         (fun hr' => (var_payload_frozen_of_wf (hw.bindingsWf _ hb) hr' hw.declsWf).mono
-          (by rw [BC.LftCtx.extend_nil_frozen])) hn hr
+          (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])) hn hr
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}

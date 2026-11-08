@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -30,7 +32,7 @@ theorem widen_move_named_root_framed
       (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimInvariant D Δ Γ [] Ω_w ∧ Ω_w.lookup i = some out ∧
-      Ω_r = Ω_w.update i (.bot none τ') ∧ Env.HeldPinned [out] Ω_r := by
+      Ω_r = Ω_w.update i (.bot none τ') ∧ Env.HeldPinned Γ [out] Ω_r := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
     widen_named_root_resolved hinv hlookup hsub hvalid

@@ -217,7 +217,8 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               | none =>
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   simp only [Value.toBC, coeLft_eq_map]
                   exact .adt rfl (fun i hi => hal.1 _ (List.getElem_mem hi))
                     (fun j hj => hal.2.1 _ (List.getElem_mem hj))
@@ -225,7 +226,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with
                 | none => exact hal.2
-                | some αs => exact hal.2.2.2
+                | some αs => exact hal.2.2.2.2
               simp only [Value.toBC]
               refine .cons rfl (fun i hi => ?_)
               have hi' : i < vs.length := by simpa only [List.length_map] using hi

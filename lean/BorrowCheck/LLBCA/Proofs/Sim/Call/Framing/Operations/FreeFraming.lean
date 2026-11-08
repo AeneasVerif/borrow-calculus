@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -61,10 +63,10 @@ theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ : Env} {π : Path} {v : Value} {τ_b : BC.Value}
     (hr : EnvRead Ω π (.box v)) (hwl : EnvWrite Ω π (.bot none τ_b) Ω₁)
     (hvis : Ω.VisiblePath π)
-    (h : (Env.consAnonList [] Ω).HiddenPinned ∧
+    (h : (Env.consAnonList [] Ω).HiddenPinned Γ ∧
       Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ 0 (Env.consAnonList [] Ω)) :
-    (Ω₁.pushAnon v).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω₁.pushAnon v) ∧
+    (Ω₁.pushAnon v).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω₁.pushAnon v) ∧
       Env.FrozenKillStepsHeld D Δ Γ 0 (Ω₁.pushAnon v) := by
   have h' := Env.selfrefFields_consAnon_unbox (Env.selfrefFields_move hr hwl hvis h)
   exact ⟨h'.1, h'.2.1, h'.2.2.mono (Nat.zero_le _)⟩
@@ -148,13 +150,16 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (show v.hidden = (Value.box v).hidden from rfl) a
     simpa [Env.consAnonList, Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using h
   refine ⟨Ω₁.pushAnon v,
-    .free rfl hpl hforget_v hcompat_v
+    .free rfl hpl hforget_v.hctx hcompat_v
       (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.congr_hidden hhidPush
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
-        hfrozen.movePlaceWith (w := v) hpl hclosed hwl⟩,
+        (hfrozen.stored.movePlaceWith (w := v) hpl hclosed hwl).toOuterFrozen
+          (Env.hctx_frozen_le_of_eq
+            (Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
+              (by simp [Value.folds])))⟩,
       hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl,
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
         hhw.writePlace_selfref (w := v) (place_envRead hpl) (hpl.cycleFreePath hclosed) hnb hwl
@@ -172,7 +177,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
           ((place_envRead hpl).anchorsContained (show Env.AnchorsContained Γ Ω from
             hinv₀.anchorsContained)) (fun a => by
               simpa [Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using
-                hhidPush a)⟩,
+                hhidPush a) (List.sublist_append_right _ _).subperm⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

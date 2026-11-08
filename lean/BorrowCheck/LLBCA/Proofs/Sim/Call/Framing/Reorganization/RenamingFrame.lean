@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ValidityIntersection
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -123,7 +125,7 @@ theorem rename_outFrames_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hF : ∀ {x : String} {v : Value}, (.named x, v) ∈ Ω.outFrames.bindings →
       v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen := by
     intro x v hp
-    have h := hinv.core.outerFrozen x v
+    have h := hinv.outerFrozenStored x v
     simp only [Env.consAnonList_nil] at h
     exact h hp
   refine rename_frameTransport ?_ ?_

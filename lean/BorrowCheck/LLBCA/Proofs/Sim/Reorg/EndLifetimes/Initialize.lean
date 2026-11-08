@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 open scoped Classical
@@ -52,7 +54,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
     rfl
-    (by rw [BC.LftCtx.extend_nil_frozen]) hvalueWf hgroup hvalueEnd
+    (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen]) hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}

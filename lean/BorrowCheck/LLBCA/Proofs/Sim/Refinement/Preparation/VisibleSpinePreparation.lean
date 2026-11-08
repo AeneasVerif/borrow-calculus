@@ -400,7 +400,7 @@ theorem InitialPreparation.visible_shared_spine
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
       obtain ⟨leaf, hspine, hleaf⟩ := hrel.visibleViewSpine (hs root hlook)
       obtain ⟨initial', rfl, hbelow⟩ := hleaf.invert
-      refine ⟨initial', .base hlook' hspine.read, ?_, hbelow.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+      refine ⟨initial', .base hlook' hspine.read, ?_, hbelow.mono (Env.wfCtx_le_self Γ Ω)⟩
       intro other hother
       cases Option.some.inj (hlook'.symm.trans hother)
       exact hspine

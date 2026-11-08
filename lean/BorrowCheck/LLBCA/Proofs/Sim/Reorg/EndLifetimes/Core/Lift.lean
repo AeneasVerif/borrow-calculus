@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.EndCongr
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -100,7 +102,7 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨.tuple vs', .tuple rfl rfl he.length_eq
         (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
   | adt T tag cons αs ts vs ηs ζ φ =>
-      obtain ⟨Td, hd, hshape, -, -, -, hcons, -⟩ := hwf.1
+      obtain ⟨Td, hd, hshape, hα, -, -, hcons, -⟩ := hwf.1
       obtain ⟨vs', he⟩ := Values.EndLifetimes.existsList hD Ξ vs hwf.2.1
       cases cons with
       | true =>
@@ -113,13 +115,15 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       | false =>
           cases αs with
           | none => simp at hshape
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               obtain ⟨ts', ht⟩ := bc_endings hD Ξ ts hwf.2.2
-              exact ⟨.adt T tag false (some (αs.map Ξ.endLft)) ts' vs' ηs (Ξ.endLft ζ) φ,
+              obtain ⟨θ'₀, hθ⟩ := bc_end hD Ξ (hα αs θ₀ rfl).2.2.1
+              exact ⟨.adt T tag false (some (αs.map Ξ.endLft, θ'₀)) ts' vs' ηs (Ξ.endLft ζ) φ,
                 .adt rfl rfl (by simp) (fun i hi => by simp)
                   ht.length_eq
                   (fun j hj => ht.get hj (by simpa only [← ht.length_eq] using hj))
-                  he.length_eq (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))
+                  hθ he.length_eq (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))
                   rfl⟩
   | mutLoan vis ℓ α₀ α tf ts =>
       obtain ⟨hwtf, hwts⟩ := hwf
@@ -1001,7 +1005,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
           have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.adt.sizeOf_spec] at hsize
           omega
-        obtain ⟨Td, hd, hshape, -, -, -, hcons, -⟩ := hwf.1
+        obtain ⟨Td, hd, hshape, hα, -, -, hcons, -⟩ := hwf.1
         cases cons with
         | true =>
             have hn := hshape.mp rfl
@@ -1025,15 +1029,16 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
               cases αs with
               | none => simp at hshape
               | some lfts => exact ⟨lfts, rfl⟩
-            obtain ⟨lfts, rfl⟩ := hsome
+            obtain ⟨⟨lfts, θ₀⟩, rfl⟩ := hsome
+            obtain ⟨θ'₀, hθ⟩ := bc_end hD Ξ (hα lfts θ₀ rfl).2.2.1
             simp only [Value.toBC, coeLft_eq_map] at hend
             obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
               BC.Value.EndLifetimes.adt_inv hend
             subst hout
             obtain ⟨zs, hzs⟩ :=
               Values.EndLifetimes.existsList hD Ξ vs hwf.2.1
-            refine ⟨.adt T m false (some (lfts.map Ξ.endLft)) τe zs ηs (Ξ.endLft ζ) φ,
-              .adt rfl rfl (by simp) (fun i hi => by simp) hlenτ hendsτ hzs.length_eq
+            refine ⟨.adt T m false (some (lfts.map Ξ.endLft, θ'₀)) τe zs ηs (Ξ.endLft ζ) φ,
+              .adt rfl rfl (by simp) (fun i hi => by simp) hlenτ hendsτ hθ hzs.length_eq
                 (fun k hk => by
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
@@ -1198,8 +1203,9 @@ theorem Env.endLifetimes_lift {Δ : TyVarCtx}
       cases Ω'_r with
       | mk bindings_r =>
         obtain ⟨elems', hbindings, hto⟩ :=
-          Env.endLifetimes_lift_elems (D := D) hD elems bindings_r hwf hnone htr hend
-        exact ⟨⟨elems'⟩, hbindings, congrArg BC.Env.mk hto⟩
+          Env.endLifetimes_lift_elems (D := D) hD elems bindings_r hwf
+            (fun p hp => Value.noLifetimeFor.hctx_iff.mp (hnone p hp)) htr hend
+        exact ⟨⟨elems'⟩, Env.EndLifetimes.iff_extend.mpr hbindings, congrArg BC.Env.mk hto⟩
 
 theorem Value.EndLifetimes.toBC_clean
     {Ξ : BC.LftCtx} {v v' : Value}

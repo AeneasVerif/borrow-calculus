@@ -68,7 +68,7 @@ theorem Env.InitialViews.place
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
-      rw [← h.hidden_eq] at heval'
+      rw [← h.hctx_eq] at heval'
       exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' heval', hrel⟩
 
 /-- Initial preparation preserves the actual constructor, header, and endpoint
@@ -76,7 +76,7 @@ theorem Env.InitialViews.place
 theorem Env.InitialViews.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -295,7 +296,9 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
-          | some αs => exact .refl (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
@@ -603,7 +606,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             have hvs : Values.AllValidLifetimes Γv vs := by
               cases αs with
               | none => exact hsv.2
-              | some _ => exact hsv.2.2.2
+              | some _ => exact hsv.2.2.2.2
             exact hvalue ▸ Values.AllValidLifetimes.get hvs i hi
           have hinnerRead : Read (.adt T n cons αs τs vs ηs ζ φ) [.field i] inner :=
             .fieldAdt rfl hget rfl (.base rfl rfl)
@@ -630,10 +633,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             | true => simp [(hcons rfl).2.1]
           refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ hη hφ hζ
             (fun h => absurd rfl h) (by simp) (subtype_set_fields hget hvalid' hs) ?_
-          · intro xs ys hx hy
+          · intro xs θ ys θ' hx hy
             have he := Option.some.inj (hx.symm.trans hy)
             cases he
-            exact .refl rfl
+            exact ⟨rfl, .refl rfl⟩
           · intro hconsF
             have hsome : ∃ ls, αs = some ls := by
               cases αs with
@@ -641,11 +644,13 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   have htrue := hshape.mpr rfl
                   simp [hconsF] at htrue
               | some ls => exact ⟨ls, rfl⟩
-            obtain ⟨ls, rfl⟩ := hsome
-            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, (hnc hconsF).1, ?_⟩
+            obtain ⟨⟨ls, θ₀⟩, rfl⟩ := hsome
+            refine ⟨T_d, ls, θ₀, rfl, fun h => absurd (h.symm.trans hconsF) (by decide), hT,
+              (hαs ls θ₀ rfl).1, hcBound, (hnc hconsF).1, ?_⟩
             intro τf hτf j hj hj'
             subst hτf
-            simp only [hconsF, Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hhas
+            simp only [hconsF, Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+              at hhas
             have htype := hhas trivial j (by simpa using hj) hj'
             by_cases hji : j = i
             · subst j
@@ -666,13 +671,13 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π) Ω.loanSet old new)
+    (hsub : Subtype D Δ (Env.wfCtx Γ Ω) (Ω.alphaAt (Env.wfCtx Γ Ω) π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π))
-    (halNew : new.AllValidLifetimes (Γ.extend Ω.hidden []))
-    (hmbNew : new.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω) :
+    (hwfNew : new.WellFormed D Δ (Env.wfCtx Γ Ω) (Ω.alphaAt (Env.wfCtx Γ Ω) π))
+    (halNew : new.AllValidLifetimes (Env.wfCtx Γ Ω))
+    (hmbNew : new.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω)
+    (hsbNew : new.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -684,15 +689,17 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hwfRoot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
       have hr := hread root hlook
       simp only [Env.alphaAt, hlook] at hsub hwfNew
+      have hHL : root.HiddenLive (Env.wfCtx Γ Ω) := fun η hη =>
+        (Env.wfCtx_live_iff Γ Ω η).mpr (.inr (hrootRead.hidden_subset η hη))
       have hs := hr.subtype_write hwf.declsWf halNew hw hwfRoot
-        hrootRead.loanSet_subset hsub hback (hwf.allLive_of_envRead hrootRead)
-        (hrootRead.hiddenLive _)
-      have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype (hHL := hrootRead.hiddenLive _) hwf.declsWf hs) hwfNew
-      have halOut := (hwf.allLive_of_envRead hrootRead).write hw halNew
-      have hmbOut : out.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hrootRead) hmbNew
-      have hsbOut : out.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hrootRead) hsbNew
+        hrootRead.loanSet_subset hsub hback (hwf.allLive_read_wfCtx hrootRead) hHL
+      have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype (hHL := hHL) hwf.declsWf hs)
+        hwfNew
+      have halOut := (hwf.allLive_read_wfCtx hrootRead).write hw halNew
+      have hmbOut : out.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
+        hw.mutBorrowLinked (hwf.mutBorrowLinked_wfCtx_of_envRead hrootRead) hmbNew
+      have hsbOut : out.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
+        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_wfCtx_of_envRead hrootRead) hsbNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut
 
@@ -705,13 +712,13 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π) Ω.loanSet old new)
+    (hsub : Subtype D Δ (Env.wfCtx Γ Ω) (Ω.alphaAt (Env.wfCtx Γ Ω) π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π))
-    (halNew : new.AllValidLifetimes (Γ.extend Ω.hidden []))
-    (hmbNew : new.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
+    (hwfNew : new.WellFormed D Δ (Env.wfCtx Γ Ω) (Ω.alphaAt (Env.wfCtx Γ Ω) π))
+    (halNew : new.AllValidLifetimes (Env.wfCtx Γ Ω))
+    (hmbNew : new.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω)
+    (hsbNew : new.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω)
     (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -743,13 +750,14 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         rw [hhw.2.2.1 x _ (List.mem_of_getElem? hget)] at hin
         simp at hin
   have hhw' := hhw' hview
-  have hf : Env.OuterFramesFrozen Γ Ω' := by
+  have hf : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts := by
     cases hwrite with
     | base hlook hw hΩ =>
         subst Ω'
-        have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
-        exact houter.shrink (fun p hp => by
-          rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp)
+        exact fun x v' hp => ⟨v', by
+          rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp, subset_rfl⟩
   have heq : Ω'.hidden = Ω.hidden := hbindings.hidden_eq
   exact hbindings.simInvariant_of_sim hwf.declsWf hinv hhid' hval hhw' hf
     hwrite.curFrame_bindings_length

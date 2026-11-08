@@ -86,9 +86,10 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimesH Γ Γh v
   | .adt _ _ _ none _ vs _ ζ _ => BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimesH Γ Γh vs
-  | .adt _ _ _ (some αs) τs vs _ ζ _ =>
+  | .adt _ _ _ (some (αs, θ₀)) τs vs _ ζ _ =>
       (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimesH Γ Γh vs
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ θ₀.AllValidLifetimes Γ ∧
+      BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimesH Γ Γh vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimesH Γ Γh v
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -146,8 +147,8 @@ theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
       cases αs with
       | none => exact ⟨h.1, Values.AllValidLifetimesH.of_erase (vs := vs) h.2 g.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, h.2.2.1,
-            Values.AllValidLifetimesH.of_erase (vs := vs) h.2.2.2 g.2.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            Values.AllValidLifetimesH.of_erase (vs := vs) h.2.2.2.2 g.2.2.2.2⟩
   | .bot none _, h, _ => h
   | .fnPtr .., h, _ => h
   | .bot (some w) _, h, g => Value.AllValidLifetimesH.of_erase (v := w) h g
@@ -207,7 +208,8 @@ theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
       cases αs with
       | none => exact ⟨h.1, Values.AllValidLifetimesH.eraseHidden (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, h.2.2.1, Values.AllValidLifetimesH.eraseHidden (vs := vs) h.2.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            Values.AllValidLifetimesH.eraseHidden (vs := vs) h.2.2.2.2⟩
   | .bot none _, h => h
   | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimesH.eraseHidden (v := w) h
@@ -310,7 +312,8 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
       | none => exact ⟨liveOptH_mono hl h.1, Values.AllValidLifetimesH.toValid hl (vs := vs) h.2⟩
       | some lfts =>
           exact ⟨fun α hα => liveOptH_mono hl (h.1 α hα), bcMonoAll hl h.2.1,
-            liveOptH_mono hl h.2.2.1, Values.AllValidLifetimesH.toValid hl (vs := vs) h.2.2.2⟩
+            bcMono hl h.2.2.1, liveOptH_mono hl h.2.2.2.1,
+            Values.AllValidLifetimesH.toValid hl (vs := vs) h.2.2.2.2⟩
   | .bot none _, h => h
   | .fnPtr .., h => ⟨fun τ hτ => bcMono hl (h.1 τ hτ), bcMono hl h.2.1, bcMono hl h.2.2⟩
   | .bot (some w) _, h => Value.AllValidLifetimesH.toValid hl (v := w) h

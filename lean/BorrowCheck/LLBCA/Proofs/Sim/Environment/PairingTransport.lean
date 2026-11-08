@@ -19,10 +19,11 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
     (hw : target.WellFormed D Δ Γ Α_w allowTarget)
     {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
-    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
+    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
     Forgettable D Δ Γ ∅ true target := by
-  obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
-  have hf := (hloan.2.2.2.2.1.toBC hloan.2.2.2.1).mono (BC.Ctx.Le.extend_nil Γ _)
+  obtain ⟨Α, hloan⟩ := h.wellFormed_read_wfCtx hr
+  have hf := (hloan.2.2.2.2.1.toBC hloan.2.2.2.1).mono hcl
   exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
     (BC.Forgettable.of_subtypeRecCS hs hf)
 
@@ -55,10 +56,17 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
+theorem Env.WellFormed.reservedPairs_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) :
+    Ω.ReservedPairs D Δ (Env.wfCtx Γ Ω) :=
+  ⟨h.rlToRbH, h.rbToRlH, h.crlToCrbH, h.crbToCrlH⟩
+
+/-- `Env.WellFormed.reservedPairs_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of
+    `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) :
     Ω.ReservedPairs D Δ (Γ.extend Ω.hidden []) :=
-  ⟨h.rlToRbH, h.rbToRlH, h.crlToCrbH, h.crbToCrlH⟩
+  Env.wfCtx_eq_extend Γ Ω ▸ h.reservedPairs_wfCtx
 
 theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)

@@ -124,7 +124,7 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       project, so the `cons` flag must be `true`. -/
   | fieldAdt : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' υ_f υ'_f : Value} {P Q : Projs}
-      {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+      {T : String} {n : Nat} {αs : Option AdtHeader}
       {τs : List BC.Value} {υs : List Value} {f : Nat} {τ_n : BC.Value} {ηs ζ φ},
       v = .adt T n true αs τs υs ηs ζ φ →
       P = BC.Proj.field f :: Q →

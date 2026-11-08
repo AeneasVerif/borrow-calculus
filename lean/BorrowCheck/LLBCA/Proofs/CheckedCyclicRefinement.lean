@@ -171,7 +171,7 @@ structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
     Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
-  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader}
     {τs : List BC.Value} {cs : List Value} {d : Value} {ηs ζ φ},
     Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
     BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC

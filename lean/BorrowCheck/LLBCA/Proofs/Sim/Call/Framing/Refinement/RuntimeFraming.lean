@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.DeclaredEntry
 import BorrowCheck.Tactics.Termination
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -173,16 +175,20 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]
   | adt T n cons αs τs vs ηs ζ φ =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have hl : αs.map (fun as => as.map (fun α => α.map ρ)) = αs := by
+      have hl : αs.map (fun (αs, θ₀) => (αs.map (fun α => α.map ρ), θ₀.substLifetimes ρ)) = αs := by
         cases αs with
         | none => rfl
-        | some αs =>
-            apply congrArg some
+        | some p =>
+            obtain ⟨αs, θ₀⟩ := p
+            have hh := h.1.1.1.1
+            simp only [headerAllLifetimes, Finset.mem_union, or_imp, forall_and] at hh
+            simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq]
+            refine ⟨?_, substLifetimes_fixed θ₀ hh.2⟩
             apply map_fixed
             intro α hα
             apply optional_fixed
             intro β hβ
-            apply h.1.1.1.1 β
+            apply hh.1 β
             apply List.mem_toFinset.mpr
             apply List.mem_flatMap.mpr
             refine ⟨α, by simpa using hα, ?_⟩

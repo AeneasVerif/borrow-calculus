@@ -19,6 +19,8 @@ pinned inside folded values before they are exposed. It also keeps `sim_inv` wit
 (`Env.SimInvariantPending`), for the pins after Reorg-EndLifetimes (`end_pins_aux`).
 -/
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -334,7 +336,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := by rw [hhid]; exact hbindings
+    bindingsWf := by rw [Env.wfCtx_eq_extend, hhid]; exact hbindings
     mlToMbH := ?_
     mbToMlH := ?_
     cmlToCmbH := ?_
@@ -350,7 +352,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_
     allLive := ?_ }
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_l vis ℓ' a₀ a f fs hx
     obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMbH (backLeaf rfl (by simp) hx)
     rcases hb with hb | ⟨τ_c, hb⟩
@@ -360,35 +362,35 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         exact ⟨π_b, b₀, none, p₀, p, c, .inr ⟨c.toBC, hπ ▸ hrnew⟩, hrel⟩
       · exact ⟨π_b, b₀, b, p₀, p, c', .inl hb', hrel⟩
     · exact ⟨π_b, b₀, b, p₀, p, c, .inr ⟨τ_c, fwdLeaf rfl (by simp) hb⟩, hrel⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_b ℓ' a₀ a p₀ p c hx
     obtain ⟨c₀, hx₀⟩ := backMb hx
     obtain ⟨π_l, vis, b₀, b, f, fs, hl', hrel⟩ := hwf.mbToMlH hx₀
     exact ⟨π_l, vis, b₀, b, f, fs, fwdLeaf rfl (by simp) hl', hrel⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_l vis ℓ' A a f fs hx
     obtain ⟨π_b, b, p₀, p, c₀, c, v, hb, hty⟩ := hwf.cmlToCmbH (backLeaf rfl (by simp) hx)
     exact ⟨π_b, b, p₀, p, c₀, c, v, fwdLeaf rfl (by simp) hb, hty⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_b ℓ' A b p₀ p c₀ c v hx
     obtain ⟨π_l, vis, a, f, fs, hl', hty⟩ := hwf.cmbToCmlH (backLeaf rfl (by simp) hx)
     exact ⟨π_l, vis, a, f, fs, fwdLeaf rfl (by simp) hl', hty⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_l res vis ℓ' a₀ b₀ b a p f fs c hx
     obtain ⟨c₀, hx₀⟩ := backRl hx
     obtain ⟨π_b, res', a', b', p', f₀', f', fs', hb, hp, hf⟩ := hwf.rlToRbH hx₀
     exact ⟨π_b, res', a', b', p', f₀', f', fs', fwdLeaf rfl (by simp) hb, hp, hf⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_b res ℓ' a₀ a b₀ b p f₀ f fs hx
     obtain ⟨π_l, res', vis, a', b', p', f', fs', c, hl', hp, hf⟩ :=
       hwf.rbToRlH (backLeaf rfl (by simp) hx)
     obtain ⟨c', hl''⟩ := fwdRl hl'
     exact ⟨π_l, res', vis, a', b', p', f', fs', c', hl'', hp, hf⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_l vis ℓ' A b₀ b f fs c hx
     obtain ⟨π_b, b', f₀', f', p, fs', hb, hty, hf⟩ := hwf.crlToCrbH (backLeaf rfl (by simp) hx)
     exact ⟨π_b, b', f₀', f', p, fs', fwdLeaf rfl (by simp) hb, hty, hf⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_b ℓ' A b₀ b f₀ f p fs hx
     obtain ⟨π_l, vis, b', f', fs', c, hl', hty, hf⟩ := hwf.crbToCrlH (backLeaf rfl (by simp) hx)
     exact ⟨π_l, vis, b', f', fs', c, fwdLeaf rfl (by simp) hl', hty, hf⟩
@@ -400,7 +402,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨v₀, hx₀, hi₀⟩ := backBorrow hx hi
     obtain ⟨v₁, hx₁, hi₁⟩ := backBorrow hx' hi'
     exact hwf.borrowUnique hx₀ hx₁ hi₀ hi₁
-  · rw [hhid]
+  · rw [Env.wfCtx_eq_extend, hhid]
     intro π_b ℓ' a₀ τ₀ a τ hx
     obtain ⟨π_l, vis, β, v_l, hl', hle, hsub⟩ := hwf.sbToSlH (backLeaf rfl (by simp) hx)
     obtain ⟨v_l', hl'', hsub'⟩ := fwdSl hl' hsub
@@ -415,6 +417,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨c₁, hx₁⟩ := backIte hx'
     exact hwf.conditionalAgreement hx₀ hx₁
   · unfold Env.AllValidLifetimes
+    simp only [Value.AllValidLifetimes.hctx_iff]
     rw [hhid]
     cases hw with
     | @base old out hlook hwrite he =>
@@ -430,8 +433,10 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         obtain ⟨hα₀, -, hp₀, hp, hcv⟩ := hv
         have hτc : v_c.toBC.AllValidLifetimes (Γ.extend Ω.hidden []) :=
           toBC_allLive (hwv.2.2.2.1.weak hwf.declsWf) hcv rfl
-        exact update_forall (P := Value.AllValidLifetimes (Γ.extend Ω.hidden [])) hq hwf.allLive
-          ((hwf.allLive (binder, root) (List.mem_of_getElem? hq)).write hwrite
+        exact update_forall (P := Value.AllValidLifetimes (Γ.extend Ω.hidden [])) hq
+          (fun r hr => Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive r hr))
+          ((Value.AllValidLifetimes.hctx_iff.mp
+            (hwf.allLive (binder, root) (List.mem_of_getElem? hq))).write hwrite
             ⟨hα₀, trivial, hp₀, hp, hτc, hcv⟩)
 
 /-- A mutable path does not cross a retained cyclic owner. -/
@@ -525,13 +530,14 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons Ω ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
   have hlinks : Env.PinnedLinks D Δ Γ Ω := hinv.pinnedLinks
-  have hfks : Env.FrozenKillSteps D Δ Γ Ω := hinv.frozenKillSteps
+  have hfks : Env.FrozenKillStepsPre D Δ Γ Ω := Env.FrozenKillSteps.iff_pre.mp hinv.frozenKillSteps
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
   have hc := pin_childAt (ℓ := ℓ) (α₀ := α₀) (τ_p_0 := τ_p_0) (τ_p := τ_p) (v_c := v_c)
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have hwf' := hwf.pin hl hm hpa hw
-  have hreorg : Reorg D Δ Γ Ω Γ Ω' := .single (.pinDeadMutBorrow hr hsub hw rfl)
+  have hreorg : Reorg D Δ Γ Ω Γ Ω' :=
+    .single (.pinDeadMutBorrow hr (BC.Subtype.mono (Env.extend_le_hctx Γ Ω) hsub) hw rfl)
   have hrnew : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) := hw.read_written
   have hw₀ := hw
   obtain ⟨hl', hwr, hΩ'⟩ := hw₀
@@ -579,18 +585,21 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         (by simp [Value.toBC]) hhid'
   have hac' : Env.AnchorsContained Γ (Ω.update π.pos root') :=
     Env.AnchorsContained.envWrite hinv.anchorsContained hw hr (fun a => by rw [hhid])
+      (List.Subperm.refl _)
       (hr.anchorsContained hinv.anchorsContained) (fun _ h => h)
   refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_,
     horc, hac'⟩, Env.toBC_update_of_toBC hl hto⟩
   · -- anonymous bindings are untouched
-    simp only [Env.consAnonList, hhid]
+    simp only [Env.wfCtx_eq_extend, Env.consAnonList, hhid]
     intro b v hv hb
     rcases hmem hv with hv | ⟨rfl, _⟩
     · exact hinv.core.anonDroppable hv hb
     · cases hb
   · simp only [Env.consAnonList]
-    exact (by simpa [Env.consAnonList] using hinv.core.outerFrozen :
-      Env.OuterFramesFrozen Γ Ω).update hl (fun h a ha => by
+    refine Env.OuterFramesFrozen.toOuterFrozen ?_
+      (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))
+    exact (by simpa [Env.consAnonList] using hinv.core.outerFrozen.stored :
+      Env.OuterFramesFrozen (Env.hctx Γ Ω) Ω).update hl (fun h a ha => by
         rcases Finset.mem_union.mp ha with ha | ha
         · rw [hto] at ha
           exact h (Finset.mem_union_left _ ha)
@@ -626,7 +635,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     exact Env.HiddenWf.tail_consAnon h rfl
   · -- pins pending: the pinned borrow contributes no initial lifetime, the paths below it are
     -- invisible, and its ancestors keep their own initial lifetimes
-    intro ρ N hx hvisρ a ha hah
+    intro ρ N hx hvisρ a ha hah _
     rw [hhid] at hah
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, rfl⟩ | hx₀ |
       ⟨e, S, y, -, hS, hy, hwy, -⟩
@@ -639,16 +648,17 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         simp [Value.visibleChildAt] at hce
       · simp only [not_exists] at hbelow
         obtain ⟨hn, hN⟩ := hinv.hiddenPinnedPending ρ N hx₀ ((hvis ρ hbelow).mp hvisρ) a ha hah
+          (Env.notMem_protW _ _ _)
         exact ⟨fun h => hn ((hout' ρ).mp h), hN⟩
     · have hρ := hancestor hS
       rw [Write.ownInitLfts_cons hwy] at ha
       obtain ⟨hn, ℓ₁, q₀, q, w₁, rfl⟩ :=
-        hinv.hiddenPinnedPending ρ y hy ((hvis ρ hρ).mp hvisρ) a ha hah
+        hinv.hiddenPinnedPending ρ y hy ((hvis ρ hρ).mp hvisρ) a ha hah (Env.notMem_protW _ _ _)
       obtain ⟨w', rfl⟩ := Write.mutBorrow_target_inv hwy
       exact ⟨fun h => hn ((hout' ρ).mp h), ℓ₁, q₀, q, w', rfl⟩
   · -- pinned links: the new pinned borrow takes the link of the dead borrow it replaces
     unfold Env.PinnedLinks
-    rw [hhid]
+    rw [Env.wfCtx_eq_extend, hhid]
     have fwdMl {ρ : Path} {vis : Bool} {ℓ' : LoanId} {a₀ a : Lifetime} {f : BC.Value}
         {fs : List BC.Value} (hx : EnvRead Ω ρ (.mutLoan vis ℓ' a₀ a f fs)) :
         EnvRead (Ω.update π.pos root') ρ (.mutLoan vis ℓ' a₀ a f fs) := by
@@ -669,8 +679,9 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       simp [Value.pinSpineHead] at hy
   · -- frozen kill-steps: the pin only makes paths below it invisible, where every borrow was
     -- visible, hence has an initial lifetime that is neither hidden nor unfrozen outside
-    unfold Env.FrozenKillSteps
-    rw [hhid]
+    rw [Env.FrozenKillSteps.iff_pre]
+    unfold Env.FrozenKillStepsPre
+    rw [Env.wfCtx_eq_extend, hhid]
     have hπself : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
       intro e S he
       have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
@@ -743,10 +754,12 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     · by_cases hbelow : ∃ (e : PathElem) (S : PathElems), π_b = π ++ (e :: S)
       · obtain ⟨e, S, rfl⟩ := hbelow
         by_cases hvis₀ : Ω.VisiblePath (π ++ (e :: S))
-        · rcases hcond with hα | ⟨hoc, hfr⟩
+        · rcases (Env.frozenKillCondX_iff_pre (Γ := Γ) (Ω := Ω)).mpr hcond with hα | ⟨hoc, hfr⟩
           · -- a pending pin below the new one: dead, with the live form of `hnest`
+            obtain ⟨hα, -⟩ := Finset.mem_sdiff.mp hα
+            rw [List.mem_toFinset] at hα
             obtain ⟨-, ℓ₁, q₀, q, w₁, he₁⟩ := hinv.hiddenPinnedPending _ _ hx₀ hvis₀ a₀
-              (by simp [Value.ownInitLfts]) hα
+              (by simp [Value.ownInitLfts]) hα (Env.notMem_protW _ _ _)
             simp only [Value.mutBorrow.injEq] at he₁
             obtain ⟨-, -, rfl, -, -, -⟩ := he₁
             exact ⟨fun _ => hnest _ ℓ' a₀ p₀ p w hx₀ hvis₀ hα, fun hne => absurd rfl hne⟩
@@ -761,14 +774,15 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
             subst hu'
             have hroot : (BC.Binder.named x, u) ∈ Ω.outFrames.bindings :=
               Env.mem_outFrames_of_ge ((hout' _).mp hoc) hget
-            have hfrz := (hinv.core.outerFrozen : Env.OuterFramesFrozen Γ Ω) x u hroot
+            have hfrz := (hinv.core.outerFrozen : Env.OuterFrozen Γ Ω) x u hroot
             cases hx₀ with
             | base hlx hrx =>
                 change Ω.lookup π.pos = some _ at hlx
                 change Read _ (π.projs ++ e :: S) _ at hrx
                 rw [hl] at hlx
                 cases hlx
-                exact hfr (hfrz (Finset.mem_union_right _ (hrx.mutBorrow_initLft hvu)))
+                exact hfr (Finset.union_subset_union subset_rfl (Env.frz_subset_hidden Γ Ω)
+                  (hfrz (Finset.mem_union_right _ (hrx.mutBorrow_initLft hvu))))
         · obtain ⟨hn, hs⟩ := hfks _ ℓ' a₀ a p₀ p w ⟨hx₀, hvis₀, hcond.imp_right (fun h =>
             ⟨(hout' _).mp h.1, h.2⟩), hfold.imp_right fun hn hi => hn (hbelowIFH e S a₀ hi)⟩
           exact ⟨fun hα => hn (hα.imp_right (hbelowIFNH e S a₀)), hs⟩
@@ -819,7 +833,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω')
     (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  have hpin : Ω.HiddenPinned := hinv.hiddenPinned
+  have hpin : Ω.HiddenPinned Γ := hinv.hiddenPinned
   obtain ⟨hreorg, hinv', hto⟩ := hinv.toPending.pinDeadMutBorrow hget hm hpa hsub hw hloc
     (fun _ _ _ _ _ _ hr hv ha => absurd ha (hpin.not_hidden_of_visible hr hv))
   refine ⟨hreorg, hinv'.toSimInvariant ?_, hto⟩

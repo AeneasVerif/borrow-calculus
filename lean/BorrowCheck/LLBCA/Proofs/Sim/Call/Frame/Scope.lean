@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.StatementRank
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

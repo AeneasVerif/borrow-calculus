@@ -1876,6 +1876,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1903,7 +1904,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
       hlinks htargetLoan
   obtain ⟨sourceBorrow, δ₀, δ, σ_p_0, σ_p, sourceCurrent,
       hsourceBorrow, hrelated⟩ :=
-    hwf.mlToMb hsourceLoan
+    hwf.mlToMb_le hcl hsourceLoan
   rcases hsourceBorrow with hsourceBorrow | ⟨τ_c, hpinned⟩
   rotate_left
   · obtain ⟨ρ', δ', σ'_p, σ'_c, w, htarget, hpromise⟩ :=
@@ -1951,6 +1952,7 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1976,7 +1978,7 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
       hwrite_b hwrite_l hlinks htargetBorrow
   obtain ⟨sourceLoan, vis_s, ε₀, ε, σ_f, σs,
       hsourceLoan, hrelated⟩ :=
-    hwf.mbToMl hsourceBorrow
+    hwf.mbToMl_le hcl hsourceBorrow
   obtain ⟨targetLoan, vis_t, ε', σs', htargetLoan,
       _, _, _⟩ :=
     Env.dissolve_mutLoanTarget hborrow hloan hdisj
@@ -2016,6 +2018,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     {v_c v_f : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
@@ -2048,7 +2051,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
   obtain ⟨π₀, vis₀', δ₀, δs, hsource, _⟩ :=
     Env.dissolve_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
   obtain ⟨π_b₀, δ_b, θ_p_0, θ_p, θ_c_0, θ_c, u_c, hborrow₀, htype₀⟩ :=
-    hwf.cmlToCmb hsource
+    hwf.cmlToCmb_le hcl hsource
   have hnotOuter : π_b₀ ≠ π_b := by
     intro heq
     subst π_b₀
@@ -2071,6 +2074,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {v_c v_f : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
@@ -2104,7 +2108,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     Env.dissolve_cyclicMutBorrowOriginTrace hborrow hwrite_b hwrite_l
       hlinks hread
   obtain ⟨π_l₀, vis, γ, τ_f, τs, hloan₀, htype₀⟩ :=
-    hwf.cmbToCml hborrow₀
+    hwf.cmbToCml_le hcl hborrow₀
   have hnotOuterB : π₀ ≠ π_b := by
     intro heq
     subst π₀

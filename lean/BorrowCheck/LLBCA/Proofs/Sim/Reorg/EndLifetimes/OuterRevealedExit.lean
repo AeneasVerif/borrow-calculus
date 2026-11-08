@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # `outer_revealed_covered` at the exit of `Reorg-EndLifetimes`
 
@@ -130,7 +132,8 @@ theorem Env.OuterRevealedCovered.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {
     have hmemΩ := Env.mem_bindings_of_mem_outFrames hmem₀
     have hwfw := (hwf.bindingsWf _ hmemΩ).read hw
     obtain ⟨Αw, hwfw⟩ := hwfw
-    have hnw : w.noLifetimeFor (Γk.extend Ω.hidden []) := Value.noLifetimeFor_read (hnone _ hmemΩ) hw
+    have hnw : w.noLifetimeFor (Γk.extend Ω.hidden []) := Value.noLifetimeFor_read
+      (Value.noLifetimeFor.hctx_iff.mp (hnone _ hmemΩ)) hw
     refine ⟨Α.image ((Γk.extend Ω.hidden []).endLft), inside, ?_⟩
     rw [hhid]
     exact BC.Forgettable.endLifetimesCtx_image hD (BC.EndCtx.refl _) hf
@@ -230,7 +233,8 @@ theorem Env.OuterRevealedCovered.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω) :
     Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
-  rw [Env.hidden_dropDeadHidden] at hh ⊢
+  rw [Env.hidden_dropDeadHidden] at hh
+  rw [Env.wfCtx_eq_extend, Env.hidden_dropDeadHidden]
   obtain ⟨j, hj, hgj⟩ := Env.mem_outFrames_bindings_iff.mp hmem
   have hget : ∃ r, Ω.bindings[j]? = some (BC.Binder.named x, r) ∧ r' = r.dropDeadHidden := by
     simp only [Env.bindings_dropDeadHidden, List.getElem?_map] at hgj
@@ -275,7 +279,7 @@ theorem Env.OuterRevealedCovered.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hfsY : y.forgetSourceAt e = none := by
     cases y with
     | adt T n cons => cases e <;> rfl
-    | pinnedMutBorrow | cyclicMutBorrow => cases e <;> rfl
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
     | _ => simp [Value.IsContentContainer] at hct₀
   have hfree₀ : r.ForgetFreeAlong (Q₀₀ ++ e :: R₀) := by
     refine hfreeY.append fun w hw => ?_

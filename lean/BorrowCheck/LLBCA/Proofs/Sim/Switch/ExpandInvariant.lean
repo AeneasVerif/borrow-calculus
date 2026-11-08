@@ -1229,16 +1229,16 @@ theorem Value.expand_eq_tuple {s : SymbolId} {c : Bool} {y : Value} {vs : List V
   | _ => simp only [Value.expandFn, reduceCtorEq] at h
 
 theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {n : Nat}
-    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {cons : Bool} {αs? : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value}
     (h : y.expandFn s c = .adt T n cons αs? τs vs ηs ζ φ)
     (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
-    ∃ τs₀ vs₀, y = .adt T n cons αs? τs₀ vs₀ ηs ζ φ ∧ vs = vs₀.map (Value.expandFn s c) := by
+    ∃ αs₀ τs₀ vs₀, y = .adt T n cons αs₀ τs₀ vs₀ ηs ζ φ ∧ vs = vs₀.map (Value.expandFn s c) := by
   cases y with
   | adt T' n' cons' αs' τs' ws ηs' ζ' φ' =>
       simp only [Value.expandFn, Value.adt.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl, rfl, rfl⟩ := h
-      exact ⟨τs', ws, rfl, rfl⟩
+      obtain ⟨rfl, rfl, rfl, -, -, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨αs', τs', ws, rfl, rfl⟩
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
@@ -1445,7 +1445,7 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       subst hv hP
       obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
       rw [← Value.expand_stripGuard] at hx
-      obtain ⟨τs₀, vs₀, hy₀, rfl⟩ := Value.expand_eq_adt hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨αs₀, τs₀, vs₀, hy₀, rfl⟩ := Value.expand_eq_adt hx.symm (Value.stripGuard_ne s y)
       rw [List.getElem?_map] at hget
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
@@ -1499,6 +1499,60 @@ theorem Values.hidden_map_expandFn (s : SymbolId) (b : Bool) :
       simp only [List.map_cons, Values.hidden, Value.hidden_expandFn s b v,
         Values.hidden_map_expandFn s b vs]
 end
+
+mutual
+theorem Value.folds_expandFn (s : SymbolId) (b : Bool) :
+    ∀ (v : Value), (v.expandFn s b).folds = v.folds
+  | .var _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .fakeMutLoan _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .shrLoan _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .cyclicResLoan _ _ _ _ _ _ _ v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .box v => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .bot (some v) _ => by
+      simp only [Value.expandFn, Value.folds, Value.folds_expandFn s b v]
+  | .tuple vs => by
+      simp only [Value.expandFn, Value.folds, Values.folds_map_expandFn s b vs]
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.expandFn, Value.folds, Values.folds_map_expandFn s b vs]
+  | .ifThenElse s' _ v _ _ => by
+      by_cases hs : s = s'
+      · simp only [Value.expandFn, hs, ↓reduceIte, Value.folds, Value.folds_expandFn s' b v]
+      · simp only [Value.expandFn, hs, ↓reduceIte, Value.folds, Value.folds_expandFn s b v]
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow .. | .deadShrBorrow .. | .cyclicMutLoan ..
+  | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => by
+      simp only [Value.expandFn, Value.folds]
+
+theorem Values.folds_map_expandFn (s : SymbolId) (b : Bool) :
+    ∀ (vs : List Value), Values.folds (vs.map (Value.expandFn s b)) = Values.folds vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [List.map_cons, Values.folds, Value.folds_expandFn s b v,
+        Values.folds_map_expandFn s b vs]
+end
+
+theorem Env.hctx_expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (Ω : Env) :
+    Env.hctx Γ (Ω.expandFn s b) = Env.hctx Γ Ω :=
+  Env.hctx_eq_of_folds (by
+    simp only [Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn])
 
 mutual
 /-- Expansion keeps the initial lifetimes: it only rewrites BC types and drops selected
@@ -1857,12 +1911,12 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     Env.wellFormed_read_at hwf.bindingsWf h
   have hhid : (Ω.expandFn s c).hidden = Ω.hidden := Env.hidden_expandFn s c Ω
   refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro p hp
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.WellFormed.expandFn hD hsym s c (hwf.bindingsWf q hq) (hal q hq) (hg.mem hq)
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_mutLoan hx.symm hy
@@ -1880,7 +1934,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
         v_cur.expandFn s c, Or.inr ⟨τ_c.expandFn s c, ?_⟩, hrel.1,
         hrel.2.expandRec hD s c hwb.2.2.2.2.1.toL hwb.2.2.2.2.1.closed⟩
       simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p_00, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
@@ -1894,7 +1948,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       τs.map (BC.Value.expandFn s c), ?_, hrel.1,
       hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
@@ -1909,7 +1963,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1925,7 +1979,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1943,7 +1997,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
       hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, τs₀, τ_f_00, τ_f₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1960,7 +2014,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
       hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
@@ -1977,7 +2031,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
     · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f_00, τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -2007,7 +2061,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     rw [Value.mutBorrowId_expand hy] at hl
     rw [Value.mutBorrowId_expand hy'] at hl'
     rw [hwf.borrowUnique hry hry' hl hl']
-  · rw [hhid]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.expand_eq_shrBorrow hx.symm hy
@@ -2345,12 +2399,12 @@ theorem Value.VisibleAlong.of_expandFn {s : SymbolId} {c : Bool} {v y : Value} {
 theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathElems} :
     ∀ {v y : Value}, Read v P y →
     ∀ {Q' : PathElems} {k : Nat} {S' : PathElems} {T : String} {n : Nat}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value},
       Value.trProjs s v P = Q' ++ .field k :: S' →
       Read (v.expandFn s c) Q' (.adt T n false αs τs υs ηs ζ φ) → υs[k]? = some υ →
       υ.VisibleAlong S' → (v.expandFn s c).VisibleAlongUpToFolded Q' →
-      ∃ (Q : PathElems) (S : PathElems) (αs₀ : Option (List (Option Lifetime)))
+      ∃ (Q : PathElems) (S : PathElems) (αs₀ : Option AdtHeader)
         (τs₀ : List BC.Value) (υs₀ : List Value) (υ₀ : Value),
         P = Q ++ .field k :: S ∧ Read v Q (.adt T n false αs₀ τs₀ υs₀ ηs ζ φ) ∧
         υs₀[k]? = some υ₀ ∧ υ₀.VisibleAlong S ∧ v.VisibleAlongUpToFolded Q := by
@@ -2389,11 +2443,11 @@ theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathEle
                 | false =>
                     simp only [Value.expandFn, Bool.false_eq_true, ↓reduceIte,
                       Value.adt.injEq] at hv
-                    obtain ⟨rfl, rfl, -, rfl, -, hυs, rfl, rfl, rfl⟩ := hv
+                    obtain ⟨rfl, rfl, -, -, -, hυs, rfl, rfl, rfl⟩ := hv
                     simp only [Value.childAt] at hw
                     rw [hυs, List.getElem?_map, hw, Option.map_some, Option.some.injEq] at hυ
                     subst hυ hS'
-                    exact ⟨[], P, αs, τs₀, υs₀, w, rfl, .base rfl rfl, hw,
+                    exact ⟨[], P, αs₀, τs₀, υs₀, w, rfl, .base rfl rfl, hw,
                       Value.VisibleAlong.of_expandFn hr hvυ, Value.visibleAlongUpToFolded_nil _⟩
             | ifThenElse s' b' u τ_i_0 τ =>
                 by_cases hs : s = s'
@@ -2446,13 +2500,15 @@ theorem Env.outsideCurFrame_expandFn {s : SymbolId} {c : Bool} {Ω : Env} {π : 
 /-- Simplification preserves `outer_frozen`, `hidden_pinned`, `pinned_links` and
     `frozen_kill_steps`: it keeps the initial lifetimes, does not add lifetimes to the BC views,
     keeps the visible paths visible, and transports the typings. -/
-theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftCtx} {Ω : Env}
     (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolId} {c : Bool}
-    (hg : Ω.GuardsAgree s c) (hof : Env.OuterFramesFrozen Γ Ω)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Env.OuterFramesFrozen Γ (Ω.expandFn s c) ∧ Env.HiddenPinned (Ω.expandFn s c) ∧
+    (hg : Ω.GuardsAgree s c) (hof : Env.OuterFramesFrozen K Ω)
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    Env.OuterFramesFrozen K (Ω.expandFn s c) ∧ Env.HiddenPinned Γ (Ω.expandFn s c) ∧
       Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillSteps D Δ Γ (Ω.expandFn s c) := by
   obtain ⟨hp, hl, hf⟩ := h
+  rw [Env.HiddenPinned.iff_pre] at hp
+  rw [Env.FrozenKillSteps.iff_pre] at hf
   have hD := hwal.declsWf
   have hH := Env.hidden_expandFn s c Ω
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -2469,7 +2525,8 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     rcases Finset.mem_union.mp ha with ha | ha
     · exact h0 (Finset.mem_union_left _ (BC.Value.mem_lifetimes_expandFn s c _ ha))
     · exact h0 (Finset.mem_union_right _ ha)
-  · intro x v' hm
+  · refine Env.HiddenPinned.iff_pre.mpr ?_
+    intro x v' hm
     rw [Env.expand_bindings] at hm
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
     obtain ⟨hb, rfl⟩ := Prod.mk.inj he
@@ -2487,18 +2544,19 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     obtain ⟨p', P'⟩ := π'
     have hgv : v₀.GuardsAgree s c :=
       hg.read (hry.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
-    rw [hH]
+    rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     refine ⟨Env.trPath s Ω π_l, vis, α_l, τ_f.expandFn s c, τs.map (BC.Value.expandFn s c),
       ?_, ?_, ?_⟩
     · simpa only [Value.expandFn] using hml.expandFn (s := s) (c := c)
     · exact BC.Subtype.expandRec hD s c hs hwb.2.2.2.2.1.toL (hwb.2.2.2.2.1.closed _)
     · exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
-  · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+  · refine Env.FrozenKillSteps.iff_pre.mpr ?_
+    rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
     obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
     rw [hH, Env.outsideCurFrame_expandFn] at hcond
     have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π' α₀ := by
-      refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads'
+      refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReadsHeader
         (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
       have htr := Env.trPath_append (s := s) hrQ (e :: S)
       have hπ' : π' = (⟨π'.pos, Q⟩ : Path) ++ (e :: S) := by
@@ -2517,7 +2575,8 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               Bool.false_eq_true, ↓reduceIte]
         | some w => exact ⟨_, Value.trProjs_cons_of_ne hne hc⟩
       obtain ⟨R, hR⟩ := hcons
-      refine ⟨(Env.trPath s Ω ⟨π'.pos, Q⟩).projs, e, R, τs.map (BC.Value.expandFn s c),
+      refine ⟨(Env.trPath s Ω ⟨π'.pos, Q⟩).projs, e, R,
+        (αs.map fun (αs, θ₀) => (αs, θ₀.expandFn s c)), τs.map (BC.Value.expandFn s c),
         υs.map (Value.expandFn s c), ?_, ?_⟩
       · rw [htr, hR]
         rfl
@@ -2562,7 +2621,7 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     obtain ⟨p', P'⟩ := π'
     have hgv : v₀.GuardsAgree s c :=
       hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
-    rw [hH]
+    rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
     exact ⟨fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hn (hα.imp_right hnh)),
       fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hs hα)⟩
 
@@ -2675,7 +2734,7 @@ theorem Env.OuterRevealedCovered.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   refine ⟨Value.trProjs s d R₁, Value.trProjs s w R₂, w.expandFn s c, ?_, hw₁.expandFn, Α,
     inside, ?_⟩
   · rw [← htrR, hR, Value.trProjs_append hw₁]
-  · rw [Env.hidden_expandFn, Value.toBC_expand s c w hgw]
+  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω), Value.toBC_expand s c w hgw]
     exact BC.Forgettable.expandRec hD s c hf (hwfw.weak hD).toBCWF.toL
       (hwfw.weak hD).toBC_closed
 
@@ -2689,25 +2748,26 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
   obtain ⟨hof, hhp, hpl, hfks⟩ :=
-    Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen
+    Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen.stored
       ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps.1⟩
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
-    rw [Env.hidden_expandFn]
+    rw [Value.AllValidLifetimes.hctx_iff, Env.hidden_expandFn]
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact Value.AllValidLifetimes.expandFn s c q.2 (hwal.allLive q hq)
+    exact Value.AllValidLifetimes.expandFn s c q.2
+      (Value.AllValidLifetimes.hctx_iff.mp (hwal.allLive q hq))
   · intro b v hp hb
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-    simp only [Env.consAnonList_nil, Env.hidden_expandFn] at hinv ⊢
+    simp only [Env.consAnonList_nil, Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)] at hinv ⊢
     exact (hinv.core.anonDroppable hq hb).expandFn hD s c
       ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)
   · rw [Env.consAnonList_nil]
-    exact hof
+    exact hof.toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_expandFn s c Ω))
   · have h := hinv.closedCycles
     rw [Env.consAnonList_nil] at h ⊢
     exact h.expandFn s c
@@ -2727,7 +2787,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · have h : Env.AnchorsContained Γ Ω := hinv.anchorsContained
     rw [Env.consAnonList_nil]
     intro b v hm
-    rw [Env.hidden_expandFn]
+    rw [Env.hctx_expandFn]
     rw [Env.expand_bindings] at hm
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
     obtain ⟨-, rfl⟩ := Prod.mk.inj he

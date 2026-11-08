@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-!
@@ -134,7 +136,7 @@ theorem Value.AllValidLifetimes.dissolveAt {Γ : LftCtx} {ℓ₀ : LoanId} {v_f 
   | .box inner, h => Value.AllValidLifetimes.dissolveAt hf (v := inner) h
   | .adt _ _ _ none _ _ _ _ _, h => ⟨h.1, Values.AllValidLifetimes.dissolveAt hf h.2⟩
   | .adt _ _ _ (some _) _ _ _ _ _, h =>
-      ⟨h.1, h.2.1, h.2.2.1, Values.AllValidLifetimes.dissolveAt hf h.2.2.2⟩
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Values.AllValidLifetimes.dissolveAt hf h.2.2.2.2⟩
   | .bot none _, h => h
   | .bot (some inner) _, h => Value.AllValidLifetimes.dissolveAt hf (v := inner) h
   | .ifThenElse .., h => ⟨Value.AllValidLifetimes.dissolveAt hf h.1, h.2⟩
@@ -462,7 +464,7 @@ theorem Value.DissolveOcc.fieldTuple {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.
 /-- Descent into an ADT field. -/
 theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
     {τs : List BC.Value} {Α_l Α : BC.LftSet} {T : String} {n? : Nat}
-    {cons : Bool} {αs : Option (List (Option Lifetime))} {σs : List BC.Value}
+    {cons : Bool} {αs : Option AdtHeader} {σs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α (.adt T n? cons αs σs vs ηs ζ φ))
     (hi : i < vs.length) :
@@ -889,7 +891,9 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       | false =>
           cases αs with
           | none => exact .refl (by simp [Value.dissolveAt, Value.toBC])
-          | some lfts => exact .refl (by simp [Value.dissolveAt, Value.toBC])
+          | some hdr =>
+              obtain ⟨lfts, θ₀⟩ := hdr
+              exact .refl (by simp [Value.dissolveAt, Value.toBC])
       | true =>
           simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
           exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
@@ -1234,7 +1238,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       have hvs : Values.AllValidLifetimes Γv vs := by
         cases αs with
         | none => exact hval.2
-        | some _ => exact hval.2.2.2
+        | some _ => exact hval.2.2.2.2
       have hstep := ihf (sizeOf vs[k])
         (by
           have hlt := Values.getElem_sizeOf_lt vs k hkSource
@@ -1647,7 +1651,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have hvsAdt : Values.AllValidLifetimes Γv vs := by
             cases αs with
             | none => exact hval.2
-            | some _ => exact hval.2.2.2
+            | some _ => exact hval.2.2.2.2
           have hresults : ∀ i (hi : i < vs.length),
               (Value.dissolveAt ℓ₀ v_f vs[i]).WellFormed D Δ Γ Α mode ∧
                 BC.Subtype D Δ.toBC Γ Α
@@ -1705,7 +1709,9 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           | false =>
               cases αs with
               | none => exact .refl (by simp [Value.dissolveAt, Value.toBC])
-              | some lfts => exact .refl (by simp [Value.dissolveAt, Value.toBC])
+              | some hdr =>
+                  obtain ⟨lfts, θ₀⟩ := hdr
+                  exact .refl (by simp [Value.dissolveAt, Value.toBC])
           | true =>
               simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
                 Value.toBC]

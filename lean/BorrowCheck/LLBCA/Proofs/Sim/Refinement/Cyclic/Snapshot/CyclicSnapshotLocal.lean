@@ -875,13 +875,17 @@ private theorem snapshot_shape_of_wellFormed
           | true =>
               cases αs with
               | none => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
-              | some =>
+              | some hdr =>
+                  obtain ⟨xs, θ₀⟩ := hdr
                   cases ηs with
                   | nil => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
                   | cons => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
           | false =>
               cases αs with
-              | none | some => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+              | none => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+              | some hdr =>
+                  obtain ⟨xs, θ₀⟩ := hdr
+                  simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
       | true => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
 termination_by sizeOf v
 decreasing_by
@@ -990,17 +994,17 @@ theorem Value.cyclicSnapshot_repr_arb
     unchanged, and its fields are their snapshots, below them in BC (in `kill(Γ, ζ)` as well). -/
 theorem Value.cyclicSnapshot_kept_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
-    {T : String} {n : Nat} {xs : List (Option Lifetime)} {τs : List BC.Value}
+    {T : String} {n : Nat} {xs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
     {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hidden : Bool) (hD : D.WellFormed) (hne : ηs ≠ [])
-    (hv : (Value.adt T n false (some xs) τs cs ηs ζ φ).WellFormed D Δ bases.ctx Α allow)
+    (hv : (Value.adt T n false (some (xs, θ₀)) τs cs ηs ζ φ).WellFormed D Δ bases.ctx Α allow)
     (hnew : ∀ i (hi : i < cs.length),
       (cs[i].cyclicSnapshot bases hidden Α).WellFormed D Δ bases.ctx Α allow)
     (hrep : ∀ i (hi : i < cs.length),
       CyclicRepr D Δ bases.ctx cs[i] (cs[i].cyclicSnapshot bases hidden Α))
     (hord : ∀ i (hi : i < cs.length),
       CyclicRepr.OrdinaryBases D Δ bases.ctx cs[i] (cs[i].cyclicSnapshot bases hidden Α)) :
-    ((Value.adt T n false (some xs) τs cs ηs ζ φ).cyclicSnapshot bases hidden Α).WellFormed
+    ((Value.adt T n false (some (xs, θ₀)) τs cs ηs ζ φ).cyclicSnapshot bases hidden Α).WellFormed
       D Δ bases.ctx Α allow := by
   rw [Value.cyclicSnapshot_adt_kept bases hidden Α hne]
   obtain ⟨T_d, hT, hshape, hα, hτ, hn, hcons, hnc, hrest⟩ := hv
@@ -1027,7 +1031,7 @@ theorem Value.cyclicSnapshot_kept_wellFormed
     that is not a plain fold. -/
 theorem Value.cyclicSnapshot_kept_wellFormed'
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
-    {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hidden : Bool) (hD : D.WellFormed) (hsimple : ¬(ηs = [] ∧ ζ = none))
     (hv : (Value.adt T n cons αs τs cs ηs ζ φ).WellFormed D Δ bases.ctx Α allow)
@@ -1668,24 +1672,26 @@ theorem Value.cyclicSnapshot_wellFormed_of
       simp only [List.isEmpty_nil, Bool.true_or, Bool.and_true]
       obtain ⟨T_d, hT, hshape, hα, hτ, hn, hcons, hnc, hrest⟩ := hv
       have hτfSrc : T_d.fieldTypes n
-          (if cons = true then List.replicate T_d.lifetimes.length none else αs.getD []) τs
+          (if cons = true then List.replicate T_d.lifetimes.length none
+            else (αs.map Prod.fst).getD []) τs
           (if cons = true then List.replicate (T_d.ctorExists n).length none
             else ([] : List Lifetime).map some) =
-          T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs [] := by
+          T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) τs [] := by
         cases cons with
         | true =>
             have hnone : αs = none := hshape.mp rfl
             subst hnone
-            simp only [↓reduceIte, Option.getD_none]
+            simp only [↓reduceIte, Option.map_none, Option.getD_none]
             exact BC.TypeDecl.fieldTypes_emptyExistsArgs T_d n _ τs
         | false =>
             obtain ⟨xs, rfl⟩ : ∃ xs, αs = some xs :=
               Option.ne_none_iff_exists'.mp (fun h => absurd (hshape.mpr h) (by simp))
-            simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
+            simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+              List.map_nil]
       obtain ⟨hlen₀, hcomp₀, htyped₀, hcs, hhead⟩ := hrest
       rw [hτfSrc] at hlen₀ hcomp₀ htyped₀
       have hfields : ∀ τf,
-          T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs [] = τf →
+          T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) τs [] = τf →
           cs.length = τf.length ∧
           (∀ k (hk : k < cs.length) (hk' : k < τf.length), CompatType D cs[k] τf[k]) ∧
           (cons = false → ∀ k (hk : k < cs.length) (hk' : k < τf.length),
@@ -1719,21 +1725,17 @@ theorem Value.cyclicSnapshot_wellFormed_of
             cases hidden with
             | false => simpa using hshape
             | true => simp
-      have harity : ∀ xs, (if !cons && hidden then none else αs) = some xs →
-          xs.length = T_d.lifetimes.length := by
-        intro xs hx
-        split at hx
-        · cases hx
-        · exact hα xs hx
       have holdHeader :
-          (BC.Value.adt T ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+          (BC.Value.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
             BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
         BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by
           cases αs with
           | none => simp
-          | some xs => simpa using (hα xs rfl).symm, hτ.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
+          | some xs =>
+              obtain ⟨xs, θ⟩ := xs
+              simpa using (hα xs θ rfl).1.symm, hτ.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
       have hnewHeader :
-          (BC.Value.adt T (((if !cons && hidden then none else αs).getD
+          (BC.Value.adt T ((((if !cons && hidden then none else αs).map Prod.fst).getD
             (List.replicate T_d.lifetimes.length none)).map BC.LftVar.ofOpt) τs).WellFormedL
             D Δ.toBC := by
         split
@@ -1741,8 +1743,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
         · exact holdHeader
       obtain ⟨hlen, hcomp, htyped⟩ := hfields _ rfl
       have hlenf :
-          (T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs []).length =
-          (T_d.fieldTypes n ((if !cons && hidden then none else αs).getD
+          (T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) τs []).length =
+          (T_d.fieldTypes n (((if !cons && hidden then none else αs).map Prod.fst).getD
             (List.replicate T_d.lifetimes.length none)) τs []).length := by
         simp only [BC.TypeDecl.fieldTypes, List.length_map]
       /- The realized field `i`: well formed, and below the declared field type. -/
@@ -1751,9 +1753,9 @@ theorem Value.cyclicSnapshot_wellFormed_of
               (cs[i].cyclicSnapshot bases hidden Α)).WellFormed D Δ bases.ctx Α allow ∧
             BC.Compat D (bases.realizeAt hidden Α T n cons αs τs i
               (cs[i].cyclicSnapshot bases hidden Α)).toBC
-              (T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs [])[i]! := by
+              (T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) τs [])[i]! := by
         intro i hi
-        have hi' : i < (T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none))
+        have hi' : i < (T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none))
             τs []).length := by omega
         rw [getElem!_pos _ i hi']
         have hwi := Values.WellFormed.get hcs i hi
@@ -1802,32 +1804,35 @@ theorem Value.cyclicSnapshot_wellFormed_of
         exact ⟨hlenη, hnd, fun h => (h (ite_self _)).elim⟩
       have hτfNew : T_d.fieldTypes n
           (if (cons || hidden) = true then List.replicate T_d.lifetimes.length none
-            else (if (!cons && hidden) = true then none else αs).getD []) τs
+            else ((if (!cons && hidden) = true then none else αs).map Prod.fst).getD []) τs
           (if (cons || hidden) = true then List.replicate (T_d.ctorExists n).length none
             else ([] : List Lifetime).map some) =
-          T_d.fieldTypes n ((if !cons && hidden then none else αs).getD
+          T_d.fieldTypes n (((if !cons && hidden then none else αs).map Prod.fst).getD
             (List.replicate T_d.lifetimes.length none)) τs [] := by
         cases cons with
         | true =>
             have hnone : αs = none := hshape.mp rfl
             subst hnone
             simp only [Bool.true_or, ↓reduceIte, Bool.not_true, Bool.false_and,
-              Bool.false_eq_true, Option.getD_none]
+              Bool.false_eq_true, Option.map_none, Option.getD_none]
             exact BC.TypeDecl.fieldTypes_emptyExistsArgs T_d n _ τs
         | false =>
             cases hidden with
             | true =>
                 simp only [Bool.or_true, ↓reduceIte, Bool.not_false, Bool.and_self,
-                  Option.getD_none]
+                  Option.map_none, Option.getD_none]
                 exact BC.TypeDecl.fieldTypes_emptyExistsArgs T_d n _ τs
             | false =>
                 obtain ⟨xs, rfl⟩ : ∃ xs, αs = some xs :=
                   Option.ne_none_iff_exists'.mp (fun h => absurd (hshape.mpr h) (by simp))
                 simp only [Bool.or_self, Bool.false_eq_true, ↓reduceIte, Bool.not_false,
-                  Bool.and_false, Option.getD_some, List.map_nil]
-      refine ⟨T_d, hT, hshape', harity, hτ, hn, hcons', hnc', ?_⟩
+                  Bool.and_false, Option.map_some, Option.getD_some, List.map_nil]
+      refine ⟨T_d, hT, hshape', fun xs θ hx => ?_, hτ, hn, hcons', hnc', ?_⟩
+      · split at hx
+        · cases hx
+        · exact hα xs θ hx
       intro αs' γs' τf'
-      have hτf' : τf' = T_d.fieldTypes n ((if !cons && hidden then none else αs).getD
+      have hτf' : τf' = T_d.fieldTypes n (((if !cons && hidden then none else αs).map Prod.fst).getD
           (List.replicate T_d.lifetimes.length none)) τs [] := hτfNew
       rw [hτf']
       refine ⟨?_, ?_, ?_, ?_, hhead⟩
@@ -1836,7 +1841,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
       · intro i hi hi'
         have hi₀ : i < cs.length := by
           simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
-        have hi₁ : i < (T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none))
+        have hi₁ : i < (T_d.fieldTypes n ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none))
             τs []).length := by omega
         rw [SnapTable.realizeFields_getElem]
         rw [Values.cyclicSnapshot_get bases hidden _ cs i hi₀]
@@ -2212,21 +2217,23 @@ theorem Value.cyclicSnapshot_ordinaryBases
             exact .refl (by simp only [Value.toBC, Bool.false_and, Bool.or_false,
               Bool.not_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte])
         | some αs =>
+            obtain ⟨αs, θ₀⟩ := αs
             exact .refl (by simp only [Value.toBC, Bool.false_and, Bool.or_false,
               Bool.not_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte])
     | true =>
         cases αs with
         | none => exact absurd (hshape.mpr rfl) (by simp)
         | some αs =>
-            simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil,
-              BC.LftCtx.kill] at hlen₀ htyped₀
+            obtain ⟨αs, θ₀⟩ := αs
+            simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+              List.map_nil, BC.LftCtx.kill] at hlen₀ htyped₀
             have hl := hlen₀
             have htyped := htyped₀ trivial
             have hex : T_d.ctorExists n = [] := List.eq_nil_of_length_eq_zero (hnc rfl).1.symm
             rw [Value.cyclicSnapshot]
             simp only [List.isEmpty_nil, Bool.true_or, Bool.false_or, Bool.not_false,
               Bool.true_and, ↓reduceIte, Value.toBC]
-            refine .consAdt rfl (by rw [coeLft_eq_map]) hT (by simpa using hα αs rfl) rfl
+            refine .consAdt rfl (by rw [coeLft_eq_map]) hT (by simpa using (hα αs θ₀ rfl).1) rfl
               (fun _ _ => .refl rfl) hn hex rfl
               (by simp [SnapTable.realizeFields_length, Values.cyclicSnapshot_length, hl]) ?_
             intro i hi
@@ -2238,7 +2245,7 @@ theorem Value.cyclicSnapshot_ordinaryBases
             have hbc := hb.subread_at
               (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
               (Value.alphaAt_fieldAdt hi₀)
-            have hci : (Value.adt T n false (some αs) τs cs [] none φ).childAt (.field i) = some cs[i] := by
+            have hci : (Value.adt T n false (some (αs, θ₀)) τs cs [] none φ).childAt (.field i) = some cs[i] := by
               simp only [Value.childAt, List.getElem?_eq_getElem hi₀]
             have hlt := Value.sizeOf_childAt hci
             have hnew := cs[i].cyclicSnapshot_wellFormed_of true hD hwi hbc (fun _ => rfl)
@@ -2297,16 +2304,17 @@ theorem Value.cyclicSnapshot_repr
 
 private theorem snapshot_exposure_regression
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
+    {τs : List BC.Value}
     (bases : SnapTable) (hD : D.WellFormed)
-    (hv : (Value.adt T n false (some αs) τs [] [] none false).WellFormed D Δ Γ Α allow)
-    (hb : (Value.adt T n false (some αs) τs [] [] none false).SnapshotBounds D Δ Γ Α bases)
+    (hv : (Value.adt T n false (some (αs, θ₀)) τs [] [] none false).WellFormed D Δ Γ Α allow)
+    (hb : (Value.adt T n false (some (αs, θ₀)) τs [] [] none false).SnapshotBounds D Δ Γ Α bases)
     (hallow : allow = true) :
-    (Value.adt T n false (some αs) τs [] [] none false).cyclicSnapshot bases true Α =
+    (Value.adt T n false (some (αs, θ₀)) τs [] [] none false).cyclicSnapshot bases true Α =
         .adt T n true none τs [] [] none false ∧
     Value.WellFormed D Δ Γ Α (.adt T n true none τs [] [] none false) allow ∧
-    CyclicRepr D Δ Γ (.adt T n false (some αs) τs [] [] none false) (.adt T n true none τs [] [] none false) := by
-  have he : (Value.adt T n false (some αs) τs [] [] none false).cyclicSnapshot bases true Α =
+    CyclicRepr D Δ Γ (.adt T n false (some (αs, θ₀)) τs [] [] none false) (.adt T n true none τs [] [] none false) := by
+  have he : (Value.adt T n false (some (αs, θ₀)) τs [] [] none false).cyclicSnapshot bases true Α =
       .adt T n true none τs [] [] none false := by
     simp only [Value.cyclicSnapshot, Values.cyclicSnapshot, List.isEmpty_nil, Bool.true_or,
       Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte, SnapTable.realizeFields,
@@ -2316,7 +2324,7 @@ private theorem snapshot_exposure_regression
 
 private theorem snapshot_unchanged_metadata_regression
     (bases : SnapTable) (T : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) :
+    (αs : Option AdtHeader) (τs : List BC.Value) :
     (Value.adt T n false αs τs [] [] none false).cyclicSnapshot bases false ∅ =
         .adt T n false αs τs [] [] none false ∧
     (Value.adt T n true αs τs [] [] none false).cyclicSnapshot bases true ∅ =

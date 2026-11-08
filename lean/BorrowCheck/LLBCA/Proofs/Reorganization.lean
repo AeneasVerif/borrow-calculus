@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
+public import BorrowCheck.LLBCA.Proofs.WfCtx
 
 @[expose] public section
 
@@ -386,13 +387,22 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- The old, weaker shape of environment subtyping: the pointwise relation at the
     seed `Ω.loanSet`, recovered from the accumulated form. -/
+theorem EnvSubtype.forall₂_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
+    List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ (Env.wfCtx Γ Ω) ∅ Ω.loanSet p.2 p'.2)
+      Ω.bindings Ω'.bindings :=
+  EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
+    Finset.Subset.rfl
+
+/-- `EnvSubtype.forall₂_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
 theorem EnvSubtype.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
     List.Forall₂
       (fun p p' => p.1 = p'.1 ∧ Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet p.2 p'.2)
       Ω.bindings Ω'.bindings :=
-  EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
-    Finset.Subset.rfl
+  Env.wfCtx_eq_extend Γ Ω ▸ h.forall₂_wfCtx
 
 /-- Environment subtyping forces the same frame shape. -/
 theorem EnvSubtype.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutArgs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The BC subtyping that ends a reveal
 

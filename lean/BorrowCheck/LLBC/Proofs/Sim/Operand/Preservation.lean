@@ -19,8 +19,8 @@ open private wrapperSafe from BorrowCheck.LLBC.Proofs.Sim.Operand.Moveable
 /-- Missing constructor lifetime metadata uses the declaration's empty layout
 vector. The undeclared fallback is excluded by `OperandPreservation.Declared`. -/
 def Value.operandLifetimes (D : BC.DeclCtx) (T : String)
-    (αs : Option (List (Option Lifetime))) : List (Option Lifetime) :=
-  αs.getD (List.replicate (((D.types.find? (·.name = T)).map (fun Td => Td.lifetimes.length)).getD 0) none)
+    (αs : Option LLBCA.AdtHeader) : List (Option Lifetime) :=
+  (αs.map Prod.fst).getD (List.replicate (((D.types.find? (·.name = T)).map (fun Td => Td.lifetimes.length)).getD 0) none)
 
 /-- A proof-only layout expression, not a choice of an erased runtime value. -/
 def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
@@ -102,14 +102,14 @@ def Declared (D : BC.DeclCtx) (v : Value) : Prop :=
       (Value.operandLifetimes D T αs).length = T_d.lifetimes.length
 
 private theorem operandLifetimes_length {D : BC.DeclCtx} {T : String}
-    {Td : BC.TypeDecl} {αs : Option (List (Option Lifetime))}
+    {Td : BC.TypeDecl} {αs : Option LLBCA.AdtHeader}
     (hd : D.HasTypeDecl T Td)
-    (ha : ∀ as, αs = some as → as.length = Td.lifetimes.length) :
+    (ha : ∀ as θ₀, αs = some (as, θ₀) → as.length = Td.lifetimes.length) :
     (Value.operandLifetimes D T αs).length = Td.lifetimes.length := by
   have hlookup : D.types.find? (·.name = T) = some Td := hd
   cases αs with
   | none => simp [Value.operandLifetimes, hlookup]
-  | some as => exact ha as rfl
+  | some as => exact ha as.1 as.2 rfl
 
 theorem Declared.read {D : BC.DeclCtx} {v u : Value} {P : PathElems}
     (h : Declared D v) (hr : Read v P u) : Declared D u := by
@@ -123,13 +123,13 @@ theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro P T tag cons αs τs vs ηs ζ φ hr
   obtain ⟨Α', hu⟩ := hw.read hr
   obtain ⟨T_d, hd, hshape, hα, -⟩ := hu
-  exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
+  exact ⟨T_d, hd, operandLifetimes_length hd fun as θ₀ h => (hα as θ₀ h).1⟩
 
 theorem Declared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : Declared D v := by
   intro P T tag cons αs τs vs ηs ζ φ hr
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hw.read hr
-  exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
+  exact ⟨T_d, hd, operandLifetimes_length hd fun as θ₀ h => (hα as θ₀ h).1⟩
 
 /-- The function pointers inside a value are weakly well formed (in a well-formed
     type-variable context): the facts the layout of a converted function pointer
@@ -406,10 +406,14 @@ theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   have hw := (h hr).bcWf.toL
   cases cons with
   | false =>
-      have ha : (BC.Value.adt T (αs.getD []) τs).WellFormedL D Δ.toBC := by
+      have ha : (BC.Value.adt T ((αs.map Prod.fst).getD []) τs).WellFormedL D Δ.toBC := by
         cases αs with
-        | none => simpa only [Value.toBC, Option.getD_none, coeLfts_eq_map, List.map_nil] using hw
-        | some => simpa only [Value.toBC, Option.getD_some, coeLfts_eq_map] using hw
+        | none =>
+            simpa only [Value.toBC, Option.map_none, Option.getD_none, coeLfts_eq_map,
+              List.map_nil] using hw
+        | some hdr =>
+            obtain ⟨as, θ₀⟩ := hdr
+            simpa only [Value.toBC, Option.map_some, Option.getD_some, coeLfts_eq_map] using hw
       obtain ⟨⟨T_d, hd, hα, ht⟩, hτ⟩ := BC.Value.WellFormedL.adt_iff.mp ha
       refine ⟨T_d, hd, ?_⟩
       cases αs with
@@ -418,7 +422,7 @@ theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           simp [Value.operandLifetimes, hlookup]
       | some as =>
           simpa only [coeLfts_eq_map, List.length_map, Value.operandLifetimes,
-            Option.getD_some] using hα.symm
+            Option.map_some, Option.getD_some] using hα.symm
   | true =>
       simp only [Value.toBC, BC.Value.WellFormedL.cons_iff] at hw
       obtain ⟨hargs, ⟨T_d, hd, rest⟩, hfields⟩ := hw
@@ -590,7 +594,7 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           cases αs with
           | none => simp only [Value.toBC]; exact .refl rfl
-          | some => simp only [Value.toBC]; exact .refl rfl
+          | some hdr => obtain ⟨as, θ₀⟩ := hdr; simp only [Value.toBC]; exact .refl rfl
       | true =>
           simp only [Value.toBC]
           have hbc : (BC.Value.cons T tag τs (vs.map Value.toBC)).WellFormedL D Δ.toBC := by
@@ -1122,15 +1126,15 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       /- The copy may re-annotate the lifetime and type arguments; its layout is
          compatible with the source's since both have the declared arity and
          compatible type arguments. -/
-      have hlenOp : ∀ {αs₀? : Option (List (Option Lifetime))},
-          (∀ αs, αs₀? = some αs → αs.length = T_d.lifetimes.length) →
+      have hlenOp : ∀ {αs₀? : Option LLBCA.AdtHeader},
+          (∀ αs θ₀, αs₀? = some (αs, θ₀) → αs.length = T_d.lifetimes.length) →
           (Value.operandLifetimes D T αs₀?).length = T_d.lifetimes.length := by
         intro αs₀? h
         cases αs₀? with
         | none =>
             have hfind : D.types.find? (·.name = T) = some T_d := hd
             simp [Value.operandLifetimes, hfind]
-        | some αs => exact h αs rfl
+        | some αs => exact h αs.1 αs.2 rfl
       obtain ⟨Td, hdTd, -, hα, ht₀, -⟩ := hw.1
       have hargs := hw.2.2
       obtain rfl := hd.unique hdTd
@@ -1139,11 +1143,14 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hheader : BC.Compat D
           (BC.Value.adt T ((Value.operandLifetimes D T αs?).map BC.LftVar.ofOpt) τs)
           (BC.Value.adt T ((Value.operandLifetimes D T αs'?).map BC.LftVar.ofOpt) τs') :=
-        .adt rfl rfl (by rw [hlenOp hα, hlenOp hα']) hlenτ hcompat
+        .adt rfl rfl (by rw [hlenOp fun a θ h => (hα a θ h).1,
+          hlenOp fun a θ h => (hα' a θ h).1])
+          hlenτ hcompat
       have harity : (BC.Value.adt T ((Value.operandLifetimes D T αs?).map BC.LftVar.ofOpt)
           τs).ArityOk D :=
         (BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨T_d, hd, by rw [List.length_map, hlenOp hα], ht₀.symm⟩, hargs,
+          ⟨⟨T_d, hd, by rw [List.length_map, hlenOp fun a θ h => (hα a θ h).1],
+            ht₀.symm⟩, hargs,
             fun α hα₀ => by
               obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα₀
               cases a with
@@ -1935,8 +1942,8 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
   · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simpa only [Value.toBC] using hroot
     · simpa only [Value.operandLayout, Value.operandLifetimes, hlookup,
-        Option.map_some, Option.getD_some, Option.getD_none, Value.toBC, coeLfts_eq_map,
-        List.map_replicate, BC.LftVar.ofOpt_none] using hfold'.symm
+        Option.map_some, Option.map_none, Option.getD_some, Option.getD_none, Value.toBC,
+        coeLfts_eq_map, List.map_replicate, BC.LftVar.ofOpt_none] using hfold'.symm
     · intro ℓ α₀ τ₀ α τ he
       cases he
   · intro e u hg

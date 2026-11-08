@@ -65,7 +65,8 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
         (expandFn s b v)
   | .box v => .box (expandFn s b v)
   | .adt T n cons αs τs vs ηs ζ φ =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Value.expandFn s b))
+      .adt T n cons (if cons then αs else αs.map fun (αs, θ₀) => (αs, θ₀.expandFn s b))
+        (if cons then τs else τs.map (BC.Value.expandFn s b))
         (vs.map (expandFn s b)) ηs ζ φ
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandFn s b v)) τ

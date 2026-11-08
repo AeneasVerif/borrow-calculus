@@ -16,6 +16,8 @@ root binding down to the borrow. Used for the borrows that a hide makes subject 
 `frozen_kill_steps`.
 -/
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -536,7 +538,7 @@ private theorem Value.EndableEvidence.read_of_wellFormed {Δ : TyVarCtx}
         | none => simpa only [Value.AllValidLifetimes] using hvalid.2
         | some lfts =>
             simp only [Value.AllValidLifetimes] at hvalid
-            exact hvalid.2.2.2
+            exact hvalid.2.2.2.2
       have hvalidComponent :=
         Values.AllValidLifetimes.get hvalidFields index hi
       rw [hget] at hwfComponent hvalidComponent
@@ -650,8 +652,9 @@ theorem Env.SimInvariant.mutBorrow_killSet_of_endable {D : BC.DeclCtx} {Δ : TyV
     · exact .forgettable rfl hle
         (hinv.core.anonDroppable (b := .anon) (v := c) (by
           simpa [Env.consAnonList] using List.mem_of_getElem? hget) rfl |>.mono (by
-            simp [Env.consAnonList]
-            exact BC.Ctx.Le.refl _) (fun _ _ h => by simpa [Env.consAnonList] using h))
+            simp [Env.wfCtx_eq_extend, Env.consAnonList]
+            exact BC.Ctx.Le.refl _)
+          (fun _ _ h => by simpa [Env.wfCtx_eq_extend, Env.consAnonList] using h))
   have htarget : EnvRead Ω ⟨pos, Q ++ R⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hρ.append hr
   have hevt := Value.EndableEvidence.read_of_wellFormed hwfK hgroup hle hfr hρ hcwf
     (hwf.allLive.read hρ) hev hr
@@ -726,8 +729,9 @@ theorem Env.SimInvariant.mutBorrow_killSetH_of_endable {D : BC.DeclCtx} {Δ : Ty
     · exact .forgettable rfl hle
         (hinv.core.anonDroppable (b := .anon) (v := c) (by
           simpa [Env.consAnonList] using List.mem_of_getElem? hget) rfl |>.mono (by
-            simp [Env.consAnonList]
-            exact BC.Ctx.Le.refl _) (fun _ _ h => by simpa [Env.consAnonList] using h))
+            simp [Env.wfCtx_eq_extend, Env.consAnonList]
+            exact BC.Ctx.Le.refl _)
+          (fun _ _ h => by simpa [Env.wfCtx_eq_extend, Env.consAnonList] using h))
   have htarget : EnvRead Ω ⟨pos, Q ++ R⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hρ.append hr
   have hevt := Value.EndableEvidence.read_of_wellFormed hwfK hgroupE hle hfr hρ hcwf
     (hwf.allLive.read hρ) hev hr

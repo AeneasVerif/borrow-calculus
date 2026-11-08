@@ -2001,7 +2001,7 @@ theorem Mutable.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : Li
   exact fun v hv => (h v hv).wrapper
 
 theorem Mutable.adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {T : String} {tag : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {tag : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
     {τs : List BC.Value} {vs : List Value}
     (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs ηs ζ φ) := by
   rw [Mutable.eq_def]

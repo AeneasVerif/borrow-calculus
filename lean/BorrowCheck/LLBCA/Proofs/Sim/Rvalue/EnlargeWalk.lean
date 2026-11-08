@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-! # Enlarging the cyclic sets a `.deref β` walk jumps through
@@ -80,6 +82,7 @@ theorem Env.SimInvariant.cyclicSet_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     ∀ γ ∈ Α_c, BC.LftLiveOpt (Γ.extend Ω.hidden []) γ := by
   have hal := hinv.wellFormedAndLive.allLive
   unfold Env.AllValidLifetimes at hal
+  simp only [Value.AllValidLifetimes.hctx_iff] at hal
   have hvv : v.AllValidLifetimes (Γ.extend Ω.hidden []) := by
     cases hread with
     | base hlook hinner =>
@@ -114,7 +117,8 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (new := .cyclicMutLoan vis ℓ (insert (some β) Α_c) α τ_f τ_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.mutable_preserves_simInvariantH
     hb hl hsub hvalid hwb hwl hinv (insert_cover hcov)
-  have hd := DirectEnlargeCyclicSets.mutable hb hl hsub hvalid hwb hwl
+  have hd := DirectEnlargeCyclicSets.mutable hb hl hsub
+    (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ)) hwb hwl
   obtain ⟨x, hx, hxe⟩ := hb.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hxe.symm
   have hA := hinv'.wellFormedAndLive.toWellFormed.cyclicSetsAgree.1 hwl.read_written hx
@@ -148,7 +152,8 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariantH
     hl hb hsub hvalid hwl hwb hinv (insert_cover hcov)
-  have hd := DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb
+  have hd := DirectEnlargeCyclicSets.reserved hl hb hsub
+    (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ)) hwl hwb
   obtain ⟨x, hx, hxe⟩ := hl.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hxe.symm
   have hA := hinv'.wellFormedAndLive.toWellFormed.cyclicSetsAgree.2 hx hwb.read_written
@@ -243,9 +248,10 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       injection hdet with hvis hℓ hβl hvl
       subst hβl
       rw [hΓi hΩ] at hα₀l
-      have hsite := hiddenWrapSite_enterLoan_read hwf (by rw [hΓi hΩ]; exact hβp) hx
-        (by rw [hΓi hΩ]; exact BC.LftLe.trans hle hα₀l)
-      rw [hΓi hΩ] at hsite
+      have hsite := hiddenWrapSite_enterLoan_read hwf
+        (by rw [Env.wfCtx_eq_extend, hΓi hΩ]; exact hβp) hx
+        (by rw [Env.wfCtx_eq_extend, hΓi hΩ]; exact BC.LftLe.trans hle hα₀l)
+      rw [Env.wfCtx_eq_extend, hΓi hΩ] at hsite
       exact ih rfl hΩ hinv hu.symm hsite
   | enterSharedLoan hsrc hk' _ ih =>
       intro Ω_i v₁ hΩ hinv he hs

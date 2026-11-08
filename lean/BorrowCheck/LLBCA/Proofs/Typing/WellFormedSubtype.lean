@@ -500,22 +500,47 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     obtain ⟨T_d, hd, -, hlenα, hlenτ, hnlt, hc, hnc, hlenvs, hcompat, -, hvsWf, hargs⟩ := hwf
     have hwfs : ∀ j (hj : j < τs'.length), BC.Value.WellFormed D Δ.toBC τs'[j] := fun j hj =>
       (hcompatτ j (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
-    have hlenα' : ∀ lfts, αs' = some lfts → lfts.length = T_d.lifetimes.length := by
-      intro lfts he
-      have hc' : cons' = false := by
-        cases cons' with
-        | false => rfl
-        | true => simp [he] at hshape'
-      obtain ⟨Td, lfts', he', hd', hl, _⟩ := hfieldTypes hc'
-      obtain rfl := hd.unique hd'
-      have hh : lfts = lfts' := Option.some.inj (he.symm.trans he')
-      simpa only [hh] using hl
     have hargs' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ := by
       intro τ hτ
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
       exact hwfs j hj
-    have hαsT : (if cons' then List.replicate T_d.lifetimes.length none else αs'.getD []) =
-        αs'.getD (List.replicate T_d.lifetimes.length none) := by
+    /- The pinned initial header of the target: kept from the source when both are folded
+       (then below the raised header by transitivity), the new header when folding. -/
+    have hlenα' : ∀ lfts θ'₀, αs' = some (lfts, θ'₀) → lfts.length = T_d.lifetimes.length ∧
+        (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+          θ'₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+          αs₀.length = T_d.lifetimes.length ∧ τs₀.length = T_d.typeVars.length) ∧
+        BC.Value.WellFormed D Δ.toBC θ'₀ ∧
+        BC.SharedSubtype D Δ.toBC Γ' θ'₀ (.adt T (lfts.map BC.LftVar.ofOpt) τs') := by
+      intro lfts θ'₀ he
+      have hc' : cons' = false := by
+        cases cons' with
+        | false => rfl
+        | true => simp [he] at hshape'
+      obtain ⟨Td, lfts', θ'', he', hfold, hd', hl, _⟩ := hfieldTypes hc'
+      obtain rfl := hd.unique hd'
+      have hh : (lfts, θ'₀) = (lfts', θ'') := Option.some.inj (he.symm.trans he')
+      simp only [Prod.mk.injEq] at hh
+      obtain ⟨rfl, rfl⟩ := hh
+      have hlenτ' : τs'.length = T_d.typeVars.length := hlenττ'.symm.trans hlenτ
+      cases hcs : cons with
+      | true =>
+          rw [hfold hcs]
+          exact ⟨hl, ⟨lfts, τs', rfl, hl, hlenτ'⟩, adtHeader_wellFormed hd hl hlenτ' hargs',
+            BC.SubtypeM.refl rfl⟩
+      | false =>
+          cases hs : αs with
+          | none => simp [hshape.mpr hs] at hcs
+          | some p =>
+              obtain ⟨αs₀, θ₀⟩ := p
+              obtain ⟨rfl, hsub⟩ := hbcsub αs₀ θ₀ lfts θ'₀ hs he
+              obtain ⟨-, hshp, hwθ, hθsub⟩ := hlenα αs₀ _ hs
+              refine ⟨hl, hshp, hwθ, ?_⟩
+              have hsub' := (BC.Subtype.mono hΓΓ' hsub).toShared
+              rw [coeLft_eq_map, coeLft_eq_map] at hsub'
+              exact BC.SharedSubtype.trans hD hwθ hθsub hsub'
+    have hαsT : (if cons' then List.replicate T_d.lifetimes.length none else (αs'.map Prod.fst).getD []) =
+        (αs'.map Prod.fst).getD (List.replicate T_d.lifetimes.length none) := by
       cases cons' with
       | true => simp [hshape'.mp rfl]
       | false =>
@@ -524,13 +549,15 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         | some lfts => rfl
     have hwfAdt' : BC.Value.WellFormedLayout D Δ.toBC
         (.adt T ((if cons' then List.replicate T_d.lifetimes.length none
-          else αs'.getD []).map BC.LftVar.ofOpt) τs') := by
+          else (αs'.map Prod.fst).getD []).map BC.LftVar.ofOpt) τs') := by
       rw [hαsT]
       refine BC.Value.WellFormedLayout.adt_iff.mpr
         ⟨⟨T_d, hd, ?_, hlenτ.symm.trans hlenττ'⟩, fun τ hτ => (hargs' τ hτ).toLayout, ?_⟩
       · cases αs' with
         | none => simp
-        | some lfts => simpa using (hlenα' lfts rfl).symm
+        | some p =>
+            obtain ⟨lfts, θ'₀⟩ := p
+            simpa using (hlenα' lfts θ'₀ rfl).1.symm
       · intro α hα
         obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
         cases a with
@@ -572,16 +599,16 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     · intro k hk hk'
       have hkSource : k < vs.length := by omega
       have hkf : k < (T_d.fieldTypes n
-          (if cons then List.replicate T_d.lifetimes.length none else αs.getD []) τs
+          (if cons then List.replicate T_d.lifetimes.length none else (αs.map Prod.fst).getD []) τs
           (if cons then List.replicate (T_d.ctorExists n).length none
             else ηs.map some)).length := by
         rw [BC.TypeDecl.length_fieldTypes] at hk' ⊢
         exact hk'
       have hshapesf :=
         BC.TypeDecl.fieldTypes_shape (T_d := T_d) (n := n)
-          (αs := if cons then List.replicate T_d.lifetimes.length none else αs.getD [])
+          (αs := if cons then List.replicate T_d.lifetimes.length none else (αs.map Prod.fst).getD [])
           (γs := if cons then List.replicate (T_d.ctorExists n).length none else ηs.map some)
-          (αs' := if cons' then List.replicate T_d.lifetimes.length none else αs'.getD [])
+          (αs' := if cons' then List.replicate T_d.lifetimes.length none else (αs'.map Prod.fst).getD [])
           (γs' := if cons' then List.replicate (T_d.ctorExists n).length none else ηs.map some)
           hshapes rfl
       have hcompatSource := hcompat k hkSource hkf
@@ -596,12 +623,13 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.ofShapeRec hwfτfk.toL hwfτf'.toL (hwfτfk.closed _) (hwfτf'.closed _)
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
     · intro hconsFalse k hk hk'
-      obtain ⟨T_d', lfts, he, hd', _, _, _, hhas⟩ := hfieldTypes hconsFalse
+      obtain ⟨T_d', lfts, θ'₀, he, -, hd', _, _, _, hhas⟩ := hfieldTypes hconsFalse
       obtain rfl := hd.unique hd'
       subst αs'
       have hζ' : ζ' = ζ := by simp [hζ, hconsFalse]
       subst hζ'
-      simp only [hconsFalse, Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hk' ⊢
+      simp only [hconsFalse, Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+        at hk' ⊢
       exact (BC.Subtype.mono (hΓΓ'.kill _) (hhas _ rfl k hk hk')).retarget_alpha
         (retarget_kill hret)
   case resLoan =>

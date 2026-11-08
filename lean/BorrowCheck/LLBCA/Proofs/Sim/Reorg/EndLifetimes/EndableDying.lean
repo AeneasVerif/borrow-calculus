@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -331,6 +333,137 @@ end
 
 end
 
+/-! ### Monotonicity of `endable_dying` along a weakening keeping the live lifetimes -/
+
+section
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Ξ' : BC.LftCtx}
+
+/-- BC endability moves along a weakening of the context that kills no live lifetime. -/
+theorem BC.Value.Endable.mono_live {Δ : BC.TyVarCtx} (h₁ : BC.Ctx.Le Ξ Ξ')
+    (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a) {τ : BC.Value}
+    (h : τ.Endable D Δ Ξ) : τ.Endable D Δ Ξ' := by
+  induction h with
+  | lit hv => exact .lit hv
+  | var hv => exact .var hv
+  | tuple hv _ ih => exact .tuple hv ih
+  | mutBorrow hv hdd _ ih => exact .mutBorrow hv (fun hd' => (hdd (hd _ hd')).mono h₁) ih
+  | shrBorrow hv => exact .shrBorrow hv
+  | mutLoan hv _ ih => exact .mutLoan hv ih
+  | shrLoan hv _ ih => exact .shrLoan hv ih
+  | resBorrow hv _ hdd ih => exact .resBorrow hv ih (fun hd' => (hdd (hd _ hd')).mono h₁)
+  | resLoan hv _ _ hdd ihc ihf =>
+      exact .resLoan hv ihc ihf (fun hd' => (hdd (hd _ hd')).mono h₁)
+  | box hv _ ih => exact .box hv ih
+  | bot hv => exact .bot hv
+  | fnPtr hv => exact .fnPtr hv
+  | adtPending hv hdd hp hf =>
+      obtain ⟨i, hi, hdi⟩ := hp
+      exact .adtPending hv hdd ⟨i, hi, h₁.lftDead hdi⟩ (hf.mono h₁)
+  | adt hv hdd hnp _ ih =>
+      exact .adt hv hdd (fun ⟨i, hi, hdi⟩ => hnp ⟨i, hi, hd _ hdi⟩) ih
+  | cons hv _ ih => exact .cons hv ih
+  | symbolic hv => exact .symbolic hv
+  | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+
+/-- `endable_source` moves along a weakening of the context that kills no live lifetime, and to a
+    larger enclosing set. -/
+theorem EndableSource.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
+    (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a) {Α Α' : BC.LftSet} (hA : Α ⊆ Α')
+    {τ : BC.Value} (h : EndableSource D Δ Ξ Α τ) : EndableSource D Δ Ξ' Α' τ := by
+  rcases h with ⟨τ', hs, he | hf⟩ | ⟨Α₁, τ', hs, T, T_d, τ_d, Α_d, inside, αs, τs, hT, hl, ht,
+      hc, hnd, hend, hτ⟩
+  · exact .inl ⟨τ', (BC.Subtype.mono h₁ hs).mono_alpha hA, .inl (BC.Value.Endable.mono_live h₁ hd he)⟩
+  · exact .inl ⟨τ', (BC.Subtype.mono h₁ hs).mono_alpha hA,
+      .inr ((BC.Forgettable.mono h₁ hf).mono_alpha hA)⟩
+  · exact .inr ⟨Α₁, τ', BC.Subtype.mono h₁ hs, T, T_d, τ_d, Α_d, inside, αs, τs, hT, hl, ht, hc,
+      fun i hi hdi => hnd i hi (hd _ hdi), fun j hj hfj => BC.Value.Endable.mono_live h₁ hd (hend j hj hfj), hτ⟩
+
+/-- `filter_le` grows along a weakening of the context that kills no live lifetime. -/
+theorem BC.LftSet.filterLe_mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
+    (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a) (μ : Option Lifetime) {Α Α' : BC.LftSet}
+    (hA : Α ⊆ Α') : BC.LftSet.filterLe Ξ μ Α ⊆ BC.LftSet.filterLe Ξ' μ Α' := by
+  intro β hβ
+  rcases BC.LftSet.filterLe_ctxLe h₁ β (BC.LftSet.filterLe_mono hA hβ) with h | h
+  · exact h
+  · obtain ⟨hl, -⟩ := BC.LftSet.mem_filterLe.mp hβ
+    cases β with
+    | none => exact absurd hl id
+    | some b =>
+        cases hd _ h with
+        | mem hn => exact absurd hl hn
+
+mutual
+/-- `endable_dying` moves along a weakening of the context that kills no live lifetime, and to a
+    larger enclosing set. -/
+theorem Value.EndableDying.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
+    (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a)
+    (hlive : ∀ x, x ∈ Ξ.live → x ∈ Ξ'.live) :
+    ∀ {v : Value} {Α Α' : BC.LftSet}, Α ⊆ Α' → v.EndableDying D Δ Ξ Α →
+      v.EndableDying D Δ Ξ' Α'
+  | .lit _ _, _, _, _, _ => trivial
+  | .var _ v, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .tuple vs, _, _, hA, h => Values.EndableDying.mono_live h₁ hd hlive (vs := vs) hA h
+  | .mutBorrow _ α₀ _ _ _ v, _, _, hA, h =>
+      ⟨fun hdd => BC.Subtype.mono h₁ (h.1 (hd _ hdd)),
+        Value.EndableDying.mono_live h₁ hd hlive (v := v)
+          (BC.LftSet.filterLe_mono_live h₁ hd (some α₀) hA) h.2⟩
+  | .deadMutBorrow .., _, _, _, _ => trivial
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v, _, _, _, h =>
+      Value.EndableDying.mono_live h₁ hd hlive (v := v) (subset_refl _) h
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v, _, _, hA, h =>
+      Value.EndableDying.mono_live h₁ hd hlive (v := v)
+        (BC.LftSet.filterLe_mono_live h₁ hd (some α₀) hA) h
+  | .mutLoan .., _, _, hA, h => fun hdd => (h (hd _ hdd)).mono_live h₁ hd hA
+  | .cyclicMutLoan .., _, _, _, _ => trivial
+  | .virtualMutLoan _ _ v _ _, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .fakeMutLoan _ v, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .shrLoan vis _ _ v, _, _, hA, h => by
+      cases vis with
+      | true => exact Value.EndableDying.mono_live h₁ hd hlive (v := v) (Finset.insert_subset_insert _ hA) h
+      | false => exact Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .shrBorrow .., _, _, _, _ => trivial
+  | .deadShrBorrow .., _, _, _, _ => trivial
+  | .resBorrow _ _ _ _ _ _ β₀ _ _ _, _, _, hA, h =>
+      ⟨fun hdd => (h.1 (hd _ hdd)).mono_live h₁ hd
+          (BC.LftSet.filterLe_mono_live h₁ hd (some β₀) hA),
+        fun hdd => BC.Subtype.mono h₁ (h.2 (hd _ hdd))⟩
+  | .activatedResBorrow _ _ _ _ v, _, _, hA, h =>
+      Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ _, _, _, hA, h => fun hdd =>
+      ⟨BC.Subtype.mono h₁ (h (hd _ hdd)).1, (h (hd _ hdd)).2.mono_live h₁ hd
+        (BC.LftSet.filterLe_mono_live h₁ hd (some β₀) hA)⟩
+  | .resLoan _ _ α₀ _ _ v _ _ _ _ _, _, _, hA, h =>
+      ⟨fun hr => ⟨BC.Subtype.mono h₁ (h.1 ⟨hr.1, hd _ hr.2⟩).1,
+          (h.1 ⟨hr.1, hd _ hr.2⟩).2.mono h₁ fun η _ hη => hlive η hη⟩,
+        fun hdd => (h.2.1 (hd _ hdd)).mono_live h₁ hd hA,
+        Value.EndableDying.mono_live h₁ hd hlive (v := v)
+          (BC.LftSet.filterLe_mono_live h₁ hd (some α₀) hA) h.2.2⟩
+  | .activatedResLoan _ _ _ _ _ v, _, _, hA, h =>
+      Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .cyclicResLoan _ _ _ _ _ _ _ v, _, _, hA, h =>
+      ⟨fun hdd => (h.1 (hd _ hdd)).mono_live h₁ hd hA,
+        Value.EndableDying.mono_live h₁ hd hlive (v := v) (subset_refl _) h.2⟩
+  | .box v, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .bot none _, _, _, _, _ => trivial
+  | .bot (some v) _, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+  | .fnPtr .., _, _, _, _ => trivial
+  | .adt _ _ _ _ _ vs _ _ _, _, _, hA, h =>
+      Values.EndableDying.mono_live h₁ hd hlive (vs := vs) hA h
+  | .ifThenElse _ _ v _ _, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
+
+theorem Values.EndableDying.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
+    (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a)
+    (hlive : ∀ x, x ∈ Ξ.live → x ∈ Ξ'.live) :
+    ∀ {vs : List Value} {Α Α' : BC.LftSet}, Α ⊆ Α' → Values.EndableDying D Δ Ξ Α vs →
+      Values.EndableDying D Δ Ξ' Α' vs
+  | [], _, _, _, _ => trivial
+  | _ :: _, _, _, hA, ⟨h, hs⟩ =>
+      ⟨Value.EndableDying.mono_live h₁ hd hlive hA h,
+        Values.EndableDying.mono_live h₁ hd hlive hA hs⟩
+end
+
+end
+
 /-- **The `endable_dying` premise of `Reorg-EndLifetimes`**, at the entry of the
     lifetime-ending phase (regular case). Every binding, named or anonymous, in
     every frame, is read at the root path, where its enclosing set is `∅`. -/
@@ -343,7 +476,10 @@ theorem Env.ReorgInvariant.endableDying {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
   have hr : EnvRead Ω ⟨i, []⟩ p.2 :=
     .base (by simp only [Env.lookup, hi, Option.map_some]) (.base rfl rfl)
-  exact Value.endableDying_of_read hinv hfacts p.2 ⟨_, hr⟩ (hinv.wellFormed.bindingsWf p hp)
+  exact (Value.endableDying_of_read hinv hfacts p.2 ⟨_, hr⟩
+    (hinv.wellFormed.bindingsWf p hp)).mono_live (Env.extend_le_hctx _ _)
+    (fun _ h => BC.LftDead.hctx_iff.mp h) (fun x h => (Env.hctx_live_iff _ _ x).mpr h)
+    (subset_refl _)
 
 end BorrowCheck.LLBCA
 

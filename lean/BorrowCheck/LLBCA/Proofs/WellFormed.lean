@@ -19,6 +19,9 @@ public import BorrowCheck.BC.Proofs.WeakenExcept
 public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
+public import BorrowCheck.LLBCA.Proofs.Anchors
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -1102,18 +1105,31 @@ theorem Value.WellFormed.fnPtr_toPermissive {D : BC.DeclCtx} (hD : D.WellFormed)
 /-- The fields of a well-formed ADT value are well formed. -/
 theorem Value.WellFormed.adt_values {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs? : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n cons αs? τs vs ηs ζ φ).WellFormed D Δ Γ Α allowDead) :
     Values.WellFormed D Δ Γ Α vs allowDead := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hvs, _⟩ := h
   exact hvs
 
+/-- The pinned initial header of a well-formed folded value is a folded type of its own
+    type identifier. -/
+theorem Value.WellFormed.pinnedHeader_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {T : String} {n : Nat} {cons : Bool}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (h : (Value.adt T n cons (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α allowDead) :
+    ∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+      θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ := by
+  obtain ⟨T_d, -, -, hα, -⟩ := h
+  obtain ⟨-, ⟨αs₀, τs₀, hθ, -⟩, -⟩ := hα αs θ₀ rfl
+  exact ⟨αs₀, τs₀, hθ⟩
+
 /-- A well-formed folded ADT value without hidden lifetimes uses a constructor without
     existential lifetimes: its hidden list instantiates them. -/
 theorem Value.WellFormed.adt_ctorExists_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs? : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n false αs? τs vs [] ζ φ).WellFormed D Δ Γ Α allowDead)
     (hd : D.HasTypeDecl T T_d) : T_d.ctorExists n = [] := by
@@ -1136,7 +1152,7 @@ theorem adt_cons_flags_refl {cons φ : Bool} {ηs : List Lifetime} {ζ : Option 
 /-- The type arguments of a well-formed ADT value are well formed. -/
 theorem Value.WellFormed.adt_args {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs? : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n cons αs? τs vs ηs ζ φ).WellFormed D Δ Γ Α allowDead) :
     ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ := by
@@ -1671,7 +1687,7 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
       subst hget
       cases αs? with
       | none => exact ih (Values.AllValidLifetimes.get hal.2 _ hi)
-      | some αs => exact ih (Values.AllValidLifetimes.get hal.2.2.2 _ hi)
+      | some αs => exact ih (Values.AllValidLifetimes.get hal.2.2.2.2 _ hi)
 
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
@@ -1864,8 +1880,8 @@ theorem Forgettable.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       simp only [Value.hidden, List.mem_append] at hhid
       exact .adt rfl hd hshape hlenτ hm hlenvs
         (fun hc => by
-          obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-          exact ⟨αs, hsome, hlenα, hforget.change_alpha_of_inside hΑ⟩)
+          obtain ⟨αs, θ₀, hsome, hlenα, hforget⟩ := hclause hc
+          exact ⟨αs, θ₀, hsome, hlenα, hforget.change_alpha_of_inside hΑ⟩)
         rfl
         (fun k hk => ih k hk
           (BC.LftSet.allowed_extend_anchor hΑ
@@ -2356,8 +2372,8 @@ theorem Forgettable.mono_of_hidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
       have hC := BC.anchorConstraints_longer ζ ηs
       exact .adt rfl hd hshape hlenτ hm hlenvs
         (fun hc => by
-          obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-          exact ⟨αs, hsome, hlenα, hforget.mono hΓΓ'⟩)
+          obtain ⟨αs, θ₀, hsome, hlenα, hforget⟩ := hclause hc
+          exact ⟨αs, θ₀, hsome, hlenα, hforget.mono hΓΓ'⟩)
         rfl
         (fun k hk => ih k hk
           (BC.Ctx.Le.extend_anchor hΓΓ' (fun η hη => hrev η (Or.inl hη)))
@@ -2387,6 +2403,12 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     (hrev : ∀ η ∈ v.hidden, η ∈ Γ.live → η ∈ Γ'.live) :
     Forgettable D Δ Γ' Α inside v :=
   h.mono_of_hidden hΓΓ' hrev
+
+/-- Forgettability in `Γ ∪ {hidden(Ω), ∅}` gives forgettability in `Γ^Ω`. -/
+theorem Forgettable.hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet}
+    {inside : Bool} {v : Value} (h : Forgettable D Δ (Γ.extend Ω.hidden []) Α inside v) :
+    Forgettable D Δ (Env.hctx Γ Ω) Α inside v :=
+  h.mono (Env.extend_le_hctx Γ Ω) fun η _ hη => (Env.hctx_live_iff Γ Ω η).mpr hη
 
 /-- **Lowering forgettability.** A forgettability derivation in `S` moves to any context `T`
     with fewer live lifetimes and more stored constraints (e.g. `S = Γ ∪ {X, ∅}`, `T = Γ`),
@@ -2477,8 +2499,8 @@ theorem Forgettable.lower {Δ : TyVarCtx} {S T : LftCtx} {Α : BC.LftSet}
       have hC := BC.anchorConstraints_longer ζ ηs
       exact .adt rfl hd hshape hlenτ hm hlenvs
         (fun hc' => by
-          obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc'
-          exact ⟨αs, hsome, hlenα, hforget.mono hle⟩)
+          obtain ⟨αs, θ₀, hsome, hlenα, hforget⟩ := hclause hc'
+          exact ⟨αs, θ₀, hsome, hlenα, hforget.mono hle⟩)
         rfl
         (fun k hk => ih k hk
           (by
@@ -3208,9 +3230,10 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
             · simp only [Value.adt.sizeOf_spec] at hsize
               omega
             · intro hc
-              obtain ⟨αs, hsome, hlfts, htypes⟩ := h.2 hc
-              exact ⟨αs, hsome, fun α hα => hopt (hlfts α hα),
-                fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ)⟩
+              obtain ⟨αs, θ₀, hsome, hlfts, htypes, hθ⟩ := h.2 hc
+              exact ⟨αs, θ₀, hsome, fun α hα => hopt (hlfts α hα),
+                fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ),
+                BCValueAllFrozenDeep.mono hΓΓ' hθ⟩
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- Value well-formedness is preserved by lifetime-context weakening.
@@ -3415,7 +3438,8 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            exact ⟨T_d, hd, hshape, hα, hτ, hn, hc, hnc, hlen, hcompat,
+            exact ⟨T_d, hd, hshape,
+              (fun αs θ₀ he => let h := hα αs θ₀ he; ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.mono hΓΓ'⟩), hτ, hn, hc, hnc, hlen, hcompat,
               fun hc' k hk hk' => (htype hc' k hk hk').mono (hΓΓ'.kill _),
               listKey vs (fun η hη => hrev η (List.mem_append_right _ hη)) hvs hvsSize, hwfa⟩
   exact key (sizeOf v + 1) hDeadBack hrev hwf (Nat.lt_succ_self _)
@@ -3628,7 +3652,8 @@ theorem Value.WellFormed.lower {D : BC.DeclCtx} {Δ : TyVarCtx} {S T : LftCtx}
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            exact ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat,
+            exact ⟨T_d, hd, hshape,
+              (fun αs θ₀ he => let h := hα αs θ₀ he; ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.mono hle⟩), hτ, hn, hcons, hnc, hlen, hcompat,
               fun hc' k hk hk' => ((htype hc' k hk hk').mono (hle.kill _)).retarget_alpha
                 (hΑ.kill ζ),
               listKey vs hvs (fun η hη => hHL η (List.mem_append_right _ hη)) (fun hb => (hanc hb).2)
@@ -4231,9 +4256,11 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             | false =>
                 cases αs with
                 | none => simp at hshape
-                | some αs =>
+                | some hdr =>
+                    obtain ⟨αs, θ₀⟩ := hdr
                     simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
-                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs rfl) |>.symm, hlenτ.symm⟩,
+                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs θ₀ rfl).1 |>.symm,
+                      hlenτ.symm⟩,
                       fun τ hτ => (hwfa τ hτ).toL⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
@@ -4378,11 +4405,16 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .adt T n cons αs? τs vs ηs _ _ =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
-        (∀ αs', αs? = some αs' → αs'.length = T_d.lifetimes.length) ∧
+        (∀ αs' θ'₀, αs? = some (αs', θ'₀) → αs'.length = T_d.lifetimes.length ∧
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ'₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = T_d.lifetimes.length ∧ τs₀.length = T_d.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ'₀) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
         let τf := T_d.fieldTypes n
-          (if cons then List.replicate T_d.lifetimes.length none else αs?.getD []) τs
+          (if cons then List.replicate T_d.lifetimes.length none else (αs?.map Prod.fst).getD [])
+          τs
           (if cons then List.replicate (T_d.ctorExists n).length none else ηs.map some)
         vs.length = τf.length ∧
           ∀ k (hk : k < vs.length) (hk' : k < τf.length),
@@ -4516,7 +4548,8 @@ theorem Value.BCWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Val
               simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
               exact ⟨fun _ h => (List.not_mem_nil h).elim,
                 values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
               exact ⟨lftClosed_coes αs,
                 values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
@@ -4702,7 +4735,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, -, -, hlenf, hcompat, -, hvs, hwfa⟩ :=
               hwf
             simp only [Value.BCWellFormed]
-            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, hlenf, hcompat⟩, fun τ hτ => (hwfa τ hτ),
+            refine ⟨⟨T_d, hd, hshape,
+                (fun αs θ₀ he => let h := hlenα αs θ₀ he; ⟨h.1, h.2.1, h.2.2.1⟩),
+                hlenτ, hnlt, hlenf, hcompat⟩, fun τ hτ => (hwfa τ hτ),
               listKey vs hvs (by
                 simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
         | bot inner τ =>
@@ -4919,9 +4954,11 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | false =>
                 cases αs with
                 | none => simp at hshape
-                | some αs =>
+                | some hdr =>
+                    obtain ⟨αs, θ₀⟩ := hdr
                     simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
-                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs rfl) |>.symm, hlenτ.symm⟩, fun τ hτ => (hwfa τ hτ).toL⟩
+                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs θ₀ rfl).1 |>.symm,
+                      hlenτ.symm⟩, fun τ hτ => (hwfa τ hτ).toL⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-- The closed form of `Value.BCWellFormed.toBC`. -/
@@ -5067,7 +5104,7 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
       | adt T index flag αs τs vs =>
           cases flag with
           | false =>
-              obtain ⟨lfts, he, hlfts, htypes⟩ := hfrozen.2 rfl
+              obtain ⟨lfts, θ₀, he, hlfts, htypes, -⟩ := hfrozen.2 rfl
               subst αs
               simp only [Value.toBC, BCValueAllFrozenDeep]
               refine ⟨fun α hα => ?_, htypes⟩

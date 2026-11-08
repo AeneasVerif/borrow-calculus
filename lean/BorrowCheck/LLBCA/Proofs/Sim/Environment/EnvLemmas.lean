@@ -456,31 +456,31 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       (∀ {π_a : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
           {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-          PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some g'')) ∧
+          PlaceEval (Env.wfCtx Γ Ω) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Env.wfCtx Γ Ω) (some γ) (some g'')) ∧
       (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
           {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
           {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
-          PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some g'')))
+          PlaceEval (Env.wfCtx Γ Ω) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Env.wfCtx Γ Ω) (some γ) (some g'')))
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval (Γ.extend Ω.hidden []) Ω π v P k w π') (hk : k = .deref γ)
-    (hpre : ∃ Q, PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
-    (hcov : ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x) :
-    ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π', BC.LftLe (Γ.extend Ω.hidden []) (some γ) x := by
+    (h : PlaceEval (Env.wfCtx Γ Ω) Ω π v P k w π') (hk : k = .deref γ)
+    (hpre : ∃ Q, PlaceEval (Env.wfCtx Γ Ω) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
+    (hcov : ∃ x ∈ Ω.alphaAt (Env.wfCtx Γ Ω) π, BC.LftLe (Env.wfCtx Γ Ω) (some γ) x) :
+    ∃ x ∈ Ω.alphaAt (Env.wfCtx Γ Ω) π', BC.LftLe (Env.wfCtx Γ Ω) (some γ) x := by
   have hsl : EnvRead Ω (π_s ++ [PathElem.loan]) v_s :=
     PlaceEval.read_endpoint (Γ := Γ) (P := []) (k := .immut)
       (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl)) hs
-  have hliveH : BC.LftLive (Γ.extend Ω.hidden []) γ := BC.LftCtx.live_extend_nil hlive
-  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x →
-      ¬ BC.LftDead (Γ.extend Ω.hidden []) x :=
+  have hliveH : BC.LftLive (Env.wfCtx Γ Ω) γ := (Env.wfCtx_live_iff Γ Ω γ).mpr (Or.inl hlive)
+  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe (Env.wfCtx Γ Ω) (some γ) x →
+      ¬ BC.LftDead (Env.wfCtx Γ Ω) x :=
     fun hx hd => (hd.leDead hx).not_live hliveH
   have hfilter : ∀ {α₀ : Lifetime} {Α : BC.LftSet},
-      BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some α₀) →
-      (∃ x ∈ Α, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x) →
-      ∃ x ∈ BC.LftSet.filterLe (Γ.extend Ω.hidden []) (some α₀) Α,
-        BC.LftLe (Γ.extend Ω.hidden []) (some γ) x := by
+      BC.LftLe (Env.wfCtx Γ Ω) (some γ) (some α₀) →
+      (∃ x ∈ Α, BC.LftLe (Env.wfCtx Γ Ω) (some γ) x) →
+      ∃ x ∈ BC.LftSet.filterLe (Env.wfCtx Γ Ω) (some α₀) Α,
+        BC.LftLe (Env.wfCtx Γ Ω) (some γ) x := by
     intro α₀ Α hα₀ ⟨x, hx, hγx⟩
     exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hliveH, hα₀, x, hx, hγx⟩,
       BC.LftLe.refl rfl⟩
@@ -538,7 +538,7 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine ih rfl ⟨_, hQ.then
         (.derefShrBorrow rfl hread hallow (.base rfl rfl))⟩ ?_
       obtain ⟨π_l, vis', β', v_l', hl', hα₀β, -⟩ := hwf.sbToSlH hr
-      have hγβ : BC.LftLe (Γ.extend Ω.hidden []) (some γ) β' := by
+      have hγβ : BC.LftLe (Env.wfCtx Γ Ω) (some γ) β' := by
         rcases hallow with hm | ⟨γ', hγ', hle''⟩
         · cases hm
         · injection hγ' with hγ'

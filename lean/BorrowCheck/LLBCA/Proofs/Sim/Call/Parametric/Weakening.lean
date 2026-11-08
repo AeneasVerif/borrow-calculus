@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Parametric.BCWeakening
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-!
@@ -200,8 +202,8 @@ theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih
     exact .adt he hd hshape hlenτ' hm hlenvs
       (fun hc => by
-        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.tyVarMono hΔ.forget⟩) ih
+        obtain ⟨αs, θ₀, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, θ₀, hsome, hlenα, hforget.tyVarMono hΔ.forget⟩) ih
   case bot => intros; exact .bot (by assumption)
   case resLoan =>
     intros; rename_i hv ht _ hf ih

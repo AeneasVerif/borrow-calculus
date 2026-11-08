@@ -164,9 +164,13 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     | true => simpa only [Value.toBC, Value.symbols, BC.Value.symbols, ↓reduceIte, Finset.empty_union] using ih
     | false =>
         cases αs with
-        | none | some αs =>
+        | none =>
             simp only [Value.toBC, Value.symbols, BC.Value.symbols, Bool.false_eq_true, ↓reduceIte]
-            exact Finset.subset_union_left
+            exact Finset.subset_union_right.trans Finset.subset_union_left
+        | some hd =>
+            obtain ⟨αs, θ₀⟩ := hd
+            simp only [Value.toBC, Value.symbols, BC.Value.symbols, Bool.false_eq_true, ↓reduceIte]
+            exact Finset.subset_union_right.trans Finset.subset_union_left
   case ifThenElse =>
     intro s b v τ_i_0 τ ih
     cases b with

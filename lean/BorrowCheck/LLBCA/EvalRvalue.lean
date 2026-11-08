@@ -63,7 +63,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
-      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+      {n : Nat} {cons : Bool} {αs? : Option AdtHeader}
       {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool},
       v = .adt T n cons αs? τs vs ηs ζ φ →
@@ -213,10 +213,11 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Adt: the copy may get any well-formed header justified by the
       copied fields (BC may copy an ADT through a shared view whose
-      annotations differ from the value's). -/
+      annotations differ from the value's); a folded copy is pinned at that
+      header. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))}
+      {αs? αs'? : Option AdtHeader}
       {τs τs' : List BC.Value} {υs υs' : List Value} {φ φ' : Bool},
       v = .adt T n cons αs? τs υs [] none φ →
       v' = .adt T n cons' αs'? τs' υs' [] none φ' →
@@ -230,7 +231,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (cons' = false →
-        ∃ αs', αs'? = some αs' ∧
+        ∃ αs', αs'? = some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
@@ -313,7 +314,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
-      Copy D Δ Γ v v' →
+      Copy D Δ (Env.hctx Γ Ω) v v' →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Literal -/
@@ -427,7 +428,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
@@ -446,9 +447,9 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω₁ p .immut (.shrBorrow ℓ α₀ τ₀ α τ) π_b →
       EnvRead Ω₁ π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
-      LftGe Γ α₀ β →
-      PlaceEval (Γ.extend Ω₁.hidden []) Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      LftGe (Env.hctx Γ Ω₁) α₀ β →
+      PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
@@ -464,8 +465,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
-      PlaceEval (Γ.extend Ω₁.hidden []) Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →

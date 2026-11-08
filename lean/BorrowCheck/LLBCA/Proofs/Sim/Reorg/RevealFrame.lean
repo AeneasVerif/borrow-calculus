@@ -147,8 +147,9 @@ theorem Value.Frozen.substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ Γ' : BC
   | .adt _ _ cons αs? τs vs _ _ _, h => by
       simp only [Value.substLifetimes, Value.Frozen] at h ⊢
       refine ⟨Values.Frozen.substLifetimes_perm ρ hρ vs h.1, fun hc => ?_⟩
-      obtain ⟨αs, rfl, hα, hτ⟩ := h.2 hc
-      refine ⟨αs.map (fun α => α.map ρ), rfl, ?_, ?_⟩
+      obtain ⟨αs, θ₀, rfl, hα, hτ, hθ⟩ := h.2 hc
+      refine ⟨αs.map (fun α => α.map ρ), θ₀.substLifetimes ρ, rfl, ?_, ?_,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ hθ⟩
       · intro α hα'
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα'
         exact BC.LftFrozenOpt.map_perm ρ hρ (hα a ha)
@@ -211,7 +212,7 @@ theorem Env.varsFrozen_substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ₀ : B
 /-- Unfolding a folded value in place (its fields kept) keeps the frozenness of the `var`
     payloads: the payloads of the unfolded value are those of the folded one. -/
 theorem Env.varsFrozen_unfoldWrite {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {T : String} {n : Nat} {αs : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+    {T : String} {n : Nat} {αs : Option AdtHeader} {τs τs' : List BC.Value}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : EnvRead Ω π (.adt T n false αs τs υs ηs ζ φ))
     (hw : EnvWrite Ω π (.adt T n true none τs' υs [] none false) Ω')

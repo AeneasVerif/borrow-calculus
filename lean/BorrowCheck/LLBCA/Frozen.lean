@@ -18,6 +18,7 @@ namespace BorrowCheck.LLBCA
     frozen. The binder of a function pointer is opened with fresh lifetimes,
     which are frozen in the extended context (`BC.LftCtx.addFrozen`): they are
     instantiated with frozen lifetimes when the pointer is called. -/
+@[typst "ptypefrozen" [true, true]]
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -136,9 +137,9 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .box v => v.Frozen Γ
   | .adt _ _ cons αs? τs vs _ _ _ =>
       Values.Frozen Γ vs ∧
-      (cons = false → ∃ αs, αs? = some αs ∧
+      (cons = false → ∃ αs θ₀, αs? = some (αs, θ₀) ∧
         (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
-        ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
+        (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧ BCValueAllFrozenDeep Γ θ₀)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
   | .fnPtr _ τs τ_fn τ_fn_0 =>

@@ -89,7 +89,7 @@ def Value.Endable
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else
-        ∃ αs, αs? = some αs ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
+        ∃ αs θ₀, αs? = some (αs, θ₀) ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
   | .fnPtr .. => True

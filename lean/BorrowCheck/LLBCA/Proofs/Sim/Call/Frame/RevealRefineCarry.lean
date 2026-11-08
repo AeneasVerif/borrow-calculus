@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.CyclicRevealed
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The carried covers across a checked refinement
 
@@ -176,7 +178,7 @@ theorem Env.RevealCarry.of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lif
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F _ hk
   rw [hhid]
-  rcases EnvWrite.iterate_outFrames_offset (.base hlook (.base rfl rfl)) hroot (k + 1) with
+  rcases EnvWrite.iterate_outFrames_offset (.base hlook (.base rfl rfl)) hroot k with
     heq | ⟨π', -, hq, hr', hw'⟩
   · rw [heq]
     exact hk

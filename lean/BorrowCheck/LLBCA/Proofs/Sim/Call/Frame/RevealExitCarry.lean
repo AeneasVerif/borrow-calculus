@@ -145,7 +145,7 @@ theorem Env.RevealPayload.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {G : B
   have hfsY : y.forgetSourceAt e = none := by
     cases y with
     | adt T n cons => cases e <;> rfl
-    | pinnedMutBorrow | cyclicMutBorrow => cases e <;> rfl
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
     | _ => simp [Value.IsContentContainer] at hct₀
   have hfree₀ : r.ForgetFreeAlong (Q₀₀ ++ e :: R₀) := by
     refine hfreeY.append fun w hw => ?_

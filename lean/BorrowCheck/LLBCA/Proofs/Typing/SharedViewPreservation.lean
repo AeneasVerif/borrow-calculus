@@ -2335,11 +2335,25 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             Αw hret (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hkv hη))) (Values.WellFormed.get hwf.adt_values k hkv)
             (hfields k hkv hk')
       | folded hsource hne hs =>
-          -- TODO(selfref): `SharedSubtype-Folded` reads the BC view of the current header
-          -- `T⟨α⃗, τ⃗⟩`, which `Subtype-Adt` moves up by BC subtyping (`T⟨α⃗⟩ ≤ T⟨α⃗'⟩`); the
-          -- target header need not be below the view (no unfolding: `η⃗ ≠ []` by W). Closing
-          -- it needs a pinned initial header for folded values, as borrows pin their views.
-          sorry
+          /- `SharedSubtype-Folded` reads the pinned initial header `θ₀`, which `Subtype-Adt`
+             keeps; an unfolding step reveals no hidden lifetime and no anchor. -/
+          injection hsource with hT hn hcons hαs hτs hvs hηs hζs hφs
+          subst hcons hαs hζs hηs
+          cases cons' with
+          | true =>
+              obtain ⟨T_d, -, -, -, -, -, -, hnc, -⟩ := hwf
+              obtain ⟨-, -, hanc⟩ := hnc rfl
+              have hηnil : ηs = [] := by
+                by_contra hne'
+                exact absurd (hη hne').2 (by decide)
+              exact absurd hηnil (hne.elim id hanc)
+          | false =>
+              obtain ⟨⟨a, θ⟩, rfl⟩ : ∃ h, αs' = some h :=
+                Option.ne_none_iff_exists'.mp fun h => absurd (hshape'.mpr h) (by decide)
+              obtain ⟨rfl, -⟩ := hbcsub _ _ a θ rfl rfl
+              simp only [Bool.false_eq_true, ↓reduceIte] at hζ
+              subst hζ
+              exact .folded rfl hne hs
       | cons hsource hτ hlenτV hbccompat hlenμ hfieldsv =>
           injection hsource
           subst_vars

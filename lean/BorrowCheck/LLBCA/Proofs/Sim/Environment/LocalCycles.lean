@@ -355,7 +355,7 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
   | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {ts : List BC.Value} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].ClosedCycles) :
     (Value.adt T n cons αs ts vs ηs ζ φ).ClosedCycles := by
   refine .of_children trivial ?_

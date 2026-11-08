@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

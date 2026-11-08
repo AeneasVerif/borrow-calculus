@@ -6,7 +6,7 @@
 -/
 import BorrowCheck.BC.Syntax.Elab
 
-crate BorrowCheck.Examples.Sec01_24_MutableIterator.Ex34_MutIterNext begin
+crate BorrowCheck.Examples.Sec01_24_MutableIterator.Ex35_MutIterNext begin
   enum List<+T: Forget + Call> has Move if T: Move {
     Nil,
     Cons(T, Box<List<T>>),

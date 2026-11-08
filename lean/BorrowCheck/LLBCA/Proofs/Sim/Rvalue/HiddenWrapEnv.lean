@@ -1888,13 +1888,16 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hget : Ω.bindings[i]? = some (b, root)) (hcur : Read root P cur)
     (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
     (hfresh : ℓ' ∉ Ω.loanSet)
-    (hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅)
+    (hwfOut : out.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
     (halOut : out.AllValidLifetimes (Γ.extend Ω.hidden [])) :
     Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by
     unfold Env.lookup
     rw [hget]
     rfl
+  have hW : Env.wfCtx Γ (Ω.update i out) = Env.wfCtx Γ Ω :=
+    Env.wfCtx_congr (EnvWrite.hctx_eq (π := ⟨i, P⟩) (.base hl hwrite rfl) (.base hl hcur)
+      (by simp only [Value.folds]))
   have hhid : Γ.extend (Ω.update i out).hidden [] = Γ.extend Ω.hidden [] := by
     rw [EnvWrite.hidden_eq (π := ⟨i, P⟩) (.base hl hwrite rfl) (.base hl hcur)
       (by simp only [Value.hidden])]
@@ -1921,12 +1924,12 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
       allLive := ?_ }
-  · rw [hhid]
+  · rw [hW]
     intro p hp
     rcases hmem hp with h | rfl
     · exact hwf.bindingsWf p h
     · exact hwfOut
-  · rw [hhid]
+  · rw [hW]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
@@ -1936,35 +1939,35 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', .inl hb', hrel⟩
     · obtain ⟨ρ, c', hb'⟩ := Env.hwrap_pinnedMutBorrow_forward hl hcur hwrite hb
       exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', .inr ⟨τ_c, hb'⟩, hrel⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_mutBorrow_origin hl hcur hwrite hr
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl', hrel⟩ := hwf.mbToMlH hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
       (fun e => by cases e with | _ => rfl)
     exact ⟨ρ, vis, α_l₀, α_l, τ_f, τs, hl'', hrel⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmbH hr₀
     obtain ⟨ρ, c', hb', heq⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite hb
     exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty.hwrap_congr heq⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π, c, hr₀, heq⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite hr
     obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCmlH hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
       (fun e => by cases e with | _ => rfl)
     exact ⟨ρ, vis, α, τ_f, τs, hl'', hty.hwrap_congr heq⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_resLoan_origin hl hcur hwrite hr
     obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRbH hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
     exact ⟨ρ, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb', h₁, h₂⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b₀ τ_f_b τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
@@ -1972,14 +1975,14 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       hwf.rbToRlH hr₀
     obtain ⟨ρ, c', hl''⟩ := Env.hwrap_resLoan_forward hl hcur hwrite hl'
     exact ⟨ρ, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, c', hl'', h₁, h₂⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀, heq⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite hr
     obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrbH hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
     exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', hty.hwrap_congr heq, hsub⟩
-  · rw [hhid]
+  · rw [hW]
     intro π_b ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
@@ -2025,7 +2028,7 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have he := hwf.borrowUnique hr₀ hr₀' hw₀ hw₀'
     subst he
     exact hπ'.functional hπ
-  · rw [hhid]
+  · rw [hW]
     intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
@@ -2051,10 +2054,11 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π₀', c', -, hr₀'⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr'
     exact hwf.conditionalAgreement hr₀ hr₀'
   · unfold Env.AllValidLifetimes
+    simp only [Value.AllValidLifetimes.hctx_iff]
     rw [hhid]
     intro p hp
     rcases hmem hp with h | rfl
-    · exact hwf.allLive p h
+    · exact Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive p h)
     · exact halOut
 
 end BorrowCheck.LLBCA

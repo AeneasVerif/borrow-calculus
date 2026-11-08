@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldContext
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # Initial lifetimes after a hide
 
@@ -114,27 +116,44 @@ private theorem not_dead_of_live {x : Lifetime} (hx : x ∈ Γ'.live) : ¬ BC.Lf
   cases h with
   | mem hn => exact hn hx
 
-/-- **Node-level `hidden_pinned` for a hide.** At a node whose well-formedness and validity
-    hold in a context where every `γ ∈ γ⃗` is live and only reflexively constrained, an initial
-    lifetime of the node in `γ⃗` is shown by the node's BC view, unless the node is a dead
-    mutable borrow. -/
-theorem Value.ownInitLfts_avoid
+/-- A lifetime of `γ⃗`, live and only reflexively constrained in `Γ'`, is isolated there: among
+    the live lifetimes only itself lies below it, and only itself lies above it. -/
+theorem BC.LftCtx.isolated_of_unconstrained
     (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live)
-    (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
-    {N : Value} {Α : BC.LftSet} {ad : Bool} (hwf : N.WellFormed D Δ Γ' Α ad)
-    (hval : N.AllValidLifetimes Γ') (hview : ∀ b ∈ N.toBC.lifetimes, b ∉ γs)
-    (hdead : ∀ ℓ α₀ τ_p_0 τ_p v, N = .mutBorrow ℓ α₀ none τ_p_0 τ_p v → α₀ ∉ γs)
-    {a : Lifetime} (ha : a ∈ N.ownInitLfts) : a ∉ γs := by
-  -- below `γ`: itself or dead; above `γ`: itself
-  have hle : ∀ {x γ : Lifetime}, γ ∈ γs → x ∈ Γ'.live →
-      BC.LftLe Γ' (some x) (some γ) → x = γ := by
-    intro x γ hγ hx h
-    rcases BC.LftLe.eq_or_dead_of_le_unconstrained (hc γ hγ) h rfl with he | hd
+    (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ) :
+    (∀ γ ∈ γs, ∀ x ∈ Γ'.live, BC.LftLe Γ' (some x) (some γ) → x = γ) ∧
+      ∀ γ ∈ γs, ∀ b, BC.LftLe Γ' (some γ) b → b = some γ := by
+  refine ⟨fun γ hγ x hx h => ?_, fun γ hγ b h => ?_⟩
+  · rcases BC.LftLe.eq_or_dead_of_le_unconstrained (hc γ hγ) h rfl with he | hd
     · exact Option.some.inj he
     · exact (not_dead_of_live hx hd).elim
-  have hge : ∀ {γ : Lifetime} {b : Option Lifetime}, γ ∈ γs →
-      BC.LftLe Γ' (some γ) b → b = some γ := fun hγ h =>
-    BC.LftLe.eq_of_ge_unconstrained (hc _ hγ) (hγl _ hγ) h rfl
+  · exact BC.LftLe.eq_of_ge_unconstrained (hc _ hγ) (hγl _ hγ) h rfl
+
+/-- **Node-level `hidden_pinned` for a hide.** At a node whose well-formedness and validity
+    hold in a context where every `γ ∈ γ⃗` is live, only itself lies below it among the live
+    lifetimes, and only itself or a lifetime of `H` lies above it (the lifetimes of `H` being
+    live and only below lifetimes of `H`), an initial lifetime of the node in `γ⃗` is shown by the
+    node's BC view, unless the node is a dead mutable borrow. The view avoids `γ⃗` and `H`. -/
+theorem Value.ownInitLfts_avoid {H : List Lifetime}
+    (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live) (hHl : ∀ η ∈ H, η ∈ Γ'.live)
+    (hle : ∀ γ ∈ γs, ∀ x ∈ Γ'.live, BC.LftLe Γ' (some x) (some γ) → x = γ)
+    (hge : ∀ γ ∈ γs, ∀ b, BC.LftLe Γ' (some γ) b → b = some γ ∨ ∃ η ∈ H, b = some η)
+    (hHup : ∀ η ∈ H, ∀ b, BC.LftLe Γ' (some η) b → ∃ η' ∈ H, b = some η')
+    {N : Value} {Α : BC.LftSet} {ad : Bool} (hwf : N.WellFormed D Δ Γ' Α ad)
+    (hval : N.AllValidLifetimes Γ') (hview : ∀ b ∈ N.toBC.lifetimes, b ∉ γs ∧ b ∉ H)
+    (hdead : ∀ ℓ α₀ τ_p_0 τ_p v, N = .mutBorrow ℓ α₀ none τ_p_0 τ_p v → α₀ ∉ γs)
+    {a : Lifetime} (ha : a ∈ N.ownInitLfts) : a ∉ γs := by
+  -- above `γ ∈ γ⃗`: itself or a lifetime of `H`, which the view does not show and which is live
+  have hup : ∀ {γ b : Lifetime}, γ ∈ γs → BC.LftLe Γ' (some γ) (some b) →
+      b ∉ γs ∧ b ∉ H → False := by
+    intro γ b hγ h hb
+    rcases hge γ hγ _ h with he | ⟨η, hη, he⟩
+    · cases he
+      exact hb.1 hγ
+    · cases he
+      exact hb.2 hη
+  have hdeadc : ∀ {b : Lifetime}, BC.LftDead Γ' (some b) → b ∉ γs ∧ b ∉ H := fun hd =>
+    ⟨fun h => not_dead_of_live (hγl _ h) hd, fun h => not_dead_of_live (hHl _ h) hd⟩
   intro hγ
   cases N with
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
@@ -145,25 +164,21 @@ theorem Value.ownInitLfts_avoid
       | some b =>
           obtain ⟨hlb, -⟩ := hwf
           have hb : b ∈ Γ'.live := hval.2.1
-          have := hle hγ hb hlb
+          have := hle _ hγ _ hb hlb
           subst this
-          exact hview b (by simp [Value.toBC, BC.Value.lifetimes]) hγ
+          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
   | mutLoan vis ℓ α₀ α τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨hla, hvis, -⟩ := hwf
-      have he := hge hγ hla
-      cases he
       cases vis with
-      | true => exact hview a (by simp [Value.toBC, BC.Value.lifetimes]) hγ
-      | false => exact not_dead_of_live (hγl a hγ) (hvis rfl)
+      | true => exact hup hγ hla (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
+      | false => exact hup hγ hla (hdeadc (hvis rfl))
   | virtualMutLoan α₀ α v τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨-, hla, -⟩ := hwf
-      have he := hge hγ hla
-      cases he
-      exact hview a (by simp [Value.toBC, BC.Value.lifetimes]) hγ
+      exact hup hγ hla (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases α with
       | none => simp [Value.ownInitLfts] at ha
@@ -172,29 +187,27 @@ theorem Value.ownInitLfts_avoid
           subst ha
           obtain ⟨hlb, -⟩ := hwf
           have hb : b ∈ Γ'.live := hval.2.2.1
-          have := hle hγ hb hlb
+          have := hle _ hγ _ hb hlb
           subst this
-          exact hview b (by simp [Value.toBC, BC.Value.lifetimes]) hγ
+          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       obtain ⟨hlα, hlβ, -, hres, -⟩ := hwf
       simp only [Value.ownInitLfts, Finset.mem_union, Finset.mem_singleton] at ha
       rcases ha with rfl | ha
-      · have he := hge hγ hlα
-        cases he
-        cases res with
-        | true => exact hview a (by simp [Value.toBC, BC.Value.lifetimes]) hγ
-        | false => exact not_dead_of_live (hγl a hγ) (hres rfl)
+      · cases res with
+        | true => exact hup hγ hlα (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
+        | false => exact hup hγ hlα (hdeadc (hres rfl))
       · cases β with
         | none => simp at ha
         | some b =>
             simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
             subst ha
             have hb : b ∈ Γ'.live := hval.2.2.2.1
-            have := hle hγ hb hlβ
+            have := hle _ hγ _ hb hlβ
             subst this
             cases res with
-            | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes]) hγ
-            | false => exact hview b (by simp [Value.toBC, BC.Value.lifetimes]) hγ
+            | true => exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
+            | false => exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       cases β with
       | none => simp [Value.ownInitLfts] at ha
@@ -203,58 +216,103 @@ theorem Value.ownInitLfts_avoid
           subst ha
           obtain ⟨hlb, -⟩ := hwf
           have hb : b ∈ Γ'.live := hval.2.1
-          have := hle hγ hb hlb
+          have := hle _ hγ _ hb hlb
           subst this
-          exact hview b (by simp [Value.toBC, BC.Value.lifetimes]) hγ
+          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
-      have hβ₀ : β₀ ∈ γs := by
-        simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
-        rcases ha with rfl | rfl
-        · have he := hge hγ hlαβ
-          cases he
-          exact hγ
-        · exact hγ
-      have he := hge hβ₀ hlβ
-      subst he
-      cases res with
-      | true => exact hview β₀ (by simp [Value.toBC, BC.Value.lifetimes]) hβ₀
-      | false =>
-          cases vis with
-          | true => exact hview β₀ (by simp [Value.toBC, BC.Value.lifetimes]) hβ₀
-          | false => exact not_dead_of_live (hγl β₀ hβ₀) (hvis rfl)
+      -- the current lifetime is shown by the view or dead
+      have hβ : ∀ b, β = some b → b ∉ γs ∧ b ∉ H := by
+        intro b hb
+        subst hb
+        cases res with
+        | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+        | false =>
+            cases vis with
+            | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+            | false => exact hdeadc (hvis rfl)
+      have hβ₀H : β₀ ∉ H := fun h => by
+        obtain ⟨η, hη, he⟩ := hHup _ h _ hlβ
+        exact (hβ η he).2 hη
+      have hβ₀γ : β₀ ∉ γs := fun h => by
+        rcases hge _ h _ hlβ with he | ⟨η, hη, he⟩
+        · exact (hβ β₀ he).1 h
+        · exact (hβ η he).2 hη
+      simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
+      rcases ha with rfl | rfl
+      · rcases hge _ hγ _ hlαβ with he | ⟨η, hη, he⟩
+        · cases he
+          exact hβ₀γ hγ
+        · cases he
+          exact hβ₀H hη
+      · exact hβ₀γ hγ
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨hlb, hvis, -⟩ := hwf
-      have he := hge hγ hlb
-      cases he
       cases vis with
-      | true => exact hview a (by simp [Value.toBC, BC.Value.lifetimes]) hγ
-      | false => exact not_dead_of_live (hγl a hγ) (hvis rfl)
+      | true => exact hup hγ hlb (hview β (by simp [Value.toBC, BC.Value.lifetimes]))
+      | false => exact hup hγ hlb (hdeadc (hvis rfl))
   | _ => simp [Value.ownInitLfts] at ha
 
 end
 
 /-- **`hidden_pinned` for a hide of `γ⃗`, from the pins and the views.** In a well-formed
-    environment whose context has every `γ ∈ γ⃗` live and only reflexively constrained, whose
-    current-frame BC views avoid `γ⃗` and whose visible dead mutable borrows of the current frame
-    are pinned, no current-frame initial lifetime is in `γ⃗`. -/
-theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {Ω : Env}
+    environment `Ω` whose context `Γ'` has every `γ ∈ γ⃗` live and only reflexively constrained,
+    whose hidden lifetimes are those of `Ω₀` (unknown to `Γ'`) and `γ⃗`, whose context
+    `Env.wfCtx Γ' Ω` derives nothing more than `Env.wfCtx Γ' Ω₀` (the hide adds no anchor pair),
+    whose current-frame BC views avoid `γ⃗` and the hidden lifetimes of `Ω₀`, and whose visible
+    dead mutable borrows of the current frame are pinned, no current-frame initial lifetime is in
+    `γ⃗`. -/
+theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {Ω₀ Ω : Env}
     {γs : List Lifetime} (hwf : Env.WellFormedAndLive D Δ Γ' Ω)
     (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live)
     (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
+    (hX : ∀ x ∈ Ω₀.hidden, x ∉ Γ'.live)
+    (hhid : ∀ x, x ∈ Ω.hidden ↔ x ∈ Ω₀.hidden ∨ x ∈ γs)
+    (hle : BC.Ctx.Le (Env.wfCtx Γ' Ω) (Env.wfCtx Γ' Ω₀))
     (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω.curFrame.bindings →
-      ∀ a ∈ w.toBC.lifetimes, a ∉ γs)
+      ∀ a ∈ w.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω₀.hidden)
     (hdvp : Env.DeadVisiblePinned γs Ω) :
     ∀ x w, (BC.Binder.named x, w) ∈ Ω.curFrame.bindings → ∀ a ∈ w.initLfts, a ∉ γs := by
   intro x w hm a ha
   have hD := hwf.declsWf
-  have hγl' : ∀ γ ∈ γs, γ ∈ (Γ'.extend Ω.hidden []).live := fun γ hγ =>
-    (BC.LftCtx.extend_nil_live Γ' Ω.hidden γ).mpr (.inl (hγl γ hγ))
-  have hc' : ∀ γ ∈ γs, ∀ c ∈ (Γ'.extend Ω.hidden []).constraints, c.shorter ≠ c.longer →
-      c.shorter ≠ γ ∧ c.longer ≠ γ := fun γ hγ c hc₀ hne =>
-    hc γ hγ c (BC.LftCtx.mem_extend_nil_constraints.mp hc₀) hne
+  obtain ⟨hleΓ, hgeΓ⟩ := BC.LftCtx.isolated_of_unconstrained hγl hc
+  have hlive : ∀ y, y ∈ (Env.wfCtx Γ' Ω).live ↔ y ∈ Γ'.live ∨ y ∈ Ω₀.hidden := by
+    intro y
+    rw [Env.wfCtx_live_iff, hhid]
+    constructor
+    · rintro (h | h | h)
+      · exact .inl h
+      · exact .inr h
+      · exact .inl (hγl y h)
+    · rintro (h | h)
+      · exact .inl h
+      · exact .inr (.inl h)
+  have hγl' : ∀ γ ∈ γs, γ ∈ (Env.wfCtx Γ' Ω).live := fun γ hγ => (hlive γ).2 (.inl (hγl γ hγ))
+  have hHl : ∀ η ∈ Ω₀.hidden, η ∈ (Env.wfCtx Γ' Ω).live := fun η hη => (hlive η).2 (.inr hη)
+  have hHup : ∀ η ∈ Ω₀.hidden, ∀ b, BC.LftLe (Env.wfCtx Γ' Ω) (some η) b →
+      ∃ η' ∈ Ω₀.hidden, b = some η' := by
+    intro η hη b h
+    obtain ⟨y, hy, hym⟩ := Env.wfCtx_lftLe_hidden hX (hle.lftLe h) η rfl hη
+    exact ⟨y, hym, hy⟩
+  have hge : ∀ γ ∈ γs, ∀ b, BC.LftLe (Env.wfCtx Γ' Ω) (some γ) b →
+      b = some γ ∨ ∃ η ∈ Ω₀.hidden, b = some η := by
+    intro γ hγ b h
+    rcases Env.wfCtx_lftLe_reflect hX (hle.lftLe h) γ rfl (hγl γ hγ) with ⟨y, hy, hym⟩ | h'
+    · exact .inr ⟨y, hym, hy⟩
+    · exact .inl (hgeΓ γ hγ b h')
+  have hle' : ∀ γ ∈ γs, ∀ y ∈ (Env.wfCtx Γ' Ω).live,
+      BC.LftLe (Env.wfCtx Γ' Ω) (some y) (some γ) → y = γ := by
+    intro γ hγ y hy h
+    rcases (hlive y).1 hy with hy | hy
+    · rcases Env.wfCtx_lftLe_reflect hX (hle.lftLe h) y rfl hy with ⟨z, hz, hzm⟩ | h'
+      · cases hz
+        exact absurd (hγl γ hγ) (hX γ hzm)
+      · exact hleΓ γ hγ y hy h'
+    · obtain ⟨z, hz, hzm⟩ := Env.wfCtx_lftLe_hidden hX (hle.lftLe h) y rfl hy
+      cases hz
+      exact absurd (hγl γ hγ) (hX γ hzm)
   obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
   have hget' : Ω.bindings[i]? = some (BC.Binder.named x, w) := by
     rw [Env.bindings_eq_curFrame_append, List.getElem?_append_left hi, List.getElem?_eq_getElem hi,
@@ -264,7 +322,8 @@ theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {�
   have hrd : EnvRead Ω ⟨i, P⟩ N := .base hlook hr
   have hroot := hwf.bindingsWf _ (Env.mem_bindings_of_mem_curFrame hm)
   obtain ⟨Α', hNwf⟩ := hroot.read hr
-  exact Value.ownInitLfts_avoid hγl' hc' hNwf (hwf.allLive_read hrd)
+  exact Value.ownInitLfts_avoid hγl' hHl hle' hge hHup hNwf
+    (Value.AllValidLifetimes.wfCtx_iff.mpr (hwf.allLive_read hrd))
     (fun b hb => hviews x w hm b (Read.toBC_lifetimes_subset hr hvis hb))
     (fun ℓ α₀ τ_p_0 τ_p v he => by
       subst he

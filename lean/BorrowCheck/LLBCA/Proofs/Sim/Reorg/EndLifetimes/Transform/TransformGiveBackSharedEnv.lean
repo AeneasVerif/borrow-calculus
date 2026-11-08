@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedWrite
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -46,17 +47,17 @@ structure Env.SharedTransform
 
 private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hcl : Env.wfCtx Γ Ω = Γ) :
     Env.SharedTransform D Δ Γ Ω Ω := {
   cyclicResLoanTarget := by
     intro π vis ℓ Α_c β₀ β f ts current hr
-    obtain ⟨Α, hc⟩ := hwf.wellFormed_read_of_live hhidLive
+    obtain ⟨Α, hc⟩ := hwf.wellFormed_read_of_wfCtx_eq hcl
       (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
     exact ⟨π, vis, β, ts, current, hr, .refl (hc.to_allowDead hwf.declsWf)⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     obtain ⟨Α, hwfInner⟩ :=
-      hwf.wellFormed_read_of_live hhidLive
+      hwf.wellFormed_read_of_wfCtx_eq hcl
         (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π, vis, α, inner, hread, .refl rfl,
       Value.SharedTransform.refl (hwfInner.to_allowDead hwf.declsWf)⟩
@@ -66,7 +67,7 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
   cyclicMutBorrowTarget := by
     intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨Α, hwfInner⟩ :=
-      hwf.wellFormed_read_of_live hhidLive
+      hwf.wellFormed_read_of_wfCtx_eq hcl
         (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     exact ⟨π, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread,
       Value.SharedTransform.refl (hwfInner.to_allowDead hwf.declsWf)⟩
@@ -454,7 +455,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     {allowDead allowDead₁ : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hcl : Env.wfCtx Γ Ω = Γ)
     (hwf₁ : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ Γ ∅ allowDead₁)
     {b : Value} (hborrow : EnvRead Ω π_b b)
     (hloan : EnvRead Ω π_l
@@ -495,13 +496,13 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         cases hb <;> cases hv
       obtain ⟨P, hpath, hi⟩ := hborrow.mutBorrow_prefix_inner hr hp hn
       obtain ⟨Q, vis', β', ts', ht⟩ := hlinks.cyclicResLoanTarget hi
-      obtain ⟨Α, hc⟩ := hwf.wellFormed_read_of_live hhidLive
+      obtain ⟨Α, hc⟩ := hwf.wellFormed_read_of_wfCtx_eq hcl
         (hborrow.append (hb.read_deref (hi.append (.cyclicResLoan rfl rfl (.base rfl rfl)))))
       exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q else Q), vis', β', ts', current,
         hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
         .refl (hc.to_allowDead hwf.declsWf)⟩
     · obtain ⟨c₁, hr₁, h₁⟩ := hwrite_b.cyclicResLoanTarget_outside
-        hwf.declsWf (hwf.bindingsWf_of_live hhidLive) hborrow hborrowTransform htargetRootWf_b hr hp
+        hwf.declsWf (hwf.bindingsWf_of_wfCtx_eq hcl) hborrow hborrowTransform htargetRootWf_b hr hp
       have hl₁ := (hwrite_b.read_disjoint hdisj.symm).mpr hloan
       have hn : ¬ Path.IsPrefix π_l π := by
         intro hp
@@ -524,7 +525,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
           hle, hsteps⟩ :=
         hlinks.sharedLoanTargets.read hinnerRead husable
       obtain ⟨Α_i, hinnerWf⟩ :=
-        hwf.wellFormed_read_of_live hhidLive
+        hwf.wellFormed_read_of_wfCtx_eq hcl
           (hborrow.append (hb.read_deref (hinnerRead.append
                 (.shrLoan rfl rfl (.base rfl rfl)))))
       exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q' else Q'),
@@ -533,11 +534,11 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
           (Read.givenBack_inner_intro htarget),
         hle, hsteps.toSharedTransform hwf.declsWf
           (hinnerWf.to_allowDead hwf.declsWf) fun η hη =>
-            hhidLive η ((hborrow.append (hb.read_deref (hinnerRead.append
+            Env.live_of_wfCtx_eq hcl ((hborrow.append (hb.read_deref (hinnerRead.append
               (.shrLoan rfl rfl (.base rfl rfl))))).hidden_subset η hη)⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside
-          hwf.declsWf (hwf.bindingsWf_of_live hhidLive) hborrow hborrowTransform
+          hwf.declsWf (hwf.bindingsWf_of_wfCtx_eq hcl) hborrow hborrowTransform
           htargetRootWf_b hread hprefix
       have hloan₁ :=
         (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -576,7 +577,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       obtain ⟨Q', β', σ_p_0, σ_p, σ_c_0, σ_c, htarget, htrace⟩ :=
         hlinks.cyclicLinks.borrowTarget hinnerRead
       obtain ⟨Α_i, hinnerWf⟩ :=
-        hwf.wellFormed_read_of_live hhidLive
+        hwf.wellFormed_read_of_wfCtx_eq hcl
           (hborrow.append (hb.read_deref (hinnerRead.append
                 (.cyclicMutBorrow rfl rfl (.base rfl rfl)))))
       exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q' else Q'),
@@ -586,7 +587,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         Value.SharedTransform.refl (hinnerWf.to_allowDead hwf.declsWf)⟩
     · obtain ⟨v₁_c, hread₁, ht₀₁⟩ :=
         hwrite_b.cyclicMutBorrowTarget_outside
-          hwf.declsWf (hwf.bindingsWf_of_live hhidLive) hborrow hborrowTransform
+          hwf.declsWf (hwf.bindingsWf_of_wfCtx_eq hcl) hborrow hborrowTransform
           htargetRootWf_b hread hprefix
       have hloan₁ :=
         (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -613,6 +614,7 @@ def Env.AllShrBorrowFixedLive
 private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
       UsableSharedLifetime Γ α →
       ∃ π' vis' β inner', EnvRead Ω' π' (.shrLoan vis' ℓ β inner') ∧
@@ -720,7 +722,7 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
       hsource hloan hallow hinner ih =>
       subst hsource
       obtain ⟨π_l, vis₀, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
-        hwf.sbToSl hroot
+        hwf.sbToSl_le hcl hroot
       have hloanPath : π_out = π_l :=
         hwf.slUnique hloan₀ hloan
       subst π_out
@@ -878,6 +880,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
     (hSharedBorrow : ∀ {π ℓ α₀ τ₀ β τ'}, EnvRead Ω' π (.shrBorrow ℓ α₀ τ₀ β τ') →
       ∃ π₀ α τ, EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ))
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -893,7 +896,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         SharedSubtypeVT D Δ Γ v_l' τ₀ :=
-  Env.sbToSl_of_live_targets_of hSharedLoan hSharedBorrow hwf.sbToSl hlive
+  Env.sbToSl_of_live_targets_of hSharedLoan hSharedBorrow (hwf.sbToSl_le hcl) hlive
 
 /-- `Env.SharedTransform.sbToSl` with the source shared-borrow links supplied directly. -/
 theorem Env.SharedTransform.sbToSlOf {Δ : TyVarCtx}
@@ -928,6 +931,7 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (htransform : Env.SharedTransform D Δ Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -943,7 +947,7 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
         BC.LftLe Γ (some α₀) β' ∧
         SharedSubtypeVT D Δ Γ v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hr
-  apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hlive hr
+  apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hcl hlive hr
   intro π k a₀ initial β current hread
   obtain ⟨π₀, α, τ, hs, hle, hsub⟩ := htransform.sharedBorrowOrigin hread
   exact ⟨π₀, α, τ, hs⟩

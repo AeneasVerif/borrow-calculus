@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -15,7 +17,7 @@ namespace BorrowCheck.LLBCA
 theorem PlaceEval.sharedPreparationChild_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v child : Value}
     {Q : Projs} {e : PathElem} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (hp : PlaceEval Γ Ω pre v Q .immut (.adt T n cons αs τs vs ηs ζ φ) π)
     (he : v.sharedPreparationChild = some (e, child)) :
     PlaceEval Γ Ω (pre ++ [e]) child Q .immut (.adt T n cons αs τs vs ηs ζ φ) π := by
@@ -48,19 +50,19 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
     {pre : Path} {v w : Value} {initial base refined target : BC.Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v initial)
-    (hw : initial.WellFormedV D Δ.toBC) (hl : initial.AllValidLifetimes (Γ.extend Ω.hidden []))
-    (hlb : base.AllValidLifetimes (Γ.extend Ω.hidden []))
-    (hb : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) initial base)
-    (hctor : BC.SourceConstructorRefines D (Γ.extend Ω.hidden []) base refined)
-    (hr' : EnvRead Ω' pre w) (hnew : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w refined)
-    (ht : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) refined target) :
-    ∃ η, SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w η ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) η initial ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) η target ∧
+    (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v initial)
+    (hw : initial.WellFormedV D Δ.toBC) (hl : initial.AllValidLifetimes (Env.wfCtx Γ Ω))
+    (hlb : base.AllValidLifetimes (Env.wfCtx Γ Ω))
+    (hb : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) initial base)
+    (hctor : BC.SourceConstructorRefines D (Env.wfCtx Γ Ω) base refined)
+    (hr' : EnvRead Ω' pre w) (hnew : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w refined)
+    (ht : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) refined target) :
+    ∃ η, SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w η ∧
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) η initial ∧
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) η target ∧
       (∀ Ξ, initial.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ initial → BCValueAllFrozenDeep Ξ η) ∧
-      BC.SourceConstructorRefines D (Γ.extend Ω.hidden []) initial η := by
+      BC.SourceConstructorRefines D (Env.wfCtx Γ Ω) initial η := by
   obtain ⟨w₀, hr₀, hold₀⟩ :=
     hprep.preparation.shared_observation_le hinv (BC.Ctx.Le.refl _) hr hold
   cases hr₀.det hr'
@@ -68,11 +70,12 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   have hhid : Ω'.hidden = Ω.hidden := hprep.refinement.hidden_eq
   have hwf : Env.WellFormedAndLive D Δ Γ Ω' := by
     simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
-  have hwfH : Env.WellFormedAndLive D Δ (Γ.extend Ω.hidden []) Ω' := by
+  have hwfH : Env.WellFormedAndLive D Δ (Env.wfCtx Γ Ω) Ω' := by
     have h := hwf.extend_hidden (by simpa only [Env.consAnonList_nil] using hi.hiddenWf.not_live)
     rwa [hhid] at h
   obtain ⟨η, hc, hv, hs⟩ := SharedSubtypeVT.source_constructor_pullback hwfH
-    (by rw [hhid, BC.LftCtx.extend_hidden_idem]) hi.borrowDepAcyclic hr' hl hlb
+    (by rw [Env.wfCtx_eq_extend, Env.wfCtx_eq_extend, hhid, BC.LftCtx.extend_hidden_idem])
+    hi.borrowDepAcyclic hr' hl hlb
     ((hb.closed_iff hwf.declsWf).mp hw.closed) hb hctor hold₀ hnew
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -114,27 +117,27 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts))
-    (hview : SharedSubtypeVT D Δ (Γ.extend Ω.hidden [])
+    (hview : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω)
       (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
       (.resLoan (some a) promise current b future))
-    (ha : BC.LftLive (Γ.extend Ω.hidden []) a)
+    (ha : BC.LftLive (Env.wfCtx Γ Ω) a)
     (hwread : EnvRead Ω' (pre ++ [PathElem.loan]) w)
-    (hnew : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w η)
-    (hbelow : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) η current)
-    (htarget : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) η target)
-    (hα : BC.LftGe (Γ.extend Ω.hidden []) (some a) a')
-    (hβ : BC.LftLe (Γ.extend Ω.hidden []) b b')
+    (hnew : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w η)
+    (hbelow : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) η current)
+    (htarget : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) η target)
+    (hα : BC.LftGe (Env.wfCtx Γ Ω) (some a) a')
+    (hβ : BC.LftLe (Env.wfCtx Γ Ω) b b')
     (hp : BC.Compat D promise promise')
-    (hf : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) future future')
+    (hf : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) future future')
     (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
     ∃ xs, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs)) ∧
-      SharedSubtypeVT D Δ (Γ.extend Ω.hidden [])
+      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω)
         (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs))
         (.resLoan (some a) promise η b future) ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) (.resLoan (some a) promise η b future)
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) (.resLoan (some a) promise η b future)
         (.resLoan (some a) promise current b future) ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) (.resLoan (some a) promise η b future)
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) (.resLoan (some a) promise η b future)
         (.resLoan a' promise' target b' future') ∧
       (∀ Ξ, (BC.Value.resLoan (some a) promise current b future).AllValidLifetimes Ξ →
         (BC.Value.resLoan (some a) promise η b future).AllValidLifetimes Ξ) ∧

@@ -832,6 +832,15 @@
 #let phiddenwf(g, o) = $#box[#raw("hidden_wf")$(#g, #o)$]$
 #let panchorshidden(v) = $#box[#raw("anchors_hidden")$(#v)$]$
 #let pvacollapse(r, g, o) = $#box[#raw("va_collapse")$(#r, #g, #o)$]$
+#let panchors(x) = $#box[#raw("anchors")$(#x)$]$
+#let preach(o, z) = $#box[#raw("reach")]_(#o) (#z)$
+#let pprot(g, o) = $#box[#raw("prot")$(#g, #o)$]$
+#let pfrz(g, o) = $#box[#raw("frz")$(#g, #o)$]$
+#let pchain(o, a) = $#box[#raw("chain")]_(#o) (#a)$
+#let panchorsacyclic(o) = $#box[#raw("anchors_acyclic")$(#o)$]$
+#let lhext(g, o) = $#g^(#o)$
+/// The context of the local well-formedness of Ω (Lean `Env.wfCtx`): Γ ∪ {hidden(Ω), ∅}
+#let lwfctx(g, o) = lextend(g, phidden(o), nil)
 /// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
 #let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
 /// Fold anchors in container contents dead with the container: anchors_contained(Γ, v)
@@ -1129,6 +1138,12 @@
 
 /// The value contains only concrete, non-optional frozen lifetimes.
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
+
+/// Every inspected lifetime of a BC type is frozen: frozen_type(Γ, τ)
+#let ptypefrozen(gamma, t) = $#box[#raw("frozen_type")] thin (#gamma, #t)$
+
+/// Extension of a lifetime context with live and frozen lifetimes: Γ ∪ {β⃗}^frozen
+#let laddfrozenv(g, bs) = $#g union {#bs}^#kw("frozen")$
 
 #let pvaluewf(dctx, delta, gamma, value) = $#box[#raw("well_formed")] thin (#dctx, #delta, #gamma, #value)$
 

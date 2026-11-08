@@ -111,7 +111,7 @@ private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
 
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
     (h : WriteRead (.adt T n cons αs τs vs ηs ζ φ) (.field i :: Pi) out) :
@@ -137,7 +137,7 @@ private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
 private theorem ToBC.cons_set {T : String} {n : Nat}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {μs : List BC.Value}
     {i : Nat} {v : Value} {μ : BC.Value}
     (hlen : vs.length = μs.length)

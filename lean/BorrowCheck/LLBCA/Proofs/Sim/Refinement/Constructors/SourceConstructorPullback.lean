@@ -617,12 +617,12 @@ theorem SharedSubtypeVT.pending_current
     every value having shared views `initial ⊑ base` and `target` has a shared
     view refining `initial` and bounding `target`. The shared core of the value
     is a common all-valid lower bound of both views, so the BC pullback
-    applies to it. The context `Γ` already contains `hidden(Ω)` (`hΓ`), as the
-    local well-formedness of the bindings is checked in `Γ ∪ {hidden(Ω), ∅}`. -/
+    applies to it. The context `Γ` is its own `Env.wfCtx Γ Ω` (`hΓ`), as the
+    local well-formedness of the bindings is checked in `Env.wfCtx Γ Ω`. -/
 theorem SharedSubtypeVT.source_constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
@@ -634,7 +634,7 @@ theorem SharedSubtypeVT.source_constructor_pullback
   have hD := hwf.declsWf
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   rw [hΓ] at hvw
-  have hvl := hwf.allLive_of_envRead hr
+  have hvl := hwf.allLive_read_wfCtx hr
   rw [hΓ] at hvl
   have hσ := v.sharedCore_shared D Δ Γ hvw
   have hicl : initial.Closed :=
@@ -642,7 +642,7 @@ theorem SharedSubtypeVT.source_constructor_pullback
   obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD (hold.wellFormedWF hD hvw) hicl hli hlb hbc
     (Value.sharedCore_allLive hvl)
     (hwf.accessCoherent_of_valid (fun h => by
-      have hl := hwf.allLive_of_envRead h
+      have hl := hwf.allLive_read_wfCtx h
       rwa [hΓ] at hl) hacyc hr hσ)
     ((hvw.weak hD).sharedCore_wf hD) hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
   exact ⟨ζ, hc, hσ.trans hD hvw hs, ht⟩

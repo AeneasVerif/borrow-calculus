@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -75,10 +77,13 @@ theorem Value.rel_forgetFreeAlong_back
     the target to one of the source; it keeps the children both ways, the visible children,
     the forgettability sources, the hard initial lifetimes, and does not turn a mutable borrow
     into a node with hard lifetimes. At a visible path, a typed container of the target comes
-    from one of the source (`hcont`) whose covers keep their BC view (`hcov`). -/
-theorem Env.OuterRevealedCovered.of_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    from one of the source (`hcont`) whose covers keep their BC view (`hcov`).
+    Here `hW` transports the
+    `Env.wfCtx` of the source to the target. -/
+theorem Env.OuterRevealedCovered.of_rel_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω)
     (hchild : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' → v'.childAt e = some c' →
       ∃ c, v.childAt e = some c ∧ Rel c c')
     (hchild' : ∀ {v v' : Value} {e : PathElem} {c : Value}, Rel v v' → v.childAt e = some c →
@@ -113,12 +118,35 @@ theorem Env.OuterRevealedCovered.of_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     ⟨a, hhard hurel ha, hfz, fun h' => hh ((hhid a).mpr h')⟩
   obtain ⟨w', hw', hwe⟩ := hcov e c c' hyc hyc' hcrel R₁ w hw
   refine ⟨R₁, R₂, w', hR, hw', Α, inside, ?_⟩
-  rw [hwe, BC.LftCtx.extend_nil_congr Γ hhid]
+  rw [hwe, hW]
   exact hf
 
-end
 
-/-! ## Node swaps and node insertions -/
+/-- `Env.OuterRevealedCovered.of_rel_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
+theorem Env.OuterRevealedCovered.of_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (hchild : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' → v'.childAt e = some c' →
+      ∃ c, v.childAt e = some c ∧ Rel c c')
+    (hchild' : ∀ {v v' : Value} {e : PathElem} {c : Value}, Rel v v' → v.childAt e = some c →
+      ∃ c', v'.childAt e = some c' ∧ Rel c c')
+    (hvc : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' →
+      v'.visibleChildAt e = some c' → ∃ c, v.visibleChildAt e = some c)
+    (hfs : ∀ {v v' : Value} {e : PathElem}, Rel v v' → v'.forgetSourceAt e = none →
+      v.forgetSourceAt e = none)
+    (hhard : ∀ {v v' : Value}, Rel v v' → v'.hardInitLfts ⊆ v.hardInitLfts)
+    (hmb : ∀ {v v' : Value}, Rel v v' → ∀ ℓ α₀ α τ_p_0 τ_p w,
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → v'.hardInitLfts = ∅)
+    (hroots : ∀ x r', (BC.Binder.named x, r') ∈ Ω'.outFrames.bindings →
+      ∃ r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings ∧ Rel r r' ∧
+        (∀ Q₀ y y', r'.VisibleAlong Q₀ → Read r Q₀ y → Read r' Q₀ y' → Rel y y' →
+          y'.IsContentContainer → y.IsContentContainer ∧
+            ∀ e c c', y.childAt e = some c → y'.childAt e = some c' → Rel c c' →
+              ∀ R w, Read c R w → ∃ w', Read c' R w' ∧ w'.toBC = w.toBC)) :
+    Env.OuterRevealedCovered D Δ Γ Ω' :=
+  Env.OuterRevealedCovered.of_rel_wfCtx h
+    hhid (Env.wfCtx_congr_hidden Γ hhid) hchild hchild' hvc hfs hhard hmb hroots
 
 theorem Value.VisibleAlong.of_append {v : Value} {P S : PathElems} (h : v.VisibleAlong (P ++ S)) :
     v.VisibleAlong P := by
@@ -281,13 +309,19 @@ theorem Write.read_fwd_swap_of {Q : BC.Value → Prop} {v v' n nv w : Value} {P 
       exact ⟨v₁', hwR.readback, hpre T v₁ v₁' rfl hv₁ hwT hq⟩
     · exact ⟨w, (Write.read_disjoint_value hw ⟨hPR, hRP⟩).mpr hrw, hq⟩
 
+end
+
+/-! ## Node swaps and node insertions -/
+
 /-- **`outer_revealed_covered` across a node swap that carries the covers**: replacing, in a
     binding, a node `n` by a node `nv` with the same children, no more forgettability sources and
     no hard initial lifetime keeps `outer_revealed_covered`, when no typed container appears at
     or below the written path `P` at a visible path (`P` is not visible, or `nv` is a leaf that
     is not a typed container), and the writes at and below an ancestor-or-self of `P` keep the
-    forgettability of its BC view (`hpre`). The typed containers above `P` keep their head. -/
-theorem Env.OuterRevealedCovered.swap_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    forgettability of its BC view (`hpre`). The typed containers above `P` keep their head.
+    Here `hW` transports the
+    `Env.wfCtx` of the source to the target. -/
+theorem Env.OuterRevealedCovered.swap_of_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root')
@@ -297,9 +331,10 @@ theorem Env.OuterRevealedCovered.swap_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hhard : nv.hardInitLfts = ∅)
     (hpre : ∀ (R T : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool), P = R ++ T →
       Read root R x → Write x T nv x' →
-      BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside x.toBC →
-      BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside x'.toBC)
-    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+      BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside x.toBC →
+      BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside x'.toBC)
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ (Ω.update i root') = Env.wfCtx Γ Ω) :
     Env.OuterRevealedCovered D Δ Γ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
   have hh₀ : a ∉ Ω.hidden := fun h' => hh ((hhid a).mpr h')
@@ -307,7 +342,7 @@ theorem Env.OuterRevealedCovered.swap_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   · obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
       h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh₀⟩
     refine ⟨R₁, R₂, w, hR, hw₁, Α, inside, ?_⟩
-    rw [BC.LftCtx.extend_nil_congr Γ hhid]
+    rw [hW]
     exact hf
   have hw₀ : w₀ = root := Option.some.inj (hlw.symm.trans hl)
   subst w₀
@@ -367,11 +402,52 @@ theorem Env.OuterRevealedCovered.swap_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   obtain ⟨c₃, hc₃, hcw⟩ := Read.cons_iff.mp hrest'
   obtain rfl : c₃ = c' := Option.some.inj (hc₃.symm.trans hyc)
   refine ⟨R₁, R₂, w', hR, hcw, Α, inside, ?_⟩
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
+  rw [hW]
   exact hf'
 
+/-- `Env.OuterRevealedCovered.swap_of_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
+theorem Env.OuterRevealedCovered.swap_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
+    (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
+    (hr : Read root P n) (hw : Write root P nv root')
+    (hP : ¬ root.VisibleAlong P ∨ (¬ nv.IsContentContainer ∧ ∀ e, nv.childAt e = none))
+    (hchild : ∀ e, nv.childAt e = n.childAt e)
+    (hfs : ∀ e, nv.forgetSourceAt e = none → n.forgetSourceAt e = none)
+    (hhard : nv.hardInitLfts = ∅)
+    (hpre : ∀ (R T : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool), P = R ++ T →
+      Read root R x → Write x T nv x' →
+      BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside x.toBC →
+      BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside x'.toBC)
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ (Ω.update i root') :=
+  Env.OuterRevealedCovered.swap_of_wfCtx h hl hr hw hP hchild hfs hhard hpre
+    hhid (Env.wfCtx_congr_hidden Γ hhid)
+
 /-- **`outer_revealed_covered` across a node swap**: `Env.OuterRevealedCovered.swap_of` for a node
-    `nv` with the BC view of `n`; the covers keep their BC views (`Write.toBC_congr`). -/
+    `nv` with the BC view of `n`; the covers keep their BC views (`Write.toBC_congr`).
+    Here `hW` transports the
+    `Env.wfCtx` of the source to the target. -/
+theorem Env.OuterRevealedCovered.swap_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
+    (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
+    (hr : Read root P n) (hw : Write root P nv root')
+    (hP : ¬ root.VisibleAlong P ∨ (¬ nv.IsContentContainer ∧ ∀ e, nv.childAt e = none))
+    (hchild : ∀ e, nv.childAt e = n.childAt e)
+    (hfs : ∀ e, nv.forgetSourceAt e = none → n.forgetSourceAt e = none)
+    (hhard : nv.hardInitLfts = ∅) (hto : nv.toBC = n.toBC)
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ (Ω.update i root') = Env.wfCtx Γ Ω) :
+    Env.OuterRevealedCovered D Δ Γ (Ω.update i root') :=
+  h.swap_of_wfCtx hl hr hw hP hchild hfs hhard (fun R T x x' _ _ hT hx hwx hf => by
+    subst hT
+    obtain ⟨m, hm, hmT⟩ := hr.split
+    obtain rfl : m = x := Read.det hm hx
+    rw [hwx.toBC_congr hmT hto]
+    exact hf) hhid hW
+
+/-- `Env.OuterRevealedCovered.swap_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
 theorem Env.OuterRevealedCovered.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
@@ -382,12 +458,8 @@ theorem Env.OuterRevealedCovered.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hhard : nv.hardInitLfts = ∅) (hto : nv.toBC = n.toBC)
     (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ (Ω.update i root') :=
-  h.swap_of hl hr hw hP hchild hfs hhard (fun R T x x' _ _ hT hx hwx hf => by
-    subst hT
-    obtain ⟨m, hm, hmT⟩ := hr.split
-    obtain rfl : m = x := Read.det hm hx
-    rw [hwx.toBC_congr hmT hto]
-    exact hf) hhid
+  Env.OuterRevealedCovered.swap_wfCtx h hl hr hw hP hchild hfs hhard hto
+    hhid (Env.wfCtx_congr_hidden Γ hhid)
 
 theorem Value.visibleAlong_append_read {v w : Value} {A B : PathElems}
     (h : v.VisibleAlong (A ++ B)) (hr : Read v A w) : w.VisibleAlong B := by
@@ -540,14 +612,16 @@ theorem Write.forgetFreeAlong_insert_back {v v' n k : Value} {P T : PathElems} {
     node `n` of a binding, a node `k` whose only child is `n`, which is not a typed container, has
     no hard initial lifetime and the BC view of `n`, keeps `outer_revealed_covered`. A path through
     `k` is a path of the source with the step into `k` removed, and the covers keep their BC
-    views (`Write.toBC_congr`). -/
-theorem Env.OuterRevealedCovered.insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    views (`Write.toBC_congr`). Here `hW` transports the
+    `Env.wfCtx` of the source to the target. -/
+theorem Env.OuterRevealedCovered.insert_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {root root' n k : Value} {P : PathElems} {e₀ : PathElem}
     (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P k root')
     (hk : ∀ e c, k.childAt e = some c → e = e₀ ∧ c = n) (hk₀ : k.childAt e₀ = some n)
     (hnc : ¬ k.IsContentContainer) (hhard : k.hardInitLfts = ∅) (hto : k.toBC = n.toBC)
-    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ (Ω.update i root') = Env.wfCtx Γ Ω) :
     Env.OuterRevealedCovered D Δ Γ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
   have hh₀ : a ∉ Ω.hidden := fun h' => hh ((hhid a).mpr h')
@@ -555,7 +629,7 @@ theorem Env.OuterRevealedCovered.insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   · obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
       h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh₀⟩
     refine ⟨R₁, R₂, w, hR, hw₁, Α, inside, ?_⟩
-    rw [BC.LftCtx.extend_nil_congr Γ hhid]
+    rw [hW]
     exact hf
   have hw₀ : w₀ = root := Option.some.inj (hlw.symm.trans hl)
   subst w₀
@@ -563,11 +637,11 @@ theorem Env.OuterRevealedCovered.insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   subst r'
   have hcov : ∀ {R₁ R₂ : PathElems} {w : Value} {Α : BC.LftSet} {inside : Bool},
       R = R₁ ++ R₂ → Read c' R₁ w →
-      BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC →
+      BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w.toBC →
       ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c' R₁ w ∧ ∃ Α inside,
-        BC.Forgettable D Δ.toBC (Γ.extend (Ω.update i root').hidden []) Α inside w.toBC :=
+        BC.Forgettable D Δ.toBC (Env.wfCtx Γ (Ω.update i root')) Α inside w.toBC :=
     fun {R₁ R₂ w Α inside} hR hw₁ hf => ⟨R₁, R₂, w, hR, hw₁, Α, inside, by
-      rw [BC.LftCtx.extend_nil_congr Γ hhid]
+      rw [hW]
       exact hf⟩
   have hZ : Read root' (Q₀ ++ e :: R) u' := hy'.append (Read.cons_iff.mpr ⟨c', hyc, hu⟩)
   by_cases hPQ : P <+: Q₀
@@ -707,6 +781,19 @@ theorem Env.OuterRevealedCovered.insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         rw [hwe]
         exact hf
 
+/-- `Env.OuterRevealedCovered.insert_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
+theorem Env.OuterRevealedCovered.insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {root root' n k : Value} {P : PathElems} {e₀ : PathElem}
+    (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
+    (hr : Read root P n) (hw : Write root P k root')
+    (hk : ∀ e c, k.childAt e = some c → e = e₀ ∧ c = n) (hk₀ : k.childAt e₀ = some n)
+    (hnc : ¬ k.IsContentContainer) (hhard : k.hardInitLfts = ∅) (hto : k.toBC = n.toBC)
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ (Ω.update i root') :=
+  Env.OuterRevealedCovered.insert_wfCtx h hl hr hw hk hk₀ hnc hhard hto
+    hhid (Env.wfCtx_congr_hidden Γ hhid)
+
 theorem PathElems.Disjoint.append_right {P Q : PathElems} (h : PathElems.Disjoint P Q)
     (S : PathElems) : PathElems.Disjoint P (Q ++ S) := by
   refine ⟨fun hP => ?_, fun hQ => h.2 ((List.prefix_append Q S).trans hQ)⟩
@@ -717,15 +804,17 @@ theorem PathElems.Disjoint.append_right {P Q : PathElems} (h : PathElems.Disjoin
 /-- **`outer_revealed_covered` across a write off the typed containers**: replacing, in a binding,
     a leaf `n` by a leaf `nv` that is not a typed container, at a path `P` along which no node is
     a typed container, keeps `outer_revealed_covered`: a typed container of the target lies off
-    `P`, and so does everything below it. -/
-theorem Env.OuterRevealedCovered.write_offContainers {D : BC.DeclCtx} {Δ : TyVarCtx}
+    `P`, and so does everything below it. Here `hW` transports the
+    `Env.wfCtx` of the source to the target. -/
+theorem Env.OuterRevealedCovered.write_offContainers_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root')
     (hnc : ∀ Q y, Q <+: P → Read root Q y → ¬ y.IsContentContainer)
     (hleaf : ¬ nv.IsContentContainer ∧ ∀ e, nv.childAt e = none)
     (hnleaf : ∀ e, n.childAt e = none)
-    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ (Ω.update i root') = Env.wfCtx Γ Ω) :
     Env.OuterRevealedCovered D Δ Γ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
   have hh₀ : a ∉ Ω.hidden := fun h' => hh ((hhid a).mpr h')
@@ -733,7 +822,7 @@ theorem Env.OuterRevealedCovered.write_offContainers {D : BC.DeclCtx} {Δ : TyVa
   · obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
       h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh₀⟩
     refine ⟨R₁, R₂, w, hR, hw₁, Α, inside, ?_⟩
-    rw [BC.LftCtx.extend_nil_congr Γ hhid]
+    rw [hW]
     exact hf
   have hw₀ : w₀ = root := Option.some.inj (hlw.symm.trans hl)
   subst w₀
@@ -769,8 +858,22 @@ theorem Env.OuterRevealedCovered.write_offContainers {D : BC.DeclCtx} {Δ : TyVa
   obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
     h x root Q₀ e R y' c' u' hmem₀ hvis₀ hy₀ hct hyc hu hfree₀ hmb ⟨a, ha, hfz, hh₀⟩
   refine ⟨R₁, R₂, w, hR, hw₁, Α, inside, ?_⟩
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
+  rw [hW]
   exact hf
+
+/-- `Env.OuterRevealedCovered.write_offContainers_wfCtx` from the hidden lifetimes alone. Read off the
+    body `Γ ∪ {hidden(Ω), ∅}` (`Env.wfCtx_congr_hidden`). -/
+theorem Env.OuterRevealedCovered.write_offContainers {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
+    (h : Env.OuterRevealedCovered D Δ Γ Ω) (hl : Ω.lookup i = some root)
+    (hr : Read root P n) (hw : Write root P nv root')
+    (hnc : ∀ Q y, Q <+: P → Read root Q y → ¬ y.IsContentContainer)
+    (hleaf : ¬ nv.IsContentContainer ∧ ∀ e, nv.childAt e = none)
+    (hnleaf : ∀ e, n.childAt e = none)
+    (hhid : ∀ a, a ∈ (Ω.update i root').hidden ↔ a ∈ Ω.hidden) :
+    Env.OuterRevealedCovered D Δ Γ (Ω.update i root') :=
+  Env.OuterRevealedCovered.write_offContainers_wfCtx h hl hr hw hnc hleaf hnleaf
+    hhid (Env.wfCtx_congr_hidden Γ hhid)
 
 end BorrowCheck.LLBCA
 

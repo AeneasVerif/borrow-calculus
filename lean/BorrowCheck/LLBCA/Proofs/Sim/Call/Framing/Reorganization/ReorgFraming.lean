@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RuntimeFramin
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OpaquePayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

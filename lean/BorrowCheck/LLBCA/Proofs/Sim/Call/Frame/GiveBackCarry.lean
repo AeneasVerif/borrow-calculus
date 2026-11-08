@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The kill-step carry across the moving steps of the cleanup run
 
@@ -501,10 +503,11 @@ theorem Env.mem_hidden_of_mem_iterate_outFrames {Ω : Env} {a : Lifetime} (k : N
 
 /-- Proof-only: the facts of a state of the cleanup run that re-type the moved content
     (`Env.CallerKillStepsBelow.of_state`): its bindings are well formed in `K`, with valid
-    lifetimes, and its anonymous bindings droppable in `K`. -/
+    lifetimes, its anonymous bindings droppable in `K`, and its fold anchors outside bottoms dead
+    in `K` (`hidden_wf_end`). -/
 def Env.CleanupFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (Ω : Env) : Prop :=
   (∀ p ∈ Ω.bindings, p.2.WellFormed D Δ K ∅ true) ∧ Env.AnonDroppable D Δ K Ω ∧
-    ∃ Γv, ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv
+    (∀ p ∈ Ω.bindings, p.2.AnchorsDead K) ∧ ∃ Γv, ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv
 
 theorem Env.CleanupFacts.congr_hidden {K : BC.LftCtx} {X Y : List Lifetime} {Ω : Env}
     (hXY : ∀ a, a ∈ Y ↔ a ∈ X) (h : Env.CleanupFacts D Δ (K.extend X []) Ω) :
@@ -520,7 +523,7 @@ theorem Env.CallerKillStepsBelow.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime}
     (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω) (hX : ∀ a ∈ Ω.hidden, a ∈ X)
     (hres : Env.CallerContainerBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω) π) :
     Env.CallerKillStepsBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω) π := by
-  obtain ⟨hwfb, hanon, Γv, hval⟩ := hf
+  obtain ⟨hwfb, hanon, -, Γv, hval⟩ := hf
   exact Env.CallerKillStepsBelow.of_state hD
     (fun p hp => hwfb p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
     (fun p hp => hval p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
@@ -535,9 +538,9 @@ theorem Env.CallerKillStepsBelow.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime}
 def Env.KillCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω Ω' : Env) (π : Path) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-    Env.CallerKillSteps D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k + 1] Ω) →
-    ∀ π' : Path, π'.pos + Env.outOffset (k + 1) Ω = π.pos → π'.projs = π.projs →
-      Env.CallerKillStepsBelow D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k + 1] Ω') π'
+    Env.CallerKillSteps D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k] Ω) →
+    ∀ π' : Path, π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
+      Env.CallerKillStepsBelow D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k] Ω') π'
 
 /-- **The carry across a step made of one lowering write**, given the clauses below it. -/
 theorem Env.KillStepsCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
@@ -545,7 +548,7 @@ theorem Env.KillStepsCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new.toBC old.toBC)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π) :
     Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk =>
-  (hk.iterate_write (k + 1) hr hw hsub (fun π' hp hq _ => hin k F hF hk π' hp hq)).mono_hidden hhid
+  (hk.iterate_write k hr hw hsub (fun π' hp hq _ => hin k F hF hk π' hp hq)).mono_hidden hhid
 
 /-- **The carry across a step made of two lowering writes**, the first one writing no mutable
     borrow, given the clauses below the second one. -/
@@ -557,9 +560,9 @@ theorem Env.KillStepsCarry.two_writes {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new₁.toBC old₁.toBC)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π₁) :
     Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk => by
-  have h₁ := hk.iterate_write (k + 1) hr₀ hw₀ hsub₀ (fun _ _ _ hw' => .of_noMutBorrow hw' hno₀)
-  refine (h₁.iterate_write (k + 1) hr₁ hw₁ hsub₁ (fun π' hp hq _ => ?_)).mono_hidden hhid
-  exact hin k F hF hk π' (by rw [← EnvWrite.outOffset_eq hw₀ (k + 1)]; exact hp) hq
+  have h₁ := hk.iterate_write k hr₀ hw₀ hsub₀ (fun _ _ _ hw' => .of_noMutBorrow hw' hno₀)
+  refine (h₁.iterate_write k hr₁ hw₁ hsub₁ (fun π' hp hq _ => ?_)).mono_hidden hhid
+  exact hin k F hF hk π' (by rw [← EnvWrite.outOffset_eq hw₀ k]; exact hp) hq
 
 
 end BorrowCheck.LLBCA.Call

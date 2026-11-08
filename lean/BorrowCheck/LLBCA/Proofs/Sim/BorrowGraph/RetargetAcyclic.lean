@@ -4,6 +4,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetDefs
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+public import BorrowCheck.LLBCA.Proofs.WfCtxP1
 
 @[expose] public section
 
@@ -629,8 +630,8 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
           obtain ⟨Q₀, β₀, β, σ_p, w_c, hread₀, htrace₀⟩ :=
             hsub.mutBorrowOrigin hinner
           obtain ⟨Q', γ, τ'_p, w'_c, hread', htrace', hge, hpromise, hsteps⟩ :=
-            (hsub.mutBorrowTargets hD hroot (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
-              (Or.inr (List.mem_flatMap.mpr ⟨b, List.mem_of_getElem? hget, hη⟩)))).read hread₀
+            (hsub.mutBorrowTargets hD hroot (fun η hη => (Env.wfCtx_live_iff Γ Ω η).2
+                (Or.inr (List.mem_flatMap.mpr ⟨b, List.mem_of_getElem? hget, hη⟩)))).read hread₀
           have hanchor : EnvRead Ω' π (.mutBorrow id α₀ α τ_p_0 τ_p inner) :=
             .base hlook hinner
           have htargetRead : EnvRead Ω' ⟨π.pos, Q'⟩

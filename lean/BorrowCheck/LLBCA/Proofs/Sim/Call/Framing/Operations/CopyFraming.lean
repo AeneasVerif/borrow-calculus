@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -63,36 +65,6 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ, ht, hf⟩ := h.forget hc
       exact ⟨τ, ht, hf.mono hfr⟩)
 
-/-- Copy depends on semantic lifetime order, not on the frozen-set field. -/
-theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
-    (h : Copy D Δ Γ v v') :
-    Copy D Δ Γ' v v' := by
-  induction h with
-  | lit hs ht => exact .lit hs ht
-  | literalValue hs ht htags => exact .literalValue hs ht htags
-  | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
-  | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
-  | ifThenElse hs ht hc hcompat hvalid ih =>
-      exact .ifThenElse hs ht ih hcompat
-        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
-  | var hs ht hc h ih => exact .var hs ht hc ih
-  | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
-  | tuple hs ht hl h ih => exact .tuple hs ht hl ih
-  | adt hs ht hl h hd hshape hex hφ hlenτ hcompat hfold ih =>
-      refine .adt hs ht hl ih hd hshape hex hφ hlenτ hcompat fun hc => ?_
-      obtain ⟨αs', hαs', hlenα, hn, hvalid, hfields⟩ := hfold hc
-      exact ⟨αs', hαs', hlenα, hn, BC.Value.AllValidLifetimes.monoLive hlive hvalid,
-        fun τf hτf k hk hk' => HasType.mono hΓ (hfields τf hτf k hk hk')⟩
-  | shrLoan hs h ih => exact .shrLoan hs ih
-  | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
-  | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih
-  | botSkip hs h ih => exact .botSkip hs ih
-  | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
-  | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
-  | fnPtr hs ht hshape hsub hvalid =>
-      exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
-
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its
 operational derivation and full counted environment return to ambient Γ.
@@ -112,7 +84,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hal : BC.Value.AllValidLifetimes Γ τ)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
-      Copy D Δ Γ v out ∧ out.toBC = τ' ∧
+      Copy D Δ (Γ.extend Ω.hidden []) v out ∧ out.toBC = τ' ∧
       Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) ∧
       (∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
         Read p.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -155,7 +127,10 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         intro x hx
         rw [Env.hidden_consAnon, hcopied.hidden_nil, List.nil_append] at hx
         exact hhidΞ x hx) hout
-  exact ⟨out, copy_mono hback (fun _ ha => ha) hcopied, hto, houtAmbient, houtVars⟩
+  exact ⟨out, copy_mono (BC.Ctx.Le.extend_nil_mono hback hhidΞ hhid)
+    (fun a h => (BC.LftCtx.extend_nil_live Γ Ω.hidden a).2
+      ((BC.LftCtx.extend_nil_live Ξ Ω.hidden a).1 h)) hcopied,
+    hto, houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/
@@ -188,7 +163,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.AnonDroppable.congr_hidden (fun a => by
         simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil,
           List.nil_append]) hanon,
-      houter.consAnonList (held' := out :: held) (fun q hq => hq)⟩,
+      (houter.stored.consAnonList (held' := out :: held) (fun q hq => hq)).toOuterFrozen
+        (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil hcopied.hidden_nil))⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow,
       hhw.consAnon hcopied.hidden_nil hcopied.anchorsHidden,
@@ -199,7 +175,10 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil,
           List.nil_append]),
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _)⟩
-  exact ⟨out, .copy rfl hp hcopied rfl,
+  have hcopiedH : Copy D Δ (Env.hctx Γ (Env.consAnonList held Ω)) v out :=
+    copy_mono (Env.extend_le_hctx Γ _)
+      (fun x hx => (Env.hctx_live_iff Γ _ x).mpr hx) hcopied
+  exact ⟨out, .copy rfl hp hcopiedH rfl,
     houtInv, hto, houtVars⟩
 
 /-- The actual body-context constructor supplies both contextual inputs to

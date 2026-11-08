@@ -56,6 +56,7 @@ theorem EnvWrite.allValid
     Env.AllValidLifetimes Γ Ω' := by
   have he := hwrite.hidden_eq hread hh
   unfold Env.AllValidLifetimes at hall ⊢
+  simp only [Value.AllValidLifetimes.hctx_iff] at hall ⊢
   rw [he]
   cases hread with
   | base hlook hinner =>
@@ -172,9 +173,9 @@ theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
 theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
-    (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid (Γ.extend Ω.hidden []) := by
+    (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid (Env.wfCtx Γ Ω) := by
   intro π v hr
-  exact ((hn.read hr).monoLive fun a h => (BC.LftCtx.extend_nil_live Γ _ a).2 (Or.inl h)
+  exact ((hn.read hr).monoLive fun a h => (Env.wfCtx_live_iff Γ _ a).2 (Or.inl h)
     ).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf)
 
 private theorem Write.pendingFutureValid_root {v v' new : Value} {Q : PathElems}

@@ -191,7 +191,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {τs μs : List BC.Value}
     (hfn : v.FnPtrShaped) (h : v.toBC = .cons T n τs μs) :
-    (∃ (αs? : Option (List (Option Lifetime))) (vs : List Value) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool),
+    (∃ (αs? : Option AdtHeader) (vs : List Value) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool),
       v = .adt T n true αs? τs vs ηs ζ φ ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),

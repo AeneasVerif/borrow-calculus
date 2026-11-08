@@ -56,10 +56,10 @@ theorem Forgettable.overwritable_of_wellFormed
     {v : Value} {π : Path} {allowDead : Bool}
     (hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v)
     (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
-    (hwf : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ allowDead)
+    (hwf : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ allowDead)
     (hal : v.AllValidLifetimes (Γ.extend Ω.hidden [])) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
-  have hwf : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true := hwf.to_allowDead hEnv.declsWf
+  have hwf : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true := hwf.to_allowDead hEnv.declsWf
   /- The context `Ξ` varies: Forgettable-Adt checks the fields of a folded value in
      `Ξ ∪ {η⃗, ζ ≤ η⃗}`, which only adds constraints since `η⃗` is hidden, hence live in `Ξ`. -/
   have key : ∀ n, ∀ {Ξ : BC.LftCtx} {v : Value} {π : Path}, (∀ η ∈ Ω.hidden, η ∈ Ξ.live) →
@@ -269,8 +269,9 @@ theorem Forgettable.overwritable_of_wellFormed
                     omega)
                   hwi hal (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
                 exact .botSome rfl hinner
-  exact key (sizeOf v + 1) (fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr hη))
-    (Nat.lt_succ_self _) hwf hal hc hr hf'
+  exact key (sizeOf v + 1) (fun η hη => (Env.wfCtx_live_iff Γ Ω η).2 (Or.inr hη))
+    (Nat.lt_succ_self _) hwf (Value.AllValidLifetimes.wfCtx_iff.mpr hal) hc hr
+    (hf'.mono (Env.extend_le_wfCtx Γ Ω) fun η _ hη => Env.extend_live_subset_wfCtx Γ Ω η hη)
 
 theorem Env.SimInvariant.overwritable_held_place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}

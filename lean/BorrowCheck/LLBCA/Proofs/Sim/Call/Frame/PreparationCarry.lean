@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealRefineCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.PreparationFrame
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The kill-step carry across the preparation of a `match`
 
@@ -36,7 +38,7 @@ theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L : F
   refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv⟩
   rw [h.refinement.hidden_eq]
   obtain ⟨hfr, hb⟩ :=
-    Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views (k + 1)
+    Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views k
   exact hk.initialViews hfr hb
 
 /-- **The carry across a cyclic preparation of a `match`**, in the step's own context: the
@@ -67,15 +69,14 @@ theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Fi
         have hwf := hinv.core.wellFormedAndLive.bindingsWf (b, v) (List.mem_of_getElem? hget)
         simp only [Env.consAnonList] at hwf
         exact .some ⟨hpq.1, hpq.2, h.ordinaryBases i v v' hl hl', hwf⟩
-  obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb
-    (k + 1)
+  obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb k
   refine hk.cyclicRepr (Γs := Γ.extend Ω.hidden []) (Γw := Γ.extend Ω.hidden [])
     (allowDead := false) hD hfrk (fun i => ?_) (fun {i b b' v v'} hg hg' => ?_)
     (BC.Ctx.Le.extend_thaw Γ Ω.hidden)
   · have := hbk i
     revert this
-    cases (Env.outFrames^[k + 1] Ω).bindings[i]? <;>
-      cases (Env.outFrames^[k + 1] Ω').bindings[i]? <;> intro hr <;> cases hr
+    cases (Env.outFrames^[k] Ω).bindings[i]? <;>
+      cases (Env.outFrames^[k] Ω').bindings[i]? <;> intro hr <;> cases hr
     · exact .none
     · rename_i hpq
       exact .some ⟨hpq.1, hpq.2.1⟩

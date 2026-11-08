@@ -11,6 +11,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsReorg
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -544,7 +546,11 @@ private theorem Value.toBC_lifetimes_endHardShrBorrows (Ξ : BC.LftCtx) :
   | .adt _ _ cons αs _ vs _ _ _ => by
       cases cons with
       | false =>
-          cases αs <;> simp only [Value.endHardShrBorrows, Value.toBC] <;> exact subset_rfl
+          cases αs with
+          | none => simp only [Value.endHardShrBorrows, Value.toBC]; exact subset_rfl
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.endHardShrBorrows, Value.toBC]; exact subset_rfl
       | true =>
           intro x hx
           simp only [Value.endHardShrBorrows, Value.toBC, BC.Value.lifetimes,
@@ -821,7 +827,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
             have hvsA : Values.AllValidLifetimes Γv vs := by
               cases αs with
               | none => exact hval.2
-              | some _ => exact hval.2.2.2
+              | some _ => exact hval.2.2.2.2
             simp only [Value.Endable] at hend ⊢
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -1080,7 +1086,7 @@ private theorem Value.endHardShrBorrows_tuple_inv
 
 private theorem Value.endHardShrBorrows_adt_inv
     {Ξ : BC.LftCtx} {v : Value} {T : String} {n : Nat} {c : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ws : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {ws : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : v.endHardShrBorrows Ξ = .adt T n c αs τs ws ηs ζ φ) :
     ∃ vs, v = .adt T n c αs τs vs ηs ζ φ ∧ ws = vs.map (Value.endHardShrBorrows Ξ) := by
@@ -1529,9 +1535,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hendTarget : BC.Env.EndLifetimes D (Γ.killSet Alpha)
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).toBC Ω'_r) :
+      (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)).toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) := by
+      (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)) := by
   have hD : D.WellFormed := hinv.wellFormed.declsWf
   let Γ' := Γ.killSet Alpha
   let Ξh := (Γ.killSet Alpha).extend Ω.hidden []
@@ -1564,12 +1570,13 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       Env.AllValidLifetimes Γ
         (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) := by
     unfold Env.AllValidLifetimes
+    simp only [Value.AllValidLifetimes.hctx_iff]
     rw [hhid]
     intro p hp
     obtain ⟨source, hsource, hb, hv⟩ :=
       hbindingSource p hp
     rw [hv]
-    exact (hinv.allValid source hsource).endHardShrBorrows
+    exact Value.AllValidLifetimes.hctx_iff.mp <| (hinv.allValid source hsource).endHardShrBorrows
   have hendable :
       Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
         ((Γ.killSet Alpha).extend
@@ -1622,7 +1629,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact (BC.LftCtx.extend_nil_live _ _ η).2
         (Or.inr (List.mem_flatMap.mpr ⟨_, hsource, hη⟩))
     have hADr := Value.anchorsDead_endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden []) _
-      sourceValue (hinv.hiddenWf.2.2.2.1 _ _ hsource)
+      sourceValue (Value.AnchorsDead.hctx_iff.mp (hinv.hiddenWf.2.2.2.1 _ _ hsource))
     exact transportForgettableBackward (hanc := hADr) (hHL := hHLr) hinv.wellFormed.declsWf
       hresult.wellFormed hrv rfl
       (hresult.subtypeBack.forgettable_leftRecCS
@@ -1648,7 +1655,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       exact hbindingsWf
     symbolicAgreement := fun hr hr' => by
       obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
@@ -1672,7 +1679,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       rw [hv'] at hs'
       exact hinv.wellFormed.conditionalAgreement hs hs'
     rlToRbH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π res vis ℓ α₀ β₀ β α p f ts current hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_resLoan_inv he.symm
@@ -1680,7 +1687,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b₀, f_b, ts_b, hb, hp, hf⟩ := hinv.wellFormed.rlToRbH hs
       exact ⟨π_b, res_b, α_b, β_b, p_b, f_b₀, f_b, ts_b, hb.endHardShrBorrows, hp, hf⟩
     rbToRlH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π res_b ℓ α₀ α β₀ β p f₀ f ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       have hv := source.endHardShrBorrows_resBorrow_inv he.symm
@@ -1690,7 +1697,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, current.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden []),
         hl.endHardShrBorrows, hp, hf⟩
     crlToCrbH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π vis ℓ A β₀ β f ts current hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_cyclicResLoan_inv he.symm
@@ -1703,7 +1710,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       rw [hc]
       exact BC.Subtype.trans hresult ht
     crbToCrlH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π ℓ A β₀ β f₀ f p ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       have hv := source.endHardShrBorrows_cyclicResBorrow_inv he.symm
@@ -1715,7 +1722,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden []),
         hl.endHardShrBorrows, BC.Subtype.trans hresult ht, hf⟩
     mlToMbH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
         hloan.endHardShrBorrows_inv
@@ -1730,7 +1737,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         hborrow.imp (fun h => h.endHardShrBorrows)
           (fun ⟨τ_c, h⟩ => ⟨τ_c, h.endHardShrBorrows⟩), hrelated⟩
     mbToMlH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π_b ℓ α_b₀ α_b τ_p_0 τ_p current hborrow
       obtain ⟨sourceBorrow, hsourceBorrow, hvalue⟩ :=
         hborrow.endHardShrBorrows_inv
@@ -1743,7 +1750,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
         hloan.endHardShrBorrows, hrelated⟩
     cmlToCmbH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π_l vis ℓ A α τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
         hloan.endHardShrBorrows_inv
@@ -1756,7 +1763,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         hborrow.endHardShrBorrows, ?_⟩
       exact endHardShrBorrows_hasType hinv hborrow htype
     cmbToCmlH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
       obtain ⟨sourceBorrow, hsourceBorrow, hvalue⟩ :=
         hborrow.endHardShrBorrows_inv
@@ -1791,7 +1798,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         (Value.endHardShrBorrows_mutBorrowId hid)
         (Value.endHardShrBorrows_mutBorrowId hid')
     sbToSlH := by
-      rw [hhid]
+      rw [Env.wfCtx_eq_extend, hhid]
       exact hshared.sbToSlOf hinv.wellFormed.sbToSlH hshrLive
   }
   exact ⟨hinv.group, hendable, hvalid,
@@ -1811,7 +1818,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     (Env.HiddenWfEnd.reorgEnd_selfref
       (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω) hinv.hiddenWf).2,
     by
-      apply Env.PinnedLinksAt.toPinnedLinks_of_hidden (Ω := Ω) _ (fun a => by rw [hhid])
+      apply Env.PinnedLinksAt.toPinnedLinks_of_hidden (Ω := Ω) _ (fun a => by show a ∈ (Ω.endHardShrBorrows Ξh).hidden ↔ _; rw [hhid])
       intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hborrow
       obtain ⟨sourceBorrow, hsourceBorrow, hvalue⟩ := hborrow.endHardShrBorrows_inv
       obtain ⟨sourceCurrent, hsourceEq, hcurrentEq⟩ :=

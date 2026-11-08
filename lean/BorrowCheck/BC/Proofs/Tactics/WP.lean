@@ -257,10 +257,69 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · intro o ho
     exact ho.1
 
-open Classical in
+/-- Eval-Match-Adt, revealing the existential lifetimes of the constructor `k`
+    as the fresh lifetimes `γs k` in its branch, with the environment of each
+    branch given by the branch. -/
+theorem wpStmt_matchAdtEx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : Place} {π : Path} {T : String} {τs : List Value} {T_d : TypeDecl}
+    {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
+    {γs : Nat → List Lifetime} {Q : Outcome → Prop}
+    (hacc : EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
+    (hdecl : D.HasTypeDecl T T_d)
+    (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
+    (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hbranches : ∀ (k : Nat) b, branches[k]? = some b →
+      Fresh (T_d.ctorExists k).length (γs k) Γ.lifetimes ∧
+      (T_d.ctorExists k ≠ [] → EnvNoShared Ω π) ∧
+      ∃ Ω_k, EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs ((γs k).map some))) Ω_k ∧
+        WPBlock D Δ (Γ.extend (γs k) []) Ω_k b Q) :
+    WPStmt D Δ Γ Ω (.match p branches) Q := by
+  classical
+  let Ωs : Nat → Env := fun k =>
+    if h : ∃ b, branches[k]? = some b then
+      Classical.choose (hbranches k _ (Classical.choose_spec h)).2.2
+    else Ω
+  have hΩs : ∀ (k : Nat) b, branches[k]? = some b →
+      EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs ((γs k).map some))) (Ωs k) ∧
+        WPBlock D Δ (Γ.extend (γs k) []) (Ωs k) b Q := by
+    intro k b hb
+    have hex : ∃ b, branches[k]? = some b := ⟨b, hb⟩
+    have hb' : Classical.choose hex = b :=
+      Option.some.inj ((Classical.choose_spec hex).symm.trans hb)
+    have hspec := Classical.choose_spec (hbranches k _ (Classical.choose_spec hex)).2.2
+    simp only [Ωs, hex, dif_pos]
+    rw [← hb']
+    exact hspec
+  let outs : Nat → Set Outcome := fun k =>
+    if h : ∃ b, branches[k]? = some b ∧
+        WPBlock D Δ (Γ.extend (γs k) []) (Ωs k) b Q then
+      Classical.choose (Classical.choose_spec h).2
+    else ∅
+  have houts : ∀ k b, branches[k]? = some b →
+      EvalBlock D Δ (Γ.extend (γs k) []) (Ωs k) b (outs k) ∧ ∀ o ∈ outs k, Q o := by
+    intro k b hb
+    have hex : ∃ b, branches[k]? = some b ∧
+        WPBlock D Δ (Γ.extend (γs k) []) (Ωs k) b Q := ⟨b, hb, (hΩs k b hb).2⟩
+    have hb' : Classical.choose hex = b :=
+      Option.some.inj ((Classical.choose_spec hex).1.symm.trans hb)
+    have hspec := Classical.choose_spec (Classical.choose_spec hex).2
+    simp only [outs, hex, dif_pos]
+    rw [← hb']
+    exact hspec
+  refine ⟨{o | Q o ∧ ∃ (k : Nat) (b : Block), branches[k]? = some b ∧ o ∈ outs k}, ?_, ?_⟩
+  · refine EvalStmt.matchAdt (γs := γs) (Γs := fun k => Γ.extend (γs k) []) rfl hacc hdecl
+      hlt hcover (fun k b hb => (hbranches k b hb).1) (fun _ _ _ => rfl)
+      (fun k b hb => (hbranches k b hb).2.1) (fun k b hb => (hΩs k b hb).1)
+      (fun k b hb => (houts k b hb).1) ?_
+    intro k b hb o ho
+    exact ⟨(houts k b hb).2 o ho, k, b, hb, ho⟩
+  · intro o ho
+    exact ho.1
+
 /-- `Eval-Match-Adt` for an ADT none of whose constructors has existential lifetimes
     (the case of the crates written in the syntax): the existential lifetimes `γ⃗_k`
-    are empty, `Γ_k = Γ`, and `no_shared` is not required. -/
+    are empty, `Γ_k = Γ`, and `no_shared` is not required: the instance
+    `γ⃗_k = []` of `wpStmt_matchAdtEx`. -/
 theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : Place} {π : Path} {T : String} {τs : List Value} {T_d : TypeDecl}
     {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
@@ -274,34 +333,14 @@ theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs [])) (Ωs k))
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b → WPBlock D Δ Γ (Ωs k) b Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
-  let outs : Nat → Set Outcome := fun k =>
-    if h : ∃ b, branches[k]? = some b ∧ WPBlock D Δ Γ (Ωs k) b Q then
-      Classical.choose (Classical.choose_spec h).2
-    else ∅
-  have houts : ∀ k b, branches[k]? = some b →
-      EvalBlock D Δ Γ (Ωs k) b (outs k) ∧ ∀ o ∈ outs k, Q o := by
-    intro k b hb
-    have hex : ∃ b, branches[k]? = some b ∧ WPBlock D Δ Γ (Ωs k) b Q :=
-      ⟨b, hb, hbranches k b hb⟩
-    have hb' : Classical.choose hex = b := by
-      exact Option.some.inj ((Classical.choose_spec hex).1.symm.trans hb)
-    have hspec := Classical.choose_spec (Classical.choose_spec hex).2
-    simp only [outs, hex, dif_pos]
-    rw [← hb']
-    exact hspec
   have hnil : ∀ k b, branches[k]? = some b → T_d.ctorExists k = [] := fun k b hb =>
     hnoex k (hlt k (PartialMap.mem_of_getElem? hb))
-  refine ⟨{o | Q o ∧ ∃ (k : Nat) (b : Block), branches[k]? = some b ∧ o ∈ outs k}, ?_, ?_⟩
-  · refine EvalStmt.matchAdt (γs := fun _ => []) (Γs := fun _ => Γ) rfl hacc hdecl hlt hcover
-      (fun k b hb => ?_) (fun _ _ _ => (LftCtx.extend_nil_nil Γ).symm)
-      (fun k b hb hne => absurd (hnil k b hb) hne) hwrite
-      (fun k b hb => (houts k b hb).1) ?_
-    · rw [hnil k b hb]
-      exact ⟨rfl, List.nodup_nil, by simp⟩
-    · intro k b hb o ho
-      exact ⟨(houts k b hb).2 o ho, k, b, hb, ho⟩
-  · intro o ho
-    exact ho.1
+  refine wpStmt_matchAdtEx (γs := fun _ => []) hacc hdecl hlt hcover
+    (fun k b hb => ⟨?_, fun hne => absurd (hnil k b hb) hne, Ωs k, hwrite k b hb, ?_⟩)
+  · rw [hnil k b hb]
+    exact ⟨rfl, List.nodup_nil, by simp⟩
+  · rw [LftCtx.extend_nil_nil]
+    exact hbranches k b hb
 
 /-- `Eval-Match-Adt` with the environment of each branch given by the branch. -/
 theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

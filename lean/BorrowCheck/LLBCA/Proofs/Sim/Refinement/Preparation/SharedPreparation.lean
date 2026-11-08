@@ -6,6 +6,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -71,7 +74,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | physical hlook hsub hcheck hwrite =>
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .subtype (EnvSubtype.update_lookup hlook hsub)
+      exact .subtype (EnvSubtype.update_lookup_wfCtx hlook hsub)
   | initial hlook hread hs hsupport hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
@@ -227,6 +230,49 @@ theorem Refine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | refl he => rw [he]
   | step hd _ ih => exact ih.trans hd.hidden_eq
 
+/-- A checked refinement step keeps `Γ^Ω`: each step keeps the anchor pairs of the replaced
+    binding (subtyping keeps them, a shared-borrow write has none, and a cyclic representation
+    relates the folds of a well-formed target to folds of the source). -/
+theorem DirectRefine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω := by
+  cases h with
+  | physical hlook hsub hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => by rw [Subtype.anchorList_eq hsub]
+  | initial hlook hread _ _ hwrite hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => (hwrite.anchorList_perm fun r hr => by
+        rw [Read.det hr hread]; exact .refl _).mem_iff
+  | current hlook hspine _ _ _ hwrite hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => (hwrite.anchorList_perm fun r hr => by
+        rw [Read.det hr hspine.read_target]; exact .refl _).mem_iff
+  | cyclic hlook hrel hcheck _ _ _ hw =>
+      rw [hw.root_eq hlook]
+      obtain ⟨-, -, -, hwfv, -⟩ := id hcheck
+      exact hcheck.hctx_eq hlook (hrel.anchorList_iff hD hwfv)
+
+/-- Checked refinement keeps `Γ^Ω`. -/
+theorem Refine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω := by
+  induction h with
+  | refl he => rw [he]
+  | step hd _ ih => exact ih.trans (hd.hctx_eq hD)
+
+/-- `Env.wfCtx` form of `DirectRefine.hctx_eq`. -/
+theorem DirectRefine.wfCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω :=
+  Env.wfCtx_congr (h.hctx_eq hD)
+
+/-- `Env.wfCtx` form of `Refine.hctx_eq`. -/
+theorem Refine.wfCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω :=
+  Env.wfCtx_congr (h.hctx_eq hD)
+
 /-- A finite checked preparation retains runtime structure and every initial
     annotation's decreasing relation, as well as the actual frame boundary.
     Invariant preservation follows from the checked refinement, not a target
@@ -234,7 +280,7 @@ theorem Refine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.InitialViews D Δ (Γ.extend Ω.hidden []) Ω Ω'
+  views : Env.InitialViews D Δ (Env.wfCtx Γ Ω) Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
 
 theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -255,7 +301,7 @@ theorem InitialPreparation.trans
   have hwf : Env.WellFormedAndLive D Δ Γ Ω₂ := by
     simpa only [Env.consAnonList_nil] using hinv₂.core.wellFormedAndLive
   have hviews := h'.views
-  rw [h.refinement.hidden_eq] at hviews
+  rw [h.refinement.wfCtx_eq hwf.declsWf] at hviews
   exact ⟨href, h.views.trans hwf.declsWf hviews hwf.bindingsWf,
     h'.frameLength.trans h.frameLength⟩
 
@@ -275,7 +321,7 @@ theorem InitialPreparation.findVarPos_eq
 theorem InitialPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧

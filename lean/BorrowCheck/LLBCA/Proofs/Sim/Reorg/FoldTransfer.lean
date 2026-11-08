@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fold
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldSubtype
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -25,7 +26,9 @@ theorem FoldValue.of_bcFold {D : BC.DeclCtx} {Δ : TyVarCtx} {Γb ΓL : BC.LftCt
       BC.Value.substSymbols η.symm (fields[k]'(hlenυs ▸ hk)))
     (hle : BC.Ctx.Le Γb (ΓL.kill ζ)) :
     FoldValue D Δ ΓL ζ γs (.adt T n true none τs υs [] none false)
-      (.adt T n false (some αs') (τs'.map (BC.Value.substSymbols η.symm)) υs γs ζ ζ.isSome) := by
+      (.adt T n false
+        (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) (τs'.map (BC.Value.substSymbols η.symm))))
+        (τs'.map (BC.Value.substSymbols η.symm)) υs γs ζ ζ.isSome) := by
   cases hfold with
   | @cons T₀ T_d n₀ αsF τs₀ τsF fields₀ τf hv₀ hv₁ hT hn hlenα hlenτ hcompat hlenγ hnd hτf
       hlenυ hsubk =>
@@ -116,8 +119,9 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       Ω.MutablePath π (.adt T n true none τs υs [] none false) ∧
       Ω.UnfoldedPath π ∧ PathElem.bot ∉ π.projs ∧
       FoldValue D Δ (hideBase Γ γs) none γs (.adt T n true none τs υs [] none false)
-        (.adt T n false (some αs') τs' υs γs none false) ∧
-      EnvWrite Ω π (.adt T n false (some αs') τs' υs γs none false) Ω' ∧
+        (.adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs none false) ∧
+      EnvWrite Ω π (.adt T n false
+        (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs none false) Ω' ∧
       (∀ k (hk : k < υs.length), υs[k].toBC.AllValidLifetimes Γ) ∧
       (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').AllValidLifetimes
         (Γ.killSet γs.toFinset) ∧
@@ -131,7 +135,7 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
   obtain ⟨i_r, Pi⟩ := π_r
   have hacc₀ : BC.EnvAccess (hideBase Γ γs) (Ω.toBCWithSymbols η) p .mut τ ⟨i_r, Pi⟩ :=
     bcEnvAccess_congr_ctx (fun _ => hh.base_live.symm) hh.le_base.2.2 hacc
-  obtain ⟨v, i_l, hpl, hto, hval, hu, hm⟩ :=
+  obtain ⟨v, i_l, hpl, hto, -, hu, hm⟩ :=
     access_toBC_mut_supported_of_namespace η.injective hwf hhw hcc hacc₀
   cases hfold with
   | cons hv₀ hv₁ hT hn hlenα hlenτ hcompat hlenγ hnd hτf hlenυ hsubk =>
@@ -153,7 +157,7 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     | base hl hrd => exact ⟨_, hl, hrd⟩
   obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
   have hvwf := (hwf.bindingsWf (b, root) hmem).mutRead (hm root hlook)
-  obtain ⟨υs, rfl, hυs⟩ := cons_of_mutable_image hvwf hval hcc
+  obtain ⟨υs, rfl, hυs⟩ := cons_of_mutable_image hvwf (hwf.allLive_read_wfCtx hr) hcc
     (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr htoBC
   -- the BC constructor is well formed, hence so are its type arguments and the new ones
   have hτwf : (BC.Value.cons T n τs fields).WellFormed D Δ.toBC :=
@@ -183,11 +187,12 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       List.getElem?_eq_getElem (hlenυs ▸ hk), Option.map_some, Option.some.injEq] at h
     exact h
   have hfold : FoldValue D Δ (hideBase Γ γs) none γs (.adt T n true none τs υs [] none false)
-      (.adt T n false (some αs') τs'L υs γs none false) :=
+      (.adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs'L)) τs'L υs γs none false) :=
     FoldValue.of_bcFold η hD
       (.cons rfl rfl hT hn hlenα hlenτ hcompat hlenγ hnd hτf hlenυ hsubk) hτwf hlenυs hυk
       hh.ctxLe_base
-  obtain ⟨Ω', hw⟩ := writeExists_of_place hpl (.adt T n false (some αs') τs'L υs γs none false)
+  obtain ⟨Ω', hw⟩ := writeExists_of_place hpl (.adt T n false
+    (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs'L)) τs'L υs γs none false)
   have hfv : (BC.Value.cons T n τs fields).AllValidLifetimes (hideBase Γ γs) :=
     access_toBCWithSymbols_valid η hwf hhw hacc₀
   have hfv' := BC.Value.AllValidLifetimes_cons.mp hfv

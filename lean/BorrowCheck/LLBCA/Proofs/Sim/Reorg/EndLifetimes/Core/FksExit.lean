@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # `frozen_kill_steps` at the exit of Reorg-EndLifetimes
 
@@ -249,6 +251,7 @@ theorem Forgettable.forgetAlong_cyclicResBorrow {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.FrozenKillSteps.killSet {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} (hgroup : BC.NoOutliveFrozen Γ Alpha) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     (h : Env.FrozenKillSteps D Δ Γ Ω) : Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω := by
+  simp only [Env.FrozenKillSteps.iff_pre] at *
   classical
   have hle := BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
     (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
@@ -277,6 +280,8 @@ theorem Env.FrozenKillStepsKeep.of_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hfks : Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω :=
     (by simpa [Env.consAnonList] using hinv.frozenKillSteps.1 :
       Env.FrozenKillSteps D Δ Γ Ω).killSet hgroup hhw.not_live
+  rw [Env.FrozenKillSteps.iff_pre] at hfks
+  rw [Env.FrozenKillStepsKeep.iff_pre]
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   have hkeep : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) α →
       BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α₀ → α ≠ none →
@@ -706,6 +711,7 @@ theorem Env.FrozenKillStepsKeepBelow.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hXfr : ∀ a ∈ X, a ∉ Γ.frozen)
     (hres : Env.TypedContainerBelow D Δ Γ X Ω π_w) :
     Env.FrozenKillStepsKeepBelow D Δ Γ X Ω π_w := by
+  rw [Env.FrozenKillStepsKeepBelow.iff_pre]
   rintro S ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, -⟩
   set K := Γ.extend X []
   have hfr : α₀ ∉ K.frozen := by
@@ -854,7 +860,7 @@ theorem Value.EndLifetimes.upToFoldedChildAt {Ξ : BC.LftCtx} {v w : Value}
       cases e with
       | field i => exact getElem?_rel_of_pointwise hlen hes i
       | _ => exact .none
-  | @adt v w T n αs αs' ts ts' vs ws ηs ζ ζ' φ hv hw hlenα hα hlenτ het hlen hes hζ =>
+  | @adt v w T n αs αs' θ₀ θ'₀ ts ts' vs ws ηs ζ ζ' φ hv hw hlenα hα hlenτ het hθ hlen hes hζ =>
       subst_vars
       cases e with
       | field i => exact getElem?_rel_of_pointwise hlen hes i
@@ -971,7 +977,7 @@ theorem Env.EndLifetimes.visiblePathUpToFolded_iff {Ξ : BC.LftCtx} {Ω Ω' : En
 
 /-- The source of a folded value through End is the same folded value header. -/
 theorem Value.EndLifetimes.foldedAdt_left_inv {Ξ : BC.LftCtx} {T : String} {n : Nat}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {w : Value}
     (h : Value.EndLifetimes D Ξ (.adt T n false αs τs υs ηs ζ φ) w) :
     ∃ αs' τs' υs' ζ', w = .adt T n false αs' τs' υs' ηs ζ' φ := by
@@ -984,13 +990,13 @@ theorem Value.EndLifetimes.foldedAdt_left_inv {Ξ : BC.LftCtx} {T : String} {n :
 
 /-- The target of a folded value through End has the same header, and related fields. -/
 theorem Value.EndLifetimes.foldedAdt_right_inv {Ξ : BC.LftCtx} {T : String} {n : Nat}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {v : Value}
     (h : Value.EndLifetimes D Ξ v (.adt T n false αs τs υs ηs ζ φ)) :
     ∃ αs' τs' υs' ζ', v = .adt T n false αs' τs' υs' ηs ζ' φ ∧
       ∀ k : Nat, Option.Rel (Value.EndLifetimes D Ξ) υs'[k]? υs[k]? := by
   cases h with
-  | adt hv hw hlenα hα hlenτ het hlen hes =>
+  | adt hv hw hlenα hα hlenτ het hθ hlen hes =>
       cases hw
       subst hv
       exact ⟨_, _, _, _, rfl, getElem?_rel_of_pointwise hlen hes⟩
@@ -1034,6 +1040,7 @@ theorem Env.ReorgInvariant.frozenKillSteps_endLifetimes {Δ : TyVarCtx}
     (hfks : Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω)
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
     Env.FrozenKillSteps D Δ (Γ.endLifetimes Alpha) Ω' := by
+  simp only [Env.FrozenKillSteps.iff_pre] at *
   have hD : D.WellFormed := hinv.wellFormed.declsWf
   have hhid : Ω'.hidden = Ω.hidden := Env.EndLifetimes.hidden_eq hend
   have hK : (Γ.endLifetimes Alpha).extend Ω'.hidden [] =
@@ -1041,7 +1048,7 @@ theorem Env.ReorgInvariant.frozenKillSteps_endLifetimes {Δ : TyVarCtx}
     rw [hhid]
     rfl
   intro π_b ℓ α₀ α τ_p_0 τ_p w' ⟨hr, hnv, hcond, hfold⟩
-  rw [hK]
+  rw [Env.wfCtx_eq_extend, hK]
   rw [hhid] at hcond
   obtain ⟨src, hsrc, hendv⟩ := Env.EndLifetimes.read_right hend hr
   obtain ⟨σ_p_0, σ_p, w, rfl, -, hendp, hendc⟩ := hendv.mutBorrow_right_inv
@@ -1101,7 +1108,8 @@ def Env.EndRel (D : BC.DeclCtx) (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω'.bindings
 
 theorem Env.EndLifetimes.endRel {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.EndLifetimes D Γ Ω Ω') : Env.EndRel D (Γ.extend Ω.hidden []) Ω Ω' := h
+    (h : Env.EndLifetimes D Γ Ω Ω') : Env.EndRel D (Γ.extend Ω.hidden []) Ω Ω' :=
+  Env.EndLifetimes.iff_extend.mp h
 
 /-- The outer frames of an End are related by it. -/
 theorem Env.EndRel.outFrames {Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Env.EndRel D Ξ Ω Ω') :
@@ -1494,7 +1502,7 @@ theorem DropCorr.insideFoldedHidingAlong {v t : Value} {Q' Q : PathElems} {α₀
 
 /-- The source of a folded value through the drop is a folded value with the same header. -/
 theorem Value.eq_adt_of_dropDeadHidden {v : Value} (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w)
-    {T : String} {n : Nat} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : v.dropDeadHidden = .adt T n false αs τs υs ηs ζ φ) :
     ∃ υs', v = .adt T n false αs τs υs' ηs ζ φ := by
@@ -1614,8 +1622,10 @@ theorem Read.dropDeadHidden_corr : ∀ (Q : PathElems) {v u : Value},
     the folded values and the hidden lists. -/
 theorem Env.FrozenKillSteps.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.FrozenKillSteps D Δ Γ Ω) : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden := by
+  simp only [Env.FrozenKillSteps.iff_pre] at *
   intro ⟨p, Q⟩ ℓ α₀ α τ_p_0 τ_p c ⟨hr, hnv, hcond, hfold⟩
-  rw [Env.hidden_dropDeadHidden] at hcond ⊢
+  rw [Env.hidden_dropDeadHidden] at hcond
+  rw [Env.wfCtx_eq_extend, Env.hidden_dropDeadHidden]
   obtain ⟨root', hl, hrd⟩ : ∃ r, Ω.dropDeadHidden.lookup p = some r ∧
       Read r Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) := by
     cases hr with
@@ -1834,7 +1844,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
         intro hh hf
         obtain ⟨hwfs, -, hstep, hri⟩ := hlast
         have hhs : ∀ a, a ∈ t.hidden ↔ a ∈ s.hidden :=
-          fun a => (DirectReorgEnd.hiddenEndStep hstep).perm.mem_iff
+          fun a => (DirectReorgEnd.hidden_perm hstep).mem_iff
         have hh' : ∀ a, a ∈ t.hidden ↔ a ∈ Ω.hidden := fun a => (hhs a).trans (hh a)
         refine ih hh' ?_
         have hctx : Ξ = (Γ.killSet Alpha).extend s.hidden [] :=

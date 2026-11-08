@@ -32,7 +32,7 @@ theorem Value.literal_toBC_compat (D : BC.DeclCtx)
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
 private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value} :
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} :
     (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape
       = BC.Shape.adt T (τs.map BC.Value.shape) := by
   cases cons with
@@ -40,7 +40,9 @@ private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
   | false =>
       cases αs with
       | none => simp only [Value.toBC, BC.Value.shape]
-      | some αs => simp only [Value.toBC, BC.Value.shape]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, BC.Value.shape]
 
 private theorem compatArgs_shape {D : BC.DeclCtx} {τs τs' : List BC.Value}
     (hlen : τs.length = τs'.length)
@@ -404,7 +406,10 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | folded hv hne hs =>
       intro hwf
       subst_vars
-      simpa only [Value.toBC] using hs.toShape
+      obtain ⟨T_d, -, -, hα, -⟩ := hwf
+      have hθ := (hα _ _ rfl).2.2.2.toShape
+      rw [← coeLft_eq_map] at hθ
+      simpa only [Value.toBC] using hθ.symm.trans hs.toShape
   | cons hv hτ hlenτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
@@ -807,10 +812,9 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | folded hv hne hs =>
       intro hwf
       subst_vars
-      have hself : BC.Value.WellFormedL D Δ.toBC _ ∧ BC.Value.Closed _ :=
-        ⟨hwf.toBC, (hwf.weak hD).toBC_closed⟩
-      simp only [Value.toBC] at hself
-      exact sharedFwd hD hs hself
+      obtain ⟨T_d, -, -, hα, -⟩ := hwf
+      have hθ := (hα _ _ rfl).2.2.1
+      exact sharedFwd hD hs ⟨hθ.toL, hθ.closed⟩
   | cons hv hτ hlenτ hcompat hlen hfields ih =>
       rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs μs φ
       intro hwf
@@ -826,7 +830,7 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
           ⟨⟨T_d, hd, by simp, ht.symm.trans hlenτ⟩, fun τ hτ => (hargs' τ hτ).1⟩
       have hwfadt : BC.Value.WellFormedL D Δ.toBC
           (.adt T ((if cons then List.replicate T_d.lifetimes.length none
-            else αs?.getD []).map BC.LftVar.ofOpt) τs) := by
+            else (αs?.map Prod.fst).getD []).map BC.LftVar.ofOpt) τs) := by
         refine BC.Value.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, ?_, ht.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
         cases cons with
@@ -834,7 +838,9 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
         | false =>
             cases αs? with
             | none => simp at hshape
-            | some αs => simpa using (hα αs rfl).symm
+            | some hdr =>
+                obtain ⟨αs, θ₀⟩ := hdr
+                simpa using (hα αs θ₀ rfl).1.symm
       have hτsC : ∀ τ ∈ τs, τ.Closed := fun τ hτ => BC.Value.WellFormed.closed _ (hargs τ hτ)
       have hτs'C : ∀ τ ∈ τs', τ.Closed := fun τ hτ => (hargs' τ hτ).2
       have hμ : ∀ k (hk : k < μs.length),

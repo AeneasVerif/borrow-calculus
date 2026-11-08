@@ -2,6 +2,9 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallerFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerFresh
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -173,7 +176,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Γ Ω out ∧
-      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) Ω out
+      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) (CallerFreshFacts D Δ Γ Ω) Ω out
 
 /-- The actual nested-call use has the stronger frozen provenance inclusion,
 not just liveness: liftContext puts all CALL-base live names in its frozen
@@ -196,7 +199,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Γ Ω out ∧
-      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) Ω out
+      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) (CallerFreshFacts D Δ Γ Ω) Ω out
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by

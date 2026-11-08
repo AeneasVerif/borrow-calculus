@@ -24,6 +24,19 @@ The remaining `MutLoansLive` predicates have **no counterpart in
 
 namespace BorrowCheck.LLBCA
 
+/-- Lean-only: `outer_frozen(Γ, Ω)` read in the stored `Γ` instead of `Γ^Ω` (`Env.OuterFrozen`).
+    It gives `Env.OuterFrozen` (`Env.OuterFramesFrozen.toHctx`), and conversely under `hidden_wf`
+    and `hidden_pinned`, which keep the hidden lifetimes out of the outer named bindings
+    (`Env.OuterFrozen.toStored`). The framing lemmas are stated with it. -/
+def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ x v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings →
+    v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen
+
+/-- `outer_frozen` in the stored `Γ` gives it in `Γ^Ω`, whose frozen lifetimes include `Γ`'s. -/
+theorem Env.OuterFramesFrozen.toHctx {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterFramesFrozen Γ Ω) :
+    Env.OuterFrozen Γ Ω :=
+  fun x v hm => (h x v hm).trans Finset.subset_union_left
+
 mutual
 /-- Every concrete mutable loan nested in a value has a live current lifetime.
     Unlike `AllValidLifetimes`, this deliberately imposes no condition on
@@ -283,11 +296,13 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
             cases αs with
             | none => exact ⟨liveOpt_mono hlive h.1, hvals vs h.2 (by simp at hsize ⊢; omega)⟩
-            | some αs =>
+            | some hd =>
+                obtain ⟨αs, θ₀⟩ := hd
                 exact ⟨hlft αs h.1,
                   fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
-                  liveOpt_mono hlive h.2.2.1,
-                  hvals vs h.2.2.2 (by simp at hsize ⊢; omega)⟩
+                  BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
+                  liveOpt_mono hlive h.2.2.2.1,
+                  hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 /-- **`frozen_lifetimes` is monotone in the frozen set.** -/

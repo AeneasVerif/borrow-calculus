@@ -14,6 +14,8 @@ public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -507,13 +509,13 @@ private theorem source_statement_step
             have hwr := Call.envWrite_wellFormed hD hwrite_r (Call.envAccess_read hacc_m) hwΩ'
               (unfold_cons_compat_exists hD hdecl hc (envAccess_wellFormed hwΩ' hacc_m))
             obtain ⟨i_r, Pi⟩ := π
-            obtain ⟨i_l, c', υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
+            obtain ⟨i_l, c', θ₀, υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
               unfold_transfer η' hinv hacc_m hdecl
             obtain ⟨heqv, -⟩ := Place.adt_agree hwfE.toWellFormed (Place.immut_of_mut hpl) hplace
             injection heqv with _ hcc'
             subst hcc'
             have hfl := ht.reveal Ξ _ (γs c') hsig (hfresh c' b hget)
-            obtain ⟨Ω₀, Ω₁, τs₁, υs₀, φ₀, hr₀, -, hpl₀, hm₀, -, hw₁, hinv₁, hsub, hall,
+            obtain ⟨Ω₀, Ω₁, θ₁, τs₁, υs₀, φ₀, hr₀, -, hpl₀, hm₀, -, hw₁, hinv₁, hsub, hall,
               hvars, hframes, hk₁⟩ := reveal_sim_framed hD hinv hacc_m hdecl hc' hpl hm hu hbot hnd
                 (hlenη ▸ hfl) hwrite_r
             have hγΓ : ∀ γ ∈ (γs c').map σ.applyLft, γ ∉ (liftContext Γ Ξ σ.applyLft).lifetimes := by
@@ -575,7 +577,7 @@ private theorem source_statement_step
             rw [hΓc] at hebody
             obtain ⟨root, hl₀, -⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
                 Read root (BC.PathElems.toLLBCA Pi)
-                  (.adt T c' false (some (αs.map (Option.map σ.applyLft))) τs₁ υs₀
+                  (.adt T c' false (some (αs.map (Option.map σ.applyLft), θ₁)) τs₁ υs₀
                     ((γs c').map σ.applyLft) none φ₀) := by
               cases place_envRead hpl₀ with
               | base hl hrd => exact ⟨_, hl, hrd⟩

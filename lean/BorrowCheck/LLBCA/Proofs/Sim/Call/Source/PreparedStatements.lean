@@ -9,6 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.LayoutSkeleton
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.BC

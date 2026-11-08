@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -129,6 +131,81 @@ theorem Env.InitialViews.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
                 simp only [List.flatMap_cons, LLBCA.InitialViews.hidden_eq hr.2,
                   ih ys (fun i => by simpa using hl (i + 1))]
   exact key Ω.bindings Ω'.bindings h
+
+mutual
+theorem InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : LLBCA.InitialViews D Δ Γ v w) : w.folds = v.folds := by
+  unfold LLBCA.InitialViews at h
+  split at h
+  case h_1 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.folds, InitialViews.folds_eq hc]
+  case h_2 => simp only [Value.folds, InitialViewsList.folds_eq h]
+  case h_3 => simp only [Value.folds, InitialViews.folds_eq h]
+  case h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.folds, InitialViews.folds_eq hc]
+  case h_10 =>
+      obtain ⟨hh, -⟩ := h
+      cases hh
+      simp only [Value.folds]
+  case h_11 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.folds, InitialViewsList.folds_eq hc]
+  case h_18 =>
+      cases h
+      rfl
+termination_by sizeOf v
+
+theorem InitialViewsList.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) :
+    Values.folds ws = Values.folds vs := by
+  cases vs with
+  | nil =>
+      cases ws with
+      | nil => rfl
+      | cons w ws => cases h
+  | cons v vs =>
+      cases ws with
+      | nil => cases h
+      | cons w ws =>
+          simp only [Values.folds, InitialViews.folds_eq h.1, InitialViewsList.folds_eq h.2]
+termination_by sizeOf vs
+end
+
+theorem Env.InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.InitialViews D Δ Γ Ω Ω') : Ω'.folds = Ω.folds := by
+  have key : ∀ (l₁ l₂ : List (Binder × Value)),
+      (∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
+        x.1 = y.1 ∧ LLBCA.InitialViews D Δ Γ x.2 y.2) l₁[i]? l₂[i]?) →
+      l₂.flatMap (fun (_, v) => v.folds) = l₁.flatMap (fun (_, v) => v.folds) := by
+    intro l₁
+    induction l₁ with
+    | nil =>
+        intro l₂ hl
+        cases l₂ with
+        | nil => rfl
+        | cons y ys => cases hl 0
+    | cons x xs ih =>
+        intro l₂ hl
+        cases l₂ with
+        | nil => cases hl 0
+        | cons y ys =>
+            have h0 := hl 0
+            simp only [List.getElem?_cons_zero] at h0
+            cases h0 with
+            | some hr =>
+                simp only [List.flatMap_cons, LLBCA.InitialViews.folds_eq hr.2,
+                  ih ys (fun i => by simpa using hl (i + 1))]
+  exact key Ω.bindings Ω'.bindings h
+
+theorem Env.InitialViews.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.InitialViews D Δ Γ Ω Ω') (Ξ : BC.LftCtx) :
+    Env.hctx Ξ Ω' = Env.hctx Ξ Ω :=
+  Env.hctx_eq_of_folds h.folds_eq
 
 theorem Env.InitialViews.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v w : Value}

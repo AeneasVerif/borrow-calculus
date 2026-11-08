@@ -1720,7 +1720,7 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
       Pi = e :: Q →
       v.childAt e = some c →
       (∀ {T : String} {n : Nat} {cons : Bool}
-        {αs : Option (List (Option BC.Lifetime))}
+        {αs : Option AdtHeader}
         {τs : List BC.Value} {υs : List Value} {f : Nat} {ηs ζ φ},
         v = .adt T n cons αs τs υs ηs ζ φ → e = .field f →
         cons = true) →
@@ -1746,7 +1746,7 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
 /-- Inversion: a nonempty unfolded path out of an ADT that selects a field
     forces the ADT to be a constructor application. -/
 theorem Value.UnfoldedPath.adt_cons {T : String} {n : Nat}
-    {cons : Bool} {αs : Option (List (Option BC.Lifetime))}
+    {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
     (h : Value.UnfoldedPath (.adt T n cons αs τs υs ηs ζ φ)
       (.field f :: Q)) :

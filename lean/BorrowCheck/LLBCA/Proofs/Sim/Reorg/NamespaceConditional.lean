@@ -125,7 +125,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty]
-    · rw [hΓ]
+    · rw [Env.wfCtx_of_hidden_nil hh]
       intro p hp
       simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
         List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -164,12 +164,14 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · intro π ℓ a₀ τ₀ a τ hr
       simpa [Value.loans] using noLoans hr
     · unfold Env.AllValidLifetimes
+      simp only [Value.AllValidLifetimes.hctx_iff]
       rw [hΓ]
       cases wrapped with
       | false | true =>
           simp [conditionalFixtureEnv, Env.bindings,
             conditionalFixtureHead, Value.AllValidLifetimes]
-  have hpin : Env.HiddenPinned (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
+  have hpin : Env.HiddenPinned .empty (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
+    refine Env.HiddenPinned.iff_pre.mpr ?_
     intro x v hm
     cases wrapped <;>
       simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
@@ -201,7 +203,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       Prod.mk.injEq, reduceCtorEq, false_and, false_or, true_and] at hm
     subst v
     exact .lit rfl
-  · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames, Env.bindings]
+  · simp [Env.OuterFrozen, conditionalFixtureEnv, Env.outFrames, Env.bindings]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl

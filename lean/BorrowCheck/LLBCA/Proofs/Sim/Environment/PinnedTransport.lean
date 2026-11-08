@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-! # Transport of the self-referential invariants
@@ -857,7 +859,7 @@ theorem EnvWrite.visiblePath_append {Ω Ω' : Env} {π : Path} {nv : Value}
         exact ⟨x, v', rfl, (hread.visibleAlong_append S).mpr ⟨hvis, hS⟩⟩
 
 /-- `hidden_pinned` makes the initial lifetime of a visible mutable borrow not hidden. -/
-theorem Env.HiddenPinned.not_hidden_of_visible {Ω : Env} (hp : Ω.HiddenPinned) {π : Path}
+theorem Env.HiddenPinned.not_hidden_of_visible {Ω : Env} (hp : Ω.HiddenPinned Γ) {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hv : Ω.VisiblePath π) :
     α₀ ∉ Ω.hidden := by
@@ -870,7 +872,7 @@ theorem Env.HiddenPinned.not_hidden_of_visible {Ω : Env} (hp : Ω.HiddenPinned)
         rw [hget] at hl
         exact (Option.some.inj hl).symm
       subst hroot
-      have hmem := hp x root' (List.mem_of_getElem? hget)
+      have hmem := Env.HiddenPinned.iff_pre.mp hp x root' (List.mem_of_getElem? hget)
       have hin := hread.mutBorrow_initLft hvis
       have : α₀ ∈ Ω.hidden.toFinset ∩ root'.initLfts :=
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hα, hin⟩
@@ -879,7 +881,7 @@ theorem Env.HiddenPinned.not_hidden_of_visible {Ω : Env} (hp : Ω.HiddenPinned)
 
 /-- The premise of `frozen_kill_steps` holds at a mutable borrow whose initial lifetime is
     hidden: `hidden_pinned` makes its path invisible. -/
-theorem Env.frozenKillPremise_of_hidden {Γ : BC.LftCtx} {Ω : Env} (hp : Ω.HiddenPinned)
+theorem Env.frozenKillPremise_of_hidden {Γ : BC.LftCtx} {Ω : Env} (hp : Ω.HiddenPinned Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hα : α₀ ∈ Ω.hidden) :
     ¬ Ω.VisiblePath π ∧ (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) :=
@@ -982,7 +984,7 @@ theorem Env.not_outsideCurFrame_consAnonList_lt {vs : List Value} {Ω : Env} {k 
     position of that field: the value-level form of `Env.InsideFoldedNotHiding`. -/
 def Value.InsideFoldedNotHidingAlong (w : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
   ∃ (Q : PathElems) (k : Nat) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
     P = Q ++ .field k :: S ∧ w.VisibleAlongUpToFolded Q ∧
     Read w Q (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧ υ.VisibleAlong S
@@ -1166,13 +1168,14 @@ theorem Env.InsideFoldedNotHiding.of_visible_read {Ω : Env} {π : Path} {v : Va
     change of the environment that keeps the hidden lifetimes, finds every pinned mutable borrow
     of the new environment in the old one, finds every mutable loan of the old environment in
     the new one, and finds every mutable borrow subject to `frozen_kill_steps` in the new
-    environment at a path of the old one where it was subject to it. The contents may differ, as
+    environment at a path of the old one where it was subject to it, provided `Env.wfCtx Γ Ω`
+    is unchanged. The contents may differ, as
     long as their BC views agree: the links and the kill-steps only type them. The live form for
     the folded values of the `h'` held bindings of the new environment comes from the live form,
     named or held (among `h`), in the old one. -/
 theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {h h' : Nat}
-    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω)
     (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
       ∃ π v_c₀, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c₀) ∧
@@ -1183,17 +1186,18 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
-      (α₀ ∈ Ω'.hidden ∨ (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen)) →
+      (α₀ ∈ Ω'.hidden.toFinset \ Env.protW Γ Ω' ∨
+        (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
-        ¬ Ω.VisiblePath π ∧ (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) ∧
-        (Ω.InsideFoldedHiding π α₀ → Ω'.InsideFoldedHiding π' α₀) ∧
+        ¬ Ω.VisiblePath π ∧ (α₀ ∈ Ω.hidden.toFinset \ Env.protW Γ Ω ∨
+          (Ω.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+        (Ω.InsideFoldedHidingChain π α₀ → Ω'.InsideFoldedHidingChain π' α₀) ∧
         (Ω'.InsideFoldedNotHiding π' α₀ →
           Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀) ∧
         (Ω'.InsideFoldedNotHidingHeld h' π' α₀ →
           Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀))
     (hf : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h' Ω' := by
-  have hext : Γ.extend Ω'.hidden [] = Γ.extend Ω.hidden [] := BC.LftCtx.extend_nil_congr Γ hH
   have hty : ∀ {Γ₀ : BC.LftCtx} {v v₀ : Value} {τ : BC.Value}, v.toBC = v₀.toBC →
       HasType D Δ Γ₀ ∅ v₀ τ → HasType D Δ Γ₀ ∅ v τ := by
     intro Γ₀ v v₀ τ he ht
@@ -1205,11 +1209,11 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π, v_c₀, hr₀, he⟩ := hpmb hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hf.1 π ℓ α₀ β_c τ_p_0 τ_p τ_c v_c₀ hr₀
     obtain ⟨π_l', hl'⟩ := hml hl
-    rw [hext]
+    rw [hW]
     exact ⟨π_l', vis, α_l, τ_f, τs, hl', hs, hty he ht⟩
   · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
     obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, hnh, -⟩ := hmb hr hnv hcond
-    rw [hext]
+    rw [hW]
     have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
     obtain ⟨hn, hs⟩ := hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
     refine ⟨fun hα => ?_, fun hα => hty he (hs hα)⟩
@@ -1220,7 +1224,7 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       · exact hty he (hf.2.2 π ℓ α₀ α τ_p_0 τ_p w₀ hr₀ hcond₀ hfold₀ hb)
   · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi
     obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, -, hnhh⟩ := hmb hr hi.not_visiblePath hcond
-    rw [hext]
+    rw [hW]
     have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
     rcases hnhh hi with hb | hb
     · exact hty he ((hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩).1 (Or.inr hb))
@@ -1230,7 +1234,7 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (`Env.selfrefLinks_transport'`). -/
 theorem Env.selfrefLinks_transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {h h' : Nat}
-    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω)
     (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
       ∃ π, EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
@@ -1250,21 +1254,25 @@ theorem Env.selfrefLinks_transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀))
     (hf : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h' Ω' := by
-  refine Env.selfrefLinks_transport' hH (fun hr => ?_) hml (fun hr hnv hcond => ?_) hf
+  refine Env.selfrefLinks_transport' hW (fun hr => ?_) hml (fun hr hnv hcond => ?_) hf
   · obtain ⟨π, hr₀⟩ := hpmb hr
     exact ⟨π, _, hr₀, rfl⟩
-  · obtain ⟨π, hr₀, hnv₀, hcond₀, hins, hnh, hnhh⟩ := hmb hr hnv hcond
-    exact ⟨π, _, hr₀, rfl, hnv₀, hcond₀, hins, hnh, hnhh⟩
+  · obtain ⟨π, hr₀, hnv₀, hcond₀, hins, hnh, hnhh⟩ :=
+      hmb hr hnv (Env.frozenKillCond_iff_pre.mp hcond)
+    exact ⟨π, _, hr₀, rfl, hnv₀, Env.frozenKillCond_iff_pre.mpr hcond₀,
+      fun hi => Env.InsideFoldedHidingChain.iff_pre.mpr
+        (hins (Env.InsideFoldedHidingChain.iff_pre.mp hi)), hnh, hnhh⟩
 
 /-- `hidden_pinned` survives a change of the environment that keeps the hidden lifetimes and
     whose named bindings are named bindings of the old environment up to initial lifetimes
     that are not hidden. -/
-theorem Env.HiddenPinned.transport' {Ω Ω' : Env} (hp : Ω.HiddenPinned)
+theorem Env.HiddenPinned.transport' {Ω Ω' : Env} (hp : Ω.HiddenPinned Γ)
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hnamed : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
       ∃ v, (BC.Binder.named x, v) ∈ Ω.bindings ∧
         ∀ a ∈ v'.initLfts, a ∈ v.initLfts ∨ a ∉ Ω.hidden) :
-    Ω'.HiddenPinned := by
+    Ω'.HiddenPinned Γ := by
+  rw [Env.HiddenPinned.iff_pre] at hp ⊢
   intro x v' hm
   obtain ⟨v, hv, hsub⟩ := hnamed x v' hm
   have h := hp x v hv
@@ -1282,11 +1290,12 @@ theorem Env.HiddenPinned.transport' {Ω Ω' : Env} (hp : Ω.HiddenPinned)
 /-- `hidden_pinned` survives a change of the environment that keeps the hidden lifetimes and
     whose named bindings are named bindings of the old environment, up to their initial
     lifetimes. -/
-theorem Env.HiddenPinned.transport {Ω Ω' : Env} (hp : Ω.HiddenPinned)
+theorem Env.HiddenPinned.transport {Ω Ω' : Env} (hp : Ω.HiddenPinned Γ)
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hnamed : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
       ∃ v, (BC.Binder.named x, v) ∈ Ω.bindings ∧ v'.initLfts ⊆ v.initLfts) :
-    Ω'.HiddenPinned := by
+    Ω'.HiddenPinned Γ := by
+  rw [Env.HiddenPinned.iff_pre] at hp ⊢
   intro x v' hm
   obtain ⟨v, hv, hsub⟩ := hnamed x v' hm
   have h := hp x v hv
@@ -1430,14 +1439,16 @@ theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCt
       {τ_p_0 τ_p : BC.Value} {u : Value}, ¬ Read w P (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
     (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {u : Value}, ¬ Read w P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u))
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    (Env.consAnon w Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon w Ω) := by
   obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon w Ω).hidden ↔ a ∈ Ω.hidden := by
     intro a
     rw [Env.hidden_consAnon, hhid, List.nil_append]
-  refine ⟨Env.HiddenPinned.transport hp hH ?_, Env.selfrefLinks_transport hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport hp hH ?_,
+    Env.selfrefLinks_transport (Env.wfCtx_congr (Env.hctx_consAnon_of_hidden_nil hhid)) ?_ ?_ ?_
+      ⟨hl, hf⟩⟩
   · intro x u hm
     rw [Env.bindings_consAnon] at hm
     rcases List.mem_cons.mp hm with he | hm
@@ -1467,20 +1478,22 @@ theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     `pinned_links` and `frozen_kill_steps`: the paths into the content lose their `deref`. -/
 theorem Env.selfrefFields_consAnon_unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} {h : Nat}
-    (hsel : (Env.consAnon (.box v) Ω).HiddenPinned ∧
+    (hsel : (Env.consAnon (.box v) Ω).HiddenPinned Γ ∧
       Env.PinnedLinks D Δ Γ (Env.consAnon (.box v) Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon (.box v) Ω)) :
-    (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
+    (Env.consAnon v Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω) := by
   obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon v Ω).hidden ↔ a ∈ (Env.consAnon (.box v) Ω).hidden := by
     intro a
     simp only [Env.hidden_consAnon, Value.hidden]
+  have hW : Env.wfCtx Γ (Env.consAnon v Ω) = Env.wfCtx Γ (Env.consAnon (.box v) Ω) :=
+    Env.wfCtx_congr (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
   have hbox : ∀ {S : PathElems} {r : Value},
       Read v S r ↔ Read (.box v) (PathElem.deref :: S) r := fun {S r} => by
     rw [Read.cons_iff]
     simp [Value.childAt]
-  refine ⟨Env.HiddenPinned.transport hp hH ?_, Env.selfrefLinks_transport hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport hp hH ?_, Env.selfrefLinks_transport hW ?_ ?_ ?_ ⟨hl, hf⟩⟩
   · intro x u hm
     rw [Env.bindings_consAnon] at hm
     rcases List.mem_cons.mp hm with he | hm
@@ -1840,7 +1853,9 @@ theorem Write.outer_eq_of_not_visibleAlong {source target new : Value} {P : Path
       | false =>
           cases αs with
           | none => exact ⟨by simp only [Value.toBC], by simp only [Value.initLfts]⟩
-          | some αs => exact ⟨by simp only [Value.toBC], by simp only [Value.initLfts]⟩
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact ⟨by simp only [Value.toBC], by simp only [Value.initLfts]⟩
       | true =>
           have hc := ih (fun h => hn (Value.visibleAlong_cons.mpr ⟨_, hget, h⟩))
           have hw₁ : Write (.adt T n true αs τs vs ηs ζ φ) [.field i] inner'
@@ -1919,12 +1934,14 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = []) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    (Env.consAnon v Ω').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    (Env.consAnon v Ω').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
       Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon v Ω') := by
   obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon v Ω').hidden ↔ a ∈ Ω.hidden :=
     Env.mem_hidden_movePlace hr hw hhid rfl
+  have hW : Env.wfCtx Γ (Env.consAnon v Ω') = Env.wfCtx Γ Ω :=
+    Env.wfCtx_congr (Env.hctx_movePlace Γ hr hw hhid)
   have hnoext : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
     intro e S he
     have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
@@ -1946,7 +1963,7 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       exact List.prefix_append _ _
     · unfold Env.OutsideCurFrame
       rw [hlen]
-  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport hW ?_ ?_ ?_ ⟨hl, hf⟩⟩
   · intro x u hm
     rw [Env.bindings_consAnon] at hm
     rcases List.mem_cons.mp hm with he | hm
@@ -2058,8 +2075,8 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 theorem Env.selfrefFields_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value} {h : Nat}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω') (hvis : Ω.VisiblePath π)
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    (Env.consAnon v Ω').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    (Env.consAnon v Ω').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
       Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon v Ω') :=
   Env.selfrefFields_moveOut hr hw hvis (fun e => by cases e with | _ => rfl) (fun he => by cases he)
     (fun he => by cases he) rfl (by simp [Value.initLfts]) hsel
@@ -2268,14 +2285,16 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
-    (hhid : nv.hidden = v_a.hidden)
+    (hfolds : nv.folds = v_a.folds)
     (hcase : Ω.VisiblePath π ∨ (nv.toBC = v_a.toBC ∧ nv.initLfts = v_a.initLfts))
     (hinit : ∀ a ∈ nv.initLfts, a ∈ v_a.initLfts ∨ a ∉ Ω.hidden)
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Ω'.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
   obtain ⟨hp, hl, hf⟩ := hsel
-  have hHeq : Ω'.hidden = Ω.hidden := hw.hidden_eq hr hhid
+  have hHeq : Ω'.hidden = Ω.hidden :=
+    hw.hidden_eq hr (by rw [Value.hidden_eq_folds, Value.hidden_eq_folds, hfolds])
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hHeq]
+  have hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω := Env.wfCtx_congr (hw.hctx_eq hr hfolds)
   have hlen := hw.curFrame_bindings_length
   have hnoext : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
     intro e S he
@@ -2303,7 +2322,7 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have he : m = old := EnvRead.det hm hq
     subst he
     exact hW.toBC_congr hmS hbc
-  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport' hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport' hW ?_ ?_ ?_ ⟨hl, hf⟩⟩
   · intro x u hm
     cases hw with
     | @base old out hlook hwrite hΩ =>
@@ -2383,6 +2402,7 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact h1 ⟨rfl, by simp⟩
       · exact ⟨q, (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hq⟩
   · intro q ℓ α₀ α τ_p_0 τ_p w hq hnv hcond
+    simp only [Env.frozenKillCond_iff_pre, Env.InsideFoldedHidingChain.iff_pre] at hcond ⊢
     have hout : Ω'.OutsideCurFrame q ↔ Ω.OutsideCurFrame q := by
       unfold Env.OutsideCurFrame
       rw [hlen]
@@ -2443,22 +2463,24 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     mutable borrow, its initial lifetime is not hidden. -/
 theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v u : Value} {e : PathElem} {h : Nat}
-    (hchild : ∀ e' c, u.childAt e' = some c ↔ e' = e ∧ c = v) (hhid : u.hidden = v.hidden)
+    (hchild : ∀ e' c, u.childAt e' = some c ↔ e' = e ∧ c = v) (hfolds : u.folds = v.folds)
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value},
       u ≠ .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w)
     (hmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {w : Value}, u = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → α₀ ∉ Ω.hidden ∧ α₀ ∉ v.hidden)
-    (hnf : ∀ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime)))
+    (hnf : ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader)
       (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), u ≠ .adt Tau n false αs τs υs ηs ζ φ)
-    (hsel : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
+    (hsel : (Env.consAnon v Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω)) :
-    (Env.consAnon u Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon u Ω) ∧
+    (Env.consAnon u Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon u Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon u Ω) := by
   obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon u Ω).hidden ↔ a ∈ (Env.consAnon v Ω).hidden := by
     intro a
-    simp only [Env.hidden_consAnon, hhid]
+    simp only [Env.hidden_consAnon, Value.hidden_eq_folds u, Value.hidden_eq_folds v, hfolds]
+  have hW : Env.wfCtx Γ (Env.consAnon u Ω) = Env.wfCtx Γ (Env.consAnon v Ω) :=
+    Env.wfCtx_congr (Env.hctx_eq_of_folds (by rw [Env.folds_consAnon, Env.folds_consAnon, hfolds]))
   have hu : ∀ {S : PathElems} {r : Value}, Read u S r →
       r = u ∨ ∃ S', S = e :: S' ∧ Read v S' r := by
     intro S r hS
@@ -2468,7 +2490,7 @@ theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         obtain ⟨c, hc, hcS⟩ := Read.cons_iff.mp hS
         obtain ⟨rfl, rfl⟩ := (hchild e' c).mp hc
         exact Or.inr ⟨S', rfl, hcS⟩
-  refine ⟨Env.HiddenPinned.transport hp hH ?_, Env.selfrefLinks_transport hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport hp hH ?_, Env.selfrefLinks_transport hW ?_ ?_ ?_ ⟨hl, hf⟩⟩
   · intro x w hm
     rw [Env.bindings_consAnon] at hm
     rcases List.mem_cons.mp hm with he | hm
@@ -2538,8 +2560,8 @@ theorem Env.selfrefFields_consAnon_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ w)
     (hhid : w.hidden = [])
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    (Env.consAnon w Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon w Ω) :=
   Env.selfrefFields_consAnon_of_noMutBorrow hhid (fun hr => hnmb (Read.leaf_eq hleaf hr))
     (fun hr => hnpmb (Read.leaf_eq hleaf hr)) hsel
@@ -2547,9 +2569,9 @@ theorem Env.selfrefFields_consAnon_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 /-- Boxing the top of the stack (`Rv-New`) preserves the self-referential invariants. -/
 theorem Env.selfrefFields_consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} {h : Nat}
-    (hsel : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
+    (hsel : (Env.consAnon v Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω)) :
-    (Env.consAnon (.box v) Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon (.box v) Ω) ∧
+    (Env.consAnon (.box v) Ω).HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Env.consAnon (.box v) Ω) ∧
       Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon (.box v) Ω) := by
   refine Env.selfrefFields_consAnon_wrap (v := v) (u := .box v) (e := .deref) ?_ rfl
     (fun he => by cases he) (fun he => by cases he) (fun _ _ _ _ _ _ _ _ he => by cases he) hsel
@@ -2570,12 +2592,14 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ nv)
-    (hhid : nv.hidden = old.hidden) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
-    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
+    (hfolds : nv.folds = old.folds) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
+    (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Ω'.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
   obtain ⟨hp, hl, hf⟩ := hsel
-  have hHeq : Ω'.hidden = Ω.hidden := hw.hidden_eq hr hhid
+  have hHeq : Ω'.hidden = Ω.hidden :=
+    hw.hidden_eq hr (by rw [Value.hidden_eq_folds, Value.hidden_eq_folds, hfolds])
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hHeq]
+  have hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω := Env.wfCtx_congr (hw.hctx_eq hr hfolds)
   have hlen := hw.curFrame_bindings_length
   have hnoext : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
     intro e S he
@@ -2587,7 +2611,7 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     intro q S r hπ hrq
     rw [hπ] at hvis'
     exact (hrq.visiblePath_append S).mp hvis'
-  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport hH ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  refine ⟨Env.HiddenPinned.transport' hp hH ?_, Env.selfrefLinks_transport hW ?_ ?_ ?_ ⟨hl, hf⟩⟩
   · intro x u hm
     cases hw with
     | @base o out hlook hwrite hΩ =>

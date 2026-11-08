@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenGrowth
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

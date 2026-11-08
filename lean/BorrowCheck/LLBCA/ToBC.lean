@@ -61,7 +61,7 @@ def Value.toBC : Value → BC.Value
   | .box v => .box v.toBC
   | .adt Τ n true _ τs vs _ _ _ =>
       .cons Τ n τs (vs.map Value.toBC)
-  | .adt Τ _ false (some αs) τs _ _ _ _ => .adt Τ αs τs
+  | .adt Τ _ false (some (αs, _)) τs _ _ _ _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ _ _ _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
   | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
@@ -109,8 +109,8 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .shrLoan vis ℓ α v => v.sharedCore D
   | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
   | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
-  | .adt T n false (some αs) τs υs (η :: ηs) ζ φ => .adt T αs τs
-  | .adt T n false (some αs) τs υs [] (some ζ) φ => .adt T αs τs
+  | .adt T n false (some (αs, θ₀)) τs υs (η :: ηs) ζ φ => θ₀
+  | .adt T n false (some (αs, θ₀)) τs υs [] (some ζ) φ => θ₀
   | .adt T n cons αs τs υs ηs ζ φ => .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D

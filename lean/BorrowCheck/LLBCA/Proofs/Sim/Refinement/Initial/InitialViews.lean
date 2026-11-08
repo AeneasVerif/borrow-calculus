@@ -323,14 +323,16 @@ private theorem shrLoan_toBC_congr {vis : Bool} {ℓ : LoanId}
   | true => simp only [Value.toBC, h]
 
 private theorem adt_toBC_congr {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs ws : List Value}
     (h : ws.map Value.toBC = vs.map Value.toBC) :
     (Value.adt T n cons αs τs ws ηs ζ φ).toBC = (Value.adt T n cons αs τs vs ηs' ζ' φ').toBC := by
   cases cons with
   | false =>
       cases αs with
       | none => simp only [Value.toBC]
-      | some αs => simp only [Value.toBC]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC]
   | true => simp only [Value.toBC, h]
 
 mutual

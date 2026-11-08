@@ -205,6 +205,178 @@ theorem Value.WellFormed.cons_anchor {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   obtain ⟨_, -, -, -, -, -, hcons, -⟩ := hr'
   exact (hcons rfl).2.1
 
+/-- A well-formed constructor application hides no lifetime. -/
+theorem Value.WellFormed.cons_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {ad : Bool} {v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α ad) :
+    ∀ P T n αs τs vs ηs ζ φ, Read v P (.adt T n true αs τs vs ηs ζ φ) → ηs = [] := by
+  intro P T n αs τs vs ηs ζ φ hr
+  obtain ⟨_, hr'⟩ := hwf.read hr hD
+  obtain ⟨_, -, -, -, -, -, hcons, -⟩ := hr'
+  exact (hcons rfl).1
+
+/-! ### Anchor pairs along reads -/
+
+/-- The anchor pairs of a child are anchor pairs of its parent. -/
+theorem Value.anchorList_childAt {v c : Value} {e : PathElem} (h : v.childAt e = some c) :
+    ∀ p ∈ c.anchorList, p ∈ v.anchorList := by
+  intro p hp
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field k =>
+          rw [Value.anchorList_tuple]
+          exact List.mem_flatMap.mpr ⟨c, List.mem_of_getElem? h, hp⟩
+      | _ => simp [Value.childAt] at h
+  | adt T n q αs τs vs ηs ζ φ =>
+      cases e with
+      | field k =>
+          simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append]
+          refine .inr ?_
+          rw [Values.folds_eq_flatMap, List.flatMap_assoc]
+          exact List.mem_flatMap.mpr ⟨c, List.mem_of_getElem? h, hp⟩
+      | _ => simp [Value.childAt] at h
+  | var _ u | box u | mutBorrow _ _ _ _ _ u | pinnedMutBorrow _ _ _ _ _ _ u
+  | cyclicMutBorrow _ _ _ _ _ _ _ u | virtualMutLoan _ _ u _ _ | fakeMutLoan _ u
+  | resLoan _ _ _ _ _ u _ _ _ _ _ | activatedResLoan _ _ _ _ _ u | activatedResBorrow _ _ _ _ u
+  | cyclicResLoan _ _ _ _ _ _ _ u | shrLoan _ _ _ u | ifThenElse _ _ u _ _ =>
+      cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at h
+      subst h
+      exact hp
+  | bot u τ =>
+      cases u with
+      | none => cases e <;> simp [Value.childAt] at h
+      | some u =>
+          cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at h
+          subst h
+          exact hp
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | cyclicResBorrow | fnPtr => cases e <;> simp [Value.childAt] at h
+
+/-- The anchor pairs of a value read in `w` are anchor pairs of `w`. -/
+theorem Read.anchorList_sub {w r : Value} {P : PathElems} (h : Read w P r) :
+    ∀ p ∈ r.anchorList, p ∈ w.anchorList := by
+  induction P generalizing w with
+  | nil =>
+      have heq := h.det (.base rfl rfl)
+      subst heq
+      exact fun _ hp => hp
+  | cons e P ih =>
+      obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
+      exact fun p hp => Value.anchorList_childAt hc p (ih hr p hp)
+
+/-- An anchor pair of a value is the value's own, or one of a child. -/
+theorem Value.mem_anchorList_cases {v : Value} {ζ η : Lifetime} (hp : (ζ, η) ∈ v.anchorList) :
+    (∃ T n q αs τs vs ηs φ, v = .adt T n q αs τs vs ηs (some ζ) φ ∧ η ∈ ηs) ∨
+      ∃ e c, v.childAt e = some c ∧ (ζ, η) ∈ c.anchorList := by
+  cases v with
+  | tuple vs =>
+      rw [Value.anchorList_tuple, List.mem_flatMap] at hp
+      obtain ⟨c, hc, hp⟩ := hp
+      obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hc
+      exact .inr ⟨.field k, c, by simp [Value.childAt, hk], hp⟩
+  | adt T n q αs τs vs ηs ζ' φ =>
+      simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append] at hp
+      rcases hp with hp | hp
+      · obtain ⟨hζ, hη⟩ := mem_foldAnchors.mp hp
+        simp only at hζ hη
+        subst hζ
+        exact .inl ⟨T, n, q, αs, τs, vs, ηs, φ, rfl, hη⟩
+      · rw [Values.folds_eq_flatMap, List.flatMap_assoc, List.mem_flatMap] at hp
+        obtain ⟨c, hc, hp⟩ := hp
+        obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hc
+        exact .inr ⟨.field k, c, by simp [Value.childAt, hk], hp⟩
+  | var _ u => exact .inr ⟨.var, u, rfl, hp⟩
+  | box u => exact .inr ⟨.deref, u, rfl, hp⟩
+  | mutBorrow _ _ _ _ _ u => exact .inr ⟨.deref, u, rfl, hp⟩
+  | pinnedMutBorrow _ _ _ _ _ _ u => exact .inr ⟨.deref, u, rfl, hp⟩
+  | cyclicMutBorrow _ _ _ _ _ _ _ u => exact .inr ⟨.cycle, u, rfl, hp⟩
+  | virtualMutLoan _ _ u _ _ => exact .inr ⟨.loan, u, rfl, hp⟩
+  | fakeMutLoan _ u => exact .inr ⟨.loan, u, rfl, hp⟩
+  | resLoan _ _ _ _ _ u _ _ _ _ _ => exact .inr ⟨.loan, u, rfl, hp⟩
+  | activatedResLoan _ _ _ _ _ u => exact .inr ⟨.loan, u, rfl, hp⟩
+  | activatedResBorrow _ _ _ _ u => exact .inr ⟨.loan, u, rfl, hp⟩
+  | cyclicResLoan _ _ _ _ _ _ _ u => exact .inr ⟨.loan, u, rfl, hp⟩
+  | shrLoan _ _ _ u => exact .inr ⟨.loan, u, rfl, hp⟩
+  | ifThenElse _ _ u _ _ => exact .inr ⟨.ifThenElse, u, rfl, hp⟩
+  | bot u τ =>
+      cases u with
+      | none => simp [Value.anchorList, Value.folds] at hp
+      | some u => exact .inr ⟨.bot, u, rfl, hp⟩
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | cyclicResBorrow | fnPtr => simp [Value.anchorList, Value.folds] at hp
+
+/-- Every anchor pair of a value is the fold anchor and a hidden lifetime of an ADT read in it. -/
+theorem Value.anchor_read {ζ η : Lifetime} :
+    ∀ {v : Value}, (ζ, η) ∈ v.anchorList →
+      ∃ P T n q αs τs vs ηs φ, Read v P (.adt T n q αs τs vs ηs (some ζ) φ) ∧ η ∈ ηs := by
+  have key : ∀ m (v : Value), sizeOf v < m → (ζ, η) ∈ v.anchorList →
+      ∃ P T n q αs τs vs ηs φ, Read v P (.adt T n q αs τs vs ηs (some ζ) φ) ∧ η ∈ ηs := by
+    intro m
+    induction m with
+    | zero => intro v hs; omega
+    | succ m ih =>
+        intro v hs hp
+        rcases Value.mem_anchorList_cases hp with ⟨T, n, q, αs, τs, vs, ηs, φ, rfl, hη⟩ |
+            ⟨e, c, hc, hpc⟩
+        · exact ⟨[], T, n, q, αs, τs, vs, ηs, φ, .base rfl rfl, hη⟩
+        · obtain ⟨P, T, n, q, αs, τs, vs, ηs, φ, hr, hη⟩ :=
+            ih c (by have := Value.sizeOf_childAt hc; omega) hpc
+          exact ⟨e :: P, T, n, q, αs, τs, vs, ηs, φ, Read.cons_iff.mpr ⟨c, hc, hr⟩, hη⟩
+  intro v hp
+  exact key _ v (Nat.lt_succ_self _) hp
+
+/-- A cyclic representation keeps the anchor pairs when no constructor application read in the
+    target hides a lifetime. -/
+theorem CyclicRepr.anchorList_sub {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v v' : Value} (h : CyclicRepr D Δ Γ v v')
+    (hcons : ∀ P T n αs τs vs ηs ζ φ, Read v' P (.adt T n true αs τs vs ηs ζ φ) → ηs = []) :
+    ∀ p ∈ v.anchorList, p ∈ v'.anchorList := by
+  rintro ⟨ζ, η⟩ hp
+  obtain ⟨P, T, n, q, αs, τs, vs, ηs, φ, hr, hη⟩ := Value.anchor_read hp
+  obtain ⟨s, hs, hrel⟩ := h.read hr
+  cases s with
+  | adt T' n' q' αs' τs' vs' ηs' ζ' φ' =>
+      simp only [CyclicRepr] at hrel
+      obtain ⟨-, -, -, -, -, hηs, hζ⟩ := hrel
+      subst hηs
+      cases q' with
+      | true =>
+          rw [hcons P _ _ _ _ _ _ _ _ hs] at hη
+          simp at hη
+      | false =>
+          obtain ⟨rfl, -⟩ := hζ rfl
+          refine Read.anchorList_sub hs _ ?_
+          simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append]
+          exact .inl (mem_foldAnchors.mpr ⟨rfl, hη⟩)
+  | _ => simp [CyclicRepr] at hrel
+
+/-- A cyclic representation creates no anchor pair when no constructor application read in the
+    target hides a lifetime: a fold of the target is related to a fold of the source with the
+    same anchor and hidden list. -/
+theorem CyclicRepr.anchorList_sup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v v' : Value} (h : CyclicRepr D Δ Γ v v')
+    (hcons : ∀ P T n αs τs vs ηs ζ φ, Read v' P (.adt T n true αs τs vs ηs ζ φ) → ηs = []) :
+    ∀ p ∈ v'.anchorList, p ∈ v.anchorList := by
+  rintro ⟨ζ, η⟩ hp
+  obtain ⟨P, T, n, q, αs, τs, vs, ηs, φ, hs, hη⟩ := Value.anchor_read hp
+  obtain ⟨r, hr, hrel⟩ := h.read_back hs
+  cases r with
+  | adt T' n' q' αs' τs' vs' ηs' ζ' φ' =>
+      simp only [CyclicRepr] at hrel
+      obtain ⟨-, -, -, -, -, hηs, hζ⟩ := hrel
+      subst hηs
+      cases q with
+      | true =>
+          rw [hcons P _ _ _ _ _ _ _ _ hs] at hη
+          simp at hη
+      | false =>
+          obtain ⟨rfl, -⟩ := hζ rfl
+          refine Read.anchorList_sub hr _ ?_
+          simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append]
+          exact .inl (mem_foldAnchors.mpr ⟨rfl, hη⟩)
+  | _ => simp [CyclicRepr] at hrel
+
 end BorrowCheck.LLBCA
 
 end

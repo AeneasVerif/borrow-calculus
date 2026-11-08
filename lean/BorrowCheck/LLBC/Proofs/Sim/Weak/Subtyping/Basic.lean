@@ -61,7 +61,7 @@ theorem EnvSubtype.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v' : Value}
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω'.lookup i = some v') :
     ∃ v Λ, Ω.lookup i = some v ∧ Ω.loanSet ⊆ Λ ∧
-      Subtype D Δ (Γ.extend Ω.hidden []) ∅ Λ v v' :=
+      Subtype D Δ (Env.wfCtx Γ Ω) ∅ Λ v v' :=
   EnvSubtypeAux.lookup h hl
 
 theorem EnvSubtype.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

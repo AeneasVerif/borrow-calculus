@@ -255,7 +255,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 
 /-- The `Op-Cons` analogue of `Env.BorrowDepAcyclic.tuple_of_stack`. -/
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
-    {αs : Option (List (Option Lifetime))} {τargs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τargs : List BC.Value} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
     (Env.consAnon (.adt T n true αs τargs vs ηs ζ φ) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin

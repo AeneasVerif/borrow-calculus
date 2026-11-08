@@ -135,7 +135,7 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
       v = .shrLoan vis ℓ α c → w = .shrLoan vis' ℓ α c' →
       (vis' = vis ∨ vis' = false) → Value.Realized D Γ c c' → Value.Realized D Γ v w
   | adt : ∀ {v w : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value} {ηs ζ φ},
+      {αs : Option AdtHeader} {τs : List BC.Value} {vs ws : List Value} {ηs ζ φ},
       v = .adt T n cons αs τs vs ηs ζ φ → w = .adt T n cons αs τs ws ηs ζ φ →
       (hlen : vs.length = ws.length) →
       (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
@@ -575,7 +575,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨hlenη, -⟩ := hnc rfl
           cases αs with
           | none => exact absurd (hshape.mpr rfl) Bool.false_ne_true
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC] at he ⊢
               rw [coeLft_eq_map] at he ⊢
               rcases he.inv_adt with h | ⟨T_d', υs, hd', hone, hex, -⟩
@@ -763,7 +764,9 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
-          | some αs => exact .refl (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .refl (by simp only [Value.toBC])
   | @ifThenElse v w c c' s b τ_i_0 τ τ' hv hw _ hτ ih =>
       subst hv hw
       intro hwS Γ' G
@@ -942,7 +945,9 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
-          | some αs => exact .refl (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .refl (by simp only [Value.toBC])
   | @ifThenElse v w c c' s b τ_i_0 τ τ' hv hw _ hτ ih =>
       subst hv hw
       intro hwS Γ'
@@ -1469,7 +1474,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       {f₀ f p : BC.Value} {ts : List BC.Value}, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ∃ p' ts', w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts' ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts))
-    (hadt : ∀ {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+    (hadt : ∀ {T : String} {n : Nat} {αs : Option AdtHeader}
       {τs : List BC.Value} {cs : List Value} {ηs ζ φ}, v = .adt T n false αs τs cs ηs ζ φ →
       BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC)
     (hchild : ∀ e c, v.childAt e = some c →
@@ -1529,7 +1534,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 
 /-- Exposure follows from the root and the children. -/
 theorem Value.Exposed.of_childAt {v : Value}
-    (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
       {τs : List BC.Value} {vs : List Value} {ηs ζ φ}, v = .adt T n cons αs τs vs ηs ζ φ → cons = true)
     (hchild : ∀ e c, v.childAt e = some c → c.Exposed) : v.Exposed := by
   cases v with

@@ -8,23 +8,23 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.PlacePrefixComparison
 namespace BorrowCheck.LLBCA
 
 /-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
-    source invariant. -/
+    source invariant, its link read in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
 theorem PlaceEval.shared_link_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allow)
+    {αs : Option AdtHeader} {τs : List BC.Value} {values : List Value}
+    (hwf : Env.WellFormed D Δ Γ Ω allow) {Γ' : BC.LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
     (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
     (hp : PlaceEval Γp Ω pre (.shrBorrow ℓ α₀ initial α current)
       (.deref :: Q) .immut (.adt T c cons αs τs values ηs ζ φ) π) :
     ∃ π_l vis β loan,
-      EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ loan initial ∧
+      EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ' (some α₀) β ∧
+      SharedSubtypeVT D Δ Γ' loan initial ∧
       PlaceEval Γp Ω (π_l ++ [PathElem.loan]) loan Q .immut
         (.adt T c cons αs τs values ηs ζ φ) π := by
-  obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
+  obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl_le hcl hr
   cases hp with
   | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
@@ -70,8 +70,8 @@ theorem MatchPreparation.read_sharedBorrow
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) initial' initial ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) current' current := by
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) initial' initial ∧
+      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) current' current := by
   induction h generalizing initial current with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -85,7 +85,7 @@ theorem MatchPreparation.read_sharedBorrow
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
-      rw [h₁.refinement.hidden_eq] at hb₂ hc₂
+      rw [h₁.refinement.wfCtx_eq hinv.core.wellFormedAndLive.declsWf] at hb₂ hc₂
       exact ⟨i₂, c₂, hr₂, BC.SubtypeM.transRule hb₂ hb₁,
         BC.SubtypeM.transRule hc₂ hc₁⟩
 

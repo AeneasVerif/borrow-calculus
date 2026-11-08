@@ -31,6 +31,12 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExt
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.EndAnchors
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverHctx
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

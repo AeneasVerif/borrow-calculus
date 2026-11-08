@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsReorg
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # `frozen_kill_steps` through the lowering steps of `Reorg-EndLifetimes`
 
@@ -28,6 +30,20 @@ def Env.FrozenKillStepsKeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ Ω.hidden.toFinset \ Env.protW Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀ ∨
+      (BC.LftDead (Γ.extend Ω.hidden []) α ∧ BC.LftLive (Γ.extend Ω.hidden []) α₀)) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
+        (BC.LftDead (Γ.extend Ω.hidden []) α ∧ BC.LftLive (Γ.extend Ω.hidden []) α₀) →
+      HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)
+
+/-- `Env.FrozenKillStepsKeep` with no protected lifetime and empty anchor chains. -/
+def Env.FrozenKillStepsKeepPre (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) ∧
     (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ ∨
       (BC.LftDead (Γ.extend Ω.hidden []) α ∧ BC.LftLive (Γ.extend Ω.hidden []) α₀)) →
@@ -36,8 +52,90 @@ def Env.FrozenKillStepsKeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
     (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)
 
+/-- `Env.FrozenKillStepsKeep` with no protected lifetime and empty anchor chains. Read off the
+    bodies of `Env.protW` and `Env.chainW`. -/
+theorem Env.FrozenKillStepsKeep.iff_pre {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} :
+    Env.FrozenKillStepsKeep D Δ Γ Ω ↔ Env.FrozenKillStepsKeepPre D Δ Γ Ω := by
+  unfold Env.FrozenKillStepsKeep Env.FrozenKillStepsKeepPre
+  simp only [Env.frozenKillCondX_iff_pre, Env.InsideFoldedHidingChain.iff_pre]
+
+/-- `Env.FrozenKillStepsKeep` against a fixed list `X` of hidden lifetimes. -/
+def Env.FrozenKillStepsKeepX (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (X : List Lifetime) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ X.toFinset \ Env.protW Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ X.toFinset)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀ ∨
+      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
+        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
+      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- `Env.FrozenKillStepsKeepX` with no protected lifetime and empty anchor chains. -/
+def Env.FrozenKillStepsKeepXPre (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (X : List Lifetime) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ X ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ ∨
+      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
+        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
+      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- `Env.FrozenKillStepsKeepX` with no protected lifetime and empty anchor chains. Read off the
+    bodies of `Env.protW` and `Env.chainW`. -/
+theorem Env.FrozenKillStepsKeepX.iff_pre {Δ : TyVarCtx} {Γ : BC.LftCtx} {X : List Lifetime}
+    {Ω : Env} : Env.FrozenKillStepsKeepX D Δ Γ X Ω ↔ Env.FrozenKillStepsKeepXPre D Δ Γ X Ω := by
+  unfold Env.FrozenKillStepsKeepX Env.FrozenKillStepsKeepXPre
+  simp only [Env.frozenKillCondX_iff_pre, Env.InsideFoldedHidingChain.iff_pre]
+
+/-- The clauses of `Env.FrozenKillStepsKeepX` at the mutable borrows read at `π ++ S`. -/
+def Env.FrozenKillStepsKeepBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (X : List Lifetime) (Ω : Env) (π : Path) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath (π ++ S) ∧
+    (α₀ ∈ X.toFinset \ Env.protW Γ Ω ∨
+      (Ω.OutsideCurFrame (π ++ S) ∧ α₀ ∉ Γ.frozen ∪ X.toFinset)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain (π ++ S) α₀ ∨
+      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
+    (α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀ ∨
+        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
+      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- `Env.FrozenKillStepsKeepBelow` with no protected lifetime and empty anchor chains. -/
+def Env.FrozenKillStepsKeepBelowPre (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (X : List Lifetime) (Ω : Env) (π : Path) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath (π ++ S) ∧
+    (α₀ ∈ X ∨ (Ω.OutsideCurFrame (π ++ S) ∧ α₀ ∉ Γ.frozen)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀ ∨
+      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
+    (α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀ ∨
+        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
+      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- `Env.FrozenKillStepsKeepBelow` with no protected lifetime and empty anchor chains. Read off
+    the bodies of `Env.protW` and `Env.chainW`. -/
+theorem Env.FrozenKillStepsKeepBelow.iff_pre {Δ : TyVarCtx} {Γ : BC.LftCtx} {X : List Lifetime}
+    {Ω : Env} {π : Path} :
+    Env.FrozenKillStepsKeepBelow D Δ Γ X Ω π ↔ Env.FrozenKillStepsKeepBelowPre D Δ Γ X Ω π := by
+  unfold Env.FrozenKillStepsKeepBelow Env.FrozenKillStepsKeepBelowPre
+  simp only [Env.frozenKillCondX_iff_pre, Env.InsideFoldedHidingChain.iff_pre]
+
 theorem Env.FrozenKillStepsKeep.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.FrozenKillStepsKeep D Δ Γ Ω) : Env.FrozenKillSteps D Δ Γ Ω := by
+  unfold Env.FrozenKillStepsKeep at h
+  rw [← Env.wfCtx_eq_extend] at h
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold.imp_right .inl⟩
   exact ⟨fun ha => h₁ (ha.imp_right .inl), h₂⟩
@@ -144,7 +242,9 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
-          | some αs => exact .refl (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
@@ -313,6 +413,7 @@ theorem Env.FrozenKillStepsKeep.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
         HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
       (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)) :
     Env.FrozenKillStepsKeep D Δ Γ Ω' := by
+  rw [Env.FrozenKillStepsKeep.iff_pre] at hfks ⊢
   have hext : Γ.extend Ω'.hidden [] = Γ.extend Ω.hidden [] := BC.LftCtx.extend_nil_congr Γ hhid
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -396,6 +497,7 @@ theorem Env.FrozenKillStepsKeep.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
 theorem Env.FrozenKillStepsKeep.of_cyclicSetsEq {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.FrozenKillStepsKeep D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ω' := by
+  rw [Env.FrozenKillStepsKeep.iff_pre] at h ⊢
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
@@ -705,7 +807,8 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKeep (hfks : Env.FrozenKillStepsKeep D 
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hnew
   have hnv₀ : ¬ Ω.VisiblePath π :=
     fun h => hnv ((hw.visiblePath_iff π (Path.ne_append_cons π)).mpr h)
-  exact ⟨fun _ => (hfks π _ _ α _ _ _ ⟨hr, hnv₀, hcond, .inr (.inr ⟨hd, hl⟩)⟩).1
+  exact ⟨fun _ => (Env.FrozenKillStepsKeep.iff_pre.mp hfks π _ _ α _ _ _
+    ⟨hr, hnv₀, hcond, .inr (.inr ⟨hd, hl⟩)⟩).1
     (.inr (.inr ⟨hd, hl⟩)), fun h => absurd rfl h⟩
 
 end Lowering
@@ -767,44 +870,17 @@ of the environment shrinks. The clauses are therefore stated against a fixed lis
 lifetimes (`Env.FrozenKillStepsKeepX`; `Env.FrozenKillStepsKeep D Δ Γ Ω` is the instance
 `X = Ω.hidden`). -/
 
-/-- `Env.FrozenKillStepsKeep` against a fixed list `X` of hidden lifetimes. -/
-def Env.FrozenKillStepsKeepX (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (X : List Lifetime) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
-    (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    (α₀ ∈ X ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ ∨
-      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
-    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
-        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
-      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
-
 theorem Env.FrozenKillStepsKeep.toX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.FrozenKillStepsKeep D Δ Γ Ω) : Env.FrozenKillStepsKeepX D Δ Γ Ω.hidden Ω := h
 
 theorem Env.FrozenKillStepsKeepX.ofX {Δ : TyVarCtx} {Γ : BC.LftCtx} {X : List Lifetime}
     {Ω : Env} (h : Env.FrozenKillStepsKeepX D Δ Γ X Ω) (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X) :
     Env.FrozenKillStepsKeep D Δ Γ Ω := by
+  simp only [Env.FrozenKillStepsKeep.iff_pre, Env.FrozenKillStepsKeepX.iff_pre] at *
   have hext : Γ.extend Ω.hidden [] = Γ.extend X [] := BC.LftCtx.extend_nil_congr Γ hX
   intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   rw [hext] at hfold ⊢
   exact h π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond.imp_left (hX α₀).mp, hfold⟩
-
-/-- The clauses of `Env.FrozenKillStepsKeepX` at the mutable borrows read at `π ++ S`. -/
-def Env.FrozenKillStepsKeepBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (X : List Lifetime) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
-    (w : Value),
-    EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath (π ++ S) ∧
-    (α₀ ∈ X ∨ (Ω.OutsideCurFrame (π ++ S) ∧ α₀ ∉ Γ.frozen)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀ ∨
-      (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀)) →
-    (α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀ ∨
-        (BC.LftDead (Γ.extend X []) α ∧ BC.LftLive (Γ.extend X []) α₀) →
-      HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
 
 /-- **`frozen_kill_steps` (with the MB-Keep clause) across a write whose BC view lowers**, given
     the clauses at and below the written path: above it the contents of the mutable borrows lower
@@ -816,6 +892,7 @@ theorem Env.FrozenKillStepsKeepX.write_le_below {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α new.toBC old.toBC)
     (hin : Env.FrozenKillStepsKeepBelow D Δ Γ X Ω' π) :
     Env.FrozenKillStepsKeepX D Δ Γ X Ω' := by
+  simp only [Env.FrozenKillStepsKeepX.iff_pre, Env.FrozenKillStepsKeepBelow.iff_pre] at *
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
     cases hw with

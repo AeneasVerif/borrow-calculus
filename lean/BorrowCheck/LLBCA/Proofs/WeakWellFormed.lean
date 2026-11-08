@@ -9,6 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.Binders
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -64,6 +66,27 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
     BC.Compat D τ_f_l τ_f_b
+
+/-- The header `T<α⃗, τ⃗>` of a folded ADT value, at the declared arities and well-formed type
+    arguments, is a well-formed BC type. -/
+theorem adtHeader_wellFormed {D : BC.DeclCtx} {δ : BC.TyVarCtx} {T : String}
+    {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hd : D.HasTypeDecl T T_d) (hα : αs.length = T_d.lifetimes.length)
+    (hτ : τs.length = T_d.typeVars.length) (hτs : ∀ τ ∈ τs, τ.WellFormed D δ) :
+    (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D δ :=
+  BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp [hα], hτ.symm⟩, hτs, fun α hα' => by
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα'
+    exact BC.LftVar.closedIn_ofOpt [] a⟩
+
+/-- The compatibility of a pinned header `θ₀` with the current header `T<α⃗, τ⃗>` survives
+    compatible changes of the lifetime and type arguments. -/
+theorem adtHeader_compat_args {D : BC.DeclCtx} {T : String} {θ₀ : BC.Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
+    (h : BC.Compat D θ₀ (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hlenα : αs.length = αs'.length) (hlen : τs.length = τs'.length)
+    (hargs : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) :
+    BC.Compat D θ₀ (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+  h.trans (.adt rfl rfl hlenα hlen hargs)
 
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {i : Nat} {v : Value}
@@ -346,13 +369,14 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | false =>
           cases αs with
           | none => simp at hshape
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
-              exact ⟨⟨Td, hd, (hα αs rfl).symm.trans (length_coe αs).symm, ht.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+              exact ⟨⟨Td, hd, (hα αs θ₀ rfl).1.symm.trans (length_coe αs).symm, ht.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
       | true =>
           have hnone := hshape.mp rfl
           subst αs
-          simp only [Option.getD_none] at hfields
+          simp only [Option.map_none, Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
           simp only [Value.toBC, BC.Value.WellFormedL.cons_iff]
           refine ⟨fun _x _hx => (hargs _x _hx).toL, ⟨Td, hd, ht.symm, hn, ?_, ?_⟩, ?_⟩
@@ -593,7 +617,8 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
               simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
               exact ⟨fun _ h => (List.not_mem_nil h).elim,
                 values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
               exact ⟨lftClosed_coes αs,
                 values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
@@ -820,31 +845,33 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       | false =>
           cases αs with
           | none => simp at hshape
-          | some αs =>
-            cases ηs with
-            | cons η ηs =>
-              simp only [Value.sharedCore_adt_hidden, Value.toBC]
-              exact .refl rfl
-            | nil =>
-              cases ζ with
-              | some ζ =>
-                simp only [Value.sharedCore_adt_anchor, Value.toBC]
-                exact .refl rfl
-              | none =>
-                simp only [Option.getD_some] at hfields
-                obtain ⟨hlen, hcompat⟩ :=
-                  hfields _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
-                simp only [Value.sharedCore_adt_nil, Value.toBC]
-                refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs rfl) rfl
-                  (fun _ _ => .refl rfl) hn rfl (by simpa only [List.length_map] using hlen) ?_
-                intro k hk
-                have hk' : k < vs.length := by simpa only [List.length_map] using hk
-                simpa only [List.getElem_map] using
-                  (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+          | some hdr =>
+            obtain ⟨αs, θ₀⟩ := hdr
+            by_cases hfold : ηs = [] ∧ ζ = none
+            · obtain ⟨rfl, rfl⟩ := hfold
+              simp only [Option.map_some, Option.getD_some] at hfields
+              obtain ⟨hlen, hcompat⟩ :=
+                hfields _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
+              simp only [Value.sharedCore_adt_nil, Value.toBC]
+              refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs θ₀ rfl).1 rfl
+                (fun _ _ => .refl rfl) hn rfl (by simpa only [List.length_map] using hlen) ?_
+              intro k hk
+              have hk' : k < vs.length := by simpa only [List.length_map] using hk
+              simpa only [List.getElem_map] using
+                (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+            · -- the core of a hidden or anchored fold is its pinned header `θ₀`
+              have hcθ : BC.Compat D θ₀ (Value.adt T n false (some (αs, θ₀)) ts vs ηs ζ φ).toBC := by
+                simpa only [Value.toBC, coeLft_eq_map] using (hα αs θ₀ rfl).2.2.2
+              cases ηs with
+              | cons η ηs => simpa only [Value.sharedCore_adt_hidden] using hcθ
+              | nil =>
+                  cases ζ with
+                  | none => exact absurd ⟨rfl, rfl⟩ hfold
+                  | some ζ => simpa only [Value.sharedCore_adt_anchor] using hcθ
       | true =>
           have hnone := hshape.mp rfl
           subst αs
-          simp only [Option.getD_none] at hfields
+          simp only [Option.map_none, Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
           simp only [Value.sharedCore_adt_true, Value.toBC]
           have hcore : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
@@ -992,28 +1019,23 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | activatedResLoan α τ_p τ_c β τ_f v =>
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
   | adt T tag cons αs ts vs ηs ζ φ =>
-      obtain ⟨-, hvs, hargs⟩ := h
-      by_cases hfold : ∃ αs', cons = false ∧ αs = some αs' ∧
-          (Value.adt T tag cons αs ts vs ηs ζ φ).sharedCore D = .adt T αs' ts
-      · obtain ⟨αs', rfl, rfl, hsc⟩ := hfold
+      obtain ⟨⟨Td, -, -, hα, -⟩, hvs, hargs⟩ := h
+      by_cases hfold : ∃ αs' θ₀, cons = false ∧ αs = some (αs', θ₀) ∧
+          (Value.adt T tag cons αs ts vs ηs ζ φ).sharedCore D = θ₀
+      · obtain ⟨αs', θ₀, rfl, rfl, hsc⟩ := hfold
         rw [hsc]
-        dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-        refine ⟨?_, values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
-        intro α hα
-        simp only [List.bind_eq_flatMap, List.mem_flatMap, List.mem_pure] at hα
-        obtain ⟨a, -, rfl⟩ := hα
-        exact BC.LftVar.closedIn_ofOpt _ a
+        exact (hα αs' θ₀ rfl).2.2.1.closed
       have hcore : (Value.adt T tag cons αs ts vs ηs ζ φ).sharedCore D =
           .cons T tag ts (vs.map (Value.sharedCore D)) := by
         rw [Value.sharedCore]
         case x_1 =>
-          intro αs' η ηs' h₁ h₂ h₃
+          intro αs' θ₀ η ηs' h₁ h₂ h₃
           subst h₁ h₂ h₃
-          exact hfold ⟨αs', rfl, rfl, Value.sharedCore_adt_hidden _ _ _ _ _ _ _ _ _ _⟩
+          exact hfold ⟨αs', θ₀, rfl, rfl, Value.sharedCore_adt_hidden _ _ _ _ _ _ _ _ _ _ _⟩
         case x_2 =>
-          intro αs' ζ' h₁ h₂ h₃ h₄
+          intro αs' θ₀ ζ' h₁ h₂ h₃ h₄
           subst h₁ h₂ h₃ h₄
-          exact hfold ⟨αs', rfl, rfl, Value.sharedCore_adt_anchor _ _ _ _ _ _ _ _⟩
+          exact hfold ⟨αs', θ₀, rfl, rfl, Value.sharedCore_adt_anchor _ _ _ _ _ _ _ _ _⟩
       rw [hcore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
         values_closedIn_of_mem ?_⟩

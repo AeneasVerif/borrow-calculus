@@ -122,7 +122,7 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       v = .box v₀ → ToLLBC D Δ v₀ w₀ →
       w = .box id_box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
-      {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+      {cons : Bool} {αs? : Option AdtHeader} {τs τs' : List BC.Value}
       {vs : List Value} {ws : List LLBC.Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool},
       v = .adt T n cons αs? τs vs ηs ζ φ →

@@ -49,7 +49,7 @@ mutual
 theorem Value.source_constructor_reflection
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -60,7 +60,7 @@ theorem Value.source_constructor_reflection
   subst hctx
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   rw [hΓ] at hw
-  have hv := hwf.allLive_of_envRead hr
+  have hv := hwf.allLive_read_wfCtx hr
   rw [hΓ] at hv
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
   obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hΓ hacyc hr
@@ -75,7 +75,7 @@ decreasing_by
 private theorem source_constructor_reflection_exact
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ v.toBC η) :
@@ -86,10 +86,10 @@ private theorem source_constructor_reflection_exact
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   rw [hΓ] at hw
   have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hw
-  have hv := hwf.allLive_of_envRead hr
+  have hv := hwf.allLive_read_wfCtx hr
   rw [hΓ] at hv
-  have hb := hwf.toWellFormed.snapshot_bounds_read (by rw [hΓ]; exact htable) hr
-    (by rw [hΓ]; exact hv) hwf.allLive
+  have hb := hwf.toWellFormed.snapshot_bounds_read (by rw [hΓ]; exact htable)
+    hr (by rw [hΓ]; exact hv) hwf.allLive
   rw [hΓ] at hb
   have hmax := hs.toSharedCore hwf.declsWf hw
   have htov := toBC_allLive (hw.weak hwf.declsWf) hv rfl
@@ -507,6 +507,7 @@ private theorem source_constructor_reflection_exact
               obtain ⟨Td, hT, hshape, -⟩ := hw
               cases hshape.mpr rfl
           | some as =>
+              obtain ⟨as, θ₀⟩ := as
               simp only [Value.toBC, coeLft_eq_map] at hcf
               simp only [Value.toBC, coeLft_eq_map] at htov
               rcases hcf.adt_inv with he | ⟨c, fields, Td, he, hT, hidx, hex, hlen, hc⟩
@@ -519,7 +520,8 @@ private theorem source_constructor_reflection_exact
                 cases ηs with
                 | cons η ηs =>
                     exfalso
-                    rw [Value.sharedCore_adt_hidden, coeLft_eq_map] at hmax hcoreF
+                    obtain ⟨αs₀, τs₀, rfl⟩ := (id hw).pinnedHeader_adt
+                    rw [Value.sharedCore_adt_hidden] at hmax hcoreF
                     obtain ⟨-, Td₀, hT₀, hone, -, hex₀, -⟩ :=
                       hmax.folded_cons_components hwf.declsWf hcoreF
                     cases hT.unique hT₀
@@ -539,7 +541,7 @@ private theorem source_constructor_reflection_exact
                     (vs[i].cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre)).toBC.WellFormed
                       D Δ.toBC := by
                   intro i hiv
-                  have hread : Read (.adt T n false (some as) args vs [] none φ) [PathElem.field i] vs[i] :=
+                  have hread : Read (.adt T n false (some (as, θ₀)) args vs [] none φ) [PathElem.field i] vs[i] :=
                     .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
                   have h := ((vs[i].cyclicSnapshot_wellFormed true hD (hw.read_at hread).to_allowDead
                     (hb.subread hread) (fun _ => rfl)).weak hD).toBCWF
@@ -547,7 +549,7 @@ private theorem source_constructor_reflection_exact
                 obtain ⟨Td', hT', hshape, hαs, hτs, hidx', -, -, hlenV, hcompat, htypes, hvalues,
                   hhead⟩ := hw
                 cases hT.unique hT'
-                simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil,
+                simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some, List.map_nil,
                   BC.LftCtx.kill] at hlenV htypes
                 have hn : vs.length = fields.length := hlenV.trans hlen
                 simp only [Value.cyclicSnapshot, Value.toBC, List.isEmpty_nil, Bool.true_or,
@@ -571,13 +573,13 @@ private theorem source_constructor_reflection_exact
                 have hlfield := BC.TypeDecl.fieldTypes_allLive hwf.declsWf hT
                   (fun α hα => BC.LftLiveOptV_ofOpt.mp (htov'.1 _ (List.mem_map_of_mem hα)))
                   htov'.2 _ (γs := []) (fun _ hγ => by simp at hγ) (List.getElem_mem hib)
-                have hread : Read (.adt T n false (some as) args vs [] none φ) [PathElem.field i] vs[i] :=
+                have hread : Read (.adt T n false (some (as, θ₀)) args vs [] none φ) [PathElem.field i] vs[i] :=
                   .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
                 have hbound := Value.source_constructor_reflection hwf hΓ hacyc (hr.append hread)
                   hlfield htable hold hchild (hc i hib hif)
                 rw [Env.alphaAt_append' hr, Value.alphaAt_fieldAdt hiv] at hbound
                 have hreal := bases.realizeAt_realized true (Ω.alphaAt bases.ctx pre) T n false
-                  (some as) args i (vs[i].cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre))
+                  (some (as, θ₀)) args i (vs[i].cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre))
                 rw [hb.decls] at hreal
                 rw [List.getElem_map, SnapTable.realizeFields_getElem,
                   Values.cyclicSnapshot_get bases true _ vs i hiv]

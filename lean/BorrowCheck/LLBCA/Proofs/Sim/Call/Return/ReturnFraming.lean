@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.ReturnReorg
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -49,12 +51,37 @@ private theorem forall₂_exists_left {A B : Type} {R : A → B → Prop} {xs : 
       · obtain ⟨z, hz, hr⟩ := ih ht
         exact ⟨z, List.mem_cons_of_mem _ hz, hr⟩
 
+/-- **The return carry of `frz`** (`reports/bc3-assess-stage7-risks.md` R1.4 step 5; owner:
+    stage 9, with the callee-wide carries): a lifetime of an outer named binding of the caller that
+    is a frozen hidden lifetime at the call is still one at the return. -/
+def Env.ReturnFrzCarry (Γ : BC.LftCtx) (args held : List Value) (saved Ω_r : Env) : Prop :=
+  ∀ x v, (BC.Binder.named x, v) ∈ saved.outFrames.bindings →
+    (v.toBC.lifetimes ∪ v.initLfts) ∩ Env.frz Γ (Env.consAnonList args saved) ⊆
+      Env.frz Γ (Env.consAnonList held Ω_r.popFrame)
+
+/-- The return carry of `frz` with no protected lifetime: no outer named binding meets `frz` at
+    the call (`Env.SimInvariant.outerFrozenStored`, read off the body of `Env.protW`). Stage 9
+    replaces it by the callee-wide carry. -/
+theorem returnFrzCarry_pre {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {args : List Value}
+    {saved : Env} (hinv : Env.SimInvariant D Δ Γ args saved) (held : List Value) (Ω_r : Env) :
+    Env.ReturnFrzCarry Γ args held saved Ω_r := by
+  intro x v hm a ha
+  obtain ⟨hl, hf⟩ := Finset.mem_inter.mp ha
+  exfalso
+  have hs := hinv.outerFrozenStored x v (by rw [Env.outFrames_consAnonList]; exact hm) hl
+  have hh := Env.frz_subset_hidden Γ _ hf
+  have h' : a ∈ (Env.consAnonList args saved).hidden.toFinset ∩ Γ.lifetimes :=
+    Finset.mem_inter.mpr ⟨hh, by simp [BC.LftCtx.lifetimes, hs]⟩
+  rw [hinv.hiddenWf.2.1] at h'
+  simp at h'
+
 /-- A call keeps the outer frames of the caller frozen: the transport keeps the BC view and the
     initial lifetimes of every outer binding. -/
 private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
     {saved Ω_r : Env} (hframe : FrameTransport saved Ω_r.outFrames)
-    (houter : Env.OuterFramesFrozen Γ (Env.consAnonList args saved)) :
-    Env.OuterFramesFrozen Γ (Env.consAnonList held Ω_r.popFrame) := by
+    (houter : Env.OuterFrozen Γ (Env.consAnonList args saved))
+    (hcarry : Env.ReturnFrzCarry Γ args held saved Ω_r) :
+    Env.OuterFrozen Γ (Env.consAnonList held Ω_r.popFrame) := by
   have ht : FrameTransport saved.outFrames Ω_r.popFrame.outFrames := by
     rw [popFrame_outFrames]
     exact hframe.outFrames
@@ -67,7 +94,10 @@ private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
   obtain ⟨hto, hinit⟩ := hnamed (by rw [hname]; simp)
   have hsrc := houter x p.2 (by rw [Env.outFrames_consAnonList]; exact hmem)
   rw [BC.Value.lifetimes_eq_of_skel hto.skel, hinit]
-  exact hsrc
+  intro a ha
+  rcases Finset.mem_union.mp (hsrc ha) with hf | hf
+  · exact Finset.mem_union_left _ hf
+  · exact Finset.mem_union_right _ (hcarry x p.2 hmem (Finset.mem_inter.mpr ⟨ha, hf⟩))
 
 private theorem mem_hidden_iff {a : Lifetime} {Ω : Env} :
     a ∈ Ω.hidden ↔ ∃ v ∈ Ω.bindings.map Prod.snd, a ∈ v.hidden := by
@@ -123,7 +153,8 @@ theorem restore_call_return_framed
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hframe : FrameTransport saved Ω_r.outFrames)
     (hexact : Ω_r.outFrames.toBC = saved.toBC)
-    (houter : Env.OuterFramesFrozen Γ (Env.consAnonList args saved))
+    (houter : Env.OuterFrozen Γ (Env.consAnonList args saved))
+    (hcarry : Env.ReturnFrzCarry Γ args held saved Ω_r)
     {X : List Lifetime} (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen X Ω_r.outFrames)
     (hrevc : Env.RevealPayload D Δ (Γ.extend X []) (Γ_b.frozen \ Γ.frozen) Ω_r.outFrames)
     (hX : ∀ a ∈ (Env.consAnonList held Ω_r.popFrame).hidden, a ∈ X)
@@ -141,8 +172,8 @@ theorem restore_call_return_framed
       Read b.2 P (.var name w) → w.Frozen Γ := by
     intro b hb P name w hr
     exact Value.Frozen.mono hf (hv b hb hr)
-  have ho : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω_r.popFrame) :=
-    call_outerFrozen hframe houter
+  have ho : Env.OuterFrozen Γ (Env.consAnonList held Ω_r.popFrame) :=
+    call_outerFrozen hframe houter hcarry
   /- The carried caller copy of `outer_revealed_covered` (`reports/bc3-hcs-design-v16.md` §5.10):
      the hard initial lifetimes frozen in the callee's context `Γ_b` but not in the caller's `Γ`
      are caller lifetimes, whose covers the callee's invariant drops; they are carried step by step

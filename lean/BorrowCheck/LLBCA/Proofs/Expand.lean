@@ -180,8 +180,13 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
         exact ih v hv (fun hr => h (.fieldAdt rfl hi rfl hr))
     | false =>
         cases αs with
-        | none => simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, Bool.false_eq_true, ↓reduceIte]
-        | some αs => simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, Bool.false_eq_true, ↓reduceIte]
+        | none =>
+            simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, Bool.false_eq_true, ↓reduceIte,
+              Option.map_none]
+        | some hd =>
+            obtain ⟨αs, θ₀⟩ := hd
+            simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, Bool.false_eq_true, ↓reduceIte,
+              Option.map_some]
   case ifThenElse =>
     intro s' b' v τ_i_0 τ ih h
     have hv := ih (fun hr => h (.ifThenElse rfl rfl hr))
@@ -458,9 +463,11 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
     refine ⟨ih h.1, ?_⟩
     intro hc
     subst hc
-    obtain ⟨αs', hαs, hl, ht⟩ := h.2 rfl
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact ⟨αs', hαs, hl, forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) ht⟩
+    obtain ⟨αs', θ₀, hαs, hl, ht, hθ⟩ := h.2 rfl
+    simp only [Bool.false_eq_true, ↓reduceIte, hαs, Option.map_some]
+    exact ⟨αs', θ₀.expandFn s b, rfl, hl,
+      forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) ht,
+      BCValueAllFrozenDeep.expandFn s b θ₀ hθ⟩
   case bot =>
     intro ov τ ih h
     cases ov with
@@ -596,14 +603,18 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     intro T n cons αs ts vs ηs ζ φ ih h
     cases αs with
     | none =>
-        simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
+        simp only [Value.expandFn, Value.AllValidLifetimes, Option.map_none, ite_self] at h ⊢
         exact ⟨h.1, ih h.2⟩
-    | some αs =>
-        simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        refine ⟨h.1, ?_, h.2.2.1, ih h.2.2.2⟩
+    | some hd =>
+        obtain ⟨αs, θ₀⟩ := hd
         cases cons with
-        | true => simpa only [↓reduceIte] using h.2.1
-        | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hτs ts h.2.1
+        | true =>
+            simp only [Value.expandFn, Value.AllValidLifetimes, ↓reduceIte] at h ⊢
+            exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ih h.2.2.2.2⟩
+        | false =>
+            simp only [Value.expandFn, Value.AllValidLifetimes, Bool.false_eq_true, ↓reduceIte,
+              Option.map_some] at h ⊢
+            exact ⟨h.1, hτs ts h.2.1, hτ θ₀ h.2.2.1, h.2.2.2.1, ih h.2.2.2.2⟩
   case bot =>
     intro ov τ ih h
     cases ov with

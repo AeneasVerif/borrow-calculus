@@ -303,12 +303,13 @@ private theorem ToBC.sizeOf_le_transportWork
               cases αs with
               | none =>
                   simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
-                    Option.none.sizeOf_spec, List.nil.sizeOf_spec]
+                    Option.map_none, Option.none.sizeOf_spec, List.nil.sizeOf_spec]
                   omega
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   have hαs := sizeOf_coe_list_le αs
                   simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
-                    Option.some.sizeOf_spec]
+                    Option.map_some, Option.some.sizeOf_spec]
                   omega
           | true =>
               have hfields : sizeOf (BC.Value.tuple (vs.map Value.toBC)) ≤

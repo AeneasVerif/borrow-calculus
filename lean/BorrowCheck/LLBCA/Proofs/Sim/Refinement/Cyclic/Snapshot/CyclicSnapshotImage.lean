@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotChecks
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BindingImages
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -15,7 +17,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
-      Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases ∧
+      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
       DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
       Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧

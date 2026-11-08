@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.LayoutBoundary
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -210,7 +212,7 @@ theorem store_held_result_namespace
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
@@ -222,7 +224,7 @@ theorem store_held_result_namespace
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
       Forgettable D Δ (Γ.extend (Env.consAnonList [v] Ω).hidden []) ∅ false old ∧
-      Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
+      Compat D v old ∧ EnvWrite Ω π v Ω_w ∧ Ω.VisiblePath π ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
       (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
@@ -254,14 +256,14 @@ theorem store_held_result_namespace
       (BC.Value.ClosedIn.substSymbols ν (held_value_closed hinv (List.mem_singleton_self _)))
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
-  obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
+  obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hvis, hi, he, hf, hv⟩ :=
     store_held_result hinv hheld hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback
   rw [hto] at hback
   have hout := BC.EnvWrite.det hback hwr
-  refine ⟨old, π, Ω_w, hp, hd, hc, hw, hi, ?_, hf, hv⟩
+  refine ⟨old, π, Ω_w, hp, hd, hc, hw, hvis, hi, ?_, hf, hv⟩
   rw [Env.toBCWithSymbols, he, hout]
 
 end BorrowCheck.LLBCA.Call

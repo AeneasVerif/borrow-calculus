@@ -137,10 +137,10 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
           rw [hget] at hal_i
           exact ⟨hζ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
       | some αs =>
-          obtain ⟨hα, hτ, hζ, hvs⟩ := hal
+          obtain ⟨hα, hτ, hθ, hζ, hvs⟩ := hal
           have hal_i := Values.AllValidLifetimes.get hvs _ hi
           rw [hget] at hal_i
-          exact ⟨hα, hτ, hζ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
+          exact ⟨hα, hτ, hθ, hζ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
 
 /-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
@@ -191,7 +191,7 @@ theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       exact hw.mutRead (h _ hl)
 
 private theorem adt_toBC_shape_set {T : String} {n : Nat}
-    {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Value} {vs : List Value} {i : Nat}
     {tgt : Value} :
     (Value.adt T n cons αs τs (vs.set i tgt) ηs ζ φ).toBC.shape
@@ -203,7 +203,9 @@ private theorem adt_toBC_shape_set {T : String} {n : Nat}
   | false =>
       cases αs with
       | none => simp only [Value.toBC, BC.Value.shape]
-      | some αs => simp only [Value.toBC, BC.Value.shape]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, BC.Value.shape]
 
 private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
@@ -1725,17 +1727,19 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               Γ.extend Ω.hidden [] :=
             BC.LftCtx.extend_nil_congr Γ
               (Env.mem_hidden_move hlook hreadV.toRead hwrite (by simp [Value.hidden]))
-          have hwfOld : old.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+          have hW : Env.wfCtx Γ (Env.consAnon v (Ω.update i out)) = Env.wfCtx Γ Ω :=
+            Env.wfCtx_congr (Env.hctx_move Γ hlook hreadV.toRead hwrite (by simp [Value.folds]))
+          have hwfOld : old.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes (Γ.extend Ω.hidden []) :=
-            hwf.allLive (binding, old)
+            Value.AllValidLifetimes.hctx_iff.mp <| hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfMoved : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+          have hwfMoved : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+          have hwfOut : out.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by
                 rw [← hto] at hcompat
@@ -1779,16 +1783,16 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 reloc_in_simple hlook hreadV hwrite (by simp) hr'
               exact hwf.conditionalAgreement hr₀ hr₁
           }
-          · rw [hΩ]
+          · rw [hW]
             intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfMoved
             · -- `Value.WellFormed`'s trailing mode argument makes the motive
               -- no longer first-order inferable, so it is given explicitly.
-              exact update_forall (P := fun w => w.WellFormed D Δ (Γ.extend Ω.hidden []) ∅)
+              exact update_forall (P := fun w => w.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
                 hget hwf.bindingsWf hwfOut entry hmem
-          · rw [hΩ]
+          · rw [hW]
             intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
             obtain ⟨source_l, hrel_l, hloanSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
@@ -1806,7 +1810,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                   (EnvWrite.base hlook hwrite rfl)
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrowSource
               exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, current, Or.inr ⟨τ_c, hborrow⟩, hrelated⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π_b ℓ α_b₀ α_b τ_p_0 τ_p current hborrow
             obtain ⟨source_b, current₀, hrel_b, hborrowSource⟩ :=
               reloc_in_mutBorrow hlook hreadV hwrite hborrow
@@ -1819,7 +1823,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
             exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π_l vis ℓ Α_c α τ_f τs hloan
             obtain ⟨source_l, hrel_l, hloanSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
@@ -1833,7 +1837,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩
                 hborrowSource
             exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
@@ -1847,7 +1851,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
             exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π res vis ℓ α₀ β₀ β α p f ts c hr
             obtain ⟨π₀, c₀, hrel, hr₀⟩ := reloc_in_resLoan hlook hreadV hwrite hr
             obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRbH hr₀
@@ -1855,7 +1859,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               (EnvWrite.base hlook hwrite rfl)
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
             exact ⟨π_b', res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb', hp, hf⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π res_b ℓ α₀ α β₀ β p f₀ f ts hr
             obtain ⟨π₀, hrel, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
@@ -1863,7 +1867,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             obtain ⟨π_l', c', hrel_l, hl'⟩ := reloc_out_resLoan hlook hreadV
               (EnvWrite.base hlook hwrite rfl) hl
             exact ⟨π_l', res, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π vis ℓ Α_c β₀ β f ts c hr
             obtain ⟨π₀, hrel, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
@@ -1872,7 +1876,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               (EnvWrite.base hlook hwrite rfl)
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
             exact ⟨π_b', β_b, f_b_0, f_b, p, ts_b, hb', ht, hf⟩
-          · rw [hΩ]
+          · rw [hW]
             intro π ℓ Α_c β₀ β f₀ f p ts hr
             obtain ⟨π₀, hrel, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
@@ -1900,7 +1904,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             exact (reloc_read_inj hlook hwrite hrel₀ hrel₁
               hread₀ hread₁ (mutBorrowId_notBot hid₀)
               (mutBorrowId_notBot hid₁)).symm
-          · rw [hΩ]
+          · rw [hW]
             intro π_b ℓ α₀ τ₀ α τ hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
@@ -1914,13 +1918,14 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
                 hloanSource
             exact ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩
           · unfold Env.AllValidLifetimes
+            simp only [Value.AllValidLifetimes.hctx_iff]
             rw [hΩ]
             intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact halMoved
-            · exact update_forall hget hwf.allLive
-                halOut entry hmem
+            · exact Value.AllValidLifetimes.hctx_iff.mp <| update_forall hget hwf.allLive
+                (Value.AllValidLifetimes.hctx_iff.mpr halOut) entry hmem
 
 /-- **WF-CYCLE survives moving out of a `cycle`-free place.**
 

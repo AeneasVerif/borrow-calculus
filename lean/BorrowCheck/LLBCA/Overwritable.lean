@@ -24,7 +24,7 @@ inductive Overwritable : Env → Value → Prop where
   | box : ∀ {Ω : Env} {v v₀ : Value},
       v = .box v₀ → Overwritable Ω v
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {αs? : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
       v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (∀ υ ∈ υs, Overwritable Ω υ) → Overwritable Ω v

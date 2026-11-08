@@ -41,7 +41,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p inner → inner.toBC = τ_c →
       τ = .mutBorrow α τ_p τ_c → P)
     (adt : ∀ {T index αs? τs vs ηs ζ φ},
-      v = .adt T index false αs? τs vs ηs ζ φ → τ = .adt T (αs?.getD []) τs → P)
+      v = .adt T index false αs? τs vs ηs ζ φ → τ = .adt T ((αs?.map Prod.fst).getD []) τs → P)
     (cons : ∀ {T index αs? τs vs ηs ζ φ} {fields : List BC.Value},
       v = .adt T index true αs? τs vs ηs ζ φ → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
@@ -185,9 +185,11 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           cases αs? with
           | none =>
               exact adt rfl (by
-                simpa only [Value.toBC, Option.getD, List.bind_eq_flatMap,
+                simpa only [Value.toBC, Option.getD, Option.map_none, List.bind_eq_flatMap,
                   List.flatMap_nil] using h.symm)
-          | some αs => exact adt rfl (by simpa only [Value.toBC, Option.getD] using h.symm)
+          | some h' =>
+              obtain ⟨αs, θ₀⟩ := h'
+              exact adt rfl (by simpa only [Value.toBC, Option.getD, Option.map] using h.symm)
       | true =>
           apply cons (fields := vs.map Value.toBC) rfl (by simp)
             (fun i hi => (List.getElem_map Value.toBC).symm)
@@ -490,10 +492,11 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
               simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
                 List.nil.sizeOf_spec]
               omega
-          | some αs =>
+          | some h =>
+              obtain ⟨αs, θ₀⟩ := h
               have hαs := sizeOf_ofOpts_le αs
               simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
-                Option.some.sizeOf_spec]
+                Option.some.sizeOf_spec, Prod.mk.sizeOf_spec]
               omega
       | true =>
           have h := Values.toBC_sizeOf_le vs
@@ -557,7 +560,7 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
 /-- `sharedCore` of an ADT value without hidden lifetimes nor fold anchor: the structural
     clause. -/
 @[simp] theorem Value.sharedCore_adt_nil (D : BC.DeclCtx) (T : String) (n : Nat) (cons : Bool)
-    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs? : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (φ : Bool) :
     (Value.adt T n cons αs? τs υs [] none φ).sharedCore D =
       .cons T n τs (υs.map (Value.sharedCore D)) := by
@@ -567,7 +570,7 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
 
 /-- `sharedCore` of a constructor application: the structural clause. -/
 @[simp] theorem Value.sharedCore_adt_true (D : BC.DeclCtx) (T : String) (n : Nat)
-    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs? : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
     (Value.adt T n true αs? τs υs ηs ζ φ).sharedCore D =
       .cons T n τs (υs.map (Value.sharedCore D)) := by
@@ -588,15 +591,15 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
 /-- `sharedCore` of a folded value with hidden lifetimes stays folded. -/
 @[simp] theorem Value.sharedCore_adt_hidden (D : BC.DeclCtx) (T : String) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List BC.Value) (υs : List Value)
-    (η : Lifetime) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
-    (Value.adt T n false (some αs) τs υs (η :: ηs) ζ φ).sharedCore D = .adt T αs τs := by
+    (θ₀ : BC.Value) (η : Lifetime) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
+    (Value.adt T n false (some (αs, θ₀)) τs υs (η :: ηs) ζ φ).sharedCore D = θ₀ := by
   rw [Value.sharedCore]
 
 /-- `sharedCore` of a folded value with a fold anchor stays folded. -/
 @[simp] theorem Value.sharedCore_adt_anchor (D : BC.DeclCtx) (T : String) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List BC.Value) (υs : List Value)
-    (ζ : Lifetime) (φ : Bool) :
-    (Value.adt T n false (some αs) τs υs [] (some ζ) φ).sharedCore D = .adt T αs τs := by
+    (θ₀ : BC.Value) (ζ : Lifetime) (φ : Bool) :
+    (Value.adt T n false (some (αs, θ₀)) τs υs [] (some ζ) φ).sharedCore D = θ₀ := by
   rw [Value.sharedCore]
 
 end BorrowCheck.LLBCA

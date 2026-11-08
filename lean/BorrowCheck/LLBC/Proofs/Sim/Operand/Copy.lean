@@ -151,9 +151,9 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih hD hw.2.1 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
+    {Γ Γ' : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
+    (hc : Copy D Δ Γ' v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   exact Copy.toLLBC hinv.1.tyVarsWf.typesClosed hc hinv.1.declsWf (hinv.1.read hr) he
 

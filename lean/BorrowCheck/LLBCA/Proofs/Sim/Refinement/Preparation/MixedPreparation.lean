@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicSharedObservation
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -75,8 +77,8 @@ theorem MatchPreparation.refinement
 theorem Env.OrdinaryBases.cyclicSnapshotPrefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {bases : SnapTable}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
-    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases) (n : Nat) :
-    Env.OrdinaryBases D Δ (Γ.extend Ω.hidden []) Ω (Ω.cyclicSnapshotPrefix bases n) := by
+    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases) (n : Nat) :
+    Env.OrdinaryBases D Δ (Env.wfCtx Γ Ω) Ω (Ω.cyclicSnapshotPrefix bases n) := by
   intro i v v' hv hv'
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hv
   simp only at heq
@@ -100,7 +102,7 @@ theorem MatchPreparation.snapshot
     (hlook : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
-      Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases ∧
+      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, htable, hstep, hinv', himages, hbc⟩ :=
     hinv.hiddenCyclicSnapshot hlook
@@ -135,7 +137,7 @@ theorem MatchPreparation.snapshot_all
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases ∧
+      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, htable, hr, hi, hv, himages, hframe, hbc⟩ :=
     hinv.cyclicSnapshot_refines
@@ -172,7 +174,7 @@ theorem MatchPreparation.shared_observation_le
     {π : Path} {v : Value} {σ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hΓ : BC.Ctx.Le (Γ.extend Ω.hidden []) Γr)
+    (hΓ : BC.Ctx.Le (Env.wfCtx Γ Ω) Γr)
     (hr : EnvRead Ω π v) (hs : SharedSubtypeVT D Δ Γr v σ) :
     ∃ w, EnvRead Ω' π w ∧ SharedSubtypeVT D Δ Γr w σ := by
   induction h generalizing v with
@@ -191,13 +193,14 @@ theorem MatchPreparation.shared_observation_le
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       have hw' := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
-      rw [h.refinement.hidden_eq] at hw'
+      rw [h.refinement.wfCtx_eq hwf.declsWf, Env.wfCtx_eq_extend] at hw'
       exact ⟨w, hr', hv.sharedSubtype hwf.declsWf hΓ
         (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hw' hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hΓ hr hs
-      exact ih₂ hi (by rw [h₁.refinement.hidden_eq]; exact hΓ) hr' hs'
+      exact ih₂ hi (by rw [h₁.refinement.wfCtx_eq hinv.core.wellFormedAndLive.declsWf]; exact hΓ)
+        hr' hs'
 
 theorem MatchPreparation.shared_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -214,16 +217,16 @@ theorem PlaceEval.prepare_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval (Γ.extend Ω.hidden []) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
-    (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+    (hs : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w,
       MatchPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
+      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hex hs
@@ -249,9 +252,9 @@ theorem MatchPreparation.findVarPos_eq
 theorem MatchPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (hk : ∀ γ, k ≠ .deref γ)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ cons' αs' ws ηs' ζ' φ', Place Γ Ω' p k (.adt T c cons' αs' τs ws ηs' ζ' φ') π := by
   induction h generalizing cons αs vs ηs ζ φ with
@@ -260,7 +263,7 @@ theorem MatchPreparation.place_adt
       exact ⟨cons, αs, ws, ηs, ζ, φ, hp'⟩
   | cyclic h =>
       obtain ⟨cons', αs', ws, ηs', ζ', φ', hp', hflag, hr⟩ :=
-        h.views.place_adt h.frameLength h.refinement.hidden_eq hp
+        h.views.place_adt h.frameLength hk hp
       exact ⟨cons', αs', ws, ηs', ζ', φ', hp'⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       obtain ⟨cons₁, αs₁, ws, ηs₁, ζ₁, φ₁, hp₁⟩ := ih₁ hp

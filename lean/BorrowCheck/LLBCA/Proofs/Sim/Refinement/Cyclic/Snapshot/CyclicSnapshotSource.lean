@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -62,9 +63,9 @@ theorem Env.alphaAt_root {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
 theorem Env.WellFormed.snapshot_table
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
     (hΩ : Env.WellFormed D Δ Γ₀ Ω allow) (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
-    ∃ bases : SnapTable, Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases := by
+    ∃ bases : SnapTable, Ω.SnapshotTable D Δ (Env.wfCtx Γ₀ Ω) bases := by
   classical
-  set Γ := Γ₀.extend Ω.hidden [] with hΓ
+  set Γ := Env.wfCtx Γ₀ Ω with hΓ
   have hD := hΩ.declsWf
   have hwf := hΩ.bindingsWf
   have chooseBase : ∀ ℓ : LoanId, ∃ σ : BC.Value,
@@ -183,11 +184,11 @@ theorem Env.WellFormed.snapshot_bounds_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {π : Path} {c : Value}
     (hΩ : Env.WellFormed D Δ Γ₀ Ω allow)
-    (htable : Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases)
-    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes (Γ₀.extend Ω.hidden []))
+    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ₀ Ω) bases)
+    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes (Env.wfCtx Γ₀ Ω))
     (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
-    c.SnapshotBounds D Δ (Γ₀.extend Ω.hidden []) (Ω.alphaAt (Γ₀.extend Ω.hidden []) π) bases := by
-  set Γ := Γ₀.extend Ω.hidden [] with hΓ
+    c.SnapshotBounds D Δ (Env.wfCtx Γ₀ Ω) (Ω.alphaAt (Env.wfCtx Γ₀ Ω) π) bases := by
+  set Γ := Env.wfCtx Γ₀ Ω with hΓ
   obtain ⟨pos, P⟩ := π
   have ha : ∀ Q, Ω.alphaAt Γ ⟨pos, P ++ Q⟩ = Value.alphaAt Γ (Ω.alphaAt Γ ⟨pos, P⟩) c Q :=
     fun _ => Env.alphaAt_append hr
@@ -195,14 +196,15 @@ theorem Env.WellFormed.snapshot_bounds_read
     { cml := fun Q vis ℓ A α τ_f τs hq => by
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmbH (hr.append hq)
         rw [htable.cmb hc]
-        obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
+        obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read_wfCtx hc
         exact ⟨(hcw.2.2.2.1.weak hΩ.declsWf).toBCWF, ht⟩
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmbH (hr.append hq)
         rw [htable.cmb hc]
-        obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
-        exact toBC_allLive (hcw.2.2.2.1.weak hΩ.declsWf) (hΩv.read hc).2.2.2.2.2.2 rfl
+        obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read_wfCtx hc
+        exact toBC_allLive (hcw.2.2.2.1.weak hΩ.declsWf)
+          (Value.AllValidLifetimes.wfCtx_iff.mpr (hΩv.read hc)).2.2.2.2.2.2 rfl
       cmlView := fun hq => by
         have h := htable.cml (hr.append hq)
         rwa [ha] at h
@@ -215,7 +217,7 @@ theorem Env.WellFormed.snapshot_bounds_read
       ready := fun hq => (hlive.read hq).2.1
       ctx := htable.ctx
       hiddenLive := fun η hη =>
-        (BC.LftCtx.extend_nil_live Γ₀ Ω.hidden η).2 (Or.inr (hr.hidden_subset η hη))
+        (Env.wfCtx_live_iff Γ₀ Ω η).2 (Or.inr (hr.hidden_subset η hη))
       erase := htable.erase
       eraseLe := htable.eraseLe
       decls := htable.decls
@@ -226,10 +228,10 @@ theorem Env.WellFormed.snapshot_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ₀ Ω allow)
-    (htable : Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases)
-    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes (Γ₀.extend Ω.hidden []))
+    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ₀ Ω) bases)
+    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes (Env.wfCtx Γ₀ Ω))
     (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
-    v.SnapshotBounds D Δ (Γ₀.extend Ω.hidden []) ∅ bases := by
+    v.SnapshotBounds D Δ (Env.wfCtx Γ₀ Ω) ∅ bases := by
   have h := hΩ.snapshot_bounds_read htable (EnvRead.base (π := ⟨i, []⟩) hlook (.base rfl rfl))
     hlive hΩv
   rwa [Env.alphaAt_root hlook] at h
@@ -238,11 +240,11 @@ theorem Env.WellFormedAndLive.snapshot_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
-    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
+    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases)
     (hlook : Ω.lookup i = some v) :
-    v.SnapshotBounds D Δ (Γ.extend Ω.hidden []) ∅ bases :=
+    v.SnapshotBounds D Δ (Env.wfCtx Γ Ω) ∅ bases :=
   hΩ.toWellFormed.snapshot_bounds htable hlook
-    (hΩ.allLive_of_envRead (.base (π := ⟨i, []⟩) hlook (.base rfl rfl))) hΩ.allLive
+    (hΩ.allLive_read_wfCtx (.base (π := ⟨i, []⟩) hlook (.base rfl rfl))) hΩ.allLive
 
 /-- Every source loan's selected payload lies in its own source binding.
     Containment comes from ClosedCycles, not a new guard on refinement. -/

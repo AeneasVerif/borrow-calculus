@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -264,9 +266,11 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
                  and the reserved endable gate (`HasType.reservedEndableGate`).
                  Genuine residual (§3, §5): `forget_BC(τ_c)` of Forgettable-CyclicMutableBorrow
                  for `ReorgEnd-MutableBorrow-Cyclic` (`HardStep.lean`, `hcmbForget`) ONLY when the
-                 dying loan's path in the borrowed value crosses a bottom (the fold anchors below a
-                 bottom need not be dead, so `Forgettable.mutLoanLatest_of_read` stops there);
-                 bottom-free paths use the loan chain, and the PMB→CMB step inverts the PMB.
+                 dying loan's path in the borrowed value crosses a bottom whose content (the last
+                 bottom on the path) has a fold anchor live in `Ξ`: the field context of such a
+                 fold, `Ξ ∪ {ζ ≤ η⃗}`, does not come back to `Ξ`. Other paths use the loan chain
+                 (below a bottom, restarted from the bottom's own forgettability), and the
+                 PMB→CMB step inverts the PMB.
                  Proof-only round trips still using it, among others: `CyclicSnapshotLocal`
                  (ARL snapshot annotation: its typing is at the snapshot index, not the forget
                  index;
@@ -277,7 +281,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           | false =>
               -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
               -- carries the BC judgement for exactly that type
-              obtain ⟨lfts, hsome, _, hbc⟩ := hclause ⟨rfl, hφ⟩
+              obtain ⟨lfts, θ₀, hsome, _, hbc⟩ := hclause ⟨rfl, hφ⟩
               subst αs
               simpa only [Value.toBC, coeLft_eq_map] using hbc
 

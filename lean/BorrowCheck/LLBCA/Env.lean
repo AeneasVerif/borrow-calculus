@@ -29,6 +29,10 @@ structure Literal where
     statements share BC's surface syntax; only the *values* differ. -/
 abbrev Projs := BC.Projs
 
+/-- The header `(α?⃗, θ₀)` of a folded ADT value: its lifetime arguments and its pinned
+    initial header `θ₀`, the BC type `T<α⃗₀, τ⃗₀>` at which the value was folded. -/
+abbrev AdtHeader : Type := List (Option Lifetime) × BC.Value
+
 /-- LLBC^α values, including concrete symbolic literals and conditional views. -/
 inductive Value where
   | lit : Option (SymbolId × Bool) → Literal → Value
@@ -125,10 +129,11 @@ inductive Value where
       Bool → LoanId → BC.LftSet → Lifetime → Lifetime → BC.Value → List BC.Value →
         Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗ η⃗ ζ? φ`: the constructor index `n`, retained even
+  /-- ADT `Adt T n cons (α?⃗, θ₀)? τ⃗ υ⃗ η⃗ ζ? φ`: the constructor index `n`, retained even
       when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
-      optional lifetime list, type arguments, field values, the *hidden list* `η⃗`
+      optional header (lifetime list and pinned initial header `θ₀`, unchanged by
+      subtyping), type arguments, field values, the *hidden list* `η⃗`
       (the lifetimes instantiating the existential lifetimes of the constructor of a
       folded value, not in `Γ`), the *fold anchor* `ζ?` (the lifetime of the borrow
       whose kill-step folded the value, or `∅`: the fields are typed in `kill(Γ, ζ?)`)
@@ -136,7 +141,7 @@ inductive Value where
       Well-formedness requires `cons = true ↔ αs? = none`; unfolded type
       arguments record layout only. -/
   | adt : String → Nat → Bool →
-      Option (List (Option Lifetime)) → List BC.Value →
+      Option AdtHeader → List BC.Value →
       List Value → List Lifetime → Option Lifetime → Bool → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
@@ -262,6 +267,24 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
   | none => ∅
   | some α => {α}
 
+/-- `lfts_nl((α?⃗, θ₀)?)`: the lifetimes of a folded header, `θ₀` included. -/
+@[typst "plftsnl" [true] false]
+def headerLifetimes : Option AdtHeader → Finset Lifetime
+  | none => ∅
+  | some (αs, θ₀) => (αs.flatMap Option.toList).toFinset ∪ θ₀.lifetimes
+
+/-- Every lifetime of a folded header, `θ₀` included. -/
+@[typst "plfts" [true] false]
+def headerAllLifetimes : Option AdtHeader → Finset Lifetime
+  | none => ∅
+  | some (αs, θ₀) => (αs.flatMap Option.toList).toFinset ∪ θ₀.allLifetimes
+
+/-- The symbols of the pinned initial header of a folded header. -/
+@[typst "symbof" [true] false]
+def headerSymbols : Option AdtHeader → Finset SymbolId
+  | none => ∅
+  | some (_, θ₀) => θ₀.symbols
+
 /-- The lifetimes occurring in a lifetime set (its `none` members contribute nothing). -/
 def lftSetLifetimes (Α : BC.LftSet) : Finset Lifetime :=
   Α.biUnion optionalLifetimeSet
@@ -302,7 +325,7 @@ def Value.lifetimes : Value → Finset Lifetime
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
   | .adt _ _ cons αs? τs vs ηs ζ _ =>
       (if cons then ∅ else
-        (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
+        headerLifetimes αs? ∪
           τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) ∪
       ηs.toFinset ∪ optionalLifetimeSet ζ ∪
       vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
@@ -366,7 +389,7 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
   | .adt _ _ _ αs? τs vs ηs ζ _ =>
-      (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
+      headerAllLifetimes αs? ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         ηs.toFinset ∪ optionalLifetimeSet ζ ∪
         vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
@@ -429,8 +452,8 @@ def Value.symbols : Value → Finset SymbolId
       τ_p.symbols ∪ τ_c.symbols ∪ τ_f.symbols ∪ v.symbols
   | .cyclicResLoan _ _ _ _ _ τ_f τs v =>
       τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪ v.symbols
-  | .adt _ _ cons _ τs vs _ _ _ =>
-      (if cons then ∅ else τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅) ∪
+  | .adt _ _ cons αs? τs vs _ _ _ =>
+      (if cons then ∅ else headerSymbols αs? ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅) ∪
         vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .bot none _ => ∅
   | .bot (some v) _ => v.symbols
@@ -485,7 +508,8 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
         (v.substSymbols σ)
   | .box v => .box (v.substSymbols σ)
   | .adt T n cons αs τs vs ηs ζ φ =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Value.substSymbols σ))
+      .adt T n cons (if cons then αs else αs.map fun (αs, θ₀) => (αs, θ₀.substSymbols σ))
+        (if cons then τs else τs.map (BC.Value.substSymbols σ))
         (vs.map (Value.substSymbols σ)) ηs ζ φ
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (v.substSymbols σ)) τ
@@ -667,7 +691,7 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b v v'
   /-- An unfolded ADT: its type arguments record layout only. -/
   | adtCons : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Value} {vs vs' : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
       v = .adt T n true αs τs vs ηs ζ φ →
       v' = .adt T n true αs τs vs' ηs ζ φ →
@@ -676,10 +700,11 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b v v'
   /-- A folded ADT. -/
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs : Option (List (Option Lifetime))} {τs τs' : List BC.Value} {vs vs' : List Value}
+      {αs αs' : Option AdtHeader} {τs τs' : List BC.Value} {vs vs' : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
       v = .adt T n false αs τs vs ηs ζ φ →
-      v' = .adt T n false αs τs' vs' ηs ζ φ →
+      v' = .adt T n false αs' τs' vs' ηs ζ φ →
+      Option.Rel (fun h h' => h'.1 = h.1 ∧ BC.Value.Expand s b h.2 h'.2) αs αs' →
       BC.Values.Expand s b τs τs' →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →

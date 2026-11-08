@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -188,7 +190,9 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               (toBC_getElem_of_map heq.2.2.2 i h₁ h₂)
       · cases αs with
         | none => simp [Value.toBC] at heq
-        | some αs => simp [Value.toBC] at heq
+        | some hdr =>
+            obtain ⟨αs, θ₀⟩ := hdr
+            simp [Value.toBC] at heq
   | lit | deadMutBorrow | deadShrBorrow | fnPtr =>
       rw [h.invert]
   | var | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | bot =>

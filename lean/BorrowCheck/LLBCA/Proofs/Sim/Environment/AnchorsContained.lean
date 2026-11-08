@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-! # Contained fold anchors
@@ -199,44 +201,6 @@ theorem Values.AnchorsContained.set {Γ : BC.LftCtx} {vs : List Value} {i : Nat}
   · rw [List.getElem_set_ne hki]
     exact Values.AnchorsContained.get h k (by simpa using hk)
 
-mutual
-/-- Fold anchors dead in `Γ` are dead in every context killing more lifetimes. -/
-theorem Value.AnchorsDead.mono {Γ Γ' : BC.LftCtx}
-    (hd : ∀ ζ, BC.LftDead Γ ζ → BC.LftDead Γ' ζ) :
-    ∀ {v : Value}, v.AnchorsDead Γ → v.AnchorsDead Γ'
-  | .lit _ _, _ => trivial
-  | .var _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .tuple vs, h => Values.AnchorsDead.mono hd (vs := vs) h
-  | .mutLoan .., _ => trivial
-  | .mutBorrow _ _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .pinnedMutBorrow _ _ _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .deadMutBorrow .., _ => trivial
-  | .cyclicMutLoan .., _ => trivial
-  | .cyclicMutBorrow _ _ _ _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .virtualMutLoan _ _ v _ _, h => Value.AnchorsDead.mono hd (v := v) h
-  | .fakeMutLoan _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .shrLoan _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
-  | .resBorrow .., _ => trivial
-  | .activatedResBorrow _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .cyclicResBorrow .., _ => trivial
-  | .resLoan _ _ _ _ _ v _ _ _ _ _, h => Value.AnchorsDead.mono hd (v := v) h
-  | .activatedResLoan _ _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .cyclicResLoan _ _ _ _ _ _ _ v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .box v, h => Value.AnchorsDead.mono hd (v := v) h
-  | .adt _ _ _ _ _ vs _ ζ _, ⟨hζ, h⟩ => ⟨hd ζ hζ, Values.AnchorsDead.mono hd (vs := vs) h⟩
-  | .bot _ _, _ => trivial
-  | .fnPtr .., _ => trivial
-  | .ifThenElse _ _ v _ _, h => Value.AnchorsDead.mono hd (v := v) h
-
-theorem Values.AnchorsDead.mono {Γ Γ' : BC.LftCtx}
-    (hd : ∀ ζ, BC.LftDead Γ ζ → BC.LftDead Γ' ζ) :
-    ∀ {vs : List Value}, Values.AnchorsDead Γ vs → Values.AnchorsDead Γ' vs
-  | [], _ => trivial
-  | _ :: _, ⟨h, hs⟩ => ⟨Value.AnchorsDead.mono hd h, Values.AnchorsDead.mono hd hs⟩
-end
-
 /-- Fold anchors dead in `Γ` are dead in `kill(Γ, α^?)`. -/
 theorem Value.AnchorsDead.kill {Γ : BC.LftCtx} {v : Value} (α : Option Lifetime)
     (h : v.AnchorsDead Γ) : v.AnchorsDead (Γ.kill α) :=
@@ -397,9 +361,9 @@ theorem Value.AnchorsDead.mono_valid {K Γ Γ' : BC.LftCtx}
   | .box v, hv, h => Value.AnchorsDead.mono_valid hd (v := v) hv h
   | .adt _ _ _ none _ vs _ _ _, hv, h =>
       ⟨BC.LftDead.of_liveOpt hd hv.1 h.1, Values.AnchorsDead.mono_valid hd (vs := vs) hv.2 h.2⟩
-  | .adt _ _ _ (some _) _ vs _ _ _, hv, h =>
-      ⟨BC.LftDead.of_liveOpt hd hv.2.2.1 h.1,
-        Values.AnchorsDead.mono_valid hd (vs := vs) hv.2.2.2 h.2⟩
+  | .adt _ _ _ (some (_, _)) _ vs _ _ _, hv, h =>
+      ⟨BC.LftDead.of_liveOpt hd hv.2.2.2.1 h.1,
+        Values.AnchorsDead.mono_valid hd (vs := vs) hv.2.2.2.2 h.2⟩
   | .bot _ _, _, _ => trivial
   | .fnPtr .., _, _ => trivial
   | .ifThenElse _ _ v _ _, hv, h => Value.AnchorsDead.mono_valid hd (v := v) hv.1 h
@@ -455,8 +419,8 @@ theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
         Value.AnchorsContained.mono_valid hd (v := v) hv.2.2.2.1 h.2⟩
   | .box v, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv h
   | .adt _ _ _ none _ vs _ _ _, hv, h => Values.AnchorsContained.mono_valid hd (vs := vs) hv.2 h
-  | .adt _ _ _ (some _) _ vs _ _ _, hv, h =>
-      Values.AnchorsContained.mono_valid hd (vs := vs) hv.2.2.2 h
+  | .adt _ _ _ (some (_, _)) _ vs _ _ _, hv, h =>
+      Values.AnchorsContained.mono_valid hd (vs := vs) hv.2.2.2.2 h
   | .bot none _, _, _ => trivial
   | .bot (some v) _, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv h
   | .fnPtr .., _, _ => trivial
@@ -495,17 +459,15 @@ theorem Value.AnchorsContained.of_lftLe {K K' : BC.LftCtx}
   h.mono_valid (fun α _ hz hd => BC.LftDead.kill_of_lftLe hle α hz hd) hv
 
 /-- At the entry of `Reorg-EndLifetimes`, the contained fold anchors of the simulation invariant
-    hold in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
+    hold in `kill(Γ, Α)^Ω` (kill commutation, `Env.hctx_killSet_le`). -/
 theorem Env.SimInvariant.anchorsContained_end {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (Alpha : Finset Lifetime) :
     ∀ b v, (b, v) ∈ Ω.bindings →
-      v.AnchorsContained ((Γ.killSet Alpha).extend Ω.hidden []) := by
+      v.AnchorsContained (Env.hctx (Γ.killSet Alpha) Ω) := by
   intro b v hv
   have hac : Env.AnchorsContained Γ Ω := hinv.anchorsContained
-  have h := (hac b v hv).killSet (Alpha.filter (· ∉ Ω.hidden))
-  rwa [BC.LftCtx.killSet_extend_nil hX (fun a ha => (Finset.mem_filter.mp ha).2),
-    BC.LftCtx.killSet_filter_not_mem hX] at h
+  exact ((hac b v hv).killSet (Alpha.filter (· ∉ Ω.hidden))).ctxLe (Env.hctx_killSet_le hX Alpha)
 
 /-- Subtyping sets no fold anchor and keeps the contained fold anchors, in every context. -/
 theorem Subtype.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
@@ -744,9 +706,9 @@ theorem EnvRead.pinnedMutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Pa
     with contained fold anchors, in a context weakening the old one. -/
 theorem Env.AnchorsContained.of_bindings {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.AnchorsContained Γ Ω)
-    (hle : BC.Ctx.Le (Γ.extend Ω.hidden []) (Γ'.extend Ω'.hidden []))
+    (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω'))
     (hb : ∀ b v, (b, v) ∈ Ω'.bindings →
-      (∃ b', (b', v) ∈ Ω.bindings) ∨ v.AnchorsContained (Γ'.extend Ω'.hidden [])) :
+      (∃ b', (b', v) ∈ Ω.bindings) ∨ v.AnchorsContained (Env.hctx Γ' Ω')) :
     Env.AnchorsContained Γ' Ω' := by
   intro b v hv
   rcases hb b v hv with ⟨b', hv'⟩ | hc
@@ -759,72 +721,85 @@ theorem BC.Ctx.Le.extend_nil_iff (Γ : BC.LftCtx) {X Y : List Lifetime}
   BC.Ctx.Le.extend_nil_subset Γ fun a ha => (h a).mp ha
 
 /-- The contained fold anchors of an environment whose bindings are old bindings, with the same
-    hidden lifetimes. -/
+    hidden lifetimes and at least the old anchor pairs. -/
 theorem Env.AnchorsContained.of_subset {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.AnchorsContained Γ Ω) (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
     (hb : ∀ b v, (b, v) ∈ Ω'.bindings → ∃ b', (b', v) ∈ Ω.bindings) :
     Env.AnchorsContained Γ Ω' :=
-  h.of_bindings (BC.Ctx.Le.extend_nil_iff Γ hhid) fun b v hv => .inl (hb b v hv)
+  h.of_bindings (Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) ha)
+    fun b v hv => .inl (hb b v hv)
 
 /-- Pushing a value with contained fold anchors and no hidden lifetime. -/
 theorem Env.AnchorsContained.consAnon {Γ : BC.LftCtx} {Ω : Env} {v : Value}
     (h : Env.AnchorsContained Γ Ω) (hv : v.hidden = [])
-    (hc : v.AnchorsContained (Γ.extend Ω.hidden [])) :
+    (hc : v.AnchorsContained (Env.hctx Γ Ω)) :
     Env.AnchorsContained Γ (Env.consAnon v Ω) := by
-  have hhid : (Env.consAnon v Ω).hidden = Ω.hidden := by
-    rw [Env.hidden_consAnon, hv, List.nil_append]
   intro b w hw
-  rw [hhid]
+  rw [Env.hctx_consAnon_of_hidden_nil hv]
   rcases List.mem_cons.mp (by simpa only [Env.bindings_consAnon] using hw) with he | hw
   · obtain ⟨-, rfl⟩ := Prod.mk.inj he
     exact hc
   · exact h b w hw
 
-/-- An environment write of a value with contained fold anchors, dead wherever the overwritten
-    one has dead anchors, keeping the hidden lifetimes. -/
+/-- An environment write of a value with contained fold anchors and at least the anchor pairs of
+    the overwritten one, dead wherever the overwritten one has dead anchors, keeping the hidden
+    lifetimes. -/
 theorem Env.AnchorsContained.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     (h : Env.AnchorsContained Γ Ω) (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
-    (hnc : new.AnchorsContained (Γ.extend Ω.hidden []))
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Γ.extend Ω.hidden []).kill α) →
-      new.AnchorsDead ((Γ.extend Ω.hidden []).kill α)) :
-    Env.AnchorsContained Γ Ω' := by
-  intro b v hv
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
-  exact hw.anchorsContained hr hnc hnd h b v hv
+    (ha : old.anchorList.Subperm new.anchorList)
+    (hnc : new.AnchorsContained (Env.hctx Γ Ω))
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).kill α) →
+      new.AnchorsDead ((Env.hctx Γ Ω).kill α)) :
+    Env.AnchorsContained Γ Ω' := fun b v hv =>
+  (hw.anchorsContained hr hnc hnd h b v hv).ctxLe
+    (Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) (hw.anchors_sub hr ha))
 
 /-- Moving a value read in the environment to a new anonymous binding, writing in its place a
     value without fold anchors, keeps the contained fold anchors. -/
 theorem Env.AnchorsContained.moveOut {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v new : Value}
     (h : Env.AnchorsContained Γ Ω) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π new Ω')
-    (hnc : new.AnchorsContained (Γ.extend Ω.hidden []))
-    (hnd : ∀ α : Option Lifetime, new.AnchorsDead ((Γ.extend Ω.hidden []).kill α))
+    (hnc : new.AnchorsContained (Env.hctx Γ Ω))
+    (hnd : ∀ α : Option Lifetime, new.AnchorsDead ((Env.hctx Γ Ω).kill α))
     (hhid : ∀ a, a ∈ (Env.consAnon v Ω').hidden ↔ a ∈ Ω.hidden) :
     Env.AnchorsContained Γ (Env.consAnon v Ω') := by
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Env.consAnon v Ω')) :=
+    Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) fun p hp => by
+      rw [Env.anchors_consAnon, List.mem_append]
+      exact (hw.anchors_mem hr p hp).symm
   intro b w hw'
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
   rcases List.mem_cons.mp (by simpa only [Env.bindings_consAnon] using hw') with he | hw'
   · obtain ⟨-, rfl⟩ := Prod.mk.inj he
-    exact hr.anchorsContained h
-  · exact hw.anchorsContained hr hnc (fun α _ => hnd α) h b w hw'
+    exact (hr.anchorsContained h).ctxLe hle
+  · exact (hw.anchorsContained hr hnc (fun α _ => hnd α) h b w hw').ctxLe hle
 
 /-- Replacing the values `vals` on top of the held stack by a value `w` whose contained fold
-    anchors follow from theirs (a tuple or a constructor application of them). -/
+    anchors follow from theirs, and which keeps their anchor pairs (a tuple or a constructor
+    application of them). -/
 theorem Env.AnchorsContained.consAnon_stack {Γ : BC.LftCtx} {Ω : Env} {vals : List Value}
     {w : Value} (h : Env.AnchorsContained Γ (Env.consAnonList vals.reverse Ω))
     (hhid : ∀ a, a ∈ (Env.consAnon w Ω).hidden ↔ a ∈ (Env.consAnonList vals.reverse Ω).hidden)
+    (ha : ∀ p, (∃ v ∈ vals, p ∈ v.anchorList) → p ∈ w.anchorList)
     (hw : ∀ K, Values.AnchorsContained K vals → w.AnchorsContained K) :
     Env.AnchorsContained Γ (Env.consAnon w Ω) := by
+  have hle : BC.Ctx.Le (Env.hctx Γ (Env.consAnonList vals.reverse Ω))
+      (Env.hctx Γ (Env.consAnon w Ω)) :=
+    Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) fun p hp => by
+      rw [Env.anchors_consAnonList, List.mem_append, List.mem_flatMap] at hp
+      rw [Env.anchors_consAnon, List.mem_append]
+      rcases hp with ⟨v, hv, hpv⟩ | hp
+      · exact .inl (ha p ⟨v, List.mem_reverse.mp hv, hpv⟩)
+      · exact .inr hp
   intro b u hu
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
   rcases List.mem_cons.mp (by simpa only [Env.bindings_consAnon] using hu) with he | hu
   · obtain ⟨-, rfl⟩ := Prod.mk.inj he
-    refine hw _ (Values.AnchorsContained.of_get fun k hk => h .anon _ ?_)
+    refine (hw _ (Values.AnchorsContained.of_get fun k hk => h .anon _ ?_)).ctxLe hle
     simp only [Env.bindings_consAnonList, List.mem_append, List.mem_map]
     exact Or.inl ⟨vals[k], List.mem_reverse.mpr (List.getElem_mem hk), rfl⟩
-  · exact h b u (by
+  · exact (h b u (by
       simp only [Env.bindings_consAnonList, List.mem_append]
-      exact Or.inr hu)
+      exact Or.inr hu)).ctxLe hle
 
 /-- The closing End keeps the fold anchors dead and contained, in every context: EndValue-Adt
     only replaces an anchor by `∅`, and every container keeps its initial lifetime. -/
@@ -856,7 +831,7 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
           (ih k (by omega)).1 (Values.AnchorsDead.get ha k (by omega)),
         fun ha => Values.AnchorsContained.of_get fun k hk =>
           (ih k (by omega)).2 (Values.AnchorsContained.get ha k (by omega))⟩
-  | adt hv hv' _ _ _ _ hlen _ hζ ih =>
+  | adt hv hv' _ _ _ _ _ hlen _ hζ ih =>
       subst hv hv' hζ
       refine ⟨fun ⟨hd, ha⟩ => ⟨?_, Values.AnchorsDead.of_get fun k hk =>
           (ih k (by omega)).1 (Values.AnchorsDead.get ha k (by omega))⟩,
@@ -874,42 +849,59 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
           (ih k (by omega)).2 (Values.AnchorsContained.get ha k (by omega))⟩
 
 /-- A write in the environment followed by the push of a new anonymous value `w`: the written
-    value keeps the contained fold anchors of the overwritten one, and `w` has contained fold
-    anchors. -/
+    value keeps the contained fold anchors of the overwritten one, `w` has contained fold
+    anchors, and the written value and `w` keep the anchor pairs of the overwritten one. -/
 theorem Env.AnchorsContained.writePush {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {old new w : Value} (h : Env.AnchorsContained Γ Ω) (hr : EnvRead Ω π old)
-    (hw : EnvWrite Ω π new Ω') (hnc : new.AnchorsContained (Γ.extend Ω.hidden []))
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Γ.extend Ω.hidden []).kill α) →
-      new.AnchorsDead ((Γ.extend Ω.hidden []).kill α))
-    (hwc : w.AnchorsContained (Γ.extend Ω.hidden []))
-    (hhid : ∀ a, a ∈ (Env.consAnon w Ω').hidden ↔ a ∈ Ω.hidden) :
+    (hw : EnvWrite Ω π new Ω') (hnc : new.AnchorsContained (Env.hctx Γ Ω))
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).kill α) →
+      new.AnchorsDead ((Env.hctx Γ Ω).kill α))
+    (hwc : w.AnchorsContained (Env.hctx Γ Ω))
+    (hhid : ∀ a, a ∈ (Env.consAnon w Ω').hidden ↔ a ∈ Ω.hidden)
+    (ha : old.anchorList.Subperm (new.anchorList ++ w.anchorList)) :
     Env.AnchorsContained Γ (Env.consAnon w Ω') := by
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Env.consAnon w Ω')) :=
+    Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) fun p hp => by
+      rw [Env.anchors_consAnon]
+      have e := (hw.anchors_perm hr).count_eq p
+      have hc := ha.count_le p
+      have hpos := List.count_pos_iff.mpr hp
+      simp only [List.count_append] at e hc
+      exact List.count_pos_iff.mp (by rw [List.count_append]; omega)
   intro b u hu
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
   rcases List.mem_cons.mp (by simpa only [Env.bindings_consAnon] using hu) with he | hu
   · obtain ⟨-, rfl⟩ := Prod.mk.inj he
-    exact hwc
-  · exact hw.anchorsContained hr hnc hnd h b u hu
+    exact hwc.ctxLe hle
+  · exact (hw.anchorsContained hr hnc hnd h b u hu).ctxLe hle
 
 /-- Replacing a binding by a value whose contained fold anchors follow from the old one's, with
-    the same hidden lifetimes. -/
+    the same hidden lifetimes and at least its anchor pairs. -/
 theorem Env.AnchorsContained.update {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
     (h : Env.AnchorsContained Γ Ω) (hlook : Ω.lookup i = some v)
     (hhid : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
-    (hv : v.AnchorsContained (Γ.extend Ω.hidden []) →
-      v'.AnchorsContained (Γ.extend Ω.hidden [])) :
+    (ha : ∀ p ∈ v.anchorList, p ∈ v'.anchorList)
+    (hv : v.AnchorsContained (Env.hctx Γ Ω) → v'.AnchorsContained (Env.hctx Γ Ω)) :
     Env.AnchorsContained Γ (Ω.update i v') := by
   obtain ⟨⟨b₀, r⟩, hget, hr⟩ := Option.map_eq_some_iff.mp hlook
   simp only at hr
   subst hr
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Ω.update i v')) := by
+    refine Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) fun p hp => ?_
+    rcases List.mem_append.mp ((Env.anchors_update_perm (v' := v') hlook).mem_iff.mpr
+        (List.mem_append_left _ hp)) with h | h
+    · exact h
+    · rw [Env.anchors_eq_flatMap, Env.bindings_update _ _ _ hget]
+      have hi : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+      refine List.mem_flatMap.mpr ⟨(b₀, v'), ?_, ha p h⟩
+      have hm := List.getElem_mem (l := Ω.bindings.set i (b₀, v')) (by simpa using hi)
+      rwa [List.getElem_set_self] at hm
   intro b u hu
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
   rw [Env.bindings_update _ _ _ hget] at hu
   rcases List.mem_or_eq_of_mem_set hu with hu | heq
-  · exact h b u hu
+  · exact (h b u hu).ctxLe hle
   · simp only [Prod.mk.injEq] at heq
     obtain ⟨-, rfl⟩ := heq
-    exact hv (h _ _ (List.mem_of_getElem? hget))
+    exact (hv (h _ _ (List.mem_of_getElem? hget))).ctxLe hle
 
 end BorrowCheck.LLBCA
 

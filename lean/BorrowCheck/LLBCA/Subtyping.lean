@@ -76,9 +76,10 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimes Γ v
   | .adt _ _ _ none _ vs _ ζ _ => BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimes Γ vs
-  | .adt _ _ _ (some αs) τs vs _ ζ _ =>
+  | .adt _ _ _ (some (αs, θ₀)) τs vs _ ζ _ =>
       (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimes Γ vs
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ θ₀.AllValidLifetimes Γ ∧
+      BC.LftLiveOpt Γ ζ ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -398,7 +399,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {αs? : Option AdtHeader} {τs : List BC.Value}
       {αs' : List (Option Lifetime)} {τs' τf : List BC.Value}
       {vs : List Value} {φ : Bool},
       v = .adt T n cons αs? τs vs [] none φ →
@@ -415,14 +416,14 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
         SharedSubtypeVT D Δ Γ vs[k] τf[k]) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Folded: a folded value with hidden lifetimes or a fold anchor is seen
-      through its folded type. -/
+      through its pinned initial header `θ₀`. -/
   | folded : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
-      {τ' : BC.Value} {T : String} {n : Nat}
+      {τ' θ₀ : BC.Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs : List BC.Value}
       {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
-      v = .adt T n false (some αs) τs υs ηs ζ φ →
+      v = .adt T n false (some (αs, θ₀)) τs υs ηs ζ φ →
       (ηs ≠ [] ∨ ζ ≠ none) →
-      BC.SharedSubtype D Δ.toBC Γ (.adt T αs τs) τ' →
+      BC.SharedSubtype D Δ.toBC Γ θ₀ τ' →
       SharedSubtypeVT D Δ Γ v τ'
   /-- SharedSubtype-Cons: as for `SharedSubtype-Adt`, the two argument vectors are
       related by compatibility rather than by shared subtyping. Everything that
@@ -431,7 +432,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       an ordering premise does not. -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+      {αs? : Option AdtHeader} {τs τs' : List BC.Value}
       {vs : List Value} {μs : List BC.Value} {φ : Bool},
       v = .adt T n cons αs? τs vs [] none φ →
       τ = .cons T n τs' μs →
@@ -658,7 +659,7 @@ inductive Forgettable :
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {αs? : Option AdtHeader} {τs : List BC.Value}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
       {Γ_h : LftCtx},
       v = .adt T n cons αs? τs vs ηs ζ φ →
@@ -679,7 +680,7 @@ inductive Forgettable :
       -- the folded `BC.Value.adt` and must satisfy `BC.Forgettable-Adt` outright,
       -- unless it was folded by `Reorg-Forget-MutableBorrow` (`φ`)
       (cons = false ∧ φ = false →
-        ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+        ∃ αs θ₀, αs? = some (αs, θ₀) ∧ T_d.lifetimes.length = αs.length ∧
           BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
       Γ_h = Γ.extend ηs
         (ζ.toList.flatMap fun ζ => ηs.map fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)) →
@@ -1049,11 +1050,12 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs'[i]) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Adt: layout arguments are compatible; folded-to-folded headers
-      additionally compare by BC subtyping. Fields evolve pointwise, and folded
+      additionally compare by BC subtyping and keep the pinned initial header `θ₀`,
+      which folding sets to the new header. Fields evolve pointwise, and folded
       targets retain the declared field types. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+      {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Value}
       {vs vs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool},
       v = .adt T n cons αs? τs vs ηs ζ φ →
       v' = .adt T n cons' αs'? τs' vs' ηs ζ' φ' →
@@ -1061,8 +1063,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       (cons' = true ↔ αs'? = none) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ αs αs', αs? = some αs → αs'? = some αs' →
-        BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
+      (∀ αs θ₀ αs' θ'₀, αs? = some (αs, θ₀) → αs'? = some (αs', θ'₀) →
+        θ'₀ = θ₀ ∧ BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
       (ηs ≠ [] → cons = false ∧ cons' = false) →
       φ' = (φ && !cons') →
       ζ' = (if cons' then none else ζ) →
@@ -1075,7 +1077,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs[k]
           vs'[k]) →
       (cons' = false →
-        ∃ T_d αs', αs'? = some αs' ∧ D.HasTypeDecl T T_d ∧
+        ∃ T_d αs' θ'₀, αs'? = some (αs', θ'₀) ∧
+        (cons = true → θ'₀ = .adt T (αs'.map BC.LftVar.ofOpt) τs') ∧ D.HasTypeDecl T T_d ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         ηs.length = (T_d.ctorExists n).length ∧

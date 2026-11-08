@@ -17,6 +17,8 @@ public import BorrowCheck.BC.Proofs.EndableEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedExit
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -80,7 +82,7 @@ theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.Lft
     have h0 : Env.OuterRevealedCovered D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
     have hF : Env.OuterFramesFrozen Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
+      simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored
     have hcc : Ω.ClosedCycles := by simpa only [Env.consAnonList_nil] using hinv.closedCycles
     have hC : Ω.OuterCycleFree := hcc.outerCycleFree
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -167,7 +169,7 @@ theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hfks : Env.FrozenKillSteps D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.frozenKillSteps.1
   exact ⟨hfks.killSet hgroup hhw.not_live,
-    by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen,
+    by simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored,
     Env.ClosedCycles.outerCycleFree (by simpa only [Env.consAnonList_nil] using hinv.closedCycles),
     hinv.outerContentCovered hgroup (.inl rfl)⟩
 
@@ -185,7 +187,7 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
       BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α) :=
     fun _ hα => BC.LftDead.mem hα
   obtain ⟨hof, hcf⟩ := Env.OuterFramesFrozen.reorgEnd_exit_cycleFree hgroup
-    (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
+    (by simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored)
     (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
     ((Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hs.toReorgEnd)
   exact ⟨ReorgEnd.frozenKillSteps hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri,
@@ -253,6 +255,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     BC.Env.EndLifetimes.endHardShrBorrows_left hdead hreorgInv.allValid hreorgInv.wellFormed
       hend
   have hreorgInvBatch := hreorgInv.endHardShrTarget hendBatch
+  rw [Env.wfCtx_eq_extend] at hreorgInvBatch
   have hbatchSteps :
       ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
         (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) :=
@@ -310,13 +313,16 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
   have hhidE := SimpleReorgEnd.hidden_eq hsimpleSteps
   /- **Phase 3a** — dissolve every broken cycle. -/
   obtain ⟨Ω_c, hdissolve, hreorgInvCyc, hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=
-    Env.dissolveRun_checked hreorgInvEnd hsimpleNoShr (by rw [hhidE]; exact hnoHardEnd)
+    Env.dissolveRun_checked hreorgInvEnd hsimpleNoShr
+      (by show Env.AllNoHard ((Γ.killSet Alpha).extend Ω_e.hidden []) Ω_e
+          rw [hhidE]; exact hnoHardEnd)
       hpayloadEnd
   have hctxC : (Γ.killSet Alpha).extend Ω_c.hidden [] =
       (Γ.killSet Alpha).extend Ω_e.hidden [] :=
     BC.LftCtx.extend_nil_congr _
       (Env.HiddenWfEnd.reorgEnd_selfref hdissolve.toReorgEnd hreorgInvEnd.hiddenWf).1
-  rw [← hctxC] at hnoHardCyc
+  replace hnoHardCyc : Env.AllNoHard ((Γ.killSet Alpha).extend Ω_c.hidden []) Ω_c := by
+    rw [hctxC]; exact hnoHardCyc
   /- **Phase 3b** — one more simple-end run. -/
   obtain ⟨Ω_f, hsimpleSteps₂, -, -, hnoneFin⟩ :=
     Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc (hfutureOf hreorgInvCyc hnoHardCyc)
@@ -331,6 +337,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     rwa [hctxH] at h
   have hdissolveE : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_e Ω_c := by
     have h := hdissolve.toReorgEnd
+    rw [Env.wfCtx_eq_extend] at h
     rwa [hhidE, hctxH] at h
   have hsimpleE₂ : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_c Ω_f := by
     have h := hsimpleSteps₂.toReorgEnd (D := D) (Δ := Δ)
@@ -339,9 +346,11 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
       (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω_f := by
     have hsimpleC := hsimpleSteps.checked hreorgInvHard hhardNoShr
     have hsimpleC₂ := hsimpleSteps₂.checked hreorgInvCyc hnoShrCyc
+    rw [Env.wfCtx_eq_extend] at hsimpleC hsimpleC₂
     rw [hctxH] at hsimpleC
     rw [hctxC, hhidE, hctxH] at hsimpleC₂
     have hdissolveC := hdissolve
+    rw [Env.wfCtx_eq_extend] at hdissolveC
     rw [hhidE, hctxH] at hdissolveC
     exact hhardSteps.trans (hsimpleC.trans (hdissolveC.trans hsimpleC₂))
   have hendingSteps :
@@ -366,7 +375,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
       hclosedFin hendLift),
     hinv', hdrop', hclosed', hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic, hhw',
     (Env.OuterFramesFrozen.reorgEnd_exit hgroup
-        (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
+        (by simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored)
         (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
         hendingSteps).endLifetimes hreorgInvFin.group hnoneFin hendLift,
     hreorgInvFin.pinnedLinks_endLifetimes hendLift,

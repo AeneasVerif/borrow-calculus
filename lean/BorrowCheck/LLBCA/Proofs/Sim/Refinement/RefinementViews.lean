@@ -76,7 +76,9 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       | false =>
           cases αs with
           | none => simp only [Value.toBC]
-          | some αs => simp only [Value.toBC]
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.toBC]
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem initLfts_set_eq :

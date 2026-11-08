@@ -136,6 +136,7 @@ theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
 theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (hbroken : ¬ Ω.ClosedCycles) :
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
       (α β : Option Lifetime) (τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
@@ -180,7 +181,7 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
         intro π_b β τ_p_0 τ_p τ_c_0 τ_c v_c hb hp
         exact hno ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hp⟩⟩
     obtain ⟨π_l, vis, ℓ, A, α, τ_f, τs, hloan, hnoinside⟩ := hwitness
-    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb_le hcl hloan
     rcases EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow with
       hdisj | hinside
     · exact ⟨π_l, π_b, vis, ℓ, A, α, β, τ_f, τ_p_0, τ_p, τ_c_0, τ_c, τs, v_c,
@@ -191,7 +192,7 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     by_contra hn
     apply hreserved
     intro π_b ℓ A β₀ β_b f_b₀ f_b p ts_b hb
-    obtain ⟨π_l, vis, β, f, ts, current, hl, ht, hf⟩ := hwf.crbToCrl hb
+    obtain ⟨π_l, vis, β, f, ts, current, hl, ht, hf⟩ := hwf.crbToCrl_le hcl hb
     rcases hl.cyclicReserved_disjoint_or_inside hb with hd | hp
     · exact (hn ⟨π_l, π_b, vis, ℓ, A, β₀, β, β_b, f, f_b₀, f_b, p, ts, ts_b,
         current, hl, hb, ht, hf, hd⟩).elim

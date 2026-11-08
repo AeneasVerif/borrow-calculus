@@ -403,7 +403,7 @@ theorem EnvRead.visiblePathUpToFolded_append {Ω : Env} {π : Path} {r : Value}
     the source path to a strict-prefix read of the target path with the same value. -/
 theorem Env.InsideFoldedHiding.of_prefixReads {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S', π'.projs = Q' ++ e' :: S' ∧
@@ -419,7 +419,7 @@ theorem Env.InsideFoldedHiding.of_prefixReads {Ω Ω' : Env} {π π' : Path} {α
     type arguments and its fields. -/
 theorem Env.InsideFoldedHiding.of_prefixReads' {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S' τs' υs', π'.projs = Q' ++ e' :: S' ∧
@@ -430,6 +430,23 @@ theorem Env.InsideFoldedHiding.of_prefixReads' {Ω Ω' : Env} {π π' : Path} {�
   subst hpos
   obtain ⟨Q', e', S', τs', υs', hprojs', hr'⟩ := hmap Q e S T n αs τs υs ηs ζ φ hprojs hr
   exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs, τs', υs', ηs, ζ, φ, rfl, hprojs', hr', hη⟩
+
+/-- `Env.InsideFoldedHiding.of_prefixReads'` where the image may also change the header of
+    the folded value (as symbolic expansion does with its pinned initial header). -/
+theorem Env.InsideFoldedHiding.of_prefixReadsHeader {Ω Ω' : Env} {π π' : Path}
+    {α₀ : Lifetime}
+    (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
+      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+      π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
+      ∃ Q' e' S' αs' τs' υs', π'.projs = Q' ++ e' :: S' ∧
+        EnvRead Ω' ⟨π'.pos, Q'⟩ (.adt T n false αs' τs' υs' ηs ζ φ))
+    (h : Ω.InsideFoldedHiding π α₀) : Ω'.InsideFoldedHiding π' α₀ := by
+  obtain ⟨⟨k, Q⟩, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hη⟩ := h
+  simp only at hpos
+  subst hpos
+  obtain ⟨Q', e', S', αs', τs', υs', hprojs', hr'⟩ := hmap Q e S T n αs τs υs ηs ζ φ hprojs hr
+  exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs', τs', υs', ηs, ζ, φ, rfl, hprojs', hr', hη⟩
 
 theorem Env.insideFoldedHiding_consAnon_succ {v : Value} {Ω : Env} {k : Nat} {P : PathElems}
     {α₀ : Lifetime} :

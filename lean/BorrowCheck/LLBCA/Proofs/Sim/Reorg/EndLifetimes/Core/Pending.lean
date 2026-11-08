@@ -1,6 +1,9 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Work
+public import BorrowCheck.LLBCA.Proofs.Anchors
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -318,7 +321,8 @@ theorem Env.pendingCount_eq_zero_bindings
 @[simp] theorem Env.pendingCount_eq_zero
     {Γ : BC.LftCtx} {Ω : Env} :
     Ω.pendingCount (Γ.extend Ω.hidden []) = 0 ↔ Ω.noLifetimeFor Γ :=
-  Env.pendingCount_eq_zero_bindings
+  Env.pendingCount_eq_zero_bindings.trans
+    (forall₂_congr fun _ _ => Iff.symm Value.noLifetimeFor.hctx_iff)
 
 private theorem Value.noLifetimeFor_noHardPending
     {Γ : BC.LftCtx} :

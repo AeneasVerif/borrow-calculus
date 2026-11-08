@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RuntimeCleanupFrame
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 /-!
@@ -443,7 +445,9 @@ theorem Value.endHardShrBorrows_namedView (Ξ : BC.LftCtx) :
       | false =>
           cases αs with
           | none => simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts]
-          | some αs => simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts]
+          | some αs =>
+              obtain ⟨αs, θ₀⟩ := αs
+              simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts]
       | true =>
           have ih := Values.endHardShrBorrows_namedView Ξ vs fun a ha =>
             h a (by simpa [Value.initLfts] using ha)

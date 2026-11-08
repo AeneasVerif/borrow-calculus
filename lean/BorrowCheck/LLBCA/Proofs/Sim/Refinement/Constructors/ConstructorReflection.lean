@@ -24,7 +24,7 @@ private theorem toFree?_some_free (a : Lifetime) :
 theorem Value.adt_constructor_image_shared
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {values : List Value}
     (hη : ηs = [])
     (hw : (Value.adt T n cons αs τs values ηs ζ φ).WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ
@@ -46,11 +46,12 @@ theorem Value.adt_constructor_image_shared
       cases αs with
       | none => cases hshape.mpr rfl
       | some αs =>
-          simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
-            at hlen htyped
+          obtain ⟨αs, θ₀⟩ := αs
+          simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+            List.map_nil] at hlen htyped
           simp only [Value.toBC, coeLft_eq_map]
           refine .consAdt rfl rfl hT
-            (by simpa using hαs _ rfl) rfl
+            (by simpa using (hαs _ _ rfl).1) rfl
             (fun j hj => .refl rfl) hc hex rfl
             (by simpa using hlen) ?_
           intro i hi
@@ -334,7 +335,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (hlen : olds.length = news.length)
         (hfields : ∀ i (hi : i < news.length) (hi' : i < olds.length),
           BC.ConstructorRefines D olds[i] news[i])
-        (hbound : ∀ {αv : Option (List (Option Lifetime))} {τv : List BC.Value}
+        (hbound : ∀ {αv : Option AdtHeader} {τv : List BC.Value}
           {values : List Value} {cons : Bool} {ζ φ},
           v = .adt T n cons αv τv values [] ζ φ →
           BC.SharedSubtype D Δ.toBC bases.ctx (.cons T n τv (values.map Value.toBC))
@@ -428,7 +429,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | pinnedMutBorrow he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | folded he hne hfs => exact absurd hfs.toShape (by simp [BC.Value.shape])
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Value.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -486,7 +490,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | pinnedMutBorrow he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | folded he hne hfs => exact absurd hfs.toShape (by simp [BC.Value.shape])
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Value.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -566,7 +573,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | pinnedMutBorrow he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | folded he hne hfs => exact absurd hfs.toShape (by simp [BC.Value.shape])
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Value.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -634,7 +644,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | pinnedMutBorrow he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | folded he hne hfs => exact absurd hfs.toShape (by simp [BC.Value.shape])
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Value.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -1004,7 +1017,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | false =>
                 cases αs with
                 | none => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
-                | some αs => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+                | some αs =>
+                    obtain ⟨αs, θ₀⟩ := αs
+                    simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
             | true => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
     case h_11 => exact (heq hcf).elim
 termination_by (sizeOf η, sizeOf v)

@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -112,6 +114,10 @@ theorem normalize_literal_place
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | folded hv hne hs =>
+      subst hv
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+      obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
       rw [← htarget] at hs
       exact absurd hs.toShape (by simp [BC.Value.shape])
   | fnPtr hv hτ' =>
@@ -311,6 +317,10 @@ theorem normalize_symbolic_place
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | folded hv hne hs =>
+      subst hv
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+      obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
       rw [← htarget] at hs
       exact absurd hs.toShape (by simp [BC.Value.shape])
   | fnPtr hv hτ' =>

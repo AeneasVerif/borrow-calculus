@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

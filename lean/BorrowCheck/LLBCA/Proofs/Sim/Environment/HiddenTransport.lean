@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-! # Hidden lifetimes along reads, writes and moves
 
 The simulation invariant states the local well-formedness of the bindings and the links between
@@ -606,7 +608,7 @@ theorem Value.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Valu
   | cyclicMutBorrow => subst_vars; simp only [Value.hidden]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.hidden]; assumption
   | virtualMutLoan => subst_vars; simp only [Value.hidden]; assumption
-  | adt hv hv' _ _ _ _ hlen _ _ ih =>
+  | adt hv hv' _ _ _ _ _ hlen _ _ ih =>
       subst hv hv'
       simp only [Value.hidden]
       rw [Values.hidden_eq_of_get hlen fun i hi _ => ih i hi]
@@ -655,7 +657,7 @@ theorem Value.EndLifetimes.anchorsHidden {D : BC.DeclCtx} {Γ : LftCtx} {v v' : 
   | cyclicMutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | virtualMutLoan hv hv' _ _ _ _ ih => subst hv hv'; exact ih
-  | adt hv hv' _ _ _ _ hlen _ hζ ih =>
+  | adt hv hv' _ _ _ _ _ hlen _ hζ ih =>
       subst hv hv' hζ
       rintro ⟨rfl, ha⟩
       refine ⟨by simp [BC.LftCtx.endLft], ?_⟩
@@ -701,7 +703,7 @@ theorem Value.EndLifetimes.anchorsHidden_of_dead {D : BC.DeclCtx} {Γ : LftCtx} 
   | cyclicMutBorrow => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
   | virtualMutLoan hv hv' _ _ _ _ ih => subst hv hv'; exact ih
-  | adt hv hv' _ _ _ _ hlen _ hζ ih =>
+  | adt hv hv' _ _ _ _ _ hlen _ hζ ih =>
       subst hv hv' hζ
       rintro ⟨hd, ha⟩
       refine ⟨by simp [BC.LftCtx.endLft, hd], ?_⟩
@@ -1050,6 +1052,338 @@ theorem Env.hidden_swap_perm {Ω : Env} {i : Nat} {old v nt out : Value} {Pi : P
   simp only [List.count_append] at h1 h2 ⊢
   omega
 
+theorem Values.folds_set_perm {x y : Value} {R N : List (List Lifetime × Option Lifetime)}
+    (he : (x.folds ++ R).Perm (y.folds ++ N)) :
+    ∀ {vs : List Value} {k : Nat}, vs[k]? = some y →
+      (Values.folds (vs.set k x) ++ R).Perm (Values.folds vs ++ N)
+  | [], _, h => by simp at h
+  | v :: vs, 0, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      rw [List.perm_iff_count] at he ⊢
+      intro a
+      have := he a
+      simp only [List.set_cons_zero, Values.folds, List.count_append] at this ⊢
+      omega
+  | v :: vs, k + 1, h => by
+      simp only [List.getElem?_cons_succ] at h
+      simp only [List.set_cons_succ, Values.folds, List.append_assoc]
+      exact (Values.folds_set_perm he h).append_left v.folds
+
+/-- Writing `nt` over the value `r` read at the same path exchanges their folds:
+    `folds(w') ++ folds(r)` is a permutation of `folds(w) ++ folds(nt)`. -/
+theorem Write.folds_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w') :
+    ∃ r, Read w P r ∧ (w'.folds ++ r.folds).Perm (w.folds ++ nt.folds) := by
+  induction h with
+  | base hP hout =>
+      subst hout
+      exact ⟨_, .base hP rfl, List.perm_append_comm⟩
+  | fieldTuple hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .fieldTuple rfl hl hP hr, by
+        simpa only [Value.folds] using Values.folds_set_perm hp hl⟩
+  | fieldAdt hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      refine ⟨r, .fieldAdt rfl hl hP hr, ?_⟩
+      simp only [Value.folds, List.cons_append]
+      exact (Values.folds_set_perm hp hl).cons _
+  | var hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .var rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | derefBox hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .derefBox rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | derefMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .derefMutBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | pinnedMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .pinnedMutBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | cyclicMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .cyclicMutBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | virtualMutLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .virtualMutLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | fakeMutLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .fakeMutLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | bot hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .bot rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | shrLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .shrLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | activatedResBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .activatedResBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | resLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .resLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | activatedResLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .activatedResLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | cyclicResLoan hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .cyclicResLoan rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | ifThenElse hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .ifThenElse rfl hP hr, by simpa only [Value.folds] using hp⟩
+
+/-- Swapping the value `v` at `Pi` of binding `i` with the head anonymous value `nt` permutes
+    the folds of the environment. -/
+theorem Env.folds_swap_perm {Ω : Env} {i : Nat} {old v nt out : Value} {Pi : PathElems}
+    (hl : Ω.lookup i = some old) (hr : Read old Pi v) (hw : Write old Pi nt out) :
+    (v.folds ++ (Ω.update i out).folds).Perm (nt.folds ++ Ω.folds) := by
+  obtain ⟨r, hr', hp⟩ := hw.folds_perm
+  obtain rfl := Read.det hr hr'
+  obtain ⟨q, hq, hqv⟩ := Option.map_eq_some_iff.mp hl
+  obtain ⟨b, w⟩ := q
+  change w = old at hqv
+  subst hqv
+  have hget : Ω.bindings[i]? = some (b, w) := by simpa using hq
+  have hs : ((Ω.update i out).folds ++ w.folds).Perm (Ω.folds ++ out.folds) := by
+    rw [Env.folds, Env.folds, Env.bindings_update Ω i out hget]
+    exact List.flatMap_set_perm_append _ hget
+  rw [List.perm_iff_count] at hs hp ⊢
+  intro c
+  have h1 := hs c
+  have h2 := hp c
+  simp only [List.count_append] at h1 h2 ⊢
+  omega
+
+
+/-- Moving a value out of a binding into a new anonymous binding, leaving a value without folds,
+    keeps `Γ^Ω`. -/
+theorem Env.hctx_move (Γ : LftCtx) {Ω : Env} {i : Nat} {old v nt out : Value} {Pi : PathElems}
+    (hl : Ω.lookup i = some old) (hr : Read old Pi v) (hw : Write old Pi nt out)
+    (hnt : nt.folds = []) : Env.hctx Γ (Env.consAnon v (Ω.update i out)) = Env.hctx Γ Ω := by
+  have hp := Env.folds_swap_perm hl hr hw
+  rw [hnt, List.nil_append] at hp
+  exact Env.hctx_eq_of_folds_mem fun f => by
+    rw [Env.folds_consAnon]
+    exact hp.mem_iff
+
+/-- **P5 (anchor-set invariance), base case.** A write keeps the hidden lifetimes and the anchor
+    pairs of the environment when the written value has the folds of the overwritten one, up to
+    permutation. -/
+theorem Env.hctx_eq_of_folds_perm {Γ : LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.folds.Perm Ω₂.folds) :
+    Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
+  Env.hctx_congr (fun x => by
+      rw [Env.hidden_eq_folds, Env.hidden_eq_folds, List.mem_flatMap, List.mem_flatMap]
+      exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mp hf, hx⟩,
+        fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mpr hf, hx⟩⟩)
+    (fun p => by
+      simp only [Env.anchors, List.mem_flatMap]
+      exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mp hf, hx⟩,
+        fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mpr hf, hx⟩⟩)
+
+/-- A write whose new value has the folds of the overwritten one keeps `Γ^Ω`. -/
+theorem EnvWrite.hctx_eq {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old) (hf : new.folds = old.folds) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω := by
+  cases hw with
+  | @base root out hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hinner =>
+          have he := Option.some.inj (hl'.symm.trans hl)
+          subst he
+          have h := Env.folds_swap_perm hl hinner hwv
+          rw [hf] at h
+          exact Env.hctx_eq_of_folds_perm ((List.perm_append_left_iff _).mp h)
+
+/-- `Γ^Ω` is unchanged by folds without hidden lifetimes (they add neither hidden lifetimes nor
+    anchor pairs). -/
+theorem Env.hctx_eq_of_folds_perm_nil {Γ : LftCtx} {Ω₁ Ω₂ : Env}
+    {L : List (List Lifetime × Option Lifetime)}
+    (h : Ω₁.folds.Perm (L ++ Ω₂.folds)) (hL : ∀ f ∈ L, f.1 = []) :
+    Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
+  Env.hctx_congr
+    (fun x => by
+      rw [Env.hidden_eq_folds, Env.hidden_eq_folds, List.mem_flatMap, List.mem_flatMap]
+      constructor
+      · rintro ⟨f, hf, hx⟩
+        rcases List.mem_append.mp (h.mem_iff.mp hf) with hf' | hf'
+        · rw [hL f hf'] at hx
+          cases hx
+        · exact ⟨f, hf', hx⟩
+      · rintro ⟨f, hf, hx⟩
+        exact ⟨f, h.mem_iff.mpr (List.mem_append_right _ hf), hx⟩)
+    (fun p => by
+      simp only [Env.anchors, List.mem_flatMap]
+      constructor
+      · rintro ⟨f, hf, hx⟩
+        rcases List.mem_append.mp (h.mem_iff.mp hf) with hf' | hf'
+        · simp [foldAnchors, hL f hf'] at hx
+        · exact ⟨f, hf', hx⟩
+      · rintro ⟨f, hf, hx⟩
+        exact ⟨f, h.mem_iff.mpr (List.mem_append_right _ hf), hx⟩)
+
+/-- The folds of a value without hidden lifetimes have empty hidden lists. -/
+theorem Value.folds_fst_nil_of_hidden_nil {v : Value} (h : v.hidden = []) :
+    ∀ f ∈ v.folds, f.1 = [] := by
+  rw [Value.hidden_eq_folds, List.flatMap_eq_nil_iff] at h
+  exact h
+
+/-- Moving the value at `π` into a new anonymous binding, leaving a value without hidden
+    lifetimes, keeps `Γ^Ω`. -/
+theorem Env.hctx_movePlace (Γ : LftCtx) {Ω Ω' : Env} {π : Path} {v nv : Value}
+    (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hnv : nv.hidden = []) :
+    Env.hctx Γ (Env.consAnon v Ω') = Env.hctx Γ Ω := by
+  cases hw with
+  | @base root out hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hinner =>
+          have he := Option.some.inj (hl'.symm.trans hl)
+          subst he
+          refine Env.hctx_eq_of_folds_perm_nil (L := nv.folds) ?_
+            (Value.folds_fst_nil_of_hidden_nil hnv)
+          rw [Env.folds_consAnon]
+          exact Env.folds_swap_perm hl hinner hwv
+
+/-- `Γ^Ω` after pushing a value only depends on its folds. -/
+theorem Env.hctx_consAnon_congr (Γ : LftCtx) {Ω : Env} {v w : Value} (h : w.folds = v.folds) :
+    Env.hctx Γ (Env.consAnon w Ω) = Env.hctx Γ (Env.consAnon v Ω) :=
+  Env.hctx_eq_of_folds_mem fun f => by rw [Env.folds_consAnon, Env.folds_consAnon, h]
+
+/-- `Env.hctx_movePlace`, pushing a value with the folds of the moved one. -/
+theorem Env.hctx_movePlaceWith (Γ : LftCtx) {Ω Ω' : Env} {π : Path} {v nv w : Value}
+    (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hnv : nv.hidden = [])
+    (hwv : w.folds = v.folds) : Env.hctx Γ (Env.consAnon w Ω') = Env.hctx Γ Ω := by
+  rw [← Env.hctx_movePlace Γ hr hw hnv]
+  exact Env.hctx_eq_of_folds_mem fun f => by rw [Env.folds_consAnon, Env.folds_consAnon, hwv]
+
+mutual
+/-- The fold anchors of a value with valid lifetimes are valid. -/
+theorem Value.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
+    ∀ (v : Value), v.AllValidLifetimes Γ → ∀ f ∈ v.folds, BC.LftLiveOpt Γ f.2
+  | .lit _ _, _, f, hf => by simp [Value.folds] at hf
+  | .var _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h f hf
+  | .tuple vs, h, f, hf => Values.AllValidLifetimes.foldAnchor_live vs h f hf
+  | .mutLoan .., _, f, hf => by simp [Value.folds] at hf
+  | .mutBorrow _ _ _ _ _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2 f hf
+  | .deadMutBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .cyclicMutLoan .., _, f, hf => by simp [Value.folds] at hf
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2.2.2 f hf
+  | .pinnedMutBorrow _ _ _ _ _ _ v, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2.2 f hf
+  | .virtualMutLoan _ _ v _ _, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2.2.1 f hf
+  | .fakeMutLoan _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2 f hf
+  | .shrLoan _ _ _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2 f hf
+  | .shrBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .deadShrBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .resBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .activatedResBorrow _ _ _ _ v, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.1 f hf
+  | .cyclicResBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .resLoan _ _ _ _ _ v _ _ _ _ _, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2.1 f hf
+  | .activatedResLoan _ _ _ _ _ v, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.1 f hf
+  | .cyclicResLoan _ _ _ _ _ _ _ v, h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.1 f hf
+  | .box v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h f hf
+  | .adt _ _ _ none _ vs _ _ _, h, f, hf => by
+      simp only [Value.folds, List.mem_cons] at hf
+      rcases hf with rfl | hf
+      · exact h.1
+      · exact Values.AllValidLifetimes.foldAnchor_live vs h.2 f hf
+  | .adt _ _ _ (some _) _ vs _ _ _, h, f, hf => by
+      simp only [Value.folds, List.mem_cons] at hf
+      rcases hf with rfl | hf
+      · exact h.2.2.2.1
+      · exact Values.AllValidLifetimes.foldAnchor_live vs h.2.2.2.2 f hf
+  | .bot none _, _, f, hf => by simp [Value.folds] at hf
+  | .bot (some v) _, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h f hf
+  | .fnPtr .., _, f, hf => by simp [Value.folds] at hf
+  | .ifThenElse _ _ v _ _, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.1 f hf
+
+theorem Values.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
+    ∀ (vs : List Value), Values.AllValidLifetimes Γ vs → ∀ f ∈ Values.folds vs, BC.LftLiveOpt Γ f.2
+  | [], _, f, hf => by simp [Values.folds] at hf
+  | v :: vs, h, f, hf => by
+      simp only [Values.folds, List.mem_append] at hf
+      rcases hf with hf | hf
+      · exact Value.AllValidLifetimes.foldAnchor_live v h.1 f hf
+      · exact Values.AllValidLifetimes.foldAnchor_live vs h.2 f hf
+end
+
+/-- A lifetime that is neither live in `Γ` nor hidden anchors no fold of an environment with
+    valid lifetimes. -/
+theorem Env.AllValidLifetimes.anchor_ne {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
+    (h : Env.AllValidLifetimes Γ Ω) (hα : α ∉ Γ.live) (hαX : α ∉ Ω.hidden) :
+    ∀ p ∈ Ω.anchors, p.1 ≠ α := by
+  rintro ⟨ζ, η⟩ hp rfl
+  obtain ⟨ηs, hf, -⟩ := Env.mem_anchors.mp hp
+  obtain ⟨b, hb, hfb⟩ := List.mem_flatMap.mp hf
+  have hl : BC.LftLiveOpt (Env.hctx Γ Ω) (some ζ) :=
+    Value.AllValidLifetimes.foldAnchor_live b.2 (h b hb) _ hfb
+  rcases Finset.mem_union.mp hl with hl | hl
+  · exact hα hl
+  · exact hαX (List.mem_toFinset.mp hl)
+
+/-- Adding a live lifetime that anchors no fold commutes with the hidden extension. -/
+theorem Env.hctx_addLive {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
+    (hanch : ∀ p ∈ Ω.anchors, p.1 ≠ α) : Env.hctx (Γ.addLive α) Ω = (Env.hctx Γ Ω).addLive α := by
+  apply BC.LftCtx.ext
+  · ext x
+    change x ∈ insert α Γ.live ∪ Ω.hidden.toFinset ↔ x ∈ insert α (Γ.live ∪ Ω.hidden.toFinset)
+    simp only [Finset.mem_union, Finset.mem_insert]
+    tauto
+  · rfl
+  · ext c
+    change c ∈ Γ.constraints ∪ Env.hctxAnchors (Γ.addLive α) Ω ↔
+      c ∈ Γ.constraints ∪ Env.hctxAnchors Γ Ω
+    simp only [Finset.mem_union, Env.mem_hctxAnchors]
+    constructor
+    · rintro (hc | ⟨hp, hs⟩)
+      · exact .inl hc
+      · refine .inr ⟨hp, ?_⟩
+        rcases hs with hs | hs
+        · rcases Finset.mem_insert.mp hs with hs | hs
+          · exact absurd hs (hanch _ hp)
+          · exact .inl hs
+        · exact .inr hs
+    · rintro (hc | ⟨hp, hs⟩)
+      · exact .inl hc
+      · refine .inr ⟨hp, ?_⟩
+        rcases hs with hs | hs
+        · exact .inl (Finset.mem_insert_of_mem hs)
+        · exact .inr hs
+
+/-- A fresh lifetime that is not hidden and anchors no fold is fresh in `Γ^Ω`. -/
+theorem Env.hctx_fresh {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hfresh : Γ.fresh α)
+    (hαX : α ∉ Ω.hidden) (hanch : ∀ p ∈ Ω.anchors, p.1 ≠ α) : (Env.hctx Γ Ω).fresh α := by
+  refine ⟨fun hl => ?_, fun hf => ?_, fun c hc => ?_⟩
+  · rcases Finset.mem_union.mp hl with hl | hl
+    · exact hfresh.1 hl
+    · exact hαX (List.mem_toFinset.mp hl)
+  · rcases Finset.mem_union.mp hf with hf | hf
+    · exact hfresh.2.1 hf
+    · exact hαX (List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω hf))
+  · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, -⟩
+    · exact hfresh.2.2 c hc
+    · exact ⟨hanch _ hp, fun he => hαX (he ▸ Env.mem_hidden_of_mem_anchors hp)⟩
+
 /-- Ending lifetimes keeps the hidden list of the environment. -/
 theorem Env.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
@@ -1251,7 +1585,9 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       | false =>
           cases αs with
           | none => simp only [Value.toBC]; exact Finset.subset_union_left
-          | some αs => simp only [Value.toBC]; exact Finset.subset_union_left
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.toBC]; exact Finset.subset_union_left
       | true =>
           simp only [Value.toBC, BC.Value.lifetimes]
           exact lifetimes_foldl_set_subset hget ih
@@ -1385,7 +1721,9 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
       | false =>
           cases αs with
           | none => exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
-          | some αs => exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
       | true =>
           simp only [Value.toBC, BC.Value.lifetimes]
           exact lifetimes_foldl_set_visible hget (ih (hread.after_child hget))
@@ -1435,13 +1773,137 @@ theorem Env.OuterRevealedCovered.of_live_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro x root Q₀ e R y c u hmem _ hy _ hyc hu _ _ ⟨a, ha, hfz, hh⟩
   have hroot := hal _ (Env.mem_bindings_of_mem_outFrames hmem)
   have hu' := Value.AllValidLifetimes.read hroot (hy.append (Read.cons_iff.mpr ⟨c, hyc, hu⟩))
-  rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 (hu'.hardInitLfts_live a ha) with hl | hl
+  rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 (BC.LftLive.hctx_iff.mp (hu'.hardInitLfts_live a ha)) with hl | hl
   · exact absurd (hfr hl) hfz
   · exact absurd hl hh
 
 theorem Env.hidden_of_mem_bindings {Ω : Env} {b : BC.Binder} {v : Value} (hm : (b, v) ∈ Ω.bindings)
     {a : Lifetime} (ha : a ∈ v.hidden) : a ∈ Ω.hidden :=
   List.mem_flatMap.mpr ⟨(b, v), hm, ha⟩
+
+/-- The anchor pairs of the folds of a value (`anchors(v)` as a list). -/
+def Value.anchorList (v : Value) : List (Lifetime × Lifetime) := v.folds.flatMap foldAnchors
+
+/-- The anchor pairs of the folds of a list of values. -/
+def Values.anchorList (vs : List Value) : List (Lifetime × Lifetime) :=
+  (Values.folds vs).flatMap foldAnchors
+
+theorem Values.anchorList_eq_of_get :
+    ∀ {vs vs' : List Value}, vs.length = vs'.length →
+      (∀ i (hi : i < vs.length) (hi' : i < vs'.length), vs'[i].anchorList = vs[i].anchorList) →
+      Values.anchorList vs' = Values.anchorList vs
+  | [], [], _, _ => rfl
+  | v :: vs, v' :: vs', hlen, h => by
+      simp only [Values.anchorList, Values.folds, List.flatMap_append] at h ⊢
+      have h0 : v'.anchorList = v.anchorList := h 0 (by simp) (by simp)
+      simp only [Value.anchorList] at h0
+      rw [h0]
+      have ht := Values.anchorList_eq_of_get (vs := vs) (vs' := vs') (by simpa using hlen)
+        (fun i hi hi' => h (i + 1) (by simpa using hi) (by simpa using hi'))
+      simp only [Values.anchorList] at ht
+      rw [ht]
+  | [], _ :: _, hlen, _ => by simp at hlen
+  | _ :: _, [], hlen, _ => by simp at hlen
+
+/-- **P5 for writes.** A write of a value with the anchor pairs of the overwritten one keeps the
+    anchor pairs, up to permutation. -/
+theorem Write.anchorList_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
+    (hold : ∀ r, Read w P r → nt.anchorList.Perm r.anchorList) :
+    w'.anchorList.Perm w.anchorList := by
+  obtain ⟨r, hr, hp⟩ := h.folds_perm
+  have hp' := hp.flatMap_right foldAnchors
+  simp only [List.flatMap_append] at hp'
+  change (w'.anchorList ++ r.anchorList).Perm (w.anchorList ++ nt.anchorList) at hp'
+  exact (List.perm_append_right_iff _).mp (hp'.trans ((hold r hr).append_left _))
+
+/-- **P5 for environment writes.** An environment write exchanges the anchor pairs of the
+    overwritten and written values. -/
+theorem EnvWrite.anchors_perm {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old) :
+    (Ω'.anchors ++ old.anchorList).Perm (Ω.anchors ++ new.anchorList) := by
+  cases hw with
+  | @base root out hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hinner =>
+          have he := Option.some.inj (hl'.symm.trans hl)
+          subst he
+          have h := (Env.folds_swap_perm hl hinner hwv).flatMap_right foldAnchors
+          simp only [List.flatMap_append] at h
+          change (old.anchorList ++ Env.anchors _).Perm (new.anchorList ++ Ω.anchors) at h
+          exact List.perm_append_comm.trans (h.trans List.perm_append_comm)
+
+/-- A value without hidden lifetimes has no anchor pair. -/
+theorem Value.anchorList_eq_nil_of_hidden {v : Value} (h : v.hidden = []) : v.anchorList = [] := by
+  rw [Value.hidden_eq_folds, List.flatMap_eq_nil_iff] at h
+  exact List.flatMap_eq_nil_iff.mpr fun f hf => by simp [foldAnchors, h f hf]
+
+theorem Env.anchors_eq_flatMap (Ω : Env) :
+    Ω.anchors = Ω.bindings.flatMap fun p => p.2.anchorList := by
+  simp only [Env.anchors, Env.folds, List.flatMap_assoc, Value.anchorList]
+
+theorem Env.anchors_consAnon (v : Value) (Ω : Env) :
+    (Env.consAnon v Ω).anchors = v.anchorList ++ Ω.anchors := by
+  simp [Env.anchors, Env.folds, Value.anchorList, List.flatMap_append]
+
+theorem Env.anchors_consAnonList (vs : List Value) (Ω : Env) :
+    (Env.consAnonList vs Ω).anchors = vs.flatMap Value.anchorList ++ Ω.anchors := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp [Env.consAnonList, Env.anchors_consAnon, ih]
+
+/-- Pushing a value without hidden lifetimes keeps `Γ^Ω`. -/
+theorem Env.hctx_consAnon_of_hidden_nil {Γ : LftCtx} {Ω : Env} {v : Value} (hv : v.hidden = []) :
+    Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ Ω :=
+  Env.hctx_congr (fun x => by rw [Env.hidden_consAnon, hv, List.nil_append])
+    (fun p => by rw [Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hv, List.nil_append])
+
+/-- An anchor pair of the environment before a write is one after it, or one of the overwritten
+    value. -/
+theorem EnvWrite.anchors_mem {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old) :
+    ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors ∨ p ∈ old.anchorList := fun _ hp =>
+  List.mem_append.mp ((hw.anchors_perm hr).mem_iff.mpr (List.mem_append_left _ hp))
+
+/-- A write of a value with at least the anchor pairs of the overwritten one keeps every anchor
+    pair of the environment. -/
+theorem EnvWrite.anchors_sub {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
+    (ha : old.anchorList.Subperm new.anchorList) : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors := by
+  intro p hp
+  have e := (hw.anchors_perm hr).count_eq p
+  have hc := ha.count_le p
+  have hpos := List.count_pos_iff.mpr hp
+  simp only [List.count_append] at e
+  exact List.count_pos_iff.mp (by omega)
+
+/-- Replacing a binding exchanges the anchor pairs of the old and new values. -/
+theorem Env.anchors_update_perm {Ω : Env} {i : Nat} {v v' : Value} (hlook : Ω.lookup i = some v) :
+    ((Ω.update i v').anchors ++ v.anchorList).Perm (Ω.anchors ++ v'.anchorList) := by
+  obtain ⟨⟨b, w⟩, hget, hw⟩ := Option.map_eq_some_iff.mp hlook
+  change w = v at hw
+  subst hw
+  have hs : ((Ω.update i v').folds ++ w.folds).Perm (Ω.folds ++ v'.folds) := by
+    rw [Env.folds, Env.folds, Env.bindings_update Ω i v' hget]
+    exact List.flatMap_set_perm_append _ hget
+  have h := hs.flatMap_right foldAnchors
+  simp only [List.flatMap_append] at h
+  exact h
+
+theorem Values.folds_eq_flatMap : ∀ vs : List Value, Values.folds vs = vs.flatMap Value.folds
+  | [] => rfl
+  | v :: vs => by simp [Values.folds, Values.folds_eq_flatMap vs]
+
+theorem Value.anchorList_tuple (vs : List Value) :
+    (Value.tuple vs).anchorList = vs.flatMap Value.anchorList := by
+  simp [Value.anchorList, Value.folds, Values.folds_eq_flatMap, List.flatMap_assoc]
+  rfl
+
+/-- A constructor application has the anchor pairs of its fields. -/
+theorem Value.anchorList_cons (T : String) (n : Nat) (τs : List BC.Value) (vs : List Value) :
+    (Value.adt T n true none τs vs [] none false).anchorList = vs.flatMap Value.anchorList := by
+  simp [Value.anchorList, Value.folds, Values.folds_eq_flatMap, List.flatMap_assoc, foldAnchors]
+  rfl
 
 end BorrowCheck.LLBCA
 

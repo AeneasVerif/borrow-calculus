@@ -575,7 +575,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 
 private theorem Read.adt_root_or_field
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs ηs ζ φ) Q r) :
     (Q = [] ∧ r = .adt T n? cons αs τs vs ηs ζ φ) ∨
@@ -601,7 +601,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
@@ -619,7 +619,9 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
   | false =>
       cases αs with
       | none => exact .refl (by simp only [Value.toBC])
-      | some lfts => exact .refl (by simp only [Value.toBC])
+      | some hdr =>
+          obtain ⟨lfts, θ₀⟩ := hdr
+          exact .refl (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
       refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
@@ -636,7 +638,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -747,7 +749,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)

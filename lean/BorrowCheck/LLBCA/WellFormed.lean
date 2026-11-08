@@ -6,6 +6,8 @@ public import BorrowCheck.BC.Endable
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Moveable
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -198,13 +200,19 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .adt T n cons αs? τs vs ηs ζ φ =>
       ∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
-        (∀ αs', αs? = some αs' → αs'.length = T_d.lifetimes.length) ∧
+        (∀ αs' θ'₀, αs? = some (αs', θ'₀) → αs'.length = T_d.lifetimes.length ∧
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ'₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = T_d.lifetimes.length ∧ τs₀.length = T_d.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ'₀ ∧
+          BC.SharedSubtype D Δ.toBC Γ θ'₀ (.adt T (αs'.map BC.LftVar.ofOpt) τs)) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
         (cons = true → ηs = [] ∧ ζ = none ∧ φ = false) ∧
         (cons = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup ∧
           (ζ ≠ none → ηs ≠ [])) ∧
-        let αs := if cons then List.replicate T_d.lifetimes.length none else αs?.getD []
+        let αs := if cons then List.replicate T_d.lifetimes.length none
+          else (αs?.map Prod.fst).getD []
         let γs := if cons then List.replicate (T_d.ctorExists n).length none
           else ηs.map some
         let τf := T_d.fieldTypes n αs τs γs
@@ -366,11 +374,13 @@ def Env.HiddenWf (Γ : LftCtx) (Ω : Env) : Prop :=
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
   ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsHidden
 
-/-- `hidden_pinned(Ω)`: no initial lifetime that BC sees in a named binding is hidden
-    (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned dependents*). -/
-@[typst "phiddenpinned" [true] false]
-def Env.HiddenPinned (Ω : Env) : Prop :=
-  ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.initLfts = ∅
+/-- `hidden_pinned(Ω)`: every hidden initial lifetime that BC sees in a named binding is
+    protected (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned dependents*). The
+    protected lifetimes `Env.protW Γ Ω` are empty in the invariant as stated, so no such lifetime
+    is hidden; `Γ` is only read through them. -/
+@[typst "phiddenpinned" [false, true] false]
+def Env.HiddenPinned (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.initLfts ⊆ Env.protW Γ Ω
 
 mutual
 /-- `anchors_dead(Γ, v)`: the ADT values of `v` outside bottoms have a fold anchor dead in `Γ`
@@ -449,15 +459,15 @@ def Values.AnchorsContained (Γ : LftCtx) : List Value → Prop
 end
 
 /-- `hidden_wf_end(Γ, Α, Ω)`: `hidden_wf(Γ, Ω)` during Reorg-EndLifetimes, the fold anchors
-    being only dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`, and the fold anchors of the container
+    being only dead in `kill(Γ, Α)^Ω`, and the fold anchors of the container
     contents contained (`doc/Proofs/llbca.typ`, § Self-referential values, *During lifetime
     ending*, *Contained fold anchors*). -/
 @[typst "phiddenwfend" [true, true, true] false]
 def Env.HiddenWfEnd (Γ : LftCtx) (Α : Finset Lifetime) (Ω : Env) : Prop :=
   Ω.hidden.Nodup ∧ Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ ∧
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
-  (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead ((Γ.killSet Α).extend Ω.hidden [])) ∧
-  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained ((Γ.killSet Α).extend Ω.hidden [])
+  (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead (Env.hctx (Γ.killSet Α) Ω)) ∧
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained (Env.hctx (Γ.killSet Α) Ω)
 
 end BorrowCheck.LLBCA
 

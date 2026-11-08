@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.RawRepresentationPaths
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -99,7 +101,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | resLoan hv hw => subst hv; subst hw; rfl
   | activatedResLoan hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
-  | adt hv _ _ _ _ _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | adt hv _ _ _ _ _ _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
   | bot hv _ _ hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 

@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RenamedStatements
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-! # Reorganizations under a symbol renaming and a callee instantiation
 
 A BC reorganization of a callee body is replayed on the renamed (`Ω.substSymbols ρ`) and

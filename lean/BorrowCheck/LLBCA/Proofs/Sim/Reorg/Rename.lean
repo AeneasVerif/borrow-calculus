@@ -3,6 +3,8 @@ module
 public import BorrowCheck.BC.Proofs.Rename
 public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.LLBCA.Proofs.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.LLBCA.Proofs.ProtW
 
 /-!
 # Renaming of hidden lifetimes (`ρ · v`, `ρ · Ω`)
@@ -253,14 +255,17 @@ theorem Value.toBC_lifetimes_rename (ρ : Lifetime → Lifetime) :
           rw [Finset.image_empty] at h
           cases αs? with
           | none => simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
-          | some αs => simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
+          | some hd =>
+              obtain ⟨αs, θ₀⟩ := hd
+              simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
       | false =>
           cases αs? with
           | none =>
               simp only [Value.rename, Option.map_none, Value.toBC, BC.Value.lifetimes,
                 foldl_lifetimes_image ρ (renameBC ρ) τs (fun τ _ => renameBC_lifetimes ρ τ)]
               simp
-          | some αs =>
+          | some hd =>
+              obtain ⟨αs, θ₀⟩ := hd
               simp only [Value.rename, Option.map_some, Value.toBC, BC.Value.lifetimes,
                 foldl_lifetimes_image ρ (renameBC ρ) τs (fun τ _ => renameBC_lifetimes ρ τ),
                 Finset.image_union]
@@ -323,7 +328,7 @@ theorem Env.outFrames_rename (ρ : Lifetime → Lifetime) (Ω : Env) :
     only moves hidden lifetimes fixes both. -/
 theorem Env.OuterFramesFrozen.reveal_selfref {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     {ρ : Lifetime → Lifetime} (h : Env.OuterFramesFrozen Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hpin : Env.HiddenPinned Ω)
+    (hpin : Env.HiddenPinned Γ Ω)
     (hρ : ∀ a, a ∉ Ω.hidden → ρ a = a) (hfrozen : Γ'.frozen = Γ.frozen)
     (hout : Ω'.outFrames = (Ω.rename ρ).outFrames) :
     Env.OuterFramesFrozen Γ' Ω' := by
@@ -349,7 +354,7 @@ theorem Env.OuterFramesFrozen.reveal_selfref {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     have hyh : y ∉ Ω.hidden := fun hh => by
       have hi : y ∈ Ω.hidden.toFinset ∩ v.initLfts :=
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hy⟩
-      rw [hpin x v hmem] at hi
+      rw [Env.HiddenPinned.iff_pre.mp hpin x v hmem] at hi
       exact Finset.notMem_empty y hi
     rw [hρ y hyh]
     exact h0 (Finset.mem_union_right _ hy)

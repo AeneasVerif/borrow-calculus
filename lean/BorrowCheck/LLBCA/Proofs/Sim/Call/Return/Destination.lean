@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.HeldRestoreAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -18,7 +20,7 @@ theorem store_held_result
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
@@ -30,7 +32,7 @@ theorem store_held_result
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
       Forgettable D Δ (Γ.extend (Env.consAnonList [v] Ω).hidden []) ∅ false old ∧
-      old.toBC = τ_dest ∧ Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
+      old.toBC = τ_dest ∧ Compat D v old ∧ EnvWrite Ω π v Ω_w ∧ Ω.VisiblePath π ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBC = Ω_r' ∧ (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
@@ -137,10 +139,19 @@ theorem store_held_result
                     (Env.AnonDroppable.pushAnon
                       (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
                         hclosed.tail_consAnon hwrite) hforget),
-                  hinv.core.outerFrozen.of_outFrames (fun q hq => by
+                  (hinv.core.outerFrozen.stored.of_outFrames (fun q hq => by
                       change q ∈ (Ω.update i_l new).outFrames.bindings at hq
                       rw [Env.outFrames_write_place hp hclosed.tail_consAnon hwrite] at hq
-                      exact hq)⟩,
+                      exact hq)).toOuterFrozen (Env.hctx_frozen_le_of_eq
+                        (Env.hctx_eq_of_folds_mem fun f => by
+                          have hp := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                          have e₁ : (Env.consAnonList [] ((Ω.update i_l new).pushAnon
+                              old)).folds = old.folds ++ (Ω.update i_l new).folds := by
+                            simp [Env.folds]
+                          have e₂ : (Env.consAnonList [v] Ω).folds = v.folds ++ Ω.folds :=
+                            Env.folds_consAnon v Ω
+                          rw [e₁, e₂]
+                          exact hp.mem_iff))⟩,
                   hclosedOut, hacyc,
                   Env.HiddenWf.assign hinv.hiddenWf hlook hread.toRead hwrite_new
                     (BC.PathElems.bot_not_mem_toLLBCA Pi)
@@ -158,6 +169,7 @@ theorem store_held_result
                     hread.toRead hwrite_new⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
+                Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),
                 hi, ?_, hout, hv⟩
               simpa using himage
 

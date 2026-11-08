@@ -99,7 +99,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs ηs ζ φ =>
       obtain ⟨Td, hd, hshape, hα, ht, hn, hcons, -, hlen, hcompat, -, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, ?_⟩, hvs.weak hD, hh⟩
+      refine ⟨⟨Td, hd, hshape,
+        (fun a t he => let x := hα a t he;
+          ⟨x.1, x.2.1, x.2.2.1, x.2.2.2.toCompat hD x.2.2.1⟩), ht, hn, hcons, ?_⟩,
+        hvs.weak hD, hh⟩
       dsimp only at hlen hcompat ⊢
       intro fields he
       subst he
@@ -140,7 +143,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨h.declsWf, h.tyVarsWf, hbindings, h.loanUnique, h.borrowUnique,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
+    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMbH hl
     rcases hb with hb | ⟨τ_c, hb⟩
     · exact ⟨π_b, β₀, β, p₀, p, c, .inl hb,
         (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
@@ -149,22 +152,22 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.2.1).toL
           ((hb.weak_value hbindings).2.2.2.1).closed).symm⟩
   · intros; rename_i hb
-    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
+    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMlH hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
       (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
         ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
+    obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmbH hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
       BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hb
-    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
+    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCmlH hb
     exact ⟨π_l, vis, α, f, ts, hl,
       BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hl hb
-    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
+    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRbH hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
@@ -172,7 +175,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
       ((hb.weak_value hbindings).2.2.1).closed).symm
   · intros; rename_i hl hb
-    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
+    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrbH hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
@@ -348,7 +351,8 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
               | none =>
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff]
                   refine ⟨fun α hα => ?_, fun τ hτ => (hal.2.1 τ hτ).toLCv⟩
                   simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
@@ -361,7 +365,7 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with
                 | none => exact hal.2
-                | some αs => exact hal.2.2.2
+                | some αs => exact hal.2.2.2.2
               simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
               rintro _ ⟨w, hw, rfl⟩
               obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw

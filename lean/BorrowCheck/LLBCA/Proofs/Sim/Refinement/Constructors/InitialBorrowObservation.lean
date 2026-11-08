@@ -88,7 +88,10 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | fnPtr he ht => cases ht
-  | folded he hne hs => exact absurd hs.toShape (by simp [BC.Value.shape])
+  | folded he hne hs =>
+      subst v
+      obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+      exact absurd hs.toShape (by simp [BC.Value.shape])
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by sizeOf v
 decreasing_by
@@ -140,7 +143,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | activatedResLoan he htarget | box he htarget | tuple he htarget
       | botBot he htarget | adt he htarget | cons he htarget => cases htarget
       | fnPtr he htarget => cases he
-      | folded he hne hs => exact absurd hs.toShape (by simp [BC.Value.shape])
+      | folded he hne hs => cases he
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
       | virtualMutLoanSkip he

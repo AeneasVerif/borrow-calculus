@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PreparationCarry
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -168,7 +170,7 @@ theorem refinePlace_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
+    {αs : List (Option Lifetime)} {αs₀ : Option AdtHeader}
     {τs τs₀ : List BC.Value}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -243,7 +245,7 @@ theorem refinePlace_frameTransport
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hreadyH := hwhole.shrBorrow_components.2
-    rw [← hprep.refinement.hidden_eq] at hreadyH
+    rw [← hprep.refinement.wfCtx_eq hwf₁.declsWf] at hreadyH
     apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
       hread hspine hacc_b hD hT hc hex hwr_b ⟨τ₁, hr₁, hreadyH⟩
     intro initial hbelow hready
@@ -256,7 +258,7 @@ theorem refinePlace_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
+    {αs : List (Option Lifetime)} {αs₀ : Option AdtHeader}
     {τs τs₀ : List BC.Value}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)

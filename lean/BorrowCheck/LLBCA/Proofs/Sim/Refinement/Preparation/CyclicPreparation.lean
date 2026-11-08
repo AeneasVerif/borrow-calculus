@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BindingImages
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -39,29 +41,30 @@ theorem Env.CyclicRepr.place
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hhid : Ω'.hidden = Ω.hidden)
+    (hk : ∀ γ, k ≠ .deref γ)
     (hp : Place Γ Ω p k v π) :
     ∃ w, Place Γ Ω' p k w π ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
-      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' (hhid ▸ heval'), hrel⟩
+      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook'
+        (heval'.changeCtx_of_ne_deref hk), hrel⟩
 
 /-- The chosen constructor and endpoint survive cyclic preparation even when
     the concrete constructor flag and nested CML annotations change. -/
 theorem Env.CyclicRepr.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hhid : Ω'.hidden = Ω.hidden)
+    (hk : ∀ γ, k ≠ .deref γ)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ cons' αs' ws ηs ζ φ, Place Γ Ω' p k (.adt T c cons' αs' τs ws ηs ζ φ) π ∧
       ((cons' = cons ∧ αs' = αs) ∨ (cons = false ∧ cons' = true ∧ αs' = none)) ∧
       CyclicReprList D Δ Γ_s vs ws := by
-  obtain ⟨w, hp', hrel⟩ := h.place hlen hhid hp
+  obtain ⟨w, hp', hrel⟩ := h.place hlen hk hp
   obtain ⟨cons', αs', ws, ζ', φ', rfl, hflag, hfields, -⟩ := hrel.invert
   exact ⟨cons', αs', ws, ηs, ζ', φ', hp',
     hflag.imp id (fun hf => ⟨hf.1, hf.2.1, hf.2.2.1⟩), hfields⟩
@@ -459,18 +462,18 @@ theorem Env.OrdinaryBases.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.CyclicRepr D Δ (Γ.extend Ω.hidden []) Ω Ω'
+  views : Env.CyclicRepr D Δ (Env.wfCtx Γ Ω) Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
-  ordinaryBases : Env.OrdinaryBases D Δ (Γ.extend Ω.hidden []) Ω Ω'
+  ordinaryBases : Env.OrdinaryBases D Δ (Env.wfCtx Γ Ω) Ω Ω'
 
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
-    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Γ.extend Ω.hidden []) v w)
-    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Γ.extend Ω.hidden []) w)
-    (hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v w)
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Env.wfCtx Γ Ω) v w)
+    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Env.wfCtx Γ Ω) w)
+    (hob : CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) v w)
     (hinit : w.initLfts ⊆ v.initLfts)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
     (hvis : CyclicRepr.SpineVis v w) :

@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.CyclicRefinement
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

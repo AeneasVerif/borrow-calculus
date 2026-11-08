@@ -61,14 +61,18 @@ def NamedView (u u' : Value) : Prop :=
 /-- Proof-only result of a call on the caller's current frame: every named
     binding after the call comes from a named binding before it, whose erased view the
     evaluation of the operands keeps valid (`ErasedValidTransport`) and whose BC view and
-    initial lifetimes the callee keeps (`NamedView`), possibly followed by the write of a value
-    satisfying `Pv` (the call's output, written at the destination). -/
-def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :=
+    initial lifetimes the callee keeps (`NamedView`), possibly followed by the write, at a visible
+    path, of a value satisfying `Pv` (the call's output, written at the destination); the binding
+    before that write satisfies `Pb` in the final environment. -/
+def OutcomeCallerFrame (Pv : Value → Prop) (Pb : Env → Value → Prop) (Ω : Env)
+    (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
   | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
       ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-        (NamedView u_m u' ∨ ∃ u_c P v, NamedView u_m u_c ∧ Pv v ∧ Write u_c P v u')
+        ((NamedView u_m u' ∧ Pb Ω' u') ∨
+          ∃ u_c P v, NamedView u_m u_c ∧ Pb Ω' u_c ∧ Pv v ∧ u_c.VisibleAlong P ∧
+            Write u_c P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the caller's context extended with the
@@ -143,7 +147,7 @@ private theorem popFrameElems_named : ∀ (es : List EnvElem) {x : String} {u : 
 
 /-- `popFrame` turns the callee's bindings into anonymous ones: the named
     bindings of the resulting current frame are those of the caller's frame. -/
-private theorem Env.popFrame_named_mem {Ω : Env} {x : String} {u : Value}
+theorem Env.popFrame_named_mem {Ω : Env} {x : String} {u : Value}
     (h : (.named x, u) ∈ Ω.popFrame.curFrame.bindings) :
     (.named x, u) ∈ Ω.outFrames.curFrame.bindings :=
   popFrameElems_named Ω.elems h
@@ -195,6 +199,46 @@ private theorem EnvWrite.named_mem {Ω Ω' : Env} {π : Path} {new : Value}
           simp only [List.getElem_set_self]
           rw [(List.getElem?_eq_some_iff.mp hg).2]
           exact ⟨rfl, Or.inr ⟨π.projs, hwr⟩⟩
+        · rw [List.getElem_set_ne (Ne.symm hpos)]
+          exact ⟨rfl, Or.inl rfl⟩
+      obtain ⟨⟨b', u⟩, hm, hb, hu⟩ :=
+        forall₂_mem_right (related_curFrame (Env.frames_update _ _ _).symm hrel) hmem
+      change b' = .named x at hb
+      subst hb
+      exact ⟨u, hm, hu⟩
+
+/-- `EnvWrite.named_mem`, with the written path visible in the written binding when it is
+    visible in the environment. -/
+private theorem EnvWrite.named_mem_vis {Ω Ω' : Env} {π : Path} {new : Value}
+    (hw : EnvWrite Ω π new Ω') (hvis : Ω.VisiblePath π) {x : String} {u' : Value}
+    (hmem : (.named x, u') ∈ Ω'.curFrame.bindings) :
+    ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
+      (u' = u ∨ ∃ P, u.VisibleAlong P ∧ Write u P new u') := by
+  cases hw with
+  | @base root root' hl hwr hΩ =>
+      subst hΩ
+      obtain ⟨⟨b, w₀⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
+      change w₀ = root at heq
+      subst w₀
+      have hrv : root.VisibleAlong π.projs := by
+        obtain ⟨x', v, hg', hv⟩ := hvis
+        rw [hg] at hg'
+        cases hg'
+        exact hv
+      have hrel : List.Forall₂
+          (fun p q : Binder × Value => p.1 = q.1 ∧
+            (q.2 = p.2 ∨ ∃ P, p.2.VisibleAlong P ∧ Write p.2 P new q.2))
+          Ω.bindings (Ω.update π.pos root').bindings := by
+        rw [Env.bindings_update _ _ _ hg]
+        apply List.forall₂_iff_get.mpr
+        refine ⟨by simp, ?_⟩
+        intro i hi hi'
+        simp only [List.get_eq_getElem]
+        by_cases hpos : i = π.pos
+        · subst i
+          simp only [List.getElem_set_self]
+          rw [(List.getElem?_eq_some_iff.mp hg).2]
+          exact ⟨rfl, Or.inr ⟨π.projs, hrv, hwr⟩⟩
         · rw [List.getElem_set_ne (Ne.symm hpos)]
           exact ⟨rfl, Or.inl rfl⟩
       obtain ⟨⟨b', u⟩, hm, hb, hu⟩ :=
@@ -421,14 +465,19 @@ theorem CallerTransport.of_chain {Ωs : Nat → Env} {held : Nat → List Value}
     caller's frame was transported to the arguments' environment, then by the
     callee to the frame below the callee's, and the output was written at the
     destination; the overwritten value is pushed as an anonymous binding. -/
-theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_dest : Env}
-    {π : Path} {v v_dest : Value}
+theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Pb : Env → Value → Prop}
+    {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
     (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
-    (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : Pv v) {x : String} {u' : Value}
+    (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hvis : Ω_r.popFrame.VisiblePath π) (hv : Pv v)
+    (hPb : ∀ {x : String} {u : Value}, (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+      Pb (Ω_dest.pushAnon v_dest) u)
+    {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
     ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-      (NamedView u_m u' ∨ ∃ u_c P v, NamedView u_m u_c ∧ Pv v ∧ Write u_c P v u') := by
-  obtain ⟨u_c, hmid, hu⟩ := EnvWrite.named_mem hw (Env.pushAnon_named_mem.mp hmem)
+      ((NamedView u_m u' ∧ Pb (Ω_dest.pushAnon v_dest) u') ∨
+        ∃ u_c P v, NamedView u_m u_c ∧ Pb (Ω_dest.pushAnon v_dest) u_c ∧ Pv v ∧
+          u_c.VisibleAlong P ∧ Write u_c P v u') := by
+  obtain ⟨u_c, hmid, hu⟩ := EnvWrite.named_mem_vis hw hvis (Env.pushAnon_named_mem.mp hmem)
   obtain ⟨⟨b, u_m⟩, hm, hb, hnamed⟩ := forall₂_mem_right
     (related_curFrame hcallee.frames hcallee.bindings) (Env.popFrame_named_mem hmid)
   change b = .named x at hb
@@ -436,9 +485,9 @@ theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_
   obtain ⟨hto, hin⟩ := hnamed (by simp)
   obtain ⟨u, hu₀, ht⟩ := hargs hm
   refine ⟨u, hu₀, u_m, ht, ?_⟩
-  rcases hu with rfl | ⟨P, hwr⟩
-  · exact Or.inl ⟨hto.skel, hin⟩
-  · exact Or.inr ⟨u_c, P, v, ⟨hto.skel, hin⟩, hv, hwr⟩
+  rcases hu with rfl | ⟨P, hvP, hwr⟩
+  · exact Or.inl ⟨⟨hto.skel, hin⟩, hPb hmid⟩
+  · exact Or.inr ⟨u_c, P, v, ⟨hto.skel, hin⟩, hPb hmid, hv, hvP, hwr⟩
 
 end BorrowCheck.LLBCA.Call
 

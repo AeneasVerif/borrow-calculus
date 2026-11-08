@@ -3001,27 +3001,30 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   cases αs with
                   | none => simp at hshape
                   | some lfts => exact ⟨lfts, rfl⟩
-                obtain ⟨lfts, rfl⟩ := hsome
+                obtain ⟨⟨lfts, θ₀⟩, rfl⟩ := hsome
                 obtain ⟨hηlen, -⟩ := hnc rfl
-                simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hlen hhas
+                simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+                  at hlen hhas
+                -- the pinned initial header is below the current one (local well-formedness)
+                have hθ : BC.SharedSubtype D Δ.toBC Γ θ₀
+                    (Value.adt T m false (some (lfts, θ₀)) τs vs ηs ζ φ).toBC := by
+                  simpa only [Value.toBC, coeLft_eq_map] using (hlenα lfts θ₀ rfl).2.2.2
                 by_cases hζ : ζ = none
                 swap
-                · /- An anchored folded value is seen through its folded type
+                · /- An anchored folded value is seen through its pinned initial header
                      (SharedSubtype-Folded). -/
-                  exact .folded rfl (.inr hζ)
-                    (BC.SubtypeM.refl (Δ := Δ.toBC) (by simp only [Value.toBC]))
+                  exact .folded rfl (.inr hζ) hθ
                 subst hζ
                 cases ηs with
                 | cons η ηs =>
-                    /- A folded value with hidden lifetimes is seen through its folded
-                       type (SharedSubtype-Folded). -/
-                    exact .folded rfl (.inl (List.cons_ne_nil η ηs))
-                      (BC.SubtypeM.refl (Δ := Δ.toBC) (by simp only [Value.toBC]))
+                    /- A folded value with hidden lifetimes is seen through its pinned
+                       initial header (SharedSubtype-Folded). -/
+                    exact .folded rfl (.inl (List.cons_ne_nil η ηs)) hθ
                 | nil =>
                     have hex : T_d.ctorExists m = [] :=
                       List.eq_nil_of_length_eq_zero (by simpa using hηlen.symm)
                     refine .adt (αs' := lfts) rfl (by simp only [Value.toBC, coeLft_eq_map]) hd
-                      (by simpa using hlenα lfts rfl) rfl (fun _ _ => BC.Compat.refl rfl)
+                      (by simpa using (hlenα lfts θ₀ rfl).1) rfl (fun _ _ => BC.Compat.refl rfl)
                       hnlt hex rfl (by simpa using hlen) (fun k hk hk' => ?_)
                     have hwfk := Values.WellFormed.get hvs k hk
                     have hsub' : BC.Subtype D Δ.toBC Γ Α vs[k].toBC

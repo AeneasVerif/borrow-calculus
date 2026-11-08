@@ -21,8 +21,9 @@ namespace BorrowCheck.LLBCA
 /-- `outer_revealed_covered` at one root: below a typed container at a visible path of `root`, a
     node other than a mutable borrow, along a path crossing no forgettability source, with a hard
     initial lifetime neither frozen nor in `X`, has a forgettable ancestor-or-self below the
-    container (`Env.OuterRevealedCovered`, for `X` the hidden lifetimes). -/
-def Value.RevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (X : List Lifetime)
+    container, forgettable in `Ξ` (`Env.OuterRevealedCovered`, for `X` the hidden lifetimes and `Ξ`
+    the context `Env.wfCtx Γ Ω`). -/
+def Value.RevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx) (X : List Lifetime)
     (root : Value) : Prop :=
   ∀ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c u : Value),
     root.VisibleAlong Q₀ → Read root Q₀ y → y.IsContentContainer → y.childAt e = some c →
@@ -30,19 +31,19 @@ def Value.RevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (X :
     (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (∃ a ∈ u.hardInitLfts, a ∉ Γ.frozen ∧ a ∉ X) →
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend X []) Α inside w.toBC
+      ∃ Α inside, BC.Forgettable D Δ.toBC Ξ Α inside w.toBC
 
 /-- `outer_revealed_covered` is `Value.RevealedCovered` at every named outer root. -/
 theorem Env.OuterRevealedCovered.revealedCovered {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω) {x : String} {root : Value}
     (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) :
-    root.RevealedCovered D Δ Γ Ω.hidden :=
+    root.RevealedCovered D Δ Γ (Env.wfCtx Γ Ω) Ω.hidden :=
   fun Q₀ e R y c u => h x root Q₀ e R y c u hmem
 
 theorem Env.OuterRevealedCovered.of_revealedCovered {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (h : ∀ x root, (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
-      root.RevealedCovered D Δ Γ Ω.hidden) :
+      root.RevealedCovered D Δ Γ (Env.wfCtx Γ Ω) Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ Ω :=
   fun x root Q₀ e R y c u hmem => h x root hmem Q₀ e R y c u
 
@@ -104,8 +105,8 @@ theorem Value.eraseTypes_childAt {v v' : Value} (h : v.eraseTypes = v'.eraseType
 /-- **`Value.RevealedCovered` across a change of the stored types** outside the typed
     containers (`Value.eraseTypes`). -/
 theorem Value.RevealedCovered.of_eraseTypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {r r' : Value} (h : r.RevealedCovered D Δ Γ X)
-    (he : r.eraseTypes = r'.eraseTypes) : r'.RevealedCovered D Δ Γ X := by
+    {Ξ : BC.LftCtx} {X : List Lifetime} {r r' : Value} (h : r.RevealedCovered D Δ Γ Ξ X)
+    (he : r.eraseTypes = r'.eraseTypes) : r'.RevealedCovered D Δ Γ Ξ X := by
   let Rel : Value → Value → Prop := fun v v' => v.eraseTypes = v'.eraseTypes
   have hchild : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' →
       v'.childAt e = some c' → ∃ c, v.childAt e = some c ∧ Rel c c' :=
@@ -367,8 +368,8 @@ private theorem node_facts {u u' : Value} (h : u' = u ∨ (u' = u.strictView ∧
 
 /-- **`Value.RevealedCovered` across `Value.strictView`.** -/
 theorem Value.RevealedCovered.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {r : Value} (h : r.RevealedCovered D Δ Γ X) :
-    r.strictView.RevealedCovered D Δ Γ X := by
+    {Ξ : BC.LftCtx} {X : List Lifetime} {r : Value} (h : r.RevealedCovered D Δ Γ Ξ X) :
+    r.strictView.RevealedCovered D Δ Γ Ξ X := by
   intro Q₀' e R' y' c' u' hvis' hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, hfz, hh⟩
   obtain ⟨Q₀, y, hy, hnode_y, hvisQ, hffQ, -⟩ := Value.strictView_backRead Q₀' r y' hy'
   have hffQ₀ : r.ForgetFreeAlong Q₀ := hffQ hfree'.of_append

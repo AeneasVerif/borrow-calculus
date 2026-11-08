@@ -19,7 +19,7 @@ writes and place evaluations between the two presentations.
 talks only about paths, so it is reused verbatim.
 -/
 
-private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
+private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : Option AdtHeader}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
     (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs ηs ζ φ) Ω) σt r) :
@@ -74,7 +74,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : O
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-theorem envRead_stack_to_cons {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
+theorem envRead_stack_to_cons {T : String} {n : Nat} {c : Bool} {αs : Option AdtHeader}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
@@ -118,7 +118,7 @@ theorem envRead_stack_to_cons {T : String} {n : Nat} {c : Bool} {αs : Option (L
       exact hreadΩ
 
 private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c : Bool}
-    {αs : Option (List (Option Lifetime))}
+    {αs : Option AdtHeader}
     {τargs : List BC.Value} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}
@@ -189,7 +189,7 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c 
         ih (hcorr.append (.field vs₀))
       exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
 
-theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
+theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option AdtHeader}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
     (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs ηs ζ φ) Ω) σt r)
@@ -203,7 +203,7 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option (
 /-- The values of an operand stack are well formed at `∅`. -/
 theorem Values.WellFormed.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList vs.reverse Ω)) :
-    Values.WellFormed D Δ (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) ∅ vs :=
+    Values.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
   Values.WellFormed.of_get (fun i hi => by
     apply hwf.bindingsWf
       ((.anon : Binder), vs[i])
@@ -219,6 +219,7 @@ theorem Values.AllValidLifetimes.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : Li
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList vs.reverse Ω)) :
     Values.AllValidLifetimes (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) vs :=
   Values.AllValidLifetimes.of_get (fun i hi => by
+    apply Value.AllValidLifetimes.hctx_iff.mp
     apply hwf.allLive
       ((.anon : Binder), vs[i])
     rw [consAnonList_bindings]
@@ -232,12 +233,12 @@ theorem Values.AllValidLifetimes.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : Li
     constructor application) preserves well-formedness, once the folded value itself is well
     formed and has valid lifetimes. -/
 theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {c : Bool} {αs : Option AdtHeader}
     {τargs : List BC.Value} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
     (hvalueWf : (Value.adt T n c αs τargs vs [] ζ φ).WellFormed D Δ
-      (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) ∅)
+      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅)
     (hvalueLive : (Value.adt T n c αs τargs vs [] ζ φ).AllValidLifetimes
       (Γ.extend (Env.consAnonList vs.reverse Ω).hidden [])) :
     Env.WellFormedAndLive D Δ Γ
@@ -247,9 +248,12 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     exact BC.LftCtx.extend_nil_congr Γ (fun a => by
       simp [Env.hidden_consAnon, Env.hidden_consAnonList, Value.hidden,
         Values.hidden_eq_flatMap, or_comm])
+  have hW : Env.wfCtx Γ (Env.consAnon (.adt T n c αs τargs vs [] ζ φ) Ω) =
+      Env.wfCtx Γ (Env.consAnonList vs.reverse Ω) :=
+    Env.wfCtx_congr (Env.hctx_consAnon_adt_nil Γ T n c αs τargs vs ζ φ Ω)
   have hpairs : (Env.consAnon (Value.adt T n c αs τargs vs [] ζ φ) Ω).ReservedPairs D Δ
-      (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) := by
-    apply hwf.toWellFormed.reservedPairs.relocate
+      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
         intro he
@@ -267,10 +271,10 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       mbToMlH := ?_
       cmlToCmbH := ?_
       cmbToCmlH := ?_
-      rlToRbH := by rw [hΩ]; exact hpairs.rlToRb
-      rbToRlH := by rw [hΩ]; exact hpairs.rbToRl
-      crlToCrbH := by rw [hΩ]; exact hpairs.crlToCrb
-      crbToCrlH := by rw [hΩ]; exact hpairs.crbToCrl
+      rlToRbH := by rw [hW]; exact hpairs.rlToRb
+      rbToRlH := by rw [hW]; exact hpairs.rbToRl
+      crlToCrbH := by rw [hW]; exact hpairs.crlToCrb
+      crbToCrlH := by rw [hW]; exact hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSlH := ?_
@@ -287,7 +291,7 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
         exact hwf.conditionalAgreement hr₀ hr₁ }
-  · rw [hΩ]
+  · rw [hW]
     intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
@@ -296,7 +300,7 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     · apply hwf.bindingsWf q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
-  · rw [hΩ]
+  · rw [hW]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
@@ -307,7 +311,7 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inl hEb', hrel⟩
     · obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
       exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inr ⟨τ_c, hEb'⟩, hrel⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
@@ -315,14 +319,14 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       hwf.mbToMlH hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
     exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmbH hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
     exact ⟨π_b', β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb', htype⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
@@ -347,7 +351,7 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     have heq := hwf.borrowUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
@@ -356,13 +360,15 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨π_l', -, hEl'⟩ := envRead_stack_to_cons hEl
     exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
   · unfold Env.AllValidLifetimes
+    simp only [Value.AllValidLifetimes.hctx_iff]
     rw [hΩ]
     intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hvalueLive
-    · apply hwf.allLive q
+    · apply Value.AllValidLifetimes.hctx_iff.mp
+      apply hwf.allLive q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
 
@@ -393,7 +399,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   have hvsWf := Values.WellFormed.of_stack hwf
   have hvalueWf :
       (Value.adt T n true none τargs vs [] none false).WellFormed D Δ
-        (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) ∅ := by
+        (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ := by
     have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
       fun τ hτ => (hτargsWf τ hτ).toL
     have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=

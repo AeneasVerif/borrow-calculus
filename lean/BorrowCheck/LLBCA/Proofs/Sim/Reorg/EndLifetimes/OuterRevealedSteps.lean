@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # `outer_revealed_covered` along the runtime steps of `Reorg-EndLifetimes`
 
@@ -902,7 +904,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
     (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω) :
     Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω' := by
-  have hperm : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => h.hiddenEndStep.perm.mem_iff
+  have hperm : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => h.hidden_perm.mem_iff
   have hD : D.WellFormed := hwf.declsWf
   cases h with
   | deadMutBorrow hr hw =>
@@ -1382,7 +1384,7 @@ theorem ReorgEnd.Checked.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hwfs, -, hstep, -⟩ := hlast
       obtain ⟨hFc, hCc⟩ := hstep.outerFramesFrozen hgroup hFb hCb
       exact ⟨hstep.outerRevealedCoveredAt hgroup hwfs hFb hCb hh ho, hFc, hCc,
-        fun a => hstep.hiddenEndStep.perm.mem_iff.trans (hh a)⟩
+        fun a => hstep.hidden_perm.mem_iff.trans (hh a)⟩
 
 end BorrowCheck.LLBCA
 

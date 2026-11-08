@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -174,10 +176,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
     hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
-  have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
   have hinv' := hb.simInvariant_of_sim hwf.declsWf hinv hhid' hval hhw'
-    (houter.shrink (fun p hp => by
-      rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp))
+    (fun x v' hp => ⟨v', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp, subset_rfl⟩)
     (Env.curFrame_bindings_length_update Ω i out)
     (Env.OuterRevealedCovered.envWrite_of_lt (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
       (.base hlook (.base rfl rfl) rfl) hi (fun a => by
@@ -223,7 +223,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
     (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) ∧
-    Env.HeldPinned [out] (Ω.update i (.bot none τ)) := by
+    Env.HeldPinned Γ [out] (Ω.update i (.bot none τ)) := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
@@ -262,7 +262,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hvis := Env.visiblePath_of_mutable (π := ⟨i, []⟩) hfind hmut hu (by simp)
   have hsel := Env.selfrefFields_move hr hwr hvis
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
-  have hheld : Env.HeldPinned [out] (Ω.update i (.bot none τ)) :=
+  have hheld : Env.HeldPinned Γ [out] (Ω.update i (.bot none τ)) :=
     Env.heldPinned_moveOut hr hwr hvis rfl hinv.hiddenPinned
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_, hheld⟩
   · have hhw : Env.HiddenWf Γ Ω := by
@@ -270,7 +270,9 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.congr_hidden (Env.mem_hidden_movePlace hr hwr rfl rfl)
         (Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr),
-      Env.OuterFramesFrozen.movePlace (Ω := Ω) hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
+      (Env.OuterFramesFrozen.movePlace (Ω := Ω) hinv.core.outerFrozen.stored hpl hclosed
+        hwr).toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_movePlace Γ hr hwr rfl))⟩,
+      ?_,
       Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr,
       by simpa only [Env.consAnonList] using
         hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr

@@ -470,7 +470,7 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 simp only [Value.visibleChildAt, List.getElem?_eq_getElem hlt] at hn
                 cases hn
             | false =>
-                obtain ⟨T_d, αs', -, hdecl, -, -, -, htyped⟩ := hfold rfl
+                obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold rfl
                 exact .inr ⟨_, .foldedField hdecl rfl (fun hk' => htyped _ rfl i hlt hk'),
                   hhas⟩
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
@@ -500,7 +500,7 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Every constructor application (unfolded ADT value) of `v` has no hidden lifetime and no
     fold anchor, as local well-formedness requires. -/
 def Value.UnfoldedClean (v : Value) : Prop :=
-  ∀ (P : PathElems) (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime)))
+  ∀ (P : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
     (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v P (.adt Tau n true αs τs υs ηs ζ φ) → ηs = [] ∧ ζ = none
 
@@ -508,7 +508,7 @@ namespace UnfoldedClean
 
 /-- The root of `v` is not a constructor application with hidden lifetimes or a fold anchor. -/
 def Root (v : Value) : Prop :=
-  ∀ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime))) (τs : List BC.Value)
+  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v = .adt Tau n true αs τs υs ηs ζ φ → ηs = [] ∧ ζ = none
 
@@ -864,7 +864,7 @@ folded ancestors are those that `frozen_kill_steps` reads (`Env.InsideFoldedHidi
     whose hidden lifetimes contain `α₀`: the value-level form of `Env.InsideFoldedHiding`. -/
 def Value.InsideFoldedHidingAlong (v : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
   ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     P = Q ++ e :: S ∧ Read v Q (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
 
@@ -1044,13 +1044,13 @@ namespace InvisibleBorrowsAt
 
 /-- `v` is a folded ADT value hiding `α₀`. -/
 def FoldedHiding (v : Value) (α₀ : Lifetime) : Prop :=
-  ∃ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime))) (τs : List BC.Value)
+  ∃ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v = .adt Tau n false αs τs υs ηs ζ φ ∧ α₀ ∈ ηs
 
 /-- `v` is not a folded ADT value. -/
 def NotFolded (v : Value) : Prop :=
-  ∀ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime))) (τs : List BC.Value)
+  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v ≠ .adt Tau n false αs τs υs ηs ζ φ
 
@@ -1084,7 +1084,7 @@ theorem hiding_cons {v c : Value} {e : PathElem} {P : PathElems} {α₀ : Lifeti
 theorem notHiding_cons {v c : Value} {e : PathElem} {P : PathElems} {α₀ : Lifetime}
     (hc : v.childAt e = some c) :
     v.InsideFoldedNotHidingAlong (e :: P) α₀ ↔
-      (∃ (k : Nat) (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime)))
+      (∃ (k : Nat) (Tau : String) (n : Nat) (αs : Option AdtHeader)
           (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
           (φ : Bool), e = .field k ∧ v = .adt Tau n false αs τs υs ηs ζ φ ∧ α₀ ∉ ηs ∧
           c.VisibleAlong P) ∨
@@ -1415,7 +1415,7 @@ theorem tuple_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs vs' : L
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
 
 theorem adt_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {T : String} {n : Nat}
-    {cons cons' : Bool} {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+    {cons cons' : Bool} {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Value}
     {vs vs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool}
     (hη : ηs ≠ [] → cons = false ∧ cons' = false) (hlen : vs.length = vs'.length)
     (hev : cons' = false → ∀ k (hk : k < vs'.length), HidingEvidence D Δ Γ vs'[k])
@@ -1796,7 +1796,7 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv hv'
       refine fun hcl => adt_case hη hlen (fun hc k hk => ?_) hcl
         (fun k hk _ => (hsubs k hk).unfoldedClean) fun k hk _ => ih k hk
-      obtain ⟨T_d, αs', -, hdecl, -, -, -, htyped⟩ := hfold hc
+      obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold hc
       exact .foldedField hdecl rfl (fun hk' => htyped _ rfl k hk hk')
   | symbolicElim hv hv' =>
       subst hv hv'

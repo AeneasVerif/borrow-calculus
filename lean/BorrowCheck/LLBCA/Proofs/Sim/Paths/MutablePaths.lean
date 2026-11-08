@@ -33,7 +33,7 @@ inductive MutRead : Value → PathElems → Value → Prop where
       v = .tuple vs → vs[i]? = some v_i → P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
   | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
       {i : Nat} {P Q : PathElems} {ηs ζ φ},
       v = .adt T n cons αs τs vs ηs ζ φ → vs[i]? = some v_i → P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'

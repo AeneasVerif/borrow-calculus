@@ -110,12 +110,12 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .bot (some v) _ => v.StructMoveable D Δ Γ
 
 private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs? : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : (Value.adt T n cons αs? τs vs ηs ζ φ).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by
   cases αs? with
   | none => exact h.2
-  | some αs => exact h.2.2.2
+  | some αs => exact h.2.2.2.2
 
 /-- **In LLBC^α, forgettability implies structural moveability.**
 
@@ -321,10 +321,11 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
 private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
     {τs : List BC.Value} {vs : List Value}
     {Α : BC.LftSet} {allowDead : Bool}
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false αs τs vs [] none φ) allowDead) :
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false (some (αs, θ₀)) τs vs [] none φ)
+      allowDead) :
     ∃ T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
       n < T_d.constructors.length ∧
       vs.length = (T_d.fieldTypes n αs τs []).length ∧
@@ -332,7 +333,8 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
         (hk' : k < (T_d.fieldTypes n αs τs []).length),
         HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs [])[k] := by
   obtain ⟨T_d, hd, _, _, hlenτ, hn, _, _, hlen, _, hty, _, _⟩ := hwf
-  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil] at hlen hty
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some, List.map_nil]
+    at hlen hty
   exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty trivial k hk hk'⟩
 
 /-- BC moveability only ever *uses* a `Move` constraint, so it is monotone in the
@@ -789,8 +791,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   obtain ⟨Td, hd, hshape, _⟩ := hwf
                   simp at hshape
               | some lfts => exact ⟨lfts, rfl⟩
-            obtain ⟨lfts, rfl⟩ := hsome
-            simp only [Option.getD_some] at hτ
+            obtain ⟨⟨lfts, θ₀⟩, rfl⟩ := hsome
+            simp only [Option.map_some, Option.getD_some] at hτ
             subst hτ
             by_cases hplain : ηs = [] ∧ ζ = none
             swap
@@ -803,7 +805,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               have hηne : ηs ≠ [] := fun h => hplain ⟨h, rfl⟩
               have hwf₀ := hwf
               obtain ⟨T_d, hd, _, _, hlenτ, hn, _, hnc, hlen, _, hty, _, _⟩ := hwf₀
-              simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hlen hty
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+                at hlen hty
               have hex : T_d.ctorExists n ≠ [] := by
                 intro he
                 apply hηne
@@ -823,7 +826,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 have htyk : BC.Subtype D Δ.toBC Γ ∅ vs[k].toBC
                     (T_d.fieldTypes n lfts τs (ηs.map some))[k] := hty trivial k hk hk'
                 exact ihv (by omega) (Values.WellFormed.get hwf.adt_values k hk)
-                  (Values.AllValidLifetimes.get hal.2.2.2 k hk)
+                  (Values.AllValidLifetimes.get hal.2.2.2.2 k hk)
                   (Values.AnchorsHidden.get hanc.2 k hk)
                   (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη))) rfl (.transRule htyk hsubρ) hmvρ
             obtain ⟨rfl, rfl⟩ := hplain
@@ -831,7 +834,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hlenα : lfts.length = T_d.lifetimes.length := by
               obtain ⟨Td, hd', _, hα, _⟩ := hwf
               obtain rfl := hd.unique hd'
-              exact hα lfts rfl
+              exact (hα lfts θ₀ rfl).1
             have hfold : BC.Subtype D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
               refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn
@@ -864,14 +867,14 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · rw [List.getElem_map] at hsubρ
               exact ihv (by omega) (Values.WellFormed.get hwf.adt_values k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2 k hk) (Values.AnchorsHidden.get hanc.2 k hk)
+                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) (Values.AnchorsHidden.get hanc.2 k hk)
                   (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 rfl hsubρ hmvρ
             · rw [List.getElem_map] at hforg
               exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.adt_values k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2 k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
+                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.adt_values k hk)
-                  (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hforg
+                  (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) rfl hforg
                   (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                   (Values.AnchorsHidden.get hanc.2 k hk).anchorsDead)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hanc hHL hto hsub hmv
@@ -1782,18 +1785,30 @@ theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : V
 
 /-- Every value reached by a mutable place evaluation in a well-formed environment is
     itself well formed. -/
+theorem place_wellFormed_wfCtx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {π : Path}
+    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+    (hclosed : Env.ClosedCycles Ω)
+    (h : Place Γ Ω p .mut v π) (hD : D.WellFormed := by assumption) :
+    v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true := by
+  cases h with
+  | @base i₀ v₀ hfind hlook hpe =>
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf (b_mem, _) h_mem
+      exact placeEval_mut_wellFormed hclosed
+        (hpe.changeCtx_of_ne_deref (Γ' := Env.wfCtx Γ Ω) (fun _ h => by cases h))
+        rfl (EnvRead.base hlook (.base rfl rfl)) (Env.OutsideCycleContent.root Ω i₀)
+        hroot.to_allowDead
+
+/-- `place_wellFormed_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
 theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path}
     (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅)
     (hclosed : Env.ClosedCycles Ω)
     (h : Place Γ Ω p .mut v π) (hD : D.WellFormed := by assumption) :
-    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true := by
-  cases h with
-  | @base i₀ v₀ hfind hlook hpe =>
-      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
-      have hroot := hwf (b_mem, _) h_mem
-      exact placeEval_mut_wellFormed hclosed hpe rfl (EnvRead.base hlook (.base rfl rfl))
-        (Env.OutsideCycleContent.root Ω i₀) hroot.to_allowDead
+    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true :=
+  Env.wfCtx_eq_extend Γ Ω ▸ place_wellFormed_wfCtx (Env.wfCtx_eq_extend Γ Ω ▸ hwf) hclosed h hD
 
 /-- Mutable operational provenance supplies the empty local index, including
     cyclic redirection through a well-formed retained current value. -/
@@ -1801,9 +1816,10 @@ theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hp : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true ∧
+    v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true ∧
       v.AllValidLifetimes (Γ.extend Ω.hidden []) :=
-  ⟨place_wellFormed hinv.bindingsWf hclosed hp hinv.declsWf, hinv.allLive.read (place_envRead hp)⟩
+  ⟨place_wellFormed_wfCtx hinv.bindingsWf hclosed hp hinv.declsWf,
+    hinv.allLive.read (place_envRead hp)⟩
 
 /-- **In LLBC^α, forgettability implies moveability.** -/
 private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {π : Path}

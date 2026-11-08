@@ -611,7 +611,9 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | false =>
             cases αs with
             | none => simp [Value.toBC, BC.Value.shape]
-            | some lfts => simp [Value.toBC, BC.Value.shape]
+            | some hdr =>
+                obtain ⟨lfts, θ₀⟩ := hdr
+                simp [Value.toBC, BC.Value.shape]
         | true => simp [Value.toBC, BC.Value.shape]
       have hfold' := Call.compat_layout (Δ := Δ) hD hwBC.arityOk hfold
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')

@@ -2191,7 +2191,7 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
         target.WellFormed D Δ Γ ∅ true)
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
+    (hcl : Env.wfCtx Γ Ω = Γ) :
     ∃ binder source target,
       Env.RootEndTransform D Δ Γ Ω Ω'
         π.pos binder source target := by
@@ -2210,7 +2210,7 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
           have hsourceWf : source.WellFormed D Δ Γ ∅ true := by
             have h := (hwf.bindingsWf (binder, source)
               (List.mem_of_getElem? hget)).to_allowDead
-            rwa [BC.LftCtx.extend_nil_of_live hhidLive] at h
+            rwa [hcl] at h
           have htargetWf : target.WellFormed D Δ Γ ∅ true :=
             htargetRootWf hlook hwriteValue
           have hsourceLoans : source.loanSet ⊆ Ω.loanSet :=
@@ -2250,11 +2250,11 @@ theorem EnvWrite.endWrite_pinnedLoans {Δ : TyVarCtx}
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
         target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (hcl : Env.wfCtx (Γ.killSet Alpha) Ω = Γ.killSet Alpha)
     (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
-      htransform htargetRootWf hhidLive
+      htransform htargetRootWf hcl
   exact hroot.pinnedLoans hpin
 
 /-- A single end-write keeps `pinned_links`, given the unicity of borrows afterwards. -/
@@ -2273,7 +2273,7 @@ theorem EnvWrite.endWrite_pinnedLinksAt {Δ : TyVarCtx}
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
         target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (hcl : Env.wfCtx (Γ.killSet Alpha) Ω = Γ.killSet Alpha)
     (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
@@ -2281,7 +2281,7 @@ theorem EnvWrite.endWrite_pinnedLinksAt {Δ : TyVarCtx}
     Env.PinnedLinksAt D Δ (Γ.killSet Alpha) Ω' := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
-      htransform htargetRootWf hhidLive
+      htransform htargetRootWf hcl
   exact hroot.pinnedLinksAt huniq hpin
 
 /-- Environment well-formedness (and the absence of hard shared borrows) after a
@@ -2309,14 +2309,14 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
       ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {ρ s b v τ_i_0 τ}, EnvRead Ω' ρ (.ifThenElse s b v τ_i_0 τ) →
       ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
-    (hhidLive' : ∀ x ∈ Ω'.hidden, x ∈ (Γ.killSet Alpha).live) :
+    (hcl : Env.wfCtx (Γ.killSet Alpha) Ω = Γ.killSet Alpha)
+    (hcl' : Env.wfCtx (Γ.killSet Alpha) Ω' = Γ.killSet Alpha) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
-      htransform htargetRootWf hhidLive
-  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals hhidLive hhidLive',
+      htransform htargetRootWf hcl
+  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals hcl hcl',
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

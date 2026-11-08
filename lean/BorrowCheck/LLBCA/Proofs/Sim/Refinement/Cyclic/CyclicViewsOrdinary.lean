@@ -520,7 +520,9 @@ theorem CyclicRepr.toBC_sharedSubtype
               subst αs'
               cases αs with
               | none => exact .refl (by simp only [Value.toBC])
-              | some αs => exact .refl (by simp only [Value.toBC])
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
+                  exact .refl (by simp only [Value.toBC])
           | true =>
               have hnone : αs' = none := by
                 rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
@@ -529,7 +531,8 @@ theorem CyclicRepr.toBC_sharedSubtype
               subst αs'
               cases αs with
               | none => have he := hshape.mpr rfl; cases he
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   have hex : T_d.ctorExists c = [] := by
                     rcases hflag with ⟨he, _⟩ | ⟨_, _, _, T_d', hT', hex⟩
                     · cases he
@@ -537,14 +540,14 @@ theorem CyclicRepr.toBC_sharedSubtype
                       exact hex
                   obtain ⟨hηlen, -⟩ := hnc rfl
                   obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa [hex] using hηlen)
-                  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
-                    at hlenf hhas
+                  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+                    List.map_nil] at hlenf hhas
                   cases ζ with
                   | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
                   | none =>
                   simp only [Value.toBC, coeLft_eq_map]
                   refine .consAdt rfl rfl hT
-                    (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
+                    (by simpa [List.bind_eq_flatMap, List.pure_def] using (hαs αs θ₀ rfl).1) rfl
                     (fun _ _ => .refl rfl) hc hex rfl
                     (by simp [← hlen, hlenf]) ?_
                   intro i hi

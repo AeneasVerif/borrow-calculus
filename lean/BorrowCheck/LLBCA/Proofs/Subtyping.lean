@@ -412,7 +412,7 @@ theorem Forgettable.recFixed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Forgettable D Δ Γ (BC.LftSet.filterLe Γ β Α) true v_c →
       motive (BC.LftSet.filterLe Γ β Α) true v_c → motive Α inside v)
     (adt : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {T : String} {T_d : BC.TypeDecl}
-      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {n : Nat} {cons : Bool} {αs? : Option AdtHeader} {τs : List BC.Value}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
       {Γ_h : LftCtx},
       v = .adt T n cons αs? τs vs ηs ζ φ →
@@ -422,7 +422,7 @@ theorem Forgettable.recFixed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       n < T_d.constructors.length →
       vs.length = (T_d.ctor n).fields.length →
       (cons = false ∧ φ = false →
-        ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+        ∃ αs θ₀, αs? = some (αs, θ₀) ∧ T_d.lifetimes.length = αs.length ∧
           BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
       Γ_h = Γ.extend ηs
         (ζ.toList.flatMap fun ζ => ηs.map fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)) →

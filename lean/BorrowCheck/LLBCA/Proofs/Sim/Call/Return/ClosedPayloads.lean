@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

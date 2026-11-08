@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicAccessPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorPullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -86,11 +87,10 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
-/-- The local well-formedness of a read value, when the context already contains the
-    hidden lifetimes of `Ω`. -/
+/-- The local well-formedness of a read value, when the context is its own `Env.wfCtx`. -/
 private theorem EnvRead.wellFormed_of_hidden
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hr : EnvRead Ω pre v) : v.WellFormed D Δ Γ (Ω.alphaAt Γ pre) true := by
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   rw [hΓ] at hw
@@ -98,15 +98,15 @@ private theorem EnvRead.wellFormed_of_hidden
 
 private theorem EnvRead.allLive_of_hidden
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hr : EnvRead Ω pre v) : v.AllValidLifetimes Γ := by
-  have hl := hwf.allLive_of_envRead hr
+  have hl := hwf.allLive_read_wfCtx hr
   rw [hΓ] at hl
   exact hl
 
 theorem EnvRead.sharedCore_facts
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic) (hr : EnvRead Ω pre v) :
     (v.sharedCore D).WellFormed D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
       BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D) := by
@@ -125,7 +125,7 @@ theorem EnvRead.sharedCore_closed
 theorem PlaceEval.sharedCorePrefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
     (hr : EnvRead Ω pre v) :
@@ -177,7 +177,8 @@ theorem PlaceEval.sharedCorePrefix
       subst hv
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := hread.wellFormed_of_hidden hwf hΓ
-      have hb := hwf.toWellFormed.cml_payload_view hr hborrow List.mem_cons_self
+      have hb := hwf.toWellFormed.cml_payload_view_le (by rw [hΓ]; exact BC.Ctx.Le.refl _) hr hborrow
+        List.mem_cons_self
       obtain ⟨hcw, hcl, hcc⟩ := hread.sharedCore_facts hwf hΓ hacyc
       simp only [Value.sharedCore]
       exact .shared (.transRule (Value.sharedCore_toBC hwf.declsWf hchild) hb)
@@ -198,7 +199,7 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
 private theorem EnvRead.sharedCore_sourceDepth
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     {τ : BC.Value} {n : Nat}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ Γ v τ)
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
@@ -213,7 +214,7 @@ private theorem EnvRead.sharedCore_sourceDepth
 theorem PlaceEval.sharedCore_observation_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {base target : BC.Value} {n : Nat}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = []) (hr : EnvRead Ω pre v)
     (hlb : base.AllValidLifetimes Γ) (hd : base.sourceDepth = some n)
@@ -292,7 +293,8 @@ theorem PlaceEval.sharedCore_observation_forward
       have hw := hr.wellFormed_of_hidden hwf hΓ
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := hread.wellFormed_of_hidden hwf hΓ
-      have hb := hwf.toWellFormed.cml_payload_view hr hborrow List.mem_cons_self
+      have hb := hwf.toWellFormed.cml_payload_view_le (by rw [hΓ]; exact BC.Ctx.Le.refl _) hr hborrow
+        List.mem_cons_self
       have forward : ∀ {σ : BC.Value},
           SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) σ →
           SharedSubtypeVT D Δ Γ v_c σ := by

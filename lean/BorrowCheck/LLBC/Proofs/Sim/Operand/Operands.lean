@@ -373,10 +373,10 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
   ∃ w Ω'_l, LLBC.EvalOp D Ω_l op_l w Ω'_l ∧
     ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
 
-theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
+    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ' v v')
     (hw : v.WeakWellFormed D Δ)
     (hΔc : Δ.TypesClosed := by types_closed) :
     OpTransfer D Δ Ω_r Ω_l (.copy p) v' Ω_r := by

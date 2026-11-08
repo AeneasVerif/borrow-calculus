@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveSimple
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -8,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only bookkeeping for a real cleanup construction: retain the
 source WF, the approved under-variable parity and the reorganization invariant (for a phase
-context `Γ = kill(Γ₀, Α) ∪ {hidden(source), ∅}`) of each operational step. -/
+context `Γ = Env.wfCtx (kill(Γ₀, Α)) source`) of each operational step. -/
 def ReorgEnd.Checked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen
@@ -16,7 +17,7 @@ def ReorgEnd.Checked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       source.CyclicResPairsUnderVar ∧
       DirectReorgEnd D Δ Γ source target ∧
       ∃ (Γ₀ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω_r : BC.Env),
-        Γ = (Γ₀.killSet Alpha).extend source.hidden [] ∧
+        Γ = Env.wfCtx (Γ₀.killSet Alpha) source ∧
         Env.ReorgInvariant D Δ Γ₀ Alpha Ω_r source) Ω Ω'
 
 theorem ReorgEnd.Checked.toReorgEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -28,11 +29,11 @@ theorem ReorgEnd.Checked.toReorgEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 theorem ReorgEnd.Checked.single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω_r : BC.Env} {Ω Ω' : Env}
-    (hw : Env.WellFormed D Δ ((Γ₀.killSet Alpha).extend Ω.hidden []) Ω true)
+    (hw : Env.WellFormed D Δ (Env.wfCtx (Γ₀.killSet Alpha) Ω) Ω true)
     (hp : Ω.CyclicResPairsUnderVar)
-    (h : DirectReorgEnd D Δ ((Γ₀.killSet Alpha).extend Ω.hidden []) Ω Ω')
+    (h : DirectReorgEnd D Δ (Env.wfCtx (Γ₀.killSet Alpha) Ω) Ω Ω')
     (hinv : Env.ReorgInvariant D Δ Γ₀ Alpha Ω_r Ω) :
-    ReorgEnd.Checked D Δ ((Γ₀.killSet Alpha).extend Ω.hidden []) Ω Ω' :=
+    ReorgEnd.Checked D Δ (Env.wfCtx (Γ₀.killSet Alpha) Ω) Ω Ω' :=
   Relation.ReflTransGen.single ⟨hw, hp, h, Γ₀, Alpha, Ω_r, rfl, hinv⟩
 
 theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -43,20 +44,23 @@ theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem SimpleReorgEnd.checked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (h : SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω')
+    (h : SimpleReorgEnd (Env.wfCtx (Γ.killSet Alpha) Ω) Ω Ω')
     (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hn : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden [])) :
-    ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' := by
+    (hn : Ω.NoHardShrBorrow (Env.wfCtx (Γ.killSet Alpha) Ω)) :
+    ReorgEnd.Checked D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) Ω Ω' := by
   induction h with
   | refl => exact .refl
   | @tail b c hprefix hlast ih =>
       obtain ⟨hi', -⟩ := SimpleReorgEnd.preserve hprefix hi hn
-      have hhid := SimpleReorgEnd.hidden_eq hprefix
-      have hwf : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) b true := by
-        rw [← hhid]
-        exact (Env.WellFormed.extend_hidden_iff
-          (Env.HiddenWfEnd.not_live_killSet hi'.hiddenWf Alpha)).mpr hi'.wellFormed
-      exact ih.tail ⟨hwf, hi'.cyclicResPairsUnderVar, hlast.toDirect, Γ, Alpha, _, by rw [hhid], hi'⟩
+      have hP5 : ∀ Γ' : BC.LftCtx, Env.hctx Γ' b = Env.hctx Γ' Ω := fun _ =>
+        ReorgEnd.hctx_eq (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) hprefix)
+      have hWb : Env.wfCtx (Γ.killSet Alpha) b = Env.wfCtx (Γ.killSet Alpha) Ω :=
+        Env.wfCtx_congr (hP5 _)
+      have hwf : Env.WellFormed D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) b true :=
+        hi'.wellFormed.congr_wfCtx (hWb.trans (Env.wfCtx_wfCtx_of_hctx_eq _ (hP5 _)).symm)
+          (hWb ▸ TyVarCtx.WellFormed.wfCtx_of
+            (Env.HiddenWfEnd.not_live_killSet hi'.hiddenWf Alpha) hi'.wellFormed.tyVarsWf)
+      exact ih.tail ⟨hwf, hi'.cyclicResPairsUnderVar, hlast.toDirect, Γ, Alpha, _, hWb.symm, hi'⟩
 
 end BorrowCheck.LLBCA
 

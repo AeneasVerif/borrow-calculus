@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # A reveal with its caller-frame transport
 
@@ -27,28 +29,28 @@ variable {D : BC.DeclCtx}
 /-- `reveal_sim`, with the transport of the caller frames. -/
 theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm SymbolId}
     {p : BC.Place} {i_r i_l n : Nat} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
     {ηs γs : List Lifetime} {φ : Bool} {Ω_r' : BC.Env} (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) ⟨i_r, Pi⟩)
     (hT : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hpl : Place Γ Ω p .mut
-      (.adt T n false (some αs) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ)
+      (.adt T n false (some (αs, θ₀)) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ)
       ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
     (hm : Ω.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
-      (.adt T n false (some αs) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ))
+      (.adt T n false (some (αs, θ₀)) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ))
     (hu : Ω.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
     (hbot : PathElem.bot ∉ BC.PathElems.toLLBCA Pi) (hnd : ηs.Nodup)
     (hfresh : BC.Fresh ηs.length γs Γ.lifetimes)
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) ⟨i_r, Pi⟩
       (.cons T n τs (T_d.fieldTypes n αs τs (γs.map some))) Ω_r') :
-    ∃ (Ω₀ Ω₁ : Env) (τs₁ : List BC.Value) (υs₀ : List Value) (φ₀ : Bool),
+    ∃ (Ω₀ Ω₁ : Env) (θ₁ : BC.Value) (τs₁ : List BC.Value) (υs₀ : List Value) (φ₀ : Bool),
       Reorg D Δ Γ Ω Γ Ω₀ ∧ Env.SimInvariant D Δ Γ [] Ω₀ ∧
-      Place Γ Ω₀ p .mut (.adt T n false (some αs) τs₁ υs₀ γs none φ₀)
+      Place Γ Ω₀ p .mut (.adt T n false (some (αs, θ₁)) τs₁ υs₀ γs none φ₀)
         ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       Ω₀.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
-        (.adt T n false (some αs) τs₁ υs₀ γs none φ₀) ∧
+        (.adt T n false (some (αs, θ₁)) τs₁ υs₀ γs none φ₀) ∧
       Ω₀.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       EnvWrite Ω₀ ⟨i_l, BC.PathElems.toLLBCA Pi⟩ (.adt T n true none τs₁ υs₀ [] none false) Ω₁ ∧
       Env.SimInvariant D Δ (Γ.extend γs []) [] Ω₁ ∧
@@ -116,7 +118,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     reveal_prepare hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
-      Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some αs)
+      Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some (αs, θ₀.substLifetimes ρ))
         ((τs.map (BC.Value.substSymbols η.symm)).map (BC.Value.substLifetimes ρ)) υs₀ γs none
           φ₀) := by
     cases place_envRead hpl₀ with
@@ -133,7 +135,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   have hcc₀ : Ω₀.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
-  refine ⟨Ω₀, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
+  refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
     unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
   rotate_left
   · refine (rename_outFrames_frameTransport hinv (fun a ha => hρΓ a (by

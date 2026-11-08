@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -51,7 +53,7 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
+          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv)
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -74,7 +76,7 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i → P Ω_i →
       (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Env.HeldPinned [v] Ω' ∧
+        Env.HeldPinned Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hP
@@ -139,7 +141,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
+          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hv
     rw [rvalueWithSymbols_eq_self] at hbc
@@ -178,7 +180,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ L Ξ, Env.KillCarry D Δ L Ξ Ω_i Ξ (Env.consAnon v Ω')) ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned [v] Ω') ∨
+          Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω') ∨
         EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' he hsymrv hi hv
     simp only [Env.toBCWithSymbols_id, rvalueWithSymbols_eq_self] at he

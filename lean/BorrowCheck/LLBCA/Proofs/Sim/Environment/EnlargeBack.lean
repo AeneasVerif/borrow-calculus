@@ -310,14 +310,14 @@ theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   refine ⟨?_, ?_⟩
   case refine_1 =>
     intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hl hb
-    obtain ⟨π_b', _, _, _, _, _, _, hb', -⟩ := hwf.cmlToCmb hl
+    obtain ⟨π_b', _, _, _, _, _, _, hb', -⟩ := hwf.cmlToCmbH hl
     have hπ := hwf.borrowUnique (ℓ := ℓ) hb hb' rfl rfl
     subst hπ
     cases EnvRead.det hb hb'
     rfl
   case refine_2 =>
     intro π_l π_b vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_b_0 τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
-    obtain ⟨π_b', _, _, _, _, _, hb', -⟩ := hwf.crlToCrb hl
+    obtain ⟨π_b', _, _, _, _, _, hb', -⟩ := hwf.crlToCrbH hl
     have hπ := hwf.borrowUnique (ℓ := ℓ) hb hb' rfl rfl
     subst hπ
     cases EnvRead.det hb hb'

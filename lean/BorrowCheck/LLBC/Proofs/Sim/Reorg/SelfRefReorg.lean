@@ -30,7 +30,7 @@ def fixBC (ρ g : Lifetime → Lifetime) (τ : BC.Value) : BC.Value :=
 /-- The type arguments of an ADT value: `g` applied when they are layout annotations (the value
     is a constructor application), `fixBC ρ g` otherwise. Proof-only. -/
 def layoutArgs (ρ g : Lifetime → Lifetime) :
-    Bool → Option (List (Option Lifetime)) → List BC.Value → List BC.Value
+    Bool → Option LLBCA.AdtHeader → List BC.Value → List BC.Value
   | true, none, τs => τs.map (BC.Value.substLifetimes g)
   | true, some _, τs => τs.map (fixBC ρ g)
   | false, _, τs => τs.map (fixBC ρ g)
@@ -79,7 +79,8 @@ def Value.layoutSubst (ρ g : Lifetime → Lifetime) : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β (fixBC ρ g τ_f) (τs.map (fixBC ρ g)) (v_c.layoutSubst ρ g)
   | .box v => .box (v.layoutSubst ρ g)
   | .adt T n cons αs? τs vs ηs ζ φ =>
-      .adt T n cons αs? (layoutArgs ρ g cons αs? τs) (vs.map (Value.layoutSubst ρ g)) ηs ζ φ
+      .adt T n cons (αs?.map fun (αs, θ₀) => (αs, fixBC ρ g θ₀)) (layoutArgs ρ g cons αs? τs)
+        (vs.map (Value.layoutSubst ρ g)) ηs ζ φ
   | .bot none τ => .bot none (τ.substLifetimes g)
   | .bot (some v) τ => .bot (some (v.layoutSubst ρ g)) (τ.substLifetimes g)
   | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -114,6 +115,20 @@ theorem renameBC_wellFormed {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellForm
     (ρ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
     (renameBC ρ τ).WellFormed D δ :=
   BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hw
+
+/-- `fixBC` keeps the shape `T<α⃗₀, τ⃗₀>` of a pinned header. -/
+private theorem fixBC_adt (ρ g : Lifetime → Lifetime) (T : String)
+    (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value) :
+    fixBC ρ g (.adt T (αs₀.map BC.LftVar.ofOpt) τs₀) =
+      .adt T ((αs₀.map fun a => (a.map g).map ρ).map BC.LftVar.ofOpt)
+        (τs₀.map (fixBC ρ g)) := by
+  simp only [fixBC, renameBC, BC.Value.substLifetimes, BC.Value.mapOptLifetimesNoLayout,
+    List.map_map, Function.comp_def]
+  congr 2
+  funext a
+  cases a with
+  | none => rfl
+  | some α => rfl
 
 theorem fixBC_wellFormed {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
     (ρ g : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
@@ -226,10 +241,11 @@ theorem Value.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, 
                 List.map_id', hvs]
           | some αs =>
               simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, layoutArgs,
-                Option.map_some, hvs, fixBC_map_substLifetimes hg]
+                Option.map_some, hvs, fixBC_map_substLifetimes hg, fixBC_substLifetimes hg]
       | false =>
           simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, layoutArgs, hvs,
-            fixBC_map_substLifetimes hg]
+            fixBC_map_substLifetimes hg, Option.map_map, Function.comp_def,
+            fixBC_substLifetimes hg]
 termination_by sizeOf v
 
 theorem Env.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
@@ -609,6 +625,7 @@ theorem Value.shape_toBC_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) 
               simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Value.shape,
                 Function.comp_def]
           | some αs =>
+              obtain ⟨αs, θ₀⟩ := αs
               simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Value.shape,
                 Function.comp_def]
       | true =>
@@ -862,6 +879,29 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
   | adt T n cons αs? τs vs ηs ζ φ =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hcons₃, hf⟩, hvs, hargs⟩ := hw
+      have hα'' : ∀ τs'' : List BC.Value, (αs?.isSome → τs'' = τs.map (fixBC ρ g)) →
+          ∀ αs θ₀, αs?.map (fun (αs, θ₀) => (αs, fixBC ρ g θ₀)) = some (αs, θ₀) →
+          αs.length = Td.lifetimes.length ∧
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ₀ ∧
+          BC.Compat D θ₀ (.adt T (αs.map BC.LftVar.ofOpt) τs'') := by
+        intro τs'' hτs'' αs θ he
+        cases αs? with
+        | none => cases he
+        | some h =>
+            obtain ⟨αs', θ'⟩ := h
+            simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at he
+            obtain ⟨rfl, rfl⟩ := he
+            obtain rfl := hτs'' rfl
+            obtain ⟨hl, ⟨αs₀, τs₀, rfl, h₁, h₂⟩, hw, hc⟩ := hα _ θ' rfl
+            refine ⟨hl, ⟨_, _, fixBC_adt ρ g T αs₀ τs₀, by simpa using h₁, by simpa using h₂⟩,
+              fixBC_wellFormed hD ρ g hw, ?_⟩
+            exact (compat_fixBC hD ρ g hw).symm.trans (adtHeader_compat_args hc rfl (by simp)
+              fun j hj => by simpa using compat_fixBC hD ρ g (hargs _ (List.getElem_mem hj)))
+      have hshape' : cons = true ↔ αs?.map (fun (αs, θ₀) => (αs, fixBC ρ g θ₀)) = none := by
+        simpa only [Option.map_eq_none_iff] using hshape
       have hvs' := Values.WeakWellFormed.layoutSubst hD ρ g hvs
       have hget : ∀ k (hk : k < vs.length),
           vs[k].WeakWellFormed D Δ ∧ (vs[k].layoutSubst ρ g).WeakWellFormed D Δ := by
@@ -872,14 +912,15 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           cases αs? with
           | none =>
+              have hα' := hα'' (τs.map (BC.Value.substLifetimes g)) (fun h => by simp at h)
               dsimp only [layoutArgs] at hf ⊢
-              refine ⟨⟨Td, hd, hshape, hα, by simpa using ht, hn, hcons₃, ?_⟩, hvs', ?_⟩
+              refine ⟨⟨Td, hd, hshape', hα', by simpa using ht, hn, hcons₃, ?_⟩, hvs', ?_⟩
               · intro τf he
                 have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
                   (T_d := Td) (n := n) (αs := List.replicate Td.lifetimes.length none)
                   (τs := τs) (γs := []) (σ := g) rfl
                 simp only [List.map_replicate, Option.map_none, List.map_nil] at hcomm
-                simp only [Option.getD_none] at hf he
+                simp only [Option.map_none, Option.getD_none] at hf he
                 rw [hcomm] at he
                 subst τf
                 obtain ⟨hlen, hfields⟩ :=
@@ -894,13 +935,24 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
                 exact BC.Value.WellFormed.renameLifetimes g (hargs τ₀ hτ₀)
           | some αs =>
-              dsimp only [layoutArgs] at hf ⊢
-              exact ⟨⟨Td, hd, hshape, hα, by simpa using ht, hn, hcons₃,
+              obtain ⟨αs, θ₀⟩ := αs
+              have hα' := hα'' (τs.map (fixBC ρ g)) (fun _ => rfl)
+              dsimp only [layoutArgs, Option.map_some] at hf hα' hshape' ⊢
+              exact ⟨⟨Td, hd, hshape', hα', by simpa using ht, hn, hcons₃,
                 adt_fields_fixBC hD ρ g hd ht hargs hget hf⟩, hvs', fixBC_all_wf hD ρ g hargs⟩
       | false =>
-          dsimp only [layoutArgs] at hf ⊢
-          exact ⟨⟨Td, hd, hshape, hα, by simpa using ht, hn, hcons₃,
-            adt_fields_fixBC hD ρ g hd ht hargs hget hf⟩, hvs', fixBC_all_wf hD ρ g hargs⟩
+          cases αs? with
+          | none =>
+              have hα' := hα'' (τs.map (fixBC ρ g)) (fun _ => rfl)
+              dsimp only [layoutArgs, Option.map_none] at hf hα' hshape' ⊢
+              exact ⟨⟨Td, hd, hshape', hα', by simpa using ht, hn, hcons₃,
+                adt_fields_fixBC hD ρ g hd ht hargs hget hf⟩, hvs', fixBC_all_wf hD ρ g hargs⟩
+          | some αs =>
+              obtain ⟨αs, θ₀⟩ := αs
+              have hα' := hα'' (τs.map (fixBC ρ g)) (fun _ => rfl)
+              dsimp only [layoutArgs, Option.map_some] at hf hα' hshape' ⊢
+              exact ⟨⟨Td, hd, hshape', hα', by simpa using ht, hn, hcons₃,
+                adt_fields_fixBC hD ρ g hd ht hargs hget hf⟩, hvs', fixBC_all_wf hD ρ g hargs⟩
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -1371,7 +1423,7 @@ theorem FoldValue.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ζ : O
   cases hf with
   | @value T T_d n αs' τs τs' τf υs φ hv hv' hd hn hαs hlenτ hτs hγ hnd hτf hυ hfields hφ =>
       subst hv; subst hv'
-      simp only [Value.WeakWellFormed, Option.getD_none] at hw
+      simp only [Value.WeakWellFormed] at hw
       obtain ⟨⟨Td, hd', -, -, ht, -, -, hf'⟩, hvs, hargs⟩ := hw
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hd' hd
       have hargs' : ∀ τ ∈ τs', τ.WellFormed D Δ.toBC := by
@@ -1380,9 +1432,19 @@ theorem FoldValue.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ζ : O
         have hj' : j < τs.length := hlenτ ▸ hj
         exact wellFormed_of_compat hD (hargs _ (List.getElem_mem hj')) (hτs j hj')
       obtain ⟨hlen₀, hfields₀⟩ := hf' _ rfl
-      simp only [Value.WeakWellFormed, Option.getD_some]
-      refine ⟨⟨Td, hd, by simp, fun αs h => by cases h; exact hαs, hlenτ ▸ ht, hn, by simp, ?_⟩,
-        hvs, hargs'⟩
+      simp only [Value.WeakWellFormed, Option.map_some, Option.getD_some]
+      have hθ : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨Td, hd, by rw [List.length_map, hαs], (hlenτ ▸ ht).symm⟩, hargs',
+            fun α hα₀ => by
+              obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα₀
+              cases a with
+              | none => trivial
+              | some a => trivial⟩
+      refine ⟨⟨Td, hd, by simp, fun αs θ₀ h => by
+          cases h
+          exact ⟨hαs, ⟨αs', τs', rfl, hαs, hlenτ ▸ ht⟩, hθ, .refl rfl⟩,
+        hlenτ ▸ ht, hn, by simp, ?_⟩, hvs, hargs'⟩
       intro τf' he
       subst τf'
       refine ⟨by rw [hlen₀, BC.TypeDecl.length_fieldTypes, BC.TypeDecl.length_fieldTypes], ?_⟩
@@ -1418,7 +1480,7 @@ theorem FoldValue.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases hf with
   | @value T T_d n αs' τs τs' τf υs φ hv hv' hd hn hαs hlenτ hτs hγ hnd hτf hυ hfields hφ =>
       subst hv; subst hv'
-      simp only [Value.WeakWellFormed, Option.getD_none] at hw
+      simp only [Value.WeakWellFormed] at hw
       obtain ⟨-, -, hargs⟩ := hw
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τsl, ws, rfl, hts, hvs⟩ := hr
@@ -1841,12 +1903,18 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
       | false =>
           have hτs := renameBCs_congr (ρ₁ := ρ₁) (ρ₂ := ρ₂) τs
             (fun x hx => h x (by simp [Value.lifetimes, hx]))
-          have hαs : αs?.map (fun αs => αs.map (fun α => α.map ρ₁)) =
-              αs?.map (fun αs => αs.map (fun α => α.map ρ₂)) := by
+          have hαs :
+              αs?.map (fun ((αs, θ₀) : AdtHeader) =>
+                (List.map (fun α => Option.map ρ₁ α) αs, renameBC ρ₁ θ₀)) =
+              αs?.map (fun ((αs, θ₀) : AdtHeader) =>
+                (List.map (fun α => Option.map ρ₂ α) αs, renameBC ρ₂ θ₀)) := by
             cases αs? with
             | none => rfl
-            | some αs =>
-                simp only [Option.map_some, Option.some.injEq]
+            | some hdr =>
+                obtain ⟨αs, θ₀⟩ := hdr
+                simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq]
+                refine ⟨?_, renameBC_congr θ₀ fun x hx =>
+                  h x (by simp [Value.lifetimes, headerLifetimes, hx])⟩
                 apply List.map_congr_left
                 intro α hα
                 apply optMap_congr
@@ -1857,7 +1925,7 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
                 | some a =>
                     simp only [optionalLifetimeSet, Finset.mem_singleton] at hx
                     subst hx
-                    simp [Value.lifetimes, hα]
+                    simp [Value.lifetimes, headerLifetimes, hα]
           simp only [Value.rename, hαs, hτs, hηs, hζ, hvs']
 termination_by sizeOf v
 
@@ -1907,16 +1975,16 @@ theorem compat_renameBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
 /-- The constructor application written by Reorg-Unfold is weakly well formed when its type
     arguments are well formed and compatible with those of the folded value. -/
 theorem unfold_weak {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    (hw : (Value.adt T n false (some αs) τs' us ηs ζ φ).WeakWellFormed D Δ)
+    (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (hlen : τs.length = τs'.length)
     (hc : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) :
     (Value.adt T n true none τs us [] none false).WeakWellFormed D Δ := by
-  simp only [Value.WeakWellFormed, Option.getD_some] at hw
+  simp only [Value.WeakWellFormed, Option.map_some, Option.getD_some] at hw
   obtain ⟨⟨Td, hd, -, -, ht, hn, -, hf⟩, hws, hargs'⟩ := hw
   obtain ⟨hlen₀, hfields₀⟩ := hf _ rfl
-  simp only [Value.WeakWellFormed, Option.getD_none]
+  simp only [Value.WeakWellFormed, Option.map_none, Option.getD_none]
   refine ⟨⟨Td, hd, by simp, by simp, hlen.trans ht, hn, fun _ => ⟨trivial, trivial, trivial⟩, ?_⟩, hws, hτs⟩
   intro τf he
   subst τf
@@ -1929,12 +1997,12 @@ theorem unfold_weak {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : St
       (fun j hj => (hc j (hlen ▸ hj)).symm) k hk₀ hk')
 
 theorem unfold_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    (hw : (Value.adt T n false (some αs) τs' us ηs ζ φ).WeakWellFormed D Δ)
+    (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hw' : (Value.adt T n true none τs us [] none false).WeakWellFormed D Δ)
     (hlen : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) :
-    BC.Compat D (Value.adt T n false (some αs) τs' us ηs ζ φ).toBC
+    BC.Compat D (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).toBC
       (Value.adt T n true none τs us [] none false).toBC := by
   apply hw.compat_of_shape hw'
   have hsh : τs'.map BC.Value.shape = τs.map BC.Value.shape := by
@@ -1945,11 +2013,11 @@ theorem unfold_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {n : Na
   simp [Value.toBC, BC.Value.shape, hsh]
 
 theorem unfold_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {w : LLBC.Value}
-    (hw : (Value.adt T n false (some αs) τs' us ηs ζ φ).WeakWellFormed D Δ)
+    (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hlen : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
-    (hr : ToLLBC D Δ (Value.adt T n false (some αs) τs' us ηs ζ φ) w)
+    (hr : ToLLBC D Δ (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ) w)
     (hΔc : Δ.TypesClosed := by types_closed) :
     ToLLBC D Δ (Value.adt T n true none τs us [] none false) w := by
   simp only [Value.WeakWellFormed] at hw

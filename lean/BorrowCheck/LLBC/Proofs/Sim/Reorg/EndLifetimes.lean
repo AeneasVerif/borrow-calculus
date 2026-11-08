@@ -366,7 +366,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨id_box, wc, rfl, hr⟩ := hr
       exact .box rfl (ih ha hr) rfl
-  | @adt v v' T tag αs αs' ts ts' vs vs' _ _ _ _ hv hv' hlenα hαs hlenτ hts hlenv hvs hζ ih =>
+  | @adt v v' T tag αs αs' θ₀ θ'₀ ts ts' vs vs' _ _ _ _ hv hv' hlenα hαs hlenτ hts hθ hlenv hvs hζ ih =>
       intro w ha hr
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
@@ -520,7 +520,7 @@ theorem Env.noLifetimeFor.read {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Valu
   cases hr with
   | @base root hl hp =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
-      exact (h (b, root) hb).read hp
+      exact (Value.noLifetimeFor.hctx_iff.mp (h (b, root) hb)).read hp
 
 theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') :
@@ -707,7 +707,7 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using BC.Value.EndLifetimes.box rfl rfl (ih h)
-  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs hζ ih =>
+  | adt hv hv' hlenα hαs hlenτ hts hθ hlenv hvs hζ ih =>
       intro h
       subst hv; subst hv'
       simp only [Value.toBC, coeLft_eq_map]
@@ -846,7 +846,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       exact ih h
-  | @adt v v' T tag αs αs' ts ts' vs vs' _ _ _ _ hv hv' hlenα hαs hlenτ hts hlenv hvs hζ ih =>
+  | @adt v v' T tag αs αs' θ₀ θ'₀ ts ts' vs vs' _ _ _ _ hv hv' hlenα hαs hlenτ hts hθ hlenv hvs hζ ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       refine ⟨annotation_list_end hD hlenτ hts h.1, ?_⟩
@@ -973,7 +973,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       have hh : e = .deref ∧ u' = vi' := by unfold Value.childAt at hg; grind
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
-  | @adt v₀ v₁ T tag αs αs' ts ts' vs vs' _ _ _ _ hv hv' _ _ hlenτ hts hlenv hvs _ =>
+  | @adt v₀ v₁ T tag αs αs' θ₀ θ'₀ ts ts' vs vs' _ _ _ _ hv hv' _ _ hlenτ hts hθ hlenv hvs _ =>
       subst hv; subst hv'
       cases e with
       | deref => simp [Value.childAt] at hg
@@ -1048,7 +1048,7 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ ts₀ ts₁ vs₀ vs₁ _ _ _ _ hv hv' _ _ hlenτ hts hlenv hvs _ =>
+  | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ θ₀ θ'₀ ts₀ ts₁ vs₀ vs₁ _ _ _ _ hv hv' _ _ hlenτ hts hθ hlenv hvs _ =>
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs' hη hζ hφ
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
@@ -1114,7 +1114,7 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact ⟨endLifetimes_wellFormedBC hD he₀ hτ₀, hc₀.symm.trans (hc.trans hc₁)⟩
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs _ => subst hv'; cases hvalue
+  | adt hv hv' hlenα hαs hlenτ hts hθ hlenv hvs _ => subst hv'; cases hvalue
   | cons hv hv' hlenτ hts hlenv hvs => subst hv'; cases hvalue
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
@@ -1143,12 +1143,12 @@ theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs _ =>
+  | adt hv hv' hlenα hαs hlenτ hts hθ hlenv hvs _ =>
       subst hv; subst hv'
       cases hvalue
       obtain ⟨Td, hTd, ha⟩ := hd rfl
       refine ⟨Td, hTd, ?_⟩
-      simpa only [Value.operandLifetimes, Option.getD_some, ← hlenα] using ha
+      simpa only [Value.operandLifetimes, Option.map_some, Option.getD_some, ← hlenα] using ha
   | cons hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       cases hvalue
@@ -1279,13 +1279,14 @@ theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {Ω Ω' : Env} (he : Env.EndLifetimes D Γ Ω Ω') (hm : ReorgMemory D Δ Ω)
     (hn : Ω.noLifetimeFor Γ)
     (hΔc : Δ.TypesClosed := by types_closed) : ReorgMemory D Δ Ω' := by
+  have he := Env.EndLifetimes.iff_extend.mp he
   apply ReorgMemory.of_bindings hm.declsWf
   intro b v hv
   obtain ⟨i, hi', hget⟩ := List.getElem_of_mem hv
   have hi : i < Ω.bindings.length := by simpa only [he.2.length_eq] using hi'
   obtain ⟨hbind, hend⟩ := he.2.get hi hi'
   have hmem : Ω.bindings[i].2.MemoryWf D Δ := hm.binding (List.getElem_mem hi)
-  have hno := hn Ω.bindings[i] (List.getElem_mem hi)
+  have hno := Value.noLifetimeFor.hctx_iff.mp (hn Ω.bindings[i] (List.getElem_mem hi))
   simpa only [List.get_eq_getElem, hget] using hend.memoryWf hm.declsWf hmem hno
 
 theorem bc_lifetime_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
@@ -1425,6 +1426,7 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
           cases αs with
           | none => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
           | some as =>
+              obtain ⟨as, θ₀⟩ := as
               simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
                 Option.map_some]
               exact congrArg₂ _ (coe_list_map_rename σ as) rfl

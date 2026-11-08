@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.NamedClea
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndCarry
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -33,6 +35,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
     (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
+  rw [Env.wfCtx_eq_extend] at hbatch hibatch hsbatch hvbatch
   have hctxB : (Γ.killSet Alpha).extend
         (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).hidden [] =
       (Γ.killSet Alpha).extend Ω.hidden [] :=
@@ -69,6 +72,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Γ.killSet Alpha).extend Ω_e.hidden [] :=
     BC.LftCtx.extend_nil_congr _
       (Env.HiddenWfEnd.reorgEnd_selfref hcyclic.toReorgEnd hie.hiddenWf).1
+  rw [Env.wfCtx_eq_extend] at hhc
   rw [← hctxC] at hhc
   have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, -, -, hnf, hvf⟩ :=
@@ -76,21 +80,34 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosedc hsimple₂
   have hsimpleC : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_h Ω_e := by
     have h := hsimple.checked hihard hshard
+    rw [Env.wfCtx_eq_extend] at h
     rwa [hctxH] at h
   have hcyclicC : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_e Ω_c := by
     have h := hcyclic
+    rw [Env.wfCtx_eq_extend] at h
     rwa [hhidE, hctxH] at h
   have hsimpleC₂ : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_c Ω_f := by
     have h := hsimple₂.checked hic hsc
+    rw [Env.wfCtx_eq_extend] at h
     rwa [hctxC, hhidE, hctxH] at h
   have hchecked := hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
   have hframe := (ReorgEnd.Checked.namedOuterFrame hinv.group hchecked hFbatch hCbatch).1
   refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
     hvf, hbatchFrame.trans hframe, fun L => ?_⟩
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe ((Γ.killSet Alpha).extend Ω.hidden []) α (some α₀) := fun _ _ _ _ _ _ hr =>
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
   obtain ⟨hkb, hhb⟩ := Env.KillCarry.shrEnvEnd (D := D) (Δ := Δ) (L := L)
-    (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω)
-    fun _ _ _ _ _ _ hr =>
-      (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
-  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked hif)
+    (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω) hsb
+  /- the callee's own `outer_revealed_covered` of the run, after the batch of hard shared borrows
+     (`Env.SimInvariant.outerRevealed_endLifetimes`): the covers of the loans given back into -/
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hsim.hiddenWf
+  have h0 : Env.OuterRevealedCovered D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hsim.outerRevealedCovered
+  obtain ⟨horcB, -, -, -⟩ := ShrEnvEnd.outerRevealedCoveredAt hinv.group
+    (Env.endHardShrBorrows_shr (fun _ h => .mem h) Ω) houter hclosed.outerCycleFree
+    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed) hsb
+  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked hif hinv.group
+    hFbatch hCbatch horcB)
 
 end BorrowCheck.LLBCA.Call

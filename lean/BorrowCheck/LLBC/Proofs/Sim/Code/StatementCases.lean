@@ -152,7 +152,7 @@ theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
 
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
-    (hf : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v) (hover : Overwritable Ω v)
+    (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -260,7 +260,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   exact ⟨o_l, .switchBranch rfl hp_lit hbl hbody, ho, hout⟩
 
 theorem match_case_unhidden {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs [] ζ φ) π)
@@ -282,7 +282,7 @@ theorem match_case_unhidden {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
 
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     {γs : List Lifetime} {ρ : Lifetime → Lifetime} {Γ_l : BC.LftCtx} {Ω_r : Env}
     (he : s = .match p branches)

@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotRead
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -30,7 +32,7 @@ inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | cons : ∀ {Ω : Env} {tables : List SnapTable}
       {bases : SnapTable} {tail : List SnapTable},
       tables = bases :: tail →
-      Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases →
+      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases →
       (Ω.cyclicSnapshot bases).SnapshotTables D Δ Γ tail →
       Ω.SnapshotTables D Δ Γ tables
 

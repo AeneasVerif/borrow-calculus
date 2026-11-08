@@ -59,7 +59,8 @@ noncomputable def Value.transportWork : Value → Nat
       1 + 3 * sizeOf β₀ + 3 * sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.transportWork
   | .adt T n _ αs ts vs _ _ _ =>
-      3 + sizeOf T + sizeOf n + 3 * sizeOf αs + bcListWork ts + Values.transportWork vs + vs.length
+      3 + sizeOf T + sizeOf n + 3 * sizeOf (αs.map Prod.fst) + bcListWork ts +
+        Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
   | .fnPtr _ τs τ_fn _ => 1 + bcListWork τs + bcValueWork τ_fn

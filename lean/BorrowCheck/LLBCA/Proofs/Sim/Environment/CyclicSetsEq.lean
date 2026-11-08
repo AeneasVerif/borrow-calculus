@@ -83,6 +83,70 @@ theorem Env.CyclicSetsEq.hidden {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
   rw [← Env.hidden_eraseCyclicSets Ω, ← Env.hidden_eraseCyclicSets Ω']
   exact congrArg Env.hidden h.symm
 
+mutual
+theorem Value.folds_eraseCyclicSets : ∀ (v : Value), v.eraseCyclicSets.folds = v.folds
+  | .var _ v => by simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.folds, Values.folds_eraseCyclicSets vs]
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicMutLoan .. => by simp only [Value.eraseCyclicSets, Value.folds]
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .fakeMutLoan _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .shrLoan _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicResBorrow .. => by simp only [Value.eraseCyclicSets, Value.folds]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicResLoan _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .box v => by simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Values.folds_eraseCyclicSets vs]
+  | .bot (some v) _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow .. | .deadShrBorrow ..
+  | .resBorrow .. | .bot none _ | .fnPtr .. => by simp only [Value.eraseCyclicSets]
+
+theorem Values.folds_eraseCyclicSets :
+    ∀ (vs : List Value), Values.folds (Values.eraseCyclicSets vs) = Values.folds vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseCyclicSets, Values.folds, Value.folds_eraseCyclicSets v,
+        Values.folds_eraseCyclicSets vs]
+end
+
+theorem Env.folds_eraseCyclicSets (Ω : Env) : Ω.eraseCyclicSets.folds = Ω.folds := by
+  obtain ⟨elems⟩ := Ω
+  simp only [Env.eraseCyclicSets, Env.folds, Env.bindings]
+  induction elems with
+  | nil => rfl
+  | cons e es ih =>
+      cases e with
+      | frame => simpa using ih
+      | binding b v => simpa [Value.folds_eraseCyclicSets] using ih
+
+theorem Env.CyclicSetsEq.folds {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
+    Ω'.folds = Ω.folds := by
+  rw [← Env.folds_eraseCyclicSets Ω, ← Env.folds_eraseCyclicSets Ω']
+  exact congrArg Env.folds h.symm
+
+theorem Env.CyclicSetsEq.hctx {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') (Γ : BC.LftCtx) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+  Env.hctx_eq_of_folds h.folds
+
 theorem Env.CyclicSetsEq.refl (Ω : Env) : Env.CyclicSetsEq Ω Ω := rfl
 
 theorem Env.CyclicSetsEq.symm {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
@@ -467,7 +531,7 @@ theorem Value.eq_tuple_of_eraseCyclicSets {v : Value} {c : List Value}
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))}
+    {αs? : Option AdtHeader}
     {τs : List BC.Value} {c : List Value}
     (h : v.eraseCyclicSets = .adt T n cons αs? τs c ηs ζ φ) :
     ∃ u, v = .adt T n cons αs? τs u ηs ζ φ ∧ Values.eraseCyclicSets u = c := by
@@ -653,7 +717,7 @@ theorem Place.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : C
   | base hx hl hp =>
       obtain ⟨v₁, hl₁, he⟩ := hΩ.lookup hl
       obtain ⟨w₁, hp₁, hw⟩ := hp.cyclicSetsEq hΩ ha (.base hl₁ (.base rfl rfl)) he
-      exact ⟨w₁, .base (by rw [← hΩ.findVarPos]; exact hx) hl₁ (by rw [hΩ.hidden]; exact hp₁), hw⟩
+      exact ⟨w₁, .base (by rw [← hΩ.findVarPos]; exact hx) hl₁ (by rw [hΩ.hctx]; exact hp₁), hw⟩
 
 /-- `Γ ⊢ Ω ≈_cyclic Ω'` transports place evaluation, provided the halves of every
     cyclic pair of `Ω` agree on their stored set and identifiers are unique. -/

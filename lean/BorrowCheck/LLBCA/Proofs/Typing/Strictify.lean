@@ -76,7 +76,9 @@ end
       | false =>
           cases αs with
           | none => simp only [Value.strictView, Value.toBC]
-          | some as => simp only [Value.strictView, Value.toBC]
+          | some hdr =>
+              obtain ⟨as, θ₀⟩ := hdr
+              simp only [Value.strictView, Value.toBC]
       | true =>
           simp only [Value.strictView, Value.toBC, strictView_list_map, List.map_map]
           apply congrArg (BC.Value.cons T n ts)
@@ -141,7 +143,7 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
       have hi : Values.AllValidLifetimes Γ vs := by
         cases αs with
         | none => exact h.2
-        | some as => exact h.2.2.2
+        | some as => exact h.2.2.2.2
       have ho : Values.AllValidLifetimes Γ (Values.strictView vs) := by
         rw [strictView_list_map]
         apply Values.allLive_map
@@ -152,7 +154,7 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
         exact Value.strictView_allLive (Values.AllValidLifetimes.get hi i hi')
       cases αs with
       | none => exact ⟨h.1, ho⟩
-      | some as => exact ⟨h.1, h.2.1, h.2.2.1, ho⟩
+      | some as => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ho⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -371,7 +373,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hlf : Values.AllValidLifetimes Γ vs := by
             cases αs with
             | none => exact hl.2
-            | some as => exact hl.2.2.2
+            | some as => exact hl.2.2.2.2
           have hfields : ∀ i (hi : i < vs.length),
               vs[i].strictView.WellFormed D Δ Γ Α false ∧
                 ∀ Λ, Subtype D Δ Γ Α Λ vs[i] vs[i].strictView := by
@@ -400,7 +402,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 htyped hc' i (by simpa only [strictView_list_map, List.length_map] using hi') hif
           · intro Λ
             refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl)
-              (fun as as' h₀ h₁ => by cases h₀; cases h₁; exact .refl rfl)
+              (fun as θ as' θ' h₀ h₁ => by cases h₀; cases h₁; exact ⟨rfl, .refl rfl⟩)
               hη hφ hζ (fun h => absurd rfl h)
               (by simp [strictView_list_map]) ?_ ?_
             · intro i hi'
@@ -408,11 +410,14 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             · intro hc'
               cases αs with
               | none => simp [hc'] at hshape
-              | some as =>
-                  refine ⟨Td, as, rfl, hd, hα as rfl, htag, (hnc hc').1, ?_⟩
+              | some hdr =>
+                  obtain ⟨as, θ₀⟩ := hdr
+                  refine ⟨Td, as, θ₀, rfl, fun h => absurd h (by simp [hc']), hd, (hα as θ₀ rfl).1,
+                    htag, (hnc hc').1, ?_⟩
                   intro fields he i hi' hif
                   subst he
-                  simp only [hc', Bool.false_eq_true, ↓reduceIte, Option.getD_some] at htyped
+                  simp only [hc', Bool.false_eq_true, ↓reduceIte, Option.map_some,
+                    Option.getD_some] at htyped
                   simpa only [strictView_list_map, List.getElem_map, HasType,
                     Value.strictView_toBC] using
                     htyped trivial i

@@ -48,7 +48,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
     (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ)
-    (hheld : Env.HeldPinned ((List.range f_d.inputs.length).map values).reverse Ω) :
+    (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -73,15 +73,30 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rfl
     simp only [List.flatMap_append, List.flatMap_cons, hloc, List.nil_append]
     rfl
+  have hanchT : target.anchors = source.anchors := by
+    have hfa : ∀ Ω' : Env, Ω'.anchors = (Ω'.bindings.map Prod.snd).flatMap Value.anchorList := by
+      intro Ω'
+      rw [Env.anchors_eq_flatMap, List.flatMap_map]
+    rw [hfa target, hfa source, htarget, hsource]
+    have hloc : locals.flatMap Value.anchorList = [] := by
+      simp only [List.flatMap_eq_nil_iff]
+      intro v hv
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
+      rfl
+    simp only [List.flatMap_append, List.flatMap_cons, hloc, List.nil_append]
+    rfl
+  have hWT : Env.wfCtx Γ.freeze target = Env.wfCtx Γ.freeze source :=
+    Env.wfCtx_congr (Env.hctx_congr (fun x => by rw [hhidT]) (fun p => by rw [hanchT]))
   have hhidS : Env.HiddenWf Γ source := hinv.hiddenWf
   let Γs := Γ.freeze.extend source.hidden []
-  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γs ∅ := by
+  let Γw := Env.wfCtx Γ.freeze source
+  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γw ∅ := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp only [Value.WellFormed]
     exact (htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
       ⟨p, List.mem_append_right _ hp, rfl⟩)))
-  have houtWF : out.WellFormed D Δ Γs ∅ := by
+  have houtWF : out.WellFormed D Δ Γw ∅ := by
     simp only [out, Value.WellFormed]
     exact (htypes f_d.output (List.mem_append_right _ (List.mem_singleton_self _)))
   have hlocalLive : ∀ v ∈ locals, v.AllValidLifetimes Γs := by
@@ -96,7 +111,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
   have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
     hinv.core.wellFormedAndLive.freeze hhidS.not_live
-  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γs ∅ := by
+  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γw ∅ := by
     rw [← hsource]
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
@@ -105,16 +120,16 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [← hsource]
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
-    exact hsourceWF.allLive p hp
-  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ (Γ.freeze.extend target.hidden []) ∅ := by
+    exact Value.AllValidLifetimes.hctx_iff.mp <| hsourceWF.allLive p hp
+  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ (Env.wfCtx Γ.freeze target) ∅ := by
     intro p hp
-    rw [hhidT]
+    rw [hWT]
     apply entry_forall hsWF hlocalWF houtWF p.2
     rw [← htarget]
     exact List.mem_map.mpr ⟨p, hp, rfl⟩
   have htLive : Env.AllValidLifetimes Γ.freeze target := by
     intro p hp
-    rw [hhidT]
+    rw [Value.AllValidLifetimes.hctx_iff, hhidT]
     apply entry_forall hsLive hlocalLive houtLive p.2
     rw [← htarget]
     exact List.mem_map.mpr ⟨p, hp, rfl⟩
@@ -135,21 +150,21 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro π s b v τ_i_0 τ hr
     obtain ⟨π₀, hr₀⟩ := horigin (fun τ he => by cases he) hr
     exact ⟨π₀, v, τ_i_0, τ, hr₀⟩
-  have hwf := wellFormed_relocate _ hsourceWF (fun a => by rw [hhidT]) htWF htLive hfwd hback
+  have hwf := wellFormed_relocate _ hsourceWF hWT htWF htLive hfwd hback
     hsymbol hconditional
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
-  have hdrop : Env.AnonDroppable D Δ (Γ.freeze.extend source.hidden []) Ω :=
-    Env.AnonDroppable.mono (BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live)
+  have hdrop : Env.AnonDroppable D Δ (Env.wfCtx Γ.freeze source) Ω :=
+    Env.AnonDroppable.mono (Env.wfCtx_le_mono hΓ hhidS.not_live hhidS.not_live)
       hinv.core.anonDroppable
-      (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (by
+      (fun η hη => (Env.wfCtx_live_iff _ _ η).2 (Or.inr (by
         rw [hhidden source, hsource, List.flatMap_append]
         exact List.mem_append_right _ (by rw [← hhidden Ω]; exact hη))))
   have hsel :
       Env.OuterFramesFrozen Γ.freeze (Env.consAnonList [] target) ∧
-      (Env.consAnonList [] target).HiddenPinned ∧
+      (Env.consAnonList [] target).HiddenPinned Γ ∧
       Env.PinnedLinks D Δ Γ.freeze (Env.consAnonList [] target) ∧
       Env.FrozenKillSteps D Δ Γ.freeze (Env.consAnonList [] target) := by
     /- Call entry turns the caller frame into an outer frame and the held arguments into named
@@ -159,8 +174,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
        whose initial lifetime is not frozen in `Γ.freeze` has a hidden one (it is live in
        `Γ ∪ {hidden(Ω), ∅}`), so it was subject to `frozen_kill_steps` already. -/
     have hD : D.WellFormed := hsourceWF.declsWf
-    have hle : BC.Ctx.Le (Γ.extend source.hidden []) (Γ.freeze.extend source.hidden []) :=
-      BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live
+    have hle : BC.Ctx.Le (Env.wfCtx Γ source) (Env.wfCtx Γ.freeze source) :=
+      Env.wfCtx_le_mono hΓ hhidS.not_live hhidS.not_live
     have htb : target.bindings = (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
       simp [target, Env.pushCallFrame, Env.bindings, List.filterMap_append]
     have hsb : source.bindings = args.map (fun v => (BC.Binder.anon, v)) ++ Ω.bindings :=
@@ -248,7 +263,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hmS : (BC.Binder.named x, v) ∈ source.bindings := by
         rw [hsb]
         exact List.mem_append_right _ hm'
-      have hval := hsourceWF.allLive _ hmS
+      have hval := Value.AllValidLifetimes.hctx_iff.mp (hsourceWF.allLive _ hmS)
       intro a ha
       refine Finset.mem_union_left _ (hliveΓ a ?_ ?_)
       · rcases Finset.mem_union.mp ha with ha | ha
@@ -263,9 +278,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           simp at hm₀
         · have hm₀ : a ∈ source.hidden.toFinset ∩ v.initLfts :=
             Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
-          rw [hinv.hiddenPinned x v hmS] at hm₀
+          rw [Env.HiddenPinned.iff_pre.mp hinv.hiddenPinned x v hmS] at hm₀
           simp at hm₀
-    · change target.HiddenPinned
+    · change target.HiddenPinned Γ
+      refine Env.HiddenPinned.iff_pre.mpr ?_
       intro x v hm
       rw [hhidT]
       rw [htb] at hm
@@ -280,20 +296,22 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · have hlt : k < f_d.inputs.length := by
             have := List.mem_zipIdx hk
             omega
-          exact hheld (values k) (List.mem_reverse.mpr
+          exact Env.HeldPinned.iff_pre.mp hheld (values k) (List.mem_reverse.mpr
             (List.mem_map.mpr ⟨k, List.mem_range.mpr hlt, rfl⟩)) a hi
             (List.mem_toFinset.mp hh)
         · simp [Value.initLfts] at hi
-      · exact hinv.hiddenPinned x v (by rw [hsb]; exact List.mem_append_right _ hΩ)
+      · exact Env.HiddenPinned.iff_pre.mp hinv.hiddenPinned x v
+          (by rw [hsb]; exact List.mem_append_right _ hΩ)
     · change Env.PinnedLinks D Δ Γ.freeze target
       intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
       obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
       obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
         hinv.pinnedLinks π₀ ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr₀
-      rw [hhidT]
+      rw [hWT]
       exact ⟨rootPath (entryRoot locals.length args.length) π_l, vis, α_l, τ_f, τs, hfwd hl,
         BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
     · change Env.FrozenKillSteps D Δ Γ.freeze target
+      refine Env.FrozenKillSteps.iff_pre.mpr ?_
       rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
       obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
       have hα : α₀ ∈ source.hidden := by
@@ -303,43 +321,60 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hlive : BC.LftLive Γs α₀ := (hsourceWF.allLive_read hr₀).1
           exact hfr (Finset.mem_union_left _ (hliveΓ α₀ hlive hn))
       have hfold' := hfold.imp_right fun hn' hi => hn' (hIFHfwd _ _ hi)
-      obtain ⟨hn, hk⟩ := hinv.frozenKillSteps.1 π₀ ℓ α₀ α τ_p_0 τ_p w
+      obtain ⟨hn, hk⟩ := Env.FrozenKillSteps.iff_pre.mp hinv.frozenKillSteps.1 π₀ ℓ α₀ α τ_p_0 τ_p w
         ⟨hr₀, fun hv => hnv (hvisMap _ hv), Or.inl hα, hfold'⟩
-      rw [hhidT]
+      rw [hWT]
       refine ⟨fun h => ?_, fun h => HasType.mono (hle.kill (some α₀)) (hk h)⟩
       rcases h with h | h
       · exact HasType.mono hle (hn (Or.inl h))
       · rcases hINFNHback _ _ h with h | h
         · exact HasType.mono hle (hn (Or.inr h))
         · exact HasType.mono hle
-            (hinv.frozenKillSteps.2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀ (Or.inl hα) hfold' h)
+            ((Env.FrozenKillStepsHeld.iff_pre.mp hinv.frozenKillSteps).2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀
+              (Or.inl hα) hfold' h)
   -- the callee frame adds bottoms only; the context is frozen, with the same dead lifetimes
   have hacT : Env.AnchorsContained Γ.freeze (Env.consAnonList [] target) := by
-    have hle : BC.Ctx.Le (Γ.extend source.hidden []) (Γ.freeze.extend source.hidden []) :=
-      BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live
+    have hle : BC.Ctx.Le (Env.hctx Γ source) (Env.hctx Γ.freeze source) :=
+      Env.hctx_le (BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live)
+        fun _ _ h _ => .inl h
+    have hanchT : target.anchors = source.anchors := by
+      have hfa : ∀ Ω' : Env, Ω'.anchors = (Ω'.bindings.map Prod.snd).flatMap Value.anchorList := by
+        intro Ω'
+        rw [Env.anchors_eq_flatMap, List.flatMap_map]
+      rw [hfa target, hfa source, htarget, hsource]
+      have hloc : locals.flatMap Value.anchorList = [] := by
+        simp only [List.flatMap_eq_nil_iff]
+        intro v hv
+        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
+        rfl
+      simp only [List.flatMap_append, List.flatMap_cons, hloc, List.nil_append]
+      rfl
+    have hKT : Env.hctx Γ.freeze target = Env.hctx Γ.freeze source :=
+      Env.hctx_congr (fun x => by rw [hhidT]) (fun p => by rw [hanchT])
     have hac : Env.AnchorsContained Γ source := hinv.anchorsContained
     have hsrc : ∀ w ∈ args ++ Ω.bindings.map Prod.snd,
-        w.AnchorsContained (Γ.freeze.extend source.hidden []) := by
+        w.AnchorsContained (Env.hctx Γ.freeze source) := by
       rw [← hsource]
       intro w hw
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hw
       exact (hac p.1 p.2 hp).ctxLe hle
     rw [Env.consAnonList_nil]
     intro b v hm
-    rw [hhidT]
+    rw [hKT]
     refine entry_forall (locals := locals) (out := out) hsrc (fun w hw => ?_) trivial v ?_
     · obtain ⟨p, -, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hw)
       trivial
     · rw [← htarget]
       exact List.mem_map.mpr ⟨(b, v), hm, rfl⟩
-  refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1,
+  refine ⟨⟨?_, ?_, hsel.1.toHctx⟩, ?_, hacyc', ?_,
+    Env.HiddenPinned.iff_pre.mpr (Env.HiddenPinned.iff_pre.mp hsel.2.1), hsel.2.2.1,
     Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2,
     by simpa only [Env.consAnonList_nil] using
       Env.OuterRevealedCovered.of_live_frozen htLive
         (fun a ha => Finset.mem_union_left _ ha), hacT⟩
   · rw [Env.consAnonList_nil]
     exact hwf
-  · rw [Env.consAnonList_nil, hhidT]
+  · rw [Env.consAnonList_nil, hWT]
     intro b v hm hb
     subst b
     have hno : (.anon, v) ∉ (FunDecl.envCall f_d σ values).bindings := by

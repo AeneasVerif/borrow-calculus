@@ -408,21 +408,21 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨Td, hd, hshape, harity, -, -, hcons, -, -, -, -, hwvs, -⟩ := hw
       obtain ⟨⟨Td₀, hd₀, hshape₀, harity₀, -⟩, hvvs, -⟩ := hv
       refine .adt rfl hshape₀ hshape ?_ ?_ rfl
-        (fun _ _ => .refl rfl) (hc.toRaw hD hvvs hwvs) ?_ ?_ ?_ ?_ rfl
-      · intro βs hβs γs hγs
+        (fun _ _ => .refl rfl) (hc.toRaw hD hvvs hwvs) (fun _ _ => rfl) ?_ ?_ ?_ ?_ rfl
+      · intro βs hβs γs θ hγs
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hβs
         rcases hβs with rfl | rfl
-        · exact ⟨Td₀, hd₀, harity₀ γs hγs⟩
-        · exact ⟨Td, hd, harity γs hγs⟩
-      · intro γs γs' hγs hγs'
+        · exact ⟨Td₀, hd₀, (harity₀ γs θ hγs).1⟩
+        · exact ⟨Td, hd, (harity γs θ hγs).1⟩
+      · intro γs θ γs' θ' hγs hγs'
         rcases hq with ⟨_, he⟩ | ⟨_, _, he, -⟩
         · exact Option.some.inj (hγs.symm.trans (he.symm.trans hγs'))
         · rw [he] at hγs'
           cases hγs'
       · intro hne
-        rcases hq with ⟨rfl, -⟩ | ⟨-, -, -, hex⟩
+        rcases hq with ⟨rfl, -⟩ | ⟨hq₀, -, -, hex⟩
         · exact absurd rfl hne
-        · exact hex
+        · exact ⟨hq₀, hex⟩
       · intro hη
         cases q' with
         | true => exact absurd (hcons rfl).1 hη

@@ -104,16 +104,25 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv'
       simp [Value.initLfts]
 
+/-- `Env.HeldPinned` with no protected lifetime: the held values carry no hidden initial lifetime.
+    Read off the body of `Env.protW` (`Env.protW_eq_empty`). -/
+theorem Env.HeldPinned.iff_pre {Γ : LftCtx} {held : List Value} {Ω : Env} :
+    Env.HeldPinned Γ held Ω ↔
+      ∀ v ∈ held, ∀ a ∈ v.initLfts, a ∉ (Env.consAnonList held Ω).hidden := by
+  unfold Env.HeldPinned
+  simp only [Env.protW_eq_empty, Finset.notMem_empty, imp_false]
+
 /-- Held values whose initial lifetimes are live in `Γ` carry no hidden one. -/
 theorem Env.HeldPinned.of_live {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hhw : Env.HiddenWf Γ (Env.consAnonList held Ω))
-    (h : ∀ v ∈ held, ∀ a ∈ v.initLfts, BC.LftLive Γ a) : Env.HeldPinned held Ω :=
-  fun v hv a ha hm => hhw.not_live a hm (h v hv a ha)
+    (h : ∀ v ∈ held, ∀ a ∈ v.initLfts, BC.LftLive Γ a) : Env.HeldPinned Γ held Ω :=
+  fun v hv a ha hm => (hhw.not_live a hm (h v hv a ha)).elim
 
 /-- A value moved out of a visible path of a named binding carries no hidden initial lifetime. -/
 theorem Env.heldPinned_moveOut {Ω Ω' : Env} {π : Path} {v nv : Value}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
-    (hhid : nv.hidden = []) (hp : Ω.HiddenPinned) : Env.HeldPinned [v] Ω' := by
+    (hhid : nv.hidden = []) (hp : Ω.HiddenPinned Γ) : Env.HeldPinned Γ [v] Ω' := by
+  refine Env.HeldPinned.iff_pre.mpr ?_
   intro u hu a ha hm
   simp only [List.mem_singleton] at hu
   subst hu
@@ -126,7 +135,7 @@ theorem Env.heldPinned_moveOut {Ω Ω' : Env} {π : Path} {v nv : Value}
       have hroot := Option.some.inj (hl.symm.trans hlook)
       subst hroot
       have hsub := hread.initLfts_subset hvisA ha
-      have hpin := hp x root (List.mem_of_getElem? hget)
+      have hpin := Env.HiddenPinned.iff_pre.mp hp x root (List.mem_of_getElem? hget)
       have hmem : a ∈ Ω.hidden.toFinset ∩ root.initLfts :=
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr (hH.mp hm), hsub⟩
       rw [hpin] at hmem
@@ -151,8 +160,9 @@ theorem Env.consAnonList_bindings_getElem?_add {held : List Value} {Ω : Env} {i
   simp
 
 theorem Env.AnonPinnedAbove.of_heldPinned {held : List Value} {Ω : Env}
-    (h : Env.HeldPinned held Ω) :
+    (h : Env.HeldPinned Γ held Ω) :
     Env.AnonPinnedAbove Ω.bindings.length (Env.consAnonList held Ω) := by
+  rw [Env.HeldPinned.iff_pre] at h
   intro i hi
   simp only [Env.bindings_consAnonList, List.length_append, List.length_map] at hi
   have hih : i < held.length := by omega
@@ -160,7 +170,8 @@ theorem Env.AnonPinnedAbove.of_heldPinned {held : List Value} {Ω : Env}
 
 theorem Env.AnonPinnedAbove.heldPinned {held : List Value} {Ω : Env}
     (h : Env.AnonPinnedAbove Ω.bindings.length (Env.consAnonList held Ω)) :
-    Env.HeldPinned held Ω := by
+    Env.HeldPinned Γ held Ω := by
+  refine Env.HeldPinned.iff_pre.mpr ?_
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
   obtain ⟨w, hw, hpin⟩ := h i (by simp [Env.bindings_consAnonList]; omega)
@@ -175,7 +186,8 @@ theorem Env.AnonPinnedAbove.push {N : Nat} {E E₂ : Env} {v : Value}
     (hanon : ∀ (i : Nat) (w : Value), E.bindings[i]? = some (BC.Binder.anon, w) →
       E₂.bindings[i]? = some (BC.Binder.anon, w))
     (hhid : ∀ a, a ∈ (Env.consAnon v E₂).hidden → a ∈ E.hidden)
-    (hv : Env.HeldPinned [v] E₂) : Env.AnonPinnedAbove N (Env.consAnon v E₂) := by
+    (hv : Env.HeldPinned Γ [v] E₂) : Env.AnonPinnedAbove N (Env.consAnon v E₂) := by
+  rw [Env.HeldPinned.iff_pre] at hv
   intro i hi
   simp only [Env.bindings_consAnon, List.length_cons] at hi
   cases i with
@@ -324,23 +336,24 @@ def Env.AnonPinnedStep (E E' : Env) : Prop :=
 
 theorem Env.AnonPinnedStep.heldPinned {held held' : List Value} {Ω Ω' : Env}
     (h : Env.AnonPinnedStep (Env.consAnonList held Ω) (Env.consAnonList held' Ω'))
-    (hlen : Ω'.bindings.length = Ω.bindings.length) (hp : Env.HeldPinned held Ω) :
-    Env.HeldPinned held' Ω' := by
+    (hlen : Ω'.bindings.length = Ω.bindings.length) (hp : Env.HeldPinned Γ held Ω) :
+    Env.HeldPinned Γ held' Ω' := by
   have h' := h _ (Env.AnonPinnedAbove.of_heldPinned hp)
   rw [← hlen] at h'
   exact h'.heldPinned
 
 /-- Pushing a value without hidden lifetimes nor hidden initial lifetimes. -/
 theorem Env.AnonPinnedAbove.push_same {N : Nat} {E : Env} {v : Value}
-    (h : Env.AnonPinnedAbove N E) (hhid : v.hidden = []) (hv : Env.HeldPinned [v] E) :
+    (h : Env.AnonPinnedAbove N E) (hhid : v.hidden = []) (hv : Env.HeldPinned Γ [v] E) :
     Env.AnonPinnedAbove N (Env.consAnon v E) :=
   h.push rfl (fun _ _ hi => hi)
     (fun a ha => by rwa [Env.hidden_consAnon, hhid, List.nil_append] at ha) hv
 
 /-- The held-value fact only depends on the values of the environment. -/
 theorem Env.HeldPinned.of_values_eq {held : List Value} {Ω Ω' : Env}
-    (h : Env.HeldPinned held Ω) (heq : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
-    Env.HeldPinned held Ω' := by
+    (h : Env.HeldPinned Γ held Ω) (heq : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
+    Env.HeldPinned Γ held Ω' := by
+  rw [Env.HeldPinned.iff_pre] at h ⊢
   have hH : ∀ a, a ∈ (Env.consAnonList held Ω').hidden → a ∈ (Env.consAnonList held Ω).hidden := by
     intro a ha
     rw [Env.mem_hidden_consAnonList] at ha ⊢
@@ -410,7 +423,7 @@ theorem Value.initLfts_live {Γ : LftCtx} :
   | .shrLoan _ _ _ v, h, a, ha => Value.initLfts_live v h.2 a ha
   | .box v, h, a, ha => Value.initLfts_live v h a ha
   | .adt _ _ true none _ vs _ _ _, h, a, ha => Values.initLfts_live vs h.2 a ha
-  | .adt _ _ true (some _) _ vs _ _ _, h, a, ha => Values.initLfts_live vs h.2.2.2 a ha
+  | .adt _ _ true (some _) _ vs _ _ _, h, a, ha => Values.initLfts_live vs h.2.2.2.2 a ha
   | .adt _ _ false _ _ _ _ _ _, _, a, ha => by simp [Value.initLfts] at ha
   | .ifThenElse _ _ v _ _, h, a, ha => Value.initLfts_live v h.1 a ha
   | .lit .., _, a, ha => by simp [Value.initLfts] at ha

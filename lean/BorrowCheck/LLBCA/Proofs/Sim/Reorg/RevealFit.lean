@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Unfold
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The fit step of policy P before a reveal
 
@@ -63,19 +65,20 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {π : Path} {x : String} {root out : Value}
     {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value}
     {τs : List BC.Value} {υs υs' : List Value} {ηs : List Lifetime} {φ : Bool}
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
-    (hwr : WriteRead root π.projs (.adt T n false (some αs) τs υs ηs none φ))
+    (hwr : WriteRead root π.projs (.adt T n false (some (αs, θ₀)) τs υs ηs none φ))
     (hpa : root.PinAlong π.projs)
-    (hw : Write root π.projs (.adt T n false (some αs) τs υs' ηs none φ) out)
+    (hw : Write root π.projs (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ) out)
     (hsub : Subtype D Δ (Γ.extend Ω.hidden [])
       (Value.alphaAt (Γ.extend Ω.hidden []) ∅ root π.projs) Ω.loanSet
-      (.adt T n false (some αs) τs υs ηs none φ) (.adt T n false (some αs) τs υs' ηs none φ))
+      (.adt T n false (some (αs, θ₀)) τs υs ηs none φ) (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ))
     (hnv : Value.AllValidLifetimes (Γ.extend Ω.hidden [])
-      (.adt T n false (some αs) τs υs' ηs none φ))
+      (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ))
     (hnode : ∀ Α ad,
-      (Value.adt T n false (some αs) τs υs ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad →
-      (Value.adt T n false (some αs) τs υs' ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad)
+      (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad →
+      (Value.adt T n false (some (αs, θ₀)) τs υs' ηs none φ).WellFormed D Δ (Γ.extend Ω.hidden []) Α ad)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
     (hcur : π.pos < Ω.curFrame.bindings.length)
     (hT : D.HasTypeDecl T T_d)

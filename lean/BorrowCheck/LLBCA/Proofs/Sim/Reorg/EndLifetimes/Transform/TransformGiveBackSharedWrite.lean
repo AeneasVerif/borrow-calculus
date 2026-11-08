@@ -1325,7 +1325,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.adt_shape {target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat} :
     (Value.adt T n? cons αs τs (vs.set i target) ηs ζ φ).toBC.shape =
       (Value.adt T n? cons αs τs vs ηs ζ φ).toBC.shape := by
@@ -1334,13 +1334,15 @@ private theorem Value.SharedTransform.adt_shape {target : Value}
   | false =>
       cases αs with
       | none => simp [Value.toBC, BC.Value.shape]
-      | some lfts => simp [Value.toBC, BC.Value.shape]
+      | some hdr =>
+          obtain ⟨lfts, θ₀⟩ := hdr
+          simp [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
 private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.SharedTransform D Δ Γ source target)
     (hlookup : vs[i]? = some source)
@@ -1458,7 +1460,7 @@ termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.SharedTransform D Δ Γ source target)
@@ -1700,7 +1702,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.adts_shape
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs vs' : List Value} :
     (Value.adt T n? cons αs τs vs' ηs ζ φ).toBC.shape =
       (Value.adt T n? cons αs τs vs ηs ζ φ).toBC.shape := by
@@ -1709,13 +1711,15 @@ private theorem Value.SharedTransform.adts_shape
   | false =>
       cases αs with
       | none => simp [Value.toBC, BC.Value.shape]
-      | some lfts => simp [Value.toBC, BC.Value.shape]
+      | some hdr =>
+          obtain ⟨lfts, θ₀⟩ := hdr
+          simp [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
 private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
@@ -1818,7 +1822,7 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Value}
     {vs vs' : List Value}
     (hD : D.WellFormed)
     (hlen : vs.length = vs'.length)

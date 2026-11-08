@@ -298,7 +298,9 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
                   rfl (.base rfl rfl))) rfl)
         cases αs with
         | none => exact ⟨hvalid.1, hfields⟩
-        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hfields⟩
+        | some hdr =>
+            obtain ⟨lfts, θ₀⟩ := hdr
+            exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hfields⟩
 
 
 /-- The BC step back of `Value.endHardShrBorrows`, which needs no hidden-lifetime premise:
@@ -398,7 +400,9 @@ theorem Value.endHardShrBorrows_subtypeBack {Δ : TyVarCtx}
         | false =>
             cases αs with
             | none => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
-            | some lfts => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
+            | some hdr =>
+                obtain ⟨lfts, θ₀⟩ := hdr
+                exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map, Value.toBC]
             exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (fun k hk => by
@@ -837,7 +841,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hvsAdt : Values.AllValidLifetimes Γv vs := by
           cases αs with
           | none => exact hval.2
-          | some _ => exact hval.2.2.2
+          | some _ => exact hval.2.2.2.2
         have hresults : ∀ i (hi : i < vs.length),
             Value.EndHardShrResult D Δ Γ Α Ξ vs[i] allowDead := by
           intro i hi
@@ -903,7 +907,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         | false =>
             cases αs with
             | none => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
-            | some lfts => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
+            | some hdr =>
+                obtain ⟨lfts, θ₀⟩ := hdr
+                exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map, Value.toBC]

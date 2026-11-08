@@ -193,6 +193,24 @@ theorem Env.named_mem_of_findVarPos {Ω : Env} {x : String} {i : Nat} {v : Value
   rw [← hp]
   exact Env.mem_bindings_of_mem_curFrame (List.getElem_mem hi)
 
+/-- A lifetime dead in `Γ` and outside `X` is dead in a context whose live lifetimes are those
+    of `Γ` and `X`. -/
+private theorem BC.LftDead.of_liveIff {Γ Ξ : LftCtx} {X : List Lifetime}
+    (hΞ : ∀ x, x ∈ Ξ.live ↔ x ∈ Γ.live ∨ x ∈ X) {α : Option Lifetime} (hd : BC.LftDead Γ α)
+    (hX : ∀ a, α = some a → a ∉ X) : BC.LftDead Ξ α := by
+  cases hd with
+  | empty => exact .empty
+  | mem hnot => exact .mem fun h => ((hΞ _).1 h).elim hnot (hX _ rfl)
+
+/-- A nonempty lifetime live in `Γ` is live in a context whose live lifetimes are those of `Γ`
+    and `X`. -/
+private theorem BC.LftLiveNonempty.of_liveIff {Γ Ξ : LftCtx} {X : List Lifetime}
+    (hΞ : ∀ x, x ∈ Ξ.live ↔ x ∈ Γ.live ∨ x ∈ X) {α : Option Lifetime}
+    (h : BC.LftLiveNonempty Γ α) : BC.LftLiveNonempty Ξ α := by
+  cases α with
+  | none => exact h.elim
+  | some a => exact (hΞ a).2 (Or.inl h)
+
 /-- **BC `mut` access is matched by LLBCα place evaluation.**
 
     The only shape BC cannot see and LLBCα cannot cross with a `mut` capability
@@ -203,17 +221,18 @@ theorem Env.named_mem_of_findVarPos {Ω : Env} {x : String} {i : Nat} {v : Value
     needs `∃ γ ∈ Α`, which forces an enclosing *visible* shared loan — and the
     recursion only ever reaches such positions, since it descends through
     borrows and boxes, never into a shared loan. -/
-private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifetime} {Ω : Env}
+private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ Ξ : LftCtx} {X : List Lifetime} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hD : BC.DeclCtx.WellFormed D)
     (hclosed : Env.ClosedCycles Ω)
+    (hΞ : ∀ x, x ∈ Ξ.live ↔ x ∈ Γ.live ∨ x ∈ X)
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → (∀ a ∈ σ.lifetimes, a ∉ X) → ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
-      v.WellFormed D Δ (Γ.extend X []) ∅ → Value.AllValidLifetimes (Γ.extend X []) v →
+      v.WellFormed D Δ Ξ ∅ → Value.AllValidLifetimes Ξ v →
       v.ClosedCycles → (v.toBC = σ) →
-      ∃ v', PlaceEval (Γ.extend X []) Ω pre v P .mut v'
+      ∃ v', PlaceEval Ξ Ω pre v P .mut v'
         ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧ (v'.toBC = τ) ∧
         v.UnfoldedPath (BC.PathElems.toLLBCA Pi) ∧
         MutRead v (BC.PathElems.toLLBCA Pi) v' := by
@@ -298,7 +317,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifet
         ⟨α', v_inner, rfl, hα, hto_inner⟩ | hhidden
       · rw [BC.LftVar.monadLift_eq_some_free] at hα
         subst hα
-        exact ((BC.LftDead.extend_nil_of_not_mem hdead fun b hb => by
+        exact ((BC.LftDead.of_liveIff hΞ hdead fun b hb => by
           cases hb
           exact hnh _ (by simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
           |>.not_live hal.2.1).elim
@@ -308,7 +327,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifet
         exact (hclosed.cyclicMutLoan_absurd hnc hread).elim
       · rw [BC.LftVar.monadLift_eq_some_free] at hα
         subst hα
-        exact ((BC.LftDead.extend_nil_of_not_mem hdead fun b hb => by
+        exact ((BC.LftDead.of_liveIff hΞ hdead fun b hb => by
           cases hb
           exact hnh _ (by simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
           |>.not_live hal.2.1).elim
@@ -338,7 +357,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifet
             cases hdead with
             | empty => cases ha
             | mem hnot =>
-                have hdX := BC.LftDead.extend_nil_of_not_mem (X := X) (BC.LftDead.mem (Γ := Γ) hnot)
+                have hdX := BC.LftDead.of_liveIff hΞ (BC.LftDead.mem (Γ := Γ) hnot)
                   fun b hb => by
                     cases hb
                     exact hnh _ (by
@@ -371,7 +390,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifet
         subst v
         injection ht with ha
         subst_free
-        exact (BC.LftDead.iff_not_liveNonempty.mp hwf.1 (BC.LftLiveNonempty.extend_nil hlive)).elim
+        exact (BC.LftDead.iff_not_liveNonempty.mp hwf.1 (BC.LftLiveNonempty.of_liveIff hΞ hlive)).elim
       case mutLoanHidden =>
         intros; rename_i he ht
         subst v
@@ -525,18 +544,19 @@ theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : 
         Ω.toBC_resolve hfind hlook
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v_bind :=
-        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+        Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
+      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ Ω.hidden :=
         hhw.not_mem_named (Env.named_mem_of_findVarPos hf_l hl_l)
       have hto := hto_eq
       subst hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.declsWf hclosed hacc rfl hnh v_bind
+        placeEval_toBC_mut hwf.declsWf hclosed (Env.wfCtx_live_iff _ _) hacc rfl hnh v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
-          hwell hal (hclosed.root hl_l) rfl
-      refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
+          hwell (Value.AllValidLifetimes.wfCtx_iff.mpr hal) (hclosed.root hl_l) rfl
+      refine ⟨v, i_l, .base hf_l hl_l (by simpa using (hpe.changeCtx_of_ne_deref
+          (Γ' := Env.hctx Γ Ω) (fun _ h => by cases h))),
         hto_v, Value.AllValidLifetimes.read hal hread.toRead, ?_, ?_⟩
       · intro root hroot
         have : root = v_bind := Option.some.inj (hroot.symm.trans hl_l)
@@ -582,9 +602,9 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         Ω.toBC_resolve hfind hlook
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes (Γ.extend (Env.consAnonList held Ω).hidden []) v_bind :=
-        hpr2 ▸ hwf.allLive pr
+        Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hwell : v_bind.WellFormed D Δ (Γ.extend (Env.consAnonList held Ω).hidden []) ∅ :=
+      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList held Ω)) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ (Env.consAnonList held Ω).hidden :=
@@ -592,10 +612,10 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hto := hto_eq
       subst hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.declsWf hclosed hacc rfl hnh v_bind
+        placeEval_toBC_mut hwf.declsWf hclosed (Env.wfCtx_live_iff _ _) hacc rfl hnh v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
-          hwell hal (hclosed.root hl_l) rfl
-      have hpe' := hpe.changeCtx_of_ne_deref (Γ' := Γ.extend Ω.hidden [])
+          hwell (Value.AllValidLifetimes.wfCtx_iff.mpr hal) (hclosed.root hl_l) rfl
+      have hpe' := hpe.changeCtx_of_ne_deref (Γ' := Env.hctx Γ Ω)
         (fun _ h => by cases h)
       refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe'),
         hto_v, Value.AllValidLifetimes.read hal hread.toRead, ?_, ?_⟩
@@ -677,8 +697,8 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       obtain ⟨pr, hpr, hpr2⟩ :=
         Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v_bind :=
-        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+        Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
+      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ Ω.hidden :=
         hhw.not_mem_named (Env.named_mem_of_findVarPos hf_l hl_l)

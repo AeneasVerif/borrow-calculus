@@ -6,7 +6,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Reveals through Reorg-SubstLifetimes (P3)
@@ -138,10 +141,12 @@ theorem Value.rename_id : ∀ v : Value, v.rename id = v
   | .box v => by simp only [Value.rename, Value.rename_id v]
   | .adt _ _ true none _ vs _ _ _ => by
       simp [Value.rename, Values.rename_id vs]
-  | .adt _ _ true (some _) _ vs _ _ _ => by
+  | .adt _ _ true (some (_, _)) _ vs _ _ _ => by
+      simp [Value.rename, Values.rename_id vs, renameBCs_id, renameBC_id, optMap_id]
+  | .adt _ _ false none _ vs _ _ _ => by
       simp [Value.rename, Values.rename_id vs, renameBCs_id, optMap_id]
-  | .adt _ _ false _ _ vs _ _ _ => by
-      simp [Value.rename, Values.rename_id vs, renameBCs_id, optMap_id]
+  | .adt _ _ false (some (_, _)) _ vs _ _ _ => by
+      simp [Value.rename, Values.rename_id vs, renameBCs_id, renameBC_id, optMap_id]
   | .bot none _ => by simp only [Value.rename]
   | .bot (some v) _ => by simp only [Value.rename, Value.rename_id v]
   | .fnPtr .. => by simp only [Value.rename, renameBC_id, renameBCs_id]
@@ -206,16 +211,12 @@ theorem Place.substLifetimes_of_injective {Γ : BC.LftCtx} {Ω : Env} {p : BC.Pl
     Place Γ (Ω.substLifetimes ρ) p (k.substLifetimes ρ) (v.substLifetimes ρ) π := by
   obtain ⟨hpos, hl, hev⟩ := h
   have hc₀ : LftSubstCompat ρ Γ := LftSubstCompat.of_injective hinj
-  have hc : LftSubstCompat ρ (Γ.extend Ω.hidden []) := LftSubstCompat.of_injective hinj
+  have hc : LftSubstCompat ρ (Env.hctx Γ Ω) := LftSubstCompat.of_injective hinj
   have hev' := PlaceEval.substLifetimes ρ hev
-  have hctx : BC.LftCtx.substLifetimesTight ρ (Γ.extend Ω.hidden []) =
-      Γ.extend (Ω.substLifetimes ρ).hidden [] := by
-    rw [LftSubstCompat.tight_extend_sep (fun c hc => by simp at hc)
-      (fun η _ y hy => hinj hy), hc₀.tight_eq, hΓ, Env.hidden_substLifetimes]
-    rfl
-  rw [hctx] at hev'
+  have hle := Env.hctx_tight_le hc hc₀
+  rw [hc₀.tight_eq, hΓ] at hle
   refine .base (by rw [Env.findVarPos_substLifetimes]; exact hpos)
-    (by rw [Env.lookup_substLifetimes, hl]; rfl) hev'
+    (by rw [Env.lookup_substLifetimes, hl]; rfl) (hev'.mono hle)
 
 /-! ### Transport of mutable and unfolded paths along a lifetime substitution -/
 
@@ -301,7 +302,7 @@ theorem Env.unfoldedPath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} 
     (`Env.rename_renameMap_self`). The BC view only changes in its layout annotations, since
     the lifetimes BC sees are valid in `Γ`. -/
 theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {π : Path} {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {π : Path} {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Value} {vs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -394,9 +395,9 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     same fields, at the same path, in the context `Γ ∪ {γ⃗, ∅}`. -/
 theorem unfold_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
     {γs : List Lifetime} {φ : Bool}
-    (hpl : Place Γ Ω p .mut (.adt T 0 false (some αs) τs υs γs none φ) π)
+    (hpl : Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs γs none φ) π)
     (hT : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1) (hnd : γs.Nodup)
     (hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes)
     (hw : EnvWrite Ω π (.adt T 0 true none τs υs [] none false) Ω') :

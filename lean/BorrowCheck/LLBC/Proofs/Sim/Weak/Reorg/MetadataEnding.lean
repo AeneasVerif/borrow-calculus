@@ -30,14 +30,19 @@ private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
     (ht.2 hw.toL).symm.trans (hci.trans (hei.2 hwi.toL))⟩
 
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
     {ts : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hc : (BC.Value.cons T n ts (vs.map Value.toBC)).WellFormedL D Δ.toBC)
     (hshape : cons = true ↔ αs = none)
     (hcons : cons = true → ηs = [] ∧ ζ = none ∧ φ = false)
     (hdecl : (Value.adt T n cons αs ts vs ηs ζ φ).CtorDeclared D)
     (hvs : Values.WeakWellFormed D Δ vs)
-    (hargsW : ∀ τ ∈ ts, BC.Value.WellFormed D Δ.toBC τ) :
+    (hargsW : ∀ τ ∈ ts, BC.Value.WellFormed D Δ.toBC τ)
+    (hhdr : ∀ as θ₀, αs = some (as, θ₀) → ∀ Td, D.HasTypeDecl T Td →
+      (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+        θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+        αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+      BC.Value.WellFormed D Δ.toBC θ₀ ∧ BC.Compat D θ₀ (.adt T (as.map BC.LftVar.ofOpt) ts)) :
     (Value.adt T n cons αs ts vs ηs ζ φ).WeakWellFormed D Δ := by
   obtain ⟨hargs, ⟨Td, hd, ht, hn, hlen, hfields⟩, hfieldsWF⟩ :=
     BC.Value.WellFormedL.cons_iff.mp hc
@@ -45,19 +50,19 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Td', hd', ha⟩ := hdecl rfl
   cases hd.unique hd'
   have hlookup : D.types.find? (·.name = T) = some Td := hd
-  have ha' : (αs.getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
+  have ha' : ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
     simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha
   have hh : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
       ts).WellFormedL D Δ.toBC :=
     hc.ofCons hd (by simp)
   have hh' : (BC.Value.adt T
-      ((αs.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt)
+      (((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt)
       ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr
       ⟨⟨Td, hd, by simpa only [List.length_map] using ha'.symm, ht⟩, hargs⟩
   refine ⟨⟨Td, hd, hshape, ?_, ht.symm, hn, hcons, ?_⟩, hvs, hargsW⟩
-  · intro as he
-    simpa only [he, Option.getD_some] using ha'
+  · intro as θ₀ he
+    exact ⟨by simpa only [he, Option.map_some, Option.getD_some] using ha', hhdr as θ₀ he Td hd⟩
   · dsimp only
     intro fs he
     subst fs
@@ -305,19 +310,39 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ih hweak hno
-  | @adt v w T n αs αs' ts ts' vs vs' ηs ζ ζ' φ hv hw hlenα hα hlenτ het hlenv hev hζ ih =>
+  | @adt v w T n αs αs' θ₀ θ'₀ ts ts' vs vs' ηs ζ ζ' φ hv hw hlenα hα hlenτ het hθ hlenv hev hζ
+      ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have hwhole : Value.EndLifetimes D Γ (.adt T n false (some αs) ts vs ηs ζ φ)
-          (.adt T n false (some αs') ts' vs' ηs ζ' φ) :=
-        .adt rfl rfl hlenα hα hlenτ het hlenv hev hζ
+      have hwhole : Value.EndLifetimes D Γ (.adt T n false (some (αs, θ₀)) ts vs ηs ζ φ)
+          (.adt T n false (some (αs', θ'₀)) ts' vs' ηs ζ' φ) :=
+        .adt rfl rfl hlenα hα hlenτ het hθ hlenv hev hζ
       have hc := hwhole.ctorWf hD hweak.annotationsWf (hweak.ctorWf hD)
         (by simpa only [Value.noLifetimeFor] using hno) rfl
-      have hd : (Value.adt T n false (some αs') ts' vs' ηs ζ' φ).CtorDeclared D := by
+      have hd : (Value.adt T n false (some (αs', θ'₀)) ts' vs' ηs ζ' φ).CtorDeclared D := by
         intro T' tag cons as ts'' vs'' _ _ _ he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      refine weak_adt_from_ctor hD hc.2 (by simp) (fun h => by cases h) hd ?_ ?_
+      have hhdr : ∀ as θ, some (αs', θ'₀) = some (as, θ) → ∀ Td, D.HasTypeDecl T Td →
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ ∧ BC.Compat D θ (.adt T (as.map BC.LftVar.ofOpt) ts') := by
+        intro as θ he Td hTd
+        cases he
+        obtain ⟨Td₀, hTd₀, -, hα₀, -⟩ := hweak.1
+        cases hTd.unique hTd₀
+        obtain ⟨-, ⟨αs₀, τs₀, rfl, hl₁, hl₂⟩, hwθ, hcθ⟩ := hα₀ αs θ₀ rfl
+        have hcend : BC.Compat D θ'₀ (.adt T (αs'.map BC.LftVar.ofOpt) ts') :=
+          ((endLifetimes_wf3 (Δ := Δ.toBC) hD hθ hwθ.closed).2.1 hwθ.toL).symm.trans
+            (adtHeader_compat_args hcθ hlenα hlenτ fun j hj =>
+              (endLifetimes_wf3 (Δ := Δ.toBC) hD (het j hj)
+                (hweak.2.2 _ (List.getElem_mem hj)).closed).2.1
+                (hweak.2.2 _ (List.getElem_mem hj)).toL)
+        obtain ⟨τe, rfl, hlenτe, -⟩ := BC.Value.EndLifetimes.adt_inv hθ
+        exact ⟨⟨_, τe, rfl, by simpa [BC.endLftArgs] using hl₁, by omega⟩,
+          endLifetimes_wellFormedBC hD hθ hwθ, hcend⟩
+      refine weak_adt_from_ctor hD hc.2 (by simp) (fun h => by cases h) hd ?_ ?_ hhdr
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -341,6 +366,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         intro T' tag cons as ts'' vs'' _ _ _ he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
       refine weak_adt_from_ctor hD hc.2 (by simp) (fun _ => ⟨rfl, rfl, rfl⟩) hd ?_ ?_
+        (fun _ _ h => by cases h)
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -422,7 +448,7 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
             simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
               List.getElem?_eq_none (by omega : ws.length ≤ i)]
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt]
-  | @adt v w T n αs αs' ts ts' vs ws _ _ _ _ hv hw _ _ hlenτ het hlen hes _
+  | @adt v w T n αs αs' _ _ ts ts' vs ws _ _ _ _ hv hw _ _ hlenτ het _ hlen hes _
   | @cons v w T n ts ts' vs ws hv hw hlenτ het hlen hes =>
       subst hv; subst hw
       cases e with
@@ -581,6 +607,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {�
 theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω') (i : Nat) :
     Option.Rel (Value.EndLifetimes D (Γ.extend Ω.hidden [])) (Ω.lookup i) (Ω'.lookup i) := by
+  have h := Env.EndLifetimes.iff_extend.mp h
   have hlen := h.2.length_eq
   by_cases hi : i < Ω.bindings.length
   · have hi' : i < Ω'.bindings.length := by omega

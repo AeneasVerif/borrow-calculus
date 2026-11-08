@@ -89,11 +89,16 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .adt T n cons αs? τs vs ηs ζ φ =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
-        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
+        (∀ αs θ₀, αs? = some (αs, θ₀) → αs.length = T_d.lifetimes.length ∧
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = T_d.lifetimes.length ∧ τs₀.length = T_d.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ₀ ∧
+          BC.Compat D θ₀ (.adt T (αs.map BC.LftVar.ofOpt) τs)) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
         (cons = true → ηs = [] ∧ ζ = none ∧ φ = false) ∧
-          let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
+          let αs := (αs?.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)
           ∀ τf, T_d.fieldTypes n αs τs [] = τf →
             vs.length = τf.length ∧
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),

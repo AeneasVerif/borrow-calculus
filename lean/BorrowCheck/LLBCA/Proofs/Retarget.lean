@@ -71,16 +71,21 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     target.MutBorrowLinked D Δ Γ Ω ∧
     target.SharedBorrowLinked D Δ Γ Ω
 
+theorem Env.WellFormedAndLive.wellTyped_of_envRead_wfCtx {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    ∃ Α : BC.LftSet, Value.WellFormed D Δ (Env.wfCtx Γ Ω) Α v true :=
+  h.toWellFormed.readValue_wfCtx hread
+
+/-- `wellTyped_of_envRead_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
 theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, Value.WellFormed D Δ (Γ.extend Ω.hidden []) Α v true := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
-      have hroot := h.bindingsWf (b_mem, _) h_mem
-      exact hroot.read hinner h.declsWf
+    ∃ Α : BC.LftSet, Value.WellFormed D Δ (Γ.extend Ω.hidden []) Α v true :=
+  Env.wfCtx_eq_extend Γ Ω ▸ h.wellTyped_of_envRead_wfCtx hread
 
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
@@ -109,48 +114,85 @@ theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
   obtain ⟨Α', hloan⟩ := h.read hread
   exact ⟨hloan.1, Α', hloan.2.2.1⟩
 
-theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
+/-- The mutable borrows read in a well-formed environment are linked in `Env.wfCtx Γ Ω`, where
+    the invariant states the links. -/
+theorem Env.WellFormedAndLive.mutBorrowLinked_wfCtx_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.MutBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
-  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
-    h.mbToMl (hread.append hr)
-  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
-
-theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) :
-    v.SharedBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ α₀ τ₀ α τ hr
-  obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
-    h.sbToSl (hread.append hr)
-  exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
-
-/-- `mutBorrowLinked_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states the links. -/
-theorem Env.WellFormedAndLive.mutBorrowLinkedH_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) :
-    v.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+    v.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω := by
   intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
     h.mbToMlH (hread.append hr)
   exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
 
-/-- `sharedBorrowLinked_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states the
-    links. -/
-theorem Env.WellFormedAndLive.sharedBorrowLinkedH_of_envRead {Δ : TyVarCtx}
+/-- The shared borrows read in a well-formed environment are linked in `Env.wfCtx Γ Ω`, where
+    the invariant states the links. -/
+theorem Env.WellFormedAndLive.sharedBorrowLinked_wfCtx_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+    v.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω := by
   intro Q ℓ α₀ τ₀ α τ hr
   obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
     h.sbToSlH (hread.append hr)
   exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
+
+/-- `mutBorrowLinked_wfCtx_of_envRead` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead_le {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked D Δ Γ' Ω := by
+  intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
+    h.mbToMl_le hcl (hread.append hr)
+  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
+
+/-- `sharedBorrowLinked_wfCtx_of_envRead` in a context `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead_le {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked D Δ Γ' Ω := by
+  intro Q ℓ α₀ τ₀ α τ hr
+  obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
+    h.sbToSl_le hcl (hread.append hr)
+  exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
+
+/-- `mutBorrowLinked_of_envRead_le` in `Γ`, through `Env.wfCtx_le_self`. -/
+theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked D Δ Γ Ω :=
+  h.mutBorrowLinked_of_envRead_le (Env.wfCtx_le_self Γ Ω) hread
+
+/-- `sharedBorrowLinked_of_envRead_le` in `Γ`, through `Env.wfCtx_le_self`. -/
+theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked D Δ Γ Ω :=
+  h.sharedBorrowLinked_of_envRead_le (Env.wfCtx_le_self Γ Ω) hread
+
+/-- `mutBorrowLinked_wfCtx_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
+    (`Env.wfCtx_eq_extend`). -/
+theorem Env.WellFormedAndLive.mutBorrowLinkedH_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
+  Env.wfCtx_eq_extend Γ Ω ▸ h.mutBorrowLinked_wfCtx_of_envRead hread
+
+/-- `sharedBorrowLinked_wfCtx_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of
+    `Env.wfCtx` (`Env.wfCtx_eq_extend`). -/
+theorem Env.WellFormedAndLive.sharedBorrowLinkedH_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
+  Env.wfCtx_eq_extend Γ Ω ▸ h.sharedBorrowLinked_wfCtx_of_envRead hread
 
 end BorrowCheck.LLBCA
 

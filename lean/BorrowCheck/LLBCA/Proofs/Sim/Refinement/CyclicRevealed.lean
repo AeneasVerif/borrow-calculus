@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementPinned
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # `outer_revealed_covered` across a cyclic representation
 
@@ -93,6 +95,12 @@ theorem CyclicRepr.isContentContainer_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       simp [Value.IsContentContainer]
   | cyclicMutBorrow =>
       obtain ⟨c, rfl, -⟩ := h.invert_back
+      simp [Value.IsContentContainer]
+  | activatedResLoan =>
+      obtain ⟨d, f₀, rfl, -⟩ := h.invert_back
+      simp [Value.IsContentContainer]
+  | activatedResBorrow =>
+      obtain ⟨d, p₀, rfl, -⟩ := h.invert_back
       simp [Value.IsContentContainer]
   | adt T n q' αs τs ds ηs ζ' φ' =>
       obtain ⟨q, αs₀, cs, ζ, φ, rfl, hq, -⟩ := h.invert_back
@@ -290,6 +298,23 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
       simp only [Value.toBC, BC.ForgetHead] at hh
       obtain ⟨-, -, hty, -⟩ := hwf
       exact ⟨_, _, BC.Forgettable.of_subtypeRecCS hty hh.2.change_alpha_inside⟩
+  | activatedResLoan α τ_p τ_c β τ_f d =>
+      have hdc : d = c := by cases e <;> simp_all [Value.childAt]
+      subst hdc
+      simp only [Value.toBC, BC.ForgetHead] at hh
+      obtain ⟨-, -, -, hty⟩ := hwf
+      have hft : BC.Forgettable D Δ.toBC Γ Αw true τ_f := by
+        cases inside with
+        | false => exact (hh.2.2.1.to_inside (inside := true)).change_alpha_inside
+        | true => exact hh.2.2.1.change_alpha_inside
+      exact ⟨Αw, true, BC.Forgettable.of_subtypeRecCS hty (.mutLoan rfl hft (.inl rfl))⟩
+  | activatedResBorrow α τ_p β τ_f d =>
+      have hdc : d = c := by cases e <;> simp_all [Value.childAt]
+      subst hdc
+      simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hh
+      obtain ⟨-, -, hty⟩ := hwf
+      exact ⟨Αw, true, BC.Forgettable.of_subtypeRecCS hty
+        (BC.Forgettable.mutBorrow rfl hh.1 hh.2.change_alpha_inside)⟩
   | adt T n cons αs τs vs ηs ζ φ =>
       cases cons with
       | true => simp [Value.IsContentContainer] at hct
@@ -302,8 +327,10 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
               obtain ⟨T_d, hT, hcn, -, -, -, -, -, hlen, -, hty, -⟩ := hwf
               cases αs with
               | none => exact absurd (hcn.mpr rfl) Bool.false_ne_true
-              | some αs =>
-                  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hlen hty
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
+                  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+                    at hlen hty
                   have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
                   have hfield := hty trivial k hk hk'
                   simp only [Value.toBC, BC.ForgetHead] at hh
@@ -333,16 +360,16 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
 theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v v' : Value} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hD : D.WellFormed) (hl : Ω.lookup i = some v)
-    (hwf : ∃ Α a, v.WellFormed D Δ (Γ.extend Ω.hidden []) Α a)
-    (hwf' : ∃ Α a, v'.WellFormed D Δ (Γ.extend Ω.hidden []) Α a)
+    (hwf : ∃ Α a, v.WellFormed D Δ (Env.wfCtx Γ Ω) Α a)
+    (hwf' : ∃ Α a, v'.WellFormed D Δ (Env.wfCtx Γ Ω) Α a)
     (hanc : v'.AnchorsHidden)
-    (hrel : LLBCA.CyclicRepr D Δ (Γ.extend Ω.hidden []) v v')
-    (hob : LLBCA.CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v v')
+    (hrel : LLBCA.CyclicRepr D Δ (Env.wfCtx Γ Ω) v v')
+    (hob : LLBCA.CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) v v')
     (hhid : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ (Ω.update i v') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, hfz, hh⟩
   have hh₀ : a ∉ Ω.hidden := fun h' => hh ((hhid a).mpr h')
-  rw [BC.LftCtx.extend_nil_congr Γ hhid]
+  rw [Env.wfCtx_congr_hidden Γ hhid]
   rcases Env.mem_outFrames_bindings_update Ω i v' _ hmem with hmem₀ | ⟨hr', w₀, hmem₀, hlw⟩
   · exact h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, hfz, hh₀⟩
   have hw₀ : w₀ = v := Option.some.inj (hlw.symm.trans hl)
@@ -352,8 +379,8 @@ theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨Αv, av, hwv⟩ := hwf
   obtain ⟨Αv', av', hwv'⟩ := hwf'
   have hchild' : ∀ {p p' : Value} {e : PathElem} {q : Value},
-      LLBCA.CyclicRepr D Δ (Γ.extend Ω.hidden []) p p' → p.childAt e = some q →
-      ∃ q', p'.childAt e = some q' ∧ LLBCA.CyclicRepr D Δ (Γ.extend Ω.hidden []) q q' := by
+      LLBCA.CyclicRepr D Δ (Env.wfCtx Γ Ω) p p' → p.childAt e = some q →
+      ∃ q', p'.childAt e = some q' ∧ LLBCA.CyclicRepr D Δ (Env.wfCtx Γ Ω) q q' := by
     intro p p' e q hpp hq
     have hr := hpp.childAt e
     rw [hq] at hr
@@ -368,7 +395,7 @@ theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   have hP' : Read v' (Q₀ ++ e :: R) u' := hy'.append (Read.cons_iff.mpr ⟨c', hyc', hu'⟩)
   obtain ⟨u, hu, huu⟩ := hrel.read_back hP'
   have hfree : v.ForgetFreeAlong (Q₀ ++ e :: R) :=
-    Value.rel_forgetFreeAlong_back (Rel := LLBCA.CyclicRepr D Δ (Γ.extend Ω.hidden [])) hchild'
+    Value.rel_forgetFreeAlong_back (Rel := LLBCA.CyclicRepr D Δ (Env.wfCtx Γ Ω)) hchild'
       (fun hpp hf => hpp.forgetSourceAt_none hf) hrel hfree'
   have hmbu := huu.not_mutBorrow hmb'
   have hau : a ∈ u.hardInitLfts := by
@@ -393,7 +420,7 @@ theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   -- the source cover, lowered to the target
   have hW : Read v (Z₀ ++ ez :: R₁) w := hz.append (Read.cons_iff.mpr ⟨cz, hzc, hw⟩)
   obtain ⟨w', hw', hww⟩ := hrel.read hW
-  have hf' : BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w'.toBC :=
+  have hf' : BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w'.toBC :=
     BC.Forgettable.of_subtypeRecCS
       (hww.toBC_subtype (hob.subread hW hw') ((hwv.read_at hW hD).weak hD)) hf
   have hfull : Q₀ ++ e :: R = (Z₀ ++ ez :: R₁) ++ R₂ := by
@@ -401,7 +428,7 @@ theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     simp
   have hbelow : ∀ R₁', Z₀ ++ ez :: R₁ = Q₀ ++ e :: R₁' →
       ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c' R₁ w ∧
-        ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC := by
+        ∃ Α inside, BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w.toBC := by
     intro R₁' hW'
     rw [hW'] at hfull hw'
     have hR : R = R₁' ++ R₂ := by simpa using hfull

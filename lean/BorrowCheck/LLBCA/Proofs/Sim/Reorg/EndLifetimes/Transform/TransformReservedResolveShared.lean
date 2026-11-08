@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -256,7 +257,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {β₀ β_l : Lifetime} {β_b : Option Lifetime}
   {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
-  (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
+  (hcl : Env.wfCtx Γ Ω = Γ)
   (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
   (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
   (hdisj : Path.Disjoint π_l π_b)
@@ -361,14 +362,14 @@ private theorem resolve_read_image {π : Path} {v : Value} (hr : EnvRead Ω π v
       exact .inl hn
   · exact .inr (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim))
 
-include hwf hhidLive hl hb hdisj hwl hwb hto hlinks in
+include hwf hcl hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_read_wellFormed
     (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) :
     ∃ Α, (Value.resolveReservedAt ℓ returned v).WellFormed D Δ Γ Α true := by
   rcases resolve_read_image hwf hl hb hdisj hwl hwb hto hlinks hr with hn | ⟨ht, he⟩
   · rw [Value.resolveReservedAt_id hn]
-    exact hwf.wellFormed_read_of_live hhidLive hr
+    exact hwf.wellFormed_read_of_wfCtx_eq hcl hr
   · exact ⟨_, Env.wellFormed_read_at hbindings ht hwf.declsWf⟩
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
@@ -381,11 +382,11 @@ private theorem resolve_read_toBC {π : Path} {v : Value} (hr : EnvRead Ω π v)
 variable {Αs : BC.LftSet} (hcurrent : HasType D Δ Γ ∅ current p)
   (hsequence : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p :: ts_b) returned)
 
-include hwf hhidLive hl hb hcurrent hsequence in
+include hwf hcl hl hb hcurrent hsequence in
 private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     SharedSubtypeVT D Δ Γ returned τ := by
-  have hwCurrent := (Env.wellFormed_read_at (hwf.bindingsWf_of_live hhidLive) hl hwf.declsWf).2.2.2.1
-  have hwBorrow := Env.wellFormed_read_at (hwf.bindingsWf_of_live hhidLive) hb hwf.declsWf
+  have hwCurrent := (Env.wellFormed_read_at (hwf.bindingsWf_of_wfCtx_eq hcl) hl hwf.declsWf).2.2.2.1
+  have hwBorrow := Env.wellFormed_read_at (hwf.bindingsWf_of_wfCtx_eq hcl) hb hwf.declsWf
   have hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
     .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
@@ -394,7 +395,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     (hs.toSharedRec)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
-include hwf hhidLive hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
+include hwf hcl hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' v τ) :
     BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
@@ -557,8 +558,8 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
         rw [hpath] at hr
         have he := hr.det hb
         obtain ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResBorrow.inj he
-        have hbase := resolve_returned_view hwf hhidLive hl hb hcurrent hsequence hm
-        have hwCurrent := (Env.wellFormed_read_at (hwf.bindingsWf_of_live hhidLive) hl hwf.declsWf).2.2.2.1
+        have hbase := resolve_returned_view hwf hcl hl hb hcurrent hsequence hm
+        have hwCurrent := (Env.wellFormed_read_at (hwf.bindingsWf_of_wfCtx_eq hcl) hl hwf.declsWf).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
           (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ) hs)
@@ -711,7 +712,7 @@ private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   obtain ⟨out, π, hp', hs⟩ := hsteps.placeEval_sameEnv hp hcap pre
   exact ⟨out, π, hp', hs.wellFormed hD hw, fun h => hs.sharedSubtype hD hw (hv h)⟩
 
-include hwf hhidLive hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
+include hwf hcl hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_replay
     (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
     {pre π_out ρ : Path} {v v' originalOut : Value} {P : Projs} {δ : Lifetime}
@@ -734,8 +735,8 @@ private theorem resolve_replay
       subst_vars
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨δ, rfl⟩) ?_
       exact ⟨_, pre', .base rfl rfl,
-        resolve_read_wellFormed hwf hhidLive hl hb hdisj hwl hwb hto hlinks hbindings hroot,
-        fun hview => resolve_shared_view hwf hhidLive hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
+        resolve_read_wellFormed hwf hcl hl hb hdisj hwl hwb hto hlinks hbindings hroot,
+        fun hview => resolve_shared_view hwf hcl hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
           hview (BC.Ctx.Le.refl Γ) hroot⟩
   | derefBox hv hP hi ih =>
       subst hv
@@ -771,7 +772,7 @@ private theorem resolve_replay
       k a₀ initial a b currentType vis0 tail cap
       hv hloan hallow hi ih =>
       subst hv
-      obtain ⟨πl, vis1, b1, old, hloan₀, hle, -⟩ := hwf.sbToSl hroot
+      obtain ⟨πl, vis1, b1, old, hloan₀, hle, -⟩ := hwf.sbToSl_le (Env.wfCtx_le_of_eq hcl) hroot
       have hpath : path0 = πl := hwf.slUnique hloan₀ hloan
       subst path0
       have he := hloan₀.det hloan
@@ -891,7 +892,7 @@ private theorem resolve_replay
       refine ⟨out, π, .fieldAdt rfl ?_ hP hp, hrest⟩
       simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
 
-include hwf hhidLive hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
+include hwf hcl hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 
 /-- Replay every shared lookup through the actual reserved resolution. The
     target binding-WF premise is supplied by the local preservation proof. -/
@@ -905,15 +906,15 @@ theorem Env.resolveReserved_sbToSl
         SharedSubtypeVT D Δ Γ value initial := by
   intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl hsource
+  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl_le (Env.wfCtx_le_of_eq hcl) hsource
   have halive := hnosb hsource
   obtain ⟨πl, vis', a', value', hloan', hle', hrel⟩ :=
     resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan ⟨a₀, halive, hle⟩
   have hroot := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
   refine ⟨πl, vis', a', value', hloan', .trans hle hle', ?_⟩
   exact hrel.sharedSubtype hwf.declsWf
-    (resolve_read_wellFormed hwf hhidLive hl hb hdisj hwl hwb hto hlinks hbindings hroot)
-    (resolve_shared_view hwf hhidLive hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
+    (resolve_read_wellFormed hwf hcl hl hb hdisj hwl hwb hto hlinks hbindings hroot)
+    (resolve_shared_view hwf hcl hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
       hview (BC.Ctx.Le.refl Γ) hroot)
 
 end

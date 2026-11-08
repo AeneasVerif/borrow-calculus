@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransport
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -165,7 +166,7 @@ theorem Write.initial_wellFormed
 /-- Construct a checked initial step at an arbitrary physical path. The
     replacement's actual shared link is supplied against the source, while all
     enclosing binding guards are derived, including anonymous and outer-frame
-    obligations. The new pin is related to the old one, and linked, in `Γ ∪ {hidden(Ω), ∅}`,
+    obligations. The new pin is related to the old one, and linked, in `Env.wfCtx Γ Ω`,
     where the binding is well formed. -/
 theorem EnvWrite.initialRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -173,11 +174,11 @@ theorem EnvWrite.initialRefine
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hsub : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) τ'₀ τ₀)
+    (hsub : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
-    (hfrozen : BCValueAllFrozenDeep (Γ.extend Ω.hidden []) τ₀ →
-      BCValueAllFrozenDeep (Γ.extend Ω.hidden []) τ'₀)
-    (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
+    (hfrozen : BCValueAllFrozenDeep (Env.wfCtx Γ Ω) τ₀ →
+      BCValueAllFrozenDeep (Env.wfCtx Γ Ω) τ'₀)
+    (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hhw : Env.HiddenWf Γ Ω := by
@@ -196,7 +197,7 @@ theorem EnvWrite.initialRefine
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
     ⟨hal.1, hlive Γ' hal.2.1, hal.2.2⟩
-  have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+  have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω := by
     intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
@@ -216,12 +217,12 @@ theorem EnvWrite.initialRefine
       have hrel := InitialViews.of_write hr hsub hw
       have hwout := hw.initial_wellFormed hr hsub hnewwf hfrozen
         (hwf.bindingsWf _ hmem)
-      have halout := (hwf.allLive_of_envRead hroot).write hw
-        (hnewlive _ (hwf.allLive_of_envRead hborrow))
-      have hmbout : out.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hroot) hmbnew
-      have hsbout : out.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hroot) hlink
+      have halout := (hwf.allLive_read_wfCtx hroot).write hw
+        (hnewlive _ (hwf.allLive_read_wfCtx hborrow))
+      have hmbout : out.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
+        hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead_wfCtx hroot) hmbnew
+      have hsbout : out.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
+        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead_wfCtx hroot) hlink
       have hto : out.toBC = root.toBC := hw.toBC_congr hr (by simp only [Value.toBC])
       refine .step (.initial hlook hr hsub hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)

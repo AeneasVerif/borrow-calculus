@@ -332,9 +332,12 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     exact BC.LftCtx.extend_nil_congr Γ (fun a => by
       simp [Env.hidden_consAnon, Env.hidden_consAnonList, Value.hidden,
         Values.hidden_eq_flatMap, or_comm])
+  have hW : Env.wfCtx Γ (Env.consAnon (.tuple vs) Ω) =
+      Env.wfCtx Γ (Env.consAnonList vs.reverse Ω) :=
+    Env.wfCtx_congr (Env.hctx_consAnon_tuple Γ vs Ω)
   have hpairs : (Env.consAnon (.tuple vs) Ω).ReservedPairs D Δ
-      (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) := by
-    apply hwf.toWellFormed.reservedPairs.relocate
+      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_tuple_to_stack' hr (by
         intro he
@@ -344,7 +347,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_stack_to_tuple hr
       exact ⟨π', hr'⟩
-  have hwt : Values.WellFormed D Δ (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) ∅ vs :=
+  have hwt : Values.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((.anon : Binder), vs[i])
@@ -356,6 +359,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       exact List.getElem_mem hi)
   have hal : Values.AllValidLifetimes (Γ.extend (Env.consAnonList vs.reverse Ω).hidden []) vs :=
     Values.AllValidLifetimes.of_get (fun i hi => by
+      apply Value.AllValidLifetimes.hctx_iff.mp
       apply hwf.allLive
         ((.anon : Binder), vs[i])
       rw [consAnonList_bindings]
@@ -372,10 +376,10 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       mbToMlH := ?_
       cmlToCmbH := ?_
       cmbToCmlH := ?_
-      rlToRbH := by rw [hΩ]; exact hpairs.rlToRb
-      rbToRlH := by rw [hΩ]; exact hpairs.rbToRl
-      crlToCrbH := by rw [hΩ]; exact hpairs.crlToCrb
-      crbToCrlH := by rw [hΩ]; exact hpairs.crbToCrl
+      rlToRbH := by rw [hW]; exact hpairs.rlToRb
+      rbToRlH := by rw [hW]; exact hpairs.rbToRl
+      crlToCrbH := by rw [hW]; exact hpairs.crlToCrb
+      crbToCrlH := by rw [hW]; exact hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSlH := ?_
@@ -392,7 +396,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)
         exact hwf.conditionalAgreement hr₀ hr₁ }
-  · rw [hΩ]
+  · rw [hW]
     intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
@@ -401,7 +405,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     · apply hwf.bindingsWf q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
-  · rw [hΩ]
+  · rw [hW]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
@@ -412,7 +416,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inl hEb', hrel⟩
     · obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
       exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, Or.inr ⟨τ_c, hEb'⟩, hrel⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
@@ -420,14 +424,14 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       hwf.mbToMlH hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
     exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmbH hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
     exact ⟨π_b', β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb', htype⟩
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
@@ -452,7 +456,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     have heq := hwf.borrowUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
-  · rw [hΩ]
+  · rw [hW]
     intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
@@ -461,13 +465,15 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     obtain ⟨π_l', -, hEl'⟩ := envRead_stack_to_tuple hEl
     exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
   · unfold Env.AllValidLifetimes
+    simp only [Value.AllValidLifetimes.hctx_iff]
     rw [hΩ]
     intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hal
-    · apply hwf.allLive q
+    · apply Value.AllValidLifetimes.hctx_iff.mp
+      apply hwf.allLive q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
 

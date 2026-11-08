@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -303,7 +305,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       | false =>
           cases αs with
           | none => simpa only [Value.toBC] using hend
-          | some lfts => simpa only [Value.toBC] using hend
+          | some hdr =>
+              obtain ⟨lfts, θ₀⟩ := hdr
+              simpa only [Value.toBC] using hend
       | true => exact hunfolded rfl
 
 private theorem bindingsToBC_endLifetimes_set_left

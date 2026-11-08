@@ -1342,6 +1342,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     {b : Value} (hborrow : EnvRead Ω π_b b)
     (hloan : EnvRead Ω π_l
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
@@ -1369,7 +1370,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
       hlinks htargetLoan
   obtain ⟨sourceBorrow, δ₀, δ, σ_p_0, σ_p, sourceCurrent,
       hsourceBorrow, hrelated⟩ :=
-    hwf.mlToMb hsourceLoan
+    hwf.mlToMb_le hcl hsourceLoan
   rcases hsourceBorrow with hsourceBorrow | ⟨τ_c', hpinned⟩
   rotate_left
   · have hnotOuter : sourceBorrow ≠ π_b := by
@@ -1484,6 +1485,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     {b : Value} (hborrow : EnvRead Ω π_b b)
     (hloan : EnvRead Ω π_l
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
@@ -1510,7 +1512,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
       hwrite_b hwrite_l hlinks htargetBorrow
   obtain ⟨sourceLoan, vis_s, ε₀, ε, σ_f, σs,
       hsourceLoan, hrelated⟩ :=
-    hwf.mbToMl hsourceBorrow
+    hwf.mbToMl_le hcl hsourceBorrow
   have hnotOuter : sourceLoan ≠ π_l := by
     intro heq
     subst sourceLoan
@@ -3339,6 +3341,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
     {source target : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     {b : Value} (hborrow : EnvRead Ω π_b b)
@@ -3371,7 +3374,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
   obtain ⟨π₀, vis₀', δ₀, δs, hsource, _⟩ :=
     Env.giveBack_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
   obtain ⟨π_b₀, δ_b, θ_p_0, θ_p, θ_c_0, θ_c, w_c, hborrow₀, htype₀⟩ :=
-    hwf.cmlToCmb hsource
+    hwf.cmlToCmb_le hcl hsource
   obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v_c, hborrow', hsub, _⟩ :=
     Env.giveBack_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hborrow₀
@@ -3388,6 +3391,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
     {source target : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     {b : Value} (hborrow : EnvRead Ω π_b b)
@@ -3421,7 +3425,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
     Env.giveBack_cyclicMutBorrowOriginTrace hborrow hwrite_b hwrite_l
       hlinks hread
   obtain ⟨π_l₀, vis, γ, τ_f, τs, hloan₀, htype₀⟩ :=
-    hwf.cmbToCml hborrow₀
+    hwf.cmbToCml_le hcl hborrow₀
   obtain ⟨π_l', vis', γ', τs', hloan', _⟩ :=
     Env.giveBack_cyclicMutLoanTarget hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hloan₀

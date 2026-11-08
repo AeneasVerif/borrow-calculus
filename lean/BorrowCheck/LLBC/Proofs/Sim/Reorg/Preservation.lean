@@ -34,13 +34,15 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   subst v
   obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hcons, hfields⟩, hvalues, hargs⟩ := h
   obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+  have ha : (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
       BC.LftVar.ofOpt).length = T_d.lifetimes.length := by
     simp only [List.length_map]
     cases αs with
     | none => simp
-    | some as => exact hα as rfl
-  have hheader : (BC.Value.adt T ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+    | some as =>
+      obtain ⟨as, θ₀⟩ := as
+      simpa only [Option.map_some, Option.getD_some] using (hα as θ₀ rfl).1
+  have hheader : (BC.Value.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
       BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
   have hheader' : (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map
@@ -55,7 +57,7 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts []).length := by
+    have hif : i < (T_d.fieldTypes tag ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) ts []).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
     have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl hcl hcl i hif hi
     simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm

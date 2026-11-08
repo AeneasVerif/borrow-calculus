@@ -52,25 +52,26 @@ private theorem repr_futures {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
 
 private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))}
+    {αs? : Option AdtHeader}
     {ts : List BC.Value} {vs : List Value}
     (hd : D.HasTypeDecl T Td)
     (hw : (Value.adt T n cons αs? ts vs ηs ζ φ).WeakWellFormed D Δ) :
     BC.Compat D (Value.adt T n cons αs? ts vs ηs ζ φ).toBC
-      (.adt T (αs?.getD (List.replicate Td.lifetimes.length none)) ts) := by
+      (.adt T ((αs?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts) := by
   obtain ⟨⟨Td', hd', hshape, hα, ht, hn, -, hf⟩, hvs, hargs⟩ := hw
   obtain rfl := hd.unique hd'
   cases cons with
   | false =>
       cases αs? with
       | none => simp at hshape
-      | some αs =>
-          simp only [Value.toBC, Option.getD_some]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, Option.map_some, Option.getD_some]
           exact .refl rfl
   | true =>
       have hnone := hshape.mp rfl
       subst αs?
-      simp only [Option.getD_none] at hf ⊢
+      simp only [Option.map_none, Option.getD_none] at hf ⊢
       obtain ⟨hlen, hf⟩ := hf _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
       simp only [Value.toBC]
       refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
@@ -328,35 +329,57 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨⟨hc.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
         .shrBorrow rfl rfl hc⟩
   | @adt v w T n cons cons' αs? αs'? ts ts' vs ws ηs ζ ζ' φ φ'
-      hv hshape hshape' harities hboth hlen hargs hr _ hη hφ hζ hw' =>
+      hv hshape hshape' harities hboth hlen hargs hr _ hex hη hφ hζ hw' =>
       subst v; subst w
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.1
       obtain ⟨⟨Td, hd, _, hα, ht, hn, hcons, hf⟩, hvs, hargsWf⟩ := hw
-      have hα' : ∀ αs, αs'? = some αs → αs.length = Td.lifetimes.length := by
-        intro αs he
-        obtain ⟨Td', hd', hlenα⟩ := harities αs'? (by simp) αs he
-        obtain rfl := hd.unique hd'
-        exact hlenα
-      have hchoose : ∀ as? : Option (List (Option Lifetime)),
-          (∀ as, as? = some as → as.length = Td.lifetimes.length) →
-          (as?.getD (List.replicate Td.lifetimes.length none)).length =
+      have hα' : ∀ αs θ₀, αs'? = some (αs, θ₀) → αs.length = Td.lifetimes.length ∧
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+            θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+            αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+          BC.Value.WellFormed D Δ.toBC θ₀ ∧
+          BC.Compat D θ₀ (.adt T (αs.map BC.LftVar.ofOpt) ts') := by
+        intro αs θ₀ he
+        have hc' : cons' = false := by
+          cases hc : cons' with
+          | false => rfl
+          | true => simp [hshape'.mp hc] at he
+        have hc : cons = false := by
+          cases hc : cons with
+          | false => rfl
+          | true => exact absurd (hex (by rw [hc, hc']; decide)).1 (by rw [hc]; decide)
+        cases hs : αs? with
+        | none => simp [hshape.mpr hs] at hc
+        | some p =>
+            obtain ⟨αs₀, θ'₀⟩ := p
+            have hp := hboth αs₀ θ'₀ αs θ₀ hs he
+            simp only [Prod.mk.injEq] at hp
+            obtain ⟨rfl, rfl⟩ := hp
+            obtain ⟨h₁, h₂, h₃, h₄⟩ := hα αs₀ θ'₀ hs
+            exact ⟨h₁, h₂, h₃, adtHeader_compat_args h₄ rfl hlen hargs⟩
+      have hchoose : ∀ as? : Option AdtHeader,
+          (∀ as θ, as? = some (as, θ) → as.length = Td.lifetimes.length) →
+          ((as?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).length =
             Td.lifetimes.length := by
         intro as? ha
         cases as? with
         | none => simp
-        | some as => exact ha as rfl
+        | some p =>
+            obtain ⟨as, θ⟩ := p
+            exact ha as θ rfl
       have hheader : BC.Compat D
-          (.adt T (αs?.getD (List.replicate Td.lifetimes.length none)) ts)
-          (.adt T (αs'?.getD (List.replicate Td.lifetimes.length none)) ts') :=
+          (.adt T ((αs?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts)
+          (.adt T ((αs'?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts') :=
         .adt (by rw [coeLft_eq_map]) (by rw [coeLft_eq_map])
-          ((hchoose αs? hα).trans (hchoose αs'? hα').symm) hlen hargs
+          ((hchoose αs? (fun a t h => (hα a t h).1)).trans
+            (hchoose αs'? (fun a t h => (hα' a t h).1)).symm) hlen hargs
       have hheaderSrc : BC.Value.WellFormedL D Δ.toBC
-          (.adt T ((αs?.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts) :=
+          (.adt T (((αs?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts) :=
         BC.Value.WellFormedL.adt_iff.mpr
-          ⟨⟨Td, hd, by simpa using (hchoose αs? hα).symm, ht.symm⟩,
+          ⟨⟨Td, hd, by simpa using (hchoose αs? (fun a t h => (hα a t h).1)).symm, ht.symm⟩,
             fun t h => (hargsWf t h).toL⟩
       have hheaderWf : BC.Value.WellFormedL D Δ.toBC
-          (.adt T ((αs'?.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts') :=
+          (.adt T (((αs'?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts') :=
         by
           have h := (hheader.wellFormedL_iff hD (by
             rw [coeLft_eq_map]
@@ -384,9 +407,9 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst fields
         obtain ⟨hlenf, hf⟩ := hf _ rfl
         have hlenf' :
-            (Td.fieldTypes n (αs?.getD (List.replicate Td.lifetimes.length none)) ts
+            (Td.fieldTypes n ((αs?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts
               []).length =
-            (Td.fieldTypes n (αs'?.getD (List.replicate Td.lifetimes.length none)) ts'
+            (Td.fieldTypes n ((αs'?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts'
               []).length := by
           simp [BC.TypeDecl.fieldTypes]
         have hlenv := hr.forall₂.length_eq
@@ -394,7 +417,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         intro i hi hif
         have hiv : i < vs.length := by omega
         have hif' : i < (Td.fieldTypes n
-            (αs?.getD (List.replicate Td.lifetimes.length none)) ts
+            ((αs?.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts
               []).length := by omega
         have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes
           (fun t h => (hargsWf t h).closed) (fun t h => (hargsWf' t h).closed) i hif' hif

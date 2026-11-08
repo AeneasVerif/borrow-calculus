@@ -783,7 +783,8 @@ theorem Write.toBC_eq_of_same
       cases cons with
       | false =>
           cases as with
-          | none | some => simp only [Value.toBC]
+          | none => simp only [Value.toBC]
+          | some hdr => obtain ⟨as, θ₀⟩ := hdr; simp only [Value.toBC]
       | true =>
           simp only [Value.toBC]
           congr 1

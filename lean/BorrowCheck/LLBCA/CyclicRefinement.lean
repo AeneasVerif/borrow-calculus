@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 mutual
 /-- Compatible annotation changes preserve runtime structure and pointers.
-    Future lists may change length and either ADT constructor flag is allowed.
+    Future lists may change length; a folded ADT keeps its header and an
+    ADT may be unfolded but not folded.
     The visibility of shared loans may change freely. -/
 @[rules "Compatible annotation changes", "EqModComp",
   typst "prawcyclicrepr" [true, true, true] false]
@@ -136,18 +137,20 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+      {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Value}
       {υs υs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool},
       v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
-      (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
+      (∀ βs? ∈ [αs?, αs'?], ∀ γs θ, βs? = some (γs, θ) →
         ∃ T_d, D.HasTypeDecl Τ T_d ∧ γs.length = T_d.lifetimes.length) →
-      (∀ αs αs', αs? = some αs → αs'? = some αs' → αs = αs') →
+      (∀ αs θ₀ αs' θ'₀, αs? = some (αs, θ₀) → αs'? = some (αs', θ'₀) →
+        (αs, θ₀) = (αs', θ'₀)) →
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      (cons ≠ cons' → ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n = []) →
+      (cons = false → cons' = false → τs' = τs) →
+      (cons ≠ cons' → cons = false ∧ ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n = []) →
       (ηs ≠ [] → cons = false ∧ cons' = false) →
       φ' = (φ && !cons') →
       ζ' = (if cons' then none else ζ) →

@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -351,7 +353,9 @@ theorem Value.toBC_dropDeadHidden :
       | false =>
           cases αs with
           | none => simp only [Value.dropDeadHidden, Value.toBC]
-          | some lfts => simp only [Value.dropDeadHidden, Value.toBC]
+          | some hdr =>
+              obtain ⟨lfts, θ₀⟩ := hdr
+              simp only [Value.dropDeadHidden, Value.toBC]
       | true =>
           simp only [Value.dropDeadHidden, Value.toBC,
             Values.dropDeadHidden_eq_map, List.map_map]
@@ -480,8 +484,8 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
       cases αs with
       | none => exact ⟨h.1, Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, h.2.2.1,
-            Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h =>
       Value.AllValidLifetimes.dropDeadHidden (v := w) h
@@ -542,8 +546,8 @@ theorem Value.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
       cases αs with
       | none => exact ⟨h.1, Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, h.2.2.1,
-            Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h =>
       Value.AllValidLifetimes.erase_dropDeadHidden (v := w) h
@@ -566,6 +570,7 @@ theorem Env.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω) :
     Env.AllValidLifetimes Γ Ω.dropDeadHidden := by
   unfold Env.AllValidLifetimes at h ⊢
+  simp only [Value.AllValidLifetimes.hctx_iff] at h ⊢
   rw [Env.hidden_dropDeadHidden]
   intro p hp
   simp only [Env.bindings_dropDeadHidden, List.mem_map] at hp
@@ -800,7 +805,9 @@ theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
       have hfieldsLive : Values.AllValidLifetimes Γ vs := by
         cases αs with
         | none => exact hall.2
-        | some lfts => exact hall.2.2.2
+        | some hdr =>
+            obtain ⟨lfts, θ₀⟩ := hdr
+            exact hall.2.2.2.2
       obtain ⟨hlen, hcompat, htyped, hwfs, hargs⟩ := hclause
       refine ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hcons₃, hnc, ?_⟩
       dsimp only
@@ -908,10 +915,11 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl hshape hshape
         rfl (fun _ _ => .refl rfl) ?_ ?_ ?_ ?_ (fun hne => absurd rfl hne) (by simp)
         (fun k hk => ?_) (fun hcons => ?_)
-      · intro lfts lfts' hleft hright
+      · intro lfts θ lfts' θ' hleft hright
         have he := Option.some.inj (hleft.symm.trans hright)
-        subst lfts'
-        exact .refl rfl
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact ⟨rfl, .refl rfl⟩
       · intro hη
         cases cons with
         | false => exact ⟨rfl, rfl⟩
@@ -927,10 +935,12 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       · subst cons
         cases αs with
         | none => simp at hshape
-        | some lfts =>
-            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, (hnc rfl).1, ?_⟩
+        | some hdr =>
+            obtain ⟨lfts, θ₀⟩ := hdr
+            refine ⟨T_d, lfts, θ₀, rfl, fun h => absurd h (by decide), hd, (hα lfts θ₀ rfl).1, hlt,
+              (hnc rfl).1, ?_⟩
             intro τf hτf k hk hk'
-            simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at htyped
+            simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at htyped
             subst hτf
             have hk₀ : k < vs.length := by simpa using hk
             rw [Values.dropDeadHidden_getElem hk₀]

@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealExitCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -64,14 +66,15 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
   refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩ <;> rw [hend.hidden_eq]
   swap
-  · exact hk.endRel hD (Env.EndRel.iterate_outFrames hend.endRel (k + 1))
+  · exact hk.endRel hD (Env.EndRel.iterate_outFrames hend.endRel k)
       (fun p hp => hwf p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
-      (fun p hp => hnone p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
+      (fun p hp => Value.noLifetimeFor.hctx_iff.mp
+        (hnone p (Env.mem_bindings_of_mem_iterate_outFrames _ hp)))
       (BC.Ctx.Le.thaw_extend Ξ Ω.hidden) (BC.Ctx.Le.extend_thaw Ξ Ω.hidden)
-  refine Env.KillStepsOutside.endRel hD hk (Env.EndRel.iterate_outFrames hend.endRel (k + 1))
+  refine Env.KillStepsOutside.endRel hD hk (Env.EndRel.iterate_outFrames hend.endRel k)
     (fun _ hd => lftDead_of_end (fun _ h => h) hd) ?_
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr
-  obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames (k + 1) hr
+  obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
   have hn := Env.noLifetimeFor_read hnone hr'
   simp only [Value.noLifetimeFor] at hn
   have hv := Env.wellFormed_read_at hwf hr'
@@ -88,7 +91,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      ((Γ.killSet Alpha).extend Ω.hidden []) Ω)
+      (Env.wfCtx (Γ.killSet Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -101,7 +104,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hi := hinv.toReorgInvariantOf hgroup hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have houter : Env.OuterFramesFrozen Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
+    simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored
   obtain ⟨Ω_f, hsteps, hchecked, hif, hnone, hclosedf, hvf, hframe, hkf⟩ :=
     cleanup_run_caller_framed hf hi hinv houter hclosed hvars
   have hFf : Env.OuterFramesFrozen Γ Ω_f :=
@@ -111,12 +114,14 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hmemOut : ∀ {b}, b ∈ Ω_f.outFrames.bindings → b ∈ Ω_f.bindings := fun hb => by
     rw [Env.bindings_eq_curFrame_append]
     exact List.mem_append_right _ (by rwa [← Env.outFrames_bindings])
-  obtain ⟨Ω', hmetadata', hcur, hmetaFrame⟩ := select_metadata_named_outer hD hmetadata₀
+  obtain ⟨Ω', hmetadata', hcur, hmetaFrame⟩ := select_metadata_named_outer hD
+    (Env.EndLifetimes.iff_extend.mp hmetadata₀)
     (fun b hb => (hif.wellFormed.bindingsWf b (hmemOut hb)).weak hD)
-    (fun b hb => hnone b (hmemOut hb))
+    (fun b hb => Value.noLifetimeFor.hctx_iff.mp (hnone b (hmemOut hb)))
     (fun x v hm a ha => (BC.LftCtx.extend_nil_live _ _ a).2
       (Or.inl (hgroup.frozen_live (hFf x v hm (Finset.mem_union_left _ ha)))))
-  have hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' := hmetadata'
+  have hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' :=
+    Env.EndLifetimes.iff_extend.mpr hmetadata'
   have hto' : Ω'.toBC = Ω_r := by
     simpa only [Env.toBC, hcur] using htom
   obtain ⟨hw', hd', hc', hhw'⟩ := hif.finish_chosen hnone hclosedf hmetadata

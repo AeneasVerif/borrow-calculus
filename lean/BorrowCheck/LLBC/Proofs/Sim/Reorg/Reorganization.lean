@@ -8,6 +8,8 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1153,17 +1155,18 @@ private theorem unfold_perm {Γ : BC.LftCtx} {Ω : Env} {ηs γs : List Lifetime
 /-- The data of a reveal at constructor `n` (Reorg-Unfold, Eval-Match), read in `Ω.rename e`
     for the permutation `e` of `unfold_perm`. -/
 private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {υs : List Value}
     {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {e : Equiv.Perm Lifetime}
     (hD : D.WellFormed) (hbind : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (hr : EnvRead Ω π (.adt T n false (some αs) τs υs ηs ζ φ))
+    (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (he : ∀ x ∈ Ω.lifetimesNl, e x = renameMap ηs γs x) :
     Ω.rename (renameMap ηs γs) = Ω.rename e ∧
       υs.map (Value.rename (renameMap ηs γs)) = υs.map (Value.rename e) ∧
       EnvRead (Ω.rename e) π
-        (.adt T n false (some (αs.map (fun α => α.map e))) (τs.map (renameBC e))
+        (.adt T n false (some (αs.map (fun α => α.map e), renameBC e θ₀)) (τs.map (renameBC e))
           (υs.map (Value.rename e)) (ηs.map e) (ζ.map e) φ) ∧
-      (Value.adt T n false (some (αs.map (fun α => α.map e))) (τs.map (renameBC e))
+      (Value.adt T n false (some (αs.map (fun α => α.map e), renameBC e θ₀)) (τs.map (renameBC e))
           (υs.map (Value.rename e)) (ηs.map e) (ζ.map e) φ).WeakWellFormed D Δ ∧
       (Value.adt T n true none τs (υs.map (Value.rename e)) [] none false).WeakWellFormed D Δ ∧
       (τs.length = (τs.map (renameBC e)).length) ∧
@@ -1171,7 +1174,7 @@ private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π :
         BC.Compat D τs[j] ((τs.map (renameBC e))[j]'(by simpa using hj)) := by
   have hΩ : Ω.rename (renameMap ηs γs) = Ω.rename e :=
     Env.rename_congr hbind (fun x hx => (he x hx).symm)
-  have hwv : (Value.adt T n false (some αs) τs υs ηs ζ φ).WeakWellFormed D Δ := by
+  have hwv : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WeakWellFormed D Δ := by
     cases hr with
     | base hlook hread =>
         obtain ⟨⟨b, r⟩, hb, hbr⟩ := Option.map_eq_some_iff.mp hlook
@@ -1387,7 +1390,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       intro w hv
       exact ⟨w, hf.toLLBC hm.declsWf hwv hv, ValueChange.refl D Ω.loanSet w,
         Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf hwv'⟩
-  | @unfold _ π T _ αs τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ _ hw =>
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ _ hw =>
       subst hρ
       have hD := hm.declsWf
       obtain ⟨e, he⟩ := unfold_perm hfresh
@@ -1731,7 +1734,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hweak'.killSet (noOutliveFrozen_of_unconstrained hfr hc),
         hs.2.envWrite hw (hsafe.2.write_sameShape (.base rfl rfl) (.base rfl rfl) hhead hchildren)
           hsafe.1⟩
-  | @unfold _ π T _ αs τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ hΓ hw =>
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ hΓ hw =>
       subst hρ; subst hΓ
       have hD := hs.1.declsWf
       obtain ⟨e, he⟩ := unfold_perm hfresh
@@ -1743,7 +1746,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hweak₁ := hs.1.rename_to e.injective hΔ hs.2
       have hcc₁ := hs.2.rename e.injective
       have hchildren : ∀ el,
-          (Value.adt T 0 false (some (αs.map (fun α => α.map e))) (τs.map (renameBC e))
+          (Value.adt T 0 false (some (αs.map (fun α => α.map e), renameBC e θ₀)) (τs.map (renameBC e))
             (υs.map (Value.rename e)) (ηs.map e) (ζ.map e) φ).childAt el =
           (Value.adt T 0 true none τs (υs.map (Value.rename e)) [] none false).childAt el := by
         intro el
@@ -1813,9 +1816,10 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     reorganization under `toLLBC` and keeps the simulation invariant in `Γ ∪ {γ⃗}`. -/
 theorem reveal_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {Ω_l : LLBC.Env} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value}
     {τs : List BC.Value} {υs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hr : EnvRead Ω π (.adt T n false (some αs) τs υs ηs ζ φ))
+    (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hfresh : BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)))
     (hw : EnvWrite (Ω.rename (renameMap ηs γs)) π
       (.adt T n true none τs (υs.map (Value.rename (renameMap ηs γs))) [] none false) Ω') :
@@ -1837,7 +1841,7 @@ theorem reveal_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
   have hweak₁ := hs.1.rename_to e.injective hΔ hs.2
   have hcc₁ := hs.2.rename e.injective
   have hchildren : ∀ el,
-      (Value.adt T n false (some (αs.map (fun α => α.map e))) (τs.map (renameBC e))
+      (Value.adt T n false (some (αs.map (fun α => α.map e), renameBC e θ₀)) (τs.map (renameBC e))
         (υs.map (Value.rename e)) (ηs.map e) (ζ.map e) φ).childAt el =
       (Value.adt T n true none τs (υs.map (Value.rename e)) [] none false).childAt el := by
     intro el

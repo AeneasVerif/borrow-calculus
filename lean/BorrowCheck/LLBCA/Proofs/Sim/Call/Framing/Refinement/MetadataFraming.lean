@@ -5,6 +5,8 @@ public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 import BorrowCheck.Tactics.Termination
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -131,13 +133,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
       subst_vars
       simp only [Value.AllValidLifetimes] at h
       exact .box rfl rfl (ih h hw)
-  | adt hs ht hlα hα hlτ hτ hlv hv hζ ih =>
+  | adt hs ht hlα hα hlτ hτ hθ hlv hv hζ ih =>
       subst_vars
       exact .adt rfl rfl rfl (endLftFree_list_eq_self h.1)
         rfl (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)) (hw.2.2 _ (List.getElem_mem hi)))
-        rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2.2.2 i hi)
+        (bc_ending_refl_of_valid _ h.2.2.1 (hw.1.choose_spec.2.2.1 _ _ rfl).2.2.1)
+        rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2.2.2.2 i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
-        (endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.1) 0 (by simp))
+        (endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.2.1) 0 (by simp))
   | cons hs ht hlτ hτ hlv hv ih =>
       subst_vars
       exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
@@ -388,18 +391,19 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | box hs ht hv ih =>
       subst_vars
       exact .box rfl rfl (ih h hw)
-  | @adt _ _ _ _ _ _ _ _ υs _ _ ζ _ _ hs ht hlα hα hlτ hτ hlv hv hζ ih =>
+  | @adt _ _ _ _ _ _ _ _ _ _ υs _ _ ζ _ _ hs ht hlα hα hlτ hτ hθ hlv hv hζ ih =>
       subst_vars
       refine .adt (υs' := Values.restrictCyclicSets Γ υs) (ζ' := ζ) rfl ?_ rfl
         (endLftFree_list_eq_self h.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)) (hw.2.2 _ (List.getElem_mem hi)))
+        (bc_ending_refl_of_valid _ h.2.2.1 (hw.1.choose_spec.2.2.1 _ _ rfl).2.2.1)
         ?_ ?_ ?_
       · rfl
       · simp [Values.restrictCyclicSets_eq_map]
       · intro i hi
-        have hr := ih i hi (erased_fields h.2.2.2 i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
+        have hr := ih i hi (erased_fields h.2.2.2.2 i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
         simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
-      · exact endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.1) 0 (by simp)
+      · exact endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.2.1) 0 (by simp)
   | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
       subst_vars
       refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
@@ -424,8 +428,8 @@ theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
     Env.EndLifetimes D Γ Ω Ω := by
   refine ⟨rfl, ?_⟩
   have hh := he.2
-  change ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes (Γ.extend Ω.hidden []) at h
-  generalize Γ.extend Ω.hidden [] = Γh at h hh ⊢
+  replace h : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes (Env.hctx Γ Ω) := h
+  generalize Env.hctx Γ Ω = Γh at h hh ⊢
   generalize Ω.bindings = bs at h hw hh ⊢
   generalize Ω'.bindings = bs' at hh
   induction hh with
@@ -444,7 +448,9 @@ theorem metadata_ending_pushCallFrame {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Γ Ω Ω₁)
     (hhid : ∀ a, a ∈ Ω.hidden ↔ a ∈ Ω_c.hidden) :
     Env.EndLifetimes D Γ (Ω_c.pushCallFrame Ω) (Ω'_c.pushCallFrame Ω) := by
-  have ht := env_ending_refl_of_valid hD hcaller hw he
+  have ht := Env.EndLifetimes.iff_extend.mp (env_ending_refl_of_valid hD hcaller hw he)
+  have hc := Env.EndLifetimes.iff_extend.mp hc
+  apply Env.EndLifetimes.iff_extend.mpr
   have hbind : (Ω_c.pushCallFrame Ω).bindings = Ω_c.bindings ++ Ω.bindings := by
     simp only [Env.pushCallFrame, Env.bindings, List.filterMap_append, List.filterMap_cons]
   have hpush : Γ.extend (Ω_c.pushCallFrame Ω).hidden [] = Γ.extend Ω_c.hidden [] :=

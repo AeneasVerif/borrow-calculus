@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldSubtype
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # Restoring the caller views before a return
 
@@ -169,7 +171,8 @@ private theorem binding_facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       unfold Env.lookup
       rw [hget]
       rfl) (Read.base rfl rfl)
-  exact ⟨hwf.bindingsWf q hq, hwf.allLive q hq, hwf.mutBorrowLinkedH_of_envRead hread,
+  exact ⟨hwf.bindingsWf q hq, Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive q hq),
+    hwf.mutBorrowLinkedH_of_envRead hread,
     hwf.sharedBorrowLinkedH_of_envRead hread⟩
 
 /-- The hidden lifetimes of a binding of `Ω` are live in `Γ ∪ {hidden(Ω), ∅}`. -/
@@ -290,6 +293,9 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       Ω'.hidden = Ω.hidden ∧
       Ω'.outFrames.curFrame.bindings.length = Ω.outFrames.curFrame.bindings.length ∧
       Ω'.outFrames.afterCurFrame = Ω.outFrames.afterCurFrame ∧
+      (∀ x r', (BC.Binder.named x, r') ∈ Ω'.outFrames.bindings →
+        ∃ r w, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings ∧ w.eraseTypes = r.eraseTypes ∧
+          (r' = w ∨ r' = w.strictView)) ∧
       ∀ {Γ₀ : BC.LftCtx},
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
@@ -298,7 +304,8 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       have hf := hframe.frames
       rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno] at hf
       simpa [Env.frames] using hf
-    refine ⟨Ω, Relation.ReflTransGen.refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl, fun h => h⟩
+    refine ⟨Ω, Relation.ReflTransGen.refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl,
+      fun x r' hm => ⟨r', r', hm, rfl, .inl rfl⟩, fun h => h⟩
     rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno, show saved = ⟨[]⟩ from congrArg Env.mk hs]
   · have hal : List.Forall₂ (ElemRel fun p q => NamedImage p q ∧ q ∈ Ω.bindings)
         saved.elems Ω.outFrames.elems := by
@@ -341,10 +348,20 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact hhw.2.2.1 x q.2 (hb ▸ hq)
       · obtain ⟨q, hq, hk⟩ := forall₂_exists_left hkept hbt
         exact hk.2.2.2.2.2.2.1 (hhw.2.2.2 q.1 q.2 hq)
-    have hfrozen : Env.OuterFramesFrozen Γ Ω' :=
-      binding_validity_outer_frozen hframes
-        (hkept.imp fun q q' hk => ⟨hk.1.symm, fun _ => by
-          rw [hk.2.2.2.2.1, hk.2.2.2.2.2.1]⟩) hinv.core.outerFrozen
+    have hfrozen : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+        ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+          v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts := by
+      intro x v' hp
+      have hr : List.Forall₂ (fun p q : Binder × Value =>
+          p.1 = q.1 ∧ (p.1 ≠ .anon →
+            q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts))
+          Ω.bindings Ω'.bindings :=
+        hkept.imp fun q q' hk => ⟨hk.1.symm, fun _ => by
+          rw [hk.2.2.2.2.1, hk.2.2.2.2.2.1]⟩
+      obtain ⟨⟨b, w⟩, hmem, hb, hsub⟩ := forall₂_exists_left (related_outFrames hframes hr).2 hp
+      simp only at hb
+      subst hb
+      exact ⟨w, hmem, hsub (by simp)⟩
     have hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings :=
       retargetedBindings_of_kept hkept _
     have horc : Env.OuterRevealedCovered D Δ Γ Ω' := by
@@ -357,7 +374,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       obtain ⟨w, hew, hr'⟩ := hk.2.2.2.2.2.2.2.2
       have hw := ((hinv.outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ Ω).revealedCovered
         hq').of_eraseTypes hew.symm
-      rw [hhid]
+      rw [Env.wfCtx_congr_hidden (Ω₁ := Ω') (Ω₂ := Ω) Γ (fun a => by rw [hhid]), hhid]
       rcases hr' with hr' | hr'
       · change r' = w at hr'
         exact hr' ▸ hw
@@ -368,7 +385,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         hfrozen (by rw [hcur'])
         horc hbindings
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
-        hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid, ?_, ?_, ?_⟩
+        hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid, ?_, ?_, ?_, ?_⟩
     · rw [hout']
       exact ⟨hfS, hbS⟩
     · rw [hout']
@@ -377,6 +394,12 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       exact curFrame_length_of_elemRel h₂
     · rw [hout']
       exact haf
+    · intro x r' hmem
+      rw [hout'] at hmem
+      obtain ⟨q, hq, hk⟩ := forall₂_exists_left hbE hmem
+      have hb : q = (BC.Binder.named x, q.2) := Prod.ext hk.1.symm rfl
+      obtain ⟨w, hew, hr'⟩ := hk.2.2.2.2.2.2.2.2
+      exact ⟨q.2, w, hb ▸ hq, hew, hr'⟩
     · intro Γ₀ hvars b hb P name w hr
       obtain ⟨q, hq, hk⟩ := forall₂_exists_left hkept hb
       obtain ⟨P', hr'⟩ := hk.2.2.2.2.2.2.2.1 hr

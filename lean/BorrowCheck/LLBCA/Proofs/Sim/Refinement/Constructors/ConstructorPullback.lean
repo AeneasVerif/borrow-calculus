@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -930,7 +931,10 @@ theorem SharedSubtypeVT.constructor_source
       | some β => exact .inr (.inr (.inr ⟨ℓ, α₀, β_c, promise₀, promise, current, child, hv⟩))
   | folded hv hne hs =>
       cases τ with
-      | box | tuple | mutBorrow | shrBorrow => exact absurd hs.toShape (by simp [BC.Value.shape])
+      | box | tuple | mutBorrow | shrBorrow =>
+          subst hv
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hs.toShape (by simp [BC.Value.shape])
       | cons =>
           subst hv
           exact (hw.foldedHidden.not_cons hne hs).elim
@@ -1153,7 +1157,7 @@ theorem SharedSubtypeVT.shrBorrow_components
 
 private theorem SharedSubtypeVT.lift_cons_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {T : String} {c : Nat} {cons : Bool} {αv : Option (List (Option Lifetime))}
+    {T : String} {c : Nat} {cons : Bool} {αv : Option AdtHeader}
     {τv τs υs initialFields targetFields : List BC.Value} {values : List Value}
     (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values ηs ζ φ)
       (.cons T c τs initialFields))
@@ -1197,10 +1201,10 @@ private theorem SharedSubtypeVT.lift_cons_pullback
 private theorem SharedSubtypeVT.adt_pullback_form
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {pre : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αv : Option (List (Option Lifetime))} {βs : List (Option Lifetime)}
+    {αv : Option AdtHeader} {βs : List (Option Lifetime)}
     {τv υs targetFields : List BC.Value}
     {values : List Value} {initial : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Γ₀.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.wfCtx Γ₀ Ω = Γ)
     (hr : EnvRead Ω pre (.adt T c cons αv τv values ηs ζ φ))
     (hw : initial.WellFormed D Δ.toBC) (hicl : initial.Closed)
     (hmut : ∀ α v, initial ≠ .mutLoan α v)
@@ -1248,7 +1252,7 @@ set_option maxHeartbeats 600000 in
 theorem SharedSubtypeVT.constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {pre : Path}
     {v : Value} {initial base target : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Γ₀.extend Ω.hidden [] = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.wfCtx Γ₀ Ω = Γ)
     (hr : EnvRead Ω pre v)
     (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
@@ -1282,7 +1286,7 @@ theorem SharedSubtypeVT.constructor_pullback
   rw [hΓ] at hvw
   have hwF : initial.WellFormed D Δ.toBC := hold.wellFormedWF hD hvw
   have hwtF : target.WellFormed D Δ.toBC := hnew.wellFormedWF hD hvw
-  have hvl := hwf.allLive_of_envRead hr
+  have hvl := hwf.allLive_read_wfCtx hr
   rw [hΓ] at hvl
   have hicl : initial.Closed :=
     ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
@@ -1453,6 +1457,8 @@ theorem SharedSubtypeVT.constructor_pullback
               | fnPtr he ht => cases ht
               | folded he hne hs =>
                   subst v
+                  obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+                  obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
                   obtain ⟨a, p', c', b, f', hp, hrest⟩ :=
                     hs.resLoan_initial_projection hD (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
                   cases hp with
@@ -1506,7 +1512,11 @@ theorem SharedSubtypeVT.constructor_pullback
             | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
             | botBot he ht | adt he ht | cons he ht => cases ht
             | fnPtr he ht => cases ht
-            | folded he hne hs => exact absurd hs.toShape (by simp [BC.Value.shape])
+            | folded he hne hs =>
+                subst v
+                obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+                obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
+                exact absurd hs.toShape (by simp [BC.Value.shape])
             | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
           have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p)
               (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) p (some β) f) := by

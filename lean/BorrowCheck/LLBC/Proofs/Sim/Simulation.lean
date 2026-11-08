@@ -101,7 +101,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      -- TODO(selfref): P2r(stage 6): the output widening is read in `Γ'^Ω'₁` (L2); lower it to the extension.
+      (sorry : Subtype D Δ (BC.LftCtx.extend _ _ []) ∅ _ _ _).mutable_write_transfer
+        hp hwout hbody_state hEnv_b
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
@@ -176,7 +178,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      -- TODO(selfref): P2r(stage 6): the output widening is read in `Γ'^Ω'₁` (L2); lower it to the extension.
+      (sorry : Subtype D Δ (BC.LftCtx.extend _ _ []) ∅ _ _ _).mutable_write_transfer
+        hp hwout hbody_state hEnv_b
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove

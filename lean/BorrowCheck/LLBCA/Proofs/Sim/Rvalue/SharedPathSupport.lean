@@ -167,7 +167,9 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           cases αs with
           | none => simp [Value.toBC] at he
-          | some αs => simp [Value.toBC] at he
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp [Value.toBC] at he
   | lit q lv =>
       cases q with
       | none => simp [Value.toBC] at he

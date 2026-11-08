@@ -23,7 +23,7 @@ private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
+    {αs? : Option AdtHeader} {αs : List (Option Lifetime)}
     {ts : List BC.Value} {vs : List Value}
     (h : (Value.adt T tag cons αs? ts vs ηs ζ φ).WeakWellFormed D Δ)
     (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
@@ -44,7 +44,9 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
   | false =>
       cases αs? with
       | none => cases hshape.mpr rfl
-      | some => simp only [Value.toBC, BC.Value.shape]
+      | some p =>
+          obtain ⟨_, _⟩ := p
+          simp only [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -217,28 +219,33 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
       subst hv; subst ht
       exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)
-  | folded hv hne hs =>
+  | @folded _ _ τ' θ₀ T n αs τs υs ηs ζ φ hv hne hs =>
       subst hv
-      have hwhole := hw
-      have hcl := hw.toBC_closed
-      obtain ⟨⟨Td, hd, -, ha, ht, -, -⟩, -, hargs⟩ := hw
-      have hα := ha _ rfl
-      simp only [coeLft_eq_map] at hs
-      refine (weak_adt_fold hwhole hd hα).trans (hs.toCompatRec hD ?_ ?_)
-      · exact BC.Value.WellFormedL.adt_iff.mpr
-          ⟨⟨Td, hd, by simpa only [List.length_map] using hα.symm, ht.symm⟩,
-            (fun _x _hx => (hargs _x _hx).toL)⟩
-      · simpa only [Value.toBC, coeLft_eq_map] using hcl
+      -- the shared core of a hidden or anchored fold is its pinned initial header `θ₀`
+      have hcore := Value.WeakWellFormed.sharedCore_compat hw
+      have hsc : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).sharedCore D = θ₀ := by
+        cases ηs with
+        | cons η ηs => exact Value.sharedCore_adt_hidden _ _ _ _ _ _ _ _ _ _ _
+        | nil =>
+            cases ζ with
+            | some ζ => exact Value.sharedCore_adt_anchor _ _ _ _ _ _ _ _ _
+            | none => exact absurd rfl (hne.resolve_left (fun h => h rfl))
+      rw [hsc] at hcore
+      obtain ⟨⟨Td, hd, -, ha, -⟩, -, -⟩ := hw
+      have hθ := (ha αs θ₀ rfl).2.2.1
+      exact hcore.symm.trans (hs.toCompatRec hD hθ.toL hθ.closed)
   | cons hv ht hlenτ hc hlen hs ih =>
       subst hv; subst ht
       rename_i Γ T n cons αs ts ts' vs fs φ
       have hwhole := hw
       obtain ⟨⟨Td, hd, hshape, ha, ht, hm, -, hf⟩, hvs, hh⟩ := hw
-      have hα : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+      have hα : ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).length =
           Td.lifetimes.length := by
         cases αs with
         | none => simp
-        | some as => exact ha as rfl
+        | some p =>
+            obtain ⟨as, θ⟩ := p
+            exact (ha as θ rfl).1
       obtain ⟨hlenf, hfields⟩ := hf _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
       refine (weak_adt_fold hwhole hd ?_).trans (BC.Compat.symm (.consAdt rfl rfl hd ?_
         hlenτ.symm (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_))

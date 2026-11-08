@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

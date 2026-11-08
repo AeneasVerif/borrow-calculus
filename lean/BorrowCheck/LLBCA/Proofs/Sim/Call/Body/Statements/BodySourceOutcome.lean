@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyOutcome
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 public import BorrowCheck.BC.Proofs.LayoutEquivalent
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

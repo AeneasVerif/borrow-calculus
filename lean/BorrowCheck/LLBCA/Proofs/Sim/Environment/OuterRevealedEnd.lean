@@ -128,7 +128,9 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       | false =>
           cases αs with
           | none => simp only [Value.toBC]; exact .refl rfl
-          | some αs => simp only [Value.toBC]; exact .refl rfl
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.toBC]; exact .refl rfl
       | true =>
           simp only [Value.toBC]
           exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
@@ -210,8 +212,10 @@ theorem Env.OuterRevealedCoveredAt.congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 theorem Env.OuterRevealedCoveredAt.covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {X : List Lifetime} {Ω : Env} (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω)
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X) : Env.OuterRevealedCovered D Δ Γ Ω :=
-  fun x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb hq =>
-    h.congr hX x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb (.inl hq)
+  fun x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb hq => by
+    obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
+      h.congr hX x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb (.inl hq)
+    exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono (Env.extend_le_wfCtx Γ Ω)⟩
 
 /-- A write strictly below a node keeps its mutable borrow identifier. -/
 theorem Write.mutBorrowId_cons {y nv x : Value} {e : PathElem} {S : PathElems}
@@ -790,7 +794,7 @@ theorem Value.IsContentContainer.visibleChildAt {y : Value} (hy : y.IsContentCon
       cases cons with
       | true => exact absurd hy (by simp [Value.IsContentContainer])
       | false => cases e <;> rfl
-  | pinnedMutBorrow | cyclicMutBorrow => cases e <;> rfl
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
   | _ => exact absurd hy (by simp [Value.IsContentContainer])
 
 /-- **`outer_revealed_covered` across a visible leaf write**: writing, at a path `P` visible in

@@ -328,7 +328,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_normalized
 /-- ADT ending preserves the constructor flag and field structure, and
     transports well-formed annotations by compatibility. -/
 private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : LftCtx}
-    {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {cons : Bool} {αs? : Option AdtHeader}
     {τs : List BC.Value} {vs : List Value} {v' : Value}
     (hD : D.WellFormed) (hargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (h : Value.EndLifetimes D Ξ (.adt T n cons αs? τs vs ηs ζ φ) v') :
@@ -337,7 +337,7 @@ private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : LftCtx}
         (∀ j (hj : j < τs.length), BC.Compat D τs[j] ρs[j]) ∧
         ∀ k (hk : k < vs.length), Value.EndLifetimes D Ξ vs[k] vs'[k] := by
   cases h with
-  | adt hsource hout _ _ hlenτ hendsτ hlenvs hendsvs hζ =>
+  | adt hsource hout _ _ hlenτ hendsτ _ hlenvs hendsvs hζ =>
       injection hsource
       subst_vars
       exact ⟨_, _, _, _, rfl, rfl, hlenτ, hlenvs,
@@ -400,11 +400,11 @@ private theorem bcConditionalEnd_inv {Ξ : LftCtx} {s : SymbolId}
 
 /-- The field values of a valid ADT value are valid. -/
 private theorem Value.AllValidLifetimes.adt_vs {Γ : BC.LftCtx} {T : String} {n : Nat}
-    {b : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {b : Bool} {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : (Value.adt T n b αs τs vs ηs ζ φ).AllValidLifetimes Γ) : Values.AllValidLifetimes Γ vs := by
   cases αs with
   | none => exact h.2
-  | some αs => exact h.2.2.2
+  | some αs => exact h.2.2.2.2
 
 section SanitizedEnding
 
@@ -1358,36 +1358,23 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
               (Values.AllValidLifetimes.get hvv.adt_vs k (by omega))
       | _ => simp only [reduceCtorEq] at *
   | folded hv hne hs =>
-      rename_i Γ₀ v₀ τ₀ T n αs τs υs ηs ζ φ
+      rename_i Γ₀ v₀ τ₀ θ₀ T n αs τs υs ηs ζ φ
       intro v' τ' hendv hend hwfτ hvv
       subst hv
       obtain ⟨⟨T_d, hd, -, hα, hτlen, -, -⟩, hτwf, -⟩ := hwfv
       cases hendv with
-      | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ hζ =>
+      | adt hsource hout hlenα hαs hlenτ hendsτ hθ hlenυ hendsυ hζ =>
           injection hsource with hT hn hcons hαs' hτs hυs hηs hζs hφ
           subst hT hn hτs hυs hηs hζs hφ hout hζ
           cases hαs'
           by_cases hkeep : ηs ≠ [] ∨ Ξ.endLft ζ ≠ none
-          · have hwfA : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ.toBC :=
-              BC.Value.WellFormed.adt_iff.mpr
-                ⟨⟨T_d, hd, by simpa only [List.length_map] using (hα _ rfl).symm, hτlen.symm⟩,
-                  hτwf, fun α hα' => by
-                    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα'
-                    exact BC.LftVar.closedIn_ofOpt [] a⟩
-            have hs' : BC.SharedSubtype D Δ.toBC Γ₀
-                (.adt T (αs.map BC.LftVar.ofOpt) τs) τ₀ := by
-              convert hs using 2
-              exact (coeLft_eq_map αs).symm
-            have h := shrEndLS hD hctx.endCtx hs' hwfA
-              (BC.Value.EndLifetimes.adt rfl rfl hlenα hαs hlenτ hendsτ) hend
-            refine .folded rfl hkeep ?_
-            convert h using 2
-            exact coeLft_eq_map _
+          · -- the pinned initial header is ended with the value, and is well formed
+            exact .folded rfl hkeep (shrEndLS hD hctx.endCtx hs (hα αs θ₀ rfl).2.2 hθ hend)
           · -- `W`: a fold anchor comes with hidden lifetimes, so `η⃗ ≠ []` keeps the value folded
             have hη : ηs ≠ [] := by
               rcases hne with hη | hζ
               · exact hη
-              · exact hfh [] T n (some αs) τs υs ηs ζ φ (.base rfl rfl) hζ
+              · exact hfh [] T n (some (αs, θ₀)) τs υs ηs ζ φ (.base rfl rfl) hζ
             exact absurd (Or.inl hη) hkeep
       | cons hsource => cases hsource
       | _ => simp only [reduceCtorEq] at *

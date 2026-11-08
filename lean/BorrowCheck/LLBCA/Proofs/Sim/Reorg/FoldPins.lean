@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.BC.Proofs.SymbolsEnding
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # Policy P's pins before a hide
 

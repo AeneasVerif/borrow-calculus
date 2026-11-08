@@ -181,7 +181,9 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
           single_curFrame_bindings hpre' hpost', BC.Env.substSymbols, BC.Env.lookupVar,
           LLBCA.Value.toBCWithSymbols] using hlook
       have hwfv := hinvA'.core.wellFormedAndLive.bindingsWf _ single_mem_bindings
-      have halv := hinvA'.core.wellFormedAndLive.allLive _ single_mem_bindings
+      have halv := LLBCA.Value.AllValidLifetimes.wfCtx_iff.mpr <|
+        LLBCA.Value.AllValidLifetimes.hctx_iff.mp <|
+        hinvA'.core.wellFormedAndLive.allLive _ single_mem_bindings
       have hreadv : LLBCA.EnvRead ⟨pre' ++ .binding (.named wrapperVar) v :: post'⟩
           ⟨pre'.length, []⟩ v :=
         .base (single_lookup hpre') (.base rfl rfl)

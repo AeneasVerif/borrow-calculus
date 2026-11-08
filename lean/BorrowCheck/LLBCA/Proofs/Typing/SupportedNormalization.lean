@@ -47,7 +47,8 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
       exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
   | adt T n cons αs? τs vs ηs ζ φ =>
       obtain ⟨⟨T_d, hd, hs, hα, hτ, hn, hcons, hfield⟩, hvs, hargs⟩ := h
-      refine ⟨⟨T_d, hd, hs, hα, hτ, hn, ?_⟩, hargs, Values.WeakWellFormed.bcWellFormed hD hvs⟩
+      refine ⟨⟨T_d, hd, hs, fun a t h => let x := hα a t h; ⟨x.1, x.2.1, x.2.2.1⟩, hτ, hn, ?_⟩,
+        hargs, Values.WeakWellFormed.bcWellFormed hD hvs⟩
       have hargsL : ∀ τ ∈ τs, BC.Value.WellFormedL D Δ.toBC τ := fun τ hτ => (hargs τ hτ).toL
       have hc : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hargs τ hτ).closed
       cases cons with
@@ -56,20 +57,21 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
           have hnone := hs.mp rfl
           subst hnone
           obtain ⟨hlen, hcomp⟩ := hfield _ rfl
-          simp only [↓reduceIte, Option.getD_none] at hlen hcomp ⊢
+          simp only [↓reduceIte, Option.map_none, Option.getD_none] at hlen hcomp ⊢
           simp only [show List.replicate (T_d.ctorExists n).length none = T_d.emptyExistsArgs n
             from rfl, BC.TypeDecl.fieldTypes_emptyExistsArgs]
           exact ⟨hlen, hcomp⟩
       | false =>
-          obtain ⟨αs, rfl⟩ : ∃ αs, αs? = some αs := by
+          obtain ⟨⟨αs, θ₀⟩, rfl⟩ : ∃ h, αs? = some h := by
             cases αs? with
             | none => simp at hs
             | some αs => exact ⟨αs, rfl⟩
           obtain ⟨hlen, hcomp⟩ := hfield _ rfl
-          simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hlen hcomp ⊢
+          simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+            at hlen hcomp ⊢
           have hadt : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
             BC.Value.WellFormedL.adt_iff.mpr
-              ⟨⟨T_d, hd, by simpa using (hα αs rfl).symm, hτ.symm⟩, hargsL⟩
+              ⟨⟨T_d, hd, by simpa using (hα αs θ₀ rfl).1.symm, hτ.symm⟩, hargsL⟩
           refine ⟨by rw [hlen]; simp [BC.TypeDecl.fieldTypes], fun k hk hk' => ?_⟩
           have hk₀ : k < (T_d.fieldTypes n αs τs []).length := by
             simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
@@ -253,7 +255,8 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           | none =>
               have he := hw.1.choose_spec.2.1.mpr rfl
               cases he
-          | some αs =>
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
               have hargs : ∀ i (hi : i < αs.length), αs[i] = Ξ.endLft αs[i] := by
                 intro i hi
                 have hlive := hl.1 αs[i] (List.getElem_mem hi)
@@ -263,11 +266,12 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 | some a =>
                     rw [hα] at hlive
                     exact (if_neg (fun hd => hd.not_live hlive)).symm
-              have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2.2
+              have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2.2.2
               exact .adt rfl rfl rfl hargs rfl
                 (fun i hi => bc_end_self hD (hl.2.1 _ (List.getElem_mem hi))
-                  (hw.2.2 _ (List.getElem_mem hi))) rfl
-                (fun i hi => hs.get hi hi) (BC.LftCtx.endLft_eq_self hl.2.2.1).symm
+                  (hw.2.2 _ (List.getElem_mem hi)))
+                (bc_end_self hD hl.2.2.1 (hw.1.choose_spec.2.2.1 αs θ₀ rfl).2.2.1) rfl
+                (fun i hi => hs.get hi hi) (BC.LftCtx.endLft_eq_self hl.2.2.2.1).symm
   | bot inner τ =>
       cases inner with
       | none => exact .botNone rfl rfl (.refl rfl)

@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -294,7 +296,7 @@ theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVar
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hp : Env.HeldPinned held Ω) :
+    (hp : Env.HeldPinned Γ held Ω) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
@@ -302,7 +304,7 @@ theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVar
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.HeldPinned (v :: held) Ω' := by
+      Env.HeldPinned Γ (v :: held) Ω' := by
   rw [operandWithSymbols_eq_self] at hbc
   obtain ⟨Ω', v, he, hi, hb, ht, ⟨hout, hv⟩, hP⟩ :=
     operand_sim_held_realization_of_namespace

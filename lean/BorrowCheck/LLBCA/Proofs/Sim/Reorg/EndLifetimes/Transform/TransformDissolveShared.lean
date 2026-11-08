@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformDissolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveValue
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -719,6 +720,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     (hδ : BC.LftLive Γ δ)
     (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
     (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
+    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
     (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P (.deref δ) out' π' ∧
@@ -847,7 +849,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       hsource hloanc hallow hinner ih =>
       subst hsource
       obtain ⟨π_lc, vis_lc, β₀c, v_l₀, hloan₀, hα₀β₀, -⟩ :=
-        hwf.sbToSl hroot
+        hwf.sbToSl_le hcl hroot
       have hloanPath : π_outc = π_lc := hwf.slUnique hloan₀ hloanc
       subst π_outc
       have hloanValue := EnvRead.det hloan₀ hloanc
@@ -1002,7 +1004,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       EnvRead Ω₂ π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
       BC.LftLive Γ α₀)
-    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
+    (hcl : Env.wfCtx Γ Ω = Γ) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -1012,17 +1014,20 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         BC.LftLe Γ (some α₀) β' ∧
         SharedSubtypeVT D Δ Γ v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
+  have hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live := fun x hx => by
+    have h := (Env.wfCtx_live_iff Γ Ω x).2 (Or.inr hx)
+    rwa [hcl] at h
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'
   obtain ⟨π_ls, vis_s, β, v_l, hloans, hα₀β, hshared⟩ :=
-    hwf.sbToSl hsource
+    hwf.sbToSl_le (Env.wfCtx_le_of_eq hcl) hsource
   have hα₀Live : BC.LftLive Γ α₀ := hlive hsource hborrow'
   have husable : UsableSharedLifetime Γ β := ⟨α₀, hα₀Live, hα₀β⟩
   obtain ⟨π_l', vis_t, γ, v_l', hloan', hβγ, hvcorr⟩ :=
     hcorr.sharedLoanTarget hloans husable
   have hrootLoan := hloans.append (.shrLoan rfl rfl (.base rfl rfl))
   have hwfl := Env.wellFormed_read_at hwf.bindingsWf hrootLoan hwf.declsWf
-  rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwfl
+  rw [hcl] at hwfl
   refine ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
   cases hvcorr with
   | outer heq =>

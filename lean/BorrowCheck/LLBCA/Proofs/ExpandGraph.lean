@@ -96,11 +96,20 @@ theorem Value.Expand.eq_expandFn {s : SymbolId} {b : Bool} {v v' : Value}
   | box h h' _ ih => subst h h'; rw [Value.expandFn, ih]
   | adtCons h h' hlen _ ih =>
       subst h h'
-      rw [Value.expandFn, if_pos rfl, map_eq_of_getElem hlen ih]
-  | adt h h' hτs hlen _ ih =>
+      rw [Value.expandFn, if_pos rfl, if_pos rfl, map_eq_of_getElem hlen ih]
+  | adt h h' hθ hτs hlen _ ih =>
       subst h h'
-      rw [Value.expandFn, if_neg Bool.false_ne_true, BC.Values.Expand.eq_map hτs,
-        map_eq_of_getElem hlen ih]
+      rw [Value.expandFn, if_neg Bool.false_ne_true, if_neg Bool.false_ne_true,
+        BC.Values.Expand.eq_map hτs, map_eq_of_getElem hlen ih]
+      cases hθ with
+      | none => rfl
+      | @some a c hr =>
+          obtain ⟨a₁, a₂⟩ := a
+          obtain ⟨c₁, c₂⟩ := c
+          obtain ⟨h₁, h₂⟩ := hr
+          dsimp only at h₁ h₂
+          subst h₁
+          rw [Option.map_some, BC.Value.Expand.eq_expandFn h₂]
   | botNone h h' => subst h h'; rw [Value.expandFn]
   | botSome h h' _ ih => subst h h'; rw [Value.expandFn, ih]
   | fnPtr h h' h₀ h₁ =>
@@ -246,7 +255,7 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       rw [Value.expandFn]
       exact .box rfl rfl (ih' _ (by simp only [Value.box.sizeOf_spec]; omega) hw)
   | adt T n cons αs τs vs =>
-      obtain ⟨-, hws, hτs⟩ := hw
+      obtain ⟨⟨Td, -, -, hα, -⟩, hws, hτs⟩ := hw
       rw [Value.expandFn]
       cases cons with
       | true =>
@@ -254,9 +263,14 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
           exact .adtCons rfl rfl (by simp only [List.length_map])
             (hlist vs (by simp only [Value.adt.sizeOf_spec]; omega) hws)
       | false =>
-          rw [if_neg Bool.false_ne_true]
-          exact .adt rfl rfl (bc_expands s b (fun τ hτ => (hτs τ hτ).closed))
+          rw [if_neg Bool.false_ne_true, if_neg Bool.false_ne_true]
+          refine .adt rfl rfl ?_ (bc_expands s b (fun τ hτ => (hτs τ hτ).closed))
             (by simp only [List.length_map]) (hlist vs (by simp only [Value.adt.sizeOf_spec]; omega) hws)
+          cases αs with
+          | none => exact .none
+          | some hd =>
+              obtain ⟨αs, θ₀⟩ := hd
+              exact .some ⟨rfl, bc_expand s b (hα αs θ₀ rfl).2.2.1⟩
   | bot ov τ =>
       cases ov with
       | none => rw [Value.expandFn]; exact .botNone rfl rfl

@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The kill-step carry across a call
 
@@ -221,8 +223,8 @@ theorem Env.KillCarry.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset L
     {Ξ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) [hc : LftSubstCompat σ Ξ.thaw]
     (hsep : LftSubstSep σ Ω.hidden) (N : Finset Lifetime)
     (hpre : ∀ a, a ∉ N → σ a ∈ L → σ a = a)
-    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N Ω.hidden (Env.outFrames^[k + 1] Ω))
-    (hnewR : ∀ k, Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) N (Env.outFrames^[k + 1] Ω)) :
+    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N Ω.hidden (Env.outFrames^[k] Ω))
+    (hnewR : ∀ k, Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) N (Env.outFrames^[k] Ω)) :
     Env.KillCarry D Δ L Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) := by
   refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
   swap
@@ -280,13 +282,13 @@ theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Life
   refine Env.KillCarry.substCompat σ (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη)))
     {α} (fun a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) (fun k => ?_)
     fun k => ?_
-  · have h := Env.SimInvariant.callerKillSteps_thaw hinv {α} (k + 1)
+  · have h := Env.SimInvariant.callerKillSteps_thaw hinv {α} k
     rwa [Finset.sdiff_eq_self_of_disjoint (Finset.disjoint_singleton_left.mpr hnot)] at h
   · have horc : Env.OuterRevealedCovered D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
     exact ((horc.revealPayload fun a ha => by
         obtain rfl := Finset.mem_singleton.mp ha
-        exact ⟨hnot, hαH⟩).iterate_outFrames (k + 1)).mono
+        exact ⟨hnot, hαH⟩).iterate_outFrames k).mono
       (BC.Ctx.Le.extend_thaw Γ Ω.hidden) (Finset.Subset.refl _)
 
 /-- **The carry of `Eval-Call-Body-Return`**, from the carry of the body one frame deeper. The
@@ -313,31 +315,30 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
     (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live) :
     Env.KillCarry D Δ Γ.frozen Γ Ω Γ Ω'' := by
+  have hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames := by
+    rw [hfin_out, popFrame_outFrames, hr_out, Env.outFrames_eq_of_afterCurFrame hrest_out]
+  have hle_e := BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
+    he_live'
+  have hle_b := BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
+    hfin_live hfin_live'
+  have hL : ∀ {F : Finset Lifetime}, F ⊆ Γ.frozen → F ⊆ Γ.live :=
+    fun hF => hF.trans fun _ ha => Γ.frozenLive ha
   refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
   swap
   · have h_e : Env.RevealPayload D Δ (Γ_e.thaw.extend Ω_e.hidden []) F
-        (Env.outFrames^[k + 1 + 1] Ω_e) := by
-      rw [Env.iterate_outFrames_succ, he_out, Env.iterate_outFrames_succ, hargs_out]
-      rw [Env.iterate_outFrames_succ] at h
-      exact h.mono (BC.Ctx.Le.thaw_extend_mono hentry
-        (fun a ha => hargs_hid a (he_hid a ha)) he_live he_live') (Finset.Subset.refl _)
-    have h_b := hbody.2 (k + 1) F (hF.trans fun _ ha => Γ.frozenLive ha) h_e
-    rw [Env.iterate_outFrames_succ, hfin_out, popFrame_outFrames, hr_out,
-      Env.outFrames_eq_of_afterCurFrame hrest_out]
-    rw [Env.iterate_outFrames_succ, Env.iterate_outFrames_succ] at h_b
-    exact h_b.mono (BC.Ctx.Le.thaw_extend_mono hreturn
-      (fun a ha => hrest_hid ▸ hfin_hid a ha) hfin_live hfin_live') (Finset.Subset.refl _)
-  have h_e : Env.CallerKillSteps D Δ Γ_e.thaw F Ω_e.hidden (Env.outFrames^[k + 1 + 1] Ω_e) := by
-    rw [Env.iterate_outFrames_succ, he_out, Env.iterate_outFrames_succ, hargs_out]
-    rw [Env.iterate_outFrames_succ] at h
-    exact h.mono_ctx (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha))
-      he_live he_live') fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
-  have h_b := hbody.1 (k + 1) F (hF.trans fun _ ha => Γ.frozenLive ha) h_e
-  rw [Env.iterate_outFrames_succ, hfin_out, popFrame_outFrames, hr_out,
-    Env.outFrames_eq_of_afterCurFrame hrest_out]
-  rw [Env.iterate_outFrames_succ, Env.iterate_outFrames_succ] at h_b
-  exact h_b.mono_ctx (BC.Ctx.Le.thaw_extend_mono hreturn
-    (fun a ha => hrest_hid ▸ hfin_hid a ha) hfin_live hfin_live')
+        (Env.outFrames^[k + 1] Ω_e) := by
+      rw [Env.iterate_outFrames_succ, he_out]
+      exact (h.iterate_of_outFrames_eq hargs_out k).mono hle_e (Finset.Subset.refl _)
+    have h_b := hbody.2 (k + 1) F (hL hF) h_e
+    rw [Env.iterate_outFrames_succ] at h_b
+    exact (h_b.iterate_of_outFrames_eq hfin k).mono hle_b (Finset.Subset.refl _)
+  have h_e : Env.CallerKillSteps D Δ Γ_e.thaw F Ω_e.hidden (Env.outFrames^[k + 1] Ω_e) := by
+    rw [Env.iterate_outFrames_succ, he_out]
+    exact (h.iterate_congr_outFrames hargs_out k).mono_ctx hle_e
+      fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
+  have h_b := hbody.1 (k + 1) F (hL hF) h_e
+  rw [Env.iterate_outFrames_succ] at h_b
+  exact (h_b.iterate_congr_outFrames hfin k).mono_ctx hle_b
     fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
 
 end BorrowCheck.LLBCA.Call

@@ -188,17 +188,20 @@ theorem Value.sharedCore_toBC
           | none =>
               obtain ⟨_, _, hshape, _⟩ := hw
               cases hshape.mpr rfl
-          | some as =>
+          | some hdr =>
+            obtain ⟨as, θ₀⟩ := hdr
             cases ηs with
             | cons η ηs =>
+                -- the shared core is the pinned initial header, below the current one
                 simp only [Value.sharedCore_adt_hidden, Value.toBC]
-                exact .refl rfl
+                obtain ⟨_, _, _, hαs, _⟩ := hw
+                simpa only [coeLft_eq_map] using (hαs as θ₀ rfl).2.2.2
             | nil =>
               obtain ⟨Td, hT, hshape, hαs, hτs, hc, -, hnc, hlen, hcompat, htyped, -, -⟩ := hw
               have hex : Td.ctorExists n = [] :=
                 List.eq_nil_of_length_eq_zero (hnc rfl).1.symm
-              simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
-                at hlen hcompat htyped
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+                List.map_nil] at hlen hcompat htyped
               cases ζ with
               | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
               | none =>
@@ -206,7 +209,7 @@ theorem Value.sharedCore_toBC
               apply BC.SubtypeM.transRule hcore
               rw [coeLft_eq_map]
               refine .consAdt rfl rfl hT
-                (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
+                (by simpa [List.bind_eq_flatMap, List.pure_def] using (hαs as θ₀ rfl).1) rfl
                 (fun _ _ => .refl rfl) hc hex rfl (by simpa using hlen) ?_
               intro i hi
               have hiv : i < vs.length := by simpa only [List.length_map] using hi
@@ -466,19 +469,16 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
           rw [Value.sharedCore_adt_none]
           exact BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
             (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2 i hi)))
-      | some as =>
+      | some hdr =>
+          obtain ⟨as, θ₀⟩ := hdr
           have hstruct : (BC.Value.cons T n args (vs.map (Value.sharedCore D))).AllValidLifetimes Γ :=
             BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
-              (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2.2 i hi)))
+              (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2.2.2 i hi)))
           cases cons with
           | true =>
               rw [Value.sharedCore_adt_true]
               exact hstruct
           | false =>
-              have hfold : (BC.Value.adt T (as.map BC.LftVar.ofOpt) args).AllValidLifetimes Γ := by
-                refine BC.Value.AllValidLifetimes_adt.mpr ⟨fun α hα => ?_, h.2.1⟩
-                obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα
-                exact BC.LftLiveOptV_ofOpt.mpr (h.1 a ha)
               cases ηs with
               | nil =>
                   cases ζ with
@@ -486,11 +486,11 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
                       rw [Value.sharedCore_adt_nil]
                       exact hstruct
                   | some ζ =>
-                      rw [Value.sharedCore_adt_anchor, coeLft_eq_map]
-                      exact hfold
+                      rw [Value.sharedCore_adt_anchor]
+                      exact h.2.2.1
               | cons η ηs =>
-                  rw [Value.sharedCore_adt_hidden, coeLft_eq_map]
-                  exact hfold
+                  rw [Value.sharedCore_adt_hidden]
+                  exact h.2.2.1
   | bot child τ =>
       cases child with
       | none => exact .bot rfl

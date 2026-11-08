@@ -348,7 +348,7 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, fun _ => ⟨rfl, rfl, rfl⟩, ?_⟩, hvs, hargs⟩
   dsimp only
   intro fs' he'
-  simp only [Option.getD_none] at he'
+  simp only [Option.map_none, Option.getD_none] at he'
   have hlenf : fs.length = fs'.length := by
     rw [← he, ← he']
     simp only [BC.TypeDecl.fieldTypes, List.length_map]
@@ -459,7 +459,8 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
   | copy hop hp hc hΩ =>
       intro h hs
       subst hΩ
-      exact h.copy hp.read_at_output hc (hs.1.read hp.read_at_output)
+      -- TODO(selfref): P2r(stage 6): Op-Copy's premise is read in `Γ^Ω` (L3); lower it to `Γ`.
+      exact h.copy hp.read_at_output (by sorry) (hs.1.read hp.read_at_output)
   | lit hop hv hΩ | literalValue hop hv hΩ =>
       intro h hs
       subst hv; subst hΩ

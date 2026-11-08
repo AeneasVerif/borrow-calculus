@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

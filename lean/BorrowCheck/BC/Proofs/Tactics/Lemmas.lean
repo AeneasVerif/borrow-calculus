@@ -653,6 +653,18 @@ theorem lftLe_freshBelow_extend_of_mem {Γ' : LftCtx} {βs : List Lifetime}
     List.mem_filterMap]
   exact Or.inr ⟨⟨_, hab, rfl⟩, ha, hb⟩
 
+/-- *Well-formed existential lifetimes*, constructor by constructor and field by
+    field (the form `bc_wf` checks, splitting the concrete lists). -/
+theorem wfExists_of_forall {T_d : TypeDecl}
+    (h : ∀ C ∈ T_d.constructors, ∀ f ∈ C.fields,
+      C.exists.toFinset ∩ f.type.restrictedLfts = ∅) :
+    T_d.WfExists := by
+  intro n hn k hk
+  have hc : T_d.ctorExists n = T_d.constructors[n].exists := by
+    simp [TypeDecl.ctorExists, TypeDecl.ctor, List.getElem?_eq_getElem hn]
+  rw [hc]
+  exact h _ (List.getElem_mem hn) _ (List.getElem_mem hk)
+
 end BorrowCheck.BC.Tactics
 
 end

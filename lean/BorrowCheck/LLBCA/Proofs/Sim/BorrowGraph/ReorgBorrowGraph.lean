@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.EnlargeRead
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -360,7 +362,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       rw [ih.1] at hmem
       exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
-  | adt hv hw _ _ hlenτ htypes hlen hfields _ ih =>
+  | adt hv hw _ _ hlenτ htypes _ hlen hfields _ ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -804,10 +806,10 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
           · intro a h
             simpa only [Value.ZeroBound, Value.zeroLoans] using h
           · simpa only [Value.BorrowBound] using hb.read hr
-  | @unfold _ π T _ αs τs υs ηs γs ζ φ ρ hp _ _ _ _ hρ _ hw =>
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ _ hρ _ hw =>
       have hr := EnvRead.rename ρ hp.borrowGraph_read
       have hold := (Value.rename_borrowBound ρ
-        (.adt T 0 false (some αs) τs υs ηs ζ φ) (R := R)).2 (hb.read hp.borrowGraph_read)
+        (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) (R := R)).2 (hb.read hp.borrowGraph_read)
       apply Env.BorrowBound.write (hb.rename ρ) hw hr
       · intro a h
         simpa only [Value.ZeroBound, Value.zeroLoans, Value.rename] using h

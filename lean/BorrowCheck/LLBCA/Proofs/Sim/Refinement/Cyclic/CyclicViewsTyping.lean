@@ -16,13 +16,15 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
+    (αs : Option AdtHeader) (τs : List BC.Value) (vs : List Value) :
     (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false =>
       cases αs with
       | none => simp only [Value.toBC, BC.Value.shape]
-      | some αs => simp only [Value.toBC, BC.Value.shape]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, BC.Value.shape]
   | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem ml_shape (vis : Bool) (ℓ : LoanId) (α₀ α : Lifetime)

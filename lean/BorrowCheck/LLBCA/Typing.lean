@@ -7,6 +7,7 @@
 module
 
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.LLBCA.Anchors
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -16,7 +17,7 @@ namespace BorrowCheck.LLBCA
 /-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
 @[typst "jallvalid" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, Value.AllValidLifetimes (Γ.extend Ω.hidden []) p.2
+  ∀ p ∈ Ω.bindings, Value.AllValidLifetimes (Env.hctx Γ Ω) p.2
 
 mutual
 /-- `v` with the lifetime of every hidden shared loan replaced by `∅`. -/
@@ -112,17 +113,18 @@ def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
 def Value.FrozenLifetimesH (Γ : BC.LftCtx) (X : List Lifetime) (v : Value) : Prop :=
   Value.AllValidLifetimes (Γ.frozenOnly.extend X []) v.eraseHiddenLoanLifetimes.eraseCyclicSets
 
-/-- **Invariant (outer frames are frozen).** Under the ambient lifetime context `Γ`, the
-    lifetimes that BC sees in every named binding outside the current frame, and the initial
-    lifetimes of its borrows and loans that BC sees (`Value.initLfts`), are frozen.
+/-- **Invariant (outer frames are frozen)** `outer_frozen(Γ, Ω)`. The lifetimes that BC sees in
+    every named binding outside the current frame, and the initial lifetimes of its borrows and
+    loans that BC sees (`Value.initLfts`), are frozen in the hidden extension `Γ^Ω`.
 
     A lifetime the caller still relies on must, from the callee's point of view,
-    outlive the callee's body — which is exactly what `Γ.frozen` means. See
+    outlive the callee's body — which is exactly what `Γ.frozen` means; a hidden initial
+    lifetime is frozen when a frozen anchor reaches it (`frz(Γ, Ω)`). See
     `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pouterfrozen" [true, true] false]
-def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+def Env.OuterFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ x v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings →
-    v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen
+    v.toBC.lifetimes ∪ v.initLfts ⊆ (Env.hctx Γ Ω).frozen
 
 /-! ### DocGen annotations -/
 

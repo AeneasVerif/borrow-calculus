@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 /-!
 # The kill-step carry across an rvalue
 
@@ -28,7 +30,7 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Li
   refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩
   swap
   · have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
-    rcases EnvWrite.iterate_outFrames hr hw (k + 1) with heq | ⟨π', hr', hw'⟩
+    rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
     · rw [heq]
       exact hk.mono hle (Finset.Subset.refl _)
     · refine (Env.RevealPayload.envWrite hr' hw' fun root root' hl hrd hwr =>
@@ -41,7 +43,7 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Li
           exact ⟨rfl, hc.symm⟩
       | _ => simp [Value.childAt] at hc
   have hk' := hk.mono_hidden (Y := Ω'.hidden) hhid
-  rcases EnvWrite.iterate_outFrames hr hw (k + 1) with heq | ⟨π', hr', hw'⟩
+  rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
   · rw [heq]
     exact hk'
   · refine hk'.wrap (e₀ := .loan) hr' hw' ?_ rfl (fun h => by cases h)

@@ -14,6 +14,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

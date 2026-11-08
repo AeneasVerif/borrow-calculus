@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -52,20 +54,21 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
 theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
     (hT : D.HasTypeDecl T T_d)
-    (hr : EnvRead Ω π (.adt T c false αs τs vs [] none φ))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs [] none φ))
-    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ))
-    (hHL : (Value.adt T c false αs τs vs [] none φ).HiddenLive Γ) :
-    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs [] none φ)
+    (hr : EnvRead Ω π (.adt T c false (some (αs, θ₀)) τs vs [] none φ))
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false (some (αs, θ₀)) τs vs [] none φ))
+    (hal : Value.AllValidLifetimes Γ (.adt T c false (some (αs, θ₀)) τs vs [] none φ))
+    (hHL : (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).HiddenLive Γ) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false (some (αs, θ₀)) τs vs [] none φ)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   have hex := hwf.adt_ctorExists_nil hT
   obtain ⟨T_d', hT', hshape, hαs, hτs, hclt, -, -, hlen, hcompat, htyped, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
   subst T_d'
-  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil] at hlen hcompat htyped
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some, List.map_nil]
+    at hlen hcompat htyped
   let targetTypes := T_d.fieldTypes c αs τs []
   have hlenT : vs.length = targetTypes.length := hlen
   let Good := fun (outs : List Value) (i : Nat)
@@ -107,7 +110,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
           BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
-            (Values.AllValidLifetimes.get hal.2.2.2 i hiSource)
+            (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)
             (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
@@ -145,7 +148,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Values.toBC_map_eq hlenTarget (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.1))
   have hheader : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαs αs rfl], hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [(hαs αs θ₀ rfl).1], hτs.symm⟩,
+      (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlayout :
       (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
         D Δ.toBC :=

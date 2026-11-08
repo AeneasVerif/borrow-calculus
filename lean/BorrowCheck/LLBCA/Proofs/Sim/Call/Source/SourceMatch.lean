@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 
+attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -50,7 +52,7 @@ theorem source_match_folded
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
-    ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
+    ∃ (c : Nat) (cons : Bool) (αs' : Option AdtHeader)
       (τs' : List BC.Value) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool),
       c < T_d.constructors.length ∧
       Place Γ E p .immut (.adt T c cons αs' τs' vs ηs ζ φ) π_v ∧
@@ -109,7 +111,7 @@ theorem source_match_folded
     (`γ⃗ = []`), and the branch runs in `Γ` on the refined environment. -/
 theorem evalStmt_match_unhidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {n : Nat} {s : BC.Statement} {o : Outcome} {p : BC.Place} {T : String} {c : Nat}
-    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {cons : Bool} {αs? : Option AdtHeader} {τs : List BC.Value}
     {vs : List Value} {ζ : Option Lifetime} {φ : Bool} {π : Path} {Ω_l : Env}
     {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (hs : s = .match p branches)
