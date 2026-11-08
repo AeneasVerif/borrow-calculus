@@ -764,7 +764,7 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx} {Δc : BC.TyVarCtx}
   induction hcopy with
   | symbolic hv =>
       subst hv
-      exact ⟨_, .symbolic rfl rfl, .refl rfl⟩
+      exact ⟨_, .symbolic rfl rfl, .refl⟩
   | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
       subst hv
       obtain ⟨τ'₀, hc₀, hs₀⟩ := ih₀
@@ -772,13 +772,13 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx} {Δc : BC.TyVarCtx}
       exact ⟨_, .ifThenElse rfl rfl hc₀ hc₁, .ifThenElse rfl rfl hs₀ hs₁⟩
   | lit hτ =>
       subst_vars
-      exact ⟨_, .lit rfl rfl, .refl rfl⟩
+      exact ⟨_, .lit rfl rfl, .refl⟩
   | var hτ hconstraint =>
       subst_vars
-      exact ⟨_, .var rfl rfl hconstraint, .refl rfl⟩
+      exact ⟨_, .var rfl rfl hconstraint, .refl⟩
   | shrBorrow hτ =>
       subst_vars
-      exact ⟨_, .shrBorrow rfl rfl, .refl rfl⟩
+      exact ⟨_, .shrBorrow rfl rfl, .refl⟩
   | tuple hτ hcomponents ih =>
       subst_vars
       rename_i τs
@@ -798,13 +798,13 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx} {Δc : BC.TyVarCtx}
       subst_vars
       obtain ⟨τ', hcopy, hsub⟩ := ih
       exact ⟨τ', .shrLoan rfl hcopy,
-        .shrLoanRight rfl rfl hsub.of_empty_alpha⟩
+        .shrLoanRightOld rfl rfl hsub.of_empty_alpha⟩
   | fnPtr hv =>
       subst hv
-      exact ⟨_, .fnPtr rfl rfl, .refl rfl⟩
+      exact ⟨_, .fnPtr rfl rfl, .refl⟩
   | adt hv hd hC hlen hargs =>
       subst hv
-      exact ⟨_, .adt rfl rfl hd hC hlen hargs, .refl rfl⟩
+      exact ⟨_, .adt rfl rfl hd hC hlen hargs, .refl⟩
   | cons hτ hcomponents ih =>
       subst_vars
       rename_i υs
@@ -816,7 +816,7 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx} {Δc : BC.TyVarCtx}
       exact ⟨.cons _ _ _ υs',
         .cons rfl rfl hlen (fun i hi => by
           simpa [υs'] using (ih i hi).choose_spec.1),
-        .cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) hlen.symm (fun i hi => by
+        .cons rfl rfl rfl (fun j _ => BC.Compat.reflOld rfl) hlen.symm (fun i hi => by
           have hiSource : i < υs.length := by omega
           simpa [υs'] using (ih i hiSource).choose_spec.2)⟩
 
@@ -1043,7 +1043,7 @@ private theorem BCValueAllFrozenDeep.allFrozen :
     intro n C τs τ _ _ ihop Γ h
     simp only [BCValueAllFrozenDeep] at h
     simp only [BC.Value.AllFrozen]
-    obtain ⟨βs, ⟨_, _, hdisj⟩, _, hfz, hτs, hτ⟩ := h
+    obtain ⟨βs, _, ⟨_, _, hdisj⟩, _, hfz, hτs, hτ⟩ := h
     have hfresh : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n C τs τ).lifetimes := by
       intro β hβ hmem
       have : β ∈ βs.toFinset ∩ (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
@@ -1577,7 +1577,7 @@ private theorem Value.SharedCopyFrozenResult.ifThenElse
   have hcompat' : CompatType D out τ' := by
     simpa only [CompatType, hto] using hcompat
   have hwrap : (Value.ifThenElse s b out τ' τ').WellFormed D Δ Γ ∅ :=
-    ⟨houtWf, hwOther, hcompat', .refl rfl, hwOther⟩
+    ⟨houtWf, hwOther, hcompat', .refl, hwOther⟩
   refine ⟨.ifThenElse s b out τ' τ',
     .ifThenElse rfl rfl hc hcOther hlOther, ?_, ?_,
     wf_consAnon_ifThenElse hw hwrap ⟨houtLive, hlOther, hlOther⟩
@@ -1598,21 +1598,26 @@ private theorem Value.SharedCopyFrozenResult.ifThenElse
     simp only [Value.Frozen] at hsource ⊢
     exact ⟨hfr hsource.1 hviews.1, hτ', hτ'⟩
 
+/-- The `k`-th instantiated field type is the `σ`-instance of the `k`-th
+    declared field type, for `σ = T_d.substParams αs τs`. -/
+theorem BC.TypeDecl.getElem_fieldTypes {T_d : BC.TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat}
+    (hk : k < (T_d.fieldTypes n αs τs).length) :
+    (T_d.fieldTypes n αs τs)[k] =
+      BC.Value.subst (T_d.substParams αs τs)
+        ((T_d.ctor n).fields[k]'(by rw [BC.TypeDecl.length_fieldTypes] at hk; exact hk)).type := by
+  simp [BC.TypeDecl.fieldTypes, BC.Constructor.types]
+
 /-- Inverting the validity of the lifetimes of a folded ADT type. -/
 private theorem BC.Value.AllValidLifetimes.adt_inv {Γ : LftCtx} {T : String}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : BC.Value.AllValidLifetimes Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)) :
     (∀ i (hi : i < αs.length), BC.LftLiveOpt Γ αs[i]) ∧
       (∀ j (hj : j < τs.length), BC.Value.AllValidLifetimes Γ τs[j]) := by
-  cases h with
-  | adt he hα hτ =>
-      injection he with hT hαs hτs
-      have hαs' := List.map_injective_iff.mpr (fun a b h => BC.LftVar.ofOpt_inj.mp h) hαs
-      subst hαs' hτs
-      exact ⟨hα, hτ⟩
-  | lit he | var he | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-  | resBorrow he | resLoan he | box he | cons he | bot he | symbolic he | ifThenElse he
-  | fnPtr he => cases he
+  obtain ⟨hα, hτ⟩ := BC.Value.AllValidLifetimes_adt.mp h
+  refine ⟨fun i hi => ?_, fun j hj => hτ _ (List.getElem_mem hj)⟩
+  have hmem := hα _ (List.mem_map_of_mem (f := BC.LftVar.ofOpt) (List.getElem_mem hi))
+  simpa using hmem
 
 /-- Copying a value **through a shared view**.
 
@@ -1887,7 +1892,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
               (BC.SubtypeM.toSharedAny htype)
           obtain ⟨out, hcopyOut, htoOut, hfrOut, hwfOut⟩ :=
             recurse hwf hclosed hacyc (hread.append (Read.var rfl rfl (Read.base rfl rfl)))
-              hal hrelInner (allValid_of_allFrozen hclC hfrozenC) hcopyBC
+              hal hrelInner (allValid_of_allFrozen hfrozenC) hcopyBC
               (by apply Prod.Lex.left; simp; omega)
           have houtFrozen : out.Frozen Γ :=
             hfrOut hfrozenInner (BC.Value.AllFrozen.toDeep τ_c hclC hfrozenC)
@@ -2059,13 +2064,13 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
             exact hshared.wf_fwd hD hwfv.2.2.1
           have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
-            ⟨.refl rfl, .refl rfl, hwfτb, hwfτb⟩
+            ⟨.refl, .refl, hwfτb, hwfτb⟩
           have halCopied : copied.AllValidLifetimes Γ :=
             ⟨by
                 exact BC.LftLiveOptV_free.mp halτ.unfoldStep.1,
               halτ.unfoldStep.2,
               by
-                exact BC.LftLiveOptV_free.mp halτ.unfoldStep.1,
+                exact BC.LftLiveOpt_some.mpr (BC.LftLiveOptV_free.mp halτ.unfoldStep.1),
               halτ.unfoldStep.2⟩
           obtain ⟨π_l, visL, γ, v_l, hloan, hα₀γ, hrel₀⟩ :=
             hwf.sbToSl hread
@@ -2260,13 +2265,10 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
           cases α with
           | none => simp at hsource
           | some a =>
-              obtain ⟨b, hb, hlive⟩ := (BC.Value.AllValidLifetimes_shrBorrow.mp halτ).1
-              cases b with
-              | none => simp [BC.LftVar.ofOpt] at hb
-              | some b =>
-                  simp [BC.LftVar.ofOpt] at hb
-                  subst hb
-                  exact (hdead.not_live hlive).elim
+              have hlive := (BC.Value.AllValidLifetimes_shrBorrow.mp halτ).1
+              simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def,
+                BC.LftLiveOptV_free] at hlive
+              exact (hdead.not_live hlive).elim
       | var hsource htarget hconstraint => simp_all
       | lit _ _ => simp_all
       | tuple _ _ _ _ => simp_all
@@ -2275,14 +2277,25 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
       | fnPtr _ _ => simp_all
       | adt _ _ _ _ _ _ => simp_all
       | cons _ _ _ _ => simp_all
-  | @adt _ _ _ T T_d n c αs? τs αs' τs' τf vs hv hτ hd hlenα hlenτ hcompatτ hn hτf hlen
-      hrels =>
+  | @adt _ _ _ T T_d n c αs? τs αs' τs' σf vs hv hτ hd hlenα hlenτ hcompatτ hn hσf hlen₀
+      hrels₀ =>
       /- The copy is folded and re-annotated with the view's arguments
          (`Copy-Adt`). Each field is copied through its instantiated declared
          field type, which is copyable since the view is; the BC copy of that
          type is a subtype of it, which types the copied field. -/
       subst hv
       subst hτ
+      obtain ⟨τf, hτf⟩ : ∃ τf, T_d.fieldTypes n αs' τs' = τf := ⟨_, rfl⟩
+      have hlen : vs.length = τf.length := by
+        rw [← hτf, BC.TypeDecl.length_fieldTypes]
+        exact hlen₀
+      have hrels : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+          SharedSubtypeVT D Δ Γ vs[k] τf[k] := by
+        intro k hk hk'
+        subst hτf hσf
+        rw [BC.TypeDecl.getElem_fieldTypes]
+        exact hrels₀ k hk
+      clear hrels₀
       have hτsWf := hsourceWf.2.2
       have hviewCl' := hviewCl
       obtain ⟨-, hτs'Cl⟩ := hviewCl'
@@ -2305,7 +2318,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
           have hvalidF : ∀ k (hk : k < τf.length), BC.Value.AllValidLifetimes Γ τf[k] := by
             intro k hk
             subst hτf
-            refine BC.TypeDecl.fieldTypes_allLive hD hd (fun α hα => ?_) (fun τ hτ => ?_) n
+            refine BC.TypeDecl.fieldTypes_allLive (fun α hα => ?_) (fun τ hτ => ?_) n
               (List.getElem_mem hk)
             · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hα
               exact hαlive i hi
@@ -2450,10 +2463,15 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
           refine ⟨.adt T n false (some (αs₀.map some)) τs' outs,
             .adt rfl rfl hlenOut.symm
               (fun i hi => hcopyOut i hi (by omega)) hd (by simp) hlenτ hcompatτ
-              (fun _ => ⟨αs₀.map some, rfl, hlenα, hn, halτ, fun τf' hτf' k hk hk' => by
-                rw [hτf] at hτf'
-                subst hτf'
-                exact (hfieldsTy k hk hk').1⟩),
+              (fun _ => ⟨αs₀.map some, rfl, hlenα, hn, halτ, fun σ' hσ' k hk hk' => by
+                subst hσ'
+                have hkF : k < τf.length := by
+                  rw [← hτf, BC.TypeDecl.length_fieldTypes]
+                  exact hk'
+                have hty := (hfieldsTy k hk hkF).1
+                subst hτf
+                rw [BC.TypeDecl.getElem_fieldTypes] at hty
+                exact hty⟩),
             (by
               simp only [Value.toBC]
               rw [coe_list_ofOpt]),
@@ -2830,31 +2848,30 @@ theorem operand_sim_held_realization_of_namespace
       P (Env.consAnonList held Ω) →
       OpSimHeldWithNamespace D Δ Γ ν P held Ω op τ Ω_r' := by
   induction hbc with
-  | literalValue hop hτ hΩ' =>
+  | literalValue hop hτ =>
       intro held Ω hinv hΩ hP
-      subst hop; subst hτ; subst hΩ'
+      subst hop; subst hτ
       simpa [hΩ] using hchoices.literalValue hinv hP
   | move hop hacc hmv hwr =>
       intro held Ω hinv hΩ hP
       subst hop
       rw [← hΩ] at hacc hwr
       exact hchoices.move hinv hP hacc hmv hwr
-  | copy hop hacc hcp hΩ' =>
+  | copy hop hacc hcp =>
       intro held Ω hinv hΩ hP
       subst hop
-      subst hΩ'
       rw [← hΩ] at hacc
       simpa [hΩ] using hchoices.copy hinv hP hacc hcp
-  | lit hop hτ hΩ' =>
+  | lit hop hτ =>
       intro held Ω hinv hΩ hP
       subst hop
       subst hτ
-      subst hΩ'
       simpa [hΩ] using hchoices.lit hinv hP
-  | tuple hop hτ henvs hfirst hlast htypes hsteps ih =>
+  | tuple hop hτ hops htypes henvs hfirst hlast hsteps ih =>
       intro held Ω hinv hΩ hP
       subst hop
       rename_i ops τs Ωs
+      subst hops
       classical
       have build : ∀ i, (hi : i ≤ ops.length) →
           ∃ (vals : List Value) (envs : List Env) (cur : Env),
@@ -3041,11 +3058,27 @@ theorem operand_sim_held_realization_of_namespace
             · intro i hi hi'
               simpa only [List.getElem_map, Value.toBCWithSymbols] using htos i (by omega))
       · exact hchoices.tuple (by simpa [consAnonList_append] using hPFinal)
-  | cons hop hτ hd hn hlenτ hτargsWf henvs
-      hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
+  | cons hop hτ hd hn hlenτ hτargsWfIdx hm hops htypes henvs
+      hfirst hlast hsteps hσ hcompatσ ih =>
       intro held Ω hinv hΩ hP
       subst hop
-      rename_i T n τargs ops υs τf Ωs T_d
+      rename_i T n m τargs ops υs Ωs T_d σ
+      subst hops
+      have hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ := by
+        intro τ hτ'
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ'
+        exact hτargsWfIdx j hj
+      obtain ⟨τf, hfieldTypes⟩ :
+          ∃ τf, T_d.fieldTypes n T_d.emptyLftArgs τargs = τf := ⟨_, rfl⟩
+      have hlenf : υs.length = τf.length := by
+        rw [← hfieldTypes, BC.TypeDecl.length_fieldTypes]
+        omega
+      have hcompatBC : ∀ k (hk : k < υs.length), BC.Compat D τf[k] υs[k] := by
+        intro k hk
+        subst hfieldTypes hσ
+        rw [BC.TypeDecl.getElem_fieldTypes]
+        exact hcompatσ k (by omega)
+      clear hcompatσ
       classical
       have build : ∀ i, (hi : i ≤ ops.length) →
           ∃ (vals : List Value) (envs : List Env) (cur : Env),
@@ -3239,10 +3272,14 @@ theorem operand_sim_held_realization_of_namespace
       refine ⟨cur,
         .adt T n true none τargs vals,
         ?_, ?_, ?_, ?_, ?_⟩
-      · exact EvalOp.cons rfl rfl hd hn hlenτ
-          hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
-          hfieldTypes (by omega)
-          (fun k hk => hcompat k hk (by omega))
+      · exact EvalOp.cons rfl rfl hlenEnvs henvFirst.symm hd hn hlenτ
+          (fun j hj => hτargsWf _ (List.getElem_mem hj)) rfl (by omega)
+          (fun k hk => by
+            have hck := hcompat k hk (by omega)
+            subst hfieldTypes
+            rw [BC.TypeDecl.getElem_fieldTypes] at hck
+            exact hck)
+          hlenVals hevals (by simp [henvLast])
       · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt

@@ -199,7 +199,7 @@ theorem EnvWrite.current_constructor_refines
     (hnonempty : α ≠ none)
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
@@ -212,8 +212,8 @@ theorem EnvWrite.current_constructor_refines
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hD hT hc
-      (by simpa only [List.length_map] using hlenα.symm) hwr hal.2.2.2 hborrowWf.2.2.2
+    hacc.write_constructor_refinement hT hc
+      (by simpa only [List.length_map] using hlenα.symm) hlenτ hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

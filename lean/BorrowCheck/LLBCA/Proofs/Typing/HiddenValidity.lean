@@ -137,7 +137,7 @@ theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
       ⟨h.1, g.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
         Value.AllValidLifetimesH.of_erase (v := w) h.2.2.2.2.2.2 g.2.2.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h, g =>
-      ⟨h.1, h.2.1, Value.AllValidLifetimesH.of_erase (v := w) h.2.2.1 g.2.2.1,
+      ⟨(BC.LftLiveOpt_some.mpr h.1), (BC.LftLiveOpt_some.mpr h.2.1), Value.AllValidLifetimesH.of_erase (v := w) h.2.2.1 g.2.2.1,
         h.2.2.2.1, h.2.2.2.2⟩
   | .fakeMutLoan _ w, h, g => ⟨h.1, Value.AllValidLifetimesH.of_erase (v := w) h.2 g.2⟩
   | .shrLoan false _ _ w, h, g => ⟨g.1, Value.AllValidLifetimesH.of_erase (v := w) h.2 g.2⟩
@@ -199,10 +199,10 @@ theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
       ⟨h.1, fun _ hγ => by simp at hγ, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
         Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
-      ⟨h.1, h.2.1, Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.1,
+      ⟨(BC.LftLiveOpt_some.mp h.1), (BC.LftLiveOpt_some.mp h.2.1), Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.1,
         h.2.2.2.1, h.2.2.2.2⟩
   | .fakeMutLoan _ w, h => ⟨h.1, Value.AllValidLifetimesH.eraseHidden (v := w) h.2⟩
-  | .shrLoan false _ _ w, h => ⟨trivial, Value.AllValidLifetimesH.eraseHidden (v := w) h.2⟩
+  | .shrLoan false _ _ w, h => ⟨.inl rfl, Value.AllValidLifetimesH.eraseHidden (v := w) h.2⟩
   | .shrLoan true _ _ w, h => ⟨h.1, Value.AllValidLifetimesH.eraseHidden (v := w) h.2⟩
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _ none, h => h
@@ -232,8 +232,8 @@ theorem liveOptH_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
   rcases α with _ | α
-  · trivial
-  · exact hlive α h
+  · exact BC.LftLiveOpt_none
+  · exact BC.LftLiveOpt_some.mpr (hlive α (BC.LftLiveOpt_some.mp h))
 
 private theorem bcMono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) {τ : BC.Value}
@@ -299,7 +299,7 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
         bcMono hl h.2.2.1, bcMono hl h.2.2.2.1, bcMono hl h.2.2.2.2.1, bcMono hl h.2.2.2.2.2.1,
         Value.AllValidLifetimesH.toValid hl (v := w) h.2.2.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
-      ⟨liveOptH_mono hl h.1, liveOptH_mono hl h.2.1,
+      ⟨hl _ (BC.LftLiveOpt_some.mp h.1), hl _ (BC.LftLiveOpt_some.mp h.2.1),
         Value.AllValidLifetimesH.toValid hl (v := w) h.2.2.1,
         bcMono hl h.2.2.2.1, bcMonoAll hl h.2.2.2.2⟩
   | .fakeMutLoan _ w, h =>

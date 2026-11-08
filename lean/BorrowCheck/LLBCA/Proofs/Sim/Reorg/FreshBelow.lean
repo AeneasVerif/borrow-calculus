@@ -101,13 +101,16 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ
     · cases h
       exact hγ hβ
     · cases h with
-      | mem hn => exact hn (Finset.mem_insert_of_mem hβ)
+      | mem he hn =>
+          cases he
+          exact hn (Finset.mem_insert_of_mem hβ)
+      | empty he => cases he
   ext x
   · simp only [LftCtx.killSet, LftCtx.freshBelow, Finset.mem_filter, Finset.mem_insert,
       Finset.mem_singleton, exists_eq_left]
     constructor
     · rintro ⟨rfl | hx, hn⟩
-      · exact absurd (.refl rfl) hn
+      · exact absurd (.refl) hn
       · exact hx
     · intro hx
       exact ⟨Or.inr hx, hbelow x hx⟩
@@ -119,7 +122,7 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ
     constructor
     · rintro ⟨hx | ⟨l, _, rfl⟩, hn⟩
       · exact hx
-      · exact absurd (Or.inl (.refl rfl)) hn
+      · exact absurd (Or.inl (.refl)) hn
     · intro hx
       exact ⟨Or.inl hx, fun h => h.elim (hbelow _ (Γ.liveValid x hx).1)
         (hbelow _ (Γ.liveValid x hx).2)⟩
@@ -216,26 +219,30 @@ theorem Write.allValid {Γ : LftCtx} :
 private theorem Env.allValid_lookup {Γ : LftCtx} {Ω : Env} {i : Nat} {τ : Value}
     (hΩ : Env.AllValidLifetimes Γ Ω) (hl : Ω.lookup i = some τ) : τ.AllValidLifetimes Γ := by
   obtain ⟨⟨x, τ'⟩, hget, rfl⟩ := Option.map_eq_some_iff.mp hl
-  exact hΩ _ (List.mem_of_getElem? hget)
+  exact hΩ x τ' (List.mem_of_getElem? hget)
 
 theorem EnvWrite.allValid {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {τ_n : Value}
     (h : EnvWrite Ω π τ_n Ω') (hΩ : Env.AllValidLifetimes Γ Ω)
     (hn : τ_n.AllValidLifetimes Γ) : Env.AllValidLifetimes Γ Ω' := by
-  obtain ⟨hl, hw, rfl⟩ := h
+  obtain ⟨hπ, rfl, hl, hw⟩ := h
+  subst hπ
   have hτ' := Write.allValid hw hn (Env.allValid_lookup hΩ hl)
-  intro q hq
+  intro x τ₀ hq
   unfold Env.update at hq
   split at hq
-  · rcases List.mem_or_eq_of_mem_set hq with hq | rfl
-    · exact hΩ q hq
-    · exact hτ'
-  · exact hΩ q hq
+  · rcases List.mem_or_eq_of_mem_set hq with hq | hq
+    · exact hΩ x τ₀ hq
+    · cases hq
+      exact hτ'
+  · exact hΩ x τ₀ hq
 
 private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option Lifetime}
     (hd : LftDead Γ α) (hv : LftLiveOpt Γ α) : α = none := by
   cases hd with
-  | mem hn => exact absurd hv hn
-  | empty => rfl
+  | mem h hn =>
+      subst h
+      exact absurd (LftLiveOpt_some.mp hv) hn
+  | empty h => exact h
 
 private theorem LftLiveNonempty.freshBelow {Γ : LftCtx} {γ : Lifetime} :
     ∀ {α : Option Lifetime}, LftLiveNonempty Γ α → LftLiveNonempty (Γ.freshBelow γ) α
@@ -248,7 +255,7 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
         Access (Γ.freshBelow γ) τ ps k τ' ps' := by
   intro τ ps k τ' ps' h
   induction h with
-  | base h₁ h₂ h₃ => intro _ _; exact .base h₁ h₂ h₃
+  | base h₁ h₂ h₃ => intro _ _; exact .baseOld h₁ h₂ h₃
   | derefBox hv h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
@@ -258,7 +265,7 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_mutBorrow] at hτ
-      refine .derefMutBorrow rfl h₁ h₂ ?_ (ih hk hτ.2.2)
+      refine .derefMutBorrowOld rfl h₁ h₂ ?_ (ih hk hτ.2.2)
       rcases hk with rfl | rfl
       · exact Or.inl rfl
       · exact Or.inr (Or.inl rfl)
@@ -266,7 +273,7 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_shrBorrow] at hτ
-      refine .derefSharedBorrow rfl h₁ h₂ ?_ (ih hk hτ.2)
+      refine .derefSharedBorrowOld rfl h₁ h₂ ?_ (ih hk hτ.2)
       rcases hk with rfl | rfl
       · rcases hcap with h | ⟨β, h, -⟩
         · cases h
@@ -279,17 +286,17 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
       rw [LftVar.monadLift_eq_ofOpt, LftLiveOptV_ofOpt] at hτ
       have hnone := LftDead.eq_none_of_valid hdead hτ.1
       subst hnone
-      exact .enterMutableLoan rfl .empty h₁ h₂ (ih hk hτ.2)
+      exact .enterMutableLoanOld rfl (.empty rfl) h₁ h₂ (ih hk hτ.2)
   | enterSharedLoan hv hne h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_shrLoan] at hτ
-      exact .enterSharedLoan rfl hne h₁ h₂ (ih hk hτ.2)
+      exact .enterSharedLoanOld rfl hne h₁ h₂ (ih hk hτ.2)
   | enterReservedLoan hv hlive _ h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_resLoan] at hτ
-      refine .enterReservedLoan rfl hlive.freshBelow ?_ h₁ h₂ (ih hk hτ.2.2.2.1)
+      refine .enterReservedLoanOld rfl hlive.freshBelow ?_ h₁ h₂ (ih hk hτ.2.2.2.1)
       rcases hk with rfl | rfl
       · exact Or.inl rfl
       · exact Or.inr (Or.inl rfl)
@@ -297,18 +304,18 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_tuple] at hτ
-      exact .fieldTuple rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
+      exact .fieldTupleOld rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
   | fieldCons hv hget h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
       rw [Value.AllValidLifetimes_cons] at hτ
-      exact .fieldCons rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
+      exact .fieldConsOld rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
 
 theorem EnvAccess.freshBelow {Γ : LftCtx} {γ : Lifetime} {Ω : Env} {p : Place} {k : Capa}
     {τ' : Value} {π : Path} (hk : k = .mut ∨ k = .immut) (h : EnvAccess Γ Ω p k τ' π)
     (hΩ : Env.AllValidLifetimes Γ Ω) : EnvAccess (Γ.freshBelow γ) Ω p k τ' π := by
-  obtain ⟨hf, hl, ha, hπ⟩ := h
-  exact .base hf hl (Access.freshBelow ha hk (Env.allValid_lookup hΩ hl)) hπ
+  obtain ⟨hp, hπ, hf, hl, ha⟩ := h
+  exact .base hp hπ hf hl (Access.freshBelow ha hk (Env.allValid_lookup hΩ hl))
 
 theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Lifetime} :
     ∀ {Ω : Env} {op : Operand} {τ : Value} {Ω' : Env},
@@ -320,19 +327,16 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
       intro hΩ
       exact ⟨.move hop (EnvAccess.freshBelow (Or.inl rfl) hacc hΩ) hm hw,
         hw.allValid hΩ (Value.AllValidLifetimes_bot.mpr trivial)⟩
-  | copy hop hacc hc hΩ' =>
+  | copy hop hacc hc =>
       intro hΩ
-      subst hΩ'
-      exact ⟨.copy hop (EnvAccess.freshBelow (Or.inr rfl) hacc hΩ) hc rfl, hΩ⟩
-  | lit hop hτ hΩ' =>
+      exact ⟨.copy hop (EnvAccess.freshBelow (Or.inr rfl) hacc hΩ) hc, hΩ⟩
+  | lit hop hτ =>
       intro hΩ
-      subst hΩ'
-      exact ⟨.lit hop hτ rfl, hΩ⟩
-  | literalValue hop hτ hΩ' =>
+      exact ⟨.lit hop hτ, hΩ⟩
+  | literalValue hop hτ =>
       intro hΩ
-      subst hΩ'
-      exact ⟨.literalValue hop hτ rfl, hΩ⟩
-  | tuple hop hτ henvs h0 hlast htypes _ ih =>
+      exact ⟨.literalValue hop hτ, hΩ⟩
+  | tuple hop hτ hops htypes henvs h0 hlast _ ih =>
       intro hΩ
       rename_i Ωs _
       have hvalid : ∀ i (hi : i < Ωs.length), Env.AllValidLifetimes Γ Ωs[i] := by
@@ -342,13 +346,13 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
         | succ i ihi =>
             intro hi
             exact (ih i (by omega) (ihi (by omega))).2
-      refine ⟨.tuple hop hτ henvs h0 hlast htypes
+      refine ⟨.tuple hop hτ hops htypes henvs h0 hlast
         (fun i hi => (ih i hi (hvalid i (by omega))).1), ?_⟩
       rw [← hlast]
       exact hvalid _ (by omega)
-  | cons hop hτ hdecl hn hlτ hwτ henvs h0 hlast htypes _ hf hlenf hcompat ih =>
+  | cons hop hτ hdecl hn hlτ hwτ hm hops hυs henvs h0 hlast _ hσ hcompat ih =>
       intro hΩ
-      rename_i Ωs T_d hsteps
+      rename_i Ωs T_d σ hsteps
       have hvalid : ∀ i (hi : i < Ωs.length), Env.AllValidLifetimes Γ Ωs[i] := by
         intro i
         induction i with
@@ -356,9 +360,8 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
         | succ i ihi =>
             intro hi
             exact (ih i (by omega) (ihi (by omega))).2
-      refine ⟨.cons hop hτ hdecl hn hlτ
-        hwτ henvs h0 hlast htypes (fun i hi => (ih i hi (hvalid i (by omega))).1) hf hlenf
-        hcompat, ?_⟩
+      refine ⟨.cons hop hτ hdecl hn hlτ hwτ hm hops hυs henvs h0 hlast
+        (fun i hi => (ih i hi (hvalid i (by omega))).1) hσ hcompat, ?_⟩
       rw [← hlast]
       exact hvalid _ (by omega)
 

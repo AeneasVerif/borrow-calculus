@@ -208,7 +208,7 @@ theorem Env.WellFormed.snapshot_bounds_read
       crb := fun hq => by
         have h := htable.crb (hr.append hq)
         rwa [ha] at h
-      ready := fun hq => (hlive.read hq).2.1
+      ready := fun hq => (BC.LftLiveOpt_some.mp ((hlive.read hq).2.1))
       ctx := htable.ctx
       erase := htable.erase
       eraseLe := htable.eraseLe

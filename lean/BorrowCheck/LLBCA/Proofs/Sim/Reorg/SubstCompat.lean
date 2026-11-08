@@ -90,24 +90,30 @@ theorem BC.LftLe.substLifetimesTight (σ : Lifetime → Lifetime)
     BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ)
       (α.map σ) (β.map σ) := by
   induction h with
-  | refl heq => exact .refl (congrArg (Option.map σ) heq)
+  | refl heq => exact .reflOld (congrArg (Option.map σ) heq)
   | assum hmem => exact .assum (Finset.mem_image.mpr ⟨_, hmem, rfl⟩)
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       apply BorrowCheck.BC.LftLe.deadLe
       cases hd with
-      | mem hnot =>
-          exact .mem (fun hlive => hnot (BC.LftLive.substLifetimesTight_inv hlive))
-      | empty => exact .empty
+      | mem hdeq hnot =>
+          cases hdeq
+          exact .mem rfl (fun hlive => hnot (BC.LftLive.substLifetimesTight_inv hlive))
+      | empty hdeq =>
+          cases hdeq
+          exact (.empty rfl)
 
 theorem BC.LftDead.substLifetimesTight (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
     {α : Option Lifetime} (h : BC.LftDead Γ α) :
     BC.LftDead (BC.LftCtx.substLifetimesTight σ Γ) (α.map σ) := by
   cases h with
-  | mem hnot =>
-      exact .mem (fun hlive => hnot (BC.LftLive.substLifetimesTight_inv hlive))
-  | empty => exact .empty
+  | mem hdeq hnot =>
+      cases hdeq
+      exact .mem rfl (fun hlive => hnot (BC.LftLive.substLifetimesTight_inv hlive))
+  | empty hdeq =>
+      cases hdeq
+      exact (.empty rfl)
 
 theorem BC.LftComp.substLifetimesTight (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
@@ -132,7 +138,7 @@ private theorem BC.LftLe.substLifetimesTight_live_inv
   induction h with
   | refl heq =>
       intro γ hγ hlive
-      exact ⟨γ, heq ▸ hγ, .refl rfl, hlive⟩
+      exact ⟨γ, heq ▸ hγ, .refl, hlive⟩
   | assum hmem =>
       intro γ hγ hlive
       obtain ⟨c, hcst, heq⟩ := Finset.mem_image.mp hmem
@@ -160,7 +166,7 @@ theorem BC.LftLe.substLifetimesTight_inv
   by_cases hlive : BC.LftLive Γ α
   · obtain ⟨δ, hδ, hαδ, _⟩ := BC.LftLe.substLifetimesTight_live_inv h α rfl hlive
     exact .trans hαδ (hc.lftLe δ β (Option.some.inj hδ).symm)
-  · exact .deadLe (.mem hlive)
+  · exact .deadLe (.mem rfl hlive)
 
 theorem BC.LftCtx.substLifetimesTight_eq {σ : Lifetime → Lifetime}
     {Γ : LftCtx} (h : LftSubstCompat σ Γ) (hfrozenLive : Γ.frozen ⊆ Γ.live) :
@@ -273,7 +279,7 @@ theorem BC.LftCtx.mem_frozen_of_substLifetimesTight {σ : Lifetime → Lifetime}
 theorem LftSubstCompat.of_injective {σ : Lifetime → Lifetime} {Γ : LftCtx}
     (hinjective : Function.Injective σ) : LftSubstCompat σ Γ where
   live := fun _ _ hσ hδ => hinjective hσ ▸ hδ
-  lftLe := fun _ _ hσ => .refl (by rw [hinjective hσ])
+  lftLe := fun _ _ hσ => .reflOld (by rw [hinjective hσ])
 
 theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
     {α β : Lifetime}
@@ -284,7 +290,7 @@ theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
     by_cases hγ : γ = α
     · subst hγ
       by_cases hδ : δ = γ
-      · exact .refl (congrArg some hδ.symm)
+      · exact .reflOld (congrArg some hδ.symm)
       · rw [hσ, hfix δ hδ] at hσγδ
         exact hσγδ ▸ heq.1
     · by_cases hδ : δ = α
@@ -292,7 +298,7 @@ theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
         rw [hfix γ hγ, hσ] at hσγδ
         exact hσγδ ▸ heq.2
       · rw [hfix γ hγ, hfix δ hδ] at hσγδ
-        exact .refl (congrArg some hσγδ)
+        exact .reflOld (congrArg some hσγδ)
   exact ⟨fun γ δ hσγδ hδ => (hle δ γ hσγδ.symm).live hδ, hle⟩
 
 end BorrowCheck.LLBCA

@@ -196,7 +196,7 @@ private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · subst j
     have hvalue := (List.getElem?_eq_some_iff.mp hget).2
     simpa only [List.getElem_set_self, hvalue] using hsub
-  · exact .refl (by simp [Ne.symm hji])
+  · exact .reflOld (by simp [Ne.symm hji])
 
 /-- A fixed-context refinement of the replacement's BC image lifts
     through an arbitrary value write. Opaque retained values leave the image
@@ -218,32 +218,32 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl rfl) hb
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl) hb
       | true =>
           simpa only [Value.toBC, if_true] using
-            BC.SubtypeM.ifThenElse (s := s) rfl rfl hb (.refl rfl)
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl hb (.refl)
   | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Α
       cases res with
       | false =>
           cases vis with
-          | false => exact .refl (by simp only [Value.toBC])
-          | true => exact .refl (by simp only [Value.toBC])
+          | false => exact .reflOld (by simp only [Value.toBC])
+          | true => exact .reflOld (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (ih (hread.after_step rfl) hback hsw.1 _) (.refl rfl)
+          exact .resLoan rfl rfl (.refl) (.refl) (.refl)
+            (ih (hread.after_step rfl) hback hsw.1 _) (.refl)
   | @cyclicResLoan source new target c c' vis ℓ β₀ β f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Α
       cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
-      | true => exact .refl (by simp only [Value.toBC])
+      | false => exact .reflOld (by simp only [Value.toBC])
+      | true => exact .reflOld (by simp only [Value.toBC])
   | activatedResLoan hv hP hout hi ih | activatedResBorrow hv hP hout hi ih =>
       subst_vars
       intro Α
-      exact .refl (by simp only [Value.toBC])
+      exact .reflOld (by simp only [Value.toBC])
   | base hP hout =>
       subst_vars
       have heq := Read.det hread (.base rfl rfl)
@@ -257,7 +257,7 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       intro Α
-      exact .refl (by simp only [Value.toBC])
+      exact .reflOld (by simp only [Value.toBC])
   | derefBox hv hP hout hinner ih =>
       subst_vars
       intro Α
@@ -267,13 +267,13 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst_vars
       intro Α
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl rfl (.refl) (.refl)
         (ih (hread.after_step rfl) hback hsw.2.1 _)
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       intro Α
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) (ih (hread.after_step rfl) hback hsw Α)
+      exact .mutLoan rfl rfl (.refl) (ih (hread.after_step rfl) hback hsw Α)
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
       subst_vars
       intro Α
@@ -282,7 +282,7 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | false => simpa only [Value.toBC] using hb Α
       | true =>
           simp only [Value.toBC]
-          exact .shrLoan rfl rfl (.refl rfl) (hb (insert α Α))
+          exact .shrLoanOld rfl rfl .refl (hb (insert α Α))
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       intro Α
@@ -302,11 +302,11 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases cons with
       | false =>
           cases αs with
-          | none => exact .refl (by simp only [Value.toBC])
-          | some αs => exact .refl (by simp only [Value.toBC])
+          | none => exact .reflOld (by simp only [Value.toBC])
+          | some αs => exact .reflOld (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+          refine .cons rfl rfl rfl (fun _ _ => .refl)
             (by simp) ?_
           intro j hj
           simpa only [List.getElem_map] using
@@ -408,7 +408,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .ifThenElse rfl rfl
             (ih hw hwf.1 (by simpa only [Value.loanSet, Value.loans] using hvalid)
-              hsub hback hsv.1) (.refl rfl)
+              hsub hback hsv.1) (.refl)
       | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -428,7 +428,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hsv.2.2.2.2.1
           have hwf' := hwf.2.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.2.1.weak hD) Γ ∅
-          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+          refine .resLoan rfl rfl (.refl) (.refl) (.refl)
             ?_ (List.prefix_refl _) hwf.2.2.2.2.2.2.1 ?_ ?_ ?_
             hwf.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hid] using hs
@@ -454,7 +454,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.1.weak hD) Γ Α
-          exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (hb.trans hwf.2.2.2)
+          exact .activatedResLoan rfl rfl (.refl) hwf.1 hs (hb.trans hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResBorrow source inner old P Q a b p f hv hP hr ih =>
       subst_vars
@@ -466,7 +466,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback (hwf.2.1.weak hD) Γ Α
-          exact .activatedResBorrow rfl rfl (.refl rfl) hs (hb.trans hwf.2.2)
+          exact .activatedResBorrow rfl rfl (.refl) hs (hb.trans hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | base hP hv =>
       subst_vars
@@ -506,7 +506,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact hvalid (by simpa only [Value.loanSet_mutBorrow] using
               Finset.mem_insert_of_mem hj)
           have hs := ih hw hwf.2.2.2.1 hv hsub hback hsv.2.2.2.2
-          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          exact .mutBorrow rfl rfl (.refl) (.refl)
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
       | deadMutBorrow | deadShrBorrow
       | base | var | derefBox
@@ -524,7 +524,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hinnerRead : Read (.shrLoan vis ℓ α inner) [.loan] inner :=
             .shrLoan rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv.2
-          refine .shrLoan rfl rfl (.refl rfl) ?_ ?_
+          refine .shrLoan rfl rfl (.refl) ?_ ?_
           · intro hhidden
             rcases hwf.1 hhidden with ⟨hfalse, hdead⟩ | ⟨β, hβ, hle, hlive⟩
             · cases hfalse
@@ -542,7 +542,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hv'
           injection hp'
           subst_vars
-          exact .fakeMutLoan rfl rfl (.refl rfl)
+          exact .fakeMutLoan rfl rfl (.refl)
             (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2)
       | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
@@ -567,7 +567,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (BC.Subtype.forgettable_leftRecCS
               hb (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
-          exact .botBotValue rfl rfl (.refl rfl) hs hf hc
+          exact .botBotValue rfl rfl (.refl) hs hf hc
       | deadMutBorrow | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -593,7 +593,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hf := transportForgettableBackward hD hwf' hcv rfl
             (BC.Subtype.forgettable_leftRecCS hb (hf₀.toBC hwfI))
           have hc := CompatType.subtype hD hct₀ hs hwfI.to_allowDead hwf'
-          exact .deadMutBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (.refl rfl) hs hf hc
+          exact .deadMutBorrowValue rfl rfl (BC.LftLe.refl) (.refl) (.refl) hs hf hc
       | deadShrBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -619,7 +619,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hf := transportForgettableBackward hD hwf' hcv rfl
             (BC.Subtype.forgettable_leftRecCS hb (hf₀.toBC hwfI))
           have hc := CompatType.subtype hD hct₀ hs hwfI.to_allowDead hwf'
-          exact .deadShrBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) hs hf hc
+          exact .deadShrBorrowValue rfl rfl (BC.LftLe.refl) (.refl) hs hf hc
       | deadMutBorrow
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -677,12 +677,12 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
             simpa only [Value.loanSet, Value.loans] using hvalid
           obtain ⟨T_d, hT, hshape, hαs, hτs, hcBound, hfields⟩ := hwf.1
-          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ (by simp)
+          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl) ?_ (by simp)
             (subtype_set_fields hget hvalid' hs) ?_
           · intro xs ys hx hy
             have he := Option.some.inj (hx.symm.trans hy)
             cases he
-            exact .refl rfl
+            exact .refl
           · intro hcons
             have hsome : ∃ ls, αs = some ls := by
               cases αs with
@@ -692,10 +692,18 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               | some ls => exact ⟨ls, rfl⟩
             obtain ⟨ls, rfl⟩ := hsome
             refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, ?_⟩
-            intro τf hτf j hj hj'
+            intro σ hσ j hj hj'
             simp only [Option.getD_some] at hfields
-            obtain ⟨hlen, hcompat, htypes⟩ := hfields τf hτf
-            have htype := htypes hcons j (by simpa using hj) hj'
+            obtain ⟨hlen, hcompat, htypes⟩ := hfields _ rfl
+            have hjf : j < (T_d.fieldTypes n ls τs).length := by
+              rw [BC.TypeDecl.length_fieldTypes]
+              exact hj'
+            have htype := htypes hcons j (by simpa using hj) hjf
+            have hft : (T_d.fieldTypes n ls τs)[j] =
+                BC.Value.subst σ (T_d.ctor n).fields[j].type := by
+              subst hσ
+              simp [BC.TypeDecl.fieldTypes, BC.Constructor.types]
+            rw [hft] at htype
             by_cases hji : j = i
             · subst j
               rw [List.getElem_set_self]

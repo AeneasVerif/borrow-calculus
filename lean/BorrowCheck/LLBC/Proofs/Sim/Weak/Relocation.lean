@@ -188,7 +188,7 @@ theorem extract_heads_forward
   have hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) (Ω.update i out) := .base hl hw rfl
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   by_cases hunder : Path.IsPrefix ⟨i, Pi⟩ π
   · obtain ⟨S, hS⟩ := PathElems.isPrefix_exists_append hunder.2
     have hπ : π = (⟨i, Pi⟩ : Path) ++ S := congrArg₂ Path.mk hunder.1.symm hS
@@ -237,7 +237,7 @@ theorem extract_heads_back
   have hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) (Ω.update i out) := .base hl hw rfl
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   rcases ρ with ⟨j, Q⟩
   cases j with
   | zero =>
@@ -269,7 +269,7 @@ theorem EnvWrite.weak_extract
   have hv := hs.read hr
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hτ hr hcompat
   cases π with
   | mk i Pi =>

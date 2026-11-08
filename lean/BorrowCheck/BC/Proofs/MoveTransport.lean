@@ -56,8 +56,9 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     (hmv : Value.isMoveable D Δ (.adt T (αs.map LftVar.ofOpt) τs))
     (n : Nat) {σ : Value} (hσ : σ ∈ T_d.fieldTypes n αs τs) :
     σ.isMoveable D Δ := by
-  obtain ⟨_, T_dm, C, hdm, hmove, hsel⟩ := Value.isMoveable_adt.mp hmv
+  obtain ⟨_, T_dm, C, hdm, hmove, -, hsel⟩ := Value.isMoveable_adt.mp hmv
   rw [hdm.unique hd] at hmove
+  rw [TypeDecl.fieldTypes_eq_substDecl] at hσ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
   have hwfT := hD.typeDecl hd
   have hctor : T_d.ctor n ∈ T_d.constructors := by
@@ -66,7 +67,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : f.isMoveable D T_d.tyVarCtxMove :=
-    hwfT.2.2.2.1 C hmove _ hctor f hf
+    hwfT.2.2.2.1.types hmove hctor hf
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
   simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union,
@@ -160,9 +161,9 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | tuple he | adt he | cons he | consAdt _ he | adtStruct _ he | adtStructAdt _ he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -206,7 +207,7 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             subst he
             simp only [Value.isMoveable_tuple] at hmv
             exact Or.inr fun i hi =>
-              ⟨μs[i], .refl rfl, hmv _ (List.getElem_mem hi)⟩
+              ⟨μs[i], .refl, hmv _ (List.getElem_mem hi)⟩
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
@@ -236,9 +237,9 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | adt he | cons he | consAdt _ he | adtStruct _ he | adtStructAdt _ he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -282,7 +283,7 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | refl he =>
             subst he
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
-            exact Or.inr ⟨Or.inl hmv.1, τ_i, .refl rfl, hmv.2⟩
+            exact Or.inr ⟨Or.inl hmv.1, τ_i, .refl, hmv.2⟩
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
@@ -295,7 +296,7 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hβnone, hmv'⟩ := hmv
             subst hβnone
-            exact Or.inr ⟨Or.inr (.leDead .empty hlft), _, hsub.toSubtype, hmv'⟩
+            exact Or.inr ⟨Or.inr (.leDead (.empty rfl) hlft), _, hsub.toSubtype, hmv'⟩
         | mutLoanDeadLeft he₀ he₁ hdead hsub =>
             injection he₀ with heα heτ
             rw [LftVar.monadLift_inj] at heα
@@ -319,9 +320,9 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv'
         | mutBorrow he | shrBorrow he | shrLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | tuple he | adt he | cons he | consAdt _ he | adtStruct _ he | adtStructAdt _ he
         | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -353,7 +354,7 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             subst he
             simp only [Value.isMoveable_resLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, rfl, hmvf⟩ := hmv
-            exact Or.inr ⟨.empty, _, .refl rfl, .mutLoan rfl rfl hmvf⟩
+            exact Or.inr ⟨(.empty rfl), _, .refl, .mutLoan rfl rfl hmvf⟩
         | bot he ht hf hc =>
             subst he
             exact Or.inl hf
@@ -364,8 +365,8 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             subst_free
             simp only [Value.isMoveable_resLoan, LftVar.monadLift_eq_none] at hmv
             rw [hmv.2.1] at hb
-            have hd := LftDead.leDead LftDead.empty hb
-            exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl (by decide) hd hf.toSubtype, hmv.2.2⟩
+            have hd := LftDead.leDead (LftDead.empty rfl) hb
+            exact Or.inr ⟨hd, _, .mutLoanDeadLeftOld rfl rfl (by decide) hd hf.toSubtype, hmv.2.2⟩
         | resLoanLeft he hpc hcf hcs hce hforget' hsub =>
             injection he
             subst_free
@@ -375,10 +376,10 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             · /- The guard of the activated loan is below the reserved one's own
                  mutable borrow, so the reserved loan is forgettable. -/
               refine Or.inl (.resLoan rfl ?_ hforget)
-              exact .subtype (.mutBorrow (β := none) rfl rfl (.deadLe .empty) (.refl rfl) hcs)
+              exact .subtype (.mutBorrow (β := none) rfl rfl (.deadLe (.empty rfl)) (.refl) hcs)
                 hforget'.of_empty_alpha
             · rcases hd with rfl | hd
-              · exact Or.inr ⟨.empty, hwitness⟩
+              · exact Or.inr ⟨(.empty rfl), hwitness⟩
               · exact Or.inr ⟨hd, hwitness⟩
         | resLoanRight ht hd hpc hcf hsub =>
             subst ht
@@ -403,9 +404,9 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             simp only [Value.isMoveable_shrLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨rfl, hmv⟩ := hmv
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | tuple he | adt he | cons he | consAdt _ he | adtStruct _ he | adtStructAdt _ he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he
         | resBorrow he | resBorrowLeft he => cases he
   exact key (sizeOf τ + 1) (Nat.lt_succ_self _) h hmv
@@ -454,7 +455,7 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | refl he =>
             subst he
             simp only [Value.isMoveable_shrLoan, LftVar.monadLift_eq_none] at hmv
-            exact Or.inr ⟨Or.inl hmv.1, τ_i, .refl rfl, hmv.2⟩
+            exact Or.inr ⟨Or.inl hmv.1, τ_i, .refl, hmv.2⟩
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
@@ -467,9 +468,9 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             simp only [Value.isMoveable_shrLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hβnone, hmv'⟩ := hmv
             subst hβnone
-            exact Or.inr ⟨Or.inr (.leDead .empty hlft), _,
+            exact Or.inr ⟨Or.inr (.leDead (.empty rfl) hlft), _,
               (hsub.retarget_alpha
-                (AlphaRetarget.same.insert_dead LftDead.empty)).toSubtype, hmv'⟩
+                (AlphaRetarget.same.insert_dead (LftDead.empty rfl))).toSubtype, hmv'⟩
         | shrLoanDeadLeft he₀ he₁ hdead hsub =>
             injection he₀ with heα heτ
             rw [LftVar.monadLift_inj] at heα
@@ -493,13 +494,13 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv'
         | shrLoanSubsumed _ _ hmem _ _ =>
             /- `Subtype-SharedLoan-Subsumed` needs an enclosing target-side shared
                loan, and the index is empty here. -/
             exact absurd hmem (Finset.notMem_empty _)
         | mutBorrow he | shrBorrow he | mutLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | tuple he | adt he | cons he | consAdt _ he | adtStruct _ he | adtStructAdt _ he
         | mutLoanDeadLeft he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -548,7 +549,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             subst he
             simp only [Value.isMoveable_cons] at hmv
             exact fun k hk =>
-              Or.inl ⟨μs[k], .refl rfl, hmv _ (List.getElem_mem hk)⟩
+              Or.inl ⟨μs[k], .refl, hmv _ (List.getElem_mem hk)⟩
         | bot he _ hf hcompat hwb =>
             subst he
             have hcl := (Compat.closed_iff hD hcompat).mp hwb.closed
@@ -565,7 +566,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 hmv _ (List.getElem_mem (by omega))⟩
-        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hfeq hlenυ hfields =>
+        | consAdt _ he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hfeq hlenυ hfields =>
             injection he₀ with hT hn' hτ heμ
             subst hT; subst hn'; subst hτ; subst heμ; subst he₁
             obtain rfl := hd.unique hdg
@@ -591,9 +592,9 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
-              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead (LftDead.empty rfl))) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | tuple he | adt he | adtStruct he | adtStructAdt he
+        | tuple he | adt he | adtStruct _ he | adtStructAdt _ he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -645,10 +646,10 @@ theorem Value.isMoveable_sanitize {D : DeclCtx} {Δ : TyVarCtx} (τ : Value) :
       simp only [Value.sanitize]
       exact .tuple rfl (fun i hi => by
         simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi))
-  | adt hv hd hmove _ ih =>
+  | adt hv hd hmove harity _ ih =>
       subst hv
       simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
-      exact .adt rfl hd hmove (fun j hj hC => by
+      exact .adt rfl hd hmove (by simpa using harity) (fun j hj hC => by
         simpa only [List.getElem_map] using ih j (by simpa only [List.length_map] using hj) hC)
   | cons hv _ ih =>
       subst hv

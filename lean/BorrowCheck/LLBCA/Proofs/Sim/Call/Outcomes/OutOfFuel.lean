@@ -30,13 +30,13 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := ops.length) (Ωs := Ωs) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk x τ hget
     exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
-      Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
+      .refl (.loopOutOfFuel rfl rfl rfl) ?_
     · rw [hbody]
       rfl
     · simp [Outcome.isUnit]
@@ -67,7 +67,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   let Ω_c := FunDecl.envCall f_d σ υs
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
@@ -81,7 +81,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
-      Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
+      .refl (.loopOutOfFuel rfl rfl rfl) ?_
     · rw [hbody]
       rfl
     · simp [Outcome.isUnit]

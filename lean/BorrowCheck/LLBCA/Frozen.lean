@@ -45,7 +45,11 @@ namespace BorrowCheck.LLBCA
     (`BC.LftVar.toFree?`), a bound lifetime being seen as `∅`, which is not
     frozen. The binder of a function pointer is opened with fresh lifetimes,
     which are frozen in the extended context (`BC.LftCtx.addFrozen`): they are
-    instantiated with frozen lifetimes when the pointer is called. -/
+    instantiated with frozen lifetimes when the pointer is called. The opened
+    constraints are the coercion (`BC.LftOptConstraint.toVar`) of constraints
+    `C_o` between optional free lifetimes (coercion artefact of the
+    ⚠ Convention): a function pointer whose opened constraints leave a bound
+    lifetime is not frozen. -/
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -72,9 +76,9 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
   | .fnPtr n C τs τ =>
-      ∃ βs : List Lifetime,
+      ∃ (βs : List Lifetime) (C_o : List BC.LftOptConstraint),
         BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) ∧
-        BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) ∧
+        BC.LftVarConstraint.openBody (βs.map some) C = C_o.map BC.LftOptConstraint.toVar ∧
         (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs.map some) C),
           α ∈ (Γ.addFrozen βs).frozen) ∧
         (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.openBody (βs.map some))) ∧

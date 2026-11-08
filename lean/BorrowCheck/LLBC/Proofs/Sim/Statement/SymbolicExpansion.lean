@@ -321,7 +321,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
   cases v with
   | lit tag lv =>
       simp only [Value.expandFn]
-      exact ⟨hw, .refl rfl⟩
+      exact ⟨hw, .refl⟩
   | fnPtr f τs τ_fn τ_fn_0 =>
       obtain ⟨hwτs, hwτ, f_d, hf, ⟨n, κs, hcs⟩, hlτ, hc₀, hw₀⟩ := hw
       have hc := metadata_compat s b τ_fn hwτ.toV
@@ -334,7 +334,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hv
       simp only [Value.expandFn, Value.toBC]
-      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl rfl⟩
+      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl⟩
   | tuple vs =>
       obtain ⟨hnew, hcomp⟩ := values_weak_compat hD s b vs hw
       simp only [Value.expandFn, Value.toBC]
@@ -576,16 +576,16 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             exact wellFormed_expand hD s b (hw.2.2 τ₀ h₀)
       | true =>
           simp only [↓reduceIte]
-          exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2
+          exact adt_weak_compat hD hw rfl (fun _ _ => .refl) hnew hcomp hw.2.2
   | bot ov τ =>
       cases ov with
       | none =>
           simp only [Value.expandFn]
-          exact ⟨hw, .refl rfl⟩
+          exact ⟨hw, .refl⟩
       | some v =>
           obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.1
           simp only [Value.expandFn, Value.toBC]
-          exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl rfl⟩
+          exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl⟩
   | ifThenElse symbol bit v τ_i_0 τ =>
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
       have hc := (metadata_compat s b τ hw.2.1.toV).symm
@@ -594,10 +594,10 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         cases bit with
         | false =>
             simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .ifThenElse rfl hw.2.2.1.symm (.refl rfl)
+            exact .ifThenElse rfl hw.2.2.1.symm (.refl)
         | true =>
             simp only [Value.toBC, ↓reduceIte]
-            exact .ifThenElse rfl (.refl rfl) hw.2.2.1.symm
+            exact .ifThenElse rfl (.refl) hw.2.2.1.symm
       simp only [Value.expandFn]
       split
       · exact ⟨hnew, hview.trans hchild⟩
@@ -611,10 +611,10 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           cases bit with
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-              exact .ifThenElse rfl hnewView.2.2.1.symm (.refl rfl)
+              exact .ifThenElse rfl hnewView.2.2.1.symm (.refl)
           | true =>
               simp only [Value.toBC, ↓reduceIte]
-              exact .ifThenElse rfl (.refl rfl) hnewView.2.2.1.symm
+              exact .ifThenElse rfl (.refl) hnewView.2.2.1.symm
         exact ⟨hnewView, hview.trans (hchild.trans hout.symm)⟩
 termination_by sizeOf v
 

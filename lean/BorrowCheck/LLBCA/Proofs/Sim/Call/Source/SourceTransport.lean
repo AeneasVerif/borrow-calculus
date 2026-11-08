@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -9,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Source-body transport obligations. Checking maps are produced by transport;
     no runtime body execution is assumed. -/
 structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
-    (f_d : BC.FunDecl) (σ : BC.Subst) (saved : Env) : Prop where
+    (f_d : BC.FunDecl) (σ : BC.RenSubst) (saved : Env) : Prop where
   /-- Produced from the actual declaration's symbol-free initial environment/body. -/
   entry : ∀ (ν₀ : SymbolId → SymbolId) (runtimeEntry : Env)
       (callerContinuation : Finset SymbolId),
@@ -200,7 +201,7 @@ end
 
 theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (hwf : f_d.WellFormed D) : blockSymbols f_d.body ∪ f_d.output.symbols = ∅ := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsignature, hbody⟩ := hwf
+  obtain ⟨-, -, -, -, -, -, -, hsignature, hbody, -⟩ := hwf
   rw [blockSymbols_eq, hbody,
     hsignature _ (List.mem_append_right _ (List.mem_singleton_self _)), Finset.union_empty]
 
@@ -212,14 +213,14 @@ theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
 No runtime statement/block witness is an input to this construction. -/
 theorem callee_sourceTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hlenτ : f_d.typeVars.length = τs.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hlLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
@@ -282,7 +283,7 @@ theorem callee_sourceTransport
     have hτ := hσty j _ (List.getElem?_eq_getElem hjv)
     rw [hj] at hτ
     obtain rfl := Option.some.inj hτ
-    simpa only [BC.Value.subst, BC.Subst.applyTy] using
+    simpa only [BC.Value.subst, BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy] using
       hlv Ξ (.var f_d.typeVars[j]) (BC.Value.AllValidLifetimes_var.mpr trivial)
   have hcopyA (Ξ : BC.LftCtx) {υ υ' : BC.Value} (hc : BC.Copy D f_d.tyVarCtx υ υ') :
       ∃ υ_a, BC.Copy D Δ.toBC (υ.subst σ) υ_a ∧
@@ -344,7 +345,7 @@ theorem callee_sourceTransport
     intro Ξ₁ βs C g a hβ hmor ha hfa
     have hvars : ∀ x, BC.TyVarForget f_d.tyVarCtx x →
         BC.Forgettable D Δ.toBC ((liftContext Γ Ξ σ.applyLft).extend βs C) ∅ false
-          ((⟨g, σ.ty⟩ : BC.Subst).applyTy x) := by
+          ((⟨g, σ.ty⟩ : BC.RenSubst).applyTy x) := by
       intro x hx
       refine (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc) x hx).weaken_extend ?_ C
@@ -427,7 +428,7 @@ theorem callee_sourceTransport
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
         BC.Block.symbols f_d.body = ∅ := by
-      exact hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+      exact ⟨hwf.2.2.2.2.2.2.2.1, hwf.2.2.2.2.2.2.2.2.1⟩
     have hout : f_d.output.symbols = ∅ := hinputs _ (by simp)
     have henv : f_d.env.symbols = ∅ := by
       apply Finset.eq_empty_iff_forall_notMem.mpr
@@ -450,6 +451,7 @@ theorem callee_sourceTransport
       subst hprotectedEmpty
       simpa only [Finset.image_empty, Finset.subset_empty] using hprotected
     have hrefl : BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω := by
+      apply BC.EnvSubtype.iff_forall₂.mpr
       apply List.forall₂_same.mpr
       intro p hp
       exact ⟨rfl, BC.Subtype.refl' p.2⟩
@@ -554,9 +556,10 @@ theorem callee_sourceTransport
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
-  · intro ν Ξ Ω hν hv p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact hinstValid ν hν Ξ q.2 (hv q hq)
+  · intro ν Ξ Ω hν hv x τ hp
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+    exact hinstValid ν hν Ξ q.2 (hv q.1 q.2 hq)
   · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
       hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
     subst protectedSymbols

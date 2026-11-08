@@ -3,12 +3,13 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Fresh
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.AnnotationEquivalence
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem lftArg_of_signature {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem lftArg_of_signature {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} (hnd : f_d.lifetimes.Nodup)
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
@@ -25,7 +26,7 @@ theorem lftArg_of_signature {f_d : BC.FunDecl} {σ : BC.Subst}
     (αs := αs.map (fun α => some (BC.LftVar.free α))) hnd' hi'
   simpa [BC.FunDecl.binders, List.getElem?_map, harg] using hpos
 
-theorem tyArg_of_signature {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem tyArg_of_signature {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {τs : List BC.Value} (hnd : f_d.typeVars.Nodup)
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
       τs[j]? = some (σ.applyTy a))
@@ -65,22 +66,21 @@ theorem fullLifetimes_support_of_mem {P : Lifetime → Prop} {τs : List BC.Valu
     {τ : BC.Value} (hτ : τ ∈ τs) : ∀ α ∈ τ.fullLifetimes, P α :=
   support_list h hτ
 
-private theorem option_subst_eq {σ : BC.Subst} {T_d : BC.TypeDecl}
+private theorem option_subst_eq {σ : BC.RenSubst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {α : Option BC.LftVar}
     (h : ∀ β ∈ BC.LftVar.freeLifetimes α,
       T_d.lftArg αs β = some (.free (σ.applyLft β))) :
-    α.map (BC.LftVar.rename σ.lft) = T_d.substLftVar αs α := by
+    BC.LftVar.subst σ α = T_d.substLftVar αs α := by
   match α with
   | none => rfl
   | some (.bound _) => rfl
   | some (.free β) => exact (h β (by simp)).symm
 
-private theorem options_subst_eq {σ : BC.Subst} {T_d : BC.TypeDecl}
+private theorem options_subst_eq {σ : BC.RenSubst} {T_d : BC.TypeDecl}
     {αs βs : List (Option BC.LftVar)}
     (h : ∀ β ∈ (βs.flatMap (fun α => (BC.LftVar.toFree? α).toList)).toFinset,
       T_d.lftArg αs β = some (.free (σ.applyLft β))) :
-    βs.map (fun β => β.map (BC.LftVar.rename σ.lft)) =
-      βs.map (T_d.substLftVar αs) := by
+    βs.map (BC.LftVar.subst σ) = βs.map (T_d.substLftVar αs) := by
   apply List.map_congr_left
   intro β hβ
   apply option_subst_eq
@@ -88,12 +88,12 @@ private theorem options_subst_eq {σ : BC.Subst} {T_d : BC.TypeDecl}
   exact h γ (List.mem_toFinset.mpr
     (List.mem_flatMap.mpr ⟨β, hβ, List.mem_toFinset.mp hγ⟩))
 
-private theorem constraints_subst_eq {σ : BC.Subst} {T_d : BC.TypeDecl}
+private theorem constraints_subst_eq {σ : BC.RenSubst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {C : List BC.LftVarConstraint}
     (h : ∀ β ∈ BC.LftVarConstraint.lifetimes C,
       T_d.lftArg αs β = some (.free (σ.applyLft β))) :
-    C.map (fun c => (⟨c.shorter.map (BC.LftVar.rename σ.lft),
-        c.longer.map (BC.LftVar.rename σ.lft)⟩ : BC.LftVarConstraint)) =
+    C.map (fun c => (⟨BC.LftVar.subst σ c.shorter,
+        BC.LftVar.subst σ c.longer⟩ : BC.LftVarConstraint)) =
       T_d.substConstraints αs C := by
   apply List.map_congr_left
   intro c hc
@@ -112,7 +112,7 @@ private theorem tyArg_map' {T_d : BC.TypeDecl} {τs : List BC.Value}
 /-- Total body substitution agrees with declaration substitution wherever every
     occurring lifetime and type variable has the same supplied argument. The
     lifetime support includes bottom annotations. -/
-theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
+theorem subst_eq_substDecl_of_support {σ : BC.RenSubst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value} (τ : BC.Value) :
     (∀ α ∈ τ.fullLifetimes, T_d.lftArg αs α = some (.free (σ.applyLft α))) →
     (∀ a ∈ τ.typeVars, T_d.tyArg τs a = some (σ.applyTy a)) →
@@ -276,14 +276,14 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
       have hC := constraints_subst_eq (σ := σ)
         (αs := αs.map (·.map (BC.LftVar.shift 0))) (C := C)
         (fun β hb => hshiftL β (hl.1.1 β hb))
-      simp only [BC.Value.subst, BC.Value.substDecl, hv, hτ]
+      simp only [BC.Value.subst, BC.RenSubst.coe_shift, BC.Value.substDecl, hv, hτ]
       rw [← hC]
 
 /-- Substituting commutes with erasing the layout annotations, up to erasure. -/
 theorem eraseLayout_subst_eraseLayout (τ : BC.Value) :
-    ∀ σ : BC.Subst, (τ.eraseLayout.subst σ).eraseLayout = (τ.subst σ).eraseLayout := by
-  have hlist : ∀ (vs : List BC.Value), (∀ v ∈ vs, ∀ σ : BC.Subst,
-      (v.eraseLayout.subst σ).eraseLayout = (v.subst σ).eraseLayout) → ∀ σ : BC.Subst,
+    ∀ σ : BC.RenSubst, (τ.eraseLayout.subst σ).eraseLayout = (τ.subst σ).eraseLayout := by
+  have hlist : ∀ (vs : List BC.Value), (∀ v ∈ vs, ∀ σ : BC.RenSubst,
+      (v.eraseLayout.subst σ).eraseLayout = (v.subst σ).eraseLayout) → ∀ σ : BC.RenSubst,
       ((vs.map BC.Value.eraseLayout).map (BC.Value.subst σ)).map BC.Value.eraseLayout =
         (vs.map (BC.Value.subst σ)).map BC.Value.eraseLayout := by
     intro vs ih σ
@@ -310,7 +310,9 @@ theorem eraseLayout_subst_eraseLayout (τ : BC.Value) :
       intro σ
       simp only [BC.Value.eraseLayout, BC.Value.subst, List.map_nil, hlist ws ihw σ]
   | fnPtr n C vs τ ihv ih =>
-      intro σ; simp only [BC.Value.eraseLayout, BC.Value.subst, hlist vs ihv σ.shift, ih σ.shift]
+      intro σ
+      simp only [BC.Value.eraseLayout, BC.Value.subst, BC.RenSubst.coe_shift, hlist vs ihv σ.shift,
+        ih σ.shift]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro σ; simp only [BC.Value.eraseLayout, BC.Value.subst, ih₀ σ, ih₁ σ]
 
@@ -373,7 +375,7 @@ theorem typeVars_eraseLayout_subset (τ : BC.Value) :
 /-- The two call substitutions coincide on scoped signature types. This does
     not require injective actual lifetime arguments, nor does it assert that
     fresh layout lifetimes in arbitrary local types are signature-bound. -/
-theorem subst_eq_substFunDecl {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem subst_eq_substFunDecl {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
@@ -389,7 +391,7 @@ theorem subst_eq_substFunDecl {f_d : BC.FunDecl} {σ : BC.Subst}
 
 /-- Erasing every lifetime, the total substitution and a declaration instantiation which
     agree on the type variables give the same type. -/
-theorem eraseAllLfts_subst_eq_substDecl {σ : BC.Subst} {T_d : BC.TypeDecl}
+theorem eraseAllLfts_subst_eq_substDecl {σ : BC.RenSubst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value} (τ : BC.Value) :
     (∀ a ∈ τ.typeVars, T_d.tyArg τs a = some (σ.applyTy a)) →
     (τ.subst σ).eraseAllLfts = (τ.substDecl T_d αs τs).eraseAllLfts := by
@@ -473,8 +475,8 @@ theorem eraseAllLfts_subst_eq_substDecl {σ : BC.Subst} {T_d : BC.TypeDecl}
         intro a ha
         rw [tyArg_map', ha]
         rfl
-      simp only [BC.Value.subst, BC.Value.substDecl, BC.Value.eraseAllLfts, List.map_map,
-        Function.comp_def,
+      simp only [BC.Value.subst, BC.RenSubst.coe_shift, BC.Value.substDecl, BC.Value.eraseAllLfts,
+        List.map_map, Function.comp_def,
         ih (αs := αs.map (·.map (BC.LftVar.shift 0))) (fun a ha => hshiftT a (ht.2 a ha))]
       congr 1
       exact List.map_congr_left fun v hv => ihv v hv
@@ -485,7 +487,7 @@ theorem eraseAllLfts_subst_eq_substDecl {σ : BC.Subst} {T_d : BC.TypeDecl}
     and on an unbound annotation lifetime the total substitution `σ` and the
     declaration instantiation `substFunDecl` (which sends it to `∅`) differ. -/
 theorem subst_erase_eq_substFunDecl_of_signature {D : BC.DeclCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
     (hwf : f_d.WellFormed D)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →

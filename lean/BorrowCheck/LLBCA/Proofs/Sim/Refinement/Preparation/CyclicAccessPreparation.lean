@@ -44,7 +44,7 @@ theorem Env.WellFormed.cml_payload_observation
   obtain ⟨Α, hcw⟩ := hwf.wellFormed_read hread
   have hview := hwf.cml_payload_view hr hb hm
   have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
-    .sharedMutLoanRight rfl rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
+    .sharedMutLoanRightOld rfl rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
   exact BC.SubtypeM.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
@@ -132,7 +132,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-  apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
+  apply BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect
 

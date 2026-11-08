@@ -1,12 +1,13 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
+theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.RenSubst}
     (hvars : ∀ a, BC.TyVarMove Δ a → (σ.applyTy a).isMoveable D Δ') :
     ∀ {v : BC.Value}, v.isMoveable D Δ → (v.subst σ).isMoveable D Δ' := by
   intro v h
@@ -14,19 +15,19 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
   | lit hv => subst hv; simp only [BC.Value.subst]; exact .lit rfl
   | var hv ha =>
       subst hv
-      simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars _ ha
+      simpa only [BC.Value.subst, BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy] using hvars _ ha
   | symbolic hv => subst hv; simp only [BC.Value.subst]; exact .symbolic rfl
   | mutBorrow hv =>
       subst hv
-      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind]
       exact .mutBorrow rfl
   | shrBorrow hv =>
       subst hv
-      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind]
       exact .shrBorrow rfl
   | resBorrow hv =>
       subst hv
-      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind]
       exact .resBorrow rfl
   | box hv => subst hv; simp only [BC.Value.subst]; exact .box rfl
   | bot hv => subst hv; simp only [BC.Value.subst]; exact .bot rfl
@@ -45,10 +46,10 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       simp only [BC.Value.subst]
       refine .cons rfl fun k hk => ?_
       simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
-  | adt hv hd hm _ ih =>
+  | adt hv hd hm hlen _ ih =>
       subst hv
-      simp only [BC.Value.subst, map_ofOpt_rename]
-      refine .adt rfl hd hm fun j hj hC => ?_
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, map_ofOpt_rename]
+      refine .adt rfl hd hm (by simpa only [List.length_map] using hlen) fun j hj hC => ?_
       have hj' := hj
       simp only [List.length_map] at hj'
       simpa only [List.getElem_map] using ih j hj' hC
@@ -56,14 +57,14 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       subst hv
       cases α with
       | none =>
-          simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+          simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind, Option.map_none]
           exact .mutLoan (α := none) rfl rfl ih
       | some a => cases hα
   | @shrLoan _ α τ hv hα _ ih =>
       subst hv
       cases α with
       | none =>
-          simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+          simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind, Option.map_none]
           exact .shrLoan (α := none) rfl rfl ih
       | some a => cases hα
   | @resLoan _ α β τ_p τ_c τ_f hv hα hβ _ ih =>
@@ -72,13 +73,13 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       | none =>
           cases β with
           | none =>
-              simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+              simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind, Option.map_none]
               exact .resLoan (α := none) (β := none) rfl rfl rfl ih
           | some b => cases hβ
       | some a => cases hα
 
 theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {v : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {v : BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hargs : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true → τ.isMoveable D Δ)
     (h : v.isMoveable D f_d.tyVarCtx) : (v.subst σ).isMoveable D Δ := by
@@ -95,7 +96,7 @@ theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · have hcap := congrArg BC.TyVarConstraint.capability he
     cases hcap
 
-theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
+theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.RenSubst}
     (hvars : ∀ a, BC.TyVarCopy Δ a → BC.Copyable D Δ' (σ.applyTy a)) :
     ∀ {v : BC.Value}, BC.Copyable D Δ v → BC.Copyable D Δ' (v.subst σ) := by
   intro v h
@@ -103,10 +104,10 @@ theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
   | lit hv => subst hv; simp only [BC.Value.subst]; exact .lit rfl
   | var hv ha =>
       subst hv
-      simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars _ ha
+      simpa only [BC.Value.subst, BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy] using hvars _ ha
   | shrBorrow hv =>
       subst hv
-      simp only [BC.Value.subst, Option.map_some]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, Option.map_some]
       exact .shrBorrow rfl
   | tuple hv _ ih =>
       subst hv
@@ -115,7 +116,7 @@ theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
   | shrLoan hv _ ih =>
       subst hv
-      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind]
       exact .shrLoan rfl ih
   | symbolic hv => subst hv; simp only [BC.Value.subst]; exact .symbolic rfl
   | ifThenElse hv _ _ ih₀ ih₁ =>
@@ -125,7 +126,7 @@ theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
   | fnPtr hv => subst hv; simp only [BC.Value.subst]; exact .fnPtr rfl
   | @adt _ T T_d C αs τs hv hd hC hlen _ ih =>
       subst hv
-      simp only [BC.Value.subst, map_ofOpt_rename]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, map_ofOpt_rename]
       refine .adt (αs := αs.map σ.lft) (τs := τs.map (BC.Value.subst σ)) ?_ hd hC
         (by simpa only [List.length_map] using hlen) fun j hj hCj => ?_
       · simp only [List.map_map, Function.comp_def, Option.map_some]
@@ -140,7 +141,7 @@ theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
 
 /-- A copy-selected type variable of a callee is instantiated by a type argument
 whose copy clause is set. -/
-private theorem callee_copy_selected {f_d : BC.FunDecl} {σ : BC.Subst}
+private theorem callee_copy_selected {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     {a : String} (ha : BC.TyVarCopy f_d.tyVarCtx a) :
@@ -159,7 +160,7 @@ private theorem callee_copy_selected {f_d : BC.FunDecl} {σ : BC.Subst}
 /-- A callee's copyability, instantiated at the call's type arguments: the
 copy-selected arguments are copyable (the copy-clause premise of `Eval-Call`). -/
 theorem callee_copyable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {τs : List BC.Value} {v : BC.Value}
+    {σ : BC.RenSubst} {τs : List BC.Value} {v : BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hargs : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true → BC.Copyable D Δ τ)
     (h : BC.Copyable D f_d.tyVarCtx v) :
@@ -174,7 +175,7 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   induction h with
   | lit hv ho | symbolic hv ho | var hv ho hc | shrBorrow hv ho | fnPtr hv ho =>
       subst hv; subst ho
-      exact fun hw => ⟨hw, .refl rfl⟩
+      exact fun hw => ⟨hw, .refl⟩
   | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
       subst hv; subst ho
       intro hw
@@ -184,7 +185,7 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       refine ⟨BC.Value.WellFormedV.ifThenElse_iff.mpr
         ⟨hc₀.symm.trans (hw.1.trans hc₁), hw₀, hw₁⟩, ?_⟩
       exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
-        (BC.Compat.ifThenElse rfl (.refl rfl)
+        (BC.Compat.ifThenElse rfl (.refl)
           (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
   | tuple hv ho hlen hs ih =>
       subst hv; subst ho
@@ -204,7 +205,7 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact ⟨hw', .shrLoan rfl hc⟩
   | adt hv ho _ _ _ _ =>
       subst hv; subst ho
-      exact fun hw => ⟨hw, .refl rfl⟩
+      exact fun hw => ⟨hw, .refl⟩
   | @cons _ _ T n τs υs υs' hv ho hlen hs ih =>
       subst hv; subst ho
       intro hw
@@ -231,8 +232,8 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             BC.Compat D (.cons T n τs ws)
               (.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs) := by
           intro ws hlw hws
-          exact .consAdt rfl rfl hd (by simp) rfl (fun j _ => .refl rfl) hn rfl hlw
-            (fun k hk => (hws k (by omega) hk).symm)
+          exact .consAdtOld rfl rfl hd (by simp) rfl (fun j _ => .refl) hn rfl hlw
+            (fun k hk => (hws k (by omega) hk).symm) hlenτ.symm
         exact (hfold υs (by omega) hcompat).trans (hfold υs' (by omega) hcompat').symm
 
 theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -251,15 +252,15 @@ theorem copy_subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v v' : BC.Value}
   | lit hv ho =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | var hv ho hc =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | shrBorrow hv ho =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | tuple hv ho hlen hs ih =>
       subst hv; subst ho
       intro Δ' Γ Α m
@@ -267,11 +268,11 @@ theorem copy_subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v v' : BC.Value}
   | shrLoan hv hs ih =>
       subst hv
       intro Δ' Γ Α m
-      exact .shrLoanRight rfl rfl (ih Δ' Γ _ m)
+      exact .shrLoanRightOld rfl rfl (ih Δ' Γ _ m)
   | symbolic hv ho =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
       subst hv; subst ho
       intro Δ' Γ Α m
@@ -279,15 +280,15 @@ theorem copy_subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v v' : BC.Value}
   | fnPtr hv ho =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | adt hv ho hd hC hlen hargs =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .refl rfl
+      exact .refl
   | cons hv ho hlen hs ih =>
       subst hv; subst ho
       intro Δ' Γ Α m
-      exact .cons rfl rfl rfl (fun j _ => .refl rfl) hlen.symm
+      exact .cons rfl rfl rfl (fun j _ => .refl) hlen.symm
         fun k hk => ih k (by omega) Δ' Γ Α m
 
 /-- Every copyable type has a copy. -/
@@ -371,7 +372,7 @@ theorem CopyApprox.subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
   | refl he =>
       subst he
       intro Δ' Γ' Α m
-      exact .refl rfl
+      exact .refl
   | copy hc hv =>
       intro Δ' Γ' Α m
       exact copy_subtypeM hc Δ' Γ' Α m
@@ -386,7 +387,7 @@ theorem CopyApprox.subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
   | cons ha hi hlen hs ih =>
       subst ha; subst hi
       intro Δ' Γ' Α m
-      exact .cons rfl rfl rfl (fun j _ => .refl rfl) hlen fun k hk => ih k hk Δ' Γ' Α m
+      exact .cons rfl rfl rfl (fun j _ => .refl) hlen fun k hk => ih k hk Δ' Γ' Α m
   | ifThenElse ha hi h₀ h₁ ih₀ ih₁ =>
       subst ha; subst hi
       intro Δ' Γ' Α m
@@ -463,7 +464,7 @@ theorem CopyApprox.eq_fnPtr {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     approximates the instantiation of the generic copy (`Copy-Var` gives `a`, while
     `σ(a)` is copied to `copy(σ(a))`). -/
 theorem copy_subst_approx {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {σ : BC.Subst}
+    {σ : BC.RenSubst}
     (hvars : ∀ a, BC.TyVarCopy Δ a → BC.Copyable D Δ' (σ.applyTy a))
     (hvalid : ∀ a, BC.TyVarCopy Δ a → (σ.applyTy a).AllValidLifetimes Γ) :
     ∀ {v v' : BC.Value}, BC.Copy D Δ v v' →
@@ -477,13 +478,13 @@ theorem copy_subst_approx {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Γ : BC.LftCt
   | @var _ _ name hv ho hc =>
       subst hv; subst ho
       have he : (BC.Value.var name).subst σ = σ.applyTy name := by
-        simp only [BC.Value.subst, BC.Subst.applyTy]
+        simp only [BC.Value.subst, BC.RenSubst.toSubst_ty]
       rw [he]
       obtain ⟨τ', hτ'⟩ := Copyable.exists_copy (hvars _ hc)
       exact ⟨τ', hτ', .copy hτ' (hvalid _ hc)⟩
   | shrBorrow hv ho =>
       subst hv; subst ho
-      simp only [BC.Value.subst, Option.map_some]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, Option.map_some]
       exact ⟨_, .shrBorrow rfl rfl, .refl rfl⟩
   | @tuple _ _ τs τs' hv ho hlen hs ih =>
       subst hv; subst ho
@@ -500,7 +501,7 @@ theorem copy_subst_approx {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Γ : BC.LftCt
   | shrLoan hv hs ih =>
       subst hv
       obtain ⟨v_a, hc, ha⟩ := ih
-      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, BC.LftVar.map_rename_bind]
       exact ⟨v_a, .shrLoan rfl hc, ha⟩
   | symbolic hv ho =>
       subst hv; subst ho
@@ -518,7 +519,7 @@ theorem copy_subst_approx {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Γ : BC.LftCt
       exact ⟨_, .fnPtr rfl rfl, .refl rfl⟩
   | @adt _ _ T T_d C αs τs hv ho hd hC hlen hargs =>
       subst hv; subst ho
-      simp only [BC.Value.subst, map_ofOpt_rename]
+      simp only [BC.Value.subst, BC.RenSubst.lftVar_subst_eq, map_ofOpt_rename]
       have hαs : ((αs.map Option.some).map (Option.map σ.lft)).map BC.LftVar.ofOpt =
           ((αs.map σ.lft).map Option.some).map BC.LftVar.ofOpt := by
         simp only [List.map_map, Function.comp_def, Option.map_some]
@@ -549,7 +550,7 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
   induction h with
   | refl he =>
       subst he
-      exact fun hw => ⟨hw, .refl rfl⟩
+      exact fun hw => ⟨hw, .refl⟩
   | copy hc hv =>
       exact copy_wellFormed_compat hc
   | tuple ha hi hlen hs ih =>
@@ -595,8 +596,8 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
             BC.Compat D (.cons T n τs ws)
               (.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs) := by
           intro ws hlw hws
-          exact .consAdt rfl rfl hd (by simp) rfl (fun j _ => .refl rfl) hn rfl hlw
-            (fun k hk => (hws k (by omega) hk).symm)
+          exact .consAdtOld rfl rfl hd (by simp) rfl (fun j _ => .refl) hn rfl hlw
+            (fun k hk => (hws k (by omega) hk).symm) hlenτ.symm
         exact (hfold υs_i (by omega) hcompat).trans (hfold υs_a (by omega) hcompat').symm
   | ifThenElse ha hi h₀ h₁ ih₀ ih₁ =>
       subst ha; subst hi
@@ -607,14 +608,14 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
       refine ⟨BC.Value.WellFormedV.ifThenElse_iff.mpr
         ⟨hc₀.symm.trans (hw.1.trans hc₁), hw₀, hw₁⟩, ?_⟩
       exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
-        (BC.Compat.ifThenElse rfl (.refl rfl)
+        (BC.Compat.ifThenElse rfl (.refl)
           (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
 
 /-- A callee's copy judgement, instantiated at the call's type arguments: the
 copy-selected arguments are copyable (the copy-clause premise of `Eval-Call`) and valid,
 so the instantiated copy exists and approximates the instantiated generic copy. -/
 theorem callee_copy_subst_approx {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {v v' : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {v v' : BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hargs : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true → BC.Copyable D Δ τ)
     (hvalid : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true → τ.AllValidLifetimes Γ)
@@ -657,7 +658,7 @@ theorem write_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
   induction hw with
   | base hp ho =>
       subst ho
-      exact ⟨_, .base hp rfl, hn, hval⟩
+      exact ⟨_, .baseOld hp rfl, hn, hval⟩
   | derefBox hv hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
@@ -667,42 +668,42 @@ theorem write_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
       refine ⟨_, .derefMutBorrow hv hp rfl hw',
-        fun Α m => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _ m), fun h => ?_⟩
+        fun Α m => .mutBorrow rfl rfl (.refl) (.refl) (hs _ m), fun h => ?_⟩
       obtain ⟨hα, hp', hc⟩ := BC.Value.AllValidLifetimes_mutBorrow.mp h
       exact BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨hα, hp', hv' hc⟩
   | derefShrBorrow hv hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
       refine ⟨_, .derefShrBorrow hv hp rfl hw',
-        fun Α m => .shrBorrow rfl rfl (.refl rfl) (hs _ _), fun h => ?_⟩
+        fun Α m => .shrBorrow rfl rfl (.refl) (hs _ _), fun h => ?_⟩
       obtain ⟨hα, hc⟩ := BC.Value.AllValidLifetimes_shrBorrow.mp h
       exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨hα, hv' hc⟩
   | mutLoan hv hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
       refine ⟨_, .mutLoan hv hp rfl hw',
-        fun Α m => .mutLoan rfl rfl (.refl rfl) (hs Α m), fun h => ?_⟩
+        fun Α m => .mutLoan rfl rfl (.refl) (hs Α m), fun h => ?_⟩
       obtain ⟨hα, hc⟩ := BC.Value.AllValidLifetimes_mutLoan.mp h
       exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨hα, hv' hc⟩
   | shrLoan hv hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
       refine ⟨_, .shrLoan hv hp rfl hw',
-        fun Α m => .shrLoan rfl rfl (.refl rfl) (hs _ m), fun h => ?_⟩
+        fun Α m => .shrLoan rfl rfl (.refl) (hs _ m), fun h => ?_⟩
       obtain ⟨hα, hc⟩ := BC.Value.AllValidLifetimes_shrLoan.mp h
       exact BC.Value.AllValidLifetimes_shrLoan.mpr ⟨hα, hv' hc⟩
   | resLoan hv hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
       refine ⟨_, .resLoan hv hp rfl hw',
-        fun Α m => .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hs _ m) (.refl rfl),
+        fun Α m => .resLoan rfl rfl (.refl) (.refl) (.refl) (hs _ m) (.refl),
         fun h => ?_⟩
       obtain ⟨hα, hβ, hp', hc, hf⟩ := BC.Value.AllValidLifetimes_resLoan.mp h
       exact BC.Value.AllValidLifetimes_resLoan.mpr ⟨hα, hβ, hp', hv' hc, hf⟩
   | @fieldTuple _ _ _ τ τ' τs i _ _ hv hg hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
-      refine ⟨_, .fieldTuple hv hg hp rfl hw',
+      refine ⟨_, .fieldTupleOld hv hg hp rfl hw',
         fun Α m => .tuple rfl rfl (by simp only [List.length_set]) fun k hk => ?_,
         fun h => ?_⟩
       · by_cases he : i = k
@@ -710,14 +711,14 @@ theorem write_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           simp only [List.getElem_set_self]
           exact hs Α m
         · simp only [List.getElem_set_ne he]
-          exact .refl rfl
+          exact .refl
       · rw [BC.Value.AllValidLifetimes_tuple] at h ⊢
         exact forall_mem_set_of h hv'
   | @fieldCons _ _ _ υ_f υ' T n τs υs f _ _ hv hg hp ho hw ih =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := ih hn hval
-      refine ⟨_, .fieldCons hv hg hp rfl hw',
-        fun Α m => .cons rfl rfl rfl (fun j _ => .refl rfl) (by simp only [List.length_set])
+      refine ⟨_, .fieldConsOld hv hg hp rfl hw',
+        fun Α m => .cons rfl rfl rfl (fun j _ => .refl) (by simp only [List.length_set])
           fun k hk => ?_,
         fun h => ?_⟩
       · by_cases he : f = k
@@ -725,7 +726,7 @@ theorem write_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           simp only [List.getElem_set_self]
           exact hs Α m
         · simp only [List.getElem_set_ne he]
-          exact .refl rfl
+          exact .refl
       · rw [BC.Value.AllValidLifetimes_cons] at h ⊢
         exact forall_mem_set_of h hv'
 
@@ -740,13 +741,14 @@ theorem envWrite_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx
   | @base τ τ_n hl hwrite ho =>
       subst ho
       obtain ⟨out', hw', hs, hv'⟩ := write_subtype_new hwrite hn hval
-      refine ⟨_, .base hl hw' rfl, ?_, ?_⟩
-      · unfold BC.EnvSubtype BC.Env.update
+      refine ⟨_, .baseOld hl hw' rfl, ?_, ?_⟩
+      · rw [BC.EnvSubtype.iff_forall₂]
+        unfold BC.Env.update
         cases hg : Ω.bindings[π.pos]? with
         | none =>
             apply List.forall₂_same.mpr
             intro p hp
-            exact ⟨rfl, .refl rfl⟩
+            exact ⟨rfl, .refl⟩
         | some b =>
             obtain ⟨x, w⟩ := b
             simp only
@@ -759,9 +761,13 @@ theorem envWrite_subtype_new {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx
                 simp only [List.getElem_set_self]
                 exact ⟨trivial, hs ∅ .regular⟩
               · simp only [List.getElem_set_ne he]
-                exact ⟨trivial, .refl rfl⟩
-      · intro h
-        unfold BC.Env.AllValidLifetimes BC.Env.update at h ⊢
+                exact ⟨trivial, .refl⟩
+      · intro h'
+        have h : ∀ p ∈ (Ω.update π.pos out').bindings, p.2.AllValidLifetimes Γ :=
+          fun p hp => h' p.1 p.2 hp
+        suffices hs : ∀ p ∈ (Ω.update π.pos τ_n).bindings, p.2.AllValidLifetimes Γ from
+          fun x τ hp => hs (x, τ) hp
+        unfold BC.Env.update at h ⊢
         cases hg : Ω.bindings[π.pos]? with
         | none =>
             simp only [hg] at h ⊢

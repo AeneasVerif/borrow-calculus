@@ -74,8 +74,8 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     {Ξ : LftCtx} {T : String} {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Ξ) :
     AdtLftForgettable D Γ' T (endLftArgs Ξ αs) := by
-  obtain ⟨T_d, hd, hcons⟩ := h
-  refine ⟨T_d, hd, fun c hc => ?_⟩
+  obtain ⟨T_d, hd, hcons⟩ := AdtLftForgettable.iff.mp h
+  refine AdtLftForgettable.iff.mpr ⟨T_d, hd, fun c hc => ?_⟩
   rw [← TypeDecl.lftArg_endLftArgs, ← TypeDecl.lftArg_endLftArgs]
   exact hctx.lftLe (hcons c hc)
 
@@ -272,7 +272,10 @@ private theorem Value.substDecl_endLifetimesRec :
         rw [LftCtx.endLft, if_neg]
         intro hd
         cases hd with
-        | mem hn => exact hn (by rw [LftCtx.addLives_live]; simp [hb])
+        | empty hdeq => cases hdeq
+        | mem hdeq hn =>
+            cases hdeq
+            exact hn (by rw [LftCtx.addLives_live]; simp [hb])
     -- opening commutes with instantiation, at the extended declaration
     have hopen : ∀ (γs : List (Option Lifetime)) (ρs : List Value) (w : Value),
         (∀ x ∈ w.fullLifetimes, x ∈ (Value.fnPtr n C υs υ).fullLifetimes) →
@@ -322,7 +325,7 @@ private theorem Value.substDecl_endLifetimesRec :
         simp only [Finset.mem_union] at hx ⊢
         tauto
     simp only [Value.substDecl] at hfrA ⊢
-    refine .fnPtr rfl rfl hfrA rfl
+    refine .fnPtrOld rfl rfl hfrA rfl
       (τs'' := υs.map fun w => (w.substDecl T_d
         (((endLftArgs Γ αs).map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
         (τs'.map (Value.shiftLft 0))).openBody (βs.map some))
@@ -506,7 +509,7 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
         Value.EndLifetimes D Γ τf[k]
           ((T_d.fieldTypes n (endLftArgs Γ αs) τs')[k]'(by omega)) := by
   subst h
-  simp only [TypeDecl.fieldTypes]
+  simp only [TypeDecl.fieldTypes_eq_substDecl]
   refine ⟨by simp, fun k hk => ?_⟩
   have hk' : k < (T_d.ctor n).types.length := by simpa using hk
   have hmemC : T_d.ctor n ∈ T_d.constructors := by

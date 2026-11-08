@@ -26,7 +26,7 @@ def ReservedDescriptor.Rel (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   a.key = b.key ∧ BC.Subtype D Δ.toBC Γ ∅ b.contract a.contract
 
 theorem ReservedDescriptor.Rel.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (d : ReservedDescriptor) : Rel D Δ Γ d d := ⟨rfl, .refl rfl⟩
+    (d : ReservedDescriptor) : Rel D Δ Γ d d := ⟨rfl, .refl⟩
 
 theorem ReservedDescriptor.Rel.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {a b c : ReservedDescriptor} (h : Rel D Δ Γ a b) (h' : Rel D Δ Γ b c) :

@@ -589,7 +589,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       exact ⟨.tuple ws, .tuple rfl rfl h.length_eq
         (fun i hi => h.get hi (by simpa only [← h.length_eq] using hi))⟩
   | mutLoan vis ℓ α₀ α τ_f τs =>
-      exact ⟨.mutLoan ℓ (τ_f.subst Δ.layoutSubst), .mutLoan rfl (.refl rfl) rfl⟩
+      exact ⟨.mutLoan ℓ (τ_f.subst Δ.layoutSubst), .mutLoan rfl (.refl) rfl⟩
   | mutBorrow ℓ α₀ α τ₀ τ v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.mutBorrow ℓ w, .mutBorrow rfl h rfl⟩
@@ -597,16 +597,16 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       cases v? with
       | none =>
           exact ⟨.bot ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst),
-            .deadMutBorrowNone rfl (.refl rfl) rfl⟩
+            .deadMutBorrowNone rfl (.refl) rfl⟩
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .deadMutBorrowSome rfl h⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      exact ⟨.cyclicMutLoan ℓ (τ_f.subst Δ.layoutSubst), .cyclicMutLoan rfl (.refl rfl) rfl⟩
+      exact ⟨.cyclicMutLoan ℓ (τ_f.subst Δ.layoutSubst), .cyclicMutLoan rfl (.refl) rfl⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.cyclicMutBorrow ℓ ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) w,
-        .cyclicMutBorrow rfl (.refl rfl) h rfl⟩
+        .cyclicMutBorrow rfl (.refl) h rfl⟩
   | virtualMutLoan α₀ α v τ τs =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .virtualMutLoan rfl h⟩
@@ -617,12 +617,12 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.shrLoan ℓ w, .shrLoan rfl h rfl⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      exact ⟨.shrBorrow ℓ (τ.subst Δ.layoutSubst), .shrBorrow rfl (.refl rfl) rfl⟩
+      exact ⟨.shrBorrow ℓ (τ.subst Δ.layoutSubst), .shrBorrow rfl (.refl) rfl⟩
   | deadShrBorrow α τ₀ τ v? =>
       cases v? with
       | none =>
           exact ⟨.bot ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst),
-            .deadShrBorrowNone rfl (.refl rfl) rfl⟩
+            .deadShrBorrowNone rfl (.refl) rfl⟩
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .deadShrBorrowSome rfl h⟩
@@ -630,35 +630,35 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.box ⟨0⟩ w, .box rfl h rfl⟩
   | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      exact ⟨.resBorrow ℓ (τ_p.subst Δ.layoutSubst), .resBorrow rfl (.refl rfl) rfl⟩
+      exact ⟨.resBorrow ℓ (τ_p.subst Δ.layoutSubst), .resBorrow rfl (.refl) rfl⟩
   | activatedResBorrow α τ_p β τ_f v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .activatedResBorrow rfl h⟩
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       exact ⟨.cyclicResBorrow ℓ (τ_p.subst Δ.layoutSubst),
-        .cyclicResBorrow rfl (.refl rfl) rfl⟩
+        .cyclicResBorrow rfl (.refl) rfl⟩
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v_c
-      exact ⟨.resLoan ℓ w (τ_f.subst Δ.layoutSubst), .resLoan rfl h (.refl rfl) rfl⟩
+      exact ⟨.resLoan ℓ w (τ_f.subst Δ.layoutSubst), .resLoan rfl h (.refl) rfl⟩
   | activatedResLoan α τ_p τ_c β τ_f v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .activatedResLoan rfl h⟩
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v_c
       exact ⟨.cyclicResLoan ℓ (τ_f.subst Δ.layoutSubst) w,
-        .cyclicResLoan rfl h (.refl rfl) rfl⟩
+        .cyclicResLoan rfl h (.refl) rfl⟩
   | adt T n cons αs τs vs =>
       obtain ⟨ws, h⟩ := ToLLBC.list_exists D Δ vs
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws,
         .adt rfl (by simp) h.length_eq ?_ ?_ rfl⟩
       · intro i hi
         simp only [List.getElem_map]
-        exact .refl rfl
+        exact .refl
       · intro i hi
         exact h.get hi (by simpa only [← h.length_eq] using hi)
   | bot ov τ =>
       cases ov with
-      | none => exact ⟨.bot (τ.subst Δ.layoutSubst), .botNone rfl (.refl rfl) rfl⟩
+      | none => exact ⟨.bot (τ.subst Δ.layoutSubst), .botNone rfl (.refl) rfl⟩
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .botSome rfl h⟩

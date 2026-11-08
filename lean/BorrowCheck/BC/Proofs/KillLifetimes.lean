@@ -60,19 +60,22 @@ noncomputable def LftCtx.killOpt (Γ' : LftCtx) (α : Option LftVar) : Option Lf
 
 private theorem LftCtx.killOpt_some_of_live {Γ' : LftCtx} {α : Lifetime}
     (h : LftLive Γ' α) : Γ'.killOpt (some (.free α)) = some (.free α) := by
-  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_eq_self (α := some α) h]
+  simp only [LftCtx.killOpt, LftVar.mapFree,
+    LftCtx.endLft_eq_self (α := some α) (LftLiveOpt_some.mpr h)]
   rfl
 
 private theorem LftCtx.killOpt_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.killOpt (some (.free α)) = none := by
-  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft, if_pos (LftDead.mem h),
+  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft, if_pos (LftDead.mem rfl h),
     LftVar.ofOpt_none]
 
 /-- `killOpt` is the identity on a valid lifetime. -/
 private theorem LftCtx.killOpt_eq_self {Γ' : LftCtx} {α : Option LftVar}
     (h : LftLiveOptV Γ' α) : Γ'.killOpt α = α := by
-  obtain ⟨a, rfl, ha⟩ := h
-  rw [LftCtx.killOpt_ofOpt, LftCtx.endLft_eq_self ha]
+  rcases α with _ | (a | b)
+  · simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_none, LftVar.ofOpt_none]
+  · exact LftCtx.killOpt_some_of_live (LftLiveOptV_free.mp h)
+  · rfl
 
 /-- `killOpt` is the identity on a list of valid lifetimes. -/
 private theorem LftCtx.map_killOpt_eq_self {Γ' : LftCtx} {αs : List (Option LftVar)}
@@ -258,37 +261,40 @@ theorem LftCtx.UpClosed.killSet {Γ : LftCtx} (Alpha : Finset Lifetime)
 
 private theorem LftCtx.endLft_some_of_live {Γ' : LftCtx} {α : Lifetime}
     (h : LftLive Γ' α) : Γ'.endLft (some α) = some α :=
-  LftCtx.endLft_eq_self (α := some α) h
+  LftCtx.endLft_eq_self (α := some α) (LftLiveOpt_some.mpr h)
 
 private theorem LftCtx.endLft_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.endLft (some α) = none := by
-  simp only [LftCtx.endLft, if_pos (LftDead.mem h)]
+  simp only [LftCtx.endLft, if_pos (LftDead.mem rfl h)]
 
 private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftLe Γ (Γ'.endLft a) (Γ'.endLft b) := by
   induction h with
-  | refl he => exact .refl (he ▸ rfl)
+  | refl he => exact .reflOld (he ▸ rfl)
   | @assum α β hmem =>
       by_cases hα : LftLive Γ' α
       · have hβ : LftLive Γ' β := hclosed α β hα hmem
         rw [LftCtx.endLft_some_of_live hα, LftCtx.endLft_some_of_live hβ]
         exact .assum hmem
       · rw [LftCtx.endLft_some_of_not_live hα]
-        exact .deadLe .empty
+        exact .deadLe (.empty rfl)
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | @mem α hnot =>
+      | @mem α hdeq hnot =>
+          subst hdeq
           by_cases hα : LftLive Γ' α
-          · rw [LftCtx.endLft_some_of_live hα]; exact .mem hnot
-          · rw [LftCtx.endLft_some_of_not_live hα]; exact .empty
-      | empty => rw [LftCtx.endLft_none]; exact .empty
+          · rw [LftCtx.endLft_some_of_live hα]; exact .mem rfl hnot
+          · rw [LftCtx.endLft_some_of_not_live hα]; exact (.empty rfl)
+      | empty hdeq =>
+          subst hdeq
+          rw [LftCtx.endLft_none]; exact (.empty rfl)
 
 private theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a : Option Lifetime} (h : LftDead Γ a) : LftDead Γ (Γ'.endLft a) :=
-  .leDead .empty (LftCtx.endLft_none (Γ := Γ') ▸
+  .leDead (.empty rfl) (LftCtx.endLft_none (Γ := Γ') ▸
     LftLe.killOutside hclosed (.deadLe h : LftLe Γ a none))
 
 private theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
@@ -734,9 +740,11 @@ theorem AdtLftForgettable.killOutside {D : DeclCtx} {Γ Γ' : LftCtx} {T : Strin
     AdtLftForgettable D Γ T (αs.map Γ'.endLft) := by
   obtain ⟨T_d, hd, hcons⟩ := h
   refine ⟨T_d, hd, fun c hc => ?_⟩
+  have hle := hcons c hc
+  simp only [TypeDecl.substParams_lft] at hle ⊢
   rw [← TypeDecl.lftArg_map (LftCtx.endLft_none Γ'),
     ← TypeDecl.lftArg_map (LftCtx.endLft_none Γ')]
-  exact LftLe.killOutside hclosed (hcons c hc)
+  exact LftLe.killOutside hclosed hle
 
 end BorrowCheck.BC
 

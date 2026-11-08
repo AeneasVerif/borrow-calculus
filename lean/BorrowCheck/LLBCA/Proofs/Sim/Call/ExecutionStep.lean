@@ -13,17 +13,18 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem instantiateValue_id (σ : BC.Subst) (τ : BC.Value) :
+private theorem instantiateValue_id (σ : BC.RenSubst) (τ : BC.Value) :
     instantiateValueWithSymbols id σ τ = τ.subst σ := by
   revert σ
   apply BC.Value.rec
-    (motive_1 := fun τ => ∀ σ : BC.Subst, instantiateValueWithSymbols id σ τ = τ.subst σ)
-    (motive_2 := fun τs => ∀ σ : BC.Subst,
+    (motive_1 := fun τ => ∀ σ : BC.RenSubst, instantiateValueWithSymbols id σ τ = τ.subst σ)
+    (motive_2 := fun τs => ∀ σ : BC.RenSubst,
       τs.map (instantiateValueWithSymbols id σ) = τs.map (BC.Value.subst σ))
     (t := τ)
   case lit | bot | symbolic =>
@@ -31,38 +32,41 @@ private theorem instantiateValue_id (σ : BC.Subst) (τ : BC.Value) :
     simp only [instantiateValueWithSymbols, BC.Value.subst]
   case var =>
     intro a σ
-    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Subst.applyTy] using
+    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.toSubst_ty,
+      BC.RenSubst.applyTy] using
       BC.Value.substSymbols_id (σ.applyTy a)
   case tuple =>
     intro τs ih σ
     simp only [instantiateValueWithSymbols, BC.Value.subst, ih σ]
   case fnPtr =>
     intro n C τs τ ihs ih σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ihs σ.shift, ih σ.shift]
-    rfl
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst,
+      BC.RenSubst.coe_shift, ihs σ.shift, ih σ.shift]
   case mutBorrow =>
     intro α τp τc ihp ihc σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp σ, ihc σ]
-    rfl
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst,
+      ihp σ, ihc σ]
   case shrBorrow | mutLoan | shrLoan =>
     intro α τ ih σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ih σ]
-    rfl
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst,
+      ih σ]
   case resBorrow =>
     intro α τp β τf ihp ihf σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp σ, ihf σ]
-    rfl
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst,
+      ihp σ, ihf σ]
   case resLoan =>
     intro α τp τc β τf ihp ihc ihf σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp σ, ihc σ, ihf σ]
-    rfl
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst,
+      ihp σ, ihc σ, ihf σ]
   case box =>
     intro τ ih σ
     simp only [instantiateValueWithSymbols, BC.Value.subst, ih σ]
   case adt =>
     intro T αs τs ih σ
-    simp only [instantiateValueWithSymbols, BC.Value.subst, ih σ]
-    rfl
+    have hmap : αs.map (BC.LftVar.subst (σ : BC.Subst)) =
+        αs.map (fun α => α.map (BC.LftVar.rename σ.applyLft)) :=
+      List.map_congr_left (fun α _ => BC.RenSubst.lftVar_subst σ α)
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih σ, hmap]
   case cons =>
     intro T c τs υs iht ihv σ
     simp only [instantiateValueWithSymbols, BC.Value.subst, ihv σ]
@@ -84,12 +88,12 @@ private theorem lftVar_LC_map_rename {A : List Nat} {f : Lifetime → Lifetime}
 
 /-- Instantiating with locally closed types preserves `LCv` (closedness outside layout positions). -/
 private theorem instantiateValue_LCv (ν : SymbolId → SymbolId) (τ : BC.Value) :
-    ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) → τ.LCv A →
+    ∀ (A : List Nat) (σ : BC.RenSubst), (∀ a, (σ.applyTy a).ClosedIn A) → τ.LCv A →
       (instantiateValueWithSymbols ν σ τ).LCv A := by
   apply BC.Value.rec
-    (motive_1 := fun τ => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) →
+    (motive_1 := fun τ => ∀ (A : List Nat) (σ : BC.RenSubst), (∀ a, (σ.applyTy a).ClosedIn A) →
       τ.LCv A → (instantiateValueWithSymbols ν σ τ).LCv A)
-    (motive_2 := fun τs => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) →
+    (motive_2 := fun τs => ∀ (A : List Nat) (σ : BC.RenSubst), (∀ a, (σ.applyTy a).ClosedIn A) →
       BC.Values.LCv A τs → BC.Values.LCv A (τs.map (instantiateValueWithSymbols ν σ)))
     (t := τ)
   case lit | symbolic =>
@@ -156,7 +160,7 @@ private theorem instantiateValue_LCv (ν : SymbolId → SymbolId) (τ : BC.Value
     simp only [List.map_cons, BC.Values.LCv]
     exact ⟨ih A σ hσ h.1, ihs A σ hσ h.2⟩
 
-private theorem instantiateEnv_id (σ : BC.Subst) (Ω : BC.Env) :
+private theorem instantiateEnv_id (σ : BC.RenSubst) (Ω : BC.Env) :
     instantiateEnvWithSymbols id σ Ω = substEnv σ Ω := by
   unfold instantiateEnvWithSymbols substEnv
   congr 1
@@ -255,123 +259,8 @@ end
 /-- Live lifetimes do not depend on symbol names. -/
 private theorem allLiveLifetimes_of_substSymbols (ρ : SymbolId → SymbolId) :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx}, (τ.substSymbols ρ).AllLiveLifetimes Γ →
-      τ.AllLiveLifetimes Γ := by
-  intro τ
-  induction τ using BC.Value.induct_open with
-  | lit => intro _ _; exact .lit rfl
-  | var => intro _ _; exact .var rfl
-  | tuple τs ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | tuple he h =>
-          injection he with he; subst he
-          exact .tuple rfl fun i hi => ih _ (List.getElem_mem (by simpa using hi))
-            (by have h' := h i (by simpa using hi); rwa [List.getElem_map] at h')
-      | _ => cases ‹_ = _›
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | mutBorrow he hα hp hc =>
-          injection he with hα' hp' hc'; subst hα' hp' hc'
-          exact .mutBorrow rfl hα (ihp hp) (ihc hc)
-      | _ => cases ‹_ = _›
-  | shrBorrow α τ ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | shrBorrow he hα h =>
-          injection he with hα' h'; subst hα' h'
-          exact .shrBorrow rfl hα (ih h)
-      | _ => cases ‹_ = _›
-  | mutLoan α τ ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | mutLoan he hα h =>
-          injection he with hα' h'; subst hα' h'
-          exact .mutLoan rfl hα (ih h)
-      | _ => cases ‹_ = _›
-  | shrLoan α τ ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | shrLoan he hα h =>
-          injection he with hα' h'; subst hα' h'
-          exact .shrLoan rfl hα (ih h)
-      | _ => cases ‹_ = _›
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | resLoan he hα hβ hp hc hf =>
-          injection he with hα' hp' hc' hβ' hf'; subst hα' hp' hc' hβ' hf'
-          exact .resLoan rfl hα hβ (ihp hp) (ihc hc) (ihf hf)
-      | _ => cases ‹_ = _›
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | resBorrow he hα hβ hp hf =>
-          injection he with hα' hp' hβ' hf'; subst hα' hp' hβ' hf'
-          exact .resBorrow rfl hα hβ (ihp hp) (ihf hf)
-      | _ => cases ‹_ = _›
-  | box τ ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | box he h =>
-          injection he with h'; subst h'
-          exact .box rfl (ih h)
-      | _ => cases ‹_ = _›
-  | adt T αs τs ih =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | adt he hα h =>
-          injection he with hT hα' hτ; subst hT hα' hτ
-          exact .adt rfl hα fun j hj => ih _ (List.getElem_mem (by simpa using hj))
-            (by have h' := h j (by simpa using hj); rwa [List.getElem_map] at h')
-      | _ => cases ‹_ = _›
-  | cons T n τs υs _ ihυ =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | cons he h =>
-          injection he with hT hn hτ hυ; subst hT hn hτ hυ
-          exact .cons rfl fun k hk => ihυ _ (List.getElem_mem (by simpa using hk))
-            (by have h' := h k (by simpa using hk); rwa [List.getElem_map] at h')
-      | _ => cases ‹_ = _›
-  | bot τ _ => intro _ _; exact .bot rfl
-  | fnPtr n C τs τ _ _ ihopen =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | fnPtr he hfr hC hτs hτ =>
-          injection he with hn hC' hτs' hτ'; subst hn hC' hτs' hτ'
-          rename_i βs
-          have hfr' : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) := by
-            have h := BC.Value.lifetimes_substSymbols ρ (BC.Value.fnPtr n C τs τ)
-            simp only [BC.Value.substSymbols] at h
-            rwa [h] at hfr
-          obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
-          refine .fnPtr rfl hfr' hC (fun i hi => ?_) (ih ?_)
-          · refine ihs _ (List.getElem_mem hi) ?_
-            have := hτs i (by simpa using hi)
-            simpa only [List.getElem_map, BC.Value.openBody, ← BC.Value.substSymbols_openLft]
-              using this
-          · simpa only [BC.Value.openBody, ← BC.Value.substSymbols_openLft] using hτ
-      | _ => cases ‹_ = _›
-  | symbolic => intro _ _; exact .symbolic rfl
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro Γ h
-      simp only [BC.Value.substSymbols] at h
-      cases h with
-      | ifThenElse he h₀ h₁ =>
-          injection he with hs h₀' h₁'; subst hs h₀' h₁'
-          exact .ifThenElse rfl (ih₀ h₀) (ih₁ h₁)
-      | _ => cases ‹_ = _›
+      τ.AllLiveLifetimes Γ :=
+  fun τ {Γ} => (allLiveLifetimes_substSymbols ρ Γ τ).mp
 
 theorem call_frozen_induction_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -386,15 +275,86 @@ theorem call_frozen_induction_step
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
       cases hbc with
-      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hconstraints
-          hmove hcopy hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
+      | call he hdecl hlenα hlenτ hmops hminputs0 hσc hαs0 hτs0 hwargs0 hconstraints0
+          hmove0 hcopy0 hforget0 hΩs0 hstart0 hυs0 hops0 hargs0 hout0 hacc0 hdrop hcompat hwrite0
+          hOut =>
           injection he with hp hf' hα ht' hop
           subst hp
           subst hf'
           subst hα
           subst ht'
           subst hop
-          rename_i f_d m τ_out τ_dest π_dest Ω' Ωs υs
+          rename_i f_d m τ_out τ_dest π_dest Ω' σc ΩsL υsL
+          subst hσc
+          have hout : τ_out =
+              BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output := by
+            rw [hout0, BC.Value.subst_funSubstParams]
+          have hminputs : m = f_d.inputs.length := hmops.trans hminputs0
+          have hαs : ∀ α ∈ αs, BC.LftLive Γ α := by
+            intro α hα
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hα
+            exact hαs0 i hi
+          have hτs : ∀ τ ∈ τs.map (BC.Value.substSymbols ν), BC.Value.AllLiveLifetimes Γ τ := by
+            intro τ hτ
+            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+            exact hτs0 j hj
+          have hwargs : ∀ τ ∈ τs.map (BC.Value.substSymbols ν), BC.Value.WellFormed D Δ.toBC τ := by
+            intro τ hτ
+            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+            exact hwargs0 j hj
+          have hconstraints : ∀ c ∈ f_d.lifetimeConstraints,
+              BC.LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer) := by
+            intro c hc
+            have h := hconstraints0 c hc
+            rwa [BC.FunDecl.substParams_lft, BC.FunDecl.substParams_lft] at h
+          have hmove : ∀ j τ, (τs.map (BC.Value.substSymbols ν))[j]? = some τ →
+              f_d.moveClause j = true → τ.isMoveable D Δ.toBC := by
+            intro j τ hj hc
+            obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.mp hj
+            exact hmove0 j hj' hc
+          have hcopy : ∀ j τ, (τs.map (BC.Value.substSymbols ν))[j]? = some τ →
+              f_d.copyClause j = true → BC.Copyable D Δ.toBC τ := by
+            intro j τ hj hc
+            obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.mp hj
+            exact hcopy0 j hj' hc
+          have hforget : ∀ j τ, (τs.map (BC.Value.substSymbols ν))[j]? = some τ →
+              f_d.forgetClause j = true → BC.Forgettable D Δ.toBC Γ ∅ false τ := by
+            intro j τ hj hc
+            obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.mp hj
+            exact hforget0 j hj' hc
+          let Ωs : Nat → BC.Env := fun k => (ΩsL[k]?).getD ⟨[]⟩
+          let υs : Nat → BC.Value := fun k => (υsL[k]?).getD (.var "")
+          have hΩs : ∀ k (hk : k < ΩsL.length), Ωs k = ΩsL[k] := by
+            intro k hk
+            simp [Ωs, List.getElem?_eq_getElem hk]
+          have hυs : ∀ k (hk : k < υsL.length), υs k = υsL[k] := by
+            intro k hk
+            simp [υs, List.getElem?_eq_getElem hk]
+          have hstart : Ωs 0 = Ω.toBCWithSymbols ν := by
+            rw [hΩs 0 (by omega)]
+            exact hstart0
+          have hops : ∀ k < m, ∀ op, ops[k]? = some op →
+              BC.EvalOp D Δ.toBC Γ (Ωs k) op (υs k) (Ωs (k + 1)) := by
+            intro k hk op hget
+            obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hget
+            rw [hΩs k (by omega), hΩs (k + 1) (by omega), hυs k (by omega)]
+            exact hops0 k hk'
+          have hargs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+              BC.Subtype D Δ.toBC Γ ∅ (υs k)
+                (BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) τ) := by
+            intro k hk x τ hget
+            obtain ⟨hk', hkeq⟩ := List.getElem?_eq_some_iff.mp hget
+            have h := hargs0 k (by omega)
+            rw [BC.Value.subst_funSubstParams] at h
+            rw [hυs k (by omega)]
+            simpa only [hkeq] using h
+          have hacc : BC.EnvAccess Γ (Ωs m) p BC.Capa.mut τ_dest π_dest := by
+            rw [hΩs m (by omega)]
+            exact hacc0
+          have hwrite : BC.EnvWrite (Ωs m) π_dest τ_out Ω' := by
+            rw [hΩs m (by omega)]
+            exact hwrite0
+          clear_value Ωs υs
           have hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
               BC.EvalOp D Δ.toBC Γ (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbols_eq_self] using hops
@@ -424,12 +384,11 @@ theorem call_frozen_induction_step
             intro k hk x τ hget
             have hmem : (x, τ) ∈ f_d.inputs := List.mem_of_getElem? hget
             have hwτ : τ.WellFormed D f_d.tyVarCtx := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
-              apply hwdecl
+              apply hwf.typesWf
               exact List.mem_append_left _ (List.mem_map.mpr
                 ⟨(x, τ), List.mem_append_left _ hmem, rfl⟩)
             have hsτ : τ.symbols = ∅ := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+              obtain ⟨-, -, -, -, -, -, -, hsymbols, -⟩ := hwf
               exact hsymbols _ (List.mem_append_left _
                 (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
             apply input_hasType_subst hD hwf hσlft hσty hlenτraw hwargsRaw hget
@@ -480,7 +439,7 @@ theorem call_frozen_induction_step
             intro k hk x τ hget
             have hk' : k < ops.length := by omega
             exact (hinputTypesCaller k hk' x τ hget).mono
-              (show BC.Ctx.Le Γ Γ.freeze from ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩)
+              (show BC.Ctx.Le Γ Γ.freeze from ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩)
           have hsignatureLive : ∀ τ ∈ f_d.inputs.map Prod.snd,
               (τ.subst σ).AllValidLifetimes Γ.freeze := by
             intro τ hτ
@@ -540,7 +499,7 @@ theorem call_frozen_induction_step
               exact ⟨.outOfFuel,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
+                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs rfl
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
@@ -548,7 +507,7 @@ theorem call_frozen_induction_step
               exact ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
+                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs rfl
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), trivial, trivial, trivial, trivial⟩
@@ -567,7 +526,7 @@ theorem call_frozen_induction_step
               obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
               have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
               have houtputSymbols : f_d.output.symbols = ∅ := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+                obtain ⟨-, -, -, -, -, -, -, hsymbols, -⟩ := hwf
                 exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
               have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
                 calc
@@ -575,8 +534,7 @@ theorem call_frozen_induction_step
                     BC.Value.substSymbols_congr _ (by simp [houtputSymbols])
                   _ = f_d.output := BC.Value.substSymbols_id _
               have hwout_s : f_d.output.WellFormed D f_d.tyVarCtx := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
-                exact hwty _ (List.mem_append_right _ (List.mem_singleton_self _))
+                exact hwf.typesWf _ (List.mem_append_right _ (List.mem_singleton_self _))
               have hsub_ρ := hsub_s.substSymbols_of_compatRec hD
                 (fun hw hl => hw.compat_substSymbols hl ρ) hwτ_s.toL hwτ_s.1
                 (BC.Value.WellFormed.closed _ hwout_s)
@@ -657,7 +615,7 @@ theorem call_frozen_induction_step
                     (fun τ hτ => (hwargsRaw τ hτ).closed)
                     (List.mem_append_right _ (List.mem_singleton_self _)))
               have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
+                obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmove_s⟩ := hwf
                 exact callee_moveable_subst hσty hmoveRaw hmove_s
               have hvalid_desired := (hrawLayout.allValidLifetimes Γ_b).mp hvalid_out
               have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out
@@ -724,7 +682,7 @@ theorem call_frozen_induction_step
               refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
                 .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart
+                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs rfl hσlft hσty hlstart
                   hchain hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                   hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,

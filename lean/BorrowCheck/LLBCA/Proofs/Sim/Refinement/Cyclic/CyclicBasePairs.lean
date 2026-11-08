@@ -45,7 +45,7 @@ theorem EnvWrite.refine_cyclicBase_read
             rcases hw.read_cases hread' with hdisj | hinside | habove
             · cases hread.det hdisj.2
               intro Ξ Α
-              exact .refl rfl
+              exact .refl
             · obtain ⟨S, hpath, hleaf⟩ := hinside
               obtain ⟨rfl, rfl⟩ := hleaf.cyclicResBorrow_eq
               simp only [List.append_nil] at hpath
@@ -60,7 +60,7 @@ theorem EnvWrite.refine_cyclicBase_read
                 cases hread.det hm
                 exact hs
               exact hwrite.refine_cyclicBase_image hwf.declsWf hleafRead (hroot.read_at hread) hcf
-          · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl rfl⟩
+          · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
 
@@ -98,7 +98,7 @@ theorem EnvWrite.rebase_cyclicBase_read
             rcases hw.read_cases hread' with hdisj | hinside | habove
             · cases hread.det hdisj.2
               intro Α
-              exact .refl rfl
+              exact .refl
             · obtain ⟨S, hpath, hleaf⟩ := hinside
               obtain ⟨rfl, rfl⟩ := hleaf.cyclicResBorrow_eq
               simp only [List.append_nil] at hpath
@@ -113,7 +113,7 @@ theorem EnvWrite.rebase_cyclicBase_read
                 cases hread.det hm
                 exact hs
               exact hwrite.rebase_cyclicBase_image hleafRead hs hvw
-          · refine ⟨v, .base ?_ hread, .refl v, fun Α => .refl rfl⟩
+          · refine ⟨v, .base ?_ hread, .refl v, fun Α => .refl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
 

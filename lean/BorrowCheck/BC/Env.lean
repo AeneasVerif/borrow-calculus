@@ -23,30 +23,32 @@ structure Env where
   bindings : List (String × Value)
   deriving Inhabited
 
+/-- `symbolic_ids(Ω)`: the symbolic ids occurring in the types of `Ω`. -/
 @[typst "symbof" [true] false]
 def Env.symbols (Ω : Env) : Finset SymbolId :=
   Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.symbols) ∅
 
+/-- Rename the symbolic ids of the types of `Ω`. -/
 @[typst "tsubst" [true, true] false]
 def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
   ⟨Ω.bindings.map fun (x, τ) => (x, τ.substSymbols σ)⟩
 
 @[typst "elookup" [true, true] false]
-def Env.lookup (env : Env) (i : Nat) : Option Value :=
-  (env.bindings[i]?).map Prod.snd
+def Env.lookup (Ω : Env) (i : Nat) : Option Value :=
+  (Ω.bindings[i]?).map Prod.snd
 
-def Env.lookupVar (env : Env) (x : String) : Option Value :=
-  (env.bindings.find? (fun (y, _) => x = y)).map Prod.snd
+def Env.lookupVar (Ω : Env) (x : String) : Option Value :=
+  (Ω.bindings.find? (fun (y, _) => x = y)).map Prod.snd
 
 @[typst "efindpos" [true, true] false]
-def Env.findVarPos (env : Env) (x : String) : Option Nat :=
-  env.bindings.findIdx? (fun (y, _) => y == x)
+def Env.findVarPos (Ω : Env) (x : String) : Option Nat :=
+  Ω.bindings.findIdx? (fun (y, _) => y == x)
 
 @[typst "eupdate" [true, true, true] false]
-def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
-  match env.bindings[i]? with
-  | some (b, _) => { bindings := env.bindings.set i (b, τ) }
-  | none => env
+def Env.update (Ω : Env) (i : Nat) (τ : Value) : Env :=
+  match Ω.bindings[i]? with
+  | some (x, _) => { bindings := Ω.bindings.set i (x, τ) }
+  | none => Ω
 
 end BorrowCheck.BC
 

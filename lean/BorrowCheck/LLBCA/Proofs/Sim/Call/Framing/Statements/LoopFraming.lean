@@ -26,9 +26,9 @@ theorem loop_entry_realization
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
-    intro p hp
+    intro x τ hp
     exact BC.Value.AllValidLifetimes.monoLive
-      (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p hp)
+      (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall x τ hp)
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨bs, hretarget, hstep, hi, hb⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hsub hallSource hD
@@ -39,12 +39,14 @@ theorem loop_entry_realization
     · intro c hc
       exact hle.2.2 _ _ (.assum hc)
     · intro α hn
-      exact .leDead .empty (hle.2.2 _ _ (.deadLe (.mem hn)))
+      refine .mem rfl ?_
+      rw [hlive]
+      exact hn
   have hd : ∀ α : Option Lifetime, BC.LftDead Γ_f α → BC.LftDead Γ α := by
     intro α hd
     cases α with
-    | none => exact .empty
-    | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
+    | none => exact (.empty rfl)
+    | some α => exact .mem rfl (fun hl => hd.not_live (hle.1 α hl))
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
     apply hi.mono hc hle.2.1 hd hle.1
     · intro name τ ht

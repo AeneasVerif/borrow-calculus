@@ -312,12 +312,11 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hTT hα
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
+      obtain ⟨hlen', htyping'⟩ := SharedSubtypeVT.adt_fieldsOld hfields hlen htyping
       refine ⟨_, _, _, _, _, π, hm', hpl,
-        .cons rfl rfl hlenτ hcompat ?_ ?_⟩
-      · rw [hfields]; exact hlen
-      · intro k hk
-        subst hfields
-        exact htyping k hk (by omega)
+        .cons rfl rfl hlenτ hcompat hlen' ?_⟩
+      intro k hk
+      exact htyping' k hk (by omega)
   | botEnter hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
@@ -469,7 +468,7 @@ private theorem bcSharedSubtype_mutLoan_cons
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ.toBC Γ σ (.cons T c τs fields) :=
-  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h⟩
+  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
 
 /-- Normalize a shared constructor view without changing its constructor index.
     Cyclic redirection uses the existing zero-reach budget and acyclicity. -/
@@ -911,7 +910,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
         | none => exact hl.1
         | some _ => exact hl.1
       cases a with
-      | some a => exact (hd.not_live hla).elim
+      | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hla))).elim
       | none =>
           exact (ha.not_from_blocked (by
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
@@ -926,14 +925,14 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
         | none => exact hl.1
         | some _ => exact hl.1
       cases a with
-      | some a => exact (hd.not_live hla).elim
+      | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hla))).elim
       | none =>
           exact (ha.not_from_blocked (by
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | cyclicMutBorrow ℓ Α_c a τ_p_0 p τ_c_0 c child =>
       cases a with
-      | some a => exact (hw.2.1.not_live hl.1).elim
+      | some a => exact (hw.2.1.not_live (BC.LftLiveOpt_some.mp (hl.1))).elim
       | none =>
           exact (ha.not_from_blocked (by
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
@@ -1462,9 +1461,9 @@ theorem PhysicalViewUpdatePlaceResult.refines
       BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
     intro Γ' Α'
     rw [htow, hto]
-    exact .consAdt rfl (by rw [coeLft_eq_map]) hT
-      (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
-      hc rfl rfl (fun i hi => .refl rfl)
+    exact .consAdtOld rfl (by rw [coeLft_eq_map]) hT
+      (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl)
+      hc rfl rfl (fun i hi => .refl) hlenτ.symm
   have hinv' :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by

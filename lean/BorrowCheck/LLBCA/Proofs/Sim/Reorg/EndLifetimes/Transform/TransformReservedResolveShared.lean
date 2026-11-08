@@ -586,10 +586,10 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       subst hv
       simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
       refine .adt rfl ht hd hα hlenτ hcompat hn hf (by simpa using hlen) ?_
-      intro i hi hi'
+      intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
-      exact ih i hi hi' hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      exact ih i hi hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | cons hv ht hlenτ hcompat hlen hs ih =>
       intro hΓ π hr
       subst hv
@@ -645,7 +645,7 @@ private theorem resolve_sharedLoan_target
     simpa only [Value.resolveReservedAt_id hn] using hs
   · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
     exact ⟨π, vis', α, Value.resolveReservedAt ℓ returned inner,
-      by simpa only [Value.resolveReservedAt] using ht, .refl rfl, .refl⟩
+      by simpa only [Value.resolveReservedAt] using ht, .refl, .refl⟩
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_cmb_target

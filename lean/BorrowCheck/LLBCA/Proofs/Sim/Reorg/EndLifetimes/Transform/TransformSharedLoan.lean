@@ -52,7 +52,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           simpa only [Value.toBC] using h.subtypeBack.mono hΓΓ'
       | true =>
           simpa only [Value.toBC] using
-            BC.SubtypeM.shrLoan rfl rfl (.refl rfl)
+            BC.SubtypeM.shrLoan rfl rfl (.refl)
               (h.subtypeBack.mono hΓΓ').of_empty_alpha
     exact BC.Compat.trans
         (hsub.toCompatRec hD (by
@@ -151,7 +151,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       | false => simpa only [Value.toBC] using hb
       | true =>
           simpa only [Value.toBC] using
-            BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hb.of_empty_alpha
+            BC.SubtypeM.shrLoan rfl rfl (.refl) hb.of_empty_alpha
     sharedView := h.shrLoan_sharedView hD vis ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -266,7 +266,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
-        .refl rfl, h.sharedView (BC.Ctx.Le.refl Γ),
+        .refl, h.sharedView (BC.Ctx.Le.refl Γ),
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

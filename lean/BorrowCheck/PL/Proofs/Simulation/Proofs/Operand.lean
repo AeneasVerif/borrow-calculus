@@ -102,7 +102,7 @@ theorem Copy.layRel {v w : LLBC.Value} (h : LLBC.Copy D v w) : LayRel D v w := b
   | adt hv hw =>
       subst hv hw
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
 
 theorem Copy.plain {v w : LLBC.Value} (h : LLBC.Copy D v w) : Plain w := by
   induction h with
@@ -362,7 +362,7 @@ theorem VInv.pushLit {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp 
   obtain ⟨σ, hn⟩ := h.nInv
   refine h.push hn (.lit rfl) (.intro ⟨lv.toType, by simp [LLBC.Value.layout]⟩
     (fun _ hu => by cases hu) trivial) (fun _ => .literal rfl rfl rfl ⟨lv.toType, lv.toType,
-      by simp [Value.layout], by simp [LLBC.Value.layout], .refl rfl⟩)
+      by simp [Value.layout], by simp [LLBC.Value.layout], .refl⟩)
     (fun _ _ _ hr => by cases (read_lit_inv hr).2) (fun _ _ _ hr => by cases (read_lit_inv hr).2)
     (by simp)
 
@@ -384,7 +384,7 @@ theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tm
     rw [hf]
     rfl
   refine h.push hn (.fnPtr rfl) (.intro ⟨_, hlr⟩ (fun _ hu => by cases hu) ⟨f_d, hf, hlen⟩)
-    (fun _ => .fnPtr rfl rfl rfl ⟨_, _, hll, hlr, .refl rfl⟩)
+    (fun _ => .fnPtr rfl rfl rfl ⟨_, _, hll, hlr, .refl⟩)
     (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
     (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
     (by simp)
@@ -478,7 +478,10 @@ theorem EvalOp.simV
         simpa [BC.TypeDecl.fieldTypes] using hlen
       have htypes := BC.Constructor.length_types (T_d.ctor n)
       exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hτs.symm hl.symm (by omega)
-        (fun i hi => hev i hi (by omega)) rfl (by omega) hcomp' rfl, hφ, hvi''⟩
+        (fun i hi => hev i hi (by omega)) rfl
+        (fun k hk => by
+          simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types] using hcomp' k (by omega))
+        rfl, hφ, hvi''⟩
   | @eval Ω₀ Ω₀' ops vs Ωs henvs h0 hlast hvalues hall ih =>
       rename_i m Hv Ω_p hvi hx
       have key : ∀ j (hj : j ≤ ops.length), ∃ vs_l φs, vs_l.length = j ∧ φs.length = j ∧

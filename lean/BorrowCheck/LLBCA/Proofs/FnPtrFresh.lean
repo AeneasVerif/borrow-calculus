@@ -33,17 +33,11 @@ theorem LftCtx.exists_fresh (Γ : LftCtx) : ∃ γ, Γ.fresh γ := by
   exact ⟨γ, hγ, fun h => hγ (Γ.frozenLive h), fun c hc =>
     ⟨fun he => hγ (he ▸ (Γ.liveValid c hc).1), fun he => hγ (he ▸ (Γ.liveValid c hc).2)⟩⟩
 
-/-- A lifetime is fresh exactly when it is not live: frozen lifetimes and the
-    endpoints of the constraints are live. -/
-theorem LftCtx.fresh_iff {Γ : LftCtx} {γ : Lifetime} : Γ.fresh γ ↔ γ ∉ Γ.live :=
-  ⟨fun h => h.1, fun hγ => ⟨hγ, fun h => hγ (Γ.frozenLive h), fun c hc =>
-    ⟨fun he => hγ (he ▸ (Γ.liveValid c hc).1), fun he => hγ (he ▸ (Γ.liveValid c hc).2)⟩⟩⟩
-
 /-- An ordering of `Γ` holds in `Γ.freshBelow γ` unless its lower end is dead. -/
 private theorem LftLe.freshBelow_or_dead {Γ : LftCtx} {γ : Lifetime} {α β : Option Lifetime}
     (h : LftLe Γ α β) : LftDead Γ α ∨ LftLe (Γ.freshBelow γ) α β := by
   induction h with
-  | refl he => exact Or.inr (.refl he)
+  | refl he => exact Or.inr (.reflOld he)
   | assum hc => exact Or.inr (.assum (Finset.mem_union_left _ hc))
   | trans h₁ _ ih₁ ih₂ =>
       rcases ih₁ with hd | h₁'
@@ -59,7 +53,10 @@ theorem LftLe.freshBelow_of_live {Γ : LftCtx} {γ : Lifetime} {a b : Lifetime}
     LftLe (Γ.freshBelow γ) (some a) (some b) := by
   rcases h.freshBelow_or_dead (γ := γ) with hd | h'
   · cases hd with
-    | mem hn => exact absurd ha hn
+    | empty hdeq => cases hdeq
+    | mem hdeq hn =>
+        cases hdeq
+        exact absurd ha hn
   · exact h'
 
 /-- The fresh lifetime lies below every live lifetime of `Γ`. -/
@@ -72,7 +69,7 @@ theorem LftLe.freshBelow_fresh {Γ : LftCtx} {γ l : Lifetime} (hl : LftLive Γ 
 theorem Ctx.Le.freshBelow {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     (hlive : ∀ a, LftLive Γ a → LftLive Γ' a) (γ : Lifetime) :
     Ctx.Le (Γ.freshBelow γ) (Γ'.freshBelow γ) := by
-  refine ⟨fun c hc => ?_, fun x hx => LftDead.mem (fun hx' => hx ?_)⟩
+  refine ⟨fun c hc => ?_, fun x hx => LftDead.mem rfl (fun hx' => hx ?_)⟩
   · rcases Finset.mem_union.mp hc with hc | hc
     · exact LftLe.freshBelow_of_live (h.1 c hc) (hlive _ (Γ.liveValid c hc).1)
     · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
@@ -83,7 +80,10 @@ theorem Ctx.Le.freshBelow {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     · exact Finset.mem_insert_self _ _
     · by_contra hn
       cases h.2 x (fun hl => hn (Finset.mem_insert_of_mem hl)) with
-      | mem hd => exact hd hx'
+      | empty hdeq => cases hdeq
+      | mem hdeq hd =>
+          cases hdeq
+          exact hd hx'
 
 end BorrowCheck.BC
 

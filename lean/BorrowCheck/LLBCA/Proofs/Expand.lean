@@ -312,8 +312,8 @@ theorem BCValueAllFrozenDeep.expandFn (s : SymbolId) (b : Bool)
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
     simp only [BC.Value.expandFn, BCValueAllFrozenDeep] at h ⊢
-    obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
-    refine ⟨βs, hfr.mono ?_, hC, hfz, ?_, ?_⟩
+    obtain ⟨βs, C_o, hfr, hC, hfz, hτs, hτ⟩ := h
+    refine ⟨βs, C_o, hfr.mono ?_, hC, hfz, ?_, ?_⟩
     · intro x hx
       simp only [Finset.mem_union] at hx ⊢
       refine hx.imp id (fun hx => ?_)

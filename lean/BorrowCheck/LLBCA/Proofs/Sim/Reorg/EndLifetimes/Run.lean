@@ -48,7 +48,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     hinv.toReorgInvariantOf hgroup hendable hend
   have hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
+    fun _ hα => BC.LftDead.mem rfl hα
   have hendBatch :
       BC.Env.EndLifetimes D (Γ.killSet Alpha)
         (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r :=

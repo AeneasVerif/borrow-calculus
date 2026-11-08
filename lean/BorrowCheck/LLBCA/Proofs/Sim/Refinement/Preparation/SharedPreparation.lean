@@ -77,7 +77,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hread
-        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl rfl) rfl)
+        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl) rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
@@ -87,7 +87,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hspine.read
-        (.shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hsb.2.2.2.toL).symm rfl)
+        (.shrBorrow rfl (.refl) (hs.toCompatRec hD hsb.2.2.2.toL).symm rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
@@ -297,7 +297,7 @@ theorem InitialPreparation.finish_constructor
       CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
@@ -318,7 +318,7 @@ theorem InitialPreparation.finish_constructor
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hD hT hc hwr
+      hready hacc hT hc hwr
   have hframe : Ω_l.curFrame.bindings.length = selected.curFrame.bindings.length :=
     (hwfinal.curFrame_bindings_length.trans h.frameLength).trans
       hwselected.curFrame_bindings_length.symm

@@ -76,7 +76,7 @@ theorem LftSet.retarget_insert_side {Γ : LftCtx} {Α Α' : LftSet} {β : Option
   intro b hb
   rcases Finset.mem_insert.mp hb with rfl | hb
   · exact hside
-  · exact Or.inr ⟨b, hsub hb, LftLe.refl rfl⟩
+  · exact Or.inr ⟨b, hsub hb, LftLe.refl⟩
 
 /-- Retargeting the index, which is free inside an indirection. -/
 theorem Forgettable.retargetOr {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : LftSet}
@@ -370,7 +370,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
   case adt =>
     intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ hτ _ hm hw _ _ hH
     subst he₀ he₁ hm
-    have hw' := (SubtypeM.adt (Α := Α) rfl rfl hd hlenα hα hlenτ hτ).wf_fwd hD hw
+    have hw' := (SubtypeM.adtOld (Α := Α) rfl rfl hd hlenα hα hlenτ hτ).wf_fwd hD hw
     simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
       List.map_id'] at hH ⊢
     intro T_d' hd' n τ hτm
@@ -397,7 +397,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
     exact .subtype (hυ k hk) (hH _ (List.getElem_mem (by omega)))
   case consAdt =>
-    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ hm _ _ _ hH
+    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ _ hm _ _ _ hH
     subst he₀ he₁ hm hτf
     simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
       List.map_id'] at hH ⊢
@@ -405,7 +405,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
     exact .subtype (hυ k hk) (hH T_d hd n _ (List.getElem_mem _))
   case adtStruct =>
-    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ hm _ _ _ hH
+    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ _ hm _ _ _ hH
     subst he₀ he₁ hm hτf
     simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
       List.map_id'] at hH ⊢
@@ -416,7 +416,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτm
         exact .subtype (hυ k hk) (hH _ (List.getElem_mem (by omega)))
     | succ n =>
-        simp [TypeDecl.fieldTypes, TypeDecl.ctor,
+        simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n + 1 by omega)] at hτm
   case fnPtr =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
@@ -550,7 +550,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
         exact hall k hk
     | succ n =>
-        simp [TypeDecl.fieldTypes, TypeDecl.ctor,
+        simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n + 1 by omega)] at hτ
   case fBot =>
     intro Γ Α inside v τ hv _

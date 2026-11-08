@@ -28,7 +28,7 @@ $Gamma tack.r cal(C)$ when $Gamma tack.r alpha^? <= beta^?$ for every
 $(alpha^? <= beta^?) in cal(C)$.
 
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
-in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
+in $tau$ are valid according to $Gamma$; see @sec-all-live for the definition.
 
 #figure(
   grid(

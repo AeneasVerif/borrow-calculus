@@ -14,7 +14,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_adt_inv
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.mutLoan α σ) (.adt T αs τs)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ Γ σ (.adt T αs τs) := by
-  exact ⟨h.mutLoan_adt_dead, .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h⟩
+  exact ⟨h.mutLoan_adt_dead, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_adt_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -22,7 +22,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_adt_inv
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.shrLoan α σ) (.adt T αs τs)) :
     BC.SharedSubtype D Δ Γ σ (.adt T αs τs) :=
-  .transRule (.shrLoanRight rfl rfl (.refl rfl)) h
+  .transRule (.shrLoanRightOld rfl rfl (.refl)) h
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_mutBorrow
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -164,7 +164,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       cases β with
       | some β =>
           have hfalse : False :=
-            SharedReservedRoot.resLoan (fun hd => hd.not_live hvr.2.1) hs
+            SharedReservedRoot.resLoan (fun hd => hd.not_live (BC.LftLiveOpt_some.mp (hvr.2.1))) hs
           exact hfalse.elim
       | none =>
           have hhead := BC.Value.WellFormedL.resLoan_iff.mp hwr.2.1.toL
@@ -213,7 +213,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           simp only [Value.toBC]
           apply BC.SubtypeM.transRule (.sharedResLoanActivate rfl rfl rfl hnewRoot.1 hnewHead.1
             (hnewHead.1.symm.trans hnewHead.2.1))
-          apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) .empty
+          apply BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl)
           have hxW := (hnew.weak hΩ.declsWf).toBCWF
           exact .transRule
             ((hf' _ hΩ.declsWf ((htable.erase _ _ _).wellFormed hΩ.declsWf hxW)).2 _)
@@ -282,7 +282,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte] using hobs
           | true =>
               simp only [Value.toBC]
-              exact .sharedShrLoanLeft rfl rfl rfl hobs
+              exact .sharedShrLoanLeftOld rfl rfl rfl hobs
   | @enterFakeMutLoan pre endPath source child out α P k hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst source
@@ -296,7 +296,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst hc
       refine ⟨tables, _, ht, hroot, ?_⟩
       simp only [Value.toBC]
-      exact .mutLoanDeadLeft rfl rfl (by decide) hd hobs
+      exact .mutLoanDeadLeftOld rfl rfl (by decide) hd hobs
   | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hh hT hs
@@ -361,7 +361,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       | true =>
           simp only [Value.toBC]
           simp only [Value.toBC] at hs
-          exact .mutLoanDeadLeft rfl rfl (by decide) hs.mutLoan_adt_inv.1 hlatest
+          exact .mutLoanDeadLeftOld rfl rfl (by decide) hs.mutLoan_adt_inv.1 hlatest
 
 /-- A finite empty-projection observation through an arbitrary retained graph
     can be exposed by a finite sequence of actual source snapshots. Induction

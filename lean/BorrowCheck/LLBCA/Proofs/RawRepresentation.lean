@@ -24,16 +24,16 @@ theorem EqModCompOpt.optionRel {D : BC.DeclCtx} {v w : Option Value}
 private theorem repr_loan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.mutLoan α τ) (.mutLoan β τ') :=
-  (BC.Compat.mutLoan rfl h).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
+  (BC.Compat.mutLoan rfl h).trans (BC.Compat.mutLoan rfl (.refl)).symm
 
 private theorem repr_shrLoan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.shrLoan α τ) (.shrLoan β τ') :=
-  (BC.Compat.shrLoan rfl h).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
+  (BC.Compat.shrLoan rfl h).trans (BC.Compat.shrLoan rfl (.refl)).symm
 
 private theorem repr_bot_compat {D : BC.DeclCtx} {τ τ' : BC.Value}
     (h : BC.Compat D τ τ') : BC.Compat D (.bot τ) (.bot τ') :=
-  (BC.Compat.bot rfl h).trans (BC.Compat.bot rfl (.refl rfl)).symm
+  (BC.Compat.bot rfl h).trans (BC.Compat.bot rfl (.refl)).symm
 
 private theorem repr_futures {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {τ τ' : BC.Value} {ts ts' : List BC.Value}
@@ -66,15 +66,15 @@ private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
       | none => simp at hshape
       | some αs =>
           simp only [Value.toBC, Option.getD_some]
-          exact .refl rfl
+          exact .refl
   | true =>
       have hnone := hshape.mp rfl
       subst αs?
       simp only [Option.getD_none] at hf ⊢
       obtain ⟨hlen, hf⟩ := hf _ rfl
       simp only [Value.toBC]
-      refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
-        (by rw [coeLft_eq_map]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl ?_ ?_
+      refine .consAdtOld (αs' := List.replicate Td.lifetimes.length none) rfl
+        (by rw [coeLft_eq_map]) hd (by simp) rfl (fun _ _ => .refl) hn rfl ?_ ?_ ht
       · simpa only [List.length_map] using hlen
       · intro i hi
         simp only [List.length_map] at hi
@@ -87,12 +87,12 @@ private theorem repr_literal_compat {D : BC.DeclCtx} {lit : BC.Literal.Val}
   cases transparent with
   | false =>
       cases transparent' with
-      | false => exact .refl rfl
+      | false => exact .refl
       | true => exact (BC.Compat.literalValue rfl rfl).symm
   | true =>
       cases transparent' with
       | false => exact .literalValue rfl rfl
-      | true => exact .refl rfl
+      | true => exact .refl
 
 mutual
 
@@ -118,7 +118,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC]
               exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
-                (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+                (BC.Compat.symbolic rfl (.refl)).symm⟩
   | @ifThenElse v w inner inner' s b τ_i_0 τ τ' hv hw' hr hc =>
       subst v; subst w
       obtain ⟨hinner, hchild⟩ := hr.weak_compat hD hw.1
@@ -134,7 +134,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hv
-      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl rfl⟩
+      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl⟩
   | tuple hv hr hw' =>
       subst v; subst w
       simp only [Value.toBC]

@@ -318,18 +318,21 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
       LftDead Γ' (α.bind ((lftDecl F).lftArg (keepArgs F))) := by
     intro α hα
     cases hα with
-    | empty => exact .empty
-    | @mem a hn =>
+    | empty hdeq =>
+        subst hdeq
+        exact (.empty rfl)
+    | @mem a hdeq hn =>
+        subst hdeq
         show LftDead Γ' ((lftDecl F).lftArg (keepArgs F) a)
         rw [lftArg_keepArgs]
         split
-        · exact .mem (hdead a ‹_› hn)
-        · exact .empty
+        · exact .mem rfl (hdead a ‹_› hn)
+        · exact (.empty rfl)
   have hlft : LftSubstOk (lftDecl F) (keepArgs F) Γ Γ' := by
     refine ⟨?_, hdead'⟩
     intro α β hl
     induction hl with
-    | refl he => exact .refl (congrArg (·.bind ((lftDecl F).lftArg (keepArgs F))) he)
+    | refl he => exact .reflOld (congrArg (·.bind ((lftDecl F).lftArg (keepArgs F))) he)
     | @assum a b hc =>
         show LftLe Γ' ((lftDecl F).lftArg (keepArgs F) a) ((lftDecl F).lftArg (keepArgs F) b)
         rw [lftArg_keepArgs, lftArg_keepArgs,

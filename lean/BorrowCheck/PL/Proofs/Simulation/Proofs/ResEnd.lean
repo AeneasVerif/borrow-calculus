@@ -457,7 +457,7 @@ theorem RSetup.hjl (h : RSetup D Ω Ω₁ Ω' π_l π_b ℓ v τ_l τ_b c) {u u'
     intro τ hτ
     rw [layout_resLo] at hτ
     cases hτ
-    exact ⟨τ_l, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_l, by simp [LLBC.Value.layout], .refl⟩
   · subst hu hu'
     intro τ hτ
     have hlb : (resBo c ℓ τ_b).layout D =

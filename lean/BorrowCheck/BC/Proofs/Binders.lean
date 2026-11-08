@@ -32,9 +32,12 @@ namespace BorrowCheck.BC
     LftVar.ClosedIn A (some (.bound b)) ↔ ∃ m, A[b.dbId]? = some m ∧ b.varId < m := by
   obtain ⟨d, i⟩ := b
   simp only [LftVar.ClosedIn]
-  cases A[d]? with
-  | none => simp
-  | some m => simp
+  constructor
+  · rintro ⟨hd, hi⟩
+    exact ⟨A[d], List.getElem?_eq_getElem hd, hi⟩
+  · rintro ⟨m, hm, hi⟩
+    obtain ⟨hd, rfl⟩ := List.getElem?_eq_some_iff.mp hm
+    exact ⟨hd, hi⟩
 
 /-- Under no binder, a locally closed lifetime is not bound. -/
 theorem LftVar.LC_nil_iff {a : Option LftVar} :
@@ -87,21 +90,21 @@ theorem LftVar.closedIn_of_openLft {A : List Nat} {n : Nat}
     simp only [LftVar.ClosedIn]
     by_cases hd : d = A.length
     · subst hd
-      rw [List.getElem?_append_right le_rfl]
-      simp only [Nat.sub_self, List.getElem?_cons_zero]
       simp only [if_true] at h
       rcases hβi : βs[i]? with _ | β
       · rw [hβi] at h
         simp [LftVar.ClosedIn] at h
       · obtain ⟨hi, -⟩ := List.getElem?_eq_some_iff.mp hβi
+        refine ⟨by simp, ?_⟩
+        simp only [List.getElem_append_right le_rfl, Nat.sub_self,
+          List.getElem_cons_zero]
         omega
     · rw [if_neg hd] at h
       simp only [LftVar.ClosedIn] at h
-      rcases Nat.lt_or_gt_of_ne hd with hd | hd
-      · rw [List.getElem?_append_left hd]
-        exact h
-      · rw [List.getElem?_eq_none (by omega)] at h
-        exact h.elim
+      obtain ⟨hd', hi⟩ := h
+      refine ⟨by simp; omega, ?_⟩
+      rw [List.getElem_append_left hd']
+      exact hi
 
 /-- `LftVar.closedIn_of_openLft`, for a value. -/
 theorem Value.closedIn_of_openLft {n : Nat} {βs : List (Option Lifetime)}

@@ -48,11 +48,11 @@ theorem widen_move_named_root_framed
   rw [Env.update_override] at hm hi
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
   have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hfinal : EnvWrite Ω ⟨i, []⟩ (.bot none τ') (Ω.update i (.bot none τ')) :=
     .base hlook (.base rfl rfl) rfl
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
-    .base hlookBC (.base rfl rfl) rfl
+    .baseOld hlookBC (.baseOld rfl rfl) rfl
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)

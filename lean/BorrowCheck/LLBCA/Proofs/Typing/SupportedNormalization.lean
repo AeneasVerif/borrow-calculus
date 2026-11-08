@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.LLBCA.Proofs.NoLifetimeValid
 public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
@@ -79,46 +80,31 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
   have hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ α := by
     intro α hd
     cases hd with
-    | empty => exact .empty
-    | mem hnot => exact .mem (fun hl => hnot (hlive hl))
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
+    | mem hdeq hnot =>
+        cases hdeq
+        exact .mem rfl (fun hl => hnot (hlive hl))
   refine ⟨⟨?_, ?_⟩, hdead⟩
   · intro α β hle
     by_cases ha : BC.LftDead Ξ α
     · simpa only [BC.LftCtx.endLft, if_pos ha] using
-        (BC.LftLe.deadLe (β := BC.LftCtx.endLft Ξ β) BC.LftDead.empty)
+        (BC.LftLe.deadLe (β := BC.LftCtx.endLft Ξ β) (BC.LftDead.empty rfl))
     · by_cases hb : BC.LftDead Ξ β
       · simpa only [BC.LftCtx.endLft, if_neg ha, if_pos hb] using
           (BC.LftLe.deadLe (β := none) (BC.LftDead.leDead (hdead hb) hle))
       · simpa only [BC.LftCtx.endLft, if_neg ha, if_neg hb] using hle
   · intro α hd
     by_cases ha : BC.LftDead Ξ α
-    · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.empty (Γ := Γ))
+    · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.empty (Γ := Γ) rfl)
     · simpa only [BC.LftCtx.endLft, if_neg ha] using hd
-
-theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
-    (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
-  induction h with
-  | lit he => exact .lit he
-  | var he => exact .var he
-  | tuple he _ ih => exact .tuple he ih
-  | mutBorrow he hl _ _ ihp ihc => exact .mutBorrow he hl ihp ihc
-  | shrBorrow he hl _ ih => exact .shrBorrow he hl ih
-  | mutLoan he hl _ ih => exact .mutLoan he hl ih
-  | shrLoan he hl _ ih => exact .shrLoan he hl ih
-  | resBorrow he hl hl' _ _ ihp ihf => exact .resBorrow he hl hl' ihp ihf
-  | resLoan he hl hl' _ _ _ ihp ihc ihf => exact .resLoan he hl hl' ihp ihc ihf
-  | box he _ ih => exact .box he ih
-  | adt he hαs _ ih => exact .adt he hαs ih
-  | cons he _ ih => exact .cons he ih
-  | bot he => exact .bot he
-  | symbolic he => exact .symbolic he
-  | ifThenElse he _ _ ih₀ ih₁ => exact .ifThenElse he ih₀ ih₁
-  | fnPtr he hfr hC _ _ ihs ih => exact .fnPtr he hfr hC ihs ih
 
 private theorem bc_end_self {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFormed)
     {Ξ : BC.LftCtx} {τ : BC.Value}
     (h : BC.Value.AllValidLifetimes Ξ τ) (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Ξ τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD (BC.Value.AllValidLifetimes.noLifetimeFor h) hw
+  BC.Value.EndLifetimes.refl_of_noLifetime hD
+    (BC.Value.AllValidLifetimes.noLifetimeFor_of_closed τ h (hw.closed τ)) hw
 
 mutual
 theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
@@ -233,7 +219,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           have he := hw.1.choose_spec.2.1.mp rfl
           subst αs
           have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl
-          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl (fun i hi => hs.get hi hi)
+          exact .cons rfl rfl rfl (fun _ _ => .refl) rfl (fun i hi => hs.get hi hi)
       | false =>
           cases αs with
           | none =>
@@ -248,7 +234,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 | none => exact (ite_self none).symm
                 | some a =>
                     rw [hα] at hlive
-                    exact (if_neg (fun hd => hd.not_live hlive)).symm
+                    exact (if_neg (fun hd => hd.not_live (BC.LftLiveOpt_some.mp hlive))).symm
               have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2
               exact .adt rfl rfl rfl hargs rfl
                 (fun i hi => bc_end_self hD (hl.2.1 _ (List.getElem_mem hi))
@@ -256,9 +242,9 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 (fun i hi => hs.get hi hi)
   | bot inner τ =>
       cases inner with
-      | none => exact .botNone rfl rfl (.refl rfl)
+      | none => exact .botNone rfl rfl (.refl)
       | some v =>
-          exact .botSome rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl) (.refl rfl)
+          exact .botSome rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl) (.refl)
 termination_by sizeOf v
 
 theorem Values.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}

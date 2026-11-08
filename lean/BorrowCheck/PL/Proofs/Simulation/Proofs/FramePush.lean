@@ -594,8 +594,8 @@ theorem insert_inv (hx : xs.length = A.length) (hb : bs.length = A.length) {H : 
   · refine ⟨.bot τ_o, .bot τ_o, .base ?_ (.base rfl rfl),
       .base rfl (Heap.lookup_update_self _ _ _) (.empty rfl rfl), ?_, ?_⟩
     · simp [LLBC.Env.lookup, newE_get_out hx]
-    · exact ⟨τ_o, τ_o, by simp [Value.layout], by simp [LLBC.Value.layout], .refl rfl⟩
-    · exact ⟨τ_o, by simp [Value.HasLayout, Value.layout], .refl rfl⟩
+    · exact ⟨τ_o, τ_o, by simp [Value.layout], by simp [LLBC.Value.layout], .refl⟩
+    · exact ⟨τ_o, by simp [Value.HasLayout, Value.layout], .refl⟩
   · rcases reach_bwd (tmp := tmp) hx hr with ⟨X, he⟩ | ⟨ρ₁, he, hr₁⟩
     · exact absurd he sh_ne_out
     · cases sh_inj he
@@ -724,10 +724,10 @@ theorem pushLocals : ∀ (ls : List (String × BC.Value)) (χs : List BlockId) {
       have hnd' := List.nodup_cons.mp hnd
       have hχ : χ ∉ H.dom := hfr χ (List.mem_cons_self ..)
       have hlc : LayoutCompat D (.bot τ) (.bot τ) :=
-        ⟨τ, τ, by simp [Value.layout], by simp [LLBC.Value.layout], .refl rfl⟩
+        ⟨τ, τ, by simp [Value.layout], by simp [LLBC.Value.layout], .refl⟩
       obtain ⟨henv, hsep, hrel⟩ := NInv.push (tmp := x) hn hχ (w := .bot τ) (v_l := .bot τ)
         (.bot rfl) (.intro ⟨τ, by simp [LLBC.Value.layout]⟩ (fun _ hu => by cases hu) trivial)
-        (.bottom (n := 0) rfl rfl ⟨τ, by simp [Value.HasLayout, Value.layout], .refl rfl⟩ hlc)
+        (.bottom (n := 0) rfl rfl ⟨τ, by simp [Value.HasLayout, Value.layout], .refl⟩ hlc)
         (fun _ _ _ hX => by cases (read_bot_inv hX).2) (fun _ _ _ hX => by cases (read_bot_inv hX).2)
       have hn₁ := NInv.of henv hsep hrel (fun y i hm => by
         rcases List.mem_cons.mp hm with he | hm

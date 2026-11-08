@@ -214,14 +214,14 @@ theorem TypeDecl.fieldTypes_LCv {D : DeclCtx} (hD : D.WellFormed) {T : String}
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].LCv [] := by
   intro k hk
   have hk' : k < (T_d.ctor n).types.length := by
-    simpa [TypeDecl.fieldTypes] using hk
+    simpa [TypeDecl.fieldTypes_eq_substDecl] using hk
   have hmem : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hk' ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hk'; simp at hk'
     | some C => simpa using List.mem_of_getElem? hn
   have hfield := (hD.typeDecl hd).2.1.types hmem k hk'
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   exact Value.LCv_substDecl_gen _ [] (αs.map LftVar.ofOpt) τs
     (Value.ClosedIn.toLCv hfield.closed) (fun α hα => by
       obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα

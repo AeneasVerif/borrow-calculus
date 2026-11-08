@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -340,8 +341,8 @@ theorem TypeDecl.fieldTypes_layout_args
   have hk' : k < (T_d.ctor n).types.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   have hw := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk')
-  simpa only [TypeDecl.fieldTypes, List.getElem_map] using
-    Value.substDecl_layout_args hD hlen hlen' ht hu hr _ hw
+  simpa only [TypeDecl.fieldTypes, List.getElem_map, Constructor.types, Value.subst_substParams]
+    using Value.substDecl_layout_args hD hlen hlen' ht hu hr _ hw
 
 theorem Value.LayoutEquivalent.cons_head
     {D : DeclCtx} {v : Value} {T : String} {n : Nat} {ts vs : List Value}
@@ -467,18 +468,18 @@ open private expand_eq_of_not_mem
   from BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 
 theorem instantiateRenamed_expand
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
+    (ν ρ : SymbolId → SymbolId) (σ : BC.RenSubst) (hρ : Function.Injective ρ)
     (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (s : SymbolId) (b : Bool) (v : BC.Value) :
     (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expandFn (ρ s) b =
       instantiateValueWithSymbols ν σ ((v.expandFn s b).substSymbols ρ) := by
   revert σ havoid
   apply BC.Value.rec
-    (motive_1 := fun v => ∀ σ : BC.Subst,
+    (motive_1 := fun v => ∀ σ : BC.RenSubst,
       (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expandFn (ρ s) b =
         instantiateValueWithSymbols ν σ ((v.expandFn s b).substSymbols ρ))
-    (motive_2 := fun vs => ∀ σ : BC.Subst,
+    (motive_2 := fun vs => ∀ σ : BC.RenSubst,
       (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
         (BC.Value.expandFn (ρ s) b)) =
@@ -528,7 +529,7 @@ theorem instantiateRenamed_expand
     intro n C τs τ ihs ih σ havoid
     have hshift : ∀ s a, ρ s ∉ ((σ.shift.applyTy a).substSymbols ν).symbols := by
       intro s a
-      simpa only [BC.Subst.applyTy, BC.Subst.shift, BC.Value.substSymbols_shiftLft,
+      simpa only [BC.RenSubst.applyTy, BC.RenSubst.shift, BC.Value.substSymbols_shiftLft,
         BC.Value.symbols_shiftLft] using havoid s a
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihs σ.shift hshift, ih σ.shift hshift]
@@ -552,7 +553,7 @@ theorem instantiateRenamed_expand
     simp only [List.map_cons, ih σ havoid, ihs σ havoid]
 
 theorem instantiateRenamedEnv_expand
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
+    (ν ρ : SymbolId → SymbolId) (σ : BC.RenSubst) (hρ : Function.Injective ρ)
     (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (s : SymbolId) (b : Bool) (Ω : BC.Env) :
     (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).expandFn (ρ s) b =
@@ -572,9 +573,9 @@ theorem unfold_cons_compat
   obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedV.adt_iff.mp hw
   have hU := hd.unique hu
   subst U_d
-  exact .consAdt rfl rfl hd (by simpa only [List.length_map] using hα.symm) rfl
-    (fun _ _ => .refl rfl) hn rfl rfl
-    (fun _ _ => .refl rfl)
+  exact .consAdtOld rfl rfl hd (by simpa only [List.length_map] using hα.symm) rfl
+    (fun _ _ => .refl) hn rfl rfl
+    (fun _ _ => .refl) hτ.symm
 
 theorem unfold_cons_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}

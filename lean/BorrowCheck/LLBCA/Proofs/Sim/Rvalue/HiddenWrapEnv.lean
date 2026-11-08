@@ -614,17 +614,17 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
           refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hf (by simpa using hlen)
-            (fun j hj hj' => ?_)
+            (fun j hj => ?_)
           by_cases hji : j = i
           · subst hji
             simp only [List.getElem_set_self]
-            have hin := hall j hi' hj'
-            have ihj := @ih j hi' hj'
+            have hin := hall j hi'
+            have ihj := @ih j hi'
             simp only [hgeti] at hin ihj
             exact hwrap_combine hin ihj
               (hr.after_child (by simp [Value.childAt, hget])) hi
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
-            exact hall j (by simpa using hj) hj'
+            exact hall j (by simpa using hj)
       | _ => simp_all
   | cons hv hτ hlenτ hcompτ hlen hall ih =>
       intro S v' hS hr hw

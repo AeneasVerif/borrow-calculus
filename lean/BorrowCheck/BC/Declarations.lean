@@ -69,7 +69,7 @@ structure Field where
     its type (`doc/BC/15-adt.typ`): a field coerces to its type. -/
 instance : Coe Field Value := ⟨Field.type⟩
 
-/-- A constructor `C^?(x⃗^? : τ⃗)` of a type declaration: its optional name and
+/-- A constructor `C^?(xs^? : τs)` of a type declaration: its optional name and
     the list of its fields, each a pair of an optional field name and a declared
     type. Constructor and field names are presentation only: the rules refer to
     constructors and fields by index. -/
@@ -85,7 +85,7 @@ def Constructor.types (C : Constructor) : List Value :=
   C.fields.map Field.type
 
 /-- A type declaration
-    `type T⟨α^variance⃗, a^variance⃗⟩ = C^?₀(x⃗^? : τ⃗) | … | C^?ₘ(x⃗^? : τ⃗) where …`.
+    `type T⟨αs^variance, as^variance⟩ = C^?₀(xs^? : τs) | … | C^?ₘ(xs^? : τs) where …`.
 
     The forgettability and callability clauses (`a : Forget`, `a : Call`) are
     represented by the names `a` of the type variables they constrain; the
@@ -103,6 +103,13 @@ structure TypeDecl where
   typeVars : List TyVarBinder
   /-- The constructors of the declaration. -/
   constructors : List Constructor
+  /-- The lifetime constraints declared by the type. -/
+  lifetimeConstraints : List LftConstraint
+  /-- The forgettability clauses `a : Forget`, requiring forgettability outside
+      an indirection. -/
+  forget : List String
+  /-- The callability clauses `a : Call` (`doc/BC/15-adt.typ`). -/
+  call : List String
   /-- The optional move clause: one boolean per type parameter, `true` when the
       parameter is named by a moveability clause `a : Move`. Its absence means
       the type is *not* moveable. -/
@@ -111,13 +118,23 @@ structure TypeDecl where
       parameter is named by a copy clause `a : Copy`. Its absence means the type
       is *not* copyable. -/
   copy : Option (List Bool)
-  /-- The forgettability clauses `a : Forget`, requiring forgettability outside
-      an indirection. -/
-  forget : List String
-  /-- The callability clauses `a : Call` (`doc/BC/15-adt.typ`). -/
-  call : List String
-  /-- The lifetime constraints declared by the type. -/
-  lifetimeConstraints : Set LftConstraint
+
+/-- The declared variance of the `i`-th lifetime parameter of `T_d`.
+
+    The lookup is *total*: an index beyond the declared arity gets `invariant`,
+    the most restrictive variance. Well-formed values never index out of range
+    (their argument lists have the declared arity), so the default is never
+    observed; making the lookup total lets the subtyping rules quantify over the
+    *value's* argument list without restating the arity. -/
+@[typst "dlftvariance" [true, true] false]
+def TypeDecl.lftVariance (T_d : TypeDecl) (i : Nat) : Variance :=
+  (T_d.lifetimes[i]?.map LftBinder.variance).getD .invariant
+
+/-- The declared variance of the `j`-th type parameter of `T_d`; total, as
+    `TypeDecl.lftVariance`. -/
+@[typst "dtyvariance" [true, true] false]
+def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
+  (T_d.typeVars[j]?.map TyVarBinder.variance).getD .invariant
 
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
@@ -159,7 +176,7 @@ def outVar : String := "@out"
 def outPlace : Place := ⟨outVar, []⟩
 
 /-- A function declaration
-    `fn f⟨α⃗, a⃗⟩(x⃗_arg : τ⃗) → τ { let (x⃗_local : τ⃗); b } where …`.
+    `fn f⟨αs, as⟩(xs_arg : τs) → τ { let (xs_local : τs); b } where …`.
 
     The moveability, copy and forgettability clauses (`a : Move`, `a : Copy`,
     `a : Forget`) are represented by the names `a` of the type variables they
@@ -215,7 +232,7 @@ def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
   | some a => decide (a ∈ f_d.forget)
   | none => false
 
-/-- A declaration context `𝒟 = (T⃗_d, f⃗_d)`: a list of type declarations and a
+/-- A declaration context `𝒟 = (T_ds, f_ds)`: a list of type declarations and a
     list of function declarations (`doc/BC/01-grammar.typ`). -/
 structure DeclCtx where
   types : List TypeDecl
@@ -245,27 +262,11 @@ def DeclCtx.HasTypeDecl (D : DeclCtx) (T : String) (T_d : TypeDecl) : Prop :=
 def DeclCtx.HasFunDecl (D : DeclCtx) (f : String) (f_d : FunDecl) : Prop :=
   D.funs.find? (·.name = f) = some f_d
 
-/-- The declared variance of the `i`-th lifetime parameter of `T_d`.
-
-    The lookup is *total*: an index beyond the declared arity gets `invariant`,
-    the most restrictive variance. Well-formed values never index out of range
-    (their argument lists have the declared arity), so the default is never
-    observed; making the lookup total lets the subtyping rules quantify over the
-    *value's* argument list without restating the arity. -/
-@[typst "dlftvariance" [true, true] false]
-def TypeDecl.lftVariance (T_d : TypeDecl) (i : Nat) : Variance :=
-  (T_d.lifetimes[i]?.map LftBinder.variance).getD .invariant
-
-/-- The declared variance of the `j`-th type parameter of `T_d`; total, as
-    `TypeDecl.lftVariance`. -/
-@[typst "dtyvariance" [true, true] false]
-def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
-  (T_d.typeVars[j]?.map TyVarBinder.variance).getD .invariant
-
 /-! ### DocGen annotations -/
 attribute [typst "vcovar"] Variance.covariant
 attribute [typst "vcontra"] Variance.contravariant
 attribute [typst "vinv"] Variance.invariant
+attribute [typst "dbinder" [true, true] false] LftBinder.mk TyVarBinder.mk
 
 end BorrowCheck.BC
 

@@ -535,12 +535,13 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hc : Ω.ClosedCycles := hinv.closedCycles
   have hbc₀ := hbc
   cases hbc with
-  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+  | resBorrow hrv hacc hα hab hpc hpf halp half hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
+        rvResBorrow_sim_of_permutation η hinv hacc hα (BC.LftLe.live hab hα) hab hpc hpf halp
+          half hwr
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | op hrv ho =>
@@ -562,25 +563,23 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
+        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl) hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
-  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
-      subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
-  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
-      subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | boolNot hrv ho hτ =>

@@ -7,6 +7,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -94,7 +95,7 @@ theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
 /-- Instantiation commutes with expansion along a guard absent from every
     instantiated type variable. -/
 theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {ν : SymbolId → SymbolId} {σ : BC.Subst} {s : SymbolId} (b : Bool)
+    {ν : SymbolId → SymbolId} {σ : BC.RenSubst} {s : SymbolId} (b : Bool)
     (havoid : ∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (v : BC.Value) :
     v.WellFormedL D Δ →
@@ -111,11 +112,11 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   revert σ
   revert hrec
   apply BC.Value.rec
-    (motive_1 := fun v => (∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.Subst,
+    (motive_1 := fun v => (∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.RenSubst,
       (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       instantiateValueWithSymbols ν σ (v.expandFn s b) =
         (instantiateValueWithSymbols ν σ v).expandFn s b)
-    (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.Subst,
+    (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.RenSubst,
       (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       (vs.map (BC.Value.expandFn s b)).map (instantiateValueWithSymbols ν σ) =
         (vs.map (instantiateValueWithSymbols ν σ)).map (BC.Value.expandFn s b))
@@ -136,7 +137,7 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro n C τs τ ihs ih hw σ havoid
     have havoid' : ∀ a ∈ Δ.names, s ∉ ((σ.shift.applyTy a).substSymbols ν).symbols := by
       intro a ha
-      simpa only [BC.Subst.shift, BC.Subst.applyTy, BC.Value.substSymbols_shiftLft,
+      simpa only [BC.RenSubst.shift, BC.RenSubst.applyTy, BC.Value.substSymbols_shiftLft,
         BC.Value.symbols_shiftLft] using havoid a ha
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
       ihs (fun v hv a ha => hw a (by
@@ -208,7 +209,7 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     simp only [List.map_cons, ih hv σ havoid, iht hvs σ havoid]
 
 theorem instantiateEnvWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {ν : SymbolId → SymbolId} {σ : BC.Subst} {s : SymbolId} (b : Bool)
+    {ν : SymbolId → SymbolId} {σ : BC.RenSubst} {s : SymbolId} (b : Bool)
     (havoid : ∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     {Ω : BC.Env} (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     instantiateEnvWithSymbols ν σ (Ω.expandFn s b) =

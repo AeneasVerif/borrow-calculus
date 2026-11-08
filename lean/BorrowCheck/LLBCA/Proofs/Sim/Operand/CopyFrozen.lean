@@ -260,7 +260,8 @@ theorem BC.Value.AllFrozen.toDeep :
     have hlen : βs.length = n := hfr.1
     have hsub : Γ.frozen ⊆ (Γ.addFrozen βs).frozen := Finset.subset_union_left
     simp only [BCValueAllFrozenDeep]
-    refine ⟨βs, hfr, BC.LftVarConstraint.closed_openBody_of_closedIn hlen hcC,
+    refine ⟨βs, _, hfr, (BC.LftVarConstraint.map_toFree_toVar_of_closed
+        (BC.LftVarConstraint.closed_openBody_of_closedIn hlen hcC)).symm,
       fun α hα => ?_, fun τ' hτ' => ?_, ?_⟩
     · rcases BC.LftVarConstraint.lifetimes_openLft hα with hα | hα
       · exact hsub (hC α hα)
@@ -278,18 +279,21 @@ private theorem keepFrozen_morphism_self (Γ : BC.LftCtx) :
       BC.LftDead Γ (FrozenForget.keepFrozen Γ α) := by
     intro α hd
     cases hd with
-    | @mem a ha =>
+    | @mem a hmem₀ ha =>
+        subst hmem₀
         change _ ∉ Γ.frozen at ha
         change BC.LftDead _ (if a ∈ Γ.frozen then some a else none)
         rw [if_neg ha]
-        exact .empty
-    | empty => exact .empty
+        exact (.empty rfl)
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
   have horder : ∀ {α β}, BC.LftLe Γ.frozenOnly α β →
       BC.LftLe Γ (FrozenForget.keepFrozen Γ α) (FrozenForget.keepFrozen Γ β) := by
     intro α β hαβ
     induction hαβ with
     | refl heq =>
-        exact .refl (congrArg _ heq)
+        exact .reflOld (congrArg _ heq)
     | @assum a b hc =>
         have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
         change BC.LftLe _ (if a ∈ Γ.frozen then some a else none)
@@ -318,19 +322,22 @@ theorem BC.Forgettable.ofEmptyTyVars {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
       BC.LftDead Γ (α.bind ((BC.lftDecl F).lftArg αs)) := by
     intro α hα
     cases hα with
-    | empty => exact .empty
-    | @mem a hn =>
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
+    | @mem a hmem₀ hn =>
+        subst hmem₀
         show BC.LftDead Γ ((BC.lftDecl F).lftArg αs a)
         by_cases haF : a ∈ F
         · rw [harg haF]
-          exact .mem hn
+          exact .mem rfl hn
         · rw [BC.lftDecl_lftArg_none haF]
-          exact .empty
+          exact (.empty rfl)
   have hlft : BC.LftSubstOk (BC.lftDecl F) αs Γ Γ := by
     refine ⟨?_, hdead⟩
     intro α β hl
     induction hl with
-    | refl he => exact .refl (congrArg (·.bind ((BC.lftDecl F).lftArg αs)) he)
+    | refl he => exact .reflOld (congrArg (·.bind ((BC.lftDecl F).lftArg αs)) he)
     | @assum a b hcon =>
         show BC.LftLe Γ ((BC.lftDecl F).lftArg αs a) ((BC.lftDecl F).lftArg αs b)
         rw [harg (Finset.mem_union_left _ (Γ.liveValid ⟨a, b⟩ hcon).1),
@@ -363,7 +370,7 @@ theorem forget_of_frozenOnly {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVar
   have hm : FrozenForget.LftMorphism (FrozenForget.killOptFree Γ.frozenOnly) Γ.frozenOnly Γ := by
     rw [FrozenForget.frozenOnly_killOptFree]
     exact keepFrozen_morphism_self Γ
-  have hv := FrozenForget.allFrozen_allValid τ hfrozen hw.closed
+  have hv := FrozenForget.allFrozen_allValid τ hfrozen
   have hw' : (τ.killOutside Γ.frozenOnly).WellFormed D BC.TyVarCtx.empty := by
     rw [BC.Value.killOutside_eq_of_valid hv]
     exact hw

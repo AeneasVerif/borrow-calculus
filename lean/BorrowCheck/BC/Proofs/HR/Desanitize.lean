@@ -33,7 +33,7 @@ theorem Value.sanitize_subtypes {Δ : TyVarCtx} {D : DeclCtx}
     {Γ : LftCtx} {Α : LftSet} {v : Value} (hc : v.Closed) :
     Subtype D Δ Γ Α v (v.sanitize []) ∧ Subtype D Δ Γ Α (v.sanitize []) v := by
   rw [Value.sanitize_of_LC v [] hc]
-  exact ⟨.refl rfl, .refl rfl⟩
+  exact ⟨.refl, .refl⟩
 
 /-- **Desanitizing forgettability**, for a closed value (which is its own
     sanitized form). -/

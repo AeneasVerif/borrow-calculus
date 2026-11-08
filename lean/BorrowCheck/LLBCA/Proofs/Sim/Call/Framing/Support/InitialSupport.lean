@@ -11,21 +11,20 @@ namespace BorrowCheck.LLBCA.Call
 private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option BC.LftVar}
     (hlc : BC.LftVar.Closed α) (h : BC.LftFrozenOpt Γ (BC.LftVar.toFree? α)) :
     BC.LftLiveOptV Γ.frozenOnly α := by
-  refine ⟨BC.LftVar.toFree? α, (BC.LftVar.ofOpt_toFree?_of_closed hlc).symm, ?_⟩
+  rw [← BC.LftVar.ofOpt_toFree?_of_closed hlc, BC.LftLiveOptV_ofOpt]
   cases hα : BC.LftVar.toFree? α with
-  | none => rw [hα] at h; exact h.elim
-  | some a => rw [hα] at h; exact h
+  | none => exact Or.inl rfl
+  | some a =>
+      rw [hα] at h
+      exact BC.LftLiveOpt_some.mpr h
 
 private theorem frozenOnly_lifetimes_subset (Γ : BC.LftCtx) :
     Γ.frozenOnly.lifetimes ⊆ Γ.lifetimes := by
   intro x hx
-  simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
-    Finset.mem_image] at hx ⊢
-  rcases hx with (hx | hx) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)
-  · exact Or.inl (Or.inr hx)
-  · exact Or.inl (Or.inr hx)
-  · exact Or.inl (Or.inr (Γ.frozenOnly.liveValid c hc).1)
-  · exact Or.inl (Or.inr (Γ.frozenOnly.liveValid c hc).2)
+  simp only [BC.LftCtx.lifetimes, Finset.mem_union] at hx ⊢
+  rcases hx with hx | hx
+  · exact Or.inr hx
+  · exact Or.inr hx
 
 /-- The opened constraints of a deep-frozen function pointer are valid in the
     frozen-only context extended with the opening lifetimes. -/
@@ -38,7 +37,7 @@ private theorem allValid_of_frozen {Γ : BC.LftCtx} {βs : List Lifetime}
       BC.LftLiveOpt (Γ.frozenOnly.addLives βs) a := by
     intro c hc x a hx ha
     cases a with
-    | none => trivial
+    | none => exact Or.inl rfl
     | some y =>
         have hy : y ∈ BC.LftVarConstraint.lifetimes C := by
           refine BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, ?_⟩
@@ -47,7 +46,7 @@ private theorem allValid_of_frozen {Γ : BC.LftCtx} {βs : List Lifetime}
           · right; rw [ha]; simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
         have := hfz y hy
         simp only [BC.LftCtx.addFrozen, Finset.mem_union, List.mem_toFinset] at this
-        exact BC.LftLive.addLives_iff.mpr this
+        exact (BC.LftLiveOpt_some.mpr ((BC.LftLive.addLives_iff (Γ := Γ.frozenOnly)).mpr this))
   intro c hc
   obtain ⟨a, ha⟩ := BC.LftVar.exists_monadLift_of_closed (hC c hc).1
   obtain ⟨b, hb⟩ := BC.LftVar.exists_monadLift_of_closed (hC c hc).2
@@ -93,7 +92,8 @@ private theorem bc_frozen_valid_core :
       intro Γ hlc h
       simp only [BC.Value.ClosedIn, BC.Values.LC_iff] at hlc
       simp only [BCValueAllFrozenDeep] at h
-      obtain ⟨βs, hβ, hC, hfz, hτs, hτ⟩ := h
+      obtain ⟨βs, C_o, hβ, hCo, hfz, hτs, hτ⟩ := h
+      have hC := (BC.LftVarConstraint.openFree_of_openBody_eq hCo).1
       obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
       have hmono : ∀ X : BC.Value,
           X.AllValidLifetimes (Γ.addFrozen βs).frozenOnly →
@@ -156,11 +156,10 @@ theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
 private theorem frozen_opt_intersection {Γ₀ Γ : BC.LftCtx} {α : Option BC.LftVar}
     (hf : BC.LftFrozenOpt Γ (BC.LftVar.toFree? α)) (hv : BC.LftLiveOptV Γ₀.frozenOnly α) :
     BC.LftFrozenOpt Γ₀ (BC.LftVar.toFree? α) := by
-  obtain ⟨a, rfl, ha⟩ := hv
-  rw [BC.LftVar.toFree?_ofOpt] at hf ⊢
-  cases a with
-  | none => exact hf.elim
-  | some a => exact ha
+  rcases α with _ | (a | b)
+  · exact hf.elim
+  · exact BC.LftLiveOptV_free.mp hv
+  · exact hf.elim
 
 /-- Ambient strict frozenness excludes empty lifetimes; validity in the
 original frozen-only context then recovers the original strict frozen set. -/
@@ -211,7 +210,7 @@ private theorem bc_frozen_intersection_core :
           simp only [Finset.mem_union] at hx ⊢
           tauto)
       obtain ⟨hC, hfz, hτsf, hτf⟩ := BCValueAllFrozenDeep.fnPtr_forall hf hβΓ
-      obtain ⟨hCv, hτsv, hτv⟩ := BC.Value.AllValidLifetimes.fnPtr_at hv hβ.1
+      obtain ⟨hCv, hτsv, hτv⟩ := BC.Value.AllValidLifetimes.fnPtr_at hv hC
       obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
       have hmono : ∀ X : BC.Value, X.AllValidLifetimes (Γ₀.frozenOnly.addLives βs) →
           X.AllValidLifetimes (Γ₀.addFrozen βs).frozenOnly := fun X hX =>
@@ -220,7 +219,8 @@ private theorem bc_frozen_intersection_core :
             List.mem_toFinset]
           exact BC.LftLive.addLives_iff.mp h₁) hX hX
       simp only [BCValueAllFrozenDeep]
-      refine ⟨βs, hβΓ₀, hC, fun α hα => ?_, fun σ hσ => ?_, ?_⟩
+      refine ⟨βs, _, hβΓ₀, (BC.LftVarConstraint.map_toFree_toVar_of_closed hC).symm,
+        fun α hα => ?_, fun σ hσ => ?_, ?_⟩
       · obtain ⟨c, hc, hαc⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hα
         obtain ⟨a, b, hcab, ha, hb⟩ := hCv c hc
         have hlive : BC.LftLive (Γ₀.frozenOnly.addLives βs) α := by
@@ -233,7 +233,7 @@ private theorem bc_frozen_intersection_core :
                 simp only [Option.toList_some, List.toFinset_cons, List.toFinset_nil,
                   insert_empty_eq, Finset.mem_singleton] at hαc
                 subst hαc
-                exact ha
+                exact (BC.LftLiveOpt_some.mp (ha))
           · rw [hcab] at hαc
             simp only [BC.LftVar.freeLifetimes, BC.LftVar.toFree?_monadLift] at hαc
             cases b with
@@ -242,7 +242,7 @@ private theorem bc_frozen_intersection_core :
                 simp only [Option.toList_some, List.toFinset_cons, List.toFinset_nil,
                   insert_empty_eq, Finset.mem_singleton] at hαc
                 subst hαc
-                exact hb
+                exact (BC.LftLiveOpt_some.mp (hb))
         simp only [BC.LftCtx.addFrozen, Finset.mem_union, List.mem_toFinset]
         exact BC.LftLive.addLives_iff.mp hlive
       · have hv' := (BorrowCheck.BC.Values.allValid_iff.mp hτsv) _ (List.mem_map_of_mem hσ)

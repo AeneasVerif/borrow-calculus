@@ -19,11 +19,11 @@ def copyContext (Γ₀ Γ : BC.LftCtx) (hf : Γ₀.frozen ⊆ Γ.frozen) : BC.Lf
 
 theorem copyContext_to_ambient {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le (copyContext Γ₀ Γ hf) Γ :=
-  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
 
 theorem ambient_to_copyContext {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le Γ (copyContext Γ₀ Γ hf) :=
-  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
 
 private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
     (hcs : ∀ c ∈ Γ₀.constraints,
@@ -31,7 +31,7 @@ private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
     {a b : Option BC.Lifetime} (h : BC.LftLe Γ₀ a b) :
     ∀ α, a = some α → BC.LftLive Γ₀ α → BC.LftLe Γ a b := by
   induction h with
-  | refl he => exact fun _ _ _ => .refl he
+  | refl he => exact fun _ _ _ => .reflOld he
   | assum hc => exact fun _ _ _ => hcs _ hc
   | trans h₁ h₂ ih₁ ih₂ =>
       intro α he hl
@@ -55,7 +55,7 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨hs, hl, (ambient_to_copyContext hf).lftLe
           (live_order_transport hcs ho _ rfl (Γ₀.frozenLive hs))⟩)
     · intro α hn
-      exact .mem hn
+      exact .mem rfl hn
   exact h.withLifetimes
     (fun ht => BC.Value.AllFrozen.mono (Γ := Γ₀) (fun _ ha => ha) (h.frozen ht))
     (fun hc => by

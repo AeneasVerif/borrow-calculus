@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA.Call
 private theorem killOptFree_dead {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
     (h : BC.LftDead Γ α) : BC.LftDead Ξ (FrozenForget.killOptFree Γ α) := by
   simp only [FrozenForget.killOptFree, if_pos h]
-  exact .empty
+  exact .empty rfl
 
 private theorem caller_lifetime_morphism {Γ Ξ : BC.LftCtx}
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer)) :
@@ -22,11 +22,11 @@ private theorem caller_lifetime_morphism {Γ Ξ : BC.LftCtx}
   refine ⟨by simp only [FrozenForget.killOptFree, ite_self], ?_, ?_⟩
   · intro α β h
     induction h with
-    | refl he => exact .refl (congrArg _ he)
+    | refl he => exact .reflOld (congrArg _ he)
     | @assum α β hc =>
         have hends := Γ.liveValid ⟨α, β⟩ hc
         have hfix : ∀ x, x ∈ Γ.live → FrozenForget.killOptFree Γ (some x) = some x :=
-          fun x hx => if_neg (fun hd => by cases hd with | mem h => exact h hx)
+          fun x hx => if_neg (fun hd => hd.not_live hx)
         rw [hfix α hends.1, hfix β hends.2]
         exact horder ⟨α, β⟩ hc
     | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -88,8 +88,9 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       BC.LftDead (Ξ.killSet Alpha) α → BC.LftDead Γ α := by
     intro α hlive hd
     cases α with
-    | none => exact .empty
-    | some a => exact (hd.not_live (hgroup.frozen_live (hfrozen hlive))).elim
+    | none => exact .empty rfl
+    | some a =>
+        exact (hd.not_live (hgroup.frozen_live (hfrozen (BC.LftLiveOpt_some.mp hlive)))).elim
   have hliveOf : ∀ {α : Option Lifetime},
       BC.LftLiveOptV Γ (α >>= fun a => pure (BC.LftVar.free a)) → BC.LftLiveOpt Γ α := by
     intro α h
@@ -169,11 +170,10 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           BC.LftLiveOptV_ofOpt.mp (hαs _ (List.mem_map_of_mem (List.getElem_mem hi)))
         exact (hp ⟨i, hi, by
           cases hα : αs[i] with
-          | none => exact .empty
+          | none => exact .empty rfl
           | some a =>
               rw [hα] at hdi hlive
-              cases hdi with
-              | mem hn => exact (hn hlive).elim⟩).elim
+              exact (hdi.not_live (BC.LftLiveOpt_some.mp hlive)).elim⟩).elim
   | @adt _ T T_d αs τs hv hd hnp _ ih =>
       intro hw hl
       subst hv

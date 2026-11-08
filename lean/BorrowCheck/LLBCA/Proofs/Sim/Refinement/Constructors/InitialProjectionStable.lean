@@ -23,38 +23,37 @@ theorem ConstructorRefines.project_loan_pathRec
   unfold ConstructorRefines at h
   split at h
   case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
-      exact hp.project_observation hw hnew hl trivial
+      exact hp.project_observation hw hnew hl ht.closed trivial
   case h_4 =>
       have hc := h.project_loan_pathRec hD (Value.WellFormed.mutLoan_iff.mp hi).1
-        hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl
-            rfl)))
-          (.transRule hnew (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl rfl)))
-      exact .sharedMutLoanRight rfl rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
+        hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl) .refl))
+          (.transRule hnew (.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl) (.refl)))
+      exact .sharedMutLoanRightOld rfl rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
       obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormed.shrLoan_iff.mp hi).2
       have hc := h.project_loan_pathRec hD (Value.WellFormed.shrLoan_iff.mp hi).1
-        hli.unfoldStep.2 hp hw (.transRule hold (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
-          (.transRule hnew (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
-      exact .shrLoanRight rfl rfl hc.of_empty_alpha
+        hli.unfoldStep.2 hp hw (.transRule hold (.sharedShrLoanLeftOld rfl rfl rfl (.refl)))
+          (.transRule hnew (.sharedShrLoanLeftOld rfl rfl rfl (.refl)))
+      exact .shrLoanRightOld rfl rfl hc.of_empty_alpha
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       rename_i old α p c new
       obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed
         (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.2.1
       have hnewFuture : SharedSubtype D Δ Γ source new :=
-        .transRule hnew ((InitialLoanPath.resLoan (α := α) (β := none) rfl .empty
+        .transRule hnew ((InitialLoanPath.resLoan (α := α) (β := none) rfl (.empty rfl)
           (.refl rfl)).toShared ht)
       rcases α with _ | α
       · have holdFuture : SharedSubtype D Δ Γ projected old :=
-          .transRule hold ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+          .transRule hold ((InitialLoanPath.resLoan (α := none) (β := none) rfl (.empty rfl)
             (.refl rfl)).toShared hi)
         have hc := h.project_loan_pathRec hD (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.1
           hli.unfoldStep.2.2.2.2 hp hw holdFuture hnewFuture
         have hh := Value.WellFormed.resLoan_iff.mp ht
-        exact .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ
+        exact .transRule (.sharedMutLoanRightOld rfl (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ
             none)))
-          (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) .empty hh.1
+          (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) (.empty rfl) hh.1
             (hh.1.symm.trans hh.2.1))
       · obtain ⟨f, hf, hfold, rebuild⟩ :=
           hold.resLoan_initial_lens (hp.wellFormed hw) (Value.WellFormed.resLoan_iff.mp hi).2.2.1

@@ -20,6 +20,28 @@ open BorrowCheck.BC
 
 /-! ### Quantifiers over concrete lists -/
 
+/-- A statement about the content of a present option. -/
+theorem forall_some_eq_intro {α : Type} {P : α → Prop} {c : α} (h : P c) :
+    ∀ C, some c = some C → P C := by
+  intro C hC
+  cases hC
+  exact h
+
+/-- A statement about the content of an absent option. -/
+theorem forall_none_eq_intro {α : Type} {P : α → Prop} : ∀ C, (none : Option α) = some C → P C := by
+  intro C hC
+  cases hC
+
+/-- The variance of a lifetime binder of known name (`WfVarLft`), in the
+    decidable form of its fields. -/
+theorem exists_lftBinder_eq_iff {b : LftBinder} {a : Lifetime} {P : Variance → Prop} :
+    (∃ variance : Variance, b = ⟨a, variance⟩ ∧ P variance) ↔ b.name = a ∧ P b.variance := by
+  constructor
+  · rintro ⟨v, rfl, hP⟩
+    exact ⟨rfl, hP⟩
+  · rintro ⟨rfl, hP⟩
+    exact ⟨b.variance, rfl, hP⟩
+
 theorem forall_mem_nil_intro {α : Type} {P : α → Prop} : ∀ x ∈ ([] : List α), P x := by
   intro x hx
   exact absurd hx List.not_mem_nil
@@ -98,18 +120,22 @@ theorem lftCtx_le_refl (Γ : LftCtx) : Γ.Le Γ :=
 theorem lftCtx_le_of_subsets {Γ Γ' : LftCtx} (hlive : Γ.live = Γ'.live)
     (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hcs : Γ.constraints ⊆ Γ'.constraints) :
     Γ.Le Γ' := by
-  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => ?_⟩
-  · simp only [LftLive] at h ⊢
-    exact hlive ▸ h
-  · induction h with
-    | refl heq => exact LftLe.refl heq
+  have hgen : ∀ {x y : Option Lifetime}, LftLe Γ x y → LftLe Γ' x y := by
+    intro x y h
+    induction h with
+    | refl heq =>
+      subst heq
+      exact LftLe.refl
     | assum hc => exact LftLe.assum (hcs hc)
     | trans _ _ ih₁ ih₂ => exact LftLe.trans ih₁ ih₂
     | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | mem hn => exact LftDead.mem (hlive ▸ hn)
-      | empty => exact LftDead.empty
+      | mem hα hn => exact LftDead.mem hα (hlive ▸ hn)
+      | empty hα => exact LftDead.empty hα
+  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => hgen h⟩
+  simp only [LftLive] at h ⊢
+  exact hlive ▸ h
 
 /-- `Γ ≤ Γ'` when they have the same live lifetimes, `Γ'` has more frozen
     lifetimes, and every constraint of `Γ` is derivable in `Γ'`. -/
@@ -117,18 +143,22 @@ theorem lftCtx_le_of_implied {Γ Γ' : LftCtx} (hlive : Γ.live = Γ'.live)
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hcs : ∀ c ∈ Γ.constraints, LftLe Γ' (some c.shorter) (some c.longer)) :
     Γ.Le Γ' := by
-  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => ?_⟩
-  · simp only [LftLive] at h ⊢
-    exact hlive ▸ h
-  · induction h with
-    | refl heq => exact LftLe.refl heq
+  have hgen : ∀ {x y : Option Lifetime}, LftLe Γ x y → LftLe Γ' x y := by
+    intro x y h
+    induction h with
+    | refl heq =>
+      subst heq
+      exact LftLe.refl
     | assum hc => exact hcs _ hc
     | trans _ _ ih₁ ih₂ => exact LftLe.trans ih₁ ih₂
     | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | mem hn => exact LftDead.mem (hlive ▸ hn)
-      | empty => exact LftDead.empty
+      | mem hα hn => exact LftDead.mem hα (hlive ▸ hn)
+      | empty hα => exact LftDead.empty hα
+  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => hgen h⟩
+  simp only [LftLive] at h ⊢
+  exact hlive ▸ h
 
 /-! ### Compatibility with the wrapper on the right -/
 
@@ -168,9 +198,10 @@ theorem compat_consAdt' {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : Ty
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hn : n < T_d.constructors.length)
     (hlenυ : υs.length = (T_d.fieldTypes n αs' τs').length)
-    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]) :
+    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k])
+    (harity : τs'.length = T_d.typeVars.length) :
     Compat D v₀ v₁ :=
-  Compat.consAdt h₀ h₁ hdecl hαs hlenτ hτs hn rfl hlenυ hυs
+  Compat.consAdtOld h₀ h₁ hdecl hαs hlenτ hτs hn rfl hlenυ hυs harity
 
 /-- `Compat-Cons-Adt` with the constructor on the right. -/
 theorem compat_consAdt_right' {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
@@ -183,9 +214,10 @@ theorem compat_consAdt_right' {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hn : n < T_d.constructors.length)
     (hlenυ : υs.length = (T_d.fieldTypes n αs' τs').length)
-    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]) :
+    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k])
+    (harity : τs'.length = T_d.typeVars.length) :
     Compat D v₀ v₁ :=
-  Compat.symm (compat_consAdt' h₁ h₀ hdecl hαs hlenτ hτs hn hlenυ hυs)
+  Compat.symm (compat_consAdt' h₁ h₀ hdecl hαs hlenτ hτs hn hlenυ hυs harity)
 
 /-! ### Implications with a false hypothesis -/
 
@@ -213,16 +245,18 @@ theorem evalOp_tuple_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : E
   | lit hop => cases hop
   | literalValue hop => cases hop
   | cons hop => cases hop
-  | tuple hop hτ henvs h0 hlast htypes hall =>
+  | tuple hop hτ hops hτs henvs h0 hlast hall =>
     cases hop
     cases hτ
-    exact ⟨_, henvs, h0, hlast, htypes, hall⟩
+    subst hops
+    exact ⟨_, henvs, h0, hlast, hτs, hall⟩
 
 /-- `Op-Tuple` for the empty tuple. -/
 theorem evalOp_tuple_nil {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {op : Operand} {τ : Value} (hop : op = .tuple []) (hτ : τ = .tuple []) (hΩ : Ω' = Ω) :
     EvalOp D Δ Γ Ω op τ Ω' :=
-  EvalOp.tuple (Ωs := [Ω]) hop hτ rfl rfl hΩ.symm rfl (fun _ hi => absurd hi (Nat.not_lt_zero _))
+  EvalOp.tuple (Ωs := [Ω]) hop hτ rfl rfl rfl rfl hΩ.symm
+    (fun _ hi => absurd hi (Nat.not_lt_zero _))
 
 /-- `Op-Tuple`, evaluating the first operand and then the rest of the tuple. -/
 theorem evalOp_tuple_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
@@ -232,8 +266,8 @@ theorem evalOp_tuple_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ 
     EvalOp D Δ Γ Ω op τ Ω' := by
   obtain ⟨Ωs, henvs, h0, hlast, htypes, hall⟩ := evalOp_tuple_inv h₁
   subst hop hτ
-  refine EvalOp.tuple (Ωs := Ω :: Ωs) rfl rfl (by simp [henvs]) rfl ?_
-    (by simp [htypes]) ?_
+  refine EvalOp.tuple (Ωs := Ω :: Ωs) (n := ops.length + 1) rfl rfl (by simp)
+    (by simp [htypes]) (by simp [henvs]) rfl ?_ ?_
   · simpa using hlast
   · intro i hi
     cases i with
@@ -261,7 +295,15 @@ theorem evalOp_cons' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       Compat D (T_d.fieldTypes n T_d.emptyLftArgs τargs)[k] υs[k]) :
     EvalOp D Δ Γ Ω op τ Ω' := by
   obtain ⟨Ωs, henvs, h0, hlast, htypes, hall⟩ := evalOp_tuple_inv hops
-  exact EvalOp.cons hop hτ hdecl hn htys hwf henvs h0 hlast htypes hall rfl hlenf hcompat
+  have hm : υs.length = (T_d.ctor n).fields.length := by
+    simpa [TypeDecl.fieldTypes, Constructor.types] using hlenf
+  have hops' : ops.length = (T_d.ctor n).fields.length := by omega
+  refine EvalOp.cons (m := (T_d.ctor n).fields.length) (Ωs := Ωs) hop hτ hdecl hn htys
+    (fun j hj => hwf _ (List.getElem_mem hj)) rfl hops' hm (by omega) h0 ?_
+    (fun k hk => hall k (by omega)) rfl (fun k hk => ?_)
+  · convert hlast using 2
+    exact hops'.symm
+  · simpa [TypeDecl.fieldTypes, Constructor.types] using hcompat k (by omega)
 
 /-! ### Lifetime ordering -/
 
@@ -289,7 +331,10 @@ theorem lftLe_closed {Γ : LftCtx} {S : Finset Lifetime}
     intro b hx _ hlive
     subst hx
     cases hdead with
-    | mem hn => exact absurd hlive hn
+    | empty hdeq => cases hdeq
+    | mem hdeq hn =>
+        cases hdeq
+        exact absurd hlive hn
 
 /-- `Γ ⊬ β ≤ α` when `β` is live and some set containing `β` but not `α` is
     closed under the constraints of `Γ`. -/
@@ -467,6 +512,73 @@ theorem inFnVars_mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
     exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hk, ih⟩)
   | fnPtr hv ha => subst hv; exact ha
 
+/-- The type variables compared in the `fnptr` mode occur in the type. -/
+theorem fnVars_subset_tyvars {D : DeclCtx} {τ : Value} {A : Set String}
+    (h : Value.FnVars D τ A) : A ⊆ (τ.tyvars : Set String) := by
+  induction h with
+  | lit hv hA => subst hA; exact Set.empty_subset _
+  | var hv hA => subst hA; exact Set.empty_subset _
+  | bot hv hA => subst hA; exact Set.empty_subset _
+  | symbolic hv hA => subst hA; exact Set.empty_subset _
+  | tuple hv hlen _ hA ih =>
+    subst hv hA
+    intro a ha
+    obtain ⟨i, hai⟩ := Set.mem_iUnion.mp ha
+    have hi := Nat.lt_of_lt_of_eq i.isLt hlen
+    have := ih i hi hai
+    simp only [Value.tyvars, Finset.mem_coe]
+    exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hi, this⟩)
+  | box hv _ ih => subst hv; simpa [Value.tyvars] using ih
+  | shrBorrow hv _ ih => subst hv; simpa [Value.tyvars] using ih
+  | mutLoan hv _ ih => subst hv; simpa [Value.tyvars] using ih
+  | shrLoan hv _ ih => subst hv; simpa [Value.tyvars] using ih
+  | mutBorrow hv _ _ hA ihp ihc =>
+    subst hv hA
+    intro a ha
+    simp only [Value.tyvars, Finset.coe_union, Set.mem_union] at ha ⊢
+    exact ha.imp (fun h => ihp h) (fun h => ihc h)
+  | resBorrow hv _ _ hA ihp ihf =>
+    subst hv hA
+    intro a ha
+    simp only [Value.tyvars, Finset.coe_union, Set.mem_union] at ha ⊢
+    exact ha.imp (fun h => ihp h) (fun h => ihf h)
+  | resLoan hv _ _ _ hA ihp ihc ihf =>
+    subst hv hA
+    intro a ha
+    simp only [Value.tyvars, Finset.coe_union, Set.mem_union] at ha ⊢
+    rcases ha with (h | h) | h
+    · exact Or.inl (Or.inl (ihp h))
+    · exact Or.inl (Or.inr (ihc h))
+    · exact Or.inr (ihf h)
+  | ifThenElse hv _ _ hA ih₀ ih₁ =>
+    subst hv hA
+    intro a ha
+    simp only [Value.tyvars, Finset.coe_union, Set.mem_union] at ha ⊢
+    exact ha.imp (fun h => ih₀ h) (fun h => ih₁ h)
+  | @adt v A T T_d αs τs As hv _ hlen hcall _ hA ih =>
+    subst hv hA
+    intro a ha
+    obtain ⟨j, haj⟩ := Set.mem_iUnion.mp ha
+    have hj := Nat.lt_of_lt_of_eq j.isLt hlen
+    change a ∈ As[(j : Nat)] at haj
+    have hmem : a ∈ τs[(j : Nat)].tyvars := by
+      by_cases hc : T_d.callClause j = true
+      · have := hcall j hj hc
+        rw [this] at haj
+        exact haj
+      · exact ih j hj hc haj
+    simp only [Value.tyvars, Finset.mem_coe]
+    exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hj, hmem⟩)
+  | cons hv hlen _ hA ih =>
+    subst hv hA
+    intro a ha
+    obtain ⟨k, hak⟩ := Set.mem_iUnion.mp ha
+    have hk := Nat.lt_of_lt_of_eq k.isLt hlen
+    have := ih k hk hak
+    simp only [Value.tyvars, Finset.mem_coe]
+    exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hk, this⟩)
+  | fnPtr hv hA => subst hv hA; exact subset_rfl
+
 /-- The callability conditions hold when every type variable of every field is
     selected by the call clause. -/
 theorem wfCall_of_tyvars {D : DeclCtx} {T_d : TypeDecl}
@@ -474,12 +586,14 @@ theorem wfCall_of_tyvars {D : DeclCtx} {T_d : TypeDecl}
       ∃ j < T_d.typeVars.length,
         (T_d.typeVars[j]?).map TyVarBinder.name = some a ∧ T_d.callClause j = true) :
     T_d.WfCall D := by
-  intro n hn k hk a ha
-  have hC : T_d.constructors[n] ∈ T_d.constructors := List.getElem_mem hn
-  have hτ : T_d.constructors[n].fields[k].type ∈ T_d.constructors[n].types := by
+  intro n hn k hk A hA a ha
+  have hτ : ((T_d.ctor n).fields[k]).type ∈ (T_d.ctor n).types := by
     simp only [Constructor.types]
     exact List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩
-  obtain ⟨j, hj, hname, hcall⟩ := h _ hC _ hτ a (inFnVars_mem_tyvars ha)
+  obtain ⟨j, hj, hname, hcall⟩ :=
+    h _ (by
+      simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
+      exact List.getElem_mem hn) _ hτ a (fnVars_subset_tyvars hA ha)
   refine ⟨j, hj, ?_, hcall⟩
   rw [List.getElem?_eq_getElem hj] at hname
   exact Option.some.inj hname
@@ -526,7 +640,7 @@ theorem substDead_eq_substDeadB (Γ : LftCtx) (γ : Lifetime) :
         rw [lftDead_iff]
         exact not_not.mpr h
       simp [substDeadB, h, hd]
-    · have hd : LftDead Γ (some α) := LftDead.mem h
+    · have hd : LftDead Γ (some α) := LftDead.mem rfl h
       simp [substDeadB, h, hd]
 
 /-! ### The lifetimes of the contexts opened by Subtype-FnPtr -/
@@ -534,13 +648,10 @@ theorem substDead_eq_substDeadB (Γ : LftCtx) (γ : Lifetime) :
 theorem lifetimes_killSet_subset (Γ : LftCtx) (Alpha : Finset Lifetime) :
     (Γ.killSet Alpha).lifetimes ⊆ Γ.lifetimes := by
   intro x hx
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.killSet, Finset.mem_union,
-    Finset.mem_filter, Finset.mem_image] at hx ⊢
-  rcases hx with (⟨h, -⟩ | ⟨h, -⟩) | ⟨c, ⟨h, -⟩, rfl⟩ | ⟨c, ⟨h, -⟩, rfl⟩
-  · exact Or.inl (Or.inl h)
-  · exact Or.inl (Or.inr h)
-  · exact Or.inr (Or.inl ⟨c, h, rfl⟩)
-  · exact Or.inr (Or.inr ⟨c, h, rfl⟩)
+  simp only [LftCtx.lifetimes, LftCtx.killSet, Finset.mem_union, Finset.mem_filter] at hx ⊢
+  rcases hx with ⟨h, -⟩ | ⟨h, -⟩
+  · exact Or.inl h
+  · exact Or.inr h
 
 theorem lifetimes_extend_subset (Γ : LftCtx) (βs : List Lifetime) (C : List LftOptConstraint) :
     (Γ.extend βs C).lifetimes ⊆ Γ.lifetimes ∪ βs.toFinset := by
@@ -552,35 +663,19 @@ theorem lifetimes_extend_subset (Γ : LftCtx) (βs : List Lifetime) (C : List Lf
     rcases LftCtx.mem_extendPre_live.mp hy with h | h
     · exact Finset.mem_union_left _ (by simp [LftCtx.lifetimes, h])
     · exact Finset.mem_union_right _ (List.mem_toFinset.mpr h)
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union, Finset.mem_image]
-    at hx
-  rcases hx with (h | h) | ⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩
+  simp only [LftCtx.lifetimes, Finset.mem_union] at hx
+  rcases hx with h | h
   · exact hlive _ h
-  · exact Finset.mem_union_left _ (by simp [LftCtx.lifetimes, show x ∈ Γ.frozen from h])
-  · rcases LftCtx.mem_extendPre_constraints (u := c.shorter) (v := c.longer) hc with h | ⟨-, h, -⟩
-    · exact Finset.mem_union_left _
-        (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-          Finset.mem_image]; exact Or.inr (Or.inl ⟨c, h, rfl⟩))
-    · exact hlive _ h
-  · rcases LftCtx.mem_extendPre_constraints (u := c.shorter) (v := c.longer) hc with h | ⟨-, -, h⟩
-    · exact Finset.mem_union_left _
-        (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-          Finset.mem_image]; exact Or.inr (Or.inr ⟨c, h, rfl⟩))
-    · exact hlive _ h
+  · exact hlive _ ((Γ.extendPre βs C).frozenLive h)
 
 theorem lifetimes_freshBelow_subset (Γ : LftCtx) (γ : Lifetime) :
     (Γ.freshBelow γ).lifetimes ⊆ insert γ Γ.lifetimes := by
   intro x hx
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.freshBelow, Finset.mem_union,
-    Finset.mem_insert, Finset.mem_image] at hx ⊢
-  rcases hx with ((h | h) | h) | ⟨c, hc | ⟨l, hl, rfl⟩, rfl⟩ | ⟨c, hc | ⟨l, hl, rfl⟩, rfl⟩
+  simp only [LftCtx.lifetimes, LftCtx.freshBelow, Finset.mem_union, Finset.mem_insert] at hx ⊢
+  rcases hx with (h | h) | h
   · exact Or.inl h
-  · exact Or.inr (Or.inl (Or.inl h))
-  · exact Or.inr (Or.inl (Or.inr h))
-  · exact Or.inr (Or.inr (Or.inl ⟨c, hc, rfl⟩))
-  · exact Or.inl rfl
-  · exact Or.inr (Or.inr (Or.inr ⟨c, hc, rfl⟩))
-  · exact Or.inr (Or.inl (Or.inl hl))
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr h)
 
 /-- The freshness of `δ` in Subtype-FnPtr, `δ ∉ Γ''.lifetimes ∪ A ∪ B` with
     `Γ'' = (Γ.freshBelow γ).extend βs C`, from a bound computable on `Γ`. -/

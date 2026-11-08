@@ -14,6 +14,7 @@ module
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.BC.Proofs.Binders
 
 @[expose] public section
 
@@ -101,7 +102,7 @@ theorem LftLe.dead_or_of_constraints_subset {Γ Γ' : LftCtx}
     (hsub : Γ.constraints ⊆ Γ'.constraints) {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftDead Γ a ∨ LftLe Γ' a b := by
   induction h with
-  | refl heq => exact Or.inr (.refl heq)
+  | refl heq => exact Or.inr (.reflOld heq)
   | assum hc => exact Or.inr (.assum (hsub hc))
   | trans h₁ _ ih₁ ih₂ =>
       rcases ih₁ with hd | h₁'
@@ -119,13 +120,13 @@ private theorem LftLe.lift {Q R : LftCtx}
     (hdead : ∀ x, x ∉ Q.live → LftDead R (some x))
     {a b : Option Lifetime} (h : LftLe Q a b) : LftLe R a b := by
   induction h with
-  | refl heq => exact .refl heq
+  | refl heq => exact .reflOld heq
   | assum hc => exact hedge _ _ hc
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       cases hd with
-      | mem hn => exact .deadLe (hdead _ hn)
-      | empty => exact .deadLe .empty
+      | mem hα hn => subst hα; exact .deadLe (hdead _ hn)
+      | empty hα => subst hα; exact .deadLe (.empty rfl)
 
 open Classical in
 /-- **Opening a binder is monotone in the ambient context.** If `Γ'` weakens `Γ`
@@ -150,7 +151,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
       LftDead (Γ'.extend βs C) (some x) := by
     intro x hx
     rw [hE']
-    exact LftDead.killSet_mono _ (.mem hx)
+    exact LftDead.killSet_mono _ (.mem rfl hx)
   have hii : ∀ x, x ∉ (Γ.extendPre βs C).live →
       LftDead (Γ'.extend βs C) (some x) :=
     fun x hx => hdP' x fun hx' => hx (hpre x hx')
@@ -162,8 +163,8 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
       refine LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr ⟨hk', c, hcC, hcs, ?_⟩)
       generalize c.longer = l at hcl
       cases hcl with
-      | mem hn => exact .mem fun h => hn (hpre _ h)
-      | empty => exact .empty
+      | mem hα hn => exact .mem hα fun h => hn (hpre _ h)
+      | empty hα => exact .empty hα
     · exact hdP' k hk'
   have hi : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints →
       LftLe (Γ'.extend βs C) (some u) (some v) := by
@@ -187,7 +188,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOp
         · refine .deadLe ?_
           rw [hE']
           exact LftDead.killSet_mem _
-            (LftCtx.mem_extendKilled.mpr ⟨hu', c, hcC, hcs, by rw [hcl]; exact .mem hv'⟩)
+            (LftCtx.mem_extendKilled.mpr ⟨hu', c, hcC, hcs, by rw [hcl]; exact .mem rfl hv'⟩)
       · exact .deadLe (hdP' u hu')
   rw [LftCtx.extend_eq_killSet Γ βs C]
   refine ⟨fun c hcm => hi _ _ (Finset.mem_filter.mp hcm).1, fun x hx => ?_⟩
@@ -211,20 +212,20 @@ theorem LftCtx.extend_satisfies_of_mem (Γ : LftCtx) (βs : List Lifetime)
     LftLe (Γ.extend βs C) c.shorter c.longer := by
   rw [LftCtx.extend_eq_killSet]
   rcases hcs : c.shorter with _ | u
-  · exact .deadLe .empty
+  · exact .deadLe (.empty rfl)
   · by_cases hu : u ∈ ((Γ.extendPre βs C).killSet (Γ.extendKilled βs C)).live
     · have huP : u ∈ (Γ.extendPre βs C).live := (Finset.mem_filter.mp hu).1
       have hnk : u ∉ Γ.extendKilled βs C :=
-        fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl rfl⟩
+        fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl⟩
       rcases hcl : c.longer with _ | v
       · exact (hnk (LftCtx.mem_extendKilled.mpr
-          ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty⟩)).elim
+          ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty rfl⟩)).elim
       · by_cases hv : v ∈ (Γ.extendPre βs C).live
         · exact (LftLe.assum
             (LftCtx.mem_extendPre_constraints_of hc hcs hcl huP hv)).killSet_mono _
         · exact (hnk (LftCtx.mem_extendKilled.mpr
-            ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem hv⟩)).elim
-    · exact .deadLe (.mem hu)
+            ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem rfl hv⟩)).elim
+    · exact .deadLe (.mem rfl hu)
 
 /-- `LftCtx.extend_satisfies_of_mem`, for the whole list. -/
 theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
@@ -241,12 +242,7 @@ theorem LftVar.openLft_of_LC {A : List Nat} {k : Nat}
   rcases a with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
-  · have hd : d < A.length := by
-      simp only [LftVar.ClosedIn] at h
-      split at h
-      · rename_i m hA
-        exact (List.getElem?_eq_some_iff.mp hA).1
-      · exact h.elim
+  · have hd : d < A.length := h.1
     simp [LftVar.openLft, show d ≠ k by omega]
 
 /-- Opening a binder beyond those of a locally closed value is the identity. -/
@@ -356,24 +352,23 @@ theorem LftVar.LC_openLft {A : List Nat} {n : Nat}
   rcases a with _ | ⟨α⟩ | ⟨d, i⟩
   · trivial
   · trivial
-  · simp only [LftVar.ClosedIn] at h
-    split at h
-    · rename_i m hA
-      rcases Nat.lt_trichotomy d A.length with hd | rfl | hd
+  · obtain ⟨m, hA, h⟩ := (LftVar.LC_bound_iff _ ⟨d, i⟩).mp h
+    · rcases Nat.lt_trichotomy d A.length with hd | rfl | hd
       · rw [List.getElem?_append_left hd] at hA
-        simpa [LftVar.openLft, show d ≠ A.length by omega, LftVar.ClosedIn, hA] using h
+        simp only [Option.bind_some, LftVar.openLft, show d ≠ A.length by omega, if_false]
+        exact (LftVar.LC_bound_iff _ _).mpr ⟨m, hA, h⟩
       · rw [List.getElem?_append_right le_rfl] at hA
         simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at hA
         subst hA
         rcases hβi : βs[i]? with _ | β
         · rw [List.getElem?_eq_none_iff] at hβi
+          simp only at h
           omega
         · rcases β with _ | β
           · simp [LftVar.openLft, hβi, LftVar.ofOpt, LftVar.ClosedIn]
           · simp [LftVar.openLft, hβi, LftVar.ofOpt, LftVar.ClosedIn]
       · rw [List.getElem?_eq_none (by simp; omega)] at hA
         cases hA
-    · exact h.elim
 
 /-- Opening the outermost binder of a locally closed value (see
 `LftVar.LC_openLft`). -/

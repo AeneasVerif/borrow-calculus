@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.SymbolsCompat
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -44,7 +45,7 @@ theorem rvalueWithSymbols_eq_self (ν : SymbolId → SymbolId) (rv : BC.Rvalue) 
 /-- Context-sensitive instantiation is ordinary substitution on operand layouts;
 this does not assert commutation for semantic value annotations. -/
 theorem instantiateOperandWithSymbols_eq_subst (ν : SymbolId → SymbolId)
-    (σ : BC.Subst) (op : BC.Operand) :
+    (σ : BC.RenSubst) (op : BC.Operand) :
     instantiateOperandWithSymbols ν σ op = op.subst σ := by
   apply BC.Operand.rec
     (motive_1 := fun op => instantiateOperandWithSymbols ν σ op = op.subst σ)
@@ -65,7 +66,7 @@ theorem instantiateOperandWithSymbols_eq_subst (ν : SymbolId → SymbolId)
     simp only [List.map_cons, ih, ihs]
 
 theorem instantiateRvalueWithSymbols_eq_subst (ν : SymbolId → SymbolId)
-    (σ : BC.Subst) (rv : BC.Rvalue) :
+    (σ : BC.RenSubst) (rv : BC.Rvalue) :
     instantiateRvalueWithSymbols ν σ rv = rv.subst σ := by
   cases rv with
   | op op =>

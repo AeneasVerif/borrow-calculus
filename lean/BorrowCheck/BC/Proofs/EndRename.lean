@@ -284,7 +284,7 @@ theorem Value.EndLifetimes.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ τ' : 
     subst h₀ h₁ hΓ' hτ'₀ hC'
     rw [Value.substLifetimes_fnPtr, Value.substLifetimes_fnPtr,
       endConstraints_closeBody_substLifetimes, Value.closeBody_substLifetimes ρ.injective]
-    refine .fnPtr (βs := βs.map ρ) (τs'' := τs''.map (Value.substLifetimes ρ)) rfl rfl ?_ rfl
+    refine .fnPtrOld (βs := βs.map ρ) (τs'' := τs''.map (Value.substLifetimes ρ)) rfl rfl ?_ rfl
       (by simpa using hlen) (by simpa using hlen') (fun k hk => ?_) (fun k hk => ?_) ?_ rfl
       (LftVarConstraint.closed_openBody_substLifetimes ρ hC) rfl
     · rw [← Value.substLifetimes_fnPtr]
@@ -374,7 +374,7 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
   | mutLoanDead h₀ h₁ hdead _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutLoanDead rfl rfl (hd hdead) ih
+    exact .mutLoanDeadOld rfl rfl (hd hdead) ih
   | mutLoanLive h₀ h₁ hlive _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -382,7 +382,7 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
   | shrLoanDead h₀ h₁ hdead _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrLoanDead rfl rfl (hd hdead) ih
+    exact .shrLoanDeadOld rfl rfl (hd hdead) ih
   | shrLoanLive h₀ h₁ hlive _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -432,7 +432,7 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
     rw [Value.substLifetimes_fnPtr] at hclean'
     rw [Value.substLifetimes_fnPtr, Value.substLifetimes_fnPtr,
       endConstraints_closeBody_substLifetimes, Value.closeBody_substLifetimes ρ.injective]
-    refine .fnPtrLive (βs := βs.map ρ) (τs'' := τs''.map (Value.substLifetimes ρ)) rfl rfl
+    refine .fnPtrLiveOld (βs := βs.map ρ) (τs'' := τs''.map (Value.substLifetimes ρ)) rfl rfl
       hclean' ?_ rfl (by simpa using hlen) (by simpa using hlen') (fun k hk => ?_)
       (fun k hk => ?_) ?_ rfl (LftVarConstraint.closed_openBody_substLifetimes ρ hC) rfl
     · rw [← Value.substLifetimes_fnPtr]
@@ -613,7 +613,7 @@ theorem Ctx.Le.addLives_extend (Γ : LftCtx) (βs : List Lifetime) (C : List Lft
     · exact Or.inl hc'
     · simp at hc'
   · intro x hx
-    refine .mem (fun hlive => hx ?_)
+    refine .mem rfl (fun hlive => hx ?_)
     have hx' : x ∈ (Γ.extendPre βs []).live := by
       rw [LftCtx.mem_extendPre_live] at hlive ⊢
       exact hlive

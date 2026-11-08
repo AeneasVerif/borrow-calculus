@@ -48,10 +48,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
        SB, its current lifetime, and the original inner Access/Write stay fixed. -/
     have hacc_w : BC.Access Γ (.shrBorrow (some α₀) σ) (.deref :: Q) .immut
         (.adt T αs τs) (.deref :: Pi_b) :=
-      .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
+      .derefSharedBorrow rfl rfl rfl hacc_b (Or.inl rfl)
     have hview_w : SharedSubtypeVT D Δ Γ
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+      .shrBorrow rfl rfl (.refl) hlocal.2.1
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.2.2⟩)
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
@@ -66,14 +66,14 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     cases heq
     have hview_i : SharedSubtypeVT D Δ Γ
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
-      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
+      .shrBorrow rfl rfl (.refl) (.refl)
     have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
       (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.1⟩)
     have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hlocal.2.2.1.toV, BC.LftVar.LC_ofOpt [] (some α₀)⟩
     have hbelow : BC.SharedSubtype D Δ.toBC Γ
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hlocal.2.1
+      .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl) hlocal.2.1
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
         (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow (α := some α₀) rfl rfl rfl hwr_b
@@ -90,7 +90,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
     apply hprep.finish_visible_constructor hinv hfind hread hspine
-      hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩

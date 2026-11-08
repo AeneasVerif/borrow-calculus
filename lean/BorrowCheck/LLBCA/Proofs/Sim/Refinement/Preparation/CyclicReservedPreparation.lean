@@ -43,7 +43,7 @@ theorem MatchPreparation.read_crb
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       rw [hv.invert] at hr'
-      exact ⟨initial, suffix, hr', .refl rfl⟩
+      exact ⟨initial, suffix, hr', .refl⟩
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨p', ts', rfl, hp, hviews⟩ := hv.invert

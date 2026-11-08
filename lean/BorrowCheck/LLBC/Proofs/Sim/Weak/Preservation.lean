@@ -161,7 +161,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hbot : (Value.bot none τ).WeakWellFormed D Δ := hc.wf_fwd hs.1.declsWf hv.toBCWF
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   have hb := hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf hs.1.bindingsWf
     hbot hp.read_at_output hcomp
   have hb' : ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by

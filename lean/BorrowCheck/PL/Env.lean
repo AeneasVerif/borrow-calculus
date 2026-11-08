@@ -37,7 +37,7 @@ inductive Value where
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
   | ptr : Path → BC.Value → Value
-  /-- `FnPtr f ⟨τ⃗⟩`: a function pointer, with its type arguments. -/
+  /-- `FnPtr f ⟨τs⟩`: a function pointer, with its type arguments. -/
   | fnPtr : String → List BC.Value → Value
   deriving Inhabited
 

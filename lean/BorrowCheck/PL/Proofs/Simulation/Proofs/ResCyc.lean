@@ -30,8 +30,8 @@ theorem ResStep.nodeStep (D : BC.DeclCtx) : NodeStep D (ResStep ℓ₀) where
       | succ i => rfl
   layout := by
     rintro v v' (⟨w, w', τ, rfl, rfl⟩ | ⟨τ, rfl, rfl⟩) _ τ₀ hτ₀
-    · exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl rfl⟩
-    · exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl rfl⟩
+    · exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl⟩
+    · exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl⟩
   localLayout := by
     rintro v v' (⟨w, w', τ, rfl, rfl⟩ | ⟨τ, rfl, rfl⟩) ⟨_, hch⟩ hloc
     · exact (hch 0 (by simp [children])).compatible hloc

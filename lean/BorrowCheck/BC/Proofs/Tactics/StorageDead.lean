@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.Tactics.LftDecide
 public import BorrowCheck.BC.Proofs.Tactics.Lemmas
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.EnvLegacy
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -127,28 +128,28 @@ theorem Value.endStableB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     have ihc := Value.endStableB_sound (Δ := Δ) τ_c hc
     exact ⟨.mutBorrowLive (α := some a) rfl rfl ha ihp.1 ihc.1,
       .mutBorrow (α := some a) rfl (fun hd => absurd hd (not_lftDead_of_mem ha)) ihc.2.1,
-      .mutBorrow (α := some a) rfl ha ihp.2.2 ihc.2.2⟩
+      .mutBorrow (α := some a) rfl (LftLiveOpt_some.mpr ha) ihp.2.2 ihc.2.2⟩
   | .shrBorrow α τ, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
     obtain ⟨hα, h⟩ := h
     obtain ⟨a, rfl, ha⟩ := lftLiveB_sound hα
     have ih := Value.endStableB_sound (Δ := Δ) τ h
     exact ⟨.shrBorrowLive (α := some a) rfl rfl ha ih.1, .shrBorrow (α := some a) rfl,
-      .shrBorrow (α := some a) rfl ha ih.2.2⟩
+      .shrBorrow (α := some a) rfl (LftLiveOpt_some.mpr ha) ih.2.2⟩
   | .mutLoan α τ, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
     obtain ⟨hα, h⟩ := h
     obtain ⟨a, rfl, ha⟩ := lftLiveB_sound hα
     have ih := Value.endStableB_sound (Δ := Δ) τ h
     exact ⟨.mutLoanLive (α := some a) rfl rfl ha ih.1, .mutLoan (α := some a) rfl ih.2.1,
-      .mutLoan (α := some a) rfl ha ih.2.2⟩
+      .mutLoan (α := some a) rfl (LftLiveOpt_some.mpr ha) ih.2.2⟩
   | .shrLoan α τ, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
     obtain ⟨hα, h⟩ := h
     obtain ⟨a, rfl, ha⟩ := lftLiveB_sound hα
     have ih := Value.endStableB_sound (Δ := Δ) τ h
     exact ⟨.shrLoanLive (α := some a) rfl rfl ha ih.1, .shrLoan (α := some a) rfl ih.2.1,
-      .shrLoan (α := some a) rfl ha ih.2.2⟩
+      .shrLoan (α := some a) rfl (LftLiveOpt_some.mpr ha) ih.2.2⟩
   | .resBorrow α τ_p β τ_f, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
     obtain ⟨⟨⟨hα, hβ⟩, hp⟩, hf⟩ := h
@@ -157,11 +158,11 @@ theorem Value.endStableB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     have ihp := Value.endStableB_sound (Δ := Δ) τ_p hp
     have ihf := Value.endStableB_sound (Δ := Δ) τ_f hf
     exact ⟨.resBorrow (α := some a) (β := some b) rfl rfl
-        (LftCtx.endLft_eq_self (α := some a) ha).symm
-        (LftCtx.endLft_eq_self (α := some b) hb).symm ihp.1 ihf.1,
+        (LftCtx.endLft_eq_self (α := some a) (LftLiveOpt_some.mpr ha)).symm
+        (LftCtx.endLft_eq_self (α := some b) (LftLiveOpt_some.mpr hb)).symm ihp.1 ihf.1,
       .resBorrow (α := some a) (β := some b) rfl ihp.2.1
         (fun hd => absurd hd (not_lftDead_of_mem hb)),
-      .resBorrow (α := some a) (β := some b) rfl ha hb ihp.2.2 ihf.2.2⟩
+      .resBorrow (α := some a) (β := some b) rfl (LftLiveOpt_some.mpr ha) (LftLiveOpt_some.mpr hb) ihp.2.2 ihf.2.2⟩
   | .resLoan α τ_p τ_c β τ_f, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
     obtain ⟨⟨⟨⟨hα, hβ⟩, hp⟩, hc⟩, hf⟩ := h
@@ -171,11 +172,11 @@ theorem Value.endStableB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     have ihc := Value.endStableB_sound (Δ := Δ) τ_c hc
     have ihf := Value.endStableB_sound (Δ := Δ) τ_f hf
     exact ⟨.resLoan (α := some a) (β := some b) rfl rfl
-        (LftCtx.endLft_eq_self (α := some a) ha).symm
-        (LftCtx.endLft_eq_self (α := some b) hb).symm ihp.1 ihc.1 ihf.1,
+        (LftCtx.endLft_eq_self (α := some a) (LftLiveOpt_some.mpr ha)).symm
+        (LftCtx.endLft_eq_self (α := some b) (LftLiveOpt_some.mpr hb)).symm ihp.1 ihc.1 ihf.1,
       .resLoan (α := some a) (β := some b) rfl ihc.2.1 ihf.2.1
         (fun hd => absurd hd (not_lftDead_of_mem ha)),
-      .resLoan (α := some a) (β := some b) rfl ha hb ihp.2.2 ihc.2.2 ihf.2.2⟩
+      .resLoan (α := some a) (β := some b) rfl (LftLiveOpt_some.mpr ha) (LftLiveOpt_some.mpr hb) ihp.2.2 ihc.2.2 ihf.2.2⟩
   | .box τ, h => by
     rw [Value.endStableB] at h
     have ih := Value.endStableB_sound (Δ := Δ) τ h
@@ -206,21 +207,21 @@ theorem Value.endStableB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       .adt rfl (fun i hi => ?_) (fun j hj => (ih j hj).2.2)⟩
     · obtain ⟨a, ha, hlive⟩ := hlive i hi
       rw [ha]
-      exact (LftCtx.endLft_eq_self (α := some a) hlive).symm
+      exact (LftCtx.endLft_eq_self (α := some a) (LftLiveOpt_some.mpr hlive)).symm
     · rintro ⟨i, hi, hd⟩
       obtain ⟨a, ha, hlive⟩ := hlive i hi
       rw [ha] at hd
       exact not_lftDead_of_mem hlive hd
     · obtain ⟨a, ha, hlive⟩ := hlive i hi
       rw [ha]
-      exact hlive
+      exact LftLiveOpt_some.mpr hlive
   | .cons T n τs υs, h => by
     rw [Value.endStableB, Value.endStableListB_iff] at h
     have ih : ∀ k (hk : k < υs.length), EndStable D Δ Γ υs[k] := fun k hk =>
       Value.endStableB_sound υs[k] (h k hk)
-    exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) rfl (fun k hk => (ih k hk).1),
+    exact ⟨.cons rfl rfl rfl (fun _ _ => .refl) rfl (fun k hk => (ih k hk).1),
       .cons rfl (fun k hk => (ih k hk).2.1), .cons rfl (fun k hk => (ih k hk).2.2)⟩
-  | .bot _, _ => ⟨.bot rfl rfl (.refl rfl), .bot rfl, .bot rfl⟩
+  | .bot _, _ => ⟨.bot rfl rfl (.refl), .bot rfl, .bot rfl⟩
   | .symbolic _ _, _ => ⟨.symbolic rfl rfl, .symbolic rfl, .symbolic rfl⟩
   | .ifThenElse _ τ₀ τ₁, h => by
     simp only [Value.endStableB, Bool.and_eq_true] at h
@@ -341,11 +342,11 @@ theorem Env.update3_length (Ω : Env) (i j k : Nat) (τ_i τ_j τ_k : Value) :
 theorem envAccess_var {Γ : LftCtx} {Ω : Env} {x : String} {i : Nat} {τ : Value} {k : Capa}
     (hx : Ω.findVarPos x = some i) (hτ : Ω.lookup i = some τ) :
     EnvAccess Γ Ω ⟨x, []⟩ k τ ⟨i, []⟩ :=
-  EnvAccess.base hx hτ (Access.base rfl rfl rfl) rfl
+  EnvAccess.baseOld hx hτ (Access.baseOld rfl rfl rfl) rfl
 
 theorem envWrite_var {Ω : Env} {i : Nat} {τ τ' : Value} (hτ : Ω.lookup i = some τ) :
     EnvWrite Ω ⟨i, []⟩ τ' (Ω.update i τ') :=
-  EnvWrite.base hτ (Write.base rfl rfl) rfl
+  EnvWrite.baseOld hτ (Write.baseOld rfl rfl) rfl
 
 theorem forall₂_of_getElem? {X Y : Type} {R : X → Y → Prop} {l₁ : List X} {l₂ : List Y}
     (hlen : l₁.length = l₂.length)
@@ -510,7 +511,7 @@ theorem LftCtx.storageDeadCtx_killSet {Γ : LftCtx} {βs : List Lifetime} {α s 
     · exact hs
     · exact (Γ.liveValid c hc).2
   have hkilled : ∀ γ ∈ (α :: βs).toFinset, ∃ γ' ∈ (α :: βs).toFinset,
-      LftLe Γ₂ (some γ) (some γ') := fun γ hγ => ⟨γ, hγ, LftLe.refl rfl⟩
+      LftLe Γ₂ (some γ) (some γ') := fun γ hγ => ⟨γ, hγ, LftLe.refl⟩
   apply lftCtx_ext
   · ext β
     simp only [LftCtx.killSet, Finset.mem_filter]
@@ -532,7 +533,7 @@ theorem LftCtx.storageDeadCtx_killSet {Γ : LftCtx} {βs : List Lifetime} {α s 
     simp only [LftCtx.killSet, Finset.mem_filter, hcs, Finset.mem_insert]
     constructor
     · rintro ⟨rfl | hc, hn⟩
-      · exact absurd ⟨α, by simp, Or.inl (LftLe.refl rfl)⟩ hn
+      · exact absurd ⟨α, by simp, Or.inl (LftLe.refl)⟩ hn
       · exact hc
     · intro hc
       refine ⟨Or.inr hc, ?_⟩
@@ -616,9 +617,9 @@ theorem wpBlock_storageDead {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {�
   set Ω₁ := Ω.update i (.mutLoan (some (.free α)) (.bot τ)) with hΩ₁
   have hxk₁ : Ω₁.findVarPos xk = some j := by rw [Env.update_findVarPos]; exact hxk
   have hv_xk₁ : Ω₁.lookup j = some v_xk := by rw [Env.update_lookup, hv_xk]; simp [hij']
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons .refl ?_
   refine wpStmt_assign (EvalRv.mutBorrow (α := α) (β := α) (τ_p := .bot τ) rfl
-    (envAccess_var hx hτ_x) hcompat_x (.bot rfl) hαΓ₂ (LftLe.refl rfl) (envWrite_var hτ_x) rfl)
+    (envAccess_var hx hτ_x) hcompat_x (.bot rfl) hαΓ₂ LftLe.refl (envWrite_var hτ_x) rfl)
     (envAccess_var hxk₁ hv_xk₁) hforget_xk hcompat_xk (envWrite_var hv_xk₁) ?_
   rw [SeqPost.unit]
   -- `_uk = f::<αs, τ>(move _xk)`
@@ -630,7 +631,7 @@ theorem wpBlock_storageDead {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {�
     rw [Env.update_findVarPos, Env.update_findVarPos, Env.update_findVarPos]; exact huk
   have hv_uk₃ : Ω₃.lookup k = some v_uk := by
     rw [Env.update_lookup, Env.update_lookup, Env.update_lookup, hv_uk]; simp [hjk', hik']
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons .refl ?_
   refine wpStmt_call' hdecl hαs hτs hlive hτlive hτwf hcs hmove hcopy hforget
     (EvalOps.cons (EvalOp.move rfl (envAccess_var hxk₂ hv_xk₂) hmoveable (envWrite_var hv_xk₂))
       (EvalOps.nil rfl))
@@ -650,24 +651,27 @@ theorem wpBlock_storageDead {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {�
   refine wpBlock_directReorg
     (Ω' := ((Ω.update i (.mutLoan none (.bot τ))).update j (.bot mb)).update k τ_o)
     (DirectReorg.endLifetimes (Alpha := (α :: βs).toFinset) ?_ ?_ ?_ rfl) ?_
-  · rw [NoOutliveFrozen, hkill, LftCtx.storageDeadCtx_frozen]
-    exact fun a ha => Γ.frozenLive ha
+  · rw [NoOutliveFrozen, hkill]
+    intro a ha
+    rw [LftFrozen, LftCtx.storageDeadCtx_frozen] at ha
+    exact Γ.frozenLive ha
   · rw [hkill]
-    exact Env.update3_forall_mem (P := fun v => v.Endable D Δ Γ) hτ_oS.2.1 (.bot rfl)
-      (.mutLoan (α := some α) rfl (.bot rfl)) (fun n p hp hni hnj hnk => (hother n p hp hni hnj hnk).2.1)
+    exact fun x τ hp => Env.update3_forall_mem (P := fun v => v.Endable D Δ Γ) hτ_oS.2.1
+      (.bot rfl) (.mutLoan (α := some α) rfl (.bot rfl))
+      (fun n p hp hni hnj hnk => (hother n p hp hni hnj hnk).2.1) (x, τ) hp
   · rw [hkill]
     exact Env.update3_forall₂ (R := Value.EndLifetimes D Γ) hτ_oS.1
-      (.bot rfl rfl (.refl rfl))
-      (.mutLoanDead (α := some α) rfl rfl (LftDead.mem hα) (.bot rfl rfl (.refl rfl)))
+      (.bot rfl rfl .refl)
+      (.mutLoanDead (α := some α) rfl rfl (LftDead.mem rfl hα) (.bot rfl rfl .refl))
       (fun n p hp hni hnj hnk => (hother n p hp hni hnj hnk).1)
   rw [hkill]
   -- Reorg-Subtype: the dead loan of `x`
   refine wpBlock_directReorg (DirectReorg.subtype rfl ?_ ?_) h
-  · exact Env.update3_forall₂ (R := Subtype D Δ Γ ∅) (SubtypeM.refl rfl) (SubtypeM.refl rfl)
-      (SubtypeM.mutLoanDeadLeft rfl rfl (by decide) LftDead.empty (SubtypeM.refl rfl))
-      (fun _ _ _ _ _ _ => SubtypeM.refl rfl)
-  · exact Env.update3_forall_mem (P := Value.AllValidLifetimes Γ) hτ_oS.2.2 (.bot rfl) (.bot rfl)
-      (fun n p hp hni hnj hnk => (hother n p hp hni hnj hnk).2.2)
+  · exact EnvSubtype.iff_forall₂.mpr (Env.update3_forall₂ (R := Subtype D Δ Γ ∅) .refl .refl
+      (SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (LftDead.empty rfl) .refl)
+      (fun _ _ _ _ _ _ => .refl))
+  · exact fun x τ hp => Env.update3_forall_mem (P := Value.AllValidLifetimes Γ) hτ_oS.2.2
+      (.bot rfl) (.bot rfl) (fun n p hp hni hnj hnk => (hother n p hp hni hnj hnk).2.2) (x, τ) hp
 
 end BorrowCheck.BC.Tactics
 

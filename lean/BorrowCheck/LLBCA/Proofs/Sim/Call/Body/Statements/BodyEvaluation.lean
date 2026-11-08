@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.ExpandSubtyping
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 import all BorrowCheck.BC.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -96,10 +97,11 @@ private theorem envWrite_valid {Ξ : BC.LftCtx} {Ω Ω' : BC.Env}
       | some pair =>
           have hroot : pair.2 = root := by
             simpa [BC.Env.lookup, hg] using hl
-          have hout := write_valid hwrite (hroot ▸ hv pair (List.mem_of_getElem? hg)) hn
+          have hout := write_valid hwrite (hroot ▸ hv pair.1 pair.2 (List.mem_of_getElem? hg)) hn
           simp only [BC.Env.update, hg]
+          intro x τ hmem
           exact forall_mem_set (P := fun p : String × BC.Value => p.2.AllValidLifetimes Ξ)
-            (y := (pair.1, out)) hout hv π.pos
+            (y := (pair.1, out)) hout (fun p hp => hv p.1 p.2 hp) π.pos (x, τ) hmem
 
 private theorem read_valid {Ξ : BC.LftCtx} {v out : BC.Value} {P : BC.PathElems}
     (h : BC.Read v P out) (hv : v.AllValidLifetimes Ξ) :
@@ -143,7 +145,7 @@ private theorem envAccess_valid {Ξ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
         | none => simp [BC.Env.lookup, hg] at hroot
         | some pair =>
             have he : pair.2 = root := by simpa [BC.Env.lookup, hg] using hroot
-            exact he ▸ hv pair (List.mem_of_getElem? hg)
+            exact he ▸ hv pair.1 pair.2 (List.mem_of_getElem? hg)
       subst π
       have hs := hroot hl
       exact read_valid (access_read ha) hs
@@ -178,41 +180,41 @@ private theorem write_symbols {v old new out : BC.Value} {P : BC.PathElems}
   | derefBox hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
-      exact ih (BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl rfl)) hr) hm
+      exact ih (BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl)) hr) hm
   | derefMutBorrow hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
       exact Finset.union_subset_union Finset.Subset.rfl
-        (ih (BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl rfl)) hr) hm)
+        (ih (BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl)) hr) hm)
   | derefShrBorrow hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
-      exact ih (BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl rfl)) hr) hm
+      exact ih (BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl)) hr) hm
   | mutLoan hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
-      exact ih (BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl rfl)) hr) hm
+      exact ih (BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl)) hr) hm
   | shrLoan hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
-      exact ih (BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl rfl)) hr) hm
+      exact ih (BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl)) hr) hm
   | resLoan hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
       exact Finset.union_subset_union
         (Finset.union_subset_union Finset.Subset.rfl
-          (ih (BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl rfl)) hr) hm))
+          (ih (BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl)) hr) hm))
         Finset.Subset.rfl
   | fieldTuple hv hg hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
       exact fold_set_mono BC.Value.symbols hg
-        (ih (BC.Read.tail_of_prefix (.fieldTuple rfl hg rfl (.base rfl rfl)) hr) hm)
+        (ih (BC.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.base rfl)) hr) hm)
   | fieldCons hv hg hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.symbols]
       exact fold_set_mono BC.Value.symbols hg
-        (ih (BC.Read.tail_of_prefix (.fieldCons rfl hg rfl (.base rfl rfl)) hr) hm)
+        (ih (BC.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.base rfl)) hr) hm)
 
 private theorem envWrite_symbols {Ω Ω' : BC.Env} {π : BC.Path} {old new : BC.Value}
     (hw : BC.EnvWrite Ω π new Ω') (hr : BC.EnvRead Ω π old)
@@ -256,28 +258,31 @@ private theorem envWrite_symbolic_root {Ω Ω' : BC.Env} {π : BC.Path} {new : B
       · exact Or.inl ((BC.Env.lookup_update_ne hi).symm.trans he)
 
 private theorem substLifetimes_eq_subst (f : Lifetime → Lifetime) (v : BC.Value) :
-    v.substLifetimes f = v.subst ⟨f, BC.Value.var⟩ := by
+    v.substLifetimes f = v.subst (⟨f, BC.Value.var⟩ : BC.RenSubst) := by
   induction v using BC.Value.induct with
-  | lit | var | symbolic => simp only [BC.Value.substLifetimes, BC.Value.subst]
+  | lit | symbolic => simp only [BC.Value.substLifetimes, BC.Value.subst]
+  | var => simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.toSubst_ty]; rfl
   | fnPtr n C τs τ ihs ih =>
-      have hσ : BC.Subst.shift ⟨f, BC.Value.var⟩ = ⟨f, BC.Value.var⟩ := by
-        simp only [BC.Subst.shift, BC.Value.shiftLft]
-      simp only [BC.Value.substLifetimes, BC.Value.subst, hσ, ih, List.map_congr_left ihs]
+      have hσ : BC.RenSubst.shift ⟨f, BC.Value.var⟩ = ⟨f, BC.Value.var⟩ := by
+        simp only [BC.RenSubst.shift, BC.Value.shiftLft]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.coe_shift, hσ, ih,
+        List.map_congr_left ihs, BC.RenSubst.lftVar_subst_eq]
   | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst, ihp, ihc]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, ihp, ihc]
   | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih | box v ih | bot v ih =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst, ih]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, ih]
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst, ihp, ihf]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, ihp, ihf]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst, ihp, ihc, ihf]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, ihp, ihc,
+        ihf]
   | ifThenElse s left right ihl ihr =>
       simp only [BC.Value.substLifetimes, BC.Value.subst, ihl, ihr]
   | tuple vs ih =>
       simp only [BC.Value.substLifetimes, BC.Value.subst]
       exact congrArg BC.Value.tuple (List.map_congr_left ih)
   | adt T αs vs ih =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, BC.RenSubst.lftVar_subst_eq]
       exact congrArg (BC.Value.adt T (αs.map (fun α => α.map (BC.LftVar.rename f))))
         (List.map_congr_left ih)
   | cons T n ts vs iht ihv =>
@@ -335,8 +340,8 @@ private theorem env_ending_valid {D : BC.DeclCtx} {Ξ Ξ₀ : BC.LftCtx} {Ω Ω'
       cases Ω' with
       | mk ys =>
           change List.Forall₂ _ xs ys at h
-          change ∀ p ∈ xs, p.2.AllValidLifetimes Ξ₀ at hv
-          change ∀ p ∈ ys, p.2.AllValidLifetimes Ξ
+          replace hv : ∀ p ∈ xs, p.2.AllValidLifetimes Ξ₀ := fun p hp => hv p.1 p.2 hp
+          suffices hs : ∀ p ∈ ys, p.2.AllValidLifetimes Ξ from fun x τ hp => hs (x, τ) hp
           induction h with
           | nil => simp
           | cons hh ht ih =>

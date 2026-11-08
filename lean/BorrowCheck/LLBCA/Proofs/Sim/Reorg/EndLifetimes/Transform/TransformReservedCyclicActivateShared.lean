@@ -209,9 +209,9 @@ theorem Env.activateCyclic_wellFormed
           refine ⟨.resBorrow rfl hc (BC.Value.WellFormed.latestFuture hwp hwts) hwf,
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
-          · exact .refl (by simp only [Value.toBC])
+          · exact .reflOld (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
-      exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
+      exact .cyclicResBorrow rfl rfl hge hm hc (.refl)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
@@ -304,7 +304,7 @@ theorem Env.activateCyclic_wellFormed
   · intro π visible k a inner hr hu
     obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_sharedLoan_target hwf hloan hborrow hcut hwrite
       hwCut hbindings hlocalCut hlocalRoot hdead hr
-    exact ⟨π', visible, a, inner', ht, .refl rfl, hrel⟩
+    exact ⟨π', visible, a, inner', ht, .refl, hrel⟩
   · intro π k a₀ initial b t hr
     obtain ⟨π₀, hs⟩ := cyclicActivation_sharedBorrow_origin hloan hcut hwrite hr
     exact ⟨π₀, b, t, hs⟩

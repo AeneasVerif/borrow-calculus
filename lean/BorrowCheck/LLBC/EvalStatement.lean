@@ -31,12 +31,14 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.continue 0) _ => none
   | .state (.continue (n + 1)) Ω => some (.state (.continue n) Ω)
 
-/-- The finite substitution of supplied arguments for signature parameters.
-    Names outside the signature are unchanged. -/
+/-- `σ = {f_d.lifetimes[i] ↦ α_i, f_d.typeVars[j] ↦ τ_j}`: the instantiation of
+    the callee (`BC.FunDecl.substParams`). The lifetimes that `f_d` does not
+    bind are unchanged (`BC.Subst.orId`), as are the type variables it does not
+    bind. -/
 @[typst "llbcCallSubst" [true, true, true] false]
 def FunDecl.callSubst (f_d : BC.FunDecl) (αs : List BC.Lifetime)
     (τs : List BC.Value) : BC.Subst :=
-  BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs
+  (f_d.substParams (αs.map some) τs).orId
 
 /-- Initial callee bindings, in reverse declaration order. Call-Init supplies
     the argument-count premise, so the zip includes every declared input. -/

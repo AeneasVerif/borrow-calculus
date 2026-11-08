@@ -658,7 +658,7 @@ private theorem Env.cyclicPair_cyclicResLoanTarget
   obtain ⟨π', out, hout, hp, he | ⟨S, hn, hrS, hwS⟩ | ⟨S, hn, hrS, hwS⟩⟩ :=
     Env.cyclicPair_target_cases hb hri hwi hw hr (by simp) (by simp)
   · subst out
-    exact ⟨π', current, hout, .refl rfl⟩
+    exact ⟨π', current, hout, .refl⟩
   · obtain ⟨c', he, hs⟩ := hdi.reservedCurrent_subtype
       (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn hcw
     rw [he] at hout
@@ -825,7 +825,7 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
     rcases Env.cyclicPair_inside_target hreadInner hwriteInner hwrite
         hreadQ hQ with
       h | ⟨out, S, hout, hS, hreadS, hwriteS⟩
-    · exact ⟨_, w_c, h, .refl rfl, .cycled hπ rfl⟩
+    · exact ⟨_, w_c, h, .refl, .cycled hπ rfl⟩
     · obtain ⟨R, w, hSeq, houtEq, hinnerWrite⟩ :=
         hwriteS.cyclicMutBorrow_target hS
       subst hSeq
@@ -1509,7 +1509,7 @@ private theorem Env.cyclicPair_sharedTransform
         rcases Env.cyclicPair_inside_target hreadInner hwriteInner hwrite
             hreadQ hQ with
           h | ⟨out, S, hout, hS, hreadS, hwriteS⟩
-        · exact ⟨_, vis', γ, inner, h, .refl rfl,
+        · exact ⟨_, vis', γ, inner, h, .refl,
             Value.SharedTransform.refl hinnerWf.to_allowDead⟩
         · obtain ⟨R, inner', hSeq, houtEq, hinnerWrite⟩ :=
             hwriteS.shrLoan_target_inner hS
@@ -1520,7 +1520,7 @@ private theorem Env.cyclicPair_sharedTransform
           obtain ⟨Α_t, hinner'Wf⟩ :=
             Env.wellFormed_read_of_bindings hbindings
               (hout.append (.shrLoan rfl rfl (.base rfl rfl)))
-          exact ⟨_, vis', γ, inner', hout, .refl rfl,
+          exact ⟨_, vis', γ, inner', hout, .refl,
             Value.sharedTransform_write hD
               (hinnerWf.to_allowDead.mono_alpha Finset.subset_union_left)
               (hinner'Wf.to_allowDead.mono_alpha Finset.subset_union_right)
@@ -1528,12 +1528,12 @@ private theorem Env.cyclicPair_sharedTransform
       · obtain ⟨inner', hout, htrans⟩ :=
           hwrite.sharedLoanTarget_outside hD hwf.bindingsWf hborrow
             hlocalBorrow hrootWf hread hprefix
-        exact ⟨π, vis', γ, inner', hout, .refl rfl, htrans⟩
+        exact ⟨π, vis', γ, inner', hout, .refl, htrans⟩
     sharedBorrowOrigin := by
       intro π ℓ' γ₀ σ₀ γ σ hread
       obtain ⟨π₀, hsource, _⟩ :=
         Env.cyclicPair_shrBorrowOrigin hborrow hwriteInner hwrite hread
-      exact ⟨π₀, γ, σ, hsource, .refl rfl, .refl rfl⟩
+      exact ⟨π₀, γ, σ, hsource, .refl, .refl⟩
     cyclicMutBorrowTarget := by
       intro π ℓ' A γ σ_p_0 σ_p σ_c_0 σ_c w_c hread
       by_cases hprefix : Path.IsPrefix π_b π

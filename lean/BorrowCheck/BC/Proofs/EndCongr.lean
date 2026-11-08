@@ -55,8 +55,12 @@ theorem LftCtx.AgreeOn.addLives {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : �
 theorem LftCtx.AgreeOn.lftDead {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : Γ.AgreeOn Γ₂ S)
     {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) (hd : LftDead Γ α) : LftDead Γ₂ α := by
   cases hd with
-  | empty => exact .empty
-  | @mem x hx => exact .mem fun h₂ => hx ((h x (hα x rfl)).mpr h₂)
+  | empty hdeq =>
+      subst hdeq
+      exact (.empty rfl)
+  | @mem x hdeq hx =>
+      subst hdeq
+      exact .mem rfl fun h₂ => hx ((h x (hα x rfl)).mpr h₂)
 
 theorem LftCtx.AgreeOn.liveNonempty {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : Γ.AgreeOn Γ₂ S)
     {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) (hl : LftLiveNonempty Γ α) :

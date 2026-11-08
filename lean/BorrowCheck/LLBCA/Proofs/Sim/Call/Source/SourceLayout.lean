@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -21,7 +22,7 @@ theorem layout_compat_of_wellFormed
     fun v' w' hs h' hw' hl' => IH v'.size (hsz ▸ hs) h' hw' hl' rfl
   clear IH hsz
   cases h with
-  | refl he => exact .refl he
+  | refl he => exact .reflOld he
   | tuple hv hw' hlen hs =>
       subst hv
       subst hw'
@@ -68,7 +69,7 @@ theorem layout_compat_of_wellFormed
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       exact (BC.Compat.mutLoan rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc.2)).trans
-        (BC.Compat.mutLoan rfl (.refl rfl)).symm
+        (BC.Compat.mutLoan rfl (.refl)).symm
   | shrLoan hv hw' h =>
       subst hv
       subst hw'
@@ -76,7 +77,7 @@ theorem layout_compat_of_wellFormed
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       exact (BC.Compat.shrLoan rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc.2)).trans
-        (BC.Compat.shrLoan rfl (.refl rfl)).symm
+        (BC.Compat.shrLoan rfl (.refl)).symm
   | resBorrow hv hw' hp hf =>
       subst hv
       subst hw'
@@ -87,7 +88,7 @@ theorem layout_compat_of_wellFormed
       exact (BC.Compat.resBorrow rfl
         (.mutBorrow rfl rfl (IH' _ _ (by simp only [BC.Value.size]; omega) hf hw.2.2 hlc.2.2.2)
           (IH' _ _ (by simp only [BC.Value.size]; omega) hp hw.2.1 hlc.2.1))).trans
-        (BC.Compat.resBorrow rfl (.refl rfl)).symm
+        (BC.Compat.resBorrow rfl (.refl)).symm
   | resLoan hv hw' hp hc hf =>
       subst hv
       subst hw'
@@ -101,7 +102,7 @@ theorem layout_compat_of_wellFormed
       have hpc := hpp.symm.trans (hw.1.trans hcc)
       have hcf := hcc.symm.trans (hw.1.symm.trans (hw.2.1.trans hff))
       exact (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) hcc).trans
-        (BC.Compat.resLoan rfl hpc hcf (.refl rfl)).symm
+        (BC.Compat.resLoan rfl hpc hcf (.refl)).symm
   | box hv hw' h =>
       subst hv
       subst hw'
@@ -130,7 +131,7 @@ theorem layout_compat_of_wellFormed
   | bot hv hw' hc =>
       subst hv
       subst hw'
-      exact (BC.Compat.bot rfl hc).trans (BC.Compat.bot rfl (.refl rfl)).symm
+      exact (BC.Compat.bot rfl hc).trans (BC.Compat.bot rfl (.refl)).symm
   | ifThenElse hv hw' h₀ h₁ =>
       subst hv
       subst hw'
@@ -139,7 +140,7 @@ theorem layout_compat_of_wellFormed
       have hc₀ := IH' _ _ (by simp only [BC.Value.size]; omega) h₀ hw.2.1 hlc.1
       have hc₁ := IH' _ _ (by simp only [BC.Value.size]; omega) h₁ hw.2.2 hlc.2
       exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
-        (BC.Compat.ifThenElse rfl (.refl rfl) (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
+        (BC.Compat.ifThenElse rfl (.refl) (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
 
 theorem layout_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
@@ -150,7 +151,7 @@ theorem layout_wellFormed
 theorem source_fieldTypes_instantiate_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {n : Nat}
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed) (hσc : ∀ x ∈ Δ_s.names, (σ.ty x).ClosedIn [])
@@ -232,7 +233,7 @@ theorem source_fieldTypes_instantiate_layout
 
 theorem source_instantiate_compat
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx}
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed) (hσc : ∀ x ∈ Δ_s.names, (σ.ty x).ClosedIn [])
@@ -252,7 +253,7 @@ theorem source_instantiate_compat
 theorem source_unfold_cons_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {n : Nat}
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed) (hσc : ∀ x ∈ Δ_s.names, (σ.ty x).ClosedIn [])
@@ -281,7 +282,7 @@ theorem source_unfold_cons_layout
 
 theorem source_env_write
     {D : BC.DeclCtx} {Δ_s : BC.TyVarCtx}
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     {Ω Ω' : BC.Env} {v : BC.Value} {π : BC.Path}
@@ -301,7 +302,7 @@ theorem source_folded_branch
     {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)}
     {ts us : List BC.Value} {c : Nat} {Ω Ω' Ω_a : BC.Env}
     {p : BC.Place} {π : BC.Path}
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed) (hσc : ∀ x ∈ Δ_s.names, (σ.ty x).ClosedIn []) (hd : D.HasTypeDecl T T_d)
@@ -447,7 +448,7 @@ theorem source_unfold_symbols_subset
   simp only [BC.Value.symbols] at hs ⊢
   obtain ⟨υ, hυ, hsυ⟩ := ((mem_foldl_union BC.Value.symbols _ ∅ s).mp hs).resolve_left
     (Finset.notMem_empty s)
-  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) ts) at hυ
+  rw [BC.TypeDecl.fieldTypes_eq_substDecl] at hυ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hυ
   exact symbols_substDecl_subset f _ ts (hsym _ hctor f hf) s hsυ
 

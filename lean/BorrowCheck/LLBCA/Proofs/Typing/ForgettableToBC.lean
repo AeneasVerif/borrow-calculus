@@ -15,7 +15,7 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ :=
-  .subtype (.mutLoanRight rfl rfl (.refl rfl)) h
+  .subtype (.mutLoanRightOld rfl rfl (.refl)) h
 
 /-- For a consistent source, annotated forgettability implies BC-image
     forgettability. A hidden mutable view exposes the forgettable future payload.
@@ -200,7 +200,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
              applies and its side condition is exactly the one the LLBCα rule
              supplies at `vis = true`. -/
           simp only [Value.toBC]
-          exact .shrLoan rfl (ih _ _ hwf.2) (hguard rfl)
+          exact .shrLoanOld rfl (ih _ _ hwf.2) (hguard rfl)
       | false =>
           /- `toBC`'s hidden-SL case: the loan vanishes from the BC view, so
              forgetting the value is forgetting its payload. -/
@@ -328,7 +328,7 @@ theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCt
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
     BC.Forgettable D Δ Γ Α inside (latestFuture τ_f τs) ∧
       (inside = true ∨ BC.LftDead Γ α) := by
-  refine ⟨.subtype (.mutLoanRight rfl rfl (.refl rfl)) h, ?_⟩
+  refine ⟨.subtype (.mutLoanRightOld rfl rfl (.refl)) h, ?_⟩
   cases inside with
   | true => exact Or.inl rfl
   | false => exact Or.inr (bcForgettable_mutLoanLatest_inv hD hf hτs h).1

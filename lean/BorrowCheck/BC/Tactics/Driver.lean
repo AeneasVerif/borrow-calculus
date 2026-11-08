@@ -69,6 +69,7 @@ import BorrowCheck.BC.Syntax.Term
 import BorrowCheck.BC.Proofs.Tactics.Join
 import BorrowCheck.BC.Proofs.Tactics.StorageDead
 import BorrowCheck.BC.Proofs.Tactics.DropGlue
+import BorrowCheck.BC.Proofs.EnvLegacy
 
 namespace BorrowCheck.BC.Tactics
 
@@ -693,7 +694,7 @@ def subtypeToImpl (f : Env → Env) : TacticM Unit := do
   let some Ω ← evalEnv? args[3]! | throwError "bc: cannot evaluate the environment"
   let Ω' ← g.withContext (Term.exprToSyntax (toExpr (f Ω)))
   let gs ← runOn g (← `(tactic|
-    refine wpBlock_directReorg (Ω' := $Ω') (DirectReorg.subtype rfl ?_ ?_) ?_))
+    refine wpBlock_directReorg (Ω' := $Ω') (DirectReorg.subtype rfl (BorrowCheck.BC.EnvSubtype.iff_forall₂.mpr ?_) ?_) ?_))
   match gs with
   | [hsub, hvalid, hwp] =>
     solveTop hsub
@@ -717,7 +718,7 @@ def closeAborts (gs : List MVarId) : TacticM (List MVarId) := do
           let s ← saveState
           try
             let gs' ← runOn g (← `(tactic|
-              exact wpBlock_cons Relation.ReflTransGen.refl wpStmt_abort))
+              exact wpBlock_cons BorrowCheck.BC.Reorg.refl wpStmt_abort))
             closed := gs'.isEmpty
           catch _ => s.restore
     unless closed do out := out ++ [g]
@@ -846,7 +847,7 @@ def reorgTo (g : MVarId) (Γj Ωj : Expr) : TacticM MVarId := do
   g := g'
   let Ωs ← g.withContext (Term.exprToSyntax Ωj)
   match ← runOn g (← `(tactic|
-      refine wpBlock_directReorg (Ω' := $Ωs) (DirectReorg.subtype rfl ?_ ?_) ?_)) with
+      refine wpBlock_directReorg (Ω' := $Ωs) (DirectReorg.subtype rfl (BorrowCheck.BC.EnvSubtype.iff_forall₂.mpr ?_) ?_) ?_)) with
   | [hsub, hvalid, hwp] =>
     solveTop hsub
     solveTop hvalid
@@ -860,7 +861,7 @@ def rejoin (g : MVarId) : TacticM Unit := do
   let Γj := Q.getAppArgs[0]!
   let Ωj := Q.getAppArgs[1]!
   let g ← reorgTo g Γj Ωj
-  let gs ← runOn g (← `(tactic| exact wpBlock_nil Relation.ReflTransGen.refl (JoinPost.unit rfl rfl)))
+  let gs ← runOn g (← `(tactic| exact wpBlock_nil BorrowCheck.BC.Reorg.refl (JoinPost.unit rfl rfl)))
   unless gs.isEmpty do throwError "bc: cannot close the branch at the join"
 
 /-- Evaluate the statement of the `WPStmt` goal `g`; returns the remaining
@@ -964,7 +965,7 @@ def leaveFinished : TacticM Unit := do
     let rest := (← getUnsolvedGoals).tail
     let some args ← wpBlockArgs? g | return
     if (← whnfD args[4]!).isAppOf ``List.nil && (← instantiateMVars args[5]!).isAppOf ``SeqPost then
-      let gs ← sides (← runOn g (← `(tactic| apply wpBlock_nil Relation.ReflTransGen.refl)))
+      let gs ← sides (← runOn g (← `(tactic| apply wpBlock_nil BorrowCheck.BC.Reorg.refl)))
       setGoals (gs ++ rest)
       go := gs.length == 1
 
@@ -992,9 +993,9 @@ def step (lfts : Array Term) (bot : Bool := false) : TacticM Unit := do
     rejoin g
   else if b.isAppOf ``List.nil then
     unless lfts.isEmpty do throwError "bc_step: `with` applies to an assignment only"
-    newGoals ← sides (← runOn g (← `(tactic| apply wpBlock_nil Relation.ReflTransGen.refl)))
+    newGoals ← sides (← runOn g (← `(tactic| apply wpBlock_nil BorrowCheck.BC.Reorg.refl)))
   else
-    let [g] ← runOn g (← `(tactic| apply wpBlock_cons Relation.ReflTransGen.refl))
+    let [g] ← runOn g (← `(tactic| apply wpBlock_cons BorrowCheck.BC.Reorg.refl))
       | throwError "bc_step: unexpected goals"
     newGoals ← stmtStep g lfts bot
   setGoals (newGoals ++ rest.tail)
@@ -1131,7 +1132,7 @@ def endLftsImpl (lfts : Array Term) : TacticM Unit := do
   let hend ← find ``Env.EndLifetimes
   let hwp ← find ``WPBlock
   let _ ← runOn hctx (← `(tactic|
-    simp only [NoOutliveFrozen, killSet_eq_killSetB, LftLive]; bc_decide))
+    simp only [NoOutliveFrozen, killSet_eq_killSetB, LftLive, LftFrozen]; bc_decide))
   let [hend] ← runOn hend (← `(tactic| rw [killSet_eq_killSetB]))
     | throwError "bc_end: cannot rewrite the lifetime context"
   solveTop hend

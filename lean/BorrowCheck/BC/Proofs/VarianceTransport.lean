@@ -40,7 +40,7 @@ theorem WfVarLft.free_of_LC {T_d : TypeDecl} {ℓ : Lifetime} {q : Variance}
     (h : WfVarLft T_d (some ℓ) q) (hb : ℓ ∈ T_d.boundLifetimes) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       ℓ = (T_d.lifetimes[i]).name ∧ q ≤ (T_d.lifetimes[i]).variance := by
-  rcases h with hn | ⟨i, hi, hname, hle⟩
+  rcases WfVarLft.some_iff_old.mp h with hn | ⟨i, hi, hname, hle⟩
   · exact absurd hb hn
   · exact ⟨i, hi, hname.symm, hle⟩
 
@@ -290,6 +290,7 @@ theorem TypeDecl.fieldTypes_noEmptyLifetime_eraseLayout {D : DeclCtx} (hD : D.We
     (hβ : ∀ β ∈ βs, β ≠ none) (hυ : ∀ υ ∈ υs, υ.noEmptyLifetime)
     {n : Nat} {f : Value} (hf : f ∈ U_d.fieldTypes n βs υs) :
     f.eraseLayout.noEmptyLifetime := by
+  rw [TypeDecl.fieldTypes_eq_substDecl] at hf
   obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hf
   have hctor : U_d.ctor n ∈ U_d.constructors := by
     simp only [TypeDecl.ctor] at hg ⊢
@@ -850,7 +851,7 @@ structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       SubtypeMV D Δ Γ' .fnptr (T_d.typeVars[j]).variance (tyD T_d τs j hj) (tyD T_d τs' j hj)
 
 /-- The *raw* variance-indexed header premises, as `WfVariance.substDeclShared`
-    wants them, recovered by feeding `SubtypeM.refl` to the composed forms.
+    wants them, recovered by feeding `SubtypeM.reflOld` to the composed forms.
     These supply the variance comparison composed by `substDeclTrans`. -/
 theorem SubstHdr.tyV {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -862,14 +863,14 @@ theorem SubstHdr.tyV {Γ : LftCtx} {T_d : TypeDecl}
   cases hv : (T_d.typeVars[j]).variance with
   | covariant =>
       exact .covariant
-        (hdr.post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+        (hdr.post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl))
   | contravariant =>
       exact .contravariant
-        (hdr.preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+        (hdr.preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl))
   | invariant =>
       exact .invariant
-        (hdr.post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
-        (hdr.postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
+        (hdr.post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl))
+        (hdr.postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl))
 
 /-- The two argument lists have equal shapes: this is what
     `WfVariance.substDeclShared` asks for. -/
@@ -1336,7 +1337,7 @@ private theorem WfVarLft.of_le' {T_d : TypeDecl} {α : Option Lifetime} {p q : V
     (h : WfVarLft T_d α q) (hpq : p ≤ q) : WfVarLft T_d α p := by
   rcases α with _ | a
   · trivial
-  · simp only [WfVarLft] at h ⊢
+  · rw [WfVarLft.some_iff_old] at h ⊢
     rcases h with ha | ⟨i, hi, hname, hle⟩
     · exact .inl ha
     · exact .inr ⟨i, hi, hname, Variance.le_trans hpq hle⟩
@@ -1348,7 +1349,7 @@ private theorem WfVariance.of_le' {T_d : TypeDecl} {q : Variance} :
   intro τ h
   induction h with
   | lit heq => exact fun _ => .lit heq
-  | var hi heq hname hle => exact fun hpq => .var hi heq hname (Variance.le_trans hpq hle)
+  | var hi heq hname hle => exact fun hpq => .varOld hi heq hname (Variance.le_trans hpq hle)
   | tuple heq _ ih => exact fun hpq => .tuple heq (fun i hi => ih i hi hpq)
   | mutBorrow heq hℓ _ _ ihp ihc =>
       exact fun hpq => .mutBorrow heq (hℓ.of_le' hpq)
@@ -1374,7 +1375,7 @@ private theorem WfVariance.of_le' {T_d : TypeDecl} {q : Variance} :
         (fun j hj => ih j hj (Variance.compose_le_compose hpq _))
   | cons heq _ ihw => exact fun hpq => .cons heq (fun k hk => ihw k hk hpq)
   | fnPtr heq hfr _ _ hcl hC ihs ih =>
-      exact fun hpq => .fnPtr heq hfr (fun k hk => ihs k hk (Variance.reverse_le_reverse hpq))
+      exact fun hpq => .fnPtrOld heq hfr (fun k hk => ihs k hk (Variance.reverse_le_reverse hpq))
         (ih hpq) hcl (fun c hc => ⟨(hC c hc).1.of_le' (Variance.reverse_le_reverse hpq),
           (hC c hc).2.of_le' hpq⟩)
   | bot heq => exact fun _ => .bot heq
@@ -1453,7 +1454,7 @@ private theorem WfVariance.substDecl_comp {T_d U_d : TypeDecl} {p : Variance}
     rcases α with _ | a
     · trivial
     · simp only [Option.bind_some, TypeDecl.lftArg_extendOpt]
-      simp only [WfVarLft] at h
+      rw [WfVarLft.some_iff_old] at h
       rcases h with ha | ⟨i, hi, rfl, hle⟩
       · rw [if_neg ha]
         split_ifs with he
@@ -1562,7 +1563,7 @@ private theorem WfVariance.substDecl_comp {T_d U_d : TypeDecl} {p : Variance}
   | bot heq => subst heq; simp only [Value.substDecl]; exact .bot rfl
   | @fnPtr _ _ _ n C fs f₀ βs₀ heq hfr hfs hf₀ hcl₀ hC₀ =>
       subst heq
-      have hwv : WfVariance D q U_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl₀ hC₀
+      have hwv : WfVariance D q U_d (.fnPtr n C fs f₀) := .fnPtrOld rfl hfr hfs hf₀ hcl₀ hC₀
       simp only [Value.nodes] at hN
       set U := U_d.extendLfts ext with hUdef
       set A := (U_d.extendArgsOpt βs ext).map LftVar.ofOpt with hAdef
@@ -1625,7 +1626,7 @@ private theorem WfVariance.substDecl_comp {T_d U_d : TypeDecl} {p : Variance}
           ((Value.fnPtr n C fs f₀).substDecl U A υs).lifetimes) :=
         hγ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
       simp only [Value.substDecl] at hfrR ⊢
-      refine .fnPtr rfl hfrR (fun k hk => ?_) ?_ ?_ ?_
+      refine .fnPtrOld rfl hfrR (fun k hk => ?_) ?_ ?_ ?_
       · have hk' : k < fs.length := by simpa using hk
         simp only [List.getElem_map]
         rw [hopen _ (hfsv _ (List.getElem_mem hk')), Variance.compose_reverse]
@@ -1666,7 +1667,7 @@ theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     WfVariance D .covariant U_d τ := by
-  refine (hD.typeDecl hd).2.2.1 (U_d.ctor n) ?_ τ hτ
+  refine (hD.typeDecl hd).2.2.1.types ?_ hτ
   simp only [TypeDecl.ctor] at hτ ⊢
   cases hn : U_d.constructors[n]? with
   | none => rw [hn] at hτ; simp at hτ
@@ -1721,7 +1722,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
   obtain ⟨hlα, hcl, hlτ, hυ⟩ := WfVariance.adt_inv hd hadt.variance
   have hwadt := Value.WellFormed.adt_iff.mp hadt.wf
   have hυc : ∀ v ∈ υs, v.Closed := fun v hv => (hwadt.2.1 v hv).closed
-  have hk' : k < (U_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes] using hk
+  have hk' : k < (U_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes_eq_substDecl] using hk
   have hg := hD.ctor_wfVariance hd n (List.getElem_mem hk')
   have hne := hadt.noEmpty
   simp only [Value.noEmptyLifetime] at hne
@@ -1736,7 +1737,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
       (Nat.lt_succ_self _) hg (ext := []) (by simp) (by simp)
     rw [TypeDecl.extendLfts_nil, TypeDecl.extendArgsOpt_nil hlα, Variance.compose_covariant]
       at hres
-    exact WfVariance.of_eraseLayout_eq (by simpa [TypeDecl.fieldTypes] using hres)
+    exact WfVariance.of_eraseLayout_eq (by simpa [TypeDecl.fieldTypes_eq_substDecl] using hres)
       (Value.eraseLayout_fillEmpty hneL)
   · intro a ha
     rw [Value.lifetimes_fillEmpty hneL] at ha
@@ -1744,7 +1745,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
     have hsub : ∀ x ∈ (Value.adt U (βs.map LftVar.ofOpt) υs).lifetimes,
         x ∈ T_d.boundLifetimes := hadt.lftScoped
     refine Value.not_mem_lifetimes_substDecl (T_d := U_d) (αs := βs.map LftVar.ofOpt)
-      (τs := υs) (b := a) ((U_d.ctor n).types[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes] using ha)
+      (τs := υs) (b := a) ((U_d.ctor n).types[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes_eq_substDecl] using ha)
     · intro α hα hmem
       exact hnot (hsub a (by
         simp only [Value.lifetimes, Finset.mem_union]
@@ -1758,7 +1759,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
         exact Values.mem_foldl_lifetimes hv hmem))
   · intro a ha
     have ha' := Value.InFnVars.of_mapOptLifetimes _ ha
-    simp only [TypeDecl.fieldTypes, List.getElem_map] at ha'
+    simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map] at ha'
     exact hadt.fnv a (Value.InFnVars.substDecl_adt hd hndt hlτ
       (fun b hb => hD.ctor_fnVars hd n (List.getElem_mem hk') hb) ha')
 

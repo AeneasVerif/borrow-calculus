@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyValidity
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -14,10 +15,10 @@ private theorem fresh_of_not_live {Γ : BC.LftCtx} {α : Lifetime}
     fun he => h (he ▸ (Γ.liveValid c hc).2)⟩
 
 theorem callee_reorg_fresh {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env} {α : Lifetime}
     (hσ : ∀ (i : Nat) β, f_d.lifetimes[i]? = some β → αs[i]? = some (σ.applyLft β))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ β ∈ f_d.lifetimes, BC.LftLive Ξ β) (ha : Ξ.fresh α) :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ (Ξ.addLive α) σ.applyLft) (substEnv σ Ω) := by
@@ -26,7 +27,7 @@ theorem callee_reorg_fresh {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   exact .freshLifetime hf (liftContext_addLive Γ Ξ σ.applyLft α) rfl
 
 theorem callee_reorg_addConstraint {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {α β : Lifetime}
+    {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env} {α β : Lifetime}
     (ha : BC.LftLive Ξ α) (hb : BC.LftLive Ξ β) :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ (Ξ.addConstraint ⟨α, β⟩ ha hb) σ.applyLft) (substEnv σ Ω) := by
@@ -42,10 +43,10 @@ theorem callee_reorg_addConstraint {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       BC.LftConstraint.substLifetimes]
 
 theorem callee_reorg_equiv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) (hle : Ξ.Le Ξ') (hge : Ξ'.Le Ξ) :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω) :=

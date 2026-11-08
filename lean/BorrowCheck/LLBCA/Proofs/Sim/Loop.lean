@@ -21,7 +21,8 @@ theorem LftCtxWellFormed.live_eq_of_le {Γ Γ' : BC.LftCtx}
   apply Finset.Subset.antisymm
   · intro α hα
     by_contra hdead
-    exact BC.LftLe.not_le_none hα (hle.2.2 _ _ (.deadLe (.mem hdead)))
+    obtain ⟨β, hβ⟩ := BC.Lifetime.exists_fresh Γ'.live
+    exact hβ (BC.LftLe.live (hle.2.2 α β (.deadLe (.mem rfl hdead))) hα)
   · exact hle.1
 
 /-- The guarded BC entry has an actual checked LLBCα subtype realization at
@@ -40,9 +41,9 @@ theorem Env.exists_loop_entry_source
       Ω₁.toBC = Ω_f := by
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
-    intro p hp
+    intro p τ hp
     exact BC.Value.AllValidLifetimes.monoLive
-      (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p hp)
+      (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p τ hp)
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨Ω₁, hbindings, hstep, hinv₁, hto⟩ :=
     Env.exists_retargeted_subtype hinv hsub hallSource hD

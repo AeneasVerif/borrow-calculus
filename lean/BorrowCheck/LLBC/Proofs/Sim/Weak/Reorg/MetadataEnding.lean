@@ -152,7 +152,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
             hp'.2.2 hwp, hc'.2.2 hwc, hf'.2.2 hwf, hα, hβ⟩,
         ih hwv hno.2.2, (he.weak_compat hD hwv hno.2.2).symm.trans
           (htype.trans ((BC.Compat.mutLoan rfl (hf'.2.1 hwf.toL)).trans
-            (BC.Compat.mutLoan rfl (.refl rfl)).symm))⟩
+            (BC.Compat.mutLoan rfl (.refl)).symm))⟩
   | cyclicResLoan hv hw hf hlen hs he ih =>
       intro hweak hno
       subst hv; subst hw

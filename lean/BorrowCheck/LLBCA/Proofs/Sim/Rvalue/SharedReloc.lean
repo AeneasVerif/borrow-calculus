@@ -279,7 +279,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         simp at hnone
       · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
            well-formedness and live by `Value.AllValidLifetimes`. -/
-        exact (hwfW.2.1.not_live halW.1).elim
+        exact (hwfW.2.1.not_live (BC.LftLiveOpt_some.mp halW.1)).elim
       · exact
           (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden (fun hr => hr.not_mutBorrow hwfW halW hlocalW)).elim
@@ -713,7 +713,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hchild := ih hreadInner hsub hvalid hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar)
             (hpath.tail rfl) (hsupport.tail rfl) hwfRoot.1 rfl
-          exact .ifThenElse rfl rfl hchild (.refl rfl)
+          exact .ifThenElse rfl rfl hchild (.refl)
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
@@ -746,7 +746,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
-          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+          refine .resLoan rfl rfl (.refl) (.refl) (.refl)
             ?_ (List.prefix_refl _) hwfRoot.2.2.2.2.2.2.1 ?_ ?_ ?_
             hwfRoot.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hk] using hinnerSub
@@ -821,7 +821,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl)
+            (BC.LftLe.refl) (BC.SubtypeM.refl)
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
@@ -845,7 +845,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           injection hPi' with _ hrest
           subst hrest
           exact Subtype.fakeMutLoan rfl rfl
-            (BC.LftLe.refl rfl)
+            (BC.LftLe.refl)
             (ih hreadInner hsub hvalid hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)
@@ -888,7 +888,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (by simpa using hnoVar) (hpath.tail rfl)
               (hsupport.tail rfl)
               hinnerWf rfl
-          refine Subtype.shrLoan rfl rfl (BC.LftLe.refl rfl) ?_
+          refine Subtype.shrLoan rfl rfl (BC.LftLe.refl) ?_
             (by simpa [Finset.insert_eq_of_mem hk] using hinnerSub)
           intro hhidden
           rcases hcond hhidden with ⟨hbad, -⟩ | ⟨γ, hγ, hle, -⟩
@@ -1009,7 +1009,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (by simp) (by simp) rfl
-            (fun _ _ => .refl rfl) (by simp)
+            (fun _ _ => .refl) (by simp)
             (by simp) (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j
@@ -1631,7 +1631,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
-              ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩
+              ⟨BC.LftLiveOpt_some.mpr hα, hal_l⟩
           have hmutOut : out.MutBorrowLinked D Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA
@@ -1725,7 +1725,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
-              ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩
+              ⟨BC.LftLiveOpt_some.mpr hα, hal_l⟩
           have hmutOut : out.MutBorrowLinked D Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA

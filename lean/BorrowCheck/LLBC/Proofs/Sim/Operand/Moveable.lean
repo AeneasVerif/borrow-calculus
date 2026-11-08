@@ -375,7 +375,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
-      have hdead : BC.LftDead Γ β := hsm.1 ▸ BC.LftDead.empty
+      have hdead : BC.LftDead Γ β := hsm.1 ▸ (BC.LftDead.empty rfl)
       have hwv : v_inner.WellFormed D Δ Γ ∅ true := by
         apply hw.2.change_alpha
         intro γ hγ
@@ -383,8 +383,8 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
+        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
       exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha hd)⟩
   | shrBorrow hv => subst hv; simp only [moveShape]
   | deadShrBorrow hv =>
@@ -459,9 +459,9 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inl (hα ▸ BC.LftDead.empty)
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inl (hα ▸ (BC.LftDead.empty rfl))
+            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
+        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
       exact safe_of_wf hD hwv hal.2
   | shrBorrow ℓ α₀ τ₀ α τ => simp only [wrapperSafe]
   | deadShrBorrow α τ₀ τ ov =>

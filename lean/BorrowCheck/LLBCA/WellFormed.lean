@@ -231,8 +231,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      initial visible type `τ_fn,0` (below the visible type `τ_fn`, which
      subtyping may weaken) binds `n` lifetimes under the constraints `C₀` and is
      a shared supertype of the signature of `f` instantiated with some lifetime
-     arguments `κ^?⃗` (free lifetimes, or `∅` for the lifetimes which have ended
-     since the creation of the pointer), the fresh lifetimes `β⃗` being bound by
+     arguments `κs` (free lifetimes, or `∅` for the lifetimes which have ended
+     since the creation of the pointer), the fresh lifetimes `βs` being bound by
      `τ_fn,0`, and this signature and the type arguments have valid lifetimes.
      The
      conditions marked with (*) are stated on the instantiations `κs'` and
@@ -250,7 +250,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      (`replaceDead (Γ.extend βs' …) γ`), and `γ` is added after the extension
      (`(Γ.extend βs' …).freshBelow γ`), so that `C₀` cannot kill it. The
      shared views of the pointer are anchored on `τ_fn,0`. The lifetime
-     arguments `κ^?⃗` are optional free lifetimes, one per lifetime parameter
+     arguments `κs` are optional free lifetimes, one per lifetime parameter
      of `f` (`κs.length = f_d.lifetimes.length`, the reference's vector notation). The constraints
      `C₀` are opened as constraints between optional free lifetimes
      (`BC.LftVarConstraint.openFree`), which is exact as `τ_fn,0` is well
@@ -263,11 +263,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         -- the pinned initial visible type is a function pointer type binding `n`
         -- lifetimes under the constraints `C₀` …
         ∃ n C₀ τs_fn τ', τ_fn_0 = .fnPtr n C₀ τs_fn τ' ∧
-          -- … and a shared supertype of the signature at some arguments `κ^?⃗`,
-          -- the fresh lifetimes `β⃗` being bound by `τ_fn,0`
+          -- … and a shared supertype of the signature at some arguments `κs`,
+          -- the fresh lifetimes `βs` being bound by `τ_fn,0`
           (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
             BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) ∧
-            -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
+            -- the vector `κs` instantiates every lifetime parameter of `f`
             κs.length = f_d.lifetimes.length ∧
             BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
             -- (*) the signature has valid lifetimes
@@ -289,11 +289,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
               BC.Forgettable D Δ.toBC
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
-             fresh lifetimes `β⃗'` such that `τ'_j = replace_dead(Γ', γ, τ_j)`, with
-             `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, is well formed, satisfies the move and copy
+             fresh lifetimes `βs'` such that `τ'_j = replace_dead(Γ', γ, τ_j)`, with
+             `Γ' = Γ ∪ {βs', open(βs', C₀)}`, is well formed, satisfies the move and copy
              clauses of `f_d` and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`:
              `γ` is added below every live lifetime of `Γ'`, after the extension -/
-          (∀ γ, Γ.fresh γ → ∀ j τ_j, τs'[j]? = some τ_j →
+          (∀ γ, γ ∉ Γ → ∀ j τ_j, τs'[j]? = some τ_j →
             ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
               BC.Fresh n βs'
                 (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.lifetimes ∪ τ'_j.lifetimes) ∧

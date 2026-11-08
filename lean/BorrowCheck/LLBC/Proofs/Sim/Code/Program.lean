@@ -24,13 +24,17 @@ private theorem support_of_mem {α : Type} {P : String → Prop}
     {x : α} (hx : x ∈ xs) : ∀ a ∈ f x, P a :=
   ((forall_foldl_union P f xs ∅).mp h).2 x hx
 
-private theorem eraseLft_rename (f : BC.Lifetime → BC.Lifetime) (α : Option BC.LftVar) :
-    BC.LftVar.mapFree (fun _ => none) (α.map (BC.LftVar.rename f)) =
-      BC.LftVar.mapFree (fun _ => none) α :=
+private theorem eraseLft_subst (σ : BC.Subst) (α : Option BC.LftVar) :
+    BC.LftVar.mapFree (fun _ => none) (BC.LftVar.subst σ α) =
+      BC.LftVar.mapFree (fun _ => none) α := by
   match α with
   | none => rfl
-  | some (.free _) => rfl
   | some (.bound _) => rfl
+  | some (.free a) =>
+      show BC.LftVar.mapFree (fun _ => none) (BC.LftVar.ofOpt (σ.lft a)) = _
+      cases σ.lft a with
+      | none => rfl
+      | some _ => rfl
 
 private theorem observe_shift {δ σ ρ : BC.Subst} {a : String}
     (ht : ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
@@ -69,26 +73,26 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | mutBorrow α tp tc =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_subst]
       congr 1
       · exact observe_value δ σ ρ tp (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ tc (fun a ha => (ht a).2 ha)
   | resBorrow α p β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_subst]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | resLoan α p c β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_subst]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1.1 ha)
       · exact observe_value δ σ ρ c (fun a ha => (ht a).1.2 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | shrBorrow α τ | mutLoan α τ | shrLoan α τ =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_subst]
       congr 1
       exact observe_value δ σ ρ τ ht
   | box τ | bot τ =>
@@ -99,7 +103,7 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
   | fnPtr n C ts τ =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map,
-        Function.comp_def, BC.LftVarConstraint.mapFree, eraseLft_rename]
+        Function.comp_def, BC.LftVarConstraint.mapFree, eraseLft_subst]
       congr 1
       · apply List.map_congr_left
         intro τ' hτ'
@@ -109,7 +113,7 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
   | adt T αs ts =>
       simp only [BC.Value.typeVars] at ht
       simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map,
-        Function.comp_def, eraseLft_rename]
+        Function.comp_def, eraseLft_subst]
       congr 1
       apply List.map_congr_left
       intro τ hτ
@@ -307,11 +311,14 @@ end
 theorem finite_type_eq {f_d : BC.FunDecl} {σ δ : BC.Subst}
     {αs : List BC.Lifetime} {τs : List BC.Value}
     (hlen : τs.length = f_d.typeVars.length)
-    (hty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.ty a))
     (a : String) (ha : a ∈ f_d.typeVars) :
     (LLBC.FunDecl.callSubst f_d αs (τs.map (BC.Value.subst δ))).ty a =
       (σ.ty a).subst δ := by
-  cases hf : f_d.typeVars.findIdx? (fun b => b == a) with
+  show (match f_d.typeVars.findIdx? (fun b => decide (b = a)) with
+      | some j => ((τs.map (BC.Value.subst δ))[j]?).getD (.var a)
+      | none => .var a) = _
+  cases hf : f_d.typeVars.findIdx? (fun b => decide (b = a)) with
   | none =>
       have hn := List.findIdx?_eq_none_iff.mp hf a ha
       simp at hn
@@ -323,24 +330,23 @@ theorem finite_type_eq {f_d : BC.FunDecl} {σ δ : BC.Subst}
       have hjτ : j < τs.length := by omega
       have harg := hty j a hget
       have hval := Option.some.inj ((List.getElem?_eq_getElem hjτ).symm.trans harg)
-      simp only [BC.Subst.applyTy] at hval
-      simp only [LLBC.FunDecl.callSubst, BC.Subst.ofParams, hf, List.getElem?_map,
-        List.getElem?_eq_getElem hjτ, Option.map_some, Option.getD_some, hval]
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hjτ, Option.map_some,
+        Option.getD_some, hval]
 
 theorem call_body_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List BC.Lifetime} {τs : List BC.Value}
     (hwf : f_d.WellFormed D)
     (hlenτ : τs.length = f_d.typeVars.length)
-    (hty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) :
+    (hty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.ty a)) :
     SameLifetimeErasure
       (BC.Block.subst Δ.layoutSubst (BC.Block.subst σ f_d.body))
       (BC.Block.subst (LLBC.FunDecl.callSubst f_d
-        (αs.map Δ.layoutSubst.lft) (τs.map (BC.Value.subst Δ.layoutSubst))) f_d.body) := by
+        (αs.map Δ.layoutSubst.renameLft) (τs.map (BC.Value.subst Δ.layoutSubst))) f_d.body) := by
   unfold SameLifetimeErasure
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    BC.FunDecl.WellFormed.bodyTypeVars hwf
   have hmem : a ∈ f_d.typeVars := List.mem_toFinset.mp (hscope ha)
   rw [finite_type_eq (δ := Δ.layoutSubst) hlenτ hty a hmem]
 

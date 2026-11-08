@@ -636,7 +636,7 @@ theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     | refl => exact @hstart
     | tail hstep hlast ih => exact hlast.borrowBound @ih @htrans
   intro i v hlookup
-  exact key h @hb hlookup
+  exact key h.toRTG @hb hlookup
 
 /-- Metadata ending preserves the whole environment's counted graph. -/
 theorem Env.EndLifetimes.borrowDepAcyclic {D : BC.DeclCtx}

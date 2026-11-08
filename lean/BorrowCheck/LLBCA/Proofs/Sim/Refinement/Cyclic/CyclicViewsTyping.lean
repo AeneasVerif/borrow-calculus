@@ -214,7 +214,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         refine .resBorrow rfl ha hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
           (.transRule ?_ hs)
-        refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl)
+        refine .resBorrow rfl rfl (.refl) (.refl) ?_ (.refl)
         exact (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
@@ -349,9 +349,9 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
       refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
-      intro i hi hi'
+      intro i hi
       have hri := hr.forall₂.get (by omega) hi
-      exact ih i (by omega) hi' hΓ hri
+      exact ih i (by omega) hΓ hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
   | cons hv hσ hlenτ hc hlen hs ih =>

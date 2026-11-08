@@ -13,7 +13,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.mutLoan α σ) (.cons T n τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
-  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h⟩
+  ⟨h.mutLoan_cons_dead, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_cons_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -21,7 +21,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_cons_inv
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.shrLoan α σ) (.cons T n τs fields)) :
     BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
-  .transRule (.shrLoanRight rfl rfl (.refl rfl)) h
+  .transRule (.shrLoanRightOld rfl rfl (.refl)) h
 
 /-- A partial constructor observation, not a physical path: conditional left
     alternatives and loan futures determine the tag; folded structs have tag zero. -/
@@ -126,8 +126,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn ⊢
     exact hn
   case consAdt =>
-    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi hf hlf hs ih hD hsrc
-      n hn
+    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi hf hlf hs ih harity hD
+      hsrc n hn
     subst_vars
     simp only [constructorTag] at hn ⊢
     split at hn
@@ -139,7 +139,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       simpa only [hz] using hn
     · cases hn
   case adtStruct =>
-    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs hf hlf hs ih hD hsrc n hn
+    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs hf hlf hs ih harity hD
+      hsrc n hn
     subst_vars
     have hex : ∃ td', D.HasTypeDecl T td' ∧ td'.constructors.length = 1 :=
       ⟨td, hd, hone⟩

@@ -28,8 +28,7 @@ theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Value → String × Bor
     (hvalid : BorrowCheck.BC.Env.AllValidLifetimes Γ { bindings := Ω.bindings.map f })
     (h : WPBlock D Δ Γ { bindings := Ω.bindings.map f } b Q) : WPBlock D Δ Γ Ω b Q := by
   refine wpBlock_directReorg (BorrowCheck.BC.DirectReorg.subtype rfl ?_ hvalid) h
-  unfold BorrowCheck.BC.EnvSubtype
-  rw [List.forall₂_map_right_iff]
+  rw [BorrowCheck.BC.EnvSubtype.iff_forall₂, List.forall₂_map_right_iff]
   exact List.forall₂_same.mpr hsub
 
 /-- Reorg-Subtype of the binding `x ↦ v` only, to `x ↦ v'` (with an explicit
@@ -51,7 +50,7 @@ theorem wpBlock_subtypeOne (x : String) (v v' : BorrowCheck.BC.Value)
   · rw [if_pos hx]
     exact ⟨hx, hv p hp hx ▸ hsub⟩
   · rw [if_neg hx]
-    exact ⟨rfl, BorrowCheck.BC.SubtypeM.refl rfl⟩
+    exact ⟨rfl, BorrowCheck.BC.SubtypeM.refl⟩
 
 /-- Eval-Switch-Symbolic, as a weakest precondition: an `if` on a symbolic
     boolean `s` evaluates each branch in the environment specialized to the
@@ -173,9 +172,9 @@ theorem borrowChecks_elaborate_stm' (ext : Externals) :
     bc_constraint '_25 '_s0
     bc_step with 'b '_25
     -- the drop flag: _13 = false, with the singleton type `false` (Op-Literal-Value)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-      (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+      (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
     · bc_solve
     · bc_solve
     · bc_solve
@@ -221,7 +220,7 @@ theorem borrowChecks_elaborate_stm' (ext : Externals) :
       bc_clean
       bc_step                   -- _c41 = copy _13
       -- if _c41, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom_c ?htrue_c ?hfalse_c ?hacc_c ?hexpT_c ?hT_c
         ?hexpF_c ?hF_c
       case hdom_c => bc_solve
@@ -270,10 +269,10 @@ theorem borrowChecks_elaborate_stm' (ext : Externals) :
     · bc_solve
     · -- Subtype-Bot: Forgettable-IfThenElse, and Compat-IfThenElse (Compat-Refl,
       -- Compat-Bot)
-      refine BorrowCheck.BC.SubtypeM.bot rfl rfl ?_
+      refine BorrowCheck.BC.SubtypeM.bot rfl ?_
         (BorrowCheck.BC.Compat.symm (BorrowCheck.BC.Compat.ifThenElse rfl
-          (BorrowCheck.BC.Compat.refl rfl)
-          (BorrowCheck.BC.Compat.bot rfl (BorrowCheck.BC.Compat.refl rfl))))
+          BorrowCheck.BC.Compat.refl
+          (BorrowCheck.BC.Compat.bot rfl BorrowCheck.BC.Compat.refl)))
         (fun h => nomatch h)
       bc_solve
     · bc_solve

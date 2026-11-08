@@ -1,13 +1,14 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcome
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
+    {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
@@ -38,8 +39,8 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     intro k b hb
     have hk := hbounds k (BC.PartialMap.mem_of_getElem? hb)
     exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
-      (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk rfl rfl
-        (fun _ _ => .refl rfl))
+      (.consAdtOld rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl) hk rfl rfl
+        (fun _ _ => .refl) hlen.symm)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
@@ -62,27 +63,38 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         exact he
   choose outs hevals hwitnesses using hchoices
   have ha' := envAccess_subst_lift hm ha
-  simp only [substCapa, BC.Value.subst, hL, BC.LftVar.map_map_ofOpt_rename] at ha'
+  simp only [substCapa, BC.Value.subst, BC.RenSubst.lftVar_subst_eq, hL,
+    BC.LftVar.map_map_ofOpt_rename] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
-  · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)
-      rfl ha' hd ?_ ?_ ?_ ?_ ?_
+  · refine .matchAdt (Ωs := fun k _ => substEnv σ (Ωs k)) (Outs := fun k _ => outs k)
+      rfl ha' hd ?_ ?_ rfl ?_ ?_ ?_
     · intro k hk
       rw [substCtorBranches_eq_map] at hk
       exact hbounds k (BC.PartialMap.mem_map.mp hk)
     · intro n hn
       rw [substCtorBranches_eq_map]
       exact BC.PartialMap.mem_map.mpr (hcover n hn)
-    · intro k b hb
-      rw [substCtorBranches_eq_map] at hb
-      obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
-      have hwrite := envWrite_subst (σ := σ) (hwrites k b₀ hb₀)
+    · intro k hk
+      have hk' : k ∈ branches := by
+        rw [substCtorBranches_eq_map] at hk
+        exact hk
+      have hb₀ : branches[k]? = some (branches[k]'hk') :=
+        BC.PartialMap.getElem?_eq_some_iff.2 ⟨hk', rfl⟩
+      have hwrite := envWrite_subst (σ := σ) (hwrites k _ hb₀)
       simp only [BC.Value.subst] at hwrite
-      rwa [fieldTypes_subst hD hd (Nat.le_of_eq hlen)] at hwrite
-    · intro k b hb
+      rw [fieldTypes_subst hD hd (Nat.le_of_eq hlen)] at hwrite
+      exact hwrite
+    · intro k hk
+      obtain ⟨bl, hbl⟩ : ∃ bl, (BC.Statement.substCtorBranches σ branches)[k]'hk = bl :=
+        ⟨_, rfl⟩
+      have hb : (BC.Statement.substCtorBranches σ branches)[k]? = some bl := by
+        rw [← hbl]
+        exact BC.PartialMap.getElem?_eq_some_iff.2 ⟨hk, rfl⟩
+      rw [hbl]
       rw [substCtorBranches_eq_map] at hb
       obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
       exact hevals k b₀ hb₀
-    · intro k b hb o ho
+    · intro k _ o ho
       exact ⟨k, ho⟩
   · intro o ho
     obtain ⟨k, hk⟩ := ho

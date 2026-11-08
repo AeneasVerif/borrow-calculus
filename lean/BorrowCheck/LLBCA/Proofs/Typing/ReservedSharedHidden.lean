@@ -25,22 +25,22 @@ theorem SharedSubtypeVT.resLoan_hidden_future
     induction τs generalizing τ_f with
     | nil =>
         obtain rfl := List.mem_singleton.mp hmem
-        exact .refl rfl
+        exact .refl
     | cons τ_next τs ih =>
         rcases List.mem_cons.mp hmem with he | hm
         · subst τ_view
-          exact .refl rfl
+          exact .refl
         · exact .trans hs.1 (ih hm hs.2)
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
-    .sharedResLoanActivate rfl rfl rfl .empty
-      (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
+    .sharedResLoanActivate rfl rfl rfl (.empty rfl)
+      (BC.Compat.bot rfl (.refl)).symm (BC.Compat.bot rfl hcompat)
   have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ :=
-    .mutLoanDeadLeft rfl rfl (by decide) hdead hshared
-  exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
+    .mutLoanDeadLeftOld rfl rfl (by decide) hdead hshared
+  exact .resLoan rfl (.deadLe (.empty rfl)) hb (.refl) hcurrent hmem
     (.transRule hactivate hhide)
 
 theorem SharedSubtypeVT.resBorrow_mutable_view

@@ -32,17 +32,20 @@ open scoped Classical
 theorem LftDead.not_live {Γ : LftCtx} {α : Lifetime}
     (hdead : LftDead Γ (some α)) : ¬ LftLive Γ α := by
   cases hdead with
-  | mem hnot => exact hnot
+  | mem hα hnot =>
+      cases hα
+      exact hnot
+  | empty hα => cases hα
 
 @[simp] theorem LftDead.some_iff {Γ : LftCtx} {α : Lifetime} :
     LftDead Γ (some α) ↔ ¬ LftLive Γ α :=
-  ⟨LftDead.not_live, LftDead.mem⟩
+  ⟨LftDead.not_live, LftDead.mem rfl⟩
 
 theorem LftDead.iff_not_liveNonempty {Γ : LftCtx}
     {α : Option Lifetime} :
     LftDead Γ α ↔ ¬ LftLiveNonempty Γ α := by
   cases α with
-  | none => simp [LftDead.empty, LftLiveNonempty]
+  | none => simp [LftDead.empty rfl, LftLiveNonempty]
   | some α => exact LftDead.some_iff
 
 theorem LftLiveOpt.iff_none_or_liveNonempty {Γ : LftCtx}
@@ -53,19 +56,29 @@ theorem LftLiveOpt.iff_none_or_liveNonempty {Γ : LftCtx}
   · simp [LftLiveOpt, LftLiveNonempty]
   · simp [LftLiveOpt, LftLiveNonempty]
 
+@[simp] theorem LftLiveOpt_none {Γ : LftCtx} : LftLiveOpt Γ none :=
+  Or.inl rfl
+
+@[simp] theorem LftLiveOpt_some {Γ : LftCtx} {α : Lifetime} :
+    LftLiveOpt Γ (some α) ↔ LftLive Γ α := by
+  simp [LftLiveOpt, LftLiveNonempty, LftLive]
+
 theorem LftLiveNonempty.iff_exists {Γ : LftCtx} {a : Option Lifetime} :
     LftLiveNonempty Γ a ↔ ∃ α, a = some α ∧ LftLive Γ α := by
-  rcases a with _ | ⟨α⟩ | b
+  rcases a with _ | α
   · simp [LftLiveNonempty]
-  · simp [LftLiveNonempty]
-  · simp [LftLiveNonempty]
+  · simp [LftLiveNonempty, LftLive]
 
 theorem LftLiveNonempty.not_dead {Γ : LftCtx} {α : Option Lifetime}
     (h : LftLiveNonempty Γ α) : ¬ LftDead Γ α := by
   intro hd
   cases hd with
-  | mem hn => exact hn h
-  | empty => exact h
+  | mem hα hn =>
+      subst hα
+      exact hn h
+  | empty hα =>
+      subst hα
+      exact h
 
 theorem LftLiveNonempty.valid {Γ : LftCtx} {α : Option Lifetime}
     (h : LftLiveNonempty Γ α) : LftLiveOpt Γ α :=
@@ -73,21 +86,24 @@ theorem LftLiveNonempty.valid {Γ : LftCtx} {α : Option Lifetime}
 
 /-- A valid nonempty lifetime is live. -/
 theorem LftLiveOpt.liveNonempty {Γ : LftCtx} {α : Lifetime}
-    (h : LftLiveOpt Γ (some α)) : LftLiveNonempty Γ (some α) := h
+    (h : LftLiveOpt Γ (some α)) : LftLiveNonempty Γ (some α) := by
+  rcases h with h | h
+  · cases h
+  · exact h
 
 /-- A lifetime which is valid and not dead is live. -/
 theorem LftLiveOpt.liveNonempty_of_not_dead {Γ : LftCtx} {α : Option Lifetime}
     (h : LftLiveOpt Γ α) (hd : ¬ LftDead Γ α) : LftLiveNonempty Γ α := by
   rcases α with _ | α
-  · exact (hd .empty).elim
+  · exact (hd (.empty rfl)).elim
   · exact h.liveNonempty
 
 /-- A lifetime which is not live is dead. -/
 theorem LftDead.of_not_liveNonempty {Γ : LftCtx} {α : Option Lifetime}
     (h : ¬ LftLiveNonempty Γ α) : LftDead Γ α := by
   rcases α with _ | α
-  · exact .empty
-  · exact .mem h
+  · exact .empty rfl
+  · exact .mem rfl h
 
 theorem LftLiveNonempty.of_not_dead {Γ : LftCtx} {α : Option Lifetime}
     (h : ¬ LftDead Γ α) : LftLiveNonempty Γ α := by
@@ -116,7 +132,10 @@ theorem LftLe.live_right {Γ : LftCtx} {a b : Option Lifetime}
       intro α hα hlive
       subst hα
       cases hd with
-      | mem hn => exact (hn hlive).elim
+      | mem hα hn =>
+          cases hα
+          exact (hn hlive).elim
+      | empty hα => cases hα
 
 /-- Liveness is upward closed along derivable orderings. -/
 theorem LftLiveNonempty.of_le {Γ : LftCtx} {a b : Option Lifetime}
@@ -154,9 +173,9 @@ theorem LftLiveNonempty.not_le_none {Γ : LftCtx} {a : Option Lifetime}
 theorem LftDead.killed (Γ : LftCtx) (α : Option Lifetime) :
     LftDead (Γ.kill α) α := by
   cases α with
-  | none => exact .empty
+  | none => exact .empty rfl
   | some α =>
-      exact .mem (fun h => (LftLive.kill_some_iff.mp h).2 (.refl rfl))
+      exact .mem rfl (fun h => (LftLive.kill_some_iff.mp h).2 .refl)
 
 /-- After killing `α`, a lifetime below `α` is dead. -/
 theorem LftDead.of_le_kill {Γ : LftCtx} {α β : Option Lifetime}
@@ -166,7 +185,7 @@ theorem LftDead.of_le_kill {Γ : LftCtx} {α β : Option Lifetime}
   have hα := LftLiveNonempty.of_le hl h
   rcases α with _ | α
   · exact hα
-  · exact (LftLive.kill_some_iff.mp hα).2 (.refl rfl)
+  · exact (LftLive.kill_some_iff.mp hα).2 .refl
 
 theorem LftLive.le_of_not_live_kill {Γ : LftCtx} {α : Lifetime}
     {β : Option Lifetime} (hlive : LftLive Γ α)
@@ -179,9 +198,10 @@ theorem LftLive.le_of_not_live_kill {Γ : LftCtx} {α : Lifetime}
 theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option Lifetime}
     (hdead : LftDead Γ α) : Γ.kill α = Γ := by
   cases hdead with
-  | empty => rfl
-  | @mem α hα =>
-      have hdead : LftDead Γ (some α) := .mem hα
+  | empty hα => subst hα; rfl
+  | @mem α hα₀ hα =>
+      subst hα₀
+      have hdead : LftDead Γ (some α) := .mem rfl hα
       apply LftCtx.ext
       · ext β
         change LftLive (Γ.kill (some α)) β ↔ LftLive Γ β
@@ -208,28 +228,28 @@ theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option Lifetime}
 
 theorem LftDead.killSet_mem (Γ : LftCtx) {Alpha : Finset Lifetime}
     {α : Lifetime} (hα : α ∈ Alpha) : LftDead (Γ.killSet Alpha) (some α) :=
-  .mem (fun hlive => (Finset.mem_filter.mp hlive).2 ⟨α, hα, .refl rfl⟩)
+  .mem rfl (fun hlive => (Finset.mem_filter.mp hlive).2 ⟨α, hα, .refl⟩)
 
 theorem LftDead.killSet_mono {Γ : LftCtx} {a : Option Lifetime}
     (Alpha : Finset Lifetime) (h : LftDead Γ a) :
     LftDead (Γ.killSet Alpha) a := by
   cases h with
-  | mem hnot => exact .mem (fun hlive => hnot (Finset.mem_filter.mp hlive).1)
-  | empty => exact .empty
+  | mem hα hnot => exact .mem hα (fun hlive => hnot (Finset.mem_filter.mp hlive).1)
+  | empty hα => exact .empty hα
 
 /-- A removed edge has a killed source; otherwise it remains stored. -/
 theorem LftLe.killSet_mono {Γ : LftCtx} {a b : Option Lifetime}
     (Alpha : Finset Lifetime) (h : LftLe Γ a b) :
     LftLe (Γ.killSet Alpha) a b := by
   induction h with
-  | refl heq => exact .refl heq
+  | refl heq => exact heq ▸ .refl
   | @assum α β hc =>
       by_cases hd : LftDead (Γ.killSet Alpha) (some α)
       · exact .deadLe hd
       · refine .assum (Finset.mem_filter.mpr ⟨hc, ?_⟩)
         rintro ⟨γ, hγ, hpre⟩
         apply hd
-        apply LftDead.mem
+        apply LftDead.mem rfl
         intro hlive
         apply (Finset.mem_filter.mp hlive).2
         refine ⟨γ, hγ, ?_⟩
@@ -247,7 +267,7 @@ theorem LftLe.killSet_live_inv {Γ : LftCtx} {Alpha : Finset Lifetime}
   induction h with
   | refl heq =>
       intro hlive
-      exact .refl heq
+      exact heq ▸ .refl
   | assum hc =>
       intro hlive
       exact .assum (Finset.mem_filter.mp hc).1
@@ -332,7 +352,7 @@ theorem LftSet.filterLe_relax {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : Lft
   intro β hβ
   obtain ⟨hv, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
   obtain ⟨γ', hγ', hγγ'⟩ := h γ hγ
-  exact ⟨β, LftSet.mem_filterLe.mpr ⟨hv, hle, γ', hγ', .trans hβγ hγγ'⟩, .refl rfl⟩
+  exact ⟨β, LftSet.mem_filterLe.mpr ⟨hv, hle, γ', hγ', .trans hβγ hγγ'⟩, .refl⟩
 
 /-- A lifetime map preserving outlives maps the filter into the filter of the
     image, up to lifetimes that are not valid in the target context. -/
@@ -375,7 +395,7 @@ theorem LftLiveNonempty.liveOpt {Γ : LftCtx} {α : Option Lifetime}
     (h : LftLiveNonempty Γ α) : LftLiveOpt Γ α := by
   rcases α with _ | a
   · exact h.elim
-  · exact h
+  · exact Or.inr h
 
 end BorrowCheck.BC
 

@@ -3,20 +3,12 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyEnvironment
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-
-private theorem opt_rename_valid {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveOptV Ξ α) : BC.LftLiveOptV Γ (α.map (BC.LftVar.rename f)) := by
-  obtain ⟨a, rfl, ha⟩ := h
-  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
-  cases a with
-  | none => trivial
-  | some β => exact hlive β ha
 
 private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ)
@@ -25,15 +17,6 @@ private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List
   intro υ hυ
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
   exact h τ hτ (ha τ hτ)
-
-private theorem opt_rename_live {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveNonemptyV Ξ α) : BC.LftLiveNonemptyV Γ (α.map (BC.LftVar.rename f)) := by
-  obtain ⟨a, rfl, ha⟩ := h
-  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
-  cases a with
-  | none => exact ha.elim
-  | some β => exact hlive β ha
 
 private theorem list_subst_live {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ)
@@ -143,7 +126,7 @@ theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Value}
   wellFormedL_typeVars h.toL
 
 theorem callee_wellFormed_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -155,7 +138,7 @@ theorem callee_wellFormed_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   exact List.mem_toFinset.mpr (wellFormed_typeVars h a ha)
 
 theorem callee_wellFormedV_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))

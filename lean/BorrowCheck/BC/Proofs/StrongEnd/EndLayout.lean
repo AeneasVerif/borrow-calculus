@@ -37,7 +37,7 @@ theorem LftCtx.endLft_addLives_of_not_mem (Ξ : LftCtx) {βs : List Lifetime} {x
 
 theorem LftCtx.endLft_addLives_of_mem (Ξ : LftCtx) {βs : List Lifetime} {x : Lifetime}
     (hx : x ∈ βs) : (Ξ.addLives βs).endLft (some x) = some x := by
-  refine LftCtx.endLft_eq_self ?_
+  refine LftCtx.endLft_eq_self (LftLiveOpt_some.mpr ?_)
   show x ∈ (Ξ.addLives βs).live
   rw [LftCtx.addLives_live]
   simp [hx]
@@ -454,14 +454,14 @@ theorem EndCollapse.exists (Γ' Ξ : LftCtx) :
     · by_cases hΞ : x ∈ Ξ.live
       · refine Or.inl ?_
         have hne : ¬ (x ∈ Γ'.live ∧ x ∉ Ξ.live) := fun h => h.2 hΞ
-        rw [Option.map_some, if_neg hne, LftCtx.endLft_eq_self (α := some x) (show LftLiveOpt Ξ (some x) from hΞ)]
-      · refine Or.inr ⟨by rw [LftCtx.endLft, if_pos (LftDead.mem hΞ)], ?_⟩
+        rw [Option.map_some, if_neg hne, LftCtx.endLft_eq_self (α := some x) (LftLiveOpt_some.mpr hΞ)]
+      · refine Or.inr ⟨by rw [LftCtx.endLft, if_pos (LftDead.mem rfl hΞ)], ?_⟩
         rw [Option.map_some]
         by_cases hΓ : x ∈ Γ'.live
         · rw [if_pos ⟨hΓ, hΞ⟩]
-          exact .mem hz
+          exact .mem rfl hz
         · rw [if_neg (fun h => hΓ h.1)]
-          exact .mem hΓ
+          exact .mem rfl hΓ
   · simp only [Finset.mem_insert, not_or] at hx
     have hne : ¬ (x ∈ Γ'.live ∧ x ∉ Ξ.live) := fun h => hx.2 h.1
     refine ⟨by simp only [Option.map_some, if_neg hne], fun a ha => ?_⟩
@@ -485,9 +485,9 @@ theorem LftMorph.ofEndCollapse {Γ Γ' Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ)
         exact hle
       · rw [hl] at hle
         rw [hs]
-        exact .deadLe (LftDead.leDead .empty hle)
+        exact .deadLe (LftDead.leDead (.empty rfl) hle)
     · exact .deadLe hs
-  · have hd := hctx.lftDead (LftDead.mem hx)
+  · have hd := hctx.lftDead (LftDead.mem rfl hx)
     rcases hρ (some x) with h | ⟨_, h⟩
     · rw [h]
       exact hd
@@ -503,7 +503,7 @@ theorem EndCollapse.replaced_eq {ρ : Lifetime → Lifetime} {Γ' Ξ : LftCtx}
     intro o
     rcases hρ o with h | ⟨h, hd⟩
     · rw [h]
-    · rw [h, LftCtx.substDead, if_pos LftDead.empty, LftCtx.substDead, if_pos hd]
+    · rw [h, LftCtx.substDead, if_pos (LftDead.empty rfl), LftCtx.substDead, if_pos hd]
   rw [Value.substLifetimes_eq_mapOpt, Value.mapOptLifetimes_comp, Value.mapOptLifetimes_comp]
   exact Value.mapOptLifetimes_congr (hpt none) τ (fun x _ => hpt (some x))
 

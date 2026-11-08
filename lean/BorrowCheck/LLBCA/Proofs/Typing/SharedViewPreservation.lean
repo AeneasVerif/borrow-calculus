@@ -173,7 +173,7 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
       w.toBC = τ_view → SharedSubtypeVT D Δ Γ' w τ) :
     SharedSubtypeVT D Δ Γ' v_f τ :=
   SharedSubtypeVT.chain_from_stored_view_retarget hD hlen hfirst hlast hsubs htos
-    hsteps hΓwf (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf₀ hmem hanchor
+    hsteps hΓwf (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl⟩) hwf₀ hmem hanchor
 /-- `CompatType.subtype` specialised to the shape used throughout the
     structural lemma below: the target's well-formedness and the source's
     deep constructor-indexing are both derivable from the source's. -/
@@ -1918,7 +1918,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 refine hwfSrc.relax_alpha (fun γ hγ => ?_)
                 rcases Finset.mem_insert.mp hγ with rfl | hγ
                 · exact ⟨β, Finset.mem_insert_self _ _, hΓwf.lftLe hα'⟩
-                · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl rfl⟩
+                · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl⟩
             | false =>
                 refine hwfSrc.change_alpha (fun γ hγ => ?_)
                 rcases Finset.mem_insert.mp hγ with rfl | hγ
@@ -1928,7 +1928,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                     · exact Or.inl (hd₀.leDead (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)))
                     · exact Or.inr ⟨δ, hδ,
                         BC.LftLe.trans (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)) hle₁⟩
-                · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+                · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
         | false =>
             cases vis' with
             | true => exact hwfSrc.mono_alpha (Finset.subset_insert _ _)
@@ -1940,7 +1940,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         cases vis' with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl⟩
             · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
               · exact Or.inl hd
               · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
@@ -2042,7 +2042,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact Or.inl (hΓwf.lftDead
                 (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead))
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
       | fnPtr hv _ => simp at hv
@@ -2496,7 +2496,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl⟩
             · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
               · exact Or.inl hd
               · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
@@ -2539,9 +2539,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | adt hsource hτ hd hlenα hlenτV hcompat hm hftEq hlenf hfields =>
           injection hsource with _ hneq hconseq hαseq hτseq hvseq
           subst_vars
+          obtain ⟨hlenf, hfields⟩ := SharedSubtypeVT.adt_fieldsOld rfl hlenf hfields
           /- Metadata compatibility composes across the two layouts without
              imposing a semantic comparison on folded lifetime headers. -/
-          refine .adt rfl rfl hd hlenα (hlenτ.symm.trans hlenτV)
+          refine .adtOld rfl rfl hd hlenα (hlenτ.symm.trans hlenτV)
             (fun j hj => (hcompatτ j (by omega)).symm.trans (hcompat j (by omega)))
             hm rfl (by omega) (fun k hk hk' => ?_)
           /- The field premise is transported by the `Subtype-Adt` field
@@ -2871,7 +2872,7 @@ theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     SharedSubtypeVT D Δ Γ v' τ :=
   SharedSubtypeVT.subtype_structural hD
     (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
-    (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf.to_allowDead hshared hsub
+    (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl⟩) hwf.to_allowDead hshared hsub
 
 theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
@@ -2885,7 +2886,7 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ :=
   SharedSubtypeVT.subtype_structural hD
-    hΓΓ' hΓwf hWfΓ' (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
+    hΓΓ' hΓwf hWfΓ' (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl⟩)
     hwf.to_allowDead hshared hsub
 
 /-- `SharedSubtypeVT.subtype_of_le` with the value well formed at a set `Αw`

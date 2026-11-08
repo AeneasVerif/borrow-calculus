@@ -413,13 +413,13 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       "the arguments have the same shape" (`BC.Compat_iff_shape`), which is what
       `CompatType` at an ADT target demands, yet being symmetric it survives
       `Subtype-Adt` moving the value's arguments -- an ordering premise does
-      not. Without it the rule is vacuous at a nullary constructor, where
-      `fieldTypes` is empty for *every* instantiation. -/
+      not. Without it the rule is vacuous at a nullary constructor, which has
+      no field for *every* instantiation. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {αs' : List (Option Lifetime)} {τs' τf : List BC.Value}
+      {αs' : List (Option Lifetime)} {τs' : List BC.Value} {σ : BC.Subst}
       {vs : List Value},
       v = .adt T n cons αs? τs vs →
       τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
@@ -428,10 +428,10 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hn : n < T_d.constructors.length) →
-      T_d.fieldTypes n αs' τs' = τf →
-      (hlen : vs.length = τf.length) →
-      (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-        SharedSubtypeVT D Δ Γ vs[k] τf[k]) →
+      σ = T_d.substParams αs' τs' →
+      (hlen : vs.length = (T_d.ctor n).fields.length) →
+      (∀ k (hk : k < vs.length),
+        SharedSubtypeVT D Δ Γ vs[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Cons: as for `SharedSubtype-Adt`, the two argument vectors are
       related by compatibility rather than by shared subtyping. Everything that
@@ -879,7 +879,9 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Adt: layout arguments are compatible; folded-to-folded headers
       additionally compare by BC subtyping. Fields evolve pointwise, and folded
-      targets retain the declared field types. -/
+      targets retain the declared field types. The `let σ = {…} in` of the
+      reference is the hypothesis `σ = T_d.substParams αs' τs'`; the bound
+      `k < |T_d.C_n.fields|` is a Lean-only index bound. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
@@ -903,11 +905,11 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
         ∃ T_d αs', αs'? = some αs' ∧ D.HasTypeDecl T T_d ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
-          ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
-            -- `HasType D Δ Γ Α vs'[k] τf[k]`, inlined: it is defined after this
-            -- mutual block.
-            BC.Subtype D Δ.toBC Γ Α vs'[k].toBC τf[k]) →
+        ∀ σ, σ = T_d.substParams αs' τs' →
+          ∀ k (hk : k < vs'.length) (hk' : k < (T_d.ctor n).fields.length),
+            -- `HasType D Δ Γ Α vs'[k] σ(T_d.C_n.fields[k])`, inlined: it is
+            -- defined after this mutual block.
+            BC.Subtype D Δ.toBC Γ Α vs'[k].toBC (BC.Value.subst σ (T_d.ctor n).fields[k])) →
       Subtype D Δ Γ Α Λ v v'
   | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit : Literal},
@@ -1175,6 +1177,7 @@ attribute [docRule "MutableLoan"] Subtype.mutLoan
 attribute [docRule "CyclicMutableLoan"] Subtype.cyclicMutLoan
 attribute [docRule "VirtualMutableLoan"] Subtype.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Subtype.fakeMutLoan
+attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeft
 attribute [docRule "FakeMutableLoan-Dead-Left"] Subtype.fakeMutLoanDeadLeft
 attribute [docRule "SharedLoan"] Subtype.shrLoan
 attribute [docRule "ReservedBorrow"] Subtype.resBorrow

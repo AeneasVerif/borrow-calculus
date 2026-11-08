@@ -49,7 +49,7 @@ inductive CallInit (D : BC.DeclCtx) :
       (hops : ops.length = vs.length) →
       (hinputs : vs.length = inputs.length) →
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
-      σ = BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs →
+      σ = (f_d.substParams (αs.map some) τs).orId →
       (∀ k (hk : k < vs.length), vs[k].Compatible D (inputs[k].2.subst σ)) →
       vars = (BC.outVar, .bot (f_d.output.subst σ)) ::
         (inputs.zip vs).map (fun p => (p.1.1, p.2)) ++

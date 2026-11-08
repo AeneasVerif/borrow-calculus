@@ -244,7 +244,7 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
       simp [Value.ids]
   refine ⟨_, .init hf rfl rfl hαs hτs (by omega) (by omega) (fun k hk => hev k hk (by omega)) rfl
     hcompl rfl (by
-      rw [show BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs =
+      rw [show (f_d.substParams (αs.map some) τs).orId =
         LLBC.FunDecl.callSubst f_d αs τs from rfl, hvars]
       exact hal) rfl, ?_⟩
   rw [← hΩ]

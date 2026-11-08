@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.HR.WellFormedVOps
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -96,7 +97,7 @@ theorem substFunDecl_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     lifetimes outside the signature. Enumerating their complete finite support lets the
     existing declaration-substitution theorem apply without erasure. -/
 theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
@@ -129,7 +130,7 @@ theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- Actual total substitution also preserves WF, including local layout
     lifetimes outside the signature (`subst_wellFormedLayout`). -/
 theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
@@ -145,7 +146,7 @@ theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     most in the lifetimes of the layout annotations,
     `subst_erase_eq_substFunDecl_of_signature`), and both are well formed. -/
 theorem subst_layoutEquivalent_substFunDecl_of_signature {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {τ : BC.Value} (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
@@ -156,7 +157,7 @@ theorem subst_layoutEquivalent_substFunDecl_of_signature {D : BC.DeclCtx} {Δ : 
     (hτ : τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output]) :
     BC.Value.LayoutEquivalent D (τ.subst σ) (τ.substFunDecl f_d αs τs) ∧
       (τ.subst σ).WellFormed D Δ ∧ (τ.substFunDecl f_d αs τs).WellFormed D Δ := by
-  have hwτ : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+  have hwτ : τ.WellFormed D f_d.tyVarCtx := BC.FunDecl.WellFormed.typesWf hwf τ (by
     simp only [List.map_append, List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
     rcases hτ with ⟨p, hp, rfl⟩ | rfl
     · exact Or.inl (Or.inl ⟨p, hp, rfl⟩)
@@ -168,7 +169,7 @@ theorem subst_layoutEquivalent_substFunDecl_of_signature {D : BC.DeclCtx} {Δ : 
 
 /-- `declared_types_subst_wellFormed` for layouts. -/
 theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
@@ -176,7 +177,8 @@ theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) :
     ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormedLayout D Δ := by
-  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hcp, hf, hc, hall, hne, hmov⟩
+  have hall := BC.FunDecl.WellFormed.typesWf hwf
+  rcases hwf with ⟨-, ht, -, -, hsig, hlocals, -⟩
   intro τ hτ
   apply subst_wellFormedLayout hD ht hlenτ hσty hargsWF (hall τ hτ).toLayout
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
@@ -188,7 +190,7 @@ theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx
 /-- Every input, local and output annotation used by envCall is well formed
     under caller type variables after the actual positional substitution. -/
 theorem declared_types_subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →

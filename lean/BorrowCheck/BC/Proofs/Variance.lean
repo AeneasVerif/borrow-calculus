@@ -243,16 +243,16 @@ theorem SubtypeV.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (hc : Compat D a b) :
     SubtypeV D Δ Γ p (.bot a) (.bot b) :=
   SubtypeV.of_both
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) nofun)
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) nofun)
+    (.botOld rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) nofun)
+    (.botOld rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) nofun)
 
 private theorem SubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ : Value} : SubtypeV D Δ Γ p τ τ :=
-  SubtypeV.of_both (.refl rfl) (.refl rfl)
+  SubtypeV.of_both (.refl) (.refl)
 
 private theorem SharedSubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ : Value} : SharedSubtypeV D Δ Γ p τ τ :=
-  SharedSubtypeV.of_both (.refl rfl) (.refl rfl)
+  SharedSubtypeV.of_both (.refl) (.refl)
 
 /-! ### Variance soundness
 
@@ -371,7 +371,7 @@ theorem WfVarLft.lftComp {Γ : LftCtx} {T_d : TypeDecl} {α : Option Lifetime}
   rcases α with _ | a
   · exact LftComp.refl_self
   · simp only [WfVarLft] at h
-    rcases h with ha | ⟨i, hi, hname, hle⟩
+    rcases h with ha | ⟨i, hi, var, hname, hle⟩
     · have hnone : ∀ (ls : List (Option Lifetime)), T_d.lftArg ls a = none := by
         intro ls
         simp only [TypeDecl.lftArg]
@@ -386,8 +386,10 @@ theorem WfVarLft.lftComp {Γ : LftCtx} {T_d : TypeDecl} {α : Option Lifetime}
         rw [this]
       simp only [Option.bind_some, hnone]
       exact LftComp.refl_self
-    · subst hname
-      exact LftComp.of_le hle (hα i hi)
+    · have h' := hα i hi
+      simp only [hname] at h'
+      simp only [Option.bind_some]
+      exact LftComp.of_le hle h'
 
 /-! ### Modes of the variance-indexed comparisons -/
 
@@ -439,9 +441,9 @@ theorem SubtypeMV.fnptr_of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SubtypeMV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
     {p : Variance} {τ : Value} : SubtypeMV D Δ Γ m p τ τ := by
   cases p
-  · exact .covariant (.refl rfl)
-  · exact .contravariant (.refl rfl)
-  · exact .invariant (.refl rfl) (.refl rfl)
+  · exact .covariant (.refl)
+  · exact .contravariant (.refl)
+  · exact .invariant (.refl) (.refl)
 
 /-- A type variable compared in the `fnptr` mode occurs in the type. -/
 theorem Value.InFnVars.mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
@@ -670,14 +672,14 @@ private theorem SubtypeMV.adtM {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     SubtypeMV D Δ Γ m p (.adt U (αs.map LftVar.ofOpt) τs)
       (.adt U (αs'.map LftVar.ofOpt) τs') := by
   cases p
-  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ)
-  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · exact .covariant (.adtOld rfl rfl hd hlenα hα hlenτ hτ)
+  · refine .contravariant (.adtOld rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
     · intro i hi
       exact LftComp.of_reverse (hα i (by omega))
     · intro j hj
       exact SubtypeMV.of_reverseM (hτ j (by omega))
-  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_)
-      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · refine .invariant (.adtOld rfl rfl hd hlenα ?_ hlenτ ?_)
+      (.adtOld rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
     · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
     · exact fun j hj => SubtypeMV.of_leM Variance.le_invariant (hτ j hj)
     · exact fun i hi =>
@@ -691,8 +693,8 @@ private theorem SubtypeMV.botM {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {m : SubtypeMode} {p : Variance} {a b : Value} (hc : Compat D a b) :
     SubtypeMV D Δ Γ m p (.bot a) (.bot b) :=
   SubtypeMV.of_bothM
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) fun _ => ⟨a, rfl⟩)
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) fun _ => ⟨b, rfl⟩)
+    (.botOld rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) fun _ => ⟨a, rfl⟩)
+    (.botOld rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) fun _ => ⟨b, rfl⟩)
 
 /-! ### The hypotheses on the type arguments -/
 
@@ -1283,7 +1285,7 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
           (hne.2 _ (List.getElem_mem hk'))
   | @fnPtr _ _ _ n C fs f₀ βs₀ heq hfr₀ hfs hf₀ hcl₀ hC₀ =>
       subst heq
-      exact WfVariance.substDeclM_fnPtr IH hN (.fnPtr rfl hfr₀ hfs hf₀ hcl₀ hC₀) hfv m
+      exact WfVariance.substDeclM_fnPtr IH hN (.fnPtrOld rfl hfr₀ hfs hf₀ hcl₀ hC₀) hfv m
 
 /-- **Variance soundness**, in every mode, for a type whose variables compared in the
     `fnptr` mode are `Call`-marked (`TypeDecl.WfCall` at the fields). -/
@@ -1346,27 +1348,301 @@ theorem SubstWfOkC.of_positional {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     SubstWfOkC D T_d Δ τs τs' :=
   ⟨hok, hwf, hwf', hnd⟩
 
+/-- A list of sets satisfying a pointwise condition, with a chosen set at index `i`. -/
+private theorem exists_sets_at {τs : List Value} (Q : Nat → Value → Set String → Prop)
+    (htot : ∀ j (hj : j < τs.length), ∃ B, Q j τs[j] B) {i : Nat} (hi : i < τs.length)
+    {A : Set String} (hA : Q i τs[i] A) :
+    ∃ As : List (Set String), ∃ hlen : As.length = τs.length,
+      (∀ j (hj : j < τs.length), Q j τs[j] (As[j]'(hlen ▸ hj))) ∧ As[i]'(hlen ▸ hi) = A := by
+  classical
+  refine ⟨List.ofFn (fun j : Fin τs.length =>
+      if j.1 = i then A else Classical.choose (htot j j.2)), by simp, fun j hj => ?_, by simp⟩
+  simp only [List.getElem_ofFn]
+  split
+  · rename_i hji
+    subst hji
+    exact hA
+  · exact Classical.choose_spec (htot j hj)
+
+/-- The sets of `fn_vars` of the arguments of an ADT, at the `Call` parameters the type
+    variables of the argument. -/
+private def AdtFnVarsSets (D : DeclCtx) (T_d : TypeDecl) (j : Nat) (τ : Value) (B : Set String) :
+    Prop :=
+  (T_d.callClause j = true → B = (τ.tyvars : Set String)) ∧
+    (¬ T_d.callClause j = true → Value.FnVars D τ B)
+
+private theorem AdtFnVarsSets.exists {D : DeclCtx} {T_d : TypeDecl} (j : Nat) {τ : Value}
+    (h : ∃ A, Value.FnVars D τ A) : ∃ B, AdtFnVarsSets D T_d j τ B := by
+  by_cases hc : T_d.callClause j = true
+  · exact ⟨_, fun _ => rfl, fun hn => absurd hc hn⟩
+  · obtain ⟨A, hA⟩ := h
+    exact ⟨A, fun hc' => absurd hc' hc, fun _ => hA⟩
+
+/-- `fn_vars(𝒟, τ)` is defined for every well-formed type. -/
+theorem Value.FnVars.exists_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
+    ∀ {τ : Value}, τ.WellFormed D Δ → ∃ A, Value.FnVars D τ A := by
+  have hlist : ∀ τs : List Value, (∀ τ ∈ τs, τ.WellFormed D Δ → ∃ A, Value.FnVars D τ A) →
+      (∀ τ ∈ τs, τ.WellFormed D Δ) →
+      ∃ As : List (Set String), ∃ hlen : As.length = τs.length,
+        ∀ j (hj : j < τs.length), Value.FnVars D τs[j] (As[j]'(hlen ▸ hj)) := by
+    intro τs ih hw
+    refine ⟨List.ofFn (fun j : Fin τs.length =>
+        Classical.choose (ih τs[j] (List.getElem_mem j.2) (hw _ (List.getElem_mem j.2)))),
+      by simp, fun j hj => ?_⟩
+    simp only [List.getElem_ofFn]
+    exact Classical.choose_spec (ih τs[j] (List.getElem_mem hj) (hw _ (List.getElem_mem hj)))
+  intro τ
+  induction τ using Value.induct with
+  | lit => exact fun _ => ⟨_, .lit rfl rfl⟩
+  | var => exact fun _ => ⟨_, .var rfl rfl⟩
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      intro hw
+      obtain ⟨-, hwp, hwc, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hw
+      obtain ⟨A_p, hp⟩ := ihp hwp
+      obtain ⟨A_c, hc⟩ := ihc hwc
+      exact ⟨_, .mutBorrow (α := LftVar.toFree? α) (by
+        rw [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hcl]) hp hc rfl⟩
+  | mutLoan α τ ih =>
+      intro hw
+      obtain ⟨hwτ, hcl⟩ := Value.WellFormed.mutLoan_iff.mp hw
+      obtain ⟨A, h⟩ := ih hwτ
+      exact ⟨A, .mutLoan (α := LftVar.toFree? α) (by
+        rw [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hcl]) h⟩
+  | shrBorrow α τ ih =>
+      intro hw
+      obtain ⟨hwτ, hcl⟩ := Value.WellFormed.shrBorrow_iff.mp hw
+      obtain ⟨A, h⟩ := ih hwτ
+      exact ⟨A, .shrBorrow (α := LftVar.toFree? α) (by
+        rw [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hcl]) h⟩
+  | shrLoan α τ ih =>
+      intro hw
+      obtain ⟨hwτ, hcl⟩ := Value.WellFormed.shrLoan_iff.mp hw
+      obtain ⟨A, h⟩ := ih hwτ
+      exact ⟨A, .shrLoan (α := LftVar.toFree? α) (by
+        rw [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hcl]) h⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro hw
+      obtain ⟨-, hwp, hwf, hclα, hclβ⟩ := Value.WellFormed.resBorrow_iff.mp hw
+      obtain ⟨A_p, hp⟩ := ihp hwp
+      obtain ⟨A_f, hf⟩ := ihf hwf
+      exact ⟨_, .resBorrow (α := LftVar.toFree? α) (β := LftVar.toFree? β)
+        (by
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hclα,
+            LftVar.Closed.ofOpt_toFree? hclβ]) hp hf rfl⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro hw
+      obtain ⟨-, -, hwp, hwc, hwf, hclα, hclβ⟩ := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨A_p, hp⟩ := ihp hwp
+      obtain ⟨A_c, hc⟩ := ihc hwc
+      obtain ⟨A_f, hf⟩ := ihf hwf
+      exact ⟨_, .resLoan (α := LftVar.toFree? α) (β := LftVar.toFree? β)
+        (by
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.Closed.ofOpt_toFree? hclα,
+            LftVar.Closed.ofOpt_toFree? hclβ]) hp hc hf rfl⟩
+  | box τ ih =>
+      intro hw
+      obtain ⟨A, h⟩ := ih (Value.WellFormed.box_iff.mp hw)
+      exact ⟨A, .box rfl h⟩
+  | tuple τs ih =>
+      intro hw
+      obtain ⟨As, hlen, hAs⟩ := hlist τs ih (Value.WellFormed.tuple_iff.mp hw)
+      exact ⟨_, .tuple rfl hlen hAs rfl⟩
+  | adt T αs τs ih =>
+      intro hw
+      obtain ⟨⟨T_d, hd, -, -⟩, hwτs, hcl⟩ := Value.WellFormed.adt_iff.mp hw
+      classical
+      obtain ⟨As, hlen, hAs⟩ : ∃ As : List (Set String), ∃ hlen : As.length = τs.length,
+          ∀ j (hj : j < τs.length), AdtFnVarsSets D T_d j τs[j] (As[j]'(hlen ▸ hj)) := by
+        refine ⟨List.ofFn (fun j : Fin τs.length => Classical.choose (AdtFnVarsSets.exists
+            (T_d := T_d) j.1 (ih τs[j] (List.getElem_mem j.2) (hwτs _ (List.getElem_mem j.2))))),
+          by simp, fun j hj => ?_⟩
+        simp only [List.getElem_ofFn]
+        exact Classical.choose_spec (AdtFnVarsSets.exists (T_d := T_d) j
+          (ih τs[j] (List.getElem_mem hj) (hwτs _ (List.getElem_mem hj))))
+      rw [← LftVar.map_ofOpt_toFree?_of_closed hcl]
+      exact ⟨_, .adt rfl hd hlen (fun j hj => (hAs j hj).1) (fun j hj => (hAs j hj).2) rfl⟩
+  | cons T n τs υs _ ihυ =>
+      intro hw
+      obtain ⟨-, -, hwυs⟩ := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨As, hlen, hAs⟩ := hlist υs ihυ hwυs
+      exact ⟨_, .cons rfl hlen hAs rfl⟩
+  | bot => exact fun _ => ⟨_, .bot rfl rfl⟩
+  | fnPtr n C τs τ _ _ => exact fun _ => ⟨_, .fnPtr rfl rfl⟩
+  | symbolic => exact fun _ => ⟨_, .symbolic rfl rfl⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hw
+      obtain ⟨-, hw₀, hw₁⟩ := Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨A₀, h₀⟩ := ih₀ hw₀
+      obtain ⟨A₁, h₁⟩ := ih₁ hw₁
+      exact ⟨_, .ifThenElse rfl h₀ h₁ rfl⟩
+
 /-- The well-formed callability conditions of a declared type. -/
 theorem DeclCtx.WellFormed.wfCall {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) : T_d.WfCall D :=
-  (hD.typeDecl hd).2.2.2.2.2.1
+  (hD.typeDecl hd).2.2.2.2.2.2
+
+/-- A variable of `Value.fnVars D τ` belongs to a `fn_vars(𝒟, τ)` set, for a well-formed
+    `τ`. -/
+theorem Value.InFnVars.exists_FnVars {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} {a : String}
+    (h : Value.InFnVars D τ a) (hw : τ.WellFormed D Δ) :
+    ∃ A, Value.FnVars D τ A ∧ a ∈ A := by
+  revert hw
+  induction h with
+  | @tuple v a τs i he hi _ ih =>
+      intro hw
+      subst he
+      have hwτs := Value.WellFormed.tuple_iff.mp hw
+      obtain ⟨A_i, hA_i, ha⟩ := ih (hwτs _ (List.getElem_mem hi))
+      obtain ⟨As, hlen, hAs, hAi⟩ := exists_sets_at (fun _ τ B => Value.FnVars D τ B)
+        (fun j hj => Value.FnVars.exists_of_wellFormed (hwτs _ (List.getElem_mem hj))) hi hA_i
+      exact ⟨_, .tuple rfl hlen hAs rfl, Set.mem_iUnion.mpr ⟨⟨i, hlen ▸ hi⟩, hAi ▸ ha⟩⟩
+  | box he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨A, hA, ha⟩ := ih (Value.WellFormed.box_iff.mp hw)
+      exact ⟨A, .box rfl hA, ha⟩
+  | shrBorrow he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨A, hA, ha⟩ := ih (Value.WellFormed.shrBorrow_iff.mp hw).1
+      exact ⟨A, .shrBorrow rfl hA, ha⟩
+  | mutLoan he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨A, hA, ha⟩ := ih (Value.WellFormed.mutLoan_iff.mp hw).1
+      exact ⟨A, .mutLoan rfl hA, ha⟩
+  | shrLoan he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨A, hA, ha⟩ := ih (Value.WellFormed.shrLoan_iff.mp hw).1
+      exact ⟨A, .shrLoan rfl hA, ha⟩
+  | mutBorrowPromised he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hw
+      obtain ⟨A_p, hp, ha⟩ := ih hwp
+      obtain ⟨A_c, hc⟩ := Value.FnVars.exists_of_wellFormed hwc
+      exact ⟨_, .mutBorrow rfl hp hc rfl, Or.inl ha⟩
+  | mutBorrowCurrent he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hw
+      obtain ⟨A_p, hp⟩ := Value.FnVars.exists_of_wellFormed hwp
+      obtain ⟨A_c, hc, ha⟩ := ih hwc
+      exact ⟨_, .mutBorrow rfl hp hc rfl, Or.inr ha⟩
+  | resBorrowPromised he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwp, hwf, -, -⟩ := Value.WellFormed.resBorrow_iff.mp hw
+      obtain ⟨A_p, hp, ha⟩ := ih hwp
+      obtain ⟨A_f, hf⟩ := Value.FnVars.exists_of_wellFormed hwf
+      exact ⟨_, .resBorrow rfl hp hf rfl, Or.inl ha⟩
+  | resBorrowFuture he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwp, hwf, -, -⟩ := Value.WellFormed.resBorrow_iff.mp hw
+      obtain ⟨A_p, hp⟩ := Value.FnVars.exists_of_wellFormed hwp
+      obtain ⟨A_f, hf, ha⟩ := ih hwf
+      exact ⟨_, .resBorrow rfl hp hf rfl, Or.inr ha⟩
+  | resLoanPromised he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, -, hwp, hwc, hwf, -, -⟩ := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨A_p, hp, ha⟩ := ih hwp
+      obtain ⟨A_c, hc⟩ := Value.FnVars.exists_of_wellFormed hwc
+      obtain ⟨A_f, hf⟩ := Value.FnVars.exists_of_wellFormed hwf
+      exact ⟨_, .resLoan rfl hp hc hf rfl, Or.inl (Or.inl ha)⟩
+  | resLoanCurrent he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, -, hwp, hwc, hwf, -, -⟩ := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨A_p, hp⟩ := Value.FnVars.exists_of_wellFormed hwp
+      obtain ⟨A_c, hc, ha⟩ := ih hwc
+      obtain ⟨A_f, hf⟩ := Value.FnVars.exists_of_wellFormed hwf
+      exact ⟨_, .resLoan rfl hp hc hf rfl, Or.inl (Or.inr ha)⟩
+  | resLoanFuture he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, -, hwp, hwc, hwf, -, -⟩ := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨A_p, hp⟩ := Value.FnVars.exists_of_wellFormed hwp
+      obtain ⟨A_c, hc⟩ := Value.FnVars.exists_of_wellFormed hwc
+      obtain ⟨A_f, hf, ha⟩ := ih hwf
+      exact ⟨_, .resLoan rfl hp hc hf rfl, Or.inr ha⟩
+  | ifThenElseLeft he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hw₀, hw₁⟩ := Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨A₀, h₀, ha⟩ := ih hw₀
+      obtain ⟨A₁, h₁⟩ := Value.FnVars.exists_of_wellFormed hw₁
+      exact ⟨_, .ifThenElse rfl h₀ h₁ rfl, Or.inl ha⟩
+  | ifThenElseRight he _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hw₀, hw₁⟩ := Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨A₀, h₀⟩ := Value.FnVars.exists_of_wellFormed hw₀
+      obtain ⟨A₁, h₁, ha⟩ := ih hw₁
+      exact ⟨_, .ifThenElse rfl h₀ h₁ rfl, Or.inr ha⟩
+  | @adtCall v a T T_d αs τs j he hd hj hc hmem =>
+      intro hw
+      subst he
+      obtain ⟨-, hwτs, -⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain ⟨As, hlen, hAs, hAj⟩ := exists_sets_at (AdtFnVarsSets D T_d)
+        (fun i hi => AdtFnVarsSets.exists i
+          (Value.FnVars.exists_of_wellFormed (hwτs _ (List.getElem_mem hi))))
+        hj (A := (τs[j].tyvars : Set String)) ⟨fun _ => rfl, fun hn => absurd hc hn⟩
+      exact ⟨_, .adt rfl hd hlen (fun i hi => (hAs i hi).1) (fun i hi => (hAs i hi).2) rfl,
+        Set.mem_iUnion.mpr ⟨⟨j, hlen ▸ hj⟩, hAj ▸ Finset.mem_coe.mpr hmem⟩⟩
+  | @adtNotCall v a T T_d αs τs j he hd hj hc _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwτs, -⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain ⟨A_j, hA_j, ha⟩ := ih (hwτs _ (List.getElem_mem hj))
+      obtain ⟨As, hlen, hAs, hAj⟩ := exists_sets_at (AdtFnVarsSets D T_d)
+        (fun i hi => AdtFnVarsSets.exists i
+          (Value.FnVars.exists_of_wellFormed (hwτs _ (List.getElem_mem hi))))
+        hj (A := A_j) ⟨fun h => absurd h hc, fun _ => hA_j⟩
+      exact ⟨_, .adt rfl hd hlen (fun i hi => (hAs i hi).1) (fun i hi => (hAs i hi).2) rfl,
+        Set.mem_iUnion.mpr ⟨⟨j, hlen ▸ hj⟩, hAj ▸ ha⟩⟩
+  | @cons v a T n τs υs k he hk _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, -, hwυs⟩ := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨A_k, hA_k, ha⟩ := ih (hwυs _ (List.getElem_mem hk))
+      obtain ⟨As, hlen, hAs, hAk⟩ := exists_sets_at (fun _ τ B => Value.FnVars D τ B)
+        (fun j hj => Value.FnVars.exists_of_wellFormed (hwυs _ (List.getElem_mem hj))) hk hA_k
+      exact ⟨_, .cons rfl hlen hAs rfl, Set.mem_iUnion.mpr ⟨⟨k, hlen ▸ hk⟩, hAk ▸ ha⟩⟩
+  | fnPtr he hmem =>
+      intro _
+      subst he
+      exact ⟨_, .fnPtr rfl rfl, hmem⟩
 
 /-- The well-formed callability conditions, at a field: the type variables compared in the
     `fnptr` mode are `Call`-marked. -/
 theorem TypeDecl.WfCall.field {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCall D)
+    (hwc : T_d.WellFormedCtors D)
     {Ctor : Constructor} (hC : Ctor ∈ T_d.constructors) {τ_k : Value}
     (hk : τ_k ∈ Ctor.types) : Value.fnVars D τ_k ⊆ T_d.callVars := by
   obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.mp hC
   obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp hk
-  rw [Constructor.getElem_types]
-  exact h n hn k _
+  intro b hb
+  have hctor : T_d.ctor n = T_d.constructors[n] := by
+    simp [TypeDecl.ctor, hn]
+  have hkf : k < (T_d.ctor n).fields.length := by
+    rw [hctor]
+    simpa [Constructor.types] using hk'
+  obtain ⟨A, hA, hbA⟩ := Value.InFnVars.exists_FnVars hb (hwc.types hC k hk')
+  refine h n hn k hkf A ?_ hbA
+  have he : (T_d.ctor n).fields[k].type = T_d.constructors[n].types[k] := by
+    simp only [hctor, Constructor.getElem_types]
+  rw [he]
+  exact hA
 
 /-- The well-formed callability conditions of a declared type, at one of its fields. -/
 theorem DeclCtx.WellFormed.fieldFnVars {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {Ctor : Constructor}
     (hC : Ctor ∈ T_d.constructors) {τ_k : Value} (hk : τ_k ∈ Ctor.types) :
     Value.fnVars D τ_k ⊆ T_d.callVars :=
-  (hD.wfCall hd).field hC hk
+  (hD.wfCall hd).field (hD.wellFormedCtors hd) hC hk
 
 /-- A component occurring outermost is smaller. -/
 theorem Value.size_lt_of_mem_outermostChildren {g c : Value} (hc : c ∈ g.outermostChildren) :
@@ -1616,10 +1892,10 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       SharedSubtype D Δ Γ (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
   intro k hk
-  simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
     have hempty : T_d.ctor n = ⟨none, []⟩ := by
@@ -1629,12 +1905,12 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     rw [hempty] at hk
     simp at hk
   have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+    hvar.types (TypeDecl.ctor_mem hn) (List.getElem_mem hk)
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).types[k]'hk).tyvars :=
     fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ hτ j hj
-  exact (hwf.substDeclShared (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
+  exact (hwf.substDeclShared (hcall.field hctors (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
     hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) hsh
     (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
     (Value.WellFormed.arityOk hwff)

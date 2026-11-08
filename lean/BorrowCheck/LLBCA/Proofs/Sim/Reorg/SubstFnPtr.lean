@@ -86,7 +86,7 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := BC.FunDecl.WellFormed.typesWf hwf τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -98,10 +98,10 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
     BC.Value.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
       (fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα) (BC.Values.LC_iff.mpr hτs)
   have hlen : γs.length = γs'.length := by rw [← hmap, List.length_map]
-  simp only [BC.FunDecl.sig, BC.Value.substLifetimes_fnPtr] at hfr ⊢
+  simp only [BC.FunDecl.sig_eq, BC.Value.substLifetimes_fnPtr] at hfr ⊢
   obtain ⟨hC, hτs', hτ'⟩ := BC.Value.fullLifetimes_fnPtr_components (n := γs.length)
     (C := BC.LftVarConstraint.substLifetimes g
-      (BC.LftOptConstraint.closeBody γs (f_d.instConstraints αs)))
+      (BC.LftOptConstraint.closeBody γs (f_d.instConstraintsOld αs)))
     (τs := (f_d.inputs.map fun p =>
       (p.2.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).closeBody γs).map
         (BC.Value.substLifetimes g))
@@ -166,7 +166,7 @@ theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ :
     change x ∈ insert γ₀ Γ.live ↔ _
     rw [Finset.mem_insert]
   have hdeadFb : ∀ x, x ≠ γ₀ → x ∉ Γ.live → BC.LftDead (Γ.freshBelow γ₀) (some x) :=
-    fun x h₁ h₂ => .mem fun hm => ((hfbLive x).mp hm).elim h₁ h₂
+    fun x h₁ h₂ => .mem rfl fun hm => ((hfbLive x).mp hm).elim h₁ h₂
   have hcompat : LftSubstCompat σγ (Γ.freshBelow γ₀) := by
     refine ⟨fun a b hσ hb => ?_, fun a b hσ => ?_⟩
     · rw [BC.LftLive, hfbLive] at hb ⊢
@@ -183,10 +183,10 @@ theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ :
             exact hc.live a b hσ hb
     · by_cases ha₀ : a = γ₀
       · subst ha₀
-        exact .refl (congrArg some (hpreγ b (hσ.symm.trans hσγ₀)).symm)
+        exact .reflOld (congrArg some (hpreγ b (hσ.symm.trans hσγ₀)).symm)
       · by_cases hb₀ : b = γ₀
         · subst hb₀
-          exact .refl (congrArg some (hpreγ a (hσ.trans hσγ₀)))
+          exact .reflOld (congrArg some (hpreγ a (hσ.trans hσγ₀)))
         · by_cases haω : σγ a = ω
           · exact .deadLe (hdeadFb a ha₀ (hpreω a ha₀ haω))
           · have haγ : σ a ≠ γ := fun h => haω (by simp [σγ, ha₀, h])

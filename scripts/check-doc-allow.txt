@@ -8,13 +8,11 @@
 # defeats the check it is meant to pass.
 #
 # --- Reflexive-transitive closures -------------------------------------------
-# `Reorg` (BC and LLBCa), `ReorgEnd` and `EnlargeCyclicSets` (LLBCa) are
-# mechanized as `Relation.ReflTransGen` of the corresponding `DirectReorg*` /
+# `ReorgEnd` and `EnlargeCyclicSets` (LLBCa) are mechanized as
+# `Relation.ReflTransGen` of the corresponding `DirectReorgEnd` /
 # `DirectEnlargeCyclicSets` inductive, so the
 # reflexivity and transitivity rules have no constructor to generate from. The
-# reference records the split (doc/BC/12-reorganization.typ, doc/Proofs/llbca.typ).
-Reorg-Refl
-Reorg-Trans
+# reference records the split (doc/Proofs/llbca.typ).
 ReorgEnd-Refl
 ReorgEnd-Trans
 EnlargeCyclicSets-Refl
@@ -79,13 +77,13 @@ Overwritable-Symbolic
 Overwritable-IfThenElse
 
 # --- Equational definitions mechanized as inductive judgements --------------
-# The reference defines moveable (10-operand), all_valid / all_live (04-lifetimes),
-# no_lifetime_for (llbca), has_dead_borrow / strong_endable (17-strong-reorg),
-# endable (12-reorganization), well_formed (13-well-formed) and fn_vars (15-adt) by
-# equations, one clause per type former. Lean mechanizes each as an inductive
-# judgement with one constructor per clause (one per disjunct / branch), so that its
-# lifetime metavariables range over free lifetimes as the reference convention
-# requires (doc/BC/01-grammar.typ). The generated rule names have no counterpart.
+# The reference defines moveable (10-operand), no_lifetime_for (llbca),
+# has_dead_borrow / strong_endable (17-strong-reorg), endable (12-reorganization),
+# well_formed (13-well-formed) and fn_vars (15-adt) by equations, one clause per
+# type former. Lean mechanizes each as an inductive judgement with one constructor
+# per clause (one per disjunct / branch), so that its lifetime metavariables range
+# over free lifetimes as the reference convention requires (doc/BC/01-grammar.typ).
+# The generated rule names have no counterpart.
 Endable-Adt
 Endable-Adt-Pending
 Endable-Bottom
@@ -103,24 +101,22 @@ Endable-SharedLoan
 Endable-Symbolic
 Endable-Tuple
 Endable-Var
-FnVars-Adt-Call
-FnVars-Adt-NotCall
+FnVars-Adt
+FnVars-Bottom
 FnVars-Box
 FnVars-Cons
 FnVars-FnPtr
-FnVars-IfThenElse-Left
-FnVars-IfThenElse-Right
-FnVars-MutBorrow-Current
-FnVars-MutBorrow-Promised
+FnVars-IfThenElse
+FnVars-Literal
+FnVars-MutBorrow
 FnVars-MutLoan
-FnVars-ReservedBorrow-Future
-FnVars-ReservedBorrow-Promised
-FnVars-ReservedLoan-Current
-FnVars-ReservedLoan-Future
-FnVars-ReservedLoan-Promised
+FnVars-ReservedBorrow
+FnVars-ReservedLoan
 FnVars-SharedBorrow
 FnVars-SharedLoan
+FnVars-Symbolic
 FnVars-Tuple
+FnVars-Var
 HasDeadBorrow-Adt-Arg
 HasDeadBorrow-Adt-Call
 HasDeadBorrow-Adt-Lifetime
@@ -144,31 +140,15 @@ HasDeadBorrow-SharedBorrow
 HasDeadBorrow-SharedBorrow-Dead
 HasDeadBorrow-SharedLoan
 HasDeadBorrow-Tuple
-Live-Adt
-Live-Bottom
-Live-Box
-Live-Cons
-Live-FnPtr
-Live-IfThenElse
-Live-Literal
-Live-MutBorrow
-Live-MutLoan
-Live-ReservedBorrow
-Live-ReservedLoan
-Live-SharedBorrow
-Live-SharedLoan
-Live-Symbolic
-Live-Tuple
-Live-Var
 Moveable-Adt
-Moveable-Bottom
+Moveable-Bot
 Moveable-Box
 Moveable-Cons
 Moveable-FnPtr
 Moveable-IfThenElse
 Moveable-Literal
-Moveable-MutBorrow
-Moveable-MutLoan
+Moveable-MutableBorrow
+Moveable-MutableLoan
 Moveable-ReservedBorrow
 Moveable-ReservedLoan
 Moveable-SharedBorrow
@@ -215,22 +195,6 @@ StrongEndable-SharedLoan
 StrongEndable-Symbolic
 StrongEndable-Tuple
 StrongEndable-Var
-Valid-Adt
-Valid-Bottom
-Valid-Box
-Valid-Cons
-Valid-FnPtr
-Valid-IfThenElse
-Valid-Literal
-Valid-MutBorrow
-Valid-MutLoan
-Valid-ReservedBorrow
-Valid-ReservedLoan
-Valid-SharedBorrow
-Valid-SharedLoan
-Valid-Symbolic
-Valid-Tuple
-Valid-Var
 WellFormed-Adt
 WellFormed-Bot
 WellFormed-Box

@@ -254,7 +254,7 @@ theorem Value.hardCountIn_le_of_forall {Γ : BC.LftCtx} {v v' : Value}
     ← Value.hardCountIn_eq_of_support Γ support v hv]
   apply h
   intro α hα
-  exact .mem (Finset.mem_filter.mp hα).2
+  exact .mem rfl (Finset.mem_filter.mp hα).2
 
 theorem Value.hardCountIn_eq_zero {Γ : BC.LftCtx} {v : Value} :
     v.hardCountIn Γ = 0 ↔
@@ -266,7 +266,7 @@ private theorem option_all_live (Γ : BC.LftCtx) (α : Option Lifetime) :
     (∀ β ∈ α.toList, BC.LftLive Γ β) ↔ BC.LftLiveOpt Γ α := by
   cases α with
   | none => simp [BC.LftLiveOpt]
-  | some α => simp [BC.LftLiveOpt]
+  | some α => simp [BC.LftLiveOpt_some]
 
 private theorem optional_eq_all_live (Γ : BC.LftCtx) (α : Option Lifetime) :
     (∀ β, α = some β → BC.LftLive Γ β) ↔ BC.LftLiveOpt Γ α := by
@@ -584,8 +584,8 @@ private theorem option_countP_dead (Γ : BC.LftCtx) (α : Option Lifetime) :
   | none => simp [BC.LftLiveOpt]
   | some α =>
       by_cases hα : BC.LftLive Γ α
-      · simp [BC.LftLiveOpt, hα]
-      · simp [BC.LftLiveOpt, hα]
+      · simp [BC.LftLiveOpt_some, hα]
+      · simp [BC.LftLiveOpt_some, hα]
 
 open Classical in
 theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :

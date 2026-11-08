@@ -265,7 +265,7 @@ theorem Value.LayoutEquivalent.endLifetimes_left
       | fnPtr he hu hfr hΓ' hl hl' hends hτs' hend hτ'₀ hC hC' =>
           cases he
           subst hΓ'
-          exact .fnPtr rfl hu (by rwa [hlt]) rfl (hlen.trans hl) (hlen.trans hl')
+          exact .fnPtrOld rfl hu (by rwa [hlt]) rfl (hlen.trans hl) (hlen.trans hl')
             (fun k hk => ihs _ hfr.1 k hk (hends k (by omega)))
             (fun k hk => hτs' k (by omega)) (ih _ hfr.1 hend) hτ'₀ hC hC'
       | lit he | var he | tuple he | adt he | cons he
@@ -554,7 +554,7 @@ theorem Value.EndLifetimes.congr_agree {D : DeclCtx} (hD : D.WellFormed) {Δ : T
       · intro x hx; simp [Value.lifetimes, hx]
     | @fnPtr _ _ _ _ τ₀ _ _ n C _ τs _ _ βs₀ h₀ h₁ hfr₀ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC hC' =>
       subst h₀
-      have hfull := Value.EndLifetimes.fnPtr rfl h₁ hfr₀ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC hC'
+      have hfull := Value.EndLifetimes.fnPtrOld rfl h₁ hfr₀ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC hC'
       obtain ⟨hcl, hwl⟩ := Value.WellFormedLayout.iff_closed_L.mp hw
       obtain ⟨γs, hγ⟩ := Fresh.exists
         (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).lifetimes ∪ τ'.fullLifetimes ∪ Γ₂.lifetimes) n
@@ -574,7 +574,7 @@ theorem Value.EndLifetimes.congr_agree {D : DeclCtx} (hD : D.WellFormed) {Δ : T
       rw [hout, hag'.mono (S' := LftVarConstraint.lifetimes C ∪ γs.toFinset)
         (Finset.union_subset_union (fun x hx => hCv x hx) (Finset.Subset.refl _))
         |>.endConstraints_openFree]
-      refine .fnPtr rfl rfl (hγ.mono (fun x hx => ?_)) rfl hlen₂ (by simpa using hlen₂)
+      refine .fnPtrOld rfl rfl (hγ.mono (fun x hx => ?_)) rfl hlen₂ (by simpa using hlen₂)
         (fun k hk => IH _ ?_ (hends₂ k hk) (hwS _ (List.getElem_mem hk))
           (hopen _ (hτsv _ (List.getElem_mem hk))))
         (fun k hk => by simp) (IH _ ?_ hend₂ hwS₀ (hopen _ hτv)) rfl hC₂ rfl

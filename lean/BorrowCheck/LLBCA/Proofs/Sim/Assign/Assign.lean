@@ -155,8 +155,7 @@ theorem assign_sim_realization_of_namespace
       exact absurd (hs_bc.symm.trans hs') (by simp)
   | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
       exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs'
-      _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+  | call hs' =>
       exact absurd (hs_bc.symm.trans hs') (by simp)
   | callPtr hs' =>
       exact absurd (hs_bc.symm.trans hs') (by simp)
@@ -248,7 +247,7 @@ theorem assign_sim_realization_of_namespace
             change WellFormedVal D Δ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁
-              hto_dest (BC.Compat.refl rfl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
+              hto_dest (BC.Compat.refl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
               (hmut.consAnonList (held := [v_rv]))
               (BC.PathElems.bot_not_mem_toLLBCA Pi)

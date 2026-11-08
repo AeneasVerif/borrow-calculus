@@ -13,7 +13,9 @@ public import BorrowCheck.DocGen.Attr
 @[expose] public section
 
 public meta section
-macro "get_elem_tactic" : tactic => `(tactic| grind)
+/- Index bounds of `xs[i]` are proved by `grind`, through the extension point
+   `get_elem_tactic_extensible` of the core `get_elem_tactic`. -/
+macro_rules | `(tactic| get_elem_tactic_extensible) => `(tactic| grind)
 
 end
 
@@ -106,14 +108,14 @@ inductive Value where
   | resLoan : Option LftVar → Value → Value → Option LftVar → Value → Value
   | box : Value → Value
   | tuple : List Value → Value
-  /-- `T⟨α?⃗, τ⃗⟩`: an ADT applied to lifetime and type arguments. -/
+  /-- `T⟨αs, τs⟩`: an ADT applied to lifetime and type arguments. -/
   | adt : String → List (Option LftVar) → List Value → Value
-  /-- `T.C_n⟨τ⃗⟩ υ⃗`: an application of the `n`-th constructor of `T`.
-      The type arguments record layout only; `υ⃗` are the current field types. -/
+  /-- `T.C_n⟨τs⟩ υs`: an application of the `n`-th constructor of `T`.
+      The type arguments record layout only; `υs` are the current field types. -/
   | cons : String → Nat → List Value → List Value → Value
   | bot : Value → Value
-  /-- `for<n> fn(τ⃗) → τ where C`: a (higher-ranked) function pointer, binding
-      `n` lifetimes which scope over the constraints `C`, the input types `τ⃗`
+  /-- `for<n> fn(τs) → τ where C`: a (higher-ranked) function pointer, binding
+      `n` lifetimes which scope over the constraints `C`, the input types `τs`
       and the output type `τ` (`doc/BC/01-grammar.typ`). -/
   | fnPtr : Nat → List LftVarConstraint → List Value → Value → Value
   | symbolic : SymbolId → Literal.Ty → Value
@@ -146,16 +148,15 @@ def Value.IsLitType : Value → Prop
 /-- `lifetimes(τ)`: the free lifetimes occurring in a BC type, including the ones of
     the constraints of function pointers and ignoring layout annotations (bottom
     annotations and the type arguments of unfolded constructors)
-    (`doc/BC/04-lifetimes.typ`, *Lifetimes of a type*). -/
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
 @[typst "plfts" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ => ∅
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .mutBorrow α τ_p τ_c =>
       LftVar.freeLifetimes α ∪ τ_p.lifetimes ∪ τ_c.lifetimes
-  | .shrBorrow α τ => LftVar.freeLifetimes α ∪ τ.lifetimes
   | .mutLoan α τ => LftVar.freeLifetimes α ∪ τ.lifetimes
+  | .shrBorrow α τ => LftVar.freeLifetimes α ∪ τ.lifetimes
   | .shrLoan α τ => LftVar.freeLifetimes α ∪ τ.lifetimes
   | .resBorrow α τ_p β τ_f =>
       LftVar.freeLifetimes α ∪ τ_p.lifetimes ∪ LftVar.freeLifetimes β ∪ τ_f.lifetimes
@@ -163,6 +164,7 @@ def Value.lifetimes : Value → Finset Lifetime
       LftVar.freeLifetimes α ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪
         LftVar.freeLifetimes β ∪ τ_f.lifetimes
   | .box τ => τ.lifetimes
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .adt _ αs τs =>
       (αs.flatMap (fun α => (LftVar.toFree? α).toList)).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
@@ -175,39 +177,76 @@ def Value.lifetimes : Value → Finset Lifetime
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.lifetimes ∪ τ₁.lifetimes
 
-/-- `lifetimes(τ⃗)`: the lifetimes of a list of types. -/
+/-- `lifetimes(τs)`: the free lifetimes of a list of types. -/
 @[typst "plfts" [true] false]
 def Values.lifetimes (τs : List Value) : Finset Lifetime :=
   τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
 
-/-- Symbolic identifiers occurring outside layout annotations. -/
+/-- `∀ α? ∈ τ, P(α?)`: `P` holds for every (optional) lifetime occurring in
+    `τ`, with the same traversal as `Value.lifetimes`: the lifetimes of the
+    constraints of function pointers are included, layout annotations (bottom
+    annotations and the type arguments of unfolded constructors) are ignored,
+    and the binders of function pointers are not opened (bound lifetimes are
+    passed to `P` as they are) (`doc/BC/04-lifetimes.typ`, § Liveness,
+    validity, and types with all-valid lifetimes). -/
+def Value.allLifetimes (P : Option LftVar → Prop) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .mutBorrow α τ_p τ_c =>
+      P α ∧ τ_p.allLifetimes P ∧ τ_c.allLifetimes P
+  | .mutLoan α τ => P α ∧ τ.allLifetimes P
+  | .shrBorrow α τ => P α ∧ τ.allLifetimes P
+  | .shrLoan α τ => P α ∧ τ.allLifetimes P
+  | .resBorrow α τ_p β τ_f =>
+      P α ∧ τ_p.allLifetimes P ∧ P β ∧ τ_f.allLifetimes P
+  | .resLoan α τ_p τ_c β τ_f =>
+      P α ∧ τ_p.allLifetimes P ∧ τ_c.allLifetimes P ∧ P β ∧ τ_f.allLifetimes P
+  | .box τ => τ.allLifetimes P
+  | .tuple τs => ∀ τ ∈ τs, τ.allLifetimes P
+  | .adt _ αs τs => (∀ α ∈ αs, P α) ∧ ∀ τ ∈ τs, τ.allLifetimes P
+  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.allLifetimes P
+  | .bot _ => True
+  | .fnPtr _ C τs τ =>
+      (∀ c ∈ C, P c.shorter ∧ P c.longer) ∧
+        (∀ τ ∈ τs, τ.allLifetimes P) ∧ τ.allLifetimes P
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes P ∧ τ₁.allLifetimes P
+
+/-- `symbolic_ids(τ)`: the symbolic ids occurring in `τ`, ignoring layout
+    annotations (`doc/BC/01-grammar.typ`, *Symbolic values*). -/
 @[typst "symbof" [true] false]
 def Value.symbols : Value → Finset SymbolId
-  | .lit _ | .var _ | .bot _ => ∅
-  | .tuple τs | .adt _ _ τs | .cons _ _ _ τs =>
-      τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .lit _ => ∅
+  | .var _ => ∅
   | .mutBorrow _ τ_p τ_c => τ_p.symbols ∪ τ_c.symbols
-  | .shrBorrow _ τ | .mutLoan _ τ | .shrLoan _ τ | .box τ => τ.symbols
+  | .mutLoan _ τ => τ.symbols
+  | .shrBorrow _ τ => τ.symbols
+  | .shrLoan _ τ => τ.symbols
   | .resBorrow _ τ_p _ τ_f => τ_p.symbols ∪ τ_f.symbols
   | .resLoan _ τ_p τ_c _ τ_f => τ_p.symbols ∪ τ_c.symbols ∪ τ_f.symbols
+  | .box τ => τ.symbols
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.symbols) ∅
+  | .bot _ => ∅
   | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪ τ.symbols
   | .symbolic s _ => {s}
   | .ifThenElse s τ₀ τ₁ => {s} ∪ τ₀.symbols ∪ τ₁.symbols
 
-/-- Rename symbolic identifiers, preserving layout annotations. -/
+/-- Rename the symbolic ids of a type, preserving layout annotations. -/
 @[typst "tsubst" [true, true] false]
 def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
-  | .tuple τs => .tuple (τs.map (substSymbols σ))
   | .mutBorrow α τ_p τ_c => .mutBorrow α (substSymbols σ τ_p) (substSymbols σ τ_c)
-  | .shrBorrow α τ => .shrBorrow α (substSymbols σ τ)
   | .mutLoan α τ => .mutLoan α (substSymbols σ τ)
+  | .shrBorrow α τ => .shrBorrow α (substSymbols σ τ)
   | .shrLoan α τ => .shrLoan α (substSymbols σ τ)
   | .resBorrow α τ_p β τ_f => .resBorrow α (substSymbols σ τ_p) β (substSymbols σ τ_f)
   | .resLoan α τ_p τ_c β τ_f =>
       .resLoan α (substSymbols σ τ_p) (substSymbols σ τ_c) β (substSymbols σ τ_f)
   | .box τ => .box (substSymbols σ τ)
+  | .tuple τs => .tuple (τs.map (substSymbols σ))
   | .adt T αs τs => .adt T αs (τs.map (substSymbols σ))
   | .cons T n τs υs => .cons T n τs (υs.map (substSymbols σ))
   | .bot τ => .bot τ
@@ -225,11 +264,10 @@ See `doc/BC/04-lifetimes.typ`, § Bound lifetimes and function-pointer binders. 
 def Value.shiftLft (c : Nat) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
-  | .tuple τs => .tuple (τs.map (shiftLft c))
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (α.map (LftVar.shift c)) (shiftLft c τ_p) (shiftLft c τ_c)
-  | .shrBorrow α τ => .shrBorrow (α.map (LftVar.shift c)) (shiftLft c τ)
   | .mutLoan α τ => .mutLoan (α.map (LftVar.shift c)) (shiftLft c τ)
+  | .shrBorrow α τ => .shrBorrow (α.map (LftVar.shift c)) (shiftLft c τ)
   | .shrLoan α τ => .shrLoan (α.map (LftVar.shift c)) (shiftLft c τ)
   | .resBorrow α τ_p β τ_f =>
       .resBorrow (α.map (LftVar.shift c)) (shiftLft c τ_p)
@@ -238,6 +276,7 @@ def Value.shiftLft (c : Nat) : Value → Value
       .resLoan (α.map (LftVar.shift c)) (shiftLft c τ_p) (shiftLft c τ_c)
         (β.map (LftVar.shift c)) (shiftLft c τ_f)
   | .box τ => .box (shiftLft c τ)
+  | .tuple τs => .tuple (τs.map (shiftLft c))
   | .adt T αs τs => .adt T (αs.map (·.map (LftVar.shift c))) (τs.map (shiftLft c))
   | .cons T n τs υs => .cons T n (τs.map (shiftLft c)) (υs.map (shiftLft c))
   | .bot τ => .bot (shiftLft c τ)
@@ -253,11 +292,10 @@ def Value.shiftLft (c : Nat) : Value → Value
 def Value.openLft (k : Nat) (βs : List (Option Lifetime)) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
-  | .tuple τs => .tuple (τs.map (openLft k βs))
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (α.bind (LftVar.openLft k βs)) (openLft k βs τ_p) (openLft k βs τ_c)
-  | .shrBorrow α τ => .shrBorrow (α.bind (LftVar.openLft k βs)) (openLft k βs τ)
   | .mutLoan α τ => .mutLoan (α.bind (LftVar.openLft k βs)) (openLft k βs τ)
+  | .shrBorrow α τ => .shrBorrow (α.bind (LftVar.openLft k βs)) (openLft k βs τ)
   | .shrLoan α τ => .shrLoan (α.bind (LftVar.openLft k βs)) (openLft k βs τ)
   | .resBorrow α τ_p β τ_f =>
       .resBorrow (α.bind (LftVar.openLft k βs)) (openLft k βs τ_p)
@@ -266,6 +304,7 @@ def Value.openLft (k : Nat) (βs : List (Option Lifetime)) : Value → Value
       .resLoan (α.bind (LftVar.openLft k βs)) (openLft k βs τ_p) (openLft k βs τ_c)
         (β.bind (LftVar.openLft k βs)) (openLft k βs τ_f)
   | .box τ => .box (openLft k βs τ)
+  | .tuple τs => .tuple (τs.map (openLft k βs))
   | .adt T αs τs =>
       .adt T (αs.map (·.bind (LftVar.openLft k βs))) (τs.map (openLft k βs))
   | .cons T n τs υs => .cons T n (τs.map (openLft k βs)) (υs.map (openLft k βs))
@@ -282,11 +321,10 @@ def Value.openLft (k : Nat) (βs : List (Option Lifetime)) : Value → Value
 def Value.closeLft (k : Nat) (βs : List Lifetime) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
-  | .tuple τs => .tuple (τs.map (closeLft k βs))
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p) (closeLft k βs τ_c)
-  | .shrBorrow α τ => .shrBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
   | .mutLoan α τ => .mutLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
+  | .shrBorrow α τ => .shrBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
   | .shrLoan α τ => .shrLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
   | .resBorrow α τ_p β τ_f =>
       .resBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p)
@@ -295,6 +333,7 @@ def Value.closeLft (k : Nat) (βs : List Lifetime) : Value → Value
       .resLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p) (closeLft k βs τ_c)
         (β.map (LftVar.closeLft k βs)) (closeLft k βs τ_f)
   | .box τ => .box (closeLft k βs τ)
+  | .tuple τs => .tuple (τs.map (closeLft k βs))
   | .adt T αs τs =>
       .adt T (αs.map (·.map (LftVar.closeLft k βs))) (τs.map (closeLft k βs))
   | .cons T n τs υs => .cons T n (τs.map (closeLft k βs)) (υs.map (closeLft k βs))
@@ -305,46 +344,46 @@ def Value.closeLft (k : Nat) (βs : List Lifetime) : Value → Value
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (closeLft k βs τ₀) (closeLft k βs τ₁)
 
-/-- `open(β?⃗, τ)`: open the body `τ` of a function pointer with the optional
-    free lifetimes `β?⃗`. -/
+/-- `open(βs, τ)`: open the body `τ` of a function pointer with the optional
+    free lifetimes `βs`. -/
 @[typst "topen" [true, true] false]
 def Value.openBody (βs : List (Option Lifetime)) (τ : Value) : Value :=
   τ.openLft 0 βs
 
-/-- `open(β?⃗, C)`: open the constraints `C` of a function pointer. -/
+/-- `open(βs, C)`: open the constraints `C` of a function pointer. -/
 @[typst "topen" [true, true] false]
 def LftVarConstraint.openBody (βs : List (Option Lifetime)) (C : List LftVarConstraint) :
     List LftVarConstraint :=
   LftVarConstraint.openLft 0 βs C
 
-/-- `open(β?⃗, C)` seen as constraints between optional free lifetimes
+/-- `open(βs, C)` seen as constraints between optional free lifetimes
     (`LftVarConstraint.toFree`): the opened constraints of a function pointer, as
-    used by `Γ ∪ {β⃗, C}`, `Γ ⊢ C` and `end_Γ(C)`, which the reference only
+    used by `Γ ∪ {βs, C}`, `Γ ⊢ C` and `end_Γ(C)`, which the reference only
     defines on optional free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention).
     The conversion is only exact when the opened constraints are closed
-    (`LftVarConstraint.Closed (LftVarConstraint.openBody βs C)`, which the rules
-    using it require or which holds by construction): a remaining bound endpoint
-    is mapped to `∅`. -/
+    (`LftVarConstraint.Closed (LftVarConstraint.openBody βs C)`, which holds by
+    construction where it is used): a remaining bound lifetime is mapped to `∅`.
+    The rules of BC use the coercion encoding `open(βs, C) = ↑C_o` instead. -/
 @[typst "topen" [true, true] false]
 def LftVarConstraint.openFree (βs : List (Option Lifetime)) (C : List LftVarConstraint) :
     List LftOptConstraint :=
   (LftVarConstraint.openBody βs C).map LftVarConstraint.toFree
 
-/-- `close(β⃗, τ)`: close the free lifetimes `β⃗` of `τ`, which become the
+/-- `close(βs, τ)`: close the free lifetimes `βs` of `τ`, which become the
     lifetimes bound by a new outermost binder. -/
 @[typst "tclose" [true, true] false]
 def Value.closeBody (βs : List Lifetime) (τ : Value) : Value :=
   τ.closeLft 0 βs
 
-/-- `close(β⃗, C)`: close the free lifetimes `β⃗` of the constraints `C`. -/
+/-- `close(βs, C)`: close the free lifetimes `βs` of the constraints `C`. -/
 @[typst "tclose" [true, true] false]
 def LftVarConstraint.closeBody (βs : List Lifetime) (C : List LftVarConstraint) :
     List LftVarConstraint :=
   LftVarConstraint.closeLft 0 βs C
 
-/-- `close(β⃗, C)` on constraints between optional free lifetimes: the
+/-- `close(βs, C)` on constraints between optional free lifetimes: the
     constraints become those of a function-pointer type (`LftOptConstraint.toVar`)
-    whose free lifetimes `β⃗` are bound by a new outermost binder. -/
+    whose free lifetimes `βs` are bound by a new outermost binder. -/
 @[typst "tclose" [true, true] false]
 def LftOptConstraint.closeBody (βs : List Lifetime) (C : List LftOptConstraint) :
     List LftVarConstraint :=
@@ -359,10 +398,9 @@ mutual
 def Value.ClosedIn (A : List Nat) : Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => Values.ClosedIn A τs
   | .mutBorrow α τ_p τ_c => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ Value.ClosedIn A τ_c
-  | .shrBorrow α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
   | .mutLoan α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
+  | .shrBorrow α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
   | .shrLoan α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
   | .resBorrow α τ_p β τ_f =>
       LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ LftVar.ClosedIn A β ∧ Value.ClosedIn A τ_f
@@ -370,6 +408,7 @@ def Value.ClosedIn (A : List Nat) : Value → Prop
       LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ Value.ClosedIn A τ_c ∧
         LftVar.ClosedIn A β ∧ Value.ClosedIn A τ_f
   | .box τ => Value.ClosedIn A τ
+  | .tuple τs => Values.ClosedIn A τs
   | .adt _ αs τs => (∀ α ∈ αs, LftVar.ClosedIn A α) ∧ Values.ClosedIn A τs
   | .cons _ _ τs υs => Values.ClosedIn A τs ∧ Values.ClosedIn A υs
   | .bot τ => Value.ClosedIn A τ
@@ -379,7 +418,7 @@ def Value.ClosedIn (A : List Nat) : Value → Prop
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => Value.ClosedIn A τ₀ ∧ Value.ClosedIn A τ₁
 
-/-- `closed_in(A, τ⃗)`, pointwise. -/
+/-- `closed_in(A, τs)`, pointwise. -/
 @[typst "pclosedin" [true, true] false]
 def Values.ClosedIn (A : List Nat) : List Value → Prop
   | [] => True

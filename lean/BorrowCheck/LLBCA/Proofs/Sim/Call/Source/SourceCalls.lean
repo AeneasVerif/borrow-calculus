@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallerFrame
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ namespace BorrowCheck.LLBCA.Call
     Physical caller-continuation identities are reserved in `imported`. -/
 def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (n : Nat) (s : BC.Statement) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -41,7 +42,7 @@ def SourceStatementLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
 
 def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (n : Nat) (b : BC.Block) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -71,7 +72,7 @@ def SourceBlockLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n 
   ∀ b, SourceBlockLayoutFor D Δ Γ₀ n b
 
 def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -99,7 +100,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Checking syntax is namespace-interpreted before type instantiation; runtime
     syntax and lifetime substitution are unchanged. -/
 def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {b : BC.Block} {Out : Set BC.Outcome},
     Function.Injective ν₀ →

@@ -391,7 +391,7 @@ theorem lifetimes_replaceDead {E : BC.LftCtx} {γ x : BC.Lifetime} {τ : BC.Valu
     (h : x ∈ (BC.Value.replaceDead E γ τ).lifetimes) :
     x = γ ∨ (x ∈ τ.lifetimes ∧ ¬ BC.LftDead E (some x)) := by
   rcases lifetimes_mapOpt_preimage τ h with h | ⟨y, hy, hgy⟩
-  · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, Option.some.injEq] at h
+  · simp only [BC.LftCtx.substDead, if_pos (BC.LftDead.empty rfl), Option.some.injEq] at h
     exact Or.inl h.symm
   · by_cases hd : BC.LftDead E (some y)
     · simp only [BC.LftCtx.substDead, if_pos hd, Option.some.injEq] at hgy
@@ -417,7 +417,7 @@ theorem replaceDead_mapOpt_eq {E E' : BC.LftCtx} {γ₀ γ : BC.Lifetime}
   simp only [BC.Value.replaceDead]
   rw [BC.Value.mapOptLifetimes_comp]
   refine BC.Value.mapOptLifetimes_congr ?_ u hu
-  simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, hγ₀]
+  simp only [BC.LftCtx.substDead, if_pos (BC.LftDead.empty rfl), hγ₀]
 
 /-- Ending in `K` before replacing the dead lifetimes of `Ξ` changes nothing when
     every lifetime dead in `K` is dead in `Ξ`. -/
@@ -428,7 +428,7 @@ theorem replaceDead_endDead_of {K Ξ : BC.LftCtx} {γ : BC.Lifetime}
       Ξ.substDead γ ((fun α => if BC.LftDead K α then none else α) α) := by
     intro α
     by_cases hd : BC.LftDead K α
-    · simp only [if_pos hd, BC.LftCtx.substDead, if_pos BC.LftDead.empty, if_pos (h α hd)]
+    · simp only [if_pos hd, BC.LftCtx.substDead, if_pos (BC.LftDead.empty rfl), if_pos (h α hd)]
     · simp only [if_neg hd]
   have key := BC.Value.mapOptLifetimesNoLayout_mapOpt
     (g₁ := fun α => if BC.LftDead K α then none else α) (g₂ := fun α => α)

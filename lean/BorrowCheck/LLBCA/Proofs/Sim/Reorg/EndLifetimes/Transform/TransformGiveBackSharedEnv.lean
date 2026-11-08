@@ -59,11 +59,11 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     obtain ⟨Α, hwfInner⟩ :=
       hwf.wellFormed_read
         (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
-    exact ⟨π, vis, α, inner, hread, .refl rfl,
+    exact ⟨π, vis, α, inner, hread, .refl,
       Value.SharedTransform.refl (hwfInner.to_allowDead hwf.declsWf)⟩
   sharedBorrowOrigin := by
     intro π ℓ α₀ τ₀ β τ hread
-    exact ⟨π, β, τ, hread, .refl rfl, .refl rfl⟩
+    exact ⟨π, β, τ, hread, .refl, .refl⟩
   cyclicMutBorrowTarget := by
     intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨Α, hwfInner⟩ :=
@@ -557,7 +557,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
           hwf.declsWf hwf₁ hloan₁ hloanTransform
           htargetRootWf_l hread₁ hnotInside
       exact ⟨π, vis, α, inner₂, hread₂,
-        .refl rfl, ht₀₁.trans ht₁₂⟩
+        .refl, ht₀₁.trans ht₁₂⟩
   sharedBorrowOrigin := by
     intro π ℓ α₀ τ₀ β' τ' hread
     obtain ⟨π₀, α, τ, hsource, hle, hsub, hreturned⟩ :=

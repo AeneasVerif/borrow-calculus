@@ -36,10 +36,11 @@ abbrev TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
   BC.TyVarForget Δ.toBC name
 
 /-- `σ_Δ`: the finite type substitution instantiating every type variable
-    `a ∈ Δ` by `Δ[a]`; missing variables and all lifetimes are unchanged. -/
+    `a ∈ Δ` by `Δ[a]`; missing variables and all lifetimes are unchanged
+    (`lft` is the identity). -/
 @[typst "llbcTyVarSubst" [true] false]
 def TyVarCtx.layoutSubst (Δ : TyVarCtx) : BC.Subst where
-  lft := id
+  lft := some
   ty a := (Δ.types a).getD (.var a)
 
 end BorrowCheck.LLBCA

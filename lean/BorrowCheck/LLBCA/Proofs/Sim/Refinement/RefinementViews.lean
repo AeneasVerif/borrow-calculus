@@ -157,7 +157,7 @@ theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
     SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ) σ :=
-  h.borrow_views_aux hD rfl hwf hsub (.refl rfl)
+  h.borrow_views_aux hD rfl hwf hsub (.refl)
 
 /-- Current-view refinement leaves the initial view available to shared typing;
     compatibility-only typing rules transport through the refined BC image. -/
@@ -169,7 +169,7 @@ theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
     SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ') σ :=
-  h.borrow_views_aux hD rfl hwf₀ (.refl rfl) (hsub.toCompat hD hwf')
+  h.borrow_views_aux hD rfl hwf₀ (.refl) (hsub.toCompat hD hwf')
 
 end BorrowCheck.LLBCA
 

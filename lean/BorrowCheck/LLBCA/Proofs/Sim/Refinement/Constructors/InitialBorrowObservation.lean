@@ -33,7 +33,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
     (hlnew : (BC.Value.resBorrow α p (some β) f).AllValidLifetimes Γ)
     (hnew : SharedSubtypeVT D Δ Γ v (.resBorrow α p (some β) f)) :
     SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
-  obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlnew.unfoldStep.1.closed
+  obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed (hnew.closed hD hw).1
   have hβl : BC.LftLive Γ β := BC.LftLiveOptV_free.mp hlnew.unfoldStep.2.1
   have hwhole := hnew
   cases hnew with
@@ -64,7 +64,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | fakeMutLoanSkip he hs | botEnter he hs | shrLoanLeft he hs
   | deadMutBorrowEnter he hs | deadShrBorrowEnter he hs =>
       subst v
-      have hold' := hold.constructor_child rfl hw hv hlold trivial
+      have hold' := hold.constructor_child rfl hw hv hlold (hold.closed hD hw) trivial
       have hc := hw.read_at (Value.preparationChild_read rfl)
       have hl := hv.read (Value.preparationChild_read rfl)
       exact (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hc hl hold' hlold hlnew hs).preparation_parent rfl
@@ -76,7 +76,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
         (BC.Value.ClosedIn.toLCv hw.2.2.2.1.closed) hβl hbaseOld
         (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)
       exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-        (.mutLoanDeadLeft rfl rfl (by decide) .empty hbase)
+        (.mutLoanDeadLeftOld rfl rfl (by decide) (.empty rfl) hbase)
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
       subst v
       exact (((hs.mutLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.1).elim
@@ -119,7 +119,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
           (hw.2.2.toSharedRec)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep
-          ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
+          ⟨BC.LftLiveOptV_free.mpr (BC.LftLiveOpt_some.mp (hv.2.1)), hv.2.2.2.2, hv.2.2.2.1⟩)
       cases h with
       | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
       | activatedResBorrow he htarget hc =>

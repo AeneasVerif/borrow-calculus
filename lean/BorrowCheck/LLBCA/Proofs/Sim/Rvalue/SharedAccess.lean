@@ -49,11 +49,11 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | enterMutableLoan hv hd hp hi hs =>
       subst hv; subst hp
       exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2,
-        .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)⟩)
+        .mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl)⟩)
   | enterSharedLoan hv hk hp hi hs =>
       subst hv; subst hp
       exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2,
-        .sharedShrLoanLeft rfl rfl rfl (.refl rfl)⟩)
+        .sharedShrLoanLeftOld rfl rfl rfl (.refl)⟩)
   | enterReservedLoan hv hl hk hp hi hs =>
       subst hv; subst hp
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift] at hr
@@ -126,8 +126,12 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           rw [BC.LftVar.monadLift_inj] at hα
           subst hα
           cases hd with
-          | empty => cases hl
-          | mem hn => exact (hn hl).elim
+          | empty hempty₀ =>
+              subst hempty₀
+              cases hl
+          | mem hdeq hn =>
+              cases hdeq
+              exact (hn hl).elim
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
       | enterSharedLoan hs | fieldTuple hs | fieldCons hs => cases hs
   | resBorrowRight ht hi ih =>

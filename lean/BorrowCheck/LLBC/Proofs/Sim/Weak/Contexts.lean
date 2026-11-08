@@ -105,7 +105,7 @@ theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨by simpa only [hg.killSet_frozen] using hs,
         by simpa only [hg.killSet_frozen] using hl, he.killSet_mono Alpha⟩
     · intro α hn
-      exact BC.LftDead.mem
+      exact BC.LftDead.mem rfl
         (by simpa only [BC.LftLive, BC.LftCtx.frozenOnly, hg.killSet_frozen] using hn)
   apply h.withLifetimes
   · intro name τ ht

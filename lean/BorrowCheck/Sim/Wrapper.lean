@@ -34,37 +34,39 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     simp [BC.Value.substFunDecl, BC.Value.substDecl]
   refine ⟨{.state .unit BC.LftCtx.empty
       ⟨[(wrapperVar, .lit (.int .u32))]⟩}, ?_, ?_⟩
-  · refine BC.EvalStmt.call (f_d := f_d) (Ωs := fun _ => wrapperBCEnv)
-      (υs := fun _ => .lit (.int .u32)) (τ_dest := .bot (.lit (.int .u32))) (π_dest := ⟨0, []⟩)
-      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_ ?_
-      rfl ?_ ?_ (by rw [hout, hsub]) ?_ ?_ ?_ ?_ rfl
-    · intro α hα
-      cases hα
-    · intro τ hτ
-      cases hτ
-    · intro τ hτ
-      cases hτ
-    · intro j τ_j hj
+  · refine BC.EvalStmt.call (f_d := f_d) (m := 1) (Ωs := [wrapperBCEnv, wrapperBCEnv])
+      (υs := [.lit (.int .u32)]) (τ_dest := .bot (.lit (.int .u32))) (π_dest := ⟨0, []⟩)
+      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) rfl ?_ ?_ ?_
+      (fun c hc => by
+        rw [BC.FunDecl.substParams_lft, BC.FunDecl.substParams_lft]
+        exact hcons c hc) ?_ ?_ ?_
+      rfl rfl rfl ?_ ?_ (by rw [hout, BC.Value.subst_funSubstParams, hsub]) ?_ ?_ ?_ ?_ rfl
+    · intro i hi
+      simp at hi
+    · intro j hj
       simp at hj
-    · intro j τ_j hj
+    · intro j hj
       simp at hj
-    · intro j τ_j hj
+    · intro j hj
       simp at hj
-    · intro k hk op_k hop
-      simp only [List.length_singleton, Nat.lt_one_iff] at hk
-      subst hk
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hop
-      exact .lit hop.symm rfl rfl
-    · intro k hk x τ_k hτ
-      simp only [List.length_singleton, Nat.lt_one_iff] at hk
-      subst hk
-      simp only [hin, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hτ
-      rw [← hτ.2, hsub]
-      exact .refl rfl
-    · exact .base rfl rfl (.base rfl rfl rfl) rfl
+    · intro j hj
+      simp at hj
+    · intro j hj
+      simp at hj
+    · intro k hk
+      have hk0 : k = 0 := by simpa using hk
+      subst hk0
+      exact .lit rfl rfl
+    · intro k hk
+      have hk0 : k = 0 := by simpa using hk
+      subst hk0
+      rw [BC.Value.subst_funSubstParams]
+      simp only [hin, List.getElem_cons_zero, hsub]
+      exact .refl
+    · exact .baseOld rfl rfl (.baseOld rfl rfl rfl) rfl
     · exact .bot rfl
-    · exact .symm (.bot rfl (.refl rfl))
-    · exact .base rfl (.base rfl rfl) rfl
+    · exact .symm (.bot rfl .refl)
+    · exact .baseOld rfl (.baseOld rfl rfl) rfl
   · intro o ho
     exact ⟨_, ho, rfl⟩
 
@@ -87,7 +89,7 @@ theorem wrapper_llbc_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
   refine ⟨⟨(wrapperLLBCAEnv_wellFormedAndLive hD).toWellFormed.weak,
     wrapperLLBCAEnv_closedCycles⟩, ?_⟩
   refine .binding (Ω'_r := ⟨[]⟩) (Ω'_l := LLBC.Env.empty) rfl rfl ?_ (.empty rfl rfl)
-  exact .botNone rfl (.refl (by simp [BC.Value.subst])) rfl
+  exact .botNone rfl (.reflOld (by simp [BC.Value.subst])) rfl
 
 /-- The PL wrapper state is related to the LLBC wrapper environment. -/
 theorem wrapper_pl_inv {D : BC.DeclCtx} :

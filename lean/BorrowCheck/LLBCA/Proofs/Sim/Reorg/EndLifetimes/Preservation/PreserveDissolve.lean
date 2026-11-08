@@ -122,7 +122,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
-    ⟨hborrowWf.1, .empty, hborrowWf.2.2.2.2.1, hborrowWf.2.2.2.2.2.1,
+    ⟨hborrowWf.1, (.empty rfl), hborrowWf.2.2.2.2.1, hborrowWf.2.2.2.2.2.1,
       hborrowWf.2.2.2.2.2.2.1, hborrowWf.2.2.2.2.2.2.2.1, hborrowWf.2.2.2.2.2.2.2.2, trivial⟩
   have hdeadEnd :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).Endable D Δ (Γ.killSet Alpha) →
@@ -136,7 +136,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).toBC
         (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl rfl) (.refl rfl)
+    exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl) (.refl)
   have hborrowFrozen :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).Frozen (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).Frozen (Γ.killSet Alpha) := by
@@ -145,7 +145,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     exact (dissolveFrozenOpt_not_dead hfrozen.1 hborrowWf.2.1).elim
   have hbval := hinv.allValid.read hborrow
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).AllValidLifetimes Γ :=
-    ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, hbval.2.2.2.2.1, hbval.2.2.2.2.2.1⟩
+    ⟨(Or.inl rfl), hbval.2.2.1, hbval.2.2.2.1, hbval.2.2.2.2.1, hbval.2.2.2.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
     EnvWrite.allValid hinv.allValid hborrow hdeadVal hwrite_b
   have hnewVal := hvalid₂.read hwrite_l.read_written
@@ -235,12 +235,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
           (Value.fakeMutLoan α_l restored).toBC _
         simp only [Value.toBC]
         rw [htoRestored]
-        exact .refl rfl
+        exact .refl
     | false =>
         show BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ restored.toBC _
         simp only [Value.toBC]
         rw [htoRestored]
-        exact .refl rfl
+        exact .refl
   have hloanFrozen :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).Frozen (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α_l restored else restored).Frozen
@@ -315,7 +315,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).toBC := by
   have hdead : BC.LftDead (Γ.killSet Alpha) β := by
     rcases hβPending with rfl | ⟨b, hb, rfl⟩
-    · exact .empty
+    · exact (.empty rfl)
     · exact BC.LftCtx.dead_killSet hb
   exact hinv.preserve_dissolve_local_dead hborrow hloan hdisj hdead
     hwrite_b htoRestored hrestoredWf hrestoredEndable hrestoredNoHard hwrite_l hvalid₂
@@ -571,8 +571,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · intro hf
       exact ⟨hf.1, hf.2.1, hf.2.2.2.1, hf.2.2.2.2⟩
     · cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
-      | true => exact .refl (by simp only [Value.toBC]; rfl)
+      | false => exact .reflOld (by simp only [Value.toBC])
+      | true => exact .reflOld (by simp only [Value.toBC]; rfl)
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
@@ -615,7 +615,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     exact Value.NoHardPendingIn.hardCovered ⟨hh, houtNoHard hh⟩
   · intro hvar hf
     exact (hnoVar hvar).elim
-  · exact .refl (by simp only [Value.toBC, hto])
+  · exact .reflOld (by simp only [Value.toBC, hto])
 
 end BorrowCheck.LLBCA
 

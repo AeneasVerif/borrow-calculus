@@ -115,9 +115,10 @@ theorem runtime_subtype_framed
     (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) hs
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hl₀ : BC.Env.AllValidLifetimes Γ (E_r.substSymbols η.symm) := by
-    intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hl q hq)
+    intro x τ hp
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hl q.1 q.2 hq)
   obtain ⟨bs, hr, hs', hi', hb⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ hD
   have hout : (E.withCurFrame bs).outFrames = E.outFrames :=

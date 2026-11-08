@@ -45,16 +45,16 @@ private theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (
   | fieldTuple he0 hlookup hp _ ih =>
       subst he0
       subst hp
-      exact Read.fieldTuple rfl hlookup rfl (ih h₁)
+      exact Read.fieldTupleOld rfl hlookup rfl (ih h₁)
   | fieldCons he0 hlookup hp _ ih =>
       subst he0
       subst hp
-      exact Read.fieldCons rfl hlookup rfl (ih h₁)
+      exact Read.fieldConsOld rfl hlookup rfl (ih h₁)
 
 private theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ (π₀ ++ π₁) v₂) :
     ∃ v₁, Read v₀ π₀ v₁ ∧ Read v₁ π₁ v₂ := by
   induction π₀ generalizing v₀ with
-  | nil => exact ⟨v₀, Read.base rfl rfl, h⟩
+  | nil => exact ⟨v₀, Read.baseOld rfl rfl, h⟩
   | cons e P ih =>
       cases h with
       | base hp _ => simp at hp
@@ -85,17 +85,17 @@ private theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Re
       | fieldTuple he0 hlookup hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
-          exact ⟨v₁, Read.fieldTuple he0 hlookup rfl h1, h2⟩
+          exact ⟨v₁, Read.fieldTupleOld he0 hlookup rfl h1, h2⟩
       | fieldCons he0 hlookup hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
-          exact ⟨v₁, Read.fieldCons he0 hlookup rfl h1, h2⟩
+          exact ⟨v₁, Read.fieldConsOld he0 hlookup rfl h1, h2⟩
 
 private theorem EnvRead.append {v₁ v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat}
     {env : Env} (h₀ : EnvRead env ⟨pos, π₀⟩ v₁) (h₁ : Read v₁ π₁ v₂) :
     EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂ := by
   cases h₀ with
-  | base hl hr => exact EnvRead.base hl (hr.append h₁)
+  | base hl hr => exact EnvRead.baseOld hl (hr.append h₁)
 
 private theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env}
     (h : EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂) :
@@ -103,7 +103,7 @@ private theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Na
   cases h with
   | base hl hr =>
       obtain ⟨v₁, h1, h2⟩ := hr.split
-      exact ⟨v₁, EnvRead.base hl h1, h2⟩
+      exact ⟨v₁, EnvRead.baseOld hl h1, h2⟩
 
 /-! ### C. Write concatenation -/
 
@@ -217,7 +217,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
           rw [hlookup] at hlookup'
           injection hlookup'
           subst_vars
-          exact Write.fieldTuple rfl hlookup rfl rfl (ih hw₁ hw₀')
+          exact Write.fieldTupleOld rfl hlookup rfl rfl (ih hw₁ hw₀')
       | fieldCons he0' _ _ _ _ => simp at he0'
   | fieldCons he0 hlookup hp _ ih =>
       subst he0
@@ -240,7 +240,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
           rw [hlookup] at hlookup'
           injection hlookup'
           subst_vars
-          exact Write.fieldCons rfl hlookup rfl rfl (ih hw₁ hw₀')
+          exact Write.fieldConsOld rfl hlookup rfl rfl (ih hw₁ hw₀')
   | resLoan he0 hp _ ih =>
       subst he0
       subst hp
@@ -263,7 +263,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
 private theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
     ∃ v₁ v₁', Read v₀ π₀ v₁ ∧ Write v₁ π₁ nt v₁' ∧ Write v₀ π₀ v₁' out := by
   induction π₀ generalizing v₀ out with
-  | nil => exact ⟨v₀, out, Read.base rfl rfl, h, Write.base rfl rfl⟩
+  | nil => exact ⟨v₀, out, Read.baseOld rfl rfl, h, Write.baseOld rfl rfl⟩
   | cons e P ih =>
       cases h with
       | base hp _ => simp at hp
@@ -295,14 +295,14 @@ private theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h :
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
           exact ⟨v₁, v₁',
-            Read.fieldTuple he0 hlookup rfl hread,
-            hw1, Write.fieldTuple he0 hlookup rfl ho hw0⟩
+            Read.fieldTupleOld he0 hlookup rfl hread,
+            hw1, Write.fieldTupleOld he0 hlookup rfl ho hw0⟩
       | fieldCons he0 hlookup hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
           exact ⟨v₁, v₁',
-            Read.fieldCons he0 hlookup rfl hread,
-            hw1, Write.fieldCons he0 hlookup rfl ho hw0⟩
+            Read.fieldConsOld he0 hlookup rfl hread,
+            hw1, Write.fieldConsOld he0 hlookup rfl ho hw0⟩
 
 private theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems} {pos : Nat}
     {env env' : Env} (hr : EnvRead env ⟨pos, π₀⟩ v₁) (hw₁ : Write v₁ π₁ nt v₁')
@@ -312,7 +312,7 @@ private theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems
       cases hw₀ with
       | base hl₀ hwrite he' =>
           rw [hl] at hl₀; injection hl₀ with ht; subst ht
-          exact EnvWrite.base hl (Write.append hread hw₁ hwrite) he'
+          exact EnvWrite.baseOld hl (Write.append hread hw₁ hwrite) he'
 
 private theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat}
     {env env' : Env} (h : EnvWrite env ⟨pos, π₀ ++ π₁⟩ nt env') :
@@ -320,7 +320,7 @@ private theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat
   cases h with
   | base hl hwrite he' =>
       obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := Write.split hwrite
-      exact ⟨v₁, v₁', EnvRead.base hl hread, hw1, EnvWrite.base hl hw0 he'⟩
+      exact ⟨v₁, v₁', EnvRead.baseOld hl hread, hw1, EnvWrite.baseOld hl hw0 he'⟩
 
 /-! ### D. Injectivity (determinism) -/
 
@@ -472,7 +472,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
 
 theorem Read.eq_of_nil {v r : Value} (h : Read v [] r) : r = v :=
-  h.det (.base rfl rfl)
+  h.det (.baseOld rfl rfl)
 
 theorem Read.tail_of_prefix {v c r : Value} {P Q : PathElems}
     (hp : Read v P c) (h : Read v (P ++ Q) r) : Read c Q r := by
@@ -665,7 +665,7 @@ theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' :
 /-- Reading back the path that was just written returns the written value. -/
 private theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt out) : Read out π nt := by
   induction h with
-  | base hp ho => subst ho; exact Read.base hp rfl
+  | base hp ho => subst ho; exact Read.baseOld hp rfl
   | derefBox _ hp ho _ ih => subst ho; exact Read.derefBox rfl hp ih
   | derefMutBorrow _ hp ho _ ih => subst ho; exact Read.derefMutBorrow rfl hp ih
   | derefShrBorrow _ hp ho _ ih => subst ho; exact Read.derefShrBorrow rfl hp ih
@@ -675,12 +675,12 @@ private theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v 
   | fieldTuple _ hlookup hp ho _ ih =>
       subst ho
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
-      exact Read.fieldTuple rfl (by
+      exact Read.fieldTupleOld rfl (by
         simp [hi]) hp ih
   | fieldCons _ hlookup hp ho _ ih =>
       subst ho
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
-      exact Read.fieldCons rfl (by
+      exact Read.fieldConsOld rfl (by
         simp [hi]) hp ih
 
 /-- Looking up a position right after updating it returns the new value. -/
@@ -719,7 +719,7 @@ private theorem EnvWrite.read_append {nt r : Value} {π π' : PathElems} {pos : 
             have hmid := Read.det hmidπ (Write.readback hwrite)
             subst hmid; exact hmidπ'
       · intro hr
-        exact EnvRead.base (Env.lookup_update_self hl) ((Write.readback hwrite).append hr)
+        exact EnvRead.baseOld (Env.lookup_update_self hl) ((Write.readback hwrite).append hr)
 
 /-- The lifetime is bound: the path rules, whose lifetime metavariables are
     optional free lifetimes, do not apply to it. -/
@@ -889,8 +889,8 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | fnPtr _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
-        | tuple τs => exact Read.fieldTuple rfl hc rfl hr
-        | cons _ _ _ υs => exact Read.fieldCons rfl hc rfl hr
+        | tuple τs => exact Read.fieldTupleOld rfl hc rfl hr
+        | cons _ _ _ υs => exact Read.fieldConsOld rfl hc rfl hr
         | adt _ _ _ => simp [Value.childAt] at hc
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc
@@ -1062,24 +1062,24 @@ private theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : P
           | base hl' hread =>
               have heq := (Env.lookup_update_self hl).symm.trans hl'
               injection heq with ht; subst ht
-              exact EnvRead.base hl ((Write.read_disjoint_value hwrite hdπ).mp hread)
+              exact EnvRead.baseOld hl ((Write.read_disjoint_value hwrite hdπ).mp hread)
         · intro hr
           cases hr with
           | base hl' hread =>
               have heq := hl.symm.trans hl'
               injection heq with ht; subst ht
-              exact EnvRead.base (Env.lookup_update_self hl)
+              exact EnvRead.baseOld (Env.lookup_update_self hl)
                 ((Write.read_disjoint_value hwrite hdπ).mpr hread)
       · constructor
         · intro hr
           cases hr with
           | base hl' hread =>
               rw [Env.lookup_update_ne hpos] at hl'
-              exact EnvRead.base hl' hread
+              exact EnvRead.baseOld hl' hread
         · intro hr
           cases hr with
           | base hl' hread =>
-              exact EnvRead.base (by rw [Env.lookup_update_ne hpos]; exact hl') hread
+              exact EnvRead.baseOld (by rw [Env.lookup_update_ne hpos]; exact hl') hread
 
 end BorrowCheck.BC
 

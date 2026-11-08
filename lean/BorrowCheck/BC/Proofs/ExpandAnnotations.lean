@@ -18,6 +18,7 @@ public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.BC.Proofs.LayoutEquivalent
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
+public import BorrowCheck.BC.Proofs.EnvLegacy
 
 @[expose] public section
 
@@ -238,18 +239,18 @@ private theorem cons_fields_compat {D : DeclCtx} {Δ : TyVarCtx}
     (hlen : υs'.length = υs.length)
     (hc : ∀ j (hj : j < υs'.length), Compat D υs'[j] (υs[j]'(by omega))) :
     Compat D (.cons T n τs υs') (.cons T n τs υs) := by
-  obtain ⟨-, ⟨T_d, hd, -, hn, hf, hfields⟩, -⟩ := Value.WellFormedL.cons_iff.mp hw
+  obtain ⟨-, ⟨T_d, hd, hτ, hn, hf, hfields⟩, -⟩ := Value.WellFormedL.cons_iff.mp hw
   have hold : Compat D (.cons T n τs υs)
       (.adt T ((List.replicate T_d.lifetimes.length (none : Option Lifetime)).map
         LftVar.ofOpt) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
+    refine .consAdtOld rfl rfl hd (by simp) rfl (fun _ _ => .refl) hn rfl hf.symm ?_ hτ.symm
     intro j hj
     exact (hfields j (by omega) hj).symm
   have hnew : Compat D (.cons T n τs υs')
       (.adt T ((List.replicate T_d.lifetimes.length (none : Option Lifetime)).map
         LftVar.ofOpt) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl)
-      hn rfl (hlen.trans hf.symm) ?_
+    refine .consAdtOld rfl rfl hd (by simp) rfl (fun _ _ => .refl)
+      hn rfl (hlen.trans hf.symm) ?_ hτ.symm
     intro j hj
     exact .trans (hc j hj) (hfields j (by omega) (by omega)).symm
   exact .trans hnew hold.symm
@@ -259,10 +260,10 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {s : SymbolId} {b : Bool} {τ τ' : Value} (h : Value.Expand s b τ τ') :
     τ.WellFormedL D Δ → τ.Closed → Compat D τ' τ := by
   induction h with
-  | lit h h' => subst h h'; exact fun _ _ => .refl rfl
-  | var h h' => subst h h'; exact fun _ _ => .refl rfl
-  | symbolic h h' => subst h h'; exact fun _ _ => .refl rfl
-  | bot h h' => subst h h'; exact fun _ _ => .refl rfl
+  | lit h h' => subst h h'; exact fun _ _ => .refl
+  | var h h' => subst h h'; exact fun _ _ => .refl
+  | symbolic h h' => subst h h'; exact fun _ _ => .refl
+  | bot h h' => subst h h'; exact fun _ _ => .refl
   | tuple h h' hlen _ ih =>
       subst h h'
       intro hw hc
@@ -301,13 +302,13 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       intro hw hc
       simp only [Value.WellFormedL.mutLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
-      exact (Compat.mutLoan rfl (ih hw hc.2)).trans (Compat.mutLoan rfl (.refl rfl)).symm
+      exact (Compat.mutLoan rfl (ih hw hc.2)).trans (Compat.mutLoan rfl (.refl)).symm
   | shrLoan h h' _ ih =>
       subst h h'
       intro hw hc
       simp only [Value.WellFormedL.shrLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
-      exact (Compat.shrLoan rfl (ih hw hc.2)).trans (Compat.shrLoan rfl (.refl rfl)).symm
+      exact (Compat.shrLoan rfl (ih hw hc.2)).trans (Compat.shrLoan rfl (.refl)).symm
   | box h h' _ ih =>
       subst h h'
       intro hw hc
@@ -320,7 +321,7 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       simp only [Value.WellFormedL.resBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hw.2.2 hc.2.2.2)
-        (ihp hw.2.1 hc.2.1))).trans (Compat.resBorrow rfl (.refl rfl)).symm
+        (ihp hw.2.1 hc.2.1))).trans (Compat.resBorrow rfl (.refl)).symm
   | resLoan h h' _ _ _ ihp ihc ihf =>
       subst h h'
       intro hw hc
@@ -332,7 +333,7 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       exact (Compat.resLoan rfl
         (hp.trans (hw.1.trans hc'.symm))
         (hc'.trans (hw.1.symm.trans (hw.2.1.trans hf.symm))) hc').trans
-        (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
+        (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl)).symm
   | @fnPtr τ τ' n C τs τs' τs'' τ₀ τ'₀ τ''₀ βs h h' hfresh hlen hlen' hexs hclose hex₀
       hclose₀ ihs ih =>
       subst h h' hclose₀
@@ -356,13 +357,13 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       intro hw hc
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
-      exact (ih hw.2.1 hc.1).trans (Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm
+      exact (ih hw.2.1 hc.1).trans (Compat.ifThenElse rfl (.refl) hw.1.symm).symm
   | ifThenElseFalse h hb _ ih =>
       subst h hb
       intro hw hc
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
-      exact (ih hw.2.2 hc.2).trans (Compat.ifThenElse rfl hw.1 (.refl rfl)).symm
+      exact (ih hw.2.2 hc.2).trans (Compat.ifThenElse rfl hw.1 (.refl)).symm
   | ifThenElseOther h hs h' _ _ ih₀ ih₁ =>
       subst h h'
       intro hw hc
@@ -371,8 +372,8 @@ theorem Value.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       have hl := ih₀ hw.2.1 hc.1
       have hr := ih₁ hw.2.2 hc.2
       exact .ifThenElse rfl
-        (hl.trans (Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
-        (hr.trans (Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
+        (hl.trans (Compat.ifThenElse rfl (.refl) hw.1.symm).symm)
+        (hr.trans (Compat.ifThenElse rfl hw.1 (.refl)).symm)
 
 /-- **An expansion of a well-formed type is well formed.** -/
 theorem Value.Expand.wellFormed {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -465,27 +466,29 @@ theorem Env.Expand.reorg_expandFn {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
   simp only [Env.Expand] at h
   have hsub : EnvSubtype D Δ Γ (Env.expandFn s b ⟨bs⟩) ⟨bs'⟩ ∧
       Env.AllValidLifetimes Γ ⟨bs'⟩ := by
-    simp only [EnvSubtype, Env.AllValidLifetimes, Env.expandFn] at hw hv ⊢
+    rw [EnvSubtype.iff_forall₂]
+    simp only [Env.AllValidLifetimes, Env.expandFn] at hw hv ⊢
     induction h with
-    | nil => exact ⟨.nil, fun _ hp => by simp at hp⟩
+    | nil => exact ⟨.nil, fun _ _ hp => by simp at hp⟩
     | @cons p p' l l' hp _ ih =>
         obtain ⟨ihs, ihv⟩ := ih (fun q hq => hw q (List.mem_cons_of_mem _ hq))
-          (fun q hq => hv q (List.mem_cons_of_mem _ hq))
+          (fun x τ hq => hv x τ (List.mem_cons_of_mem _ hq))
         refine ⟨.cons ⟨hp.1, hp.2.subtype_expandFn hD Γ ∅ (hw p (List.mem_cons_self ..))⟩ ihs,
-          fun q hq => ?_⟩
-        rcases List.mem_cons.mp hq with rfl | hq
-        · exact hp.2.allValid (hv p (List.mem_cons_self ..))
-        · exact ihv q hq
-  exact Relation.ReflTransGen.single (DirectReorg.subtype rfl hsub.1 hsub.2)
+          fun x τ hq => ?_⟩
+        rcases List.mem_cons.mp hq with heq | hq
+        · subst heq
+          exact hp.2.allValid (hv p.1 p.2 (List.mem_cons_self ..))
+        · exact ihv x τ hq
+  exact (DirectReorg.subtype rfl hsub.1 hsub.2).toReorg
 
 /-- A block evaluation may start with any further reorganization. -/
 theorem EvalBlock.reorg_prepend {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     {Ω Ω₁ : Env} {b : Block} {Out : Set Outcome} (hr : Reorg D Δ Γ Ω Γ₁ Ω₁)
     (h : EvalBlock D Δ Γ₁ Ω₁ b Out) : EvalBlock D Δ Γ Ω b Out := by
   cases h with
-  | empty hb hr' hOut => exact .empty hb (Relation.ReflTransGen.trans hr hr') hOut
+  | empty hb hr' hOut => exact .empty hb (.trans hr hr') hOut
   | seq hb hr' hs ht hexit hOut =>
-      exact .seq hb (Relation.ReflTransGen.trans hr hr') hs ht hexit hOut
+      exact .seq hb (.trans hr hr') hs ht hexit hOut
 
 end BorrowCheck.BC
 

@@ -119,7 +119,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
     Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
   refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩

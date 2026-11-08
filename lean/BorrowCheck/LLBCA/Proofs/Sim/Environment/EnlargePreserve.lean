@@ -584,7 +584,7 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
       exact .adt rfl hτ hd hlenα hlenτ hcompat hm hfield (by omega)
-        (fun k hk hk' => ih k (by omega) hk' _ (hget k hk (by omega)))
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       intro v' he
       subst hv

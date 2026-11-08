@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -232,7 +233,7 @@ def e9.decl : BC.FunDecl where
     reorganization may give it). (BC rejects the preceding step `p ≤ fn(V)`:
     `BC.e9.ptr_not_subtype`.) -/
 theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {σ : BC.Subst} {υs : Nat → Value}
+    {σ : BC.RenSubst} {υs : Nat → Value}
     (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α))
     (hV : BC.Subtype D Δ.toBC Γ₀ ∅ BC.e9.V (υs 0).toBC)
     (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
@@ -240,7 +241,7 @@ theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
     False := by
   have hl := hlive 0 ⟨"a"⟩ rfl
   have ht := htype 0 (by simp [e9.decl]) "x" _ rfl
-  simp only [HasType, BC.Value.subst, BC.Subst.shift, List.map, Option.map,
+  simp only [HasType, BC.Value.subst, BC.RenSubst.shift, List.map, Option.map,
     BC.LftVar.rename] at ht
   exact BC.e9.no_live_instance D Δ.toBC Γ₀ ∅ hl (.transRule hV ht)
 

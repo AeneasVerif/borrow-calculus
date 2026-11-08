@@ -147,7 +147,7 @@ theorem KSetup.hjlB (h : KSetup D Ω Ω' π Pi_b ℓ v_c v'_c τ_l τ_b τ_bot) 
   have hl : LLBC.Value.layout D (.cyclicResBorrow ℓ τ_b) = some τ_bot := h.lay
   rw [hl] at hτ
   cases hτ
-  exact ⟨τ_bot, by simp [LLBC.Value.layout], .refl rfl⟩
+  exact ⟨τ_bot, by simp [LLBC.Value.layout], .refl⟩
 
 theorem KSetup.hjwB (_ : KSetup D Ω Ω' π Pi_b ℓ v_c v'_c τ_l τ_b τ_bot) {u u' : LLBC.Value}
     (hJ : KJumpB ℓ τ_b τ_bot u u') : LayoutWf D u' := by

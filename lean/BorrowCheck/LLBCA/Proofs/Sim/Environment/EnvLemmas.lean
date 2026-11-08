@@ -431,7 +431,7 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       ∃ x ∈ BC.LftSet.filterLe Γ (some α₀) Α, BC.LftLe Γ (some γ) x := by
     intro α₀ Α hα₀ ⟨x, hx, hγx⟩
     exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hlive, hα₀, x, hx, hγx⟩,
-      BC.LftLe.refl rfl⟩
+      BC.LftLe.refl⟩
   induction h with
   | base hP hv =>
       exact hcov

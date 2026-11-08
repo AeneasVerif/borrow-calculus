@@ -49,9 +49,9 @@ theorem Env.activateCyclic_weak
         refine ⟨?_, ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.2.2.1, hwBorrow.2.2.2.2.1,
           hwBorrow.2.1, hwBorrow.2.2.2.2.2⟩, ?_⟩
         · simpa only [Value.toBC, Option.bind_eq_bind, Option.bind_some, Option.pure_def] using hwBorrow.toBCWF
-        · exact .refl (by simp [Value.toBC])
+        · exact .reflOld (by simp [Value.toBC])
   have hwCut := hcut.weakWellFormed hs.declsWf hs.tyVarsWf hwLoan.1 hnewBorrow hborrow
-    (.refl hcutImage.symm)
+    (.reflOld hcutImage.symm)
   have hnewLoan : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WeakWellFormed D Δ :=
     Value.activationCyclicResLoan_weakWellFormed hwCut hwLoan.2.2.2.2
   have hrootImage :
@@ -74,14 +74,14 @@ theorem Env.activateCyclic_weak
         refine ⟨?_, hnewLoan, ?_⟩
         · simpa only [Value.toBC, hto] using hwLoan.toBCWF
         · cases vis with
-          | true => exact .refl (by simp)
+          | true => exact .reflOld (by simp)
           | false =>
               change BC.Compat D (Value.activationCyclicResLoan false ℓ Α_c β₀ β_l f_l ts_l cut).toBC
                 (.mutLoan β_l (latestFuture f_l ts_l))
               simp only [Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
-              exact (BC.Compat.mutLoan rfl (.refl rfl)).symm
+              exact (BC.Compat.mutLoan rfl (.refl)).symm
   have hb := hwrite.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwRoot hloan
-    (.refl hrootImage.symm)
+    (.reflOld hrootImage.symm)
   have hborrowEnv := hloan.append (.resLoan rfl rfl hborrow)
   refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hr hr' hi hi'

@@ -22,7 +22,7 @@ theorem Value.sharedCore_toBC
         obtain ⟨transparent, lit⟩ := lv
         cases transparent with
         | false => exact .literalValue rfl rfl
-        | true => exact .refl rfl
+        | true => exact .refl
       cases q with
       | none =>
           simp only [Value.sharedCore, Value.toBC]
@@ -38,11 +38,11 @@ theorem Value.sharedCore_toBC
               exact .symbolicSubtype rfl rfl (by decide) hscalar
   | var =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .refl rfl
+      exact .refl
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c v_c =>
       obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec) hshr.of_empty_alpha
+      exact .mutBorrow rfl rfl (BC.LftLe.refl) (hsub.toSharedRec) hshr.of_empty_alpha
   | box c =>
       simp only [Value.sharedCore, Value.toBC]
       exact .box rfl rfl (c.sharedCore_toBC hD hw)
@@ -65,23 +65,23 @@ theorem Value.sharedCore_toBC
       | none =>
           obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hw
           simp only [Value.sharedCore, Value.toBC]
-          exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec) hshr.of_empty_alpha
+          exact .mutBorrow rfl rfl (BC.LftLe.refl) (hsub.toSharedRec) hshr.of_empty_alpha
       | some w =>
           obtain ⟨_, hdead, _, _, _, _, _, _, hct, hww⟩ := hw
           simp only [Value.sharedCore, Value.toBC]
           have hi := w.sharedCore_toBC hD hww
-          exact .sharedMutBorrowDeadRight rfl rfl rfl hdead
+          exact .sharedMutBorrowDeadRightOld rfl rfl rfl hdead
             ((hi.toCompatRec_target hD hww.toBC).trans hct)
   | deadShrBorrow α τ₀ τ ov =>
       cases ov with
       | none =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .shrBorrow rfl rfl (BC.LftLe.refl rfl) hw.2.2.1
+          exact .shrBorrow rfl rfl (BC.LftLe.refl) hw.2.2.1
       | some w =>
           obtain ⟨hdead, _, _, _, _, hct, hww⟩ := hw
           simp only [Value.sharedCore, Value.toBC]
           have hi := w.sharedCore_toBC hD hww
-          exact .sharedShrBorrowDeadRight rfl rfl rfl hdead
+          exact .sharedShrBorrowDeadRightOld rfl rfl rfl hdead
             ((hi.toCompatRec_target hD hww.toBC).trans hct)
   | mutLoan vis ℓ a₀ a f ts =>
       have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec
@@ -91,13 +91,13 @@ theorem Value.sharedCore_toBC
           exact .mutLoan rfl rfl hw.1 hf
       | false =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .mutLoanDeadLeft rfl rfl (by decide) ((hw.2.1 rfl).leDead hw.1) hf
+          exact .mutLoanDeadLeftOld rfl rfl (by decide) ((hw.2.1 rfl).leDead hw.1) hf
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec
       cases vis with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .sharedMutLoanRight rfl rfl rfl (hf.mono (BC.Ctx.Le.kill_self Γ α))
+          exact .sharedMutLoanRightOld rfl rfl rfl (hf.mono (BC.Ctx.Le.kill_self Γ α))
       | false =>
           simp only [Value.sharedCore, Value.toBC]
           exact hf
@@ -106,12 +106,12 @@ theorem Value.sharedCore_toBC
       have hi := child.sharedCore_toBC hD hw.1
       have hf := (hw.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec
       have ht := hw.2.2.1.toSharedRec
-      exact .sharedMutLoanRight rfl rfl rfl
+      exact .sharedMutLoanRightOld rfl rfl rfl
         (.transRule (hi.mono (BC.Ctx.Le.kill_self Γ (some a)))
           (.transRule (ht.mono (BC.Ctx.Le.kill_le hw.2.1)) (hf.mono (BC.Ctx.Le.kill_self Γ (some a)))))
   | fakeMutLoan α child =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .sharedMutLoanRight rfl rfl rfl
+      exact .sharedMutLoanRightOld rfl rfl rfl
         ((child.sharedCore_toBC hD hw).mono (BC.Ctx.Le.kill_self Γ α))
   | shrLoan vis ℓ α child =>
       have hi := child.sharedCore_toBC hD hw.2
@@ -121,14 +121,14 @@ theorem Value.sharedCore_toBC
           exact hi
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .shrLoanRight rfl rfl hi.of_empty_alpha
+          exact .shrLoanRightOld rfl rfl hi.of_empty_alpha
   | activatedResBorrow α p β f child =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.1
       have ht := hw.2.2.toSharedRec
       exact .transRule (.transRule hi ht)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+          (.resBorrow rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl)))
   | activatedResLoan α p c β f child =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.2.1
@@ -158,23 +158,23 @@ theorem Value.sharedCore_toBC
       cases res with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .resLoan rfl rfl hw.1 hw.2.1 (.refl rfl) hi.of_empty_alpha hf
+          exact .resLoan rfl rfl hw.1 hw.2.1 (.refl) hi.of_empty_alpha hf
       | false =>
           have hp := hw.2.2.2.2.1
           have hpf := hw.2.2.2.2.2.1
           have hloan : BC.SharedSubtype D Δ.toBC Γ
               (.resLoan (some a₀) p (child.sharedCore D) (some b₀) f)
               (.mutLoan β (latestFuture f ts)) := .transRule
-            (.resLoan (α := some a₀) (β := some b₀) rfl rfl (.deadLe .empty) (.refl rfl)
-              (.refl rfl) hi.of_empty_alpha (.refl rfl))
-            (.transRule (.sharedResLoanActivate rfl rfl rfl .empty hp.symm (hp.trans hpf))
+            (.resLoan (α := some a₀) (β := some b₀) rfl rfl (.deadLe (.empty rfl)) (.refl)
+              (.refl) hi.of_empty_alpha (.refl))
+            (.transRule (.sharedResLoanActivate rfl rfl rfl (.empty rfl) hp.symm (hp.trans hpf))
               (.mutLoan rfl rfl hw.2.1 hf))
           cases vis with
           | true => simpa only [Value.sharedCore, Value.toBC] using hloan
           | false =>
               simpa only [Value.sharedCore, Value.toBC] using
                 BC.SubtypeM.transRule hloan
-                  (.mutLoanDeadLeft rfl rfl (by decide) (hw.2.2.2.2.2.2.2.2.1 rfl) (.refl rfl))
+                  (.mutLoanDeadLeftOld rfl rfl (by decide) (hw.2.2.2.2.2.2.2.2.1 rfl) (.refl))
   | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
       have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec
       cases vis with
@@ -183,11 +183,11 @@ theorem Value.sharedCore_toBC
           exact .mutLoan rfl rfl hw.1 hf
       | false =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .mutLoanDeadLeft rfl rfl (by decide) ((hw.2.1 rfl).leDead hw.1) hf
+          exact .mutLoanDeadLeftOld rfl rfl (by decide) ((hw.2.1 rfl).leDead hw.1) hf
   | adt T n cons as args vs =>
       have hcore : BC.SharedSubtype D Δ.toBC Γ
           (.cons T n args (vs.map (Value.sharedCore D))) (.cons T n args (vs.map Value.toBC)) := by
-        refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+        refine .cons rfl rfl rfl (fun _ _ => .refl)
           (by simp) ?_
         intro i hi
         have hiv : i < vs.length := by simpa only [List.length_map] using hi
@@ -204,20 +204,20 @@ theorem Value.sharedCore_toBC
               simp only [Value.sharedCore, Value.toBC]
               apply BC.SubtypeM.transRule hcore
               rw [coeLft_eq_map]
-              refine .consAdt rfl rfl hT
+              refine .consAdtOld rfl rfl hT
                 (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
-                (fun _ _ => .refl rfl) hc rfl (by simpa using hlen) ?_
+                (fun _ _ => .refl) hc rfl (by simpa using hlen) ?_ hτs
               intro i hi
               have hiv : i < vs.length := by simpa only [List.length_map] using hi
               simpa only [List.getElem_map] using
                 (htyped rfl i hiv (by omega)).toSharedRec
   | bot child τ =>
       cases child with
-      | none => simp only [Value.sharedCore, Value.toBC]; exact .refl rfl
+      | none => simp only [Value.sharedCore, Value.toBC]; exact .refl
       | some child =>
           simp only [Value.sharedCore, Value.toBC]
           have hi := child.sharedCore_toBC hD hw.2.2.1
-          exact .sharedBot rfl rfl rfl ((hi.toCompatRec_target hD hw.2.2.1.toBC).trans hw.2.1)
+          exact .sharedBotOld rfl rfl rfl ((hi.toCompatRec_target hD hw.2.2.1.toBC).trans hw.2.1)
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_toBC hD hw.1
       cases b with
@@ -246,16 +246,16 @@ theorem Value.sharedCore_shared
   | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.sharedCore]
       obtain ⟨-, -, n, C, τs', τ', hτ⟩ := hw.fnPtr_pin
-      exact .fnPtr rfl hτ (.refl rfl)
+      exact .fnPtr rfl hτ (.refl)
   | lit q l =>
       cases q with
       | none =>
           simp only [Value.sharedCore]
-          exact .lit rfl rfl (.refl rfl)
+          exact .lit rfl rfl (.refl)
       | some tag =>
           rcases tag with ⟨s, vis⟩
           simp only [Value.sharedCore]
-          exact .symbolicSubtype rfl rfl (.lit rfl rfl (.refl rfl))
+          exact .symbolicSubtype rfl rfl (.lit rfl rfl (.refl))
   | var a child =>
       simp only [Value.sharedCore]
       obtain ⟨τ, ht, hrest⟩ := hw
@@ -269,18 +269,18 @@ theorem Value.sharedCore_shared
       simpa only [List.getElem_map] using
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw i hi)
   | mutBorrow ℓ a₀ α p₀ p child =>
-      exact .mutBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl) (.refl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1)
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-      exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
-        (.refl rfl)
+      exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl) (.refl)
+        (.refl)
   | shrBorrow ℓ a₀ initial α current =>
-      exact .shrBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
+      exact .shrBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl) (.refl)
   | deadMutBorrow α τ_p_0 p τ_c_0 c ov =>
       cases ov with
       | none =>
-          exact .deadMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
-            (.refl rfl)
+          exact .deadMutBorrow rfl (by simp only [Value.sharedCore]) (.refl) (.refl)
+            (.refl)
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.deadMutBorrowEnter rfl
@@ -288,7 +288,7 @@ theorem Value.sharedCore_shared
   | deadShrBorrow α τ₀ τ ov =>
       cases ov with
       | none =>
-          exact .deadShrBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
+          exact .deadShrBorrow rfl (by simp only [Value.sharedCore]) (.refl) (.refl)
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.deadShrBorrowEnter rfl
@@ -303,24 +303,24 @@ theorem Value.sharedCore_shared
       simpa only [Value.sharedCore] using
         SharedSubtypeVT.shrLoanLeft rfl (child.sharedCore_shared D Δ Γ hw.2)
   | mutLoan vis ℓ a₀ a f ts =>
-      exact .mutLoan rfl (.refl rfl) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]; rfl))
+      exact .mutLoan rfl (.refl) List.mem_cons_self
+        (.reflOld (by simp only [Value.sharedCore]; rfl))
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       exact .cyclicMutLoan (β := none) rfl List.mem_cons_self
-        (.mutLoanDeadLeft rfl (by simp only [Value.sharedCore]) (by decide) .empty (.refl rfl))
+        (.mutLoanDeadLeft rfl (by decide) (.empty rfl) (.reflOld (by simp only [Value.sharedCore])))
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
-      exact .resBorrow rfl (.refl rfl) (.refl rfl) List.mem_cons_self (.refl rfl)
-        (.refl (by simp only [Value.sharedCore]; rfl))
+      exact .resBorrow rfl (.refl) (.refl) List.mem_cons_self (.refl)
+        (.reflOld (by simp only [Value.sharedCore]; rfl))
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-      exact .resLoan rfl (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .resLoan rfl (.refl) (.refl) (.refl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]; rfl))
+        (.reflOld (by simp only [Value.sharedCore]; rfl))
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
-      exact .cyclicResBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl)
-        List.mem_cons_self (.refl rfl) (.refl rfl)
+      exact .cyclicResBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl)
+        List.mem_cons_self (.refl) (.refl)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
-      exact .cyclicResLoan rfl (.refl rfl) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]; rfl))
+      exact .cyclicResLoan rfl (.refl) List.mem_cons_self
+        (.reflOld (by simp only [Value.sharedCore]; rfl))
   | activatedResLoan α p c β f child =>
       simpa only [Value.sharedCore] using
         SharedSubtypeVT.activatedResLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
@@ -329,14 +329,14 @@ theorem Value.sharedCore_shared
         SharedSubtypeVT.activatedResBorrowSkip rfl (child.sharedCore_shared D Δ Γ hw.2.1)
   | adt T n cons as args vs =>
       simp only [Value.sharedCore]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+      refine .cons rfl rfl rfl (fun _ _ => .refl)
         (by simp) ?_
       intro i hi
       simpa only [List.getElem_map] using
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.2.1 i hi)
   | bot child τ =>
       cases child with
-      | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl rfl)
+      | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl)
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
@@ -345,10 +345,10 @@ theorem Value.sharedCore_shared
       cases b with
       | false =>
           simp only [Value.sharedCore, Bool.false_eq_true, if_false]
-          exact .ifThenElseFalse rfl rfl (.refl rfl) hi
+          exact .ifThenElseFalse rfl rfl (.refl) hi
       | true =>
           simp only [Value.sharedCore, if_true]
-          exact .ifThenElseTrue rfl rfl hi (.refl rfl)
+          exact .ifThenElseTrue rfl rfl hi (.refl)
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -527,7 +527,7 @@ theorem SharedSubtypeVT.toSharedCore_le
   | var hv ht =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .refl rfl
+      exact .refl
   | @tuple Γc _ _ vs τs hv ht hlen hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -570,7 +570,7 @@ theorem SharedSubtypeVT.toSharedCore_le
             (hs.toCompatRec hD hwc₀.toL)
           have hheader : BC.SharedSubtype D Δ.toBC _ (.mutBorrow α τ_p τ_c)
               (.mutBorrow β τ'_p τ'_c) :=
-            .sharedMutBorrowDeadRight rfl rfl rfl ((hΓ.lftDead hdead).leDead hα)
+            .sharedMutBorrowDeadRightOld rfl rfl rfl ((hΓ.lftDead hdead).leDead hα)
               (.mutBorrow rfl rfl hcp hcc)
           exact .transRule hcore hheader
   | deadShrBorrow hv ht hα hs =>
@@ -586,7 +586,7 @@ theorem SharedSubtypeVT.toSharedCore_le
           obtain ⟨hdead, -, hshr, hw₀, -⟩ := hw
           have hcb : BC.Compat D τ_b τ' := (hshr.toCompatRec hD hw₀.toL).symm.trans
             (hs.toCompatRec hD hw₀.toL)
-          exact .transRule hcore (.sharedShrBorrowDeadRight rfl rfl rfl
+          exact .transRule hcore (.sharedShrBorrowDeadRightOld rfl rfl rfl
             ((hΓ.lftDead hdead).leDead hα) (.shrBorrow rfl rfl hcb))
   | virtualMutLoanSkip hv hs ih =>
       subst hv
@@ -622,35 +622,35 @@ theorem SharedSubtypeVT.toSharedCore_le
       exact ih hw.2.1 hΓ
   | mutLoanRight ht hs ih =>
       subst ht
-      exact .sharedMutLoanRight rfl rfl rfl (ih hw (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
+      exact .sharedMutLoanRightOld rfl rfl rfl (ih hw (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
   | shrLoanRight ht hs ih =>
       subst ht
-      exact .shrLoanRight rfl rfl (ih hw hΓ).of_empty_alpha
+      exact .shrLoanRightOld rfl rfl (ih hw hΓ).of_empty_alpha
   | bot ht hc =>
       subst ht
       have hcore := Value.sharedCore_toBC hD hw
-      exact .sharedBot rfl rfl rfl ((hcore.toCompatRec_target hD hw.toBC).trans hc)
+      exact .sharedBotOld rfl rfl rfl ((hcore.toCompatRec_target hD hw.toBC).trans hc)
   | mutBorrowDeadRight ht hd hc =>
       subst ht
       have hcore := Value.sharedCore_toBC hD hw
-      exact .sharedMutBorrowDeadRight rfl rfl rfl hd
+      exact .sharedMutBorrowDeadRightOld rfl rfl rfl hd
         ((hcore.toCompatRec_target hD hw.toBC).trans hc)
   | shrBorrowDeadRight ht hd hc =>
       subst ht
       have hcore := Value.sharedCore_toBC hD hw
-      exact .sharedShrBorrowDeadRight rfl rfl rfl hd
+      exact .sharedShrBorrowDeadRightOld rfl rfl rfl hd
         ((hcore.toCompatRec_target hD hw.toBC).trans hc)
   | resBorrowRight ht hi ih =>
       subst ht
       exact .transRule (ih hw hΓ)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+          (.resBorrow rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl)))
   | activatedResBorrow hv ht hi ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.1 hΓ)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+          (.resBorrow rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl)))
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
       exact .transRule (ih hw hΓ) (.resLoanDeadRight rfl rfl (by decide) hd hp hf)
@@ -663,7 +663,7 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec
-      exact .transRule (.sharedMutLoanRight rfl rfl rfl (hf.mono (hΓ.trans (BC.Ctx.Le.kill_self _
+      exact .transRule (.sharedMutLoanRightOld rfl rfl rfl (hf.mono (hΓ.trans (BC.Ctx.Le.kill_self _
           _)))) hs
   | cyclicResLoan hv hβ hm hs =>
       subst hv
@@ -692,18 +692,18 @@ theorem SharedSubtypeVT.toSharedCore_le
       have hcore := Value.sharedCore_toBC hD hw.1
       have htyped := hw.2.2.1.toSharedRec
       have hfuture := (hw.2.2.2.1.mem_subtype hm).toSharedRec
-      exact .transRule (.sharedMutLoanRight rfl rfl rfl
+      exact .transRule (.sharedMutLoanRightOld rfl rfl rfl
         (.transRule (hcore.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
           (.transRule (htyped.mono ((hΓ.kill _).trans (BC.Ctx.Le.kill_le hα)))
             (hfuture.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _)))))) hs
   | fakeMutLoan hv ht hα hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .sharedMutLoanRight rfl rfl rfl ((ih hw hΓ).mono (BC.Ctx.Le.kill_self _ _))
+      exact .sharedMutLoanRightOld rfl rfl rfl ((ih hw hΓ).mono (BC.Ctx.Le.kill_self _ _))
   | shrLoan hv ht hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .shrLoanRight rfl rfl (ih hw.2 hΓ).of_empty_alpha
+      exact .shrLoanRightOld rfl rfl (ih hw.2 hΓ).of_empty_alpha
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht
       have htarget :=
@@ -717,18 +717,24 @@ theorem SharedSubtypeVT.toSharedCore_le
       have hcore := Value.sharedCore_toBC hD hw
       have hcompat := hcore.toCompatRec_target hD hw.toBC
       simp only [Value.toBC] at hcompat
-      exact .sharedBot rfl rfl rfl (hcompat.trans (.bot rfl hc))
-  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs hv ht hd hlenα hlenτ hcompat hn hfields hlen hs
+      exact .sharedBotOld rfl rfl rfl (hcompat.trans (.bot rfl hc))
+  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' σ vs hv ht hd hlenα hlenτ hcompat hn hσ hlen hs
       ih =>
       subst hv; subst ht
-      subst hfields
+      subst hσ
+      simp only [BC.TypeDecl.subst_field_getElem] at ih
+      rw [← BC.TypeDecl.length_fieldTypes (αs := αs') (τs := τs')] at hlen
+      have harity : τs'.length = T_d.typeVars.length := by
+        obtain ⟨⟨Td, hT, -, -, hτs, -, -⟩, -, -⟩ := hw
+        obtain rfl := hd.unique hT
+        exact hlenτ.symm.trans hτs
       simp only [Value.sharedCore]
-      refine .consAdt rfl rfl hd hlenα hlenτ hcompat hn rfl
-        (by simp only [List.length_map]; omega) ?_
+      refine .consAdtOld rfl rfl hd hlenα hlenτ hcompat hn rfl
+        (by simp only [List.length_map]; omega) ?_ harity
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (by omega) (Values.WellFormed.get hw.2.1 i hi) hΓ
+      exact ih i hi (Values.WellFormed.get hw.2.1 i hi) hΓ
   | @cons Γc _ _ T n cons αs? τs τs' vs μs hv ht hlenτ hcompat hlen hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]

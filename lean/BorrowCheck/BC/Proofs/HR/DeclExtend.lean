@@ -436,20 +436,26 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       LftDead (Γ.extendPre βs' C') a := by
     intro a hd hne
     cases hd with
-    | @mem y hy =>
-        exact .mem (fun h => (LftCtx.mem_extendPre_live.mp h).elim hy
+    | @mem y hdeq hy =>
+        subst hdeq
+        exact .mem rfl (fun h => (LftCtx.mem_extendPre_live.mp h).elim hy
           (fun hb => hne y hb rfl))
-    | empty => exact .empty
+    | empty hdeq =>
+        subst hdeq
+        exact (.empty rfl)
   have hQd : ∀ {a}, LftDead (Γ_d.extendPre βs C) a →
       LftDead Γ_d a ∧ ∀ β ∈ βs, a ≠ some β := by
     intro a hd
     cases hd with
-    | @mem y hy =>
-        refine ⟨.mem (fun h => hy (LftCtx.mem_extendPre_live.mpr (Or.inl h))), ?_⟩
+    | @mem y hdeq hy =>
+        subst hdeq
+        refine ⟨.mem rfl (fun h => hy (LftCtx.mem_extendPre_live.mpr (Or.inl h))), ?_⟩
         rintro β hβ heq
         cases heq
         exact hy (LftCtx.mem_extendPre_live.mpr (Or.inr hβ))
-    | empty => exact ⟨.empty, fun _ _ h => by cases h⟩
+    | empty hdeq =>
+        subst hdeq
+        exact ⟨(.empty rfl), fun _ _ h => by cases h⟩
   /- a lifetime dead on the source side (and not fresh) maps to a dead one -/
   have hdS : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extendPre βs' C') (s a) := by
     intro a hd
@@ -468,12 +474,12 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       LftDead (Γ.extend βs' C') (s (some u)) := by
     intro c hc u hcs hcl
     rcases hfree u with hu | ⟨y, hy⟩
-    · rw [hu]; exact .empty
+    · rw [hu]; exact (.empty rfl)
     · rw [hy, hE]
       by_cases hyl : y ∈ (Γ.extendPre βs' C').live
       · exact LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
           ⟨hyl, _, hcm hc, by rw [hcs, hy], hcl⟩)
-      · exact LftDead.killSet_mono _ (.mem hyl)
+      · exact LftDead.killSet_mono _ (.mem rfl hyl)
   have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs' C') (s (some k)) := by
     intro k hk
     obtain ⟨_, c, hcC, hcs, hcl⟩ := LftCtx.mem_extendKilled.mp hk
@@ -498,24 +504,24 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
       · rw [hE]
         exact hle'.killSet_mono _
     · rcases hfree u with hu | ⟨y, hy⟩
-      · rw [hu]; exact .deadLe .empty
+      · rw [hu]; exact .deadLe (.empty rfl)
       · by_cases hyl : y ∈ (Γ.extendPre βs' C').live
         · rcases hfree v with hv | ⟨y', hy'⟩
           · refine .deadLe (hkill hcC hcs ?_)
-            rw [hcl, hv]; exact .empty
+            rw [hcl, hv]; exact (.empty rfl)
           · by_cases hyl' : y' ∈ (Γ.extendPre βs' C').live
             · rw [hy, hy', hE]
               exact (LftLe.assum (LftCtx.mem_extendPre_constraints_of (hcm hcC)
                 (by rw [hcs, hy]) (by rw [hcl, hy']) hyl hyl')).killSet_mono _
             · refine .deadLe (hkill hcC hcs ?_)
-              rw [hcl, hy']; exact .mem hyl'
+              rw [hcl, hy']; exact .mem rfl hyl'
         · rw [hy, hE]
-          exact .deadLe (LftDead.killSet_mono _ (.mem hyl))
+          exact .deadLe (LftDead.killSet_mono _ (.mem rfl hyl))
   have hlift : ∀ {a b}, LftLe (Γ_d.extendPre βs C) a b →
       LftLe (Γ.extend βs' C') (s a) (s b) := by
     intro a b h
     induction h with
-    | refl heq => exact .refl (congrArg s heq)
+    | refl heq => exact .reflOld (congrArg s heq)
     | assum hc => exact hi _ _ hc
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hii hd)
@@ -523,18 +529,21 @@ theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : 
     intro a hd
     rw [hEd] at hd
     cases hd with
-    | @mem x hx =>
+    | @mem x hdeq hx =>
+        subst hdeq
         by_cases hxP : x ∈ (Γ_d.extendPre βs C).live
         · have hk : ∃ k ∈ Γ_d.extendKilled βs C,
               LftLe (Γ_d.extendPre βs C) (some x) (some k) :=
             Classical.byContradiction fun hn => hx (Finset.mem_filter.mpr ⟨hxP, hn⟩)
           obtain ⟨k, hkK, hle'⟩ := hk
           exact LftDead.leDead (hiii k hkK) (hlift hle')
-        · exact hii (.mem hxP)
-    | empty => exact hii .empty
+        · exact hii (.mem rfl hxP)
+    | empty hdeq =>
+        subst hdeq
+        exact hii (.empty rfl)
   refine ⟨fun {a b} h => ?_, hD⟩
   induction h with
-  | refl heq => exact .refl (congrArg s heq)
+  | refl heq => exact .reflOld (congrArg s heq)
   | assum hc => exact hlift (.assum (Finset.mem_filter.mp (hEd ▸ hc)).1)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (hD hd)

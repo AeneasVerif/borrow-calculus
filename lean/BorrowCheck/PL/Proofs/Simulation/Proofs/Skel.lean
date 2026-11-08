@@ -299,7 +299,7 @@ theorem Skel.read_bwd {v v' x' : LLBC.Value} {Q : LLBC.PathElems}
 /-! ## Layouts -/
 
 theorem LayRel.refl {D : BC.DeclCtx} (v : LLBC.Value) : LayRel D v v :=
-  fun τ h => ⟨τ, h, .refl rfl⟩
+  fun τ h => ⟨τ, h, .refl⟩
 
 theorem mapM_layRel {D : BC.DeclCtx} :
     ∀ {vs vs' : List LLBC.Value} (hlen : vs.length = vs'.length),
@@ -367,7 +367,7 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | adt hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | mutBorrow hv hv' _ ih =>
       subst hv hv'
       intro τ hτ
@@ -381,7 +381,7 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | shrLoan hv hv' _ ih =>
       subst hv hv'
       intro τ hτ
@@ -390,11 +390,11 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | resLoan hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | cyclicResLoan hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | box hv hv' _ ih =>
       subst hv hv'
       intro τ hτ

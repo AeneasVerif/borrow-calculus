@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyEnding
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.DeclaredEntry
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ theorem declaredEnv_eq_substEnv (f_d : BC.FunDecl) (σ : BC.Subst) :
 theorem funDecl_env_wellFormed {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (hwf : f_d.WellFormed D) :
     ∀ p ∈ f_d.env.bindings, p.2.WellFormed D f_d.tyVarCtx := by
-  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, _, hall, _⟩
+  have hall := BC.FunDecl.WellFormed.typesWf hwf
   intro p hp
   simp only [BC.FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse,
     List.mem_singleton] at hp
@@ -45,7 +46,7 @@ private theorem subst_bindings_relation {σ : BC.Subst}
         (ih (fun r hr => ha r (List.mem_cons_of_mem _ hr)))
 
 theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
-    {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {Ω Ω' : BC.Env}
+    {Ξ Γ : BC.LftCtx} {σ : BC.RenSubst} {Ω Ω' : BC.Env}
     (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
@@ -56,21 +57,21 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
     (ha : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_d) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (substEnv σ Ω) (substEnv σ Ω') := by
-  unfold BC.EnvSubtype at h ⊢
+  rw [BC.EnvSubtype.iff_forall₂] at h ⊢
   apply subst_bindings_relation ?_ h ha
   intro a b hs ha
   simpa only [Finset.image_empty] using
     subtype_subst hD B hm hbound hnamesB hvars hwf hσ ha.toLayout hs
 
 theorem callee_endLifetimes_subst {D : BC.DeclCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ τ' : BC.Value}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
@@ -106,14 +107,14 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
 /-- The caller-context argument check suffices for actual callee-local
 ending. All morphism, variable and guard obligations come from the call site. -/
 theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ : BC.Value}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
@@ -136,8 +137,8 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro α hd
     rw [hctx] at hd
     rcases α with _ | α
-    · exact .empty
-    · exact .mem (fun hl => hd.not_live ((liftContext_live _ _ _ _).mpr
+    · exact (.empty rfl)
+    · exact .mem rfl (fun hl => hd.not_live ((liftContext_live _ _ _ _).mpr
         (Or.inr ⟨α, hl, rfl⟩)))
   have horder : ∀ c ∈ Γ.constraints,
       BC.LftLe ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
@@ -160,14 +161,14 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- The actual source ending rule is instantiated as an actual target rule,
 with both guards and the exact resulting context/environment proved. -/
 theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env}
     {Alpha : Finset Lifetime} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -185,10 +186,11 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   refine .endLifetimes (Alpha := Alpha.image σ.applyLft)
     (liftContext_noOutliveFrozen hσlft hfresh hsig hgroup) ?_ ?_
     (liftContext_killSet hσlft hfresh hsig hgroup).symm
-  · intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  · intro x τ hp
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
     exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup
-      hw hl heargs hf (ha q hq).toLayout (he q hq)
+      hw hl heargs hf (ha q hq).toLayout (he q.1 q.2 hq)
   · unfold BC.Env.EndLifetimes at hfinish ⊢
     exact subst_bindings_relation
       (P := fun v => v.ArityOk D ∧ v.WellFormedLayout D f_d.tyVarCtx)
@@ -198,13 +200,13 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       hfinish (fun p hp => ⟨(ha p hp).toLayout.arityOk, (ha p hp).toLayout⟩)
 
 theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -228,9 +230,10 @@ theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc))
       (callee_type_variable_wellFormed hσty hw) htypes (fun p hp => (ha p hp).toWF) h
-  · intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact callee_allValid_subst hσty hfallback hcl hl (hvalid q hq)
+  · intro x τ hp
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+    exact callee_allValid_subst hσty hfallback hcl hl (hvalid q.1 q.2 hq)
 
 end BorrowCheck.LLBCA.Call
 

@@ -69,12 +69,12 @@ theorem reorganization_addConstraint_frameTransport
       obtain ⟨hs, hl, ho⟩ := BC.LftCtx.mem_constraints_frozenOnly.mp hc
       exact .assum (BC.LftCtx.mem_constraints_frozenOnly.mpr ⟨hs, hl, hctx.lftLe ho⟩)
     · intro γ hn
-      exact .mem hn
+      exact .mem rfl hn
   have hdead : ∀ γ, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hd
     cases hd with
-    | empty => exact .empty
-    | mem hn => exact .mem hn
+    | empty h => exact .empty h
+    | mem h hn => exact .mem h hn
   have hi : Env.SimInvariant D Δ Γ' [] Ω :=
     hinv.mono hctx (fun _ hf => hf) (fun _ hd => hdead _ hd) (fun _ hl => hl)
       (fun ht => BC.Value.AllFrozen.mono (Γ := Γ) (fun _ hf => hf)

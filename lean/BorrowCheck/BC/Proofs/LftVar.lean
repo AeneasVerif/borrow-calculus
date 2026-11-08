@@ -175,84 +175,111 @@ theorem LftVar.closed_of_mem_map_ofOpt {αs : List (Option Lifetime)} {α : Opti
   obtain ⟨a, -, rfl⟩ := List.mem_map.mp h
   exact LftVar.closed_ofOpt a
 
-/-- Validity of an optional lifetime of a type: it is an optional *free*
-    lifetime (`LftVar.ofOpt`) which is valid. This is how the inductive
-    judgements whose lifetime metavariables are optional free lifetimes see the
-    lifetimes stored in a type (a bound lifetime is not valid). -/
+/-- Validity of an optional lifetime variable, as seen by `Γ ⊢ valid(τ)`
+    (`Value.AllValidLifetimes`): a bound lifetime is ignored, an optional free
+    lifetime must be valid. -/
 def LftLiveOptV (Γ : LftCtx) (α : Option LftVar) : Prop :=
-  ∃ a, α = LftVar.ofOpt a ∧ LftLiveOpt Γ a
+  match α with
+  | some (.bound _) => True
+  | α => LftLiveOpt Γ (LftVar.toFree? α)
 
-/-- Liveness of an optional lifetime of a type (see `LftLiveOptV`). -/
+/-- Liveness of an optional lifetime variable, as seen by `Γ ⊢ live(τ)`
+    (`Value.AllLiveLifetimes`): a bound lifetime is ignored, an optional free
+    lifetime must be live. -/
 def LftLiveNonemptyV (Γ : LftCtx) (α : Option LftVar) : Prop :=
-  ∃ a, α = LftVar.ofOpt a ∧ LftLiveNonempty Γ a
+  match α with
+  | some (.bound _) => True
+  | α => LftLiveNonempty Γ (LftVar.toFree? α)
 
 @[simp] theorem LftLiveOptV_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
     LftLiveOptV Γ (LftVar.ofOpt a) ↔ LftLiveOpt Γ a := by
-  constructor
-  · rintro ⟨b, hb, h⟩
-    rw [LftVar.ofOpt_inj] at hb
-    exact hb ▸ h
-  · intro h
-    exact ⟨a, rfl, h⟩
+  cases a with
+  | none => rfl
+  | some α => rfl
 
 @[simp] theorem LftLiveNonemptyV_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
     LftLiveNonemptyV Γ (LftVar.ofOpt a) ↔ LftLiveNonempty Γ a := by
-  constructor
-  · rintro ⟨b, hb, h⟩
-    rw [LftVar.ofOpt_inj] at hb
-    exact hb ▸ h
-  · intro h
-    exact ⟨a, rfl, h⟩
+  cases a with
+  | none => rfl
+  | some α => rfl
 
 @[simp] theorem LftLiveOptV_none {Γ : LftCtx} : LftLiveOptV Γ none :=
-  ⟨none, rfl, trivial⟩
+  Or.inl rfl
 
 @[simp] theorem LftLiveOptV_free {Γ : LftCtx} {α : Lifetime} :
     LftLiveOptV Γ (some (.free α)) ↔ LftLive Γ α :=
-  LftLiveOptV_ofOpt (a := some α)
+  (LftLiveOptV_ofOpt (a := some α)).trans (by simp [LftLiveOpt, LftLiveNonempty, LftLive])
 
 @[simp] theorem LftLiveOptV_bound {Γ : LftCtx} {b : BoundLft} :
-    ¬ LftLiveOptV Γ (some (.bound b)) := by
-  rintro ⟨a, ha, -⟩
-  exact LftVar.ofOpt_ne_some_bound ha.symm
+    LftLiveOptV Γ (some (.bound b)) := trivial
 
-@[simp] theorem LftLiveNonemptyV_none {Γ : LftCtx} : ¬ LftLiveNonemptyV Γ none := by
-  rintro ⟨a, ha, h⟩
-  rw [eq_comm, LftVar.ofOpt_eq_none] at ha
-  subst ha
-  exact h
+@[simp] theorem LftLiveNonemptyV_none {Γ : LftCtx} : ¬ LftLiveNonemptyV Γ none :=
+  id
 
 @[simp] theorem LftLiveNonemptyV_free {Γ : LftCtx} {α : Lifetime} :
     LftLiveNonemptyV Γ (some (.free α)) ↔ LftLive Γ α :=
   LftLiveNonemptyV_ofOpt (a := some α)
 
 @[simp] theorem LftLiveNonemptyV_bound {Γ : LftCtx} {b : BoundLft} :
-    ¬ LftLiveNonemptyV Γ (some (.bound b)) := by
-  rintro ⟨a, ha, -⟩
-  exact LftVar.ofOpt_ne_some_bound ha.symm
+    LftLiveNonemptyV Γ (some (.bound b)) := trivial
 
 theorem LftLiveOptV.toFree? {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptV Γ α) :
     LftLiveOpt Γ (LftVar.toFree? α) := by
-  obtain ⟨a, rfl, h⟩ := h
-  rw [LftVar.toFree?_ofOpt]
-  exact h
+  match α, h with
+  | some (.bound _), _ => exact Or.inl rfl
+  | none, h => exact h
+  | some (.free _), h => exact h
 
 theorem LftLiveNonemptyV.toFree? {Γ : LftCtx} {α : Option LftVar}
-    (h : LftLiveNonemptyV Γ α) : LftLiveNonempty Γ (LftVar.toFree? α) := by
+    (h : LftLiveNonemptyV Γ α) (hcl : LftVar.Closed α) :
+    LftLiveNonempty Γ (LftVar.toFree? α) := by
+  match α, h, hcl with
+  | some (.bound ⟨_, _⟩), _, hcl => exact absurd hcl (by simp [LftVar.Closed, LftVar.ClosedIn])
+  | none, h, _ => exact h
+  | some (.free _), h, _ => exact h
+
+theorem LftLiveNonemptyV.toLftLiveOptV {Γ : LftCtx} {α : Option LftVar}
+    (h : LftLiveNonemptyV Γ α) : LftLiveOptV Γ α := by
+  match α, h with
+  | some (.bound _), _ => trivial
+  | none, h => exact h.elim
+  | some (.free _), h => exact Or.inr h
+
+/-- Validity of an optional lifetime of a type, as seen by the inductive
+    judgements whose lifetime metavariables are optional free lifetimes (e.g.
+    `Value.noLifetimeFor`): it is an optional *free* lifetime (`LftVar.ofOpt`)
+    which is valid (a bound lifetime is not valid). -/
+def LftLiveOptF (Γ : LftCtx) (α : Option LftVar) : Prop :=
+  ∃ a, α = LftVar.ofOpt a ∧ LftLiveOpt Γ a
+
+@[simp] theorem LftLiveOptF_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
+    LftLiveOptF Γ (LftVar.ofOpt a) ↔ LftLiveOpt Γ a := by
+  constructor
+  · rintro ⟨b, hb, h⟩
+    rw [LftVar.ofOpt_inj] at hb
+    exact hb ▸ h
+  · intro h
+    exact ⟨a, rfl, h⟩
+
+@[simp] theorem LftLiveOptF_bound {Γ : LftCtx} {b : BoundLft} :
+    ¬ LftLiveOptF Γ (some (.bound b)) := by
+  rintro ⟨a, ha, -⟩
+  exact LftVar.ofOpt_ne_some_bound ha.symm
+
+theorem LftLiveOptF.closed {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptF Γ α) :
+    LftVar.Closed α := by
+  obtain ⟨a, rfl, -⟩ := h
+  exact LftVar.closed_ofOpt a
+
+theorem LftLiveOptF.toV {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptF Γ α) :
+    LftLiveOptV Γ α := by
   obtain ⟨a, rfl, h⟩ := h
-  rw [LftVar.toFree?_ofOpt]
-  exact h
+  exact LftLiveOptV_ofOpt.mpr h
 
-theorem LftLiveOptV.closed {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptV Γ α) :
-    LftVar.Closed α := by
-  obtain ⟨a, rfl, -⟩ := h
-  exact LftVar.closed_ofOpt a
-
-theorem LftLiveNonemptyV.closed {Γ : LftCtx} {α : Option LftVar} (h : LftLiveNonemptyV Γ α) :
-    LftVar.Closed α := by
-  obtain ⟨a, rfl, -⟩ := h
-  exact LftVar.closed_ofOpt a
-
+theorem LftLiveOptV.toF {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptV Γ α)
+    (hcl : LftVar.Closed α) : LftLiveOptF Γ α := by
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hcl
+  exact LftLiveOptF_ofOpt.mpr (LftLiveOptV_ofOpt.mp h)
 
 /-- Opening a binder does not change an optional free lifetime. -/
 @[simp] theorem LftVar.bind_openLft_ofOpt (k : Nat) (βs : List (Option Lifetime))

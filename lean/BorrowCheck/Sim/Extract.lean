@@ -40,7 +40,7 @@ theorem CallInit.toProgramInit {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     rename_i f_d' inputs locals vs σ vars
     obtain rfl := hf.unique hf'
     subst hinputs hlocals hσ hb hvars
-    rw [hlft, hty, BC.Subst.ofParams_nil] at halloc ⊢
+    simp only [BC.FunDecl.substParams, hlft, hty, List.map_nil, BC.Subst.ofParams_nil] at halloc ⊢
     have hv0 : vs = [.lit (.int .u32 v_u32.toBitVec)] := by
       rw [hin] at hvs
       match vs, hvs with

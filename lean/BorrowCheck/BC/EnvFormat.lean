@@ -54,7 +54,7 @@ private def delabArg (i : Nat) : Delab :=
 private def delabExpr (e : Expr) : DelabM Term :=
   withTheReader SubExpr (fun s => { s with expr := e }) delab
 
-/-- Strip the coercions `LftVar.ofOpt` and `LftVar.free` of a lifetime of a type. -/
+/-- Strip the coercions `LftVar.ofOpt` and `LftVar.free` of a lifetime variable. -/
 private partial def stripLftVarCoe (e : Expr) : Expr :=
   if e.isAppOfArity ``BorrowCheck.BC.LftVar.ofOpt 1 then
     stripLftVarCoe e.getAppArgs[0]!

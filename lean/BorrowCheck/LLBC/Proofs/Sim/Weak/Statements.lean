@@ -159,7 +159,7 @@ theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.consAnon v Ωhole) := by
       simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
         herase.consAnonList (held := [v])
-    have hmoved := hwHeld.weak_extract hs.1 hrHeld (.refl rfl) (hs.1.read hrHeld).toBCWF
+    have hmoved := hwHeld.weak_extract hs.1 hrHeld (.refl) (hs.1.read hrHeld).toBCWF
     have hswapped := hmoved.swap_heads
     have hrestore : EnvWrite (Env.consAnon old Ω') ⟨π.pos + 1, π.projs⟩
         (.bot none old.toBC) (Env.consAnon old Ωhole) := by

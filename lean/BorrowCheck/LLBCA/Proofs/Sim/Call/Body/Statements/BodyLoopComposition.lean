@@ -1,13 +1,14 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcome
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
 theorem loop_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ Ξ_f : BC.LftCtx} {σ : BC.Subst} {Ω Ω_f : BC.Env}
+    {Γ Ξ Ξ_f : BC.LftCtx} {σ : BC.RenSubst} {Ω Ω_f : BC.Env}
     {b : BC.Block} {Out_b Out_b' : Set BC.Outcome}
     (hle : (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ_f σ.applyLft))
     (hsub : BC.EnvSubtype D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω_f))
@@ -25,16 +26,13 @@ theorem loop_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       (.loop (BC.Block.subst σ b)) Out ∧
       ∀ o ∈ Out, SourceOutcome D f_d Γ σ {q | ∃ p ∈ Out_b, p.lift = some q} o := by
   refine ⟨{q | ∃ p ∈ Out_b', p.lift = some q}, ?_, ?_⟩
-  · refine .loop rfl hle hsub hall hbody ?_ ?_ rfl
-    · intro o ho r Ξ₀ Ω₀ he
-      subst o
-      obtain ⟨Ξ_s, Ω_s, hm, hΞ, hΩ, hsig, hw⟩ := (hwitness _ ho).preimage
-      exact hnonunit _ hm r Ξ_s Ω_s rfl
-    · intro o ho Ξ₀ Ω₀ he
-      subst o
-      obtain ⟨Ξ_s, Ω_s, hm, hΞ, hΩ, hsig, hw⟩ := (hwitness _ ho).preimage
-      rw [hΞ, hΩ]
-      exact hback Ξ_s Ω_s hm hsig hw
+  · refine .loop rfl hle hsub hall hbody ?_ rfl
+    intro r Ξ₀ Ω₀ ho
+    obtain ⟨Ξ_s, Ω_s, hm, hΞ, hΩ, hsig, hw⟩ := (hwitness _ ho).preimage
+    refine ⟨hnonunit _ hm r Ξ_s Ω_s rfl, fun hr => ?_⟩
+    subst hr
+    rw [hΞ, hΩ]
+    exact hback Ξ_s Ω_s hm hsig hw
   · intro o ho
     obtain ⟨p, hp, hl⟩ := ho
     exact (hwitness p hp).lift hl

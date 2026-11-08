@@ -41,7 +41,7 @@ private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ �
   intro γ hγ
   rcases Finset.mem_insert.mp hγ with h | h
   · subst h
-    simpa [BC.LftLiveOpt] using hβ
+    exact BC.LftLiveOpt_some.mpr hβ
   · exact hΑ γ h
 
 private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
@@ -57,8 +57,8 @@ private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
 private theorem insert_site {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} :
     ∃ γ ∈ insert (some β) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
-  ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl,
-    hiddenWrap_notDead (BC.LftLe.refl rfl) hβ⟩
+  ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl,
+    hiddenWrap_notDead (BC.LftLe.refl) hβ⟩
 
 private theorem Values.getElem?_eraseCyclicSets' {us vs : List Value}
     (h : Values.eraseCyclicSets us = Values.eraseCyclicSets vs) {i : Nat} {v : Value}

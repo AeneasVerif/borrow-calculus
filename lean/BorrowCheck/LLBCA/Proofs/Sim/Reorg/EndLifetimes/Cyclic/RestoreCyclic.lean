@@ -47,7 +47,7 @@ theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
       ∃ γ' ∈ Ω.alphaAt (Γ.killSet Alpha) π_l, BC.LftLe (Γ.killSet Alpha) γ γ' := by
   intro γ hγ
   cases γ with
-  | none => exact .inl .empty
+  | none => exact .inl (.empty rfl)
   | some g =>
       /- The coverage conjunct of the cyclic mutable loan, read at its place. -/
       rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.1 g hγ with
@@ -71,7 +71,7 @@ theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
         BC.LftLe (Γ.killSet Alpha) γ γ' := by
   intro γ hγ
   cases γ with
-  | none => exact .inl .empty
+  | none => exact .inl (.empty rfl)
   | some g =>
       /- The coverage conjunct of the cyclic reserved borrow, read at its place,
          is stated inside `filterLe β₀` already. -/

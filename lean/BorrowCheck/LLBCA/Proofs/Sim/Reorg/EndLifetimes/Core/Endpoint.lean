@@ -407,7 +407,7 @@ theorem BC.Env.EndLifetimes.write_left_llbca
 private theorem endLifetime_coe_endIf (Γ : BC.LftCtx) (α : Option Lifetime) :
     BC.LftCtx.endLft Γ (if BC.LftDead Γ α then none else α) = BC.LftCtx.endLft Γ α := by
   by_cases h : BC.LftDead Γ α
-  · rw [if_pos h, BC.LftCtx.endLft, if_pos BC.LftDead.empty, BC.LftCtx.endLft, if_pos h]
+  · rw [if_pos h, BC.LftCtx.endLft, if_pos (BC.LftDead.empty rfl), BC.LftCtx.endLft, if_pos h]
   · rw [if_neg h]
 
 private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
@@ -473,7 +473,7 @@ theorem DirectSimpleEnd.endTarget
       | false =>
           simp only [Value.toBC] at hold ⊢
           obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
-          exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc
+          exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hp hc
       | true =>
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resBorrow_observers (α := some α) hold rfl
@@ -484,7 +484,7 @@ theorem DirectSimpleEnd.endTarget
       intro target hold
       simp only [Value.toBC] at hold ⊢
       obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
-      exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc
+      exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hp hc
   | activatedResLoan hr hd hw =>
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold
@@ -508,7 +508,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hp hc)
   | cyclicMutBorrowKeep hread hmem hwrite =>
       /- A cyclic mutable borrow's BC image is a mutable borrow at its stored
          lifetime, so dropping that lifetime to `∅` is the same BC move as for a
@@ -521,7 +521,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hp hc)
   | deadShrBorrow hread hmem hwrite =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hmem h.valid)
       exact BC.Env.EndLifetimes.write_left_llbca
@@ -530,7 +530,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
         exact .shrBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hτ)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -538,7 +538,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
         exact .shrBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hτ)
   | @shrLoan π vis ℓ α v hread hmem hdead hwrite =>
       /- A hidden shared loan has no BC node, so its BC image does not move; a
          visible one is a BC shared loan at `α`. -/
@@ -551,7 +551,7 @@ theorem DirectSimpleEnd.endTarget
             simp only [Value.toBC] at hold ⊢
             obtain ⟨τ', rfl, hτ⟩ := hold.shrLoan_inv
             exact .shrLoanDead rfl
-              (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
+              (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hτ)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -560,7 +560,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hp hc)
   | fakeMutLoan hread hmem hdead hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -568,7 +568,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
         exact .mutLoanDead rfl
-          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hτ)
   | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hread hmem hdead hwrite =>
       /- A hidden cyclic mutable loan has no BC lifetime at all, so its BC image
          does not move; a visible one is a BC mutable loan at `α`. -/
@@ -581,7 +581,7 @@ theorem DirectSimpleEnd.endTarget
             simp only [Value.toBC] at hold ⊢
             obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
             exact .mutLoanDead rfl
-              (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
+              (by rw [endLifetime_coe_dead hdead]; rfl) (.empty rfl) hτ)
 
 theorem SimpleReorgEnd.endTarget
     {Γ : BC.LftCtx}

@@ -279,7 +279,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · simpa [Value.endHardShrBorrows, hmem] using
             (show (Value.deadShrBorrow none τ₀ τ none).AllValidLifetimes Γ
-              from ⟨trivial, hvalid.2.1, hvalid.2.2.2⟩)
+              from ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2.2⟩)
         · simpa [Value.endHardShrBorrows, hmem] using hvalid
     | deadShrBorrow α τ₀ τ inner =>
         cases inner with
@@ -340,12 +340,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         cases b with
         | false =>
             simpa only [Value.endHardShrBorrows, Value.toBC, Bool.false_eq_true, if_false] using
-              BC.SubtypeM.ifThenElse rfl rfl (.refl rfl) hc.subtypeBack
+              BC.SubtypeM.ifThenElse rfl rfl (.refl) hc.subtypeBack
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC, if_true] using
-              BC.SubtypeM.ifThenElse rfl rfl hc.subtypeBack (.refl rfl)
+              BC.SubtypeM.ifThenElse rfl rfl hc.subtypeBack (.refl)
     | resBorrow | cyclicResBorrow =>
-        exact ⟨hwf, .refl rfl, Value.SharedTransform.refl hwf.to_allowDead⟩
+        exact ⟨hwf, .refl, Value.SharedTransform.refl hwf.to_allowDead⟩
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hval.2.2.2.2.1 rfl
@@ -369,12 +369,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         cases res with
         | false =>
             cases vis with
-            | false => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
-            | true => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
+            | false => exact .reflOld (by simp only [Value.endHardShrBorrows, Value.toBC])
+            | true => exact .reflOld (by simp only [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
-              BC.SubtypeM.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)) (.refl rfl)
+              BC.SubtypeM.resLoan rfl rfl (.refl) (.refl) (.refl)
+                (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)) (.refl)
     | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hval.2.2.2.1 rfl
@@ -390,7 +390,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
           (.cyclicLoan vis ℓ Α_c β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
         cases vis with
-        | false | true => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
+        | false | true => exact .reflOld (by simp only [Value.endHardShrBorrows, Value.toBC])
     | activatedResLoan α p c β f current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.1 hval.2.2.1 rfl
@@ -399,7 +399,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               D Δ Γ Α allowDead :=
           ⟨hwf.1, hwf.2.1, hcurrent.wellFormed,
             HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.2⟩
-        exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
+        exact ⟨htarget, .reflOld (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedLoan α p c β f) hD
             hwf.to_allowDead htarget.to_allowDead⟩
     | activatedResBorrow α p β f current =>
@@ -410,14 +410,14 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               D Δ Γ Α allowDead :=
           ⟨hwf.1, hcurrent.wellFormed,
             HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2⟩
-        exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
+        exact ⟨htarget, .reflOld (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedBorrow α p β f) hD
             hwf.to_allowDead htarget.to_allowDead⟩
     | lit annotation lv =>
-        exact ⟨trivial, .refl rfl,
+        exact ⟨trivial, .refl,
           Value.SharedTransform.refl (Α := Α) (v := .lit annotation lv) trivial⟩
     | fnPtr f τs τ_fn τ_fn_0 =>
-        exact ⟨hwf, .refl rfl,
+        exact ⟨hwf, .refl,
           Value.SharedTransform.refl (Α := Α) (v := .fnPtr f τs τ_fn τ_fn_0) hwf.to_allowDead⟩
     | var name inner =>
         have hwrapWf : (Value.var name inner).WellFormed D Δ Γ Α allowDead := hwf
@@ -433,7 +433,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         · rw [hwhole]
           exact hwrapWf
         · rw [hwhole]
-          exact .refl rfl
+          exact .refl
         · rw [hwhole]
           exact Value.SharedTransform.refl hwrapWf.to_allowDead
     | tuple vs =>
@@ -478,10 +478,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 (Values.WellFormed.to_allowDead htargetWf)
         }
     | mutLoan vis ℓ α₀ α τ_f τs =>
-        exact ⟨hwf, .refl rfl,
+        exact ⟨hwf, .refl,
           Value.SharedTransform.refl hwf.to_allowDead⟩
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-        exact ⟨hwf, .refl rfl,
+        exact ⟨hwf, .refl,
           Value.SharedTransform.refl hwf.to_allowDead⟩
     | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current =>
         have hcurrent := ih (sizeOf current) (by
@@ -494,7 +494,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
           ⟨hwf.1, hwf.2.1, htype, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf,
-          .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+          .reflOld (by simp [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
             hwf.to_allowDead htargetWf.to_allowDead⟩
     | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
@@ -509,14 +509,14 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           ⟨hwf.1, hcompat, hwf.2.2.1, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
-            BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            BC.SubtypeM.mutBorrow rfl rfl (.refl) (.refl)
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
         cases inner with
         | none =>
-            exact ⟨hwf, .refl rfl,
+            exact ⟨hwf, .refl,
               Value.SharedTransform.refl hwf.to_allowDead⟩
         | some inner =>
             have hinner := ih (sizeOf inner) (by
@@ -540,7 +540,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               ⟨hwf.1, hwf.2.1, hwf.2.2.1, hwf.2.2.2.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2.1,
                 hwf.2.2.2.2.2.2.1, hforget, hcompat, hinner.wellFormed⟩
             exact ⟨htargetWf,
-              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+              .reflOld (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c hwf.to_allowDead
                 htargetWf.to_allowDead⟩
     | virtualMutLoan α₀ α inner τ_f τs =>
@@ -579,7 +579,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             hwf.2.2.2.1, hforget,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         exact ⟨htargetWf,
-          .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+          .reflOld (by simp [Value.endHardShrBorrows, Value.toBC]),
           hinner.shared.virtualMutLoan α₀ α τ_f τs
             hwf.to_allowDead htargetWf.to_allowDead⟩
     | fakeMutLoan α inner =>
@@ -588,7 +588,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           omega) (v := inner) hwf hval.2 rfl
         exact ⟨hinner.wellFormed, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
-            BC.SubtypeM.mutLoan rfl rfl (.refl rfl)
+            BC.SubtypeM.mutLoan rfl rfl (.refl)
               hinner.subtypeBack,
           hinner.shared.fakeMutLoan hD α hwf.to_allowDead
             hinner.wellFormed.to_allowDead⟩
@@ -611,7 +611,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               hinner.subtypeBack
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
-              BC.SubtypeM.shrLoan rfl rfl (.refl rfl)
+              BC.SubtypeM.shrLoan rfl rfl (.refl)
                 hinner.subtypeBack.of_empty_alpha
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
@@ -620,13 +620,13 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             .leDead hfixed hwf.1
           have htargetWf :
               (Value.deadShrBorrow none τ₀ τ none).WellFormed D Δ Γ Α allowDead :=
-            ⟨.empty, hwf.2.2.2, hwf.2.1, hwf.2.2.1, trivial⟩
+            ⟨(.empty rfl), hwf.2.2.2, hwf.2.1, hwf.2.2.1, trivial⟩
           exact ⟨by
               simpa [Value.endHardShrBorrows, hmem] using htargetWf,
             by
               simp only [Value.endHardShrBorrows, hmem, not_false_eq_true, ↓reduceIte,
                 Value.toBC]
-              exact .shrBorrow rfl rfl (.deadLe hcurrent) (.refl rfl),
+              exact .shrBorrow rfl rfl (.deadLe hcurrent) (.refl),
             by
               simpa [Value.endHardShrBorrows, hmem] using
                 Value.SharedTransform.killShrBorrow
@@ -635,13 +635,13 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               simpa [Value.endHardShrBorrows, hmem] using hwf,
             by
               simp only [Value.endHardShrBorrows, hmem, not_true_eq_false, ↓reduceIte]
-              exact .refl rfl,
+              exact .refl,
             by simpa [Value.endHardShrBorrows, hmem] using
               Value.SharedTransform.refl hwf.to_allowDead⟩
     | deadShrBorrow α τ₀ τ inner =>
         cases inner with
         | none =>
-            exact ⟨hwf, .refl rfl,
+            exact ⟨hwf, .refl,
               Value.SharedTransform.refl hwf.to_allowDead⟩
         | some inner =>
             have hinner := ih (sizeOf inner) (by
@@ -664,7 +664,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                     D Δ Γ Α allowDead :=
               ⟨hwf.1, hwf.2.1, hwf.2.2.1, hwf.2.2.2.1, hforget, hcompat, hinner.wellFormed⟩
             exact ⟨htargetWf,
-              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+              .reflOld (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.deadShrBorrow α τ₀ τ hwf.to_allowDead
                 htargetWf.to_allowDead⟩
     | box inner =>
@@ -679,7 +679,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | bot inner τ =>
         cases inner with
         | none =>
-            exact ⟨hwf, .refl rfl,
+            exact ⟨hwf, .refl,
               Value.SharedTransform.refl hwf.to_allowDead⟩
         | some inner =>
             have hinner := ih (sizeOf inner) (by
@@ -701,7 +701,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                     D Δ Γ Α allowDead :=
               ⟨hforget, hcompat, hinner.wellFormed, hwf.2.2.2⟩
             exact ⟨htargetWf,
-              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+              .reflOld (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf.to_allowDead
                 htargetWf.to_allowDead⟩
     | adt T n? cons αs τs vs =>
@@ -776,12 +776,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         cases cons with
         | false =>
             cases αs with
-            | none => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
-            | some lfts => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
+            | none => exact .reflOld (by simp [Value.endHardShrBorrows, Value.toBC])
+            | some lfts => exact .reflOld (by simp [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map, Value.toBC]
-            exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
+            exact .cons rfl rfl rfl (fun _ _ => .refl)
               (by simp)
               (fun k hk => by
                 have hkSource : k < vs.length := by simpa using hk

@@ -14,6 +14,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyTypeContext
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -25,10 +26,11 @@ theorem LftLiveNonempty.mapFreeV {Γ Γ' : LftCtx} {g : Option Lifetime → Opti
     (hg : ∀ a : Option Lifetime, LftLiveNonempty Γ a → LftLiveNonempty Γ' (g a))
     {α : Option LftVar} (h : LftLiveNonemptyV Γ α) :
     LftLiveNonemptyV Γ' (LftVar.mapFree g α) := by
-  obtain ⟨a, rfl, h⟩ := h
-  rcases a with _ | a
-  · exact ⟨g none, rfl, hg none h⟩
-  · exact ⟨g (some a), rfl, hg (some a) h⟩
+  rcases α with _ | (a | b)
+  · exact (LftLiveNonemptyV_none h).elim
+  · simp only [LftVar.mapFree, LftLiveNonemptyV_ofOpt]
+    exact hg (some a) (LftLiveNonemptyV_free.mp h)
+  · exact h
 
 theorem LftLiveNonempty.addLives {Γ : LftCtx} {βs : List Lifetime} {α : Option Lifetime}
     (h : LftLiveNonempty Γ α) : LftLiveNonempty (Γ.addLives βs) α := by
@@ -145,39 +147,14 @@ theorem Value.AllLiveLifetimes.mapOpt {Γ Γ' : LftCtx}
     rw [Value.mapOptLifetimes, Value.AllLiveLifetimes_ifThenElse]
     exact ⟨ih₀ Γ Γ' g hg h.1, ih₁ Γ Γ' g hg h.2⟩
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ Γ' g hg h
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
-      (Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes)) n
-    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono ((Finset.union_subset_union subset_rfl
-      (Value.lifetimes_subset_fullLifetimes _)).trans Finset.subset_union_left))
-    have hfr' := hfr.mono
-      (Y := Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes)
-      Finset.subset_union_right
-    obtain ⟨hlC, hlτs, hlτ⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
-      (τs := τs) (τ := τ)
-    have hnot : ∀ x, x ∈ (Value.fnPtr n C τs τ).fullLifetimes → ∀ β ∈ βs, β ≠ x :=
-      fun x hx β hβ hβx => hfr.not_mem hβ (hβx ▸ Finset.mem_union_left _
-        (Finset.mem_union_right _ hx))
-    have hg' := LftLiveNonempty.fixOn_addLives hg βs
-    have hcomp : ∀ v : Value, (∀ x ∈ v.fullLifetimes, x ∈ (Value.fnPtr n C τs τ).fullLifetimes) →
-        ((v.openBody (βs.map some)).mapOptLifetimes (Lifetime.fixOn βs g)).AllLiveLifetimes
-          (Γ'.addLives βs) →
-        ((v.mapOptLifetimes g).openBody (βs.map some)).AllLiveLifetimes (Γ'.addLives βs) := by
-      intro v hv hval
-      have hfix := Value.mapOptLifetimes_fixOn g (τ := v) fun β hβ hx => hnot _ (hv _ hx) β hβ rfl
-      rw [← hfix, Value.openBody, ← Lifetime.fixOn_map βs g, ← Value.mapOptLifetimes_openLft]
-      exact hval
+    intro n C τs τ ihτs ihτ _ Γ Γ' g hg h
+    obtain ⟨hC, hτs, hτ⟩ := Value.AllLiveLifetimes_fnPtr.mp h
     rw [Value.mapOptLifetimes, Value.AllLiveLifetimes_fnPtr]
-    refine ⟨βs, ?_, ?_, ?_, ?_⟩
-    · rw [← Value.mapOptLifetimes]
-      exact hfr'
-    · rw [← LftVarConstraint.mapFree_fixOn g (C := C) fun β hβ hx => hnot _ (hlC _ hx) β hβ rfl,
-        ← LftVarConstraint.mapFree_openBody _ (Lifetime.fixOn_map βs g)]
-      exact LftVarConstraint.AllLive.mapFree hg' hC
-    · intro x hx
-      obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
-      exact hcomp τ' (hlτs τ' hτ') ((ihop 0 (βs.map some)).1 τ' hτ' _ _ _ hg' (hτs τ' hτ'))
-    · exact hcomp τ hlτ ((ihop 0 (βs.map some)).2 _ _ _ hg' hτ)
+    refine ⟨fun c hc => ?_, fun x hx => ?_, ihτ Γ Γ' g hg hτ⟩
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact ⟨LftLiveNonempty.mapFreeV hg (hC c₀ hc₀).1, LftLiveNonempty.mapFreeV hg (hC c₀ hc₀).2⟩
+    · obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
+      exact ihτs τ' hτ' Γ Γ' g hg (hτs τ' hτ')
 
 /-- Live lifetimes are kept when more lifetimes are live. -/
 theorem Value.AllLiveLifetimes.mono {Γ Γ' : LftCtx}
@@ -194,17 +171,22 @@ theorem Value.AllLiveLifetimes.mono {Γ Γ' : LftCtx}
 theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
     (hcl : ∀ a, (ty a).ClosedIn []) :
     ∀ (τ : Value) {Γ : LftCtx}, (∀ a, (ty a).AllValidLifetimes Γ) →
-      τ.AllValidLifetimes Γ → (τ.subst ⟨id, ty⟩).AllValidLifetimes Γ := by
-  have hsh : (⟨id, ty⟩ : Subst).shift = ⟨id, ty⟩ := Subst.shift_eq_of_LC hcl
+      τ.AllValidLifetimes Γ → (τ.subst (⟨id, ty⟩ : RenSubst)).AllValidLifetimes Γ := by
+  have hsh : (⟨id, ty⟩ : RenSubst).shift = ⟨id, ty⟩ := RenSubst.shift_eq_of_LC hcl
+  have hfun : LftVar.subst ((⟨id, ty⟩ : RenSubst) : Subst) = id :=
+    funext fun α => by
+      rw [RenSubst.lftVar_subst]
+      show Option.map (LftVar.rename id) α = α
+      simp [LftVar.rename_id_fun]
   have hopen : ∀ (v : Value) (βs : List Lifetime),
-      (v.subst ⟨id, ty⟩).openBody (βs.map some) = (v.openBody (βs.map some)).subst ⟨id, ty⟩ := by
+      (v.subst (⟨id, ty⟩ : RenSubst)).openBody (βs.map some) = (v.openBody (βs.map some)).subst (⟨id, ty⟩ : RenSubst) := by
     intro v βs
     rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
     simp [Function.comp_def]
   refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.subst]; exact .lit rfl
-  case var => intro a Γ hty _; simpa only [Value.subst] using hty a
+  case var => intro a Γ hty _; simpa only [Value.subst, RenSubst.toSubst_ty, RenSubst.applyTy] using hty a
   case symbolic => intros; simp only [Value.subst]; exact .symbolic rfl
   case bot => intros; simp only [Value.subst]; exact .bot rfl
   case tuple =>
@@ -217,32 +199,32 @@ theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
   case mutBorrow =>
     intro α τ_p τ_c ihp ihc Γ hty h
     rw [Value.AllValidLifetimes_mutBorrow] at h
-    rw [Value.subst, Value.AllValidLifetimes_mutBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_mutBorrow, hfun, id_eq]
     exact ⟨h.1, ihp hty h.2.1, ihc hty h.2.2⟩
   case shrBorrow =>
     intro α τ ih Γ hty h
     rw [Value.AllValidLifetimes_shrBorrow] at h
-    rw [Value.subst, Value.AllValidLifetimes_shrBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_shrBorrow, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case mutLoan =>
     intro α τ ih Γ hty h
     rw [Value.AllValidLifetimes_mutLoan] at h
-    rw [Value.subst, Value.AllValidLifetimes_mutLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_mutLoan, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case shrLoan =>
     intro α τ ih Γ hty h
     rw [Value.AllValidLifetimes_shrLoan] at h
-    rw [Value.subst, Value.AllValidLifetimes_shrLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_shrLoan, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case resLoan =>
     intro α τ_p τ_c β τ_f ihp ihc ihf Γ hty h
     rw [Value.AllValidLifetimes_resLoan] at h
-    rw [Value.subst, Value.AllValidLifetimes_resLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_resLoan, hfun, id_eq]
     exact ⟨h.1, h.2.1, ihp hty h.2.2.1, ihc hty h.2.2.2.1, ihf hty h.2.2.2.2⟩
   case resBorrow =>
     intro α τ_p β τ_f ihp ihf Γ hty h
     rw [Value.AllValidLifetimes_resBorrow] at h
-    rw [Value.subst, Value.AllValidLifetimes_resBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllValidLifetimes_resBorrow, hfun, id_eq]
     exact ⟨h.1, h.2.1, ihp hty h.2.2.1, ihf hty h.2.2.2⟩
   case box =>
     intro τ ih Γ hty h
@@ -252,13 +234,11 @@ theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
   case adt =>
     intro T αs τs ih Γ hty h
     rw [Value.AllValidLifetimes_adt] at h
-    rw [Value.subst, Value.AllValidLifetimes_adt, LftVar.rename_id_fun]
-    simp only [Option.map_id, List.mem_map]
-    refine ⟨?_, ?_⟩
-    · rintro _ ⟨a, ha, rfl⟩
-      exact h.1 a ha
-    · rintro _ ⟨τ, hτ, rfl⟩
-      exact ih τ hτ hty (h.2 τ hτ)
+    rw [Value.subst, Value.AllValidLifetimes_adt, hfun, List.map_id]
+    refine ⟨h.1, ?_⟩
+    simp only [List.mem_map]
+    rintro _ ⟨τ, hτ, rfl⟩
+    exact ih τ hτ hty (h.2 τ hτ)
   case cons =>
     intro T n τs υs _ ihυ Γ hty h
     rw [Value.AllValidLifetimes_cons] at h
@@ -272,50 +252,36 @@ theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
     rw [Value.subst, Value.AllValidLifetimes_ifThenElse]
     exact ⟨ih₀ hty h.1, ih₁ hty h.2⟩
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ hty h
-    have hCeq : (C.map fun c => (⟨c.shorter.map (LftVar.rename (⟨id, ty⟩ : Subst).lft),
-        c.longer.map (LftVar.rename (⟨id, ty⟩ : Subst).lft)⟩ : LftVarConstraint)) = C := by
-      simp [LftVar.rename_id_fun]
-    have heq : (Value.fnPtr n C τs τ).subst ⟨id, ty⟩ =
-        Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
-      simp only [Value.subst, hsh, hCeq]
-    rw [heq]
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) n
-    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
-    have hfr' : Fresh n βs (Γ.lifetimes ∪
-        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) :=
-      hfr.mono (fun x hx => by
-        rcases Finset.mem_union.mp hx with hx | hx
-        · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-        · exact Finset.mem_union_right _ hx)
-    have hty' : ∀ a, (ty a).AllValidLifetimes (Γ.addLives βs) := fun a =>
-      (hty a).mono (fun x hx => LftLive.addLives_iff.mpr (Or.inl hx))
-    rw [Value.AllValidLifetimes_fnPtr]
-    refine ⟨βs, hfr', hC, ?_, ?_⟩
-    · intro x hx
-      obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
-      rw [hopen]
-      exact (ihop 0 (βs.map some)).1 τ' hτ' hty' (hτs τ' hτ')
-    · rw [hopen]
-      exact (ihop 0 (βs.map some)).2 hty' hτ
+    intro n C τs τ ihτs ihτ _ Γ hty h
+    obtain ⟨hC, hτs, hτ⟩ := Value.AllValidLifetimes_fnPtr.mp h
+    rw [Value.subst, RenSubst.coe_shift, hsh, Value.AllValidLifetimes_fnPtr, hfun]
+    refine ⟨fun c hc => ?_, fun x hx => ?_, ihτ hty hτ⟩
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact hC c₀ hc₀
+    · obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
+      exact ihτs τ' hτ' hty (hτs τ' hτ')
 
 /-- The instantiation of type variables (lifetimes unchanged) by closed live types
     keeps lifetimes live. -/
 theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
     (hcl : ∀ a, (ty a).ClosedIn []) :
     ∀ (τ : Value) {Γ : LftCtx}, (∀ a, (ty a).AllLiveLifetimes Γ) →
-      τ.AllLiveLifetimes Γ → (τ.subst ⟨id, ty⟩).AllLiveLifetimes Γ := by
-  have hsh : (⟨id, ty⟩ : Subst).shift = ⟨id, ty⟩ := Subst.shift_eq_of_LC hcl
+      τ.AllLiveLifetimes Γ → (τ.subst (⟨id, ty⟩ : RenSubst)).AllLiveLifetimes Γ := by
+  have hsh : (⟨id, ty⟩ : RenSubst).shift = ⟨id, ty⟩ := RenSubst.shift_eq_of_LC hcl
+  have hfun : LftVar.subst ((⟨id, ty⟩ : RenSubst) : Subst) = id :=
+    funext fun α => by
+      rw [RenSubst.lftVar_subst]
+      show Option.map (LftVar.rename id) α = α
+      simp [LftVar.rename_id_fun]
   have hopen : ∀ (v : Value) (βs : List Lifetime),
-      (v.subst ⟨id, ty⟩).openBody (βs.map some) = (v.openBody (βs.map some)).subst ⟨id, ty⟩ := by
+      (v.subst (⟨id, ty⟩ : RenSubst)).openBody (βs.map some) = (v.openBody (βs.map some)).subst (⟨id, ty⟩ : RenSubst) := by
     intro v βs
     rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
     simp [Function.comp_def]
   refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
     ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.subst]; exact .lit rfl
-  case var => intro a Γ hty _; simpa only [Value.subst] using hty a
+  case var => intro a Γ hty _; simpa only [Value.subst, RenSubst.toSubst_ty, RenSubst.applyTy] using hty a
   case symbolic => intros; simp only [Value.subst]; exact .symbolic rfl
   case bot => intros; simp only [Value.subst]; exact .bot rfl
   case tuple =>
@@ -328,32 +294,32 @@ theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
   case mutBorrow =>
     intro α τ_p τ_c ihp ihc Γ hty h
     rw [Value.AllLiveLifetimes_mutBorrow] at h
-    rw [Value.subst, Value.AllLiveLifetimes_mutBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_mutBorrow, hfun, id_eq]
     exact ⟨h.1, ihp hty h.2.1, ihc hty h.2.2⟩
   case shrBorrow =>
     intro α τ ih Γ hty h
     rw [Value.AllLiveLifetimes_shrBorrow] at h
-    rw [Value.subst, Value.AllLiveLifetimes_shrBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_shrBorrow, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case mutLoan =>
     intro α τ ih Γ hty h
     rw [Value.AllLiveLifetimes_mutLoan] at h
-    rw [Value.subst, Value.AllLiveLifetimes_mutLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_mutLoan, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case shrLoan =>
     intro α τ ih Γ hty h
     rw [Value.AllLiveLifetimes_shrLoan] at h
-    rw [Value.subst, Value.AllLiveLifetimes_shrLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_shrLoan, hfun, id_eq]
     exact ⟨h.1, ih hty h.2⟩
   case resLoan =>
     intro α τ_p τ_c β τ_f ihp ihc ihf Γ hty h
     rw [Value.AllLiveLifetimes_resLoan] at h
-    rw [Value.subst, Value.AllLiveLifetimes_resLoan, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_resLoan, hfun, id_eq]
     exact ⟨h.1, h.2.1, ihp hty h.2.2.1, ihc hty h.2.2.2.1, ihf hty h.2.2.2.2⟩
   case resBorrow =>
     intro α τ_p β τ_f ihp ihf Γ hty h
     rw [Value.AllLiveLifetimes_resBorrow] at h
-    rw [Value.subst, Value.AllLiveLifetimes_resBorrow, LftVar.rename_id_fun, Option.map_id]
+    rw [Value.subst, Value.AllLiveLifetimes_resBorrow, hfun, id_eq]
     exact ⟨h.1, h.2.1, ihp hty h.2.2.1, ihf hty h.2.2.2⟩
   case box =>
     intro τ ih Γ hty h
@@ -363,13 +329,11 @@ theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
   case adt =>
     intro T αs τs ih Γ hty h
     rw [Value.AllLiveLifetimes_adt] at h
-    rw [Value.subst, Value.AllLiveLifetimes_adt, LftVar.rename_id_fun]
-    simp only [Option.map_id, List.mem_map]
-    refine ⟨?_, ?_⟩
-    · rintro _ ⟨a, ha, rfl⟩
-      exact h.1 a ha
-    · rintro _ ⟨τ, hτ, rfl⟩
-      exact ih τ hτ hty (h.2 τ hτ)
+    rw [Value.subst, Value.AllLiveLifetimes_adt, hfun, List.map_id]
+    refine ⟨h.1, ?_⟩
+    simp only [List.mem_map]
+    rintro _ ⟨τ, hτ, rfl⟩
+    exact ih τ hτ hty (h.2 τ hτ)
   case cons =>
     intro T n τs υs _ ihυ Γ hty h
     rw [Value.AllLiveLifetimes_cons] at h
@@ -383,39 +347,19 @@ theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
     rw [Value.subst, Value.AllLiveLifetimes_ifThenElse]
     exact ⟨ih₀ hty h.1, ih₁ hty h.2⟩
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ hty h
-    have hCeq : (C.map fun c => (⟨c.shorter.map (LftVar.rename (⟨id, ty⟩ : Subst).lft),
-        c.longer.map (LftVar.rename (⟨id, ty⟩ : Subst).lft)⟩ : LftVarConstraint)) = C := by
-      simp [LftVar.rename_id_fun]
-    have heq : (Value.fnPtr n C τs τ).subst ⟨id, ty⟩ =
-        Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
-      simp only [Value.subst, hsh, hCeq]
-    rw [heq]
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) n
-    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
-    have hfr' : Fresh n βs (Γ.lifetimes ∪
-        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) :=
-      hfr.mono (fun x hx => by
-        rcases Finset.mem_union.mp hx with hx | hx
-        · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-        · exact Finset.mem_union_right _ hx)
-    have hty' : ∀ a, (ty a).AllLiveLifetimes (Γ.addLives βs) := fun a =>
-      Value.AllLiveLifetimes.mono (fun x hx => LftLive.addLives_iff.mpr (Or.inl hx)) (hty a)
-    rw [Value.AllLiveLifetimes_fnPtr]
-    refine ⟨βs, hfr', hC, ?_, ?_⟩
-    · intro x hx
-      obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
-      rw [hopen]
-      exact (ihop 0 (βs.map some)).1 τ' hτ' hty' (hτs τ' hτ')
-    · rw [hopen]
-      exact (ihop 0 (βs.map some)).2 hty' hτ
-
+    intro n C τs τ ihτs ihτ _ Γ hty h
+    obtain ⟨hC, hτs, hτ⟩ := Value.AllLiveLifetimes_fnPtr.mp h
+    rw [Value.subst, RenSubst.coe_shift, hsh, Value.AllLiveLifetimes_fnPtr, hfun]
+    refine ⟨fun c hc => ?_, fun x hx => ?_, ihτ hty hτ⟩
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact hC c₀ hc₀
+    · obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hx
+      exact ihτs τ' hτ' hty (hτs τ' hτ')
 
 /-- **Validity under an instantiation.** A substitution sending live lifetimes to
     live lifetimes, and type variables to closed valid types, keeps lifetimes
     valid. -/
-theorem Value.AllValidLifetimes.subst {Γ Γ' : LftCtx} {σ : Subst}
+theorem Value.AllValidLifetimes.subst {Γ Γ' : LftCtx} {σ : RenSubst}
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (hlive : ∀ α, LftLive Γ α → LftLive Γ' (σ.lft α))
     (hty : ∀ a, (σ.ty a).AllValidLifetimes Γ') {τ : Value} (h : τ.AllValidLifetimes Γ) :
     (τ.subst σ).AllValidLifetimes Γ' := by
@@ -423,11 +367,11 @@ theorem Value.AllValidLifetimes.subst {Γ Γ' : LftCtx} {σ : Subst}
   refine Value.AllValidLifetimes.subst_ty (ty := σ.ty) hcl _ hty
     (Value.AllValidLifetimes.mapOpt (fun a ha => ?_) τ h)
   rcases a with _ | a
-  · trivial
-  · exact hlive a ha
+  · exact Or.inl rfl
+  · exact LftLiveOpt_some.mpr (hlive a (LftLiveOpt_some.mp ha))
 
 /-- **Liveness under an instantiation.** -/
-theorem Value.AllLiveLifetimes.subst {Γ Γ' : LftCtx} {σ : Subst}
+theorem Value.AllLiveLifetimes.subst {Γ Γ' : LftCtx} {σ : RenSubst}
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (hlive : ∀ α, LftLive Γ α → LftLive Γ' (σ.lft α))
     (hty : ∀ a, (σ.ty a).AllLiveLifetimes Γ') {τ : Value} (h : τ.AllLiveLifetimes Γ) :
     (τ.subst σ).AllLiveLifetimes Γ' := by
@@ -446,7 +390,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- The callee's lifetimes, valid in its context `Ξ`, stay valid after the call
     instantiation in the lifted context. -/
 theorem callee_allValid_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hcl : ∀ a, (σ.ty a).ClosedIn [])
@@ -459,7 +403,7 @@ theorem callee_allValid_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 
 /-- `callee_allValid_subst` for live lifetimes. -/
 theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {σ : BC.RenSubst} {τs : List BC.Value} {τ : BC.Value}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hcl : ∀ a, (σ.ty a).ClosedIn [])
@@ -499,7 +443,7 @@ theorem openedLftMap_morphism {Ξ Γ : BC.LftCtx} {g ρ : Lifetime → Lifetime}
       (Γ.extend βs' (C.map fun c => ⟨c.shorter.map (openedLftMap g ρ βs βs' ω),
         c.longer.map (openedLftMap g ρ βs βs' ω)⟩)) := by
   let g₀ : Lifetime → Lifetime := fun x => if g x ∈ βs' then ω else g x
-  have hωd : BC.LftDead Γ (some ω) := .mem hω
+  have hωd : BC.LftDead Γ (some ω) := .mem rfl hω
   have hcase : ∀ a : Option Lifetime,
       a.map g₀ = a.map g ∨ (a.map g₀ = some ω ∧ ∃ x, a = some x ∧ g x ∈ βs') := by
     rintro (_ | x)
@@ -520,7 +464,7 @@ theorem openedLftMap_morphism {Ξ Γ : BC.LftCtx} {g ρ : Lifetime → Lifetime}
     · rcases hcase b with hb | ⟨-, y, rfl, hy⟩
       · rw [ha, hb]; exact hm.le hab
       · refine .deadLe ?_
-        have hyd : BC.LftDead Ξ (some y) := .mem fun hl => hβ' _ hy (hlive y hl)
+        have hyd : BC.LftDead Ξ (some y) := .mem rfl fun hl => hβ' _ hy (hlive y hl)
         rw [ha]
         exact hm.dead (hyd.leDead hab)
     · rw [ha]; exact .deadLe hωd
@@ -554,10 +498,15 @@ theorem constraints_rename_id (C : List BC.LftVarConstraint) :
 theorem closeLft_subst_ty {ty : String → BC.Value} (hcl : ∀ a, (ty a).ClosedIn [])
     {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).fullLifetimes)
     (τ : BC.Value) :
-    ∀ k, (τ.closeLft k γs).subst ⟨id, ty⟩ = (τ.subst ⟨id, ty⟩).closeLft k γs := by
-  have hsh : (⟨id, ty⟩ : BC.Subst).shift = ⟨id, ty⟩ := BC.Subst.shift_eq_of_LC hcl
-  have hren : ∀ α : Option BC.LftVar, α.map (BC.LftVar.rename id) = α := by
-    intro α; rw [BC.LftVar.rename_id_fun, Option.map_id]; rfl
+    ∀ k, (τ.closeLft k γs).subst (⟨id, ty⟩ : BC.RenSubst) =
+      (τ.subst (⟨id, ty⟩ : BC.RenSubst)).closeLft k γs := by
+  have hsh : (⟨id, ty⟩ : BC.RenSubst).shift = ⟨id, ty⟩ := BC.RenSubst.shift_eq_of_LC hcl
+  have hren : BC.LftVar.subst ((⟨id, ty⟩ : BC.RenSubst) : BC.Subst) = id := by
+    funext α
+    rw [BC.RenSubst.lftVar_subst]
+    show Option.map (BC.LftVar.rename id) α = α
+    rw [BC.LftVar.rename_id_fun, Option.map_id]
+    rfl
   have hC : ∀ L : List BC.LftVarConstraint,
       L.map (fun c => (⟨c.shorter, c.longer⟩ : BC.LftVarConstraint)) = L := by
     intro L
@@ -568,7 +517,7 @@ theorem closeLft_subst_ty {ty : String → BC.Value} (hcl : ∀ a, (ty a).Closed
   | lit => intro k; simp only [BC.Value.subst, BC.Value.closeLft]
   | var a =>
       intro k
-      simp only [BC.Value.subst, BC.Value.closeLft]
+      simp only [BC.Value.subst, BC.Value.closeLft, BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy]
       have ho := BC.Value.openLft_of_LC (γs.map some) (ty a) [] k (hcl a) (Nat.zero_le _)
       conv_rhs => rw [← ho]
       exact (BC.Value.closeLft_openLft hnd (ty a) k (hfr a)).symm
@@ -579,19 +528,19 @@ theorem closeLft_subst_ty {ty : String → BC.Value} (hcl : ∀ a, (ty a).Closed
       congr 1
       exact List.map_congr_left (fun τ hτ => ih τ hτ k)
   | mutBorrow α p c ihp ihc =>
-      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihc k, hren]
-  | shrBorrow α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren]
-  | mutLoan α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren]
-  | shrLoan α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren]
+      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihc k, hren, id_eq]
+  | shrBorrow α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren, id_eq]
+  | mutLoan α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren, id_eq]
+  | shrLoan α τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k, hren, id_eq]
   | resLoan α p c β f ihp ihc ihf =>
-      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihc k, ihf k, hren]
+      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihc k, ihf k, hren, id_eq]
   | resBorrow α p β f ihp ihf =>
-      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihf k, hren]
+      intro k; simp only [BC.Value.subst, BC.Value.closeLft, ihp k, ihf k, hren, id_eq]
   | box τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k]
   | bot τ ih => intro k; simp only [BC.Value.subst, BC.Value.closeLft, ih k]
   | adt T αs τs ih =>
       intro k
-      simp only [BC.Value.subst, BC.Value.closeLft, List.map_map, Function.comp_def, hren]
+      simp only [BC.Value.subst, BC.Value.closeLft, List.map_map, Function.comp_def, hren, id_eq]
       congr 1
       exact List.map_congr_left (fun τ hτ => ih τ hτ k)
   | cons T n τs υs iht ihυ =>
@@ -602,7 +551,7 @@ theorem closeLft_subst_ty {ty : String → BC.Value} (hcl : ∀ a, (ty a).Closed
       · exact List.map_congr_left (fun υ hυ => ihυ υ hυ k)
   | fnPtr n C τs τ ihs ih =>
       intro k
-      simp only [BC.Value.subst, BC.Value.closeLft, List.map_map, Function.comp_def, hren, hsh,
+      simp only [BC.Value.subst, BC.Value.closeLft, List.map_map, Function.comp_def, hren, id_eq, BC.RenSubst.coe_shift, hsh,
         hC]
       congr 1
       · exact List.map_congr_left (fun τ' hτ' => ihs τ' hτ' (k + 1))

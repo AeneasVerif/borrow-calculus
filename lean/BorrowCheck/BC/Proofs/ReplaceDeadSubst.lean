@@ -39,10 +39,10 @@ theorem LftCtx.substDead_live_freshBelow (Γ : LftCtx) (γ : Lifetime) (a : Opti
   · exact ⟨γ, LftCtx.substDead_of_dead h, Finset.mem_insert_self _ _⟩
   · rw [LftCtx.substDead_of_not_dead h]
     rcases a with _ | l
-    · exact absurd .empty h
+    · exact absurd (.empty rfl) h
     · refine ⟨l, rfl, Finset.mem_insert_of_mem ?_⟩
       by_contra hl
-      exact h (.mem hl)
+      exact h (.mem rfl hl)
 
 /-- Replacing again, in `Γ.freshBelow γ`, leaves a replaced lifetime unchanged. -/
 theorem LftCtx.substDead_freshBelow_idem (Γ : LftCtx) (γ γ₂ : Lifetime) (a : Option Lifetime) :
@@ -51,7 +51,10 @@ theorem LftCtx.substDead_freshBelow_idem (Γ : LftCtx) (γ γ₂ : Lifetime) (a 
   rw [hl]
   refine LftCtx.substDead_of_not_dead fun hd => ?_
   cases hd with
-  | mem hn => exact hn hlive
+  | empty hdeq => cases hdeq
+  | mem hdeq hn =>
+      cases hdeq
+      exact hn hlive
 
 /-- The replaced form of a replaced type is itself. -/
 theorem Value.replaceDead_freshBelow_idem (Γ : LftCtx) (γ γ₂ : Lifetime) (τ : Value) :
@@ -66,12 +69,12 @@ theorem Value.replaceDead_freshBelow_idem (Γ : LftCtx) (γ γ₂ : Lifetime) (�
 theorem LftLe.replaceDead {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a b) (γ : Lifetime) :
     LftLe (Γ.freshBelow γ) (Γ.substDead γ a) (Γ.substDead γ b) := by
   induction h with
-  | refl he => exact .refl (congrArg _ he)
+  | refl he => exact .reflOld (congrArg _ he)
   | @assum x y hc =>
       have hx : ¬ LftDead Γ (some x) := fun hd => by
-        cases hd with | mem hn => exact hn (Γ.liveValid _ hc).1
+        exact LftDead.not_live hd (Γ.liveValid _ hc).1
       have hy : ¬ LftDead Γ (some y) := fun hd => by
-        cases hd with | mem hn => exact hn (Γ.liveValid _ hc).2
+        exact LftDead.not_live hd (Γ.liveValid _ hc).2
       rw [LftCtx.substDead_of_not_dead hx, LftCtx.substDead_of_not_dead hy]
       exact .assum (Finset.mem_union_left _ hc)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -79,13 +82,13 @@ theorem LftLe.replaceDead {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a 
       rw [LftCtx.substDead_of_dead hd]
       by_cases hy : LftDead Γ y
       · rw [LftCtx.substDead_of_dead hy]
-        exact .refl rfl
+        exact .refl
       · rw [LftCtx.substDead_of_not_dead hy]
         rcases y with _ | l
-        · exact absurd .empty hy
+        · exact absurd (.empty rfl) hy
         · have hl : l ∈ Γ.live := by
             by_contra hl
-            exact hy (.mem hl)
+            exact hy (.mem rfl hl)
           exact .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hl, rfl⟩))
 
 /-- Variance comparisons along `replace_dead`. -/

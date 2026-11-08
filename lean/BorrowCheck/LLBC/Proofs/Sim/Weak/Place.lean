@@ -16,7 +16,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hp with
   | base hnil hv =>
       subst hv
-      exact .refl rfl
+      exact .refl
   | ifThenElse hv hp ih =>
       rename_i π π' source child out s b other₀ other P k
       subst hv
@@ -44,7 +44,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hw := hs.read hr
       have hi := ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
-      exact (hi.trans hw.2.2).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
+      exact (hi.trans hw.2.2).trans (BC.Compat.resBorrow rfl (.refl)).symm
   | enterActivatedResLoan hv hp ih =>
       subst hv
       have hw := hs.read hr
@@ -69,7 +69,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               exact hi.trans (BC.Compat.mutLoan rfl (hcf.trans hf).symm).symm
       | true =>
           simp only [Value.toBC]
-          exact hi.trans (BC.Compat.resLoan rfl hw.2.1.symm (hcf.trans hf) (.refl rfl)).symm
+          exact hi.trans (BC.Compat.resLoan rfl hw.2.1.symm (hcf.trans hf) (.refl)).symm
   | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hc hp ih =>
       subst hv
       have hi := ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) hP
@@ -77,7 +77,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hi
       | true =>
           simp only [Value.toBC]
-          exact hi.trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
+          exact hi.trans (BC.Compat.shrLoan rfl (.refl)).symm
   | enterVirtualMutLoan hv hc hp ih =>
       subst hv
       have hw := hs.read hr
@@ -89,7 +89,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       have hi := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
-      exact hi.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
+      exact hi.trans (BC.Compat.mutLoan rfl (.refl)).symm
   | @cyclicMutLoan π π_b π' v v_c v' vis ℓ A α β tp₀ tp tc₀ tc tf ts P k hv hb hp ih =>
       subst hv
       obtain ⟨π_b, β₀, tp₀₀, tp₀, tc₀₀, tc₀, vc₀, hb₀, hc⟩ := hs.cmlToCmb hr
@@ -109,7 +109,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hw := hs.read hr
       have hi := ih (hr.append (.bot rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
-      exact (hi.trans hw.1).trans (BC.Compat.bot rfl (.refl rfl)).symm
+      exact (hi.trans hw.1).trans (BC.Compat.bot rfl (.refl)).symm
   | enterDeadMutBorrow hv hp ih =>
       subst hv
       have hw := hs.read hr

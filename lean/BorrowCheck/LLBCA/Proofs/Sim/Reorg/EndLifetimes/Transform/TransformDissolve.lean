@@ -299,7 +299,7 @@ private theorem Env.dissolve_mutLoanOrigin
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, vis, γ, σs,
       hwrite_b.returnBorrow_mutLoanOrigin hsource,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
+      .refl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl),
       .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
@@ -392,7 +392,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
   · obtain ⟨sourceCurrent, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hsource
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, .refl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     have hsourceUnique : v_c.MutBorrowUnique := by
@@ -423,7 +423,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
     obtain ⟨sourceCurrent₀, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hold
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent₀,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, .refl, .same rfl⟩
 
 private theorem Env.dissolve_shrLoanOriginOrFresh
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
@@ -496,7 +496,7 @@ theorem Env.dissolve_shrBorrowOrigin
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, γ, τ,
       hwrite_b.returnBorrow_shrBorrowOrigin hsource,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl, .refl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     obtain ⟨R₀, δ, σ, hsource, hbranches, hle, hsub⟩ :=
@@ -673,7 +673,7 @@ private theorem Env.dissolve_mutLoanTarget
     exact ⟨π, vis, γ, σs,
       (EnvWrite.read_disjoint hwrite_l
         ⟨hnotLoanPrefix, hnotReadPrefix⟩).mpr hread₁,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
+      .refl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl),
       .same rfl⟩
 
 private theorem Env.dissolve_mutBorrowTarget
@@ -733,7 +733,7 @@ private theorem Env.dissolve_mutBorrowTarget
       hwrite_l.mutBorrowTarget_outside
         hborrow₁ hnotLoanPrefix
     exact ⟨π, γ, σ_p, targetCurrent, hborrow₂,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl, .refl, .same rfl⟩
 
 /-- A cyclic mutable loan *other than the dissolved one* survives a dissolve.
     Unlike the give-back's cyclic transport, this one needs `hnotOuter`: the
@@ -847,7 +847,7 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
       δ, θ_p_0, θ_p, θ_c_0, θ_c, w_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      .refl rfl,
+      .refl,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩

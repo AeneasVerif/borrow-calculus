@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementComposit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementBranches
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RenamedStatements
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.InstantiatedStatements
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -180,7 +181,7 @@ theorem renamedCheckingBodyMap
 theorem fieldTypes_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {n : Nat}
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν ρ : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
@@ -252,7 +253,7 @@ theorem fieldTypes_instantiateRenamed_layout
 theorem unfold_cons_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {n : Nat}
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν ρ : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
@@ -293,7 +294,7 @@ theorem unfold_cons_instantiateRenamed_layout
 theorem instantiated_atomic_statement
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (κ : BC.LftCtx → BC.LftCtx) (ν ρ : SymbolId → SymbolId)
-    (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hD : D.WellFormed)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hσsym : ∀ a, (σ.applyTy a).symbols = ∅)

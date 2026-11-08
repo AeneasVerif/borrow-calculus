@@ -22,12 +22,12 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
   | base hp ht => exact (hn hp).elim
   | resLoan hv hp ht hi =>
       subst_vars
-      exact .some ⟨rfl, .refl rfl, .none, rfl⟩
+      exact .some ⟨rfl, .refl, .none, rfl⟩
   | cyclicResLoan hv hp ht hi =>
       subst_vars
       have hread := hr.after_child rfl
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback hsa.cyclicResLoan_child
-      exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht), rfl⟩
+      exact .some ⟨rfl, .refl, .some (fun ht => .transRule hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi

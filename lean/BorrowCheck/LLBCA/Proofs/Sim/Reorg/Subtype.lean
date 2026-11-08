@@ -1205,6 +1205,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
       Env.OuterFramesFrozen Γ (Ω.withCurFrame out) := by
   cases Ω_r' with
   | mk targets =>
+      rw [BC.EnvSubtype.iff_forall₂] at hsub
       change List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
@@ -1213,7 +1214,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
         retargetBindingsAux [] Ω.curFrame.bindings
           Ω.afterCurFrame.bindings targets Ω.loanSet hD
           Finset.Subset.rfl
-          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub hall
+          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub (fun p hp => hall p.1 p.2 hp)
       refine ⟨out, ?_, ?_, ?_,
         hinv.core.outerFrozen.withCurFrame out⟩
       · rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]

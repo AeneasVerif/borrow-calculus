@@ -222,7 +222,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases v with
       | ifThenElse s b v τ_i_0 τ =>
           obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
-          refine ⟨⟨hw', hw.2.1, ?_, hw.2.2.2⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
+          refine ⟨⟨hw', hw.2.1, ?_, hw.2.2.2⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl)⟩
           simpa only [CompatType, Value.strictView_toBC] using hw.2.2.1
       | lit | var | mutLoan | cyclicMutBorrow
       | shrBorrow | resBorrow =>
@@ -243,7 +243,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hct' : CompatType D w.strictView (.mutBorrow α p c) := by
                 simpa only [CompatType, Value.strictView_toBC] using hct
               exact ⟨⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf', hct', hc⟩,
-                fun Λ => .deadMutBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (.refl rfl)
+                fun Λ => .deadMutBorrowValue rfl rfl (BC.LftLe.refl) (.refl) (.refl)
                   (hs Λ) hf' hct'⟩
       | deadShrBorrow α τ₀ τ ov =>
           cases ov with
@@ -257,7 +257,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hct' : CompatType D w.strictView (.shrBorrow α τ) := by
                 simpa only [CompatType, Value.strictView_toBC] using hct
               exact ⟨⟨h₁, h₂, h₃, h₄, hf', hct', hc⟩,
-                fun Λ => .deadShrBorrowValue rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+                fun Λ => .deadShrBorrowValue rfl rfl (BC.LftLe.refl) (.refl)
                   (hs Λ) hf' hct'⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
           exact ⟨Value.WellFormed.fnPtr_toStrict hD hw hl, fun Λ => .refl rfl⟩
@@ -269,7 +269,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           refine ⟨⟨hw.1, ?_, hw.2.2.1, hc, hw.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.1
           · intro Λ
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _)
+            exact .mutBorrow rfl rfl (.refl) (.refl) (hs _)
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
@@ -279,31 +279,31 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
-            fun Λ => .virtualMutLoan rfl rfl (.refl rfl) ⟨[], by simp⟩ (hs Λ)
+            fun Λ => .virtualMutLoan rfl rfl (.refl) ⟨[], by simp⟩ (hs Λ)
               hw.2.2.2.1 ht hf.of_empty_alpha⟩
       | fakeMutLoan α c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl.2 hi rfl
-          exact ⟨hc, fun Λ => .fakeMutLoan rfl rfl (.refl rfl) (hs Λ)⟩
+          exact ⟨hc, fun Λ => .fakeMutLoan rfl rfl (.refl) (hs Λ)⟩
       | shrLoan vis ℓ α c =>
           cases vis with
           | false =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 hl.2 hi rfl
               cases α with
               | none =>
-                  exact ⟨hc, fun Λ => .shrLoanDeadLeft rfl .empty (hs _)⟩
+                  exact ⟨hc, fun Λ => .shrLoanDeadLeft rfl (.empty rfl) (hs _)⟩
               | some a =>
                   have hhidden : ∃ β ∈ Α, BC.LftLe Γ (some a) β ∧ ¬ BC.LftDead Γ β := by
                     rcases hw.1 rfl with hd | hb
-                    · exact (hd.2.not_live hl.1).elim
+                    · exact (hd.2.not_live (BC.LftLiveOpt_some.mp hl.1)).elim
                     · exact hb
                   exact ⟨⟨fun _ => Or.inr hhidden, hc⟩,
-                    fun Λ => .shrLoan rfl rfl (.refl rfl)
+                    fun Λ => .shrLoan rfl rfl (.refl)
                       (fun _ => Or.inr ⟨hhidden.choose, hhidden.choose_spec.1,
                         hhidden.choose_spec.2.1⟩) (hs _)⟩
           | true =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 hl.2 hi rfl
               exact ⟨⟨by simp, hc⟩,
-                fun Λ => .shrLoan rfl rfl (.refl rfl) (by simp) (hs _)⟩
+                fun Λ => .shrLoan rfl rfl (.refl) (by simp) (hs _)⟩
       | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
@@ -318,7 +318,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1
           · intro Λ
-            exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hs _)
+            exact .resLoan rfl rfl (.refl) (.refl) (.refl) (hs _)
               ⟨[], by simp⟩ hw.2.2.2.2.2.2.1 (fun hv => (hhidden hv).1)
               (fun hv => (hhidden hv).2.2) (fun hv => (hhidden hv).2.1)
               hw.2.2.2.2.2.2.2.2.1
@@ -328,13 +328,13 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have ht : HasType D Δ Γ Α l.strictView (.mutLoan β f) := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.2
           exact ⟨⟨hw.1, hw.2.1, hc, ht⟩,
-            fun Λ => .activatedResLoan rfl rfl (.refl rfl) hw.1 (hs Λ) ht⟩
+            fun Λ => .activatedResLoan rfl rfl (.refl) hw.1 (hs Λ) ht⟩
       | activatedResBorrow α p β f b =>
           obtain ⟨hc, hs⟩ := ih (sizeOf b) (by simp at hsize; omega) (v := b)
             hw.2.1 hl.2.2.1 hi rfl
           have ht : HasType D Δ Γ Α b.strictView (.mutBorrow β f p) := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2
-          exact ⟨⟨hw.1, hc, ht⟩, fun Λ => .activatedResBorrow rfl rfl (.refl rfl) (hs Λ) ht⟩
+          exact ⟨⟨hw.1, hc, ht⟩, fun Λ => .activatedResBorrow rfl rfl (.refl) (hs Λ) ht⟩
       | box c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl hi rfl
           exact ⟨hc, fun Λ => .box rfl rfl (hs Λ)⟩
@@ -348,7 +348,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hcompat : CompatType D c.strictView τ := by
                 simpa only [CompatType, Value.strictView_toBC] using hw.2.1
               exact ⟨⟨hf, hcompat, hc, hw.2.2.2⟩,
-                fun Λ => .botBotValue rfl rfl (.refl rfl) (hs Λ) hf hcompat⟩
+                fun Λ => .botBotValue rfl rfl (.refl) (hs Λ) hf hcompat⟩
       | tuple vs =>
           have hfields : ∀ i (hi : i < vs.length),
               vs[i].strictView.WellFormed D Δ Γ Α false ∧
@@ -402,8 +402,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC] using
                 htyped hc i (by simpa only [strictView_list_map, List.length_map] using hi') hif
           · intro Λ
-            refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl)
-              (fun as as' h₀ h₁ => by cases h₀; cases h₁; exact .refl rfl)
+            refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl)
+              (fun as as' h₀ h₁ => by cases h₀; cases h₁; exact .refl)
               (by simp [strictView_list_map]) ?_ ?_
             · intro i hi'
               simpa only [strictView_list_map, List.getElem_map] using (hfields i hi').2 _
@@ -412,10 +412,14 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               | none => simp [hc] at hshape
               | some as =>
                   refine ⟨Td, as, rfl, hd, hα as rfl, htag, ?_⟩
-                  intro fields he i hi' hif
-                  simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC] using
-                    (hfield fields he).2.2 hc i
-                      (by simpa only [strictView_list_map, List.length_map] using hi') hif
+                  intro σ hσ i hi' hif
+                  subst hσ
+                  simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC,
+                    BC.TypeDecl.fieldTypes, BC.Constructor.types, Option.getD_some] using
+                    (hfield _ rfl).2.2 hc i
+                      (by simpa only [strictView_list_map, List.length_map] using hi')
+                      (by simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map]
+                        using hif)
 
 end BorrowCheck.LLBCA
 

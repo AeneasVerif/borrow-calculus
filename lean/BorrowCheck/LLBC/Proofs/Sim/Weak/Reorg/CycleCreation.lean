@@ -34,7 +34,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hnBorrow :
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').WeakWellFormed D Δ :=
     have hcore := hbwf.2.1.sharedCore_compat
-    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBCWF, hbwf.2.2.2.1,
+    ⟨hbwf.1.symm.trans hvcCompat, .refl, hv', hbwf.2.2.1, hv'.toBCWF, hbwf.2.2.2.1,
       hbwf.2.2.2.2, hcore.trans hvcCompat,
       hbwf.2.1.sharedCoreWF hs.declsWf⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =

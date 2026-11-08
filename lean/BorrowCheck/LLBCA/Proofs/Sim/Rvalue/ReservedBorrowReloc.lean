@@ -281,13 +281,13 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp only [Value.resLoan.injEq] at hv
         rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
         exact ⟨⟨0, []⟩, true, _, _, _, _, _, [],
-          .base rfl (.base rfl rfl), .refl rfl, .refl rfl⟩
+          .base rfl (.base rfl rfl), .refl, .refl⟩
   · intro π res_b k a₀ a b₀ b p f₀ f ts hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · simp only [borrow, Value.resBorrow.injEq] at hv
       rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨⟨i + 1, P⟩, true, true, _, _, _, _, [], current,
-        consAnon_envRead_succ.mpr hnewread, .refl rfl, .refl rfl⟩
+        consAnon_envRead_succ.mpr hnewread, .refl, .refl⟩
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hq with
         ⟨q₀, hq₀, hb⟩ | ⟨he, hv⟩
       · obtain ⟨q_l, res, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := hwf.rbToRl hb

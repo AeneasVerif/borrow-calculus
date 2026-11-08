@@ -100,7 +100,7 @@ theorem Write.refine_cyclicBase_repr
       exact ⟨rfl, .inl rfl, ih (hread.after_child rfl) rfl⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, .refl rfl, ih (hread.after_child rfl) rfl⟩
+      exact ⟨rfl, .refl, ih (hread.after_child rfl) rfl⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       exact CyclicReprList.set hget (ih (hread.after_child (by simpa [Value.childAt] using hget)) rfl)
@@ -138,7 +138,7 @@ theorem cyclicResBorrow_refine_local
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
     | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1
-    | cons head tail => exact .refl rfl
+    | cons head tail => exact .refl
   have hlastS := hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)
   have hlastC := (hlastS.closed_iff hD).mp hw.2.2.2.2.2.2.1.closed
   have hlastW := (hlastS.wellFormedL_iff hD hw.2.2.2.2.2.2.1.closed).mp hw.2.2.2.2.2.2.1.toL
@@ -150,7 +150,7 @@ theorem cyclicResBorrow_refine_local
     hw.2.2.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
+  exact .mutBorrow rfl rfl (.refl) (.refl) (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -182,7 +182,7 @@ theorem cyclicResBorrow_rebase_local
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
     | nil => exact hs
-    | cons head tail => exact .refl rfl
+    | cons head tail => exact .refl
   have hlastW := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormedL_iff hD).mp
     hw.2.2.2.2.2.2.1.toL
   have hcomp := hback.toCompatRec hD ((hback.wellFormedL_iff hD).mpr hlastW)
@@ -190,7 +190,7 @@ theorem cyclicResBorrow_rebase_local
     hw.2.2.2.2.2.2.2⟩, ?_⟩
   intro Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.refl) (.refl)
     (hback.mono_alpha (Finset.empty_subset _))
 
 theorem Write.rebase_cyclicBase_image
@@ -205,10 +205,10 @@ theorem Write.rebase_cyclicBase_image
   refine hw.subtype_back_at hr ?_ hsw
   intro Α
   simp only [Value.toBC]
-  apply BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  apply BC.SubtypeM.mutBorrow rfl rfl (.refl) (.refl)
   cases suffix with
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
-  | cons head tail => exact .refl rfl
+  | cons head tail => exact .refl
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -238,7 +238,7 @@ theorem Write.rebase_cyclicBase_forgettable
           cases suffix with
           | cons head tail => exact hfb
           | nil =>
-              exact .subtype (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+              exact .subtype (.mutBorrow rfl rfl (.refl) (.refl)
                 (hs.mono_alpha (Finset.empty_subset _))) hfb
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv

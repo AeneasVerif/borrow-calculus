@@ -60,7 +60,7 @@ theorem store_held_result
       obtain ⟨Ω_b, hbot⟩ := writeExists_of_place hp (.bot none τ_dest)
       have hwMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon old (Env.consAnon v Ω_b)) :=
         wf_move_relocate hwf
-          hto_old (.refl rfl) (hto_old ▸ (hw_old.weak hD).toBCWF) (hbot.consAnonList (held := [v]))
+          hto_old (.refl) (hto_old ▸ (hw_old.weak hD).toBCWF) (hbot.consAnonList (held := [v]))
           (Env.UnfoldedPath.consAnonList (held := [v]) hup) (hmut.consAnonList (held := [v])) hnb
       have hwSwapped := hwMoved.swap_heads
       cases hwl with

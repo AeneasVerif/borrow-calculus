@@ -370,12 +370,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       subst hv
       subst hp
       exact Or.inr ⟨_, _, _, Or.inr rfl, hi, hs,
-        .transRule hshared (.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))⟩
+        .transRule hshared (.mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl))⟩
   | enterSharedLoan hv hk hp hi hs =>
       subst hv
       subst hp
       exact Or.inr ⟨_, _, _, Or.inl rfl, hi, hs,
-        .transRule hshared (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))⟩
+        .transRule hshared (.sharedShrLoanLeftOld rfl rfl rfl (.refl))⟩
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -519,10 +519,10 @@ theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
   | nil =>
       simp at hτ
       subst τ
-      exact .refl rfl
+      exact .refl
   | cons τ₁ τs ih =>
       rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact .refl rfl
+      · exact .refl
       · exact BC.Subtype.trans hseq.1 (ih hseq.2 hτ)
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
@@ -569,7 +569,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     (∃ α p β f, σ = .resBorrow α p β f ∧ BC.LftDead Γ (BC.LftVar.toFree? β)) := by
   by_cases hd : BC.LftDead Γ β
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-      (Or.inl ⟨hd, .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h⟩)))))
+      (Or.inl ⟨hd, .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) h⟩)))))
   · have hb := sharedAccessBlocked_transport h (by
       simp only [sharedAccessBlocked, sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hdead => (hd hdead).elim)
@@ -583,11 +583,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     | mutLoan α τ =>
         refine Or.inl ⟨α, τ, rfl, Or.inr fun b hb hdα => ?_⟩
         subst hb
-        exact .transRule h (.mutLoanDeadLeft rfl rfl (by decide) hdα (.refl rfl))
+        exact .transRule h (.mutLoanDeadLeftOld rfl rfl (by decide) hdα (.refl))
     | shrLoan α τ =>
         refine Or.inr (Or.inl ⟨α, τ, rfl, fun r hr => ?_⟩)
         subst hr
-        exact .transRule h (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
+        exact .transRule h (.sharedShrLoanLeftOld rfl rfl rfl (.refl))
     | bot τ => exact Or.inr (Or.inr (Or.inl ⟨τ, rfl⟩))
     | mutBorrow α tp tc =>
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
@@ -680,15 +680,15 @@ theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : AccessFuel Γ n σ P k τ Pi) : BC.Access Γ σ P k τ Pi := by
   induction h with
-  | enterReservedLoan hv hl hk hp hPi hi ih => exact .enterReservedLoan hv hl hk hp hPi ih
-  | base hp hτ hp' => exact .base hp hτ hp'
+  | enterReservedLoan hv hl hk hp hPi hi ih => exact .enterReservedLoanOld hv hl hk hp hPi ih
+  | base hp hτ hp' => exact .baseOld hp hτ hp'
   | derefBox hv hp hp' _ ih => exact .derefBox hv hp hp' ih
-  | derefMutBorrow hv hp hp' hallow _ ih => exact .derefMutBorrow hv hp hp' hallow ih
-  | derefSharedBorrow hv hp hp' hallow _ ih => exact .derefSharedBorrow hv hp hp' hallow ih
-  | enterMutableLoan hv hd hp hp' _ ih => exact .enterMutableLoan hv hd hp hp' ih
-  | enterSharedLoan hv hk hp hp' _ ih => exact .enterSharedLoan hv hk hp hp' ih
-  | fieldTuple hv hl hp hp' _ ih => exact .fieldTuple hv hl hp hp' ih
-  | fieldCons hv hl hp hp' _ ih => exact .fieldCons hv hl hp hp' ih
+  | derefMutBorrow hv hp hp' hallow _ ih => exact .derefMutBorrowOld hv hp hp' hallow ih
+  | derefSharedBorrow hv hp hp' hallow _ ih => exact .derefSharedBorrowOld hv hp hp' hallow ih
+  | enterMutableLoan hv hd hp hp' _ ih => exact .enterMutableLoanOld hv hd hp hp' ih
+  | enterSharedLoan hv hk hp hp' _ ih => exact .enterSharedLoanOld hv hk hp hp' ih
+  | fieldTuple hv hl hp hp' _ ih => exact .fieldTupleOld hv hl hp hp' ih
+  | fieldCons hv hl hp hp' _ ih => exact .fieldConsOld hv hl hp hp' ih
 
 theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
@@ -723,15 +723,15 @@ theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   induction h with
   | base hp hτ _ =>
       subst hp hτ
-      exact ⟨rfl, .refl rfl⟩
+      exact ⟨rfl, .refl⟩
   | enterMutableLoan he hd hp _ _ ih =>
       subst he hp
       obtain ⟨hP, hs⟩ := ih (hv (by simpa only [BC.LftVar.toFree?_monadLift] using hd))
-      exact ⟨hP, .transRule (.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)) hs⟩
+      exact ⟨hP, .transRule (.mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl)) hs⟩
   | enterSharedLoan he _ hp _ _ ih =>
       subst he hp
       obtain ⟨hP, hs⟩ := ih hv
-      exact ⟨hP, .transRule (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)) hs⟩
+      exact ⟨hP, .transRule (.sharedShrLoanLeftOld rfl rfl rfl (.refl)) hs⟩
   | enterReservedLoan he hl _ _ _ _ _ =>
       subst he
       exact (hl.not_dead (by simpa only [BC.LftVar.toFree?_monadLift] using hv.1)).elim

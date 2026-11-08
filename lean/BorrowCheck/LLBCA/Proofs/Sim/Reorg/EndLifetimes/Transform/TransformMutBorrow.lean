@@ -55,7 +55,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p target).toBC
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC := by
       simpa only [Value.toBC] using
-        BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl rfl)
+        BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl)
           (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
@@ -138,7 +138,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
        filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+        BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl) (.refl)
           h.subtypeBack.of_empty_alpha
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
     placeEval := ?_
@@ -238,7 +238,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl,
-        rfl, .refl rfl, .refl rfl⟩
+        rfl, .refl, .refl⟩
     · obtain ⟨R', γ, σ'_p, current', htarget,
           htrace, hle, hpromise⟩ :=
         h.mutBorrowTargets.read hinner

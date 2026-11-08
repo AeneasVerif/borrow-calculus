@@ -150,7 +150,7 @@ theorem Forgettable.overwritable_of_wellFormed
             have hβ : β = none := by
               cases β with
               | none => rfl
-              | some β => exact (hdead.not_live hal.1).elim
+              | some β => exact (hdead.not_live (BC.LftLiveOpt_some.mp hal.1)).elim
             have hreadEmpty : EnvRead Ω π (.shrLoan vis ℓ none v_inner) := by
               simpa only [hβ] using hr
             have hno : Ω.NoSharedBorrowFor ℓ := by

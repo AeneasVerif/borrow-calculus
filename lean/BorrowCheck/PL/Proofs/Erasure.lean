@@ -200,11 +200,11 @@ theorem EvalOp.erase_aux {D : BC.DeclCtx} {B : State} {b₀ : BlockId}
       obtain ⟨u, hu, hmu⟩ := Values.mem_ids_iff.mp hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
       exact (ih i (by omega) S hB hd hf).2 hmu
-  | cons hop hdecl hn hτs hops hfields hall hτf hlen hcompat hv ih =>
+  | cons hop hdecl hn hτs hops hfields hall hσ hcompat hv ih =>
       intro S hB hd hf
       subst hv
       refine ⟨.cons hop hdecl hn hτs hops hfields
-        (fun k hk => (ih k hk S hB hd hf).1) hτf hlen hcompat rfl, ?_⟩
+        (fun k hk => (ih k hk S hB hd hf).1) hσ hcompat rfl, ?_⟩
       intro hm
       rw [Value.ids_adt] at hm
       obtain ⟨u, hu, hmu⟩ := Values.mem_ids_iff.mp hm

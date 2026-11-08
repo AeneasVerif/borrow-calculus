@@ -106,7 +106,7 @@ theorem ConstructorRefines.initial_supportRec
         apply hl Γ
         apply live_of_getElem
         intro i hi
-        exact TypeDecl.fieldTypes_allLive hD hT
+        exact TypeDecl.fieldTypes_allLive
           (fun α hα => LftLiveOptV_ofOpt.mp (hv.unfoldStep.1 _ (List.mem_map_of_mem hα)))
           hv.unfoldStep.2 _ (List.getElem_mem hi)
       · intro Γ hfr

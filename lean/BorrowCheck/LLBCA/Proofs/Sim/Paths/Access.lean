@@ -187,7 +187,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       · /- A cyclic mutable borrow is a *dead* borrow, so it is refuted exactly
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/
-        exact (hwf.2.1.not_live hal.1).elim
+        exact (hwf.2.1.not_live (BC.LftLiveOpt_some.mp hal.1)).elim
       · rcases hhidden with hh | hh | hh | hr
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inl hh)).elim
         · exact (hidden_absurd_empty hclosed hnc hread hwf hal (Or.inr (Or.inl hh))).elim
@@ -243,8 +243,12 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           · injection he with ha hf
             rw [BC.Value.AllValidLifetimes_mutLoan] at hl
             cases hdead with
-            | empty => cases ha
-            | mem hnot => exact (BC.LftDead.not_live (.mem hnot) (by simpa using hl.1)).elim
+            | empty hempty₀ =>
+                subst hempty₀
+                cases ha
+            | mem hα₀ hnot =>
+                subst hα₀
+                exact (BC.LftDead.not_live (.mem rfl hnot) (by simpa using hl.1)).elim
           · cases he
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk

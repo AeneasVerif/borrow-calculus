@@ -441,7 +441,7 @@ theorem EnvWrite.weak_deadMutBorrow
     | some v =>
         obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hct, hww⟩ := hv
         exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇,
-          hct.trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)), hww⟩
+          hct.trans (.mutBorrow rfl rfl (.refl) (.refl)), hww⟩
   exact metadata_of_shape hw hr hs hnew
     (by simp [Value.toBC, BC.Value.shape]) (by
       intro e
@@ -463,7 +463,7 @@ theorem EnvWrite.weak_deadShrBorrow
     | none => exact hv
     | some v =>
         obtain ⟨h₁, h₂, h₃, hct, hww⟩ := hv
-        exact ⟨h₁, h₂, h₃, hct.trans (.shrBorrow rfl rfl (.refl rfl)), hww⟩
+        exact ⟨h₁, h₂, h₃, hct.trans (.shrBorrow rfl rfl (.refl)), hww⟩
   exact metadata_of_shape hw hr hs hnew
     (by simp [Value.toBC, BC.Value.shape]) (by
       intro e

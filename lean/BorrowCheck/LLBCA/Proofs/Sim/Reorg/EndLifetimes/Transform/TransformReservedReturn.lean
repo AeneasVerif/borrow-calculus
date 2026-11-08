@@ -478,7 +478,7 @@ theorem Env.returnReserved_mutBorrow_target
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, returnPath_trace,
         PathElems.borrowTrace_loan, htrace]
   · obtain ⟨next, ht⟩ := hwrite.mutBorrowTarget_outside hr hp
-    exact ⟨π, a, promise, next, ht, rfl, rfl, .refl rfl⟩
+    exact ⟨π, a, promise, next, ht, rfl, rfl, .refl⟩
 
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mutLoan_target

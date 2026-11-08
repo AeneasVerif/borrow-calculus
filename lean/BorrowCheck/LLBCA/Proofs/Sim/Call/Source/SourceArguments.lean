@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -103,14 +104,14 @@ theorem held_value_closed
 
 theorem callee_env_namespace
     {D : BC.DeclCtx} {f_d : BC.FunDecl} (hwf : f_d.WellFormed D)
-    (σ : BC.Subst) (ν : SymbolId → SymbolId) :
+    (σ : BC.RenSubst) (ν : SymbolId → SymbolId) :
     (substEnv σ f_d.env).substSymbols ν = instantiateEnvWithSymbols ν σ f_d.env := by
   simp only [substEnv, BC.Env.substSymbols, instantiateEnvWithSymbols, List.map_map]
   congr 1
   apply List.map_congr_left
   intro p hp
   have hs : p.2.symbols = ∅ := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
+    obtain ⟨-, -, -, -, -, -, -, hinputs, -⟩ := hwf
     simp only [BC.FunDecl.env, List.mem_append, List.mem_map,
       List.mem_reverse, List.mem_singleton] at hp
     rcases hp with (⟨q, hq, rfl⟩ | hp) | rfl

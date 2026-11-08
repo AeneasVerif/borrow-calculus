@@ -79,8 +79,8 @@ private theorem BC.LftDead.of_not_valid
     {Γ : BC.LftCtx} {α : Option Lifetime} (hα : ¬ BC.LftLiveOpt Γ α) :
     BC.LftDead Γ α := by
   cases α with
-  | none => exact (hα trivial).elim
-  | some α => exact .mem hα
+  | none => exact (hα (Or.inl rfl)).elim
+  | some α => exact .mem rfl (fun h => hα (BC.LftLiveOpt_some.mpr h))
 
 /-- `BC.LftCtx.endLft` on the optional free lifetimes stored in LLBCα values:
     a dead lifetime becomes `∅`. -/
@@ -91,7 +91,7 @@ private theorem LftCtx.endLft_valid {Γ Γ' : BC.LftCtx} {α : Option Lifetime}
     (h : BC.LftLiveOpt Γ' α) : BC.LftLiveOpt Γ' (endLftOpt Γ α) := by
   unfold endLftOpt
   split
-  · trivial
+  · exact Or.inl rfl
   · exact h
 
 private theorem endLifetime_pending_zero (Γ : BC.LftCtx) (α : Option Lifetime) :
@@ -102,8 +102,8 @@ private theorem endLifetime_pending_zero (Γ : BC.LftCtx) (α : Option Lifetime)
       by_cases hl : BC.LftLive Γ α
       · have hd : ¬ BC.LftDead Γ (some α) := fun hd => hd.not_live hl
         rw [show endLftOpt Γ (some α) = some α from if_neg hd]
-        simp [BC.LftLiveOpt, hl]
-      · have hd := BC.LftDead.of_not_valid (α := some α) hl
+        rw [if_neg (not_not_intro (BC.LftLiveOpt_some.mpr hl))]
+      · have hd := BC.LftDead.of_not_valid (α := some α) (fun h => hl (BC.LftLiveOpt_some.mp h))
         rw [show endLftOpt Γ (some α) = none from if_pos hd]
         simp [BC.LftLiveOpt]
 
@@ -136,7 +136,7 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
       | none => cases hβ
       | some β =>
           cases hβ
-          exact hb
+          exact BC.LftLiveOpt_some.mpr hb
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
@@ -356,11 +356,11 @@ theorem DirectSimpleEnd.allValid
   | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
       have hs := hall.read hr
       apply hw.allValid hall hr
-      exact ⟨hs.1, trivial, hs.2.2⟩
+      exact ⟨hs.1, (Or.inl rfl), hs.2.2⟩
   | resBorrowKeep hr hd hl hw =>
       have hs := hall.read hr
       apply hw.allValid hall hr
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, (Or.inl rfl), hs.2.2.2.2⟩
   | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
       have hs := hall.read hr
       apply hw.allValid hall hr
@@ -372,12 +372,12 @@ theorem DirectSimpleEnd.allValid
       | none =>
           have hnew :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).AllValidLifetimes Γ' :=
-            ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2⟩
+            ⟨(Or.inl rfl), hold.2.1, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2⟩
           exact hwrite.allValid hall hread hnew
       | some w =>
           have hnew :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c (some w)).AllValidLifetimes Γ' :=
-            ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1, hold.2.2.2.2.2⟩
+            ⟨(Or.inl rfl), hold.2.1, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1, hold.2.2.2.2.2⟩
           exact hwrite.allValid hall hread hnew
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ₀ τ v?
@@ -385,53 +385,53 @@ theorem DirectSimpleEnd.allValid
       cases v? with
       | none =>
           have hnew : (Value.deadShrBorrow none τ₀ τ none).AllValidLifetimes Γ' :=
-            ⟨trivial, hold.2.1, hold.2.2⟩
+            ⟨(Or.inl rfl), hold.2.1, hold.2.2⟩
           exact hwrite.allValid hall hread hnew
       | some w =>
           have hnew : (Value.deadShrBorrow none τ₀ τ (some w)).AllValidLifetimes Γ' :=
-            ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
+            ⟨(Or.inl rfl), hold.2.1, hold.2.2.1, hold.2.2.2⟩
           exact hwrite.allValid hall hread hnew
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
       have hold := hall.read hread
       have hnew :
           (Value.shrBorrow ℓ α₀ τ₀ none τ).AllValidLifetimes Γ' :=
-        ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩
+        ⟨hold.1, hold.2.1, (Or.inl rfl), hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α v
       have hold := hall.read hread
       have hnew :
           (Value.shrLoan vis ℓ none v).AllValidLifetimes Γ' :=
-        ⟨trivial, hold.2⟩
+        ⟨(Or.inl rfl), hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutBorrowKeep hread hmem hwrite =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v
       have hold := hall.read hread
       have hnew :
           (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v).AllValidLifetimes Γ' :=
-        ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
+        ⟨(Or.inl rfl), hold.2.1, hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p_0 τ_p v
       have hold := hall.read hread
       have hnew :
           (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v).AllValidLifetimes Γ' :=
-        ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩
+        ⟨hold.1, (Or.inl rfl), hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α v
       have hold := hall.read hread
       have hnew :
           (Value.fakeMutLoan none v).AllValidLifetimes Γ' :=
-        ⟨trivial, hold.2⟩
+        ⟨(Or.inl rfl), hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ Α_c α τ_f τs
       have hold := hall.read hread
       have hnew :
           (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs).AllValidLifetimes Γ' :=
-        ⟨trivial, hold.2⟩
+        ⟨(Or.inl rfl), hold.2⟩
       exact hwrite.allValid hall hread hnew
 /-- **The *outer frames are frozen* invariant survives a simple end step.**
 
@@ -448,45 +448,45 @@ theorem DirectSimpleEnd.outerFramesFrozen
     Env.OuterFramesFrozen Γ' Ω' := by
   cases h with
   | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, trivial, hs.2.2⟩)
+      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, (Or.inl rfl), hs.2.2⟩)
   | resBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩)
+      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, (Or.inl rfl), hs.2.2.2.2⟩)
   | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
       exact hfrozen.envWrite hr hw (fun hs => ⟨LftCtx.endLft_valid hs.1, LftCtx.endLft_valid hs.2.1, hs.2.2⟩)
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p_0 τ_p τ_c_0 τ_c inner
       cases inner with
-      | none => exact hfrozen.envWrite hread hwrite (fun hold => ⟨trivial, hold.2⟩)
-      | some w => exact hfrozen.envWrite hread hwrite (fun hold => ⟨trivial, hold.2⟩)
+      | none => exact hfrozen.envWrite hread hwrite (fun hold => ⟨(Or.inl rfl), hold.2⟩)
+      | some w => exact hfrozen.envWrite hread hwrite (fun hold => ⟨(Or.inl rfl), hold.2⟩)
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ₀ τ inner
       cases inner with
-      | none => exact hfrozen.envWrite hread hwrite (fun hold => ⟨trivial, hold.2⟩)
-      | some w => exact hfrozen.envWrite hread hwrite (fun hold => ⟨trivial, hold.2⟩)
+      | none => exact hfrozen.envWrite hread hwrite (fun hold => ⟨(Or.inl rfl), hold.2⟩)
+      | some w => exact hfrozen.envWrite hread hwrite (fun hold => ⟨(Or.inl rfl), hold.2⟩)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩)
+        (fun hold => ⟨hold.1, hold.2.1, (Or.inl rfl), hold.2.2.2⟩)
   | shrLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α v
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨by rw [ite_self]; trivial, hold.2⟩)
+        (fun hold => ⟨by rw [ite_self]; exact Or.inl rfl, hold.2⟩)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p v
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩)
+        (fun hold => ⟨hold.1, (Or.inl rfl), hold.2.2.1, hold.2.2.2⟩)
   | cyclicMutBorrowKeep hread hmem hwrite =>
       rename_i π ℓ Α_c β τ_p τ_c v
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩)
+        (fun hold => ⟨(Or.inl rfl), hold.2.1, hold.2.2.1, hold.2.2.2⟩)
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α v
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2⟩)
+        (fun hold => ⟨(Or.inl rfl), hold.2⟩)
   | cyclicMutLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α τ_f τs
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2⟩)
+        (fun hold => ⟨(Or.inl rfl), hold.2⟩)
 
 /-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
     borrow, so it cannot create a hard obligation. This is what lets
@@ -606,11 +606,11 @@ private theorem Env.simpleEndStep
         (new := .resLoan res ℓ α₀ none p c vis β₀ β f ts)
       refine ⟨Ω', .resLoanKeep hread hobs hnoHard.1 hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
-      · exact ⟨hvalid.1, trivial, hvalid.2.2⟩
+      · exact ⟨hvalid.1, (Or.inl rfl), hvalid.2.2⟩
       · simpa only [Value.NoHardPendingIn] using hnoHard
       · apply Env.pendingCount_write_lt hread hw
         have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-          not_not_intro trivial
+          not_not_intro (Or.inl rfl)
         simp only [Value.pendingCount]
         rw [if_pos hobs, if_neg h0]
         omega
@@ -623,11 +623,11 @@ private theorem Env.simpleEndStep
         (new := .resBorrow res_b ℓ α₀ α p ts β₀ none f₀ f)
       refine ⟨Ω', .resBorrowKeep hread hobs hnoHard.2.2 hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
-      · exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, trivial, hvalid.2.2.2.2⟩
+      · exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, (Or.inl rfl), hvalid.2.2.2.2⟩
       · simpa only [Value.NoHardPendingIn] using hnoHard
       · apply Env.pendingCount_write_lt hread hw
         have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-          not_not_intro trivial
+          not_not_intro (Or.inl rfl)
         simp only [Value.pendingCount]
         rw [if_pos hobs, if_neg h0]
         omega
@@ -641,11 +641,11 @@ private theorem Env.simpleEndStep
       obtain ⟨Ω', hw⟩ := hread.write_exists (new := .cyclicResBorrow ℓ Α_c β₀ none f₀ f p ts)
       refine ⟨Ω', .cyclicResBorrowKeep hread hobs hnoHard hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
-      · exact ⟨hvalid.1, trivial, hvalid.2.2⟩
+      · exact ⟨hvalid.1, (Or.inl rfl), hvalid.2.2⟩
       · simpa only [Value.NoHardPendingIn] using hnoHard
       · apply Env.pendingCount_write_lt hread hw
         have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-          not_not_intro trivial
+          not_not_intro (Or.inl rfl)
         simp only [Value.pendingCount]
         rw [if_pos hobs, if_neg h0]
         omega
@@ -694,7 +694,7 @@ private theorem Env.simpleEndStep
           (new := .mutBorrow ℓ α₀ none τ_p_0 τ_p v)
       have hnewValid :
           (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v).AllValidLifetimes Γ :=
-        ⟨hvalid.1, trivial, hvalid.2.2.1, hvalid.2.2.2⟩
+        ⟨hvalid.1, (Or.inl rfl), hvalid.2.2.1, hvalid.2.2.2⟩
       have hnewHard :
           (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
@@ -709,9 +709,8 @@ private theorem Env.simpleEndStep
           cases α with
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
-              change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
               have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                not_not_intro trivial
+                not_not_intro (Or.inl rfl)
               have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
@@ -726,7 +725,7 @@ private theorem Env.simpleEndStep
               (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none)
           have hnewValid :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).AllValidLifetimes Γ :=
-            ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2⟩
+            ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2⟩
           have hnewHard :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).NoHardPendingIn (Γ.killSet Alpha) :=
             by
@@ -739,9 +738,8 @@ private theorem Env.simpleEndStep
               cases α with
               | none => simp [BC.LftLiveOpt] at hα
               | some α =>
-                  change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
                   have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                    not_not_intro trivial
+                    not_not_intro (Or.inl rfl)
                   have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
                   simp only [Value.pendingCount]
                   rw [if_neg h0, if_pos h1]
@@ -752,7 +750,7 @@ private theorem Env.simpleEndStep
               (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c (some w))
           have hnewValid :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c (some w)).AllValidLifetimes Γ :=
-            ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2.1,
+            ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2.1,
               hvalid.2.2.2.2.2⟩
           have hnewHard :
               (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c (some w)).NoHardPendingIn (Γ.killSet Alpha) :=
@@ -766,9 +764,8 @@ private theorem Env.simpleEndStep
               cases α with
               | none => simp [BC.LftLiveOpt] at hα
               | some α =>
-                  change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
                   have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                    not_not_intro trivial
+                    not_not_intro (Or.inl rfl)
                   have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
                   simp only [Value.pendingCount]
                   rw [if_neg h0, if_pos h1]
@@ -787,7 +784,7 @@ private theorem Env.simpleEndStep
           (new := .cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c)
       have hnewValid :
           (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).AllValidLifetimes Γ :=
-        ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
+        ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
       have hnewHard :
           (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
@@ -799,9 +796,8 @@ private theorem Env.simpleEndStep
           cases β with
           | none => simp [BC.LftLiveOpt] at hα
           | some β =>
-              change ¬ BC.LftLive (Γ.killSet Alpha) β at hα
               have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                not_not_intro trivial
+                not_not_intro (Or.inl rfl)
               have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some β : Option Lifetime) := hα
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
@@ -819,7 +815,7 @@ private theorem Env.simpleEndStep
         hread.write_exists (new := .fakeMutLoan none v)
       have hnewValid :
           (Value.fakeMutLoan none v).AllValidLifetimes Γ :=
-        ⟨trivial, hvalid.2⟩
+        ⟨(Or.inl rfl), hvalid.2⟩
       have hnewHard :
           (Value.fakeMutLoan none v).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
@@ -832,9 +828,8 @@ private theorem Env.simpleEndStep
           cases α with
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
-              change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
               have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                not_not_intro trivial
+                not_not_intro (Or.inl rfl)
               have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
@@ -846,7 +841,7 @@ private theorem Env.simpleEndStep
         hread.write_exists (new := .shrLoan vis ℓ none v)
       have hnewValid :
           (Value.shrLoan vis ℓ none v).AllValidLifetimes Γ :=
-        ⟨trivial, hvalid.2⟩
+        ⟨(Or.inl rfl), hvalid.2⟩
       have hnewHard :
           (Value.shrLoan vis ℓ none v).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
@@ -859,9 +854,8 @@ private theorem Env.simpleEndStep
           cases α with
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
-              change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
               have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                not_not_intro trivial
+                not_not_intro (Or.inl rfl)
               have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
@@ -877,7 +871,7 @@ private theorem Env.simpleEndStep
           (new := .shrBorrow ℓ α₀ τ₀ none τ)
       have hnewValid :
           (Value.shrBorrow ℓ α₀ τ₀ none τ).AllValidLifetimes Γ :=
-        ⟨hvalid.1, hvalid.2.1, trivial, hvalid.2.2.2⟩
+        ⟨hvalid.1, hvalid.2.1, (Or.inl rfl), hvalid.2.2.2⟩
       have hnewHard :
           (Value.shrBorrow ℓ α₀ τ₀ none τ).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
@@ -892,9 +886,8 @@ private theorem Env.simpleEndStep
           cases α with
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
-              change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
               have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                not_not_intro trivial
+                not_not_intro (Or.inl rfl)
               have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
@@ -909,7 +902,7 @@ private theorem Env.simpleEndStep
               (new := .deadShrBorrow none τ₀ τ none)
           have hnewValid :
               (Value.deadShrBorrow none τ₀ τ none).AllValidLifetimes Γ :=
-            ⟨trivial, hvalid.2.1, hvalid.2.2⟩
+            ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2⟩
           have hnewHard :
               (Value.deadShrBorrow none τ₀ τ none).NoHardPendingIn (Γ.killSet Alpha) := by
             exact hnoHard
@@ -921,9 +914,8 @@ private theorem Env.simpleEndStep
               cases α with
               | none => simp [BC.LftLiveOpt] at hα
               | some α =>
-                  change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
                   have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                    not_not_intro trivial
+                    not_not_intro (Or.inl rfl)
                   have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
                   simp only [Value.pendingCount]
                   rw [if_neg h0, if_pos h1]
@@ -934,7 +926,7 @@ private theorem Env.simpleEndStep
               (new := .deadShrBorrow none τ₀ τ (some w))
           have hnewValid :
               (Value.deadShrBorrow none τ₀ τ (some w)).AllValidLifetimes Γ :=
-            ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
+            ⟨(Or.inl rfl), hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
           have hnewHard :
               (Value.deadShrBorrow none τ₀ τ (some w)).NoHardPendingIn (Γ.killSet Alpha) := by
             exact hnoHard
@@ -946,9 +938,8 @@ private theorem Env.simpleEndStep
               cases α with
               | none => simp [BC.LftLiveOpt] at hα
               | some α =>
-                  change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
                   have h0 : ¬¬ BC.LftLiveOpt (Γ.killSet Alpha) (none : Option Lifetime) :=
-                    not_not_intro trivial
+                    not_not_intro (Or.inl rfl)
                   have h1 : ¬ BC.LftLiveOpt (Γ.killSet Alpha) (some α : Option Lifetime) := hα
                   simp only [Value.pendingCount]
                   rw [if_neg h0, if_pos h1]

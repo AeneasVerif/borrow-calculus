@@ -36,32 +36,32 @@ theorem Value.EndLifetimes.mutBorrow_valid {D : DeclCtx} {Γ : LftCtx}
     (hc : τ_c.EndLifetimes D Γ τ'_c) :
     (Value.mutBorrow α τ_p τ_c).EndLifetimes D Γ (.mutBorrow α τ'_p τ'_c) := by
   cases α with
-  | none => exact .mutBorrowDead (α := none) rfl rfl .empty hp hc
-  | some a => exact .mutBorrowLive rfl rfl hα hp hc
+  | none => exact .mutBorrowDead (α := none) rfl rfl (.empty rfl) hp hc
+  | some a => exact .mutBorrowLive rfl rfl (LftLiveOpt.liveNonempty hα) hp hc
 
 theorem Value.EndLifetimes.shrBorrow_valid {D : DeclCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
     (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
     (Value.shrBorrow α τ).EndLifetimes D Γ (.shrBorrow α τ') := by
   cases α with
-  | none => exact .shrBorrowDead (α := none) rfl rfl .empty h
-  | some a => exact .shrBorrowLive rfl rfl hα h
+  | none => exact .shrBorrowDead (α := none) rfl rfl (.empty rfl) h
+  | some a => exact .shrBorrowLive rfl rfl (LftLiveOpt.liveNonempty hα) h
 
 theorem Value.EndLifetimes.mutLoan_valid {D : DeclCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
     (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
     (Value.mutLoan α τ).EndLifetimes D Γ (.mutLoan α τ') := by
   cases α with
-  | none => exact .mutLoanDead (α := none) rfl rfl .empty h
-  | some a => exact .mutLoanLive rfl rfl hα h
+  | none => exact .mutLoanDead (α := none) rfl rfl (.empty rfl) h
+  | some a => exact .mutLoanLive rfl rfl (LftLiveOpt.liveNonempty hα) h
 
 theorem Value.EndLifetimes.shrLoan_valid {D : DeclCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
     (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
     (Value.shrLoan α τ).EndLifetimes D Γ (.shrLoan α τ') := by
   cases α with
-  | none => exact .shrLoanDead (α := none) rfl rfl .empty h
-  | some a => exact .shrLoanLive rfl rfl hα h
+  | none => exact .shrLoanDead (α := none) rfl rfl (.empty rfl) h
+  | some a => exact .shrLoanLive rfl rfl (LftLiveOpt.liveNonempty hα) h
 
 /-- A well-formed value whose inspected lifetimes are all valid is its own
     ending (well-formedness gives the `well_formed` premises of End-Bottom and
@@ -83,7 +83,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx
   | symbolic hv => subst hv; exact .symbolic rfl rfl
   | bot hv =>
       subst hv
-      exact .bot rfl rfl (.refl rfl)
+      exact .bot rfl rfl (.refl)
   | tuple hv hτs =>
       subst hv
       have h := Value.WellFormed.tuple_iff.mp hwf
@@ -138,7 +138,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx
   | cons hv hυs =>
       subst hv
       have h := Value.WellFormed.cons_iff.mp hwf
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl
+      exact .cons rfl rfl rfl (fun _ _ => .refl) rfl
         (fun k hk => ih' _ (by have := Values.size_getElem_lt hk; simp only [Value.size]; omega)
           (hυs k hk) (h.2.2 _ (List.getElem_mem hk)))
   | @fnPtr _ _ n C τs τ₀ βs₀ hv hfr₀ hC₀ hτs₀ hτ₀ =>
@@ -155,7 +155,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx
       obtain ⟨-, hwτs, hwτ⟩ := Value.WellFormed.fnPtr_at hD hwf hfr.1
       obtain ⟨hCl, hτsl, hτl⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
         (τs := τs) (τ := τ₀)
-      refine .fnPtr (τs'' := τs.map (·.openBody (βs.map some))) rfl rfl hfr rfl (by simp) rfl
+      refine .fnPtrOld (τs'' := τs.map (·.openBody (βs.map some))) rfl rfl hfr rfl (by simp) rfl
         (fun k hk => ?_) (fun k hk => ?_)
         (ih' _ (by rw [Value.size_openBody]; simp only [Value.size]; omega) hτ hwτ)
         (Value.closeBody_openBody hnd fun β hβ' h' => hβ β hβ' (hτl β h')).symm hC.closed ?_
@@ -219,7 +219,7 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
       exact (ih k (by omega)).2
   | mutBorrowDead hτ hτ' _ _ _ ihp ihc =>
       subst_vars
-      refine ⟨.mutBorrow (α := none) rfl trivial ihp.1 ihc.1, ?_⟩
+      refine ⟨.mutBorrow (α := none) rfl LftLiveOpt_none ihp.1 ihc.1, ?_⟩
       simp only [Value.eraseLayout, Value.ClosedIn]
       exact ⟨LftVar.closedIn_ofOpt [] none, ihp.2, ihc.2⟩
   | mutBorrowLive hτ hτ' hnot _ _ ihp ihc =>
@@ -230,7 +230,7 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
       exact ⟨ihp.2, ihc.2⟩
   | shrBorrowDead hτ hτ' _ _ ih =>
       subst_vars
-      refine ⟨.shrBorrow (α := none) rfl trivial ih.1, ?_⟩
+      refine ⟨.shrBorrow (α := none) rfl LftLiveOpt_none ih.1, ?_⟩
       simp only [Value.eraseLayout, Value.ClosedIn]
       exact ⟨LftVar.closedIn_ofOpt [] none, ih.2⟩
   | shrBorrowLive hτ hτ' hnot _ ih =>
@@ -241,7 +241,7 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
       exact ih.2
   | mutLoanDead hτ hτ' _ _ ih =>
       subst_vars
-      refine ⟨.mutLoan (α := none) rfl trivial ih.1, ?_⟩
+      refine ⟨.mutLoan (α := none) rfl LftLiveOpt_none ih.1, ?_⟩
       simp only [Value.eraseLayout, Value.ClosedIn]
       exact ⟨LftVar.closedIn_ofOpt [] none, ih.2⟩
   | mutLoanLive hτ hτ' hnot _ ih =>
@@ -252,7 +252,7 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
       exact ih.2
   | shrLoanDead hτ hτ' _ _ ih =>
       subst_vars
-      refine ⟨.shrLoan (α := none) rfl trivial ih.1, ?_⟩
+      refine ⟨.shrLoan (α := none) rfl LftLiveOpt_none ih.1, ?_⟩
       simp only [Value.eraseLayout, Value.ClosedIn]
       exact ⟨LftVar.closedIn_ofOpt [] none, ih.2⟩
   | shrLoanLive hτ hτ' hnot _ ih =>
@@ -645,11 +645,11 @@ theorem consEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨-, ⟨T_d, hd, harity, hn, hlenf, hlayout⟩, hfields⟩ :=
       Value.WellFormedL.cons_iff.mp hw
     apply Compat.trans (τ'' := .adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs)
-    · exact .consAdt (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl)
-        hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm)
+    · exact .consAdtOld (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) rfl (fun _ _ => .refl)
+        hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm) harity.symm
     · apply Compat.symm
-      refine .consAdt (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) hlenτ.symm
-        (fun j hj => (hτ j (by omega)).symm) hn rfl (by omega) ?_
+      refine .consAdtOld (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) hlenτ.symm
+        (fun j hj => (hτ j (by omega)).symm) hn rfl (by omega) ?_ harity.symm
       intro k hk
       exact ((ih k (by omega)).2 (hfields _ (List.getElem_mem (by omega)))).symm.trans
         (hlayout k (by omega) (by omega)).symm
@@ -659,12 +659,12 @@ theorem consEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨-, ⟨T_d, hd, harity, hn, hlenf, hlayout⟩, hfields⟩ :=
       Value.WellFormedL.cons_iff.mp hw
     apply Compat.trans (τ'' := .adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs')
-    · refine .consAdt (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) hlenτ hτ hn rfl (by omega) ?_
+    · refine .consAdtOld (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) hlenτ hτ hn rfl (by omega) ?_ harity.symm
       intro k hk
       have hwk := (ih k hk).1.mpr (hfields _ (List.getElem_mem (by omega)))
       exact ((ih k hk).2 hwk).trans (hlayout k (by omega) (by omega)).symm
-    · exact Compat.symm (.consAdt (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl)
-        hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm))
+    · exact Compat.symm (.consAdtOld (αs' := List.replicate T_d.lifetimes.length none) rfl rfl hd (by simp) rfl (fun _ _ => .refl)
+        hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm) harity.symm)
   exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw)).mp hw,
     fun hw => (Compat.wellFormedL_iff hD (bwd hw)).mpr hw⟩, fwd⟩
 
@@ -698,7 +698,7 @@ private theorem resLoanEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
     have hpc := hp.symm.trans (h.1.trans hc)
     have hcf := hc.symm.trans ((h.1.symm.trans h.2.1).trans hf)
     exact .resLoan rfl h.1 (h.1.symm.trans h.2.1)
-      (hc.trans (.symm (.resLoan rfl hpc hcf (.refl rfl))))
+      (hc.trans (.symm (.resLoan rfl hpc hcf (.refl))))
 
 private theorem resBorrowEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
     {α α' β β' : Option Lifetime} {p p' f f' : Value}
@@ -719,7 +719,7 @@ private theorem resBorrowEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
   · intro hw
     have hw' := Value.WellFormedL.resBorrow_iff.mp hw
     exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf.2 hw'.2.2) (ihp.2 hw'.2.1)).trans
-      (.symm (.resBorrow rfl (.refl rfl))))
+      (.symm (.resBorrow rfl (.refl))))
 
 /-- **Ending lifetimes keeps a type closed.** The lifetimes it produces are free,
     and `End-Bottom`/`End-Cons` only replace layout annotations by compatible
@@ -847,7 +847,7 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
       (τ.WellFormedL D Δ → Compat D τ τ') := by
   revert hc
   induction h with
-  | symbolic he he' => intro _; subst_vars; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | symbolic he he' => intro _; subst_vars; exact ⟨Iff.rfl, fun _ => .refl⟩
   | @ifThenElse _ τ τ' τ₀ τ₁ τ'₀ τ'₁ s he he' h₀ h₁ ih₀ ih₁ =>
       intro hc
       subst he; subst he'
@@ -883,8 +883,8 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
       have ihp := ihp (by lcv_close)
       have ihf := ihf (by lcv_close)
       exact resBorrowEnd_wellFormedL_compat ihp ihf
-  | lit he he' => intro _; subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
-  | var he he' => intro _; subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | lit he he' => intro _; subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl⟩
+  | var he he' => intro _; subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl⟩
   | @tuple _ _ _ τs τs' he he' hlen _ ih =>
       intro hc
       subst he; subst he'
@@ -960,28 +960,28 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
       have ih := ih (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1, fun hw => ?_⟩
       exact .mutLoan rfl ((ih.2 (Value.WellFormedL.mutLoan_iff.mp hw)).trans
-        (Compat.mutLoan (α := none) rfl (.refl rfl)).symm)
+        (Compat.mutLoan (α := none) rfl (.refl)).symm)
   | mutLoanLive he he' _ _ ih =>
       intro hc
       subst he; subst he'
       have ih := ih (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1, fun hw => ?_⟩
       exact .mutLoan rfl ((ih.2 (Value.WellFormedL.mutLoan_iff.mp hw)).trans
-        (Compat.mutLoan rfl (.refl rfl)).symm)
+        (Compat.mutLoan rfl (.refl)).symm)
   | shrLoanDead he he' _ _ ih =>
       intro hc
       subst he; subst he'
       have ih := ih (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1, fun hw => ?_⟩
       exact .shrLoan rfl ((ih.2 (Value.WellFormedL.shrLoan_iff.mp hw)).trans
-        (Compat.shrLoan (α := none) rfl (.refl rfl)).symm)
+        (Compat.shrLoan (α := none) rfl (.refl)).symm)
   | shrLoanLive he he' _ _ ih =>
       intro hc
       subst he; subst he'
       have ih := ih (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1, fun hw => ?_⟩
       exact .shrLoan rfl ((ih.2 (Value.WellFormedL.shrLoan_iff.mp hw)).trans
-        (Compat.shrLoan rfl (.refl rfl)).symm)
+        (Compat.shrLoan rfl (.refl)).symm)
   | box he he' _ ih =>
       intro hc
       subst he; subst he'
@@ -996,7 +996,7 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
   | @fnPtr Γ Γ' τf τf' τ₀ _ τ''₀ n C _ τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' hends hcl hend₀
       hcl₀ hC hC' ihs ih =>
       intro hc
-      have hc' : τf'.Closed := (Value.EndLifetimes.fnPtr hτ hτ' hfr hΓ' hlen hlen' hends hcl
+      have hc' : τf'.Closed := (Value.EndLifetimes.fnPtrOld hτ hτ' hfr hΓ' hlen hlen' hends hcl
         hend₀ hcl₀ hC hC').closed hD hc
       subst hτ hτ' hcl₀ hC'
       have hβ : βs.length = n := hfr.1
@@ -1075,21 +1075,6 @@ theorem Compat.endLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     (h.trans ((h₁.wellFormedL_compat hD (Δ := Δ) ((h.closed_iff hD).mp (hw.closed τ₀))).2
       ((Compat.wellFormedL_iff hD h).mp hw.toL)))
 
-namespace Reorg
-
-private theorem refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} : Reorg D Δ Γ Ω Γ Ω :=
-  Relation.ReflTransGen.refl
-
-private theorem trans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
-    (h₀ : Reorg D Δ Γ Ω Γ₁ Ω₁) (h₁ : Reorg D Δ Γ₁ Ω₁ Γ' Ω') :
-    Reorg D Δ Γ Ω Γ' Ω' :=
-  Relation.ReflTransGen.trans h₀ h₁
-
-private theorem single {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (h : DirectReorg D Δ Γ Ω Γ' Ω') : Reorg D Δ Γ Ω Γ' Ω' :=
-  Relation.ReflTransGen.single h
-
-end Reorg
 
 end BorrowCheck.BC
 

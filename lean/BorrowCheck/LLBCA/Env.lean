@@ -122,7 +122,7 @@ inductive Value where
       Bool → LoanId → BC.LftSet → Lifetime → Lifetime → BC.Value → List BC.Value →
         Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗`: the constructor index `n`, retained even
+  /-- ADT `Adt T n cons αs? τs υs`: the constructor index `n`, retained even
       when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
       optional lifetime list, type arguments, and field values.
@@ -133,7 +133,7 @@ inductive Value where
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
-  /-- Function pointer `FnPtr f ⟨τ⃗⟩ (τ_fn,0, τ_fn)`: the function `f`, the
+  /-- Function pointer `FnPtr f ⟨τs⟩ (τ_fn,0, τ_fn)`: the function `f`, the
       instantiation of its type parameters, its visible type `τ_fn` (the
       type BC sees) and its pinned initial visible type `τ_fn,0`, unchanged by
       subtyping, on which the shared views of the pointer are anchored. The

@@ -150,8 +150,8 @@ theorem SharedSubtype.live_reserved_current
     LftGe Γ α (some α') ∧ LftLe Γ β β' ∧ (p'.WellFormed D Δ → Compat D p p') ∧
       SharedSubtype D Δ Γ c c' ∧ SharedSubtype D Δ Γ f f' := by
   have ho := CurrentReservedRoot.backward h hD ⟨some α', β', rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live hα, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   obtain ⟨a, b, ha, hb, ho⟩ := ho
   obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp ha
   obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp hb
@@ -166,8 +166,8 @@ theorem SharedSubtype.resBorrow_not_live_resLoan
         D.WellFormed)
     (ha : LftLive Γ a) : False :=
   CurrentReservedRoot.backward h hD ⟨some a, b, rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
 
 theorem SharedSubtype.live_reserved_mutLoan_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime}
@@ -177,8 +177,8 @@ theorem SharedSubtype.live_reserved_mutLoan_dead
     LftDead Γ β :=
   LftVar.exists_monadLift_iff.mp (CurrentReservedRoot.backward h hD ⟨some a, b, rfl,
     LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩).1
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩).1
 
 theorem SharedSubtype.live_reserved_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
@@ -190,8 +190,8 @@ theorem SharedSubtype.live_reserved_source
       (∃ (a : Option Lifetime) (c : Value), source = .mutLoan a c) ∨
       (∃ (a : Option Lifetime) (c : Value), source = .shrLoan a c) := by
   have ho := CurrentReservedRoot.backward h hD ⟨some α, β, rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live hα, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   cases source with
   | symbolic => exact ho.elim
   | ifThenElse s a b => exact ho.elim
@@ -219,8 +219,8 @@ theorem SharedSubtype.live_reserved_bound_future
     SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c β f) := by
   obtain ⟨a', -, ha', -⟩ := CurrentReservedRoot.backward h hD ⟨some a, β, rfl,
     LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   exact absurd ha'.symm LftVar.ofOpt_ne_some_bound
 
 end BorrowCheck.BC

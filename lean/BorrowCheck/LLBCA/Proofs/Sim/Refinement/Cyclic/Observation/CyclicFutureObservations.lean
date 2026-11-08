@@ -34,14 +34,14 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hm)
   exact .cyclicMutLoan rfl hm'
-    (BC.SubtypeM.transRule (.mutLoan rfl rfl (.refl rfl) hs) hview)
+    (BC.SubtypeM.transRule (.mutLoan rfl rfl (.refl) hs) hview)
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :
     subtypeSequence D Δ Γ Α τ (List.replicate n τ) := by
   induction n with
   | zero => trivial
-  | succ n ih => exact ⟨.refl rfl, ih⟩
+  | succ n ih => exact ⟨.refl, ih⟩
 
 /-- Repeating a lower new base preserves each old observation and makes the
     ordinary chain reflexive at every index. Choosing and typing that new

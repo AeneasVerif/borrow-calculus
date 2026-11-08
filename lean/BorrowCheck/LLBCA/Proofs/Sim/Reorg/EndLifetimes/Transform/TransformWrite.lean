@@ -347,7 +347,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC Γ' ∅ (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
-        BC.SubtypeM.mutLoan rfl rfl (.refl rfl)
+        BC.SubtypeM.mutLoan rfl rfl (.refl)
           (h.subtypeBack.mono hΓΓ')
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
@@ -430,7 +430,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.SubtypeM.mutLoan rfl rfl (.refl rfl) h.subtypeBack
+        BC.SubtypeM.mutLoan rfl rfl (.refl) h.subtypeBack
     sharedView := h.fakeMutLoan_sharedView hD α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -720,7 +720,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.virtualMutLoan_sharedView α₀ α τ_f τs
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1002,7 +1002,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.bot_sharedView τ
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1264,7 +1264,7 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.deadMutBorrow_sharedView α τ_p_0 τ_p τ_c_0 τ_c
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1522,7 +1522,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.deadShrBorrow_sharedView α τ₀ τ_s
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1713,7 +1713,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp only [Value.toBC])
+    subtypeBack := .reflOld (by simp only [Value.toBC])
     sharedView := hshared.sharedView
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1995,7 +1995,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := fun _ hview =>
       Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hview
     placeEval := ?_
@@ -2236,10 +2236,10 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
   · cases b with
     | false =>
         simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-          BC.SubtypeM.ifThenElse rfl rfl (.refl rfl) h.subtypeBack
+          BC.SubtypeM.ifThenElse rfl rfl (.refl) h.subtypeBack
     | true =>
         simpa only [Value.toBC, if_true] using
-          BC.SubtypeM.ifThenElse rfl rfl h.subtypeBack (.refl rfl)
+          BC.SubtypeM.ifThenElse rfl rfl h.subtypeBack (.refl)
   · intro Ω π π_out P capa out hp hcap
     cases hp with
     | ifThenElse hv hi =>

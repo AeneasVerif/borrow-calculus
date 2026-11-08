@@ -73,9 +73,9 @@ preserved by every reorganization step that only grows the lifetime context. -/
 private theorem liveOpt_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     {α : Option BC.Lifetime} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
-  match α with
-  | none => trivial
-  | some α => exact hlive α h
+  cases α with
+  | none => exact BC.LftLiveOpt_none
+  | some α => exact BC.LftLiveOpt_some.mpr (hlive α (BC.LftLiveOpt_some.mp h))
 
 theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) :
@@ -133,9 +133,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
               ih v (by
                 simp [Value.mutBorrow.sizeOf_spec] at hsize ⊢
                 omega) h.2.2.2.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.2.1
+            exact liveOpt_mono hlive h.2.1
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? =>
             have hα : BC.LftLiveOpt Γ α → BC.LftLiveOpt Γ' α := liveOpt_mono hlive
             cases v? with
@@ -159,9 +157,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
               fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive
                 (h.2.2.2 τ hτ)⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
+            exact liveOpt_mono hlive h.1
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
             refine ⟨?_, fun γ hγ => liveOpt_mono hlive (h.2.1 γ hγ),
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
@@ -171,9 +167,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
               ih v (by
                 simp [Value.cyclicMutBorrow.sizeOf_spec] at hsize ⊢
                 omega) h.2.2.2.2.2.2⟩
-            cases β with
-            | none => trivial
-            | some β => exact hlive β h.1
+            exact liveOpt_mono hlive h.1
         | virtualMutLoan α₀ α v τ_f τs =>
             exact ⟨hlive α₀ h.1, hlive α h.2.1,
               ih v (by
@@ -186,23 +180,17 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             refine ⟨?_, ih v (by
               simp [Value.fakeMutLoan.sizeOf_spec] at hsize ⊢
               omega) h.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
+            exact liveOpt_mono hlive h.1
         | shrLoan vis ℓ α v =>
             refine ⟨?_, ih v (by
               simp [Value.shrLoan.sizeOf_spec] at hsize ⊢
               omega) h.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
+            exact liveOpt_mono hlive h.1
         | shrBorrow ℓ α₀ τ₀ α τ =>
             refine ⟨hlive α₀ h.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.1, ?_,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.2.2.1
+            exact liveOpt_mono hlive h.2.2.1
         | deadShrBorrow α τ₀ τ v? =>
             have hα : BC.LftLiveOpt Γ α → BC.LftLiveOpt Γ' α := liveOpt_mono hlive
             cases v? with
@@ -276,9 +264,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                 (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
                 ∀ α ∈ γs, BC.LftLiveOpt Γ' α := by
               intro γs hall α hα
-              cases α with
-              | none => trivial
-              | some α => exact hlive α (hall (some α) hα)
+              exact liveOpt_mono hlive (hall α hα)
             have hvals : ∀ vs : List Value,
                 Values.AllValidLifetimes Γ vs → sizeOf vs < n →
                 Values.AllValidLifetimes Γ' vs := by
@@ -301,8 +287,12 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
 theorem BC.Value.FrozenLifetimes.mono {Γ Γ' : BC.LftCtx}
     (hfrozen : Γ.frozen ⊆ Γ'.frozen) {τ : BC.Value}
     (h : BC.Value.FrozenLifetimes Γ τ) :
-    BC.Value.FrozenLifetimes Γ' τ :=
-  BC.Value.AllValidLifetimes.monoLive (fun _ hα => hfrozen hα) h
+    BC.Value.FrozenLifetimes Γ' τ := by
+  refine BC.Value.allLifetimes_mono (fun α hα => ?_) τ h
+  rcases α with _ | (a | b)
+  · trivial
+  · exact hfrozen hα
+  · trivial
 
 /-- The LLBCα counterpart of `BC.Value.FrozenLifetimes.mono`. -/
 theorem Value.FrozenLifetimes.mono {Γ Γ' : BC.LftCtx}
@@ -393,6 +383,13 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- The opened constraints of a function pointer which are the coercion of
+    constraints between optional free lifetimes are closed. -/
+private theorem closed_of_eq_toVar {C : List BC.LftVarConstraint}
+    {C_o : List BC.LftOptConstraint} (h : C = C_o.map BC.LftOptConstraint.toVar) :
+    BC.LftVarConstraint.Closed C :=
+  h ▸ BC.LftVarConstraint.closed_map_toVar C_o
+
 /-- `BCValueAllFrozenDeep` is invariant under renaming along a permutation. -/
 theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
@@ -462,11 +459,13 @@ theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
     simp only [BCValueAllFrozenDeep] at h
-    obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
+    obtain ⟨βs, C_o, hfr, hCo, hfz, hτs, hτ⟩ := h
+    have hC := closed_of_eq_toVar hCo
     have hfr' := BC.Fresh.substLifetimes_fnPtr ρ (τ := BC.Value.fnPtr n C τs τ) hfr
     simp only [BC.Value.substLifetimes] at hfr'
     simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-    refine ⟨βs.map ρ, hfr', ?_, ?_, ?_, ?_⟩
+    refine ⟨βs.map ρ, _, hfr', (BC.LftVarConstraint.map_toFree_toVar_of_closed ?_).symm, ?_, ?_,
+      ?_⟩
     · change BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody ((βs.map ρ).map some)
         (BC.LftVarConstraint.substLifetimes ρ C))
       rw [← BC.LftVarConstraint.substLifetimes_openBody' ρ βs C]
@@ -542,13 +541,13 @@ theorem BCValueAllFrozenDeep.eraseLayout_iff :
       simpa only [BC.Value.eraseLayout] using this
     simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, hlft]
     constructor
-    · rintro ⟨βs, hfr, hC, hfz, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, hfz, fun τ' hτ' => ?_, ?_⟩
+    · rintro ⟨βs, C_o, hfr, hC, hfz, hτs, hτ⟩
+      refine ⟨βs, C_o, hfr, hC, hfz, fun τ' hτ' => ?_, ?_⟩
       · exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
           (by rw [BC.Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
       · exact ((ihop 0 (βs.map some)).2).mp (by rw [BC.Value.eraseLayout_openLft]; exact hτ)
-    · rintro ⟨βs, hfr, hC, hfz, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, hfz, fun x hx => ?_, ?_⟩
+    · rintro ⟨βs, C_o, hfr, hC, hfz, hτs, hτ⟩
+      refine ⟨βs, C_o, hfr, hC, hfz, fun x hx => ?_, ?_⟩
       · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
         rw [BC.Value.openBody, ← BC.Value.eraseLayout_openLft]
         exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
@@ -567,7 +566,8 @@ theorem BCValueAllFrozenDeep.fnPtr_forall {Γ : BC.LftCtx} {n : Nat}
       (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs') (τ'.openBody (βs'.map some))) ∧
       BCValueAllFrozenDeep (Γ.addFrozen βs') (τ.openBody (βs'.map some)) := by
   simp only [BCValueAllFrozenDeep] at h
-  obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
+  obtain ⟨βs, C_o, hfr, hCo, hfz, hτs, hτ⟩ := h
+  have hC := closed_of_eq_toVar hCo
   obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := BC.fnPtr_fresh_swap_eraseLayout hfr hfr'
   have hctx : (Γ.addFrozen βs).substLifetimes ρ = Γ.addFrozen βs' := by
     rw [BC.LftCtx.addFrozen_substLifetimes, hΓ, hβ]
@@ -666,10 +666,11 @@ theorem BCValueAllFrozenDeep.mono_core :
       simp only [BC.LftCtx.addFrozen, Finset.mem_union] at hx ⊢
       exact hx.imp_left (fun h => hΓΓ' h)
     simp only [BCValueAllFrozenDeep]
-    refine ⟨βs, hfr.mono (by
+    refine ⟨βs, _, hfr.mono (by
       intro x hx
       simp only [Finset.mem_union] at hx ⊢
-      tauto), hC, fun α hα => hmono (hfz α hα), fun τ' hτ' => ?_, ?_⟩
+      tauto), (BC.LftVarConstraint.map_toFree_toVar_of_closed hC).symm,
+      fun α hα => hmono (hfz α hα), fun τ' hτ' => ?_, ?_⟩
     · exact (ihop 0 (βs.map some)).1 τ' hτ' hmono (hτs τ' hτ')
     · exact (ihop 0 (βs.map some)).2 hmono hτ
 
@@ -820,7 +821,7 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
       rw [← BC.LftVarConstraint.mapFree_fixOn g (C := C) fun β hβ hx => hnot _ (hlC _ hx) β hβ rfl,
         ← BC.LftVarConstraint.mapFree_openBody _ (BC.Lifetime.fixOn_map βs g)]
     simp only [BC.Value.mapOptLifetimes, BCValueAllFrozenDeep]
-    refine ⟨βs, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨βs, _, ?_, (BC.LftVarConstraint.map_toFree_toVar_of_closed ?_).symm, ?_, ?_, ?_⟩
     · simpa only [BC.Value.mapOptLifetimes] using hfr'
     · rw [hCeq]
       exact BC.LftVarConstraint.LC_mapFree hC
@@ -935,7 +936,8 @@ theorem BCValueAllFrozenDeep.closed_eraseLayout :
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
     simp only [BCValueAllFrozenDeep] at h
-    obtain ⟨βs, hfr, hC, -, hτs, hτ⟩ := h
+    obtain ⟨βs, C_o, hfr, hCo, -, hτs, hτ⟩ := h
+    have hC := closed_of_eq_toVar hCo
     have hβ : (βs.map some).length = n := by simp [hfr.1]
     have hopen : ∀ v : BC.Value, (v.openBody (βs.map some)).eraseLayout.ClosedIn [] →
         v.eraseLayout.ClosedIn [n] := by

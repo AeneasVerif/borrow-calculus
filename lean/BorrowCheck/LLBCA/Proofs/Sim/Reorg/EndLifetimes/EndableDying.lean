@@ -27,7 +27,7 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
   | empty => exact fun hsub hend => ⟨_, hsub, hend⟩
   | insert a S _ ih =>
       intro τ T hsub hend
-      exact ih (.shrLoanRight rfl rfl hsub) (.shrLoan rfl hend)
+      exact ih (.shrLoanRightOld rfl rfl hsub) (.shrLoan rfl hend)
 
 /-- An endable source of the existential form of the scheduling machinery is an
     `endable_source` at any enclosing set `Α`. -/
@@ -40,11 +40,11 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     exact Or.inl ⟨T', hsub'.mono_alpha (Finset.empty_subset Α), Or.inl hend'⟩
   · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
-    exact Or.inl ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
+    exact Or.inl ⟨τ, .refl, Or.inr htrue.change_alpha_inside⟩
   · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hforget, -, -, -, rfl⟩ := hinst
     exact Or.inr ⟨Α', _, hsub,
       ⟨T, T_d, f, Α_d, inside, αs, τs, hd, hargs.1, hargs.2.1, ⟨hc, hforget⟩, hargs.2.2.1,
-        hargs.2.2.2.1, rfl⟩⟩
+        hargs.2.2.2.1, (BC.Value.subst_substParams _ _ _ _).symm⟩⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
     (hr : ∃ π, EnvRead Ω π v) (hstep : Read v [e] w) : ∃ π, EnvRead Ω π w := by

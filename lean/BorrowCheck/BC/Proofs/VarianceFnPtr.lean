@@ -80,17 +80,15 @@ theorem WfVarLft.extendLfts {T_d : TypeDecl} {γs : List Lifetime} {α : Option 
   rcases α with _ | a
   · trivial
   · simp only [WfVarLft] at h ⊢
-    rcases h with ha | ⟨i, hi, hname, hle⟩
+    rcases h with ha | ⟨i, hi, var, hname, hle⟩
     · by_cases hγ : a ∈ γs
       · right
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hγ
         have hlt : T_d.lifetimes.length + j < (T_d.extendLfts γs).lifetimes.length := by
           simp [TypeDecl.extendLfts]; omega
-        refine ⟨T_d.lifetimes.length + j, hlt, ?_, ?_⟩
+        refine ⟨T_d.lifetimes.length + j, hlt, .invariant, ?_, ?_⟩
         · simp [TypeDecl.extendLfts, List.getElem_append_right]
-        · simp only [TypeDecl.extendLfts, List.getElem_append_right (Nat.le_add_right _ _),
-            Nat.add_sub_cancel_left, List.getElem_map]
-          cases q with
+        · cases q with
           | covariant => trivial
           | contravariant => trivial
           | invariant => trivial
@@ -102,9 +100,8 @@ theorem WfVarLft.extendLfts {T_d : TypeDecl} {γs : List Lifetime} {α : Option 
     · right
       have hlt : i < (T_d.extendLfts γs).lifetimes.length := by
         simp [TypeDecl.extendLfts]; omega
-      refine ⟨i, hlt, ?_, ?_⟩
-      · simp only [TypeDecl.extendLfts, List.getElem_append_left hi]; exact hname
-      · simp only [TypeDecl.extendLfts, List.getElem_append_left hi]; exact hle
+      refine ⟨i, hlt, var, ?_, hle⟩
+      simp only [TypeDecl.extendLfts, List.getElem_append_left hi]; exact hname
 
 /-- **Variance conditions survive extending the declaration** with fresh
     (invariant) lifetime binders. -/
@@ -118,7 +115,7 @@ theorem WfVariance.extendLfts {D : DeclCtx} {γs : List Lifetime} :
   intro p T_d τ hN h
   cases h with
   | lit heq => exact .lit heq
-  | var hi heq hname hle => exact .var hi heq hname hle
+  | var hi heq hname hle => exact .varOld hi heq hname hle
   | @tuple _ _ _ vs heq hvs =>
       subst heq
       simp only [Value.nodes] at hN
@@ -167,13 +164,13 @@ theorem WfVariance.extendLfts {D : DeclCtx} {γs : List Lifetime} :
   | bot heq => exact .bot heq
   | @fnPtr _ _ _ n C fs f₀ βs₀ heq hfr hfs hf₀ hcl hC =>
       subst heq
-      have hwv : WfVariance D p T_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl hC
+      have hwv : WfVariance D p T_d (.fnPtr n C fs f₀) := .fnPtrOld rfl hfr hfs hf₀ hcl hC
       simp only [Value.nodes] at hN
       obtain ⟨βs, hβ⟩ := Fresh.exists (T_d.boundLifetimes ∪ γs.toFinset ∪
         (Value.fnPtr n C fs f₀).lifetimes) n
       obtain ⟨hfs', hf₀', hcl', hC'⟩ := WfVariance.fnPtr_forall hwv (βs' := βs)
         (hβ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-      refine .fnPtr rfl (hβ.mono fun x hx => ?_) (fun k hk => ?_) ?_ hcl'
+      refine .fnPtrOld rfl (hβ.mono fun x hx => ?_) (fun k hk => ?_) ?_ hcl'
         (fun c hc => ⟨(hC' c hc).1.extendLfts, (hC' c hc).2.extendLfts⟩)
       · simp only [Finset.mem_union, TypeDecl.boundLifetimes_extendLfts_iff,
           List.mem_toFinset] at hx ⊢

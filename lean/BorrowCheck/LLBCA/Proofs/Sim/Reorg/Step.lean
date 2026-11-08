@@ -115,7 +115,8 @@ private theorem envSubtype_substSymbols
     (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
-  unfold BC.EnvSubtype BC.Env.substSymbols at *
+  rw [BC.EnvSubtype.iff_forall₂] at hsub ⊢
+  unfold BC.Env.substSymbols
   generalize Ω.bindings = ps at *
   generalize Ω'.bindings = qs at *
   induction hsub with
@@ -198,9 +199,10 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
     (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) hsub
   rw [toBCWithSymbols_perm_pullback] at hsub₀
   have hall₀ : BC.Env.AllValidLifetimes Γ (Ω_r'.substSymbols η.symm) := by
-    intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hall q hq)
+    intro x τ hp
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hall q.1 q.2 hq)
   obtain ⟨Ω', hr, hi, he⟩ := reorganization_subtype_sim hinv hsub₀ hall₀ hD
   exact ⟨Ω', hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
@@ -254,7 +256,7 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
           ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     · intro x hx
-      exact BC.LftDead.mem (fun hfrozen => hx (hge.2.1 x hfrozen))
+      exact BC.LftDead.mem rfl (fun hfrozen => hx (hge.2.1 x hfrozen))
   refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge) hle.2.1
     (fun _ hdead => (BC.Ctx.Le.of_lftCtxLe hge hle).lftDead hdead)
     hle.1
@@ -310,7 +312,7 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
         (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
           ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
     · intro γ hnot
-      exact BC.LftDead.mem (fun hlive => hnot (by
+      exact BC.LftDead.mem rfl (fun hlive => hnot (by
         simpa [Γ', BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
           BC.LftLive] using hlive))
   /- Adding a constraint leaves the live set alone, so it can only *add*
@@ -320,9 +322,9 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
       BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with
-    | none => exact BC.LftDead.empty
+    | none => exact (BC.LftDead.empty rfl)
     | some x =>
-        refine BC.LftDead.mem (fun hlive => ?_)
+        refine BC.LftDead.mem rfl (fun hlive => ?_)
         exact hdead.not_live
           (by simpa [Γ', BC.LftCtx.addConstraint, BC.LftLive] using hlive)
   exact hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
@@ -475,7 +477,7 @@ private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨Ω₁, ν₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs he
         obtain ⟨Ω₂, ν₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hi₁ hs₁ he₁
         exact ⟨Ω₂, ν₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
-  exact key hbc hinj hinv rfl
+  exact key hbc.toRTG hinj hinv rfl
 
 /-- Reorganization closure with arbitrary injective input and output namespaces. -/
 alias reorganization_steps_simWithSymbols := reorganization_with_symbols

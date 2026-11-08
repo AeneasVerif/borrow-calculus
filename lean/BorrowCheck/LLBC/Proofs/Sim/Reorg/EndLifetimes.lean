@@ -6,18 +6,26 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 
 namespace BorrowCheck.LLBCA
 
+private theorem erase_ofOpt_subst (σ : BC.Subst) (o : Option Lifetime) :
+    BC.LftVar.mapFree (fun _ => none) (BC.LftVar.subst σ (BC.LftVar.ofOpt o)) = none := by
+  cases o with
+  | none => rfl
+  | some x =>
+      cases h : σ.lft x with
+      | none => simp [BC.LftVar.subst, BC.LftVar.mapFree, BC.LftVar.ofOpt, h]
+      | some y => simp [BC.LftVar.subst, BC.LftVar.mapFree, BC.LftVar.ofOpt, h]
+
 private theorem erase_mapFree_rename (ρ : Option Lifetime → Option Lifetime)
-    (f : Lifetime → Lifetime) (α : Option BC.LftVar) :
-    BC.LftVar.mapFree (fun _ => none) ((BC.LftVar.mapFree ρ α).map (BC.LftVar.rename f)) =
-      BC.LftVar.mapFree (fun _ => none) (α.map (BC.LftVar.rename f)) := by
+    (σ : BC.Subst) (α : Option BC.LftVar) :
+    BC.LftVar.mapFree (fun _ => none) (BC.LftVar.subst σ (BC.LftVar.mapFree ρ α)) =
+      BC.LftVar.mapFree (fun _ => none) (BC.LftVar.subst σ α) := by
   rcases α with _ | (a | b)
-  · cases h : ρ none with
-    | none => simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, h]
-    | some x => simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, BC.LftVar.rename, h]
-  · cases h : ρ (some a) with
-    | none => simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, BC.LftVar.rename, h]
-    | some x => simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, BC.LftVar.rename, h]
-  · simp [BC.LftVar.mapFree, BC.LftVar.rename]
+  · rw [show BC.LftVar.mapFree ρ none = BC.LftVar.ofOpt (ρ none) from rfl, erase_ofOpt_subst]
+    rfl
+  · rw [show BC.LftVar.mapFree ρ (some (.free a)) = BC.LftVar.ofOpt (ρ (some a)) from rfl,
+      erase_ofOpt_subst, show (some (BC.LftVar.free a)) = BC.LftVar.ofOpt (some a) from rfl,
+      erase_ofOpt_subst]
+  · rfl
 
 /-- Erasing lifetimes forgets any prior lifetime map. -/
 theorem BC.Value.eraseLifetimes_subst_mapOpt (ρ : Option Lifetime → Option Lifetime)
@@ -443,44 +451,44 @@ private theorem liveOpt_end_stable {Γ : BC.LftCtx} {α : Option Lifetime}
   · rw [if_pos hd]
     cases α with
     | none => rfl
-    | some a => exact absurd h (BC.LftDead.not_live hd)
+    | some a => exact absurd (BC.LftLiveOpt_some.mp h) (BC.LftDead.not_live hd)
   · rw [if_neg hd]
 
 private theorem live_end_stable {Γ : BC.LftCtx} {α : Lifetime} (h : BC.LftLive Γ α) :
     (some α : Option Lifetime) = (if BC.LftDead Γ (some α) then none else some α) :=
-  liveOpt_end_stable (α := some α) h
+  liveOpt_end_stable (α := some α) (BC.LftLiveOpt_some.mpr (h))
 
 private theorem end_mutBorrow_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {p p' c c' : BC.Value} (h : BC.LftLiveOpt Γ α)
     (hp : p.EndLifetimes D Γ p') (hc : c.EndLifetimes D Γ c') :
     (BC.Value.mutBorrow α p c).EndLifetimes D Γ (.mutBorrow α p' c') := by
   cases α with
-  | none => exact .mutBorrowDead rfl rfl .empty hp hc
-  | some α => exact .mutBorrowLive rfl rfl h hp hc
+  | none => exact .mutBorrowDead rfl rfl (.empty rfl) hp hc
+  | some α => exact .mutBorrowLive rfl rfl (BC.LftLiveOpt_some.mp h) hp hc
 
 private theorem end_shrBorrow_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
     (ht : τ.EndLifetimes D Γ τ') :
     (BC.Value.shrBorrow α τ).EndLifetimes D Γ (.shrBorrow α τ') := by
   cases α with
-  | none => exact .shrBorrowDead rfl rfl .empty ht
-  | some α => exact .shrBorrowLive rfl rfl h ht
+  | none => exact .shrBorrowDead rfl rfl (.empty rfl) ht
+  | some α => exact .shrBorrowLive rfl rfl (BC.LftLiveOpt_some.mp h) ht
 
 private theorem end_mutLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
     (ht : τ.EndLifetimes D Γ τ') :
     (BC.Value.mutLoan α τ).EndLifetimes D Γ (.mutLoan α τ') := by
   cases α with
-  | none => exact .mutLoanDead rfl rfl .empty ht
-  | some α => exact .mutLoanLive rfl rfl h ht
+  | none => exact .mutLoanDead rfl rfl (.empty rfl) ht
+  | some α => exact .mutLoanLive rfl rfl (BC.LftLiveOpt_some.mp h) ht
 
 private theorem end_shrLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
     (ht : τ.EndLifetimes D Γ τ') :
     (BC.Value.shrLoan α τ).EndLifetimes D Γ (.shrLoan α τ') := by
   cases α with
-  | none => exact .shrLoanDead rfl rfl .empty ht
-  | some α => exact .shrLoanLive rfl rfl h ht
+  | none => exact .shrLoanDead rfl rfl (.empty rfl) ht
+  | some α => exact .shrLoanLive rfl rfl (BC.LftLiveOpt_some.mp h) ht
 
 private theorem latest_end {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {ts ts' : List BC.Value}

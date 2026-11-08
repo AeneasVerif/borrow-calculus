@@ -1318,10 +1318,10 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     cases vis with
     | true =>
         simp only [Value.toBC]
-        exact BC.Compat.symm (.shrLoan rfl (.refl rfl))
+        exact BC.Compat.symm (.shrLoan rfl (.refl))
     | false =>
         simp only [Value.toBC]
-        exact .refl rfl
+        exact .refl
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hv hr hc
   have hcmb : ∀ {π k Α_c α tp₀ tp tc₀ tc v}, EnvRead Ω π (.cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v) →
       ∃ ρ w, EnvRead Ω' ρ (.cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc w) ∧ erase ℓ w = v := by

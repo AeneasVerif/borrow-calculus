@@ -16,7 +16,7 @@ variable {D : BC.DeclCtx}
 def PLayRel (D : BC.DeclCtx) (v v' : Value) : Prop :=
   ∀ τ, v.layout D = some τ → ∃ τ', v'.layout D = some τ' ∧ BC.Compat D τ τ'
 
-theorem PLayRel.refl (v : Value) : PLayRel D v v := fun τ h => ⟨τ, h, .refl rfl⟩
+theorem PLayRel.refl (v : Value) : PLayRel D v v := fun τ h => ⟨τ, h, .refl⟩
 
 theorem mapM_rel {α : Type} (f : α → Option BC.Value) :
     ∀ {vs vs' : List α} (hlen : vs.length = vs'.length),
@@ -172,13 +172,13 @@ theorem _root_.BorrowCheck.PL.Write.layRel {v w v' x : Value} {P : PathElems} (h
           · subst hji
             have := ih hrx hxw τ' (by rw [← hvi]; exact hτ')
             simpa using this
-          · exact ⟨τ', by simpa [List.getElem_set_ne (Ne.symm hji)] using hτ', .refl rfl⟩)
+          · exact ⟨τ', by simpa [List.getElem_set_ne (Ne.symm hji)] using hτ', .refl⟩)
         τs hτs
       refine ⟨.tuple τs', by simp [Value.layout, hτs'], .tuple rfl rfl hlen hall⟩
   | @fieldAdt v w v' v_i v'_i T n i τs vs Pi Q hv hi hP _ hv' _ =>
       subst hv hP hv'
       intro τ hτ
-      exact ⟨τ, by simpa [Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [Value.layout] using hτ, .refl⟩
 
 /-! ## Heap reads after a heap write -/
 

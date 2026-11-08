@@ -300,12 +300,12 @@ theorem EvalOp.deterministic {D : BC.DeclCtx} {S : State} {op : BC.Operand}
           refine congrArg _ (List.ext_getElem (by omega) ?_)
           intro i h₁ h₂
           exact ih i (by omega) _ (hall' i (by omega))
-  | cons hop hdecl hn hτs hops hfields hall hτf hlen hcompat hv ih =>
+  | cons hop hdecl hn hτs hops hfields hall hσ hcompat hv ih =>
       intro v' h'
       cases h' with
       | lit hop' | move hop' | copy hop' | tuple hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
-      | cons hop' hdecl' hn' hτs' hops' hfields' hall' hτf' hlen' hcompat' hv' =>
+      | cons hop' hdecl' hn' hτs' hops' hfields' hall' hσ' hcompat' hv' =>
           rw [hop] at hop'
           injection hop' with hT hn₂ hτs₂ hops₂
           subst hT

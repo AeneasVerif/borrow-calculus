@@ -1337,13 +1337,13 @@ theorem freshSymbolic_namespace_regression :
   have ha : BC.EnvAccess BC.LftCtx.empty (namespaceRegressionEnv.toBCWithSymbols σ)
       ⟨"x", [.deref]⟩ .mut (.lit (.val (.bool true))) ⟨0, [.deref]⟩ := by
     rw [hview]
-    exact .base rfl rfl (.derefBox rfl rfl rfl (.base rfl rfl rfl)) rfl
+    exact .base rfl rfl rfl rfl (.derefBox rfl rfl rfl (.base rfl rfl))
   have hw : BC.EnvWrite (namespaceRegressionEnv.toBCWithSymbols σ) ⟨0, [.deref]⟩
       (.symbolic ⟨1⟩ (.val (.bool true)))
       ⟨[("x", .box (.symbolic ⟨1⟩ (.val (.bool true)))),
         ("visible", .symbolic ⟨2⟩ .bool)]⟩ := by
     rw [hview]
-    exact .base rfl (.derefBox rfl rfl rfl (.base rfl rfl)) rfl
+    exact .base rfl rfl rfl (.derefBox rfl rfl rfl (.base rfl))
   refine ⟨namespaceRegression_invariant, hi, hns, ?_, rfl, ?_,
     .freshSymbolic hs ha hw rfl,
     freshSymbolic_simWithSymbols namespaceRegression_invariant hi ha hs hw⟩

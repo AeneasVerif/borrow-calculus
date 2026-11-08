@@ -212,7 +212,7 @@ theorem lftLe_of_reflTransGen {Γ : LftCtx} {β α : Lifetime}
     (h : Relation.ReflTransGen (ConstraintRel Γ.constraints) β α) :
     LftLe Γ (some β) (some α) := by
   induction h with
-  | refl => exact LftLe.refl rfl
+  | refl => exact LftLe.refl
   | tail _ hyz ih => exact LftLe.trans ih (LftLe.assum hyz)
 
 theorem live_of_reflTransGen {Γ : LftCtx} {β α : Lifetime} (hβ : β ∈ Γ.live)
@@ -227,9 +227,9 @@ theorem reflTransGen_of_lftLe {Γ : LftCtx} :
         ∃ a, y = some a ∧ Relation.ReflTransGen (ConstraintRel Γ.constraints) b a := by
   intro x y h
   induction h with
-  | refl heq =>
+  | refl =>
     intro b hx _
-    exact ⟨b, heq ▸ hx, Relation.ReflTransGen.refl⟩
+    exact ⟨b, hx, Relation.ReflTransGen.refl⟩
   | @assum α β hc =>
     intro b hx _
     have : α = b := Option.some.inj hx
@@ -244,7 +244,10 @@ theorem reflTransGen_of_lftLe {Γ : LftCtx} :
     intro b hx hb
     subst hx
     cases hdead with
-    | mem hn => exact absurd hb hn
+    | empty hdeq => cases hdeq
+    | mem hdeq hn =>
+        cases hdeq
+        exact absurd hb hn
 
 open Classical in
 /-- The computable counterpart of `Γ ⊢ α? ≤ β?`. -/
@@ -274,14 +277,14 @@ theorem lftLe_iff_lftLeB (Γ : LftCtx) (x y : Option Lifetime) :
       · left; exact hβ
   · intro h
     match x, y, h with
-    | none, _, _ => exact LftLe.deadLe LftDead.empty
+    | none, _, _ => exact LftLe.deadLe (LftDead.empty rfl)
     | some β, none, h =>
       simp only [lftLeB, decide_eq_true_eq] at h
-      exact LftLe.deadLe (LftDead.mem h)
+      exact LftLe.deadLe (LftDead.mem rfl h)
     | some β, some α, h =>
       simp only [lftLeB, Bool.or_eq_true, decide_eq_true_eq] at h
       rcases h with h | h
-      · exact LftLe.deadLe (LftDead.mem h)
+      · exact LftLe.deadLe (LftDead.mem rfl h)
       · exact lftLe_of_reflTransGen (reach_sound _ _ _ h)
 
 theorem lftDead_iff (Γ : LftCtx) (x : Option Lifetime) :
@@ -289,12 +292,16 @@ theorem lftDead_iff (Γ : LftCtx) (x : Option Lifetime) :
   constructor
   · intro h
     cases h with
-    | mem hn => exact hn
-    | empty => trivial
+    | mem hα hn =>
+        subst hα
+        exact hn
+    | empty hα =>
+        subst hα
+        trivial
   · intro h
     match x, h with
-    | none, _ => exact LftDead.empty
-    | some α, h => exact LftDead.mem h
+    | none, _ => exact (LftDead.empty rfl)
+    | some α, h => exact LftDead.mem rfl h
 
 /-! ### A computable `kill(Γ, Α)` -/
 
@@ -381,7 +388,7 @@ theorem endLft_eq_endLftB (Γ : LftCtx) (x : Option Lifetime) :
         rw [lftDead_iff]
         exact not_not.mpr h
       simp [endLftB, h, hd]
-    · have hd : LftDead Γ (some α) := LftDead.mem h
+    · have hd : LftDead Γ (some α) := LftDead.mem rfl h
       simp [endLftB, h, hd]
 
 /-! ### Closedness of bound lifetimes -/
@@ -391,9 +398,9 @@ theorem endLft_eq_endLftB (Γ : LftCtx) (x : Option Lifetime) :
 instance LftVar.ClosedIn.decidable (A : List Nat) : ∀ α : Option LftVar,
     Decidable (LftVar.ClosedIn A α)
   | some (.bound ⟨d, i⟩) =>
-    match h : A[d]? with
-    | some m => decidable_of_iff (i < m) (by simp [LftVar.ClosedIn, h])
-    | none => isFalse (by simp [LftVar.ClosedIn, h])
+    if h : d < A.length then
+      decidable_of_iff (i < A[d]) ⟨fun hi => ⟨h, hi⟩, fun ⟨_, hi⟩ => hi⟩
+    else isFalse fun ⟨hd, _⟩ => h hd
   | some (.free _) => isTrue (by simp [LftVar.ClosedIn])
   | none => isTrue (by simp [LftVar.ClosedIn])
 

@@ -97,7 +97,7 @@ def Outcome.lift : Outcome → Option Outcome
 
 /-! ### Entering a function body -/
 
-/-- `Ω_(f_d)(σ, v⃗)`: the *callee frame* a function body starts from — the local
+/-- `Ω_(f_d)(σ, υs)`: the *callee frame* a function body starts from — the local
     variables and the output variable at `⊥`, the input variables at the argument
     values `υs`. The bottom values retain their `σ`-instantiated declared
     types as layout annotations; binders carry no types.
@@ -118,24 +118,26 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) : E
     [EnvElem.binding (.named BC.outVar)
       (.bot none (f_d.output.subst σ))] ⟩
 
-/-- `fresh_subst(σ, f_d, Γ, ᾱ, τ⃗, Ω)`: `σ` renames the lifetimes that `f_d` does
-    not bind injectively, and away from everything the call site already knows
-    about — the live lifetimes of `Γ`, the lifetime arguments `ᾱ`, the lifetimes
-    of the type arguments `τ⃗`, and the lifetimes of `Ω`.
+/-- `fresh_subst(σ, f_d, Γ, αs, τs, Ω)`: the substitution `σ`, which renames
+    the lifetimes by `ρ` (`BC.Subst.ofRenaming ρ θ`), renames the lifetimes that
+    `f_d` does not bind injectively, and away from everything the call site
+    already knows about — the live lifetimes of `Γ`, the lifetime arguments `αs`,
+    the lifetimes of the type arguments `τs`, and the lifetimes of `Ω`. It is
+    stated on the renaming `ρ`: `σ(β) = ρ(β)`.
 
     Injectivity is required only *off* the signature lifetimes: BC permits
     duplicate lifetime arguments, as in `f⟨α, α⟩(…)`, so a globally injective
     `σ` could not exist. -/
 @[typst "psubstfresh" [true, true, true, true, true, true] false]
-def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
+def SubstFresh (ρ : Lifetime → Lifetime) (f_d : BC.FunDecl) (Γ : LftCtx)
     (αs : List Lifetime) (τs : List BC.Value) (Ω : Env) : Prop :=
   (∀ β β', β ∉ f_d.lifetimes → β' ∉ f_d.lifetimes →
-    σ.applyLft β = σ.applyLft β' → β = β') ∧
+    ρ β = ρ β' → β = β') ∧
   (∀ β, β ∉ f_d.lifetimes →
-    ¬ BC.LftLive Γ (σ.applyLft β) ∧
-    σ.applyLft β ∉ αs ∧
-    (∀ τ ∈ τs, σ.applyLft β ∉ τ.lifetimes) ∧
-    σ.applyLft β ∉ Ω.lifetimeSet)
+    ¬ BC.LftLive Γ (ρ β) ∧
+    ρ β ∉ αs ∧
+    (∀ τ ∈ τs, ρ β ∉ τ.lifetimes) ∧
+    ρ β ∉ Ω.lifetimeSet)
 
 /-! ### Statement and block evaluation
 
@@ -303,11 +305,19 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       going to an anonymous binding.
 
       As in `Eval-Assign`, the destination must be forgettable and overwritable
-      with the output held. BC forgettability follows from `Forgettable.toBC`. -/
+      with the output held. BC forgettability follows from `Forgettable.toBC`.
+
+      The substitution `σ` of the reference is a total renaming of the
+      lifetimes: it is built from the renaming `ρ` and the type instantiation
+      `θ` (premise `σ = BC.Subst.ofRenaming ρ θ`, not in the reference), and its
+      application `σ(β)` to a lifetime is `ρ β`. The same holds in
+      `Eval-Call-Body-Stop`, `Eval-CallPtr-Body-Return` and
+      `Eval-CallPtr-Body-Stop`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
+      {ρ : Lifetime → Lifetime} {θ : String → BC.Value}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .call p f αs τs ops →
@@ -318,8 +328,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
       m = ops.length →
       m = f_d.inputs.length →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
-      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
+      σ = BC.Subst.ofRenaming ρ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (ρ α)) →
+      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.ty a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ
@@ -328,7 +339,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
-      SubstFresh σ f_d Γ αs τs (Ωs m) →
+      SubstFresh ρ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
@@ -356,6 +367,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       transmitted to the caller unchanged. -/
   | callBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p f f_d n' σ Γ₁} {m : Nat} {Ω_c Ω_e : Env}
+      {ρ : Lifetime → Lifetime} {θ : String → BC.Value}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .call p f αs τs ops →
@@ -366,8 +378,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
       m = ops.length →
       m = f_d.inputs.length →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
-      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
+      σ = BC.Subst.ofRenaming ρ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (ρ α)) →
+      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.ty a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ
@@ -376,7 +389,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
-      SubstFresh σ f_d Γ αs τs (Ωs m) →
+      SubstFresh ρ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
@@ -414,6 +427,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {o : Outcome}
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
+      {ρ : Lifetime → Lifetime} {θ : String → BC.Value}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -425,9 +439,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
+      σ = BC.Subst.ofRenaming ρ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.ty a = BC.Value.replaceDead Γ₀ γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -435,10 +450,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
         HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
-      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
+      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.ty a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
-        BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
-      SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
+        BC.LftLe Γ₀ (σ.lft c.shorter) (σ.lft c.longer)) →
+      SubstFresh ρ f_d Γ₀ (f_d.lifetimes.map ρ) (f_d.typeVars.map σ.ty)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
       EnvSubtype D Δ Γ₁
@@ -471,7 +486,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
-      {Ω_c Ω_e : Env} {τs : List BC.Value}
+      {Ω_c Ω_e : Env} {ρ : Lifetime → Lifetime} {θ : String → BC.Value} {τs : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -483,9 +498,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
+      σ = BC.Subst.ofRenaming ρ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.ty a = BC.Value.replaceDead Γ₀ γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -493,10 +509,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
         HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
-      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
+      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.ty a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
-        BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
-      SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
+        BC.LftLe Γ₀ (σ.lft c.shorter) (σ.lft c.longer)) →
+      SubstFresh ρ f_d Γ₀ (f_d.lifetimes.map ρ) (f_d.typeVars.map σ.ty)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
       EnvSubtype D Δ Γ₁

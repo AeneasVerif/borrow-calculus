@@ -28,7 +28,7 @@ private theorem adt_view_compat_header {D : BC.DeclCtx} {T : String} {T_d : BC.T
     {vs : List Value}
     (hd : D.HasTypeDecl T T_d) (hshape : c = true ↔ αs? = none)
     (hα : ∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length)
-    (hn : n < T_d.constructors.length)
+    (hn : n < T_d.constructors.length) (harity : τs.length = T_d.typeVars.length)
     (hf : ∀ τf, T_d.fieldTypes n
         (αs?.getD (List.replicate T_d.lifetimes.length none)) τs = τf →
       vs.length = τf.length ∧
@@ -43,17 +43,18 @@ private theorem adt_view_compat_header {D : BC.DeclCtx} {T : String} {T_d : BC.T
           simp only [Value.toBC]
           rw [coe_list_ofOpt]
           exact .adt rfl rfl (by rw [hα αs rfl, List.length_replicate]) rfl
-            (fun j hj => .refl rfl)
+            (fun j hj => .refl)
   | true =>
       obtain rfl := hshape.mp rfl
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
       simp only [Option.getD_none] at hlenf hfields
       simp only [Value.toBC]
-      exact .consAdt rfl rfl hd List.length_replicate rfl (fun j hj => .refl rfl) hn rfl
+      exact .consAdtOld rfl rfl hd List.length_replicate rfl (fun j hj => .refl) hn rfl
         (by simpa only [List.length_map] using hlenf)
         (fun k hk => by
           have hk₀ : k < vs.length := by simpa only [List.length_map] using hk
           simpa only [List.getElem_map] using compat_view (hfields k hk₀ (by omega)))
+        harity
 
 theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
@@ -94,7 +95,7 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       obtain ⟨hwChild, hcChild⟩ := ih hw.1
       have hwOther := hcOther.wf_fwd hD hw.2.1
       have hnew : (Value.ifThenElse s b child' other' other').WeakWellFormed D Δ :=
-        ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.1.trans hcOther), .refl rfl, hwOther⟩
+        ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.1.trans hcOther), .refl, hwOther⟩
       refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC hw.toBC_closed hnew.toBC_closed ?_⟩
       cases b with
       | false =>
@@ -103,7 +104,7 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           simpa only [Value.toBC, if_true, BC.Value.shape] using hcChild.toShape
   | lit hv hv' =>
       subst hv; subst hv'
-      exact ⟨trivial, .refl rfl⟩
+      exact ⟨trivial, .refl⟩
   | fnPtr hv hv' hshape hsub hvalid =>
       subst hv; subst hv'
       obtain ⟨hτs, -, f_d, hf, ⟨n₀, κs₀, hc⟩, hlτ, hc₀, hw₀⟩ := hw
@@ -118,13 +119,13 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       refine ⟨⟨τ, hl, ht, ?_, hw'⟩, ?_⟩
       · exact hc'.symm.trans (compat_view hcompat)
       · simp only [Value.toBC]
-        exact .refl rfl
+        exact .refl
   | shrBorrow hv hv' hs hl =>
       subst hv; subst hv'
       rename_i _ _ _ _ _ _ τ'
       have hτ : BC.Value.WellFormed D Δ.toBC τ' := by
         exact hs.wf_fwd hD hw.2.1
-      refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
+      refine ⟨⟨.refl, hτ, hτ⟩, ?_⟩
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompatRec hD hw.2.1.toL))
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
@@ -220,10 +221,10 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
           exact (hih i (by omega)).1
       refine ⟨hwf', ?_⟩
-      have hsrc := adt_view_compat_header (vs := vs) hd hshape hα hn (fun τf hτf => by
+      have hsrc := adt_view_compat_header (vs := vs) hd hshape hα hn ht (fun τf hτf => by
         subst hτf
         exact ⟨hlenf, hfields⟩)
-      have htgt := adt_view_compat_header (vs := vs') hd hshape' hα' hn (fun τf hτf => by
+      have htgt := adt_view_compat_header (vs := vs') hd hshape' hα' hn (hlenτ ▸ ht) (fun τf hτf => by
         subst hτf
         exact ⟨hfieldsLen, hfields'⟩)
       exact hsrc.trans ((BC.Compat.adt rfl rfl rfl hlenτ hcompat).trans htgt.symm)

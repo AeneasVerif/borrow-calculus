@@ -53,7 +53,7 @@ theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option Lifet
 theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option Lifetime}
     (h : AlphaRetarget Γ Α Α') :
     AlphaRetarget Γ (insert α Α) (insert α Α') :=
-  h.insert_le (LftLe.refl rfl)
+  h.insert_le (LftLe.refl)
 
 end BorrowCheck.BC
 
@@ -160,7 +160,7 @@ theorem Value.toBC_hidden_subtype_visible {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     BC.Subtype D Δ Γ Α (Value.shrLoan false ℓ α v).toBC
       (Value.shrLoan true ℓ α v).toBC := by
   rw [Value.toBC_shrLoan_hidden, Value.toBC_shrLoan_visible]
-  exact .shrLoanRight rfl rfl (.refl rfl)
+  exact .shrLoanRightOld rfl rfl (.refl)
 
 /-- The visible image is below the hidden one at an index containing a cover of
     the loan's lifetime (`Subtype-SharedLoan-Subsumed`), or when the lifetime is
@@ -172,8 +172,8 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (Value.shrLoan false ℓ α v).toBC := by
   rw [Value.toBC_shrLoan_hidden, Value.toBC_shrLoan_visible]
   rcases hα with hdead | ⟨γ, hγ, hle⟩
-  · exact .shrLoanDeadLeft rfl rfl (by decide) hdead (.refl rfl)
-  · exact .shrLoanSubsumed rfl rfl (by decide) hγ hle (.refl rfl)
+  · exact .shrLoanDeadLeftOld rfl rfl (by decide) hdead (.refl)
+  · exact .shrLoanSubsumedOld rfl rfl (by decide) hγ hle (.refl)
 
 /-- Hiding preserves forgettability: the side condition of
     `Forgettable-SharedLoan` only constrains visible loans, and for the visible

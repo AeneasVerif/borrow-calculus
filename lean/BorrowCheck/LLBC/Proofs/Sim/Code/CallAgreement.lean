@@ -11,14 +11,18 @@ namespace BorrowCheck.LLBCA.Program
 theorem call_type_images {fd : BC.FunDecl} {σ δ : BC.Subst}
     {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hlen : τs.length = fd.typeVars.length)
-    (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.ty a))
     (hcode : (τs.map (BC.Value.subst δ)).map BC.Value.eraseLifetimes =
       τs_l.map BC.Value.eraseLifetimes)
     (a : String) (ha : a ∈ fd.typeVars) :
     ((σ.ty a).subst δ).eraseLifetimes =
       ((LLBC.FunDecl.callSubst fd αs_l τs_l).ty a).eraseLifetimes := by
   have hrel := erased_list_relation hcode
-  cases hf : fd.typeVars.findIdx? (fun b => b == a) with
+  show _ = BC.Value.eraseLifetimes
+    (match fd.typeVars.findIdx? (fun b => decide (b = a)) with
+      | some j => (τs_l[j]?).getD (.var a)
+      | none => .var a)
+  cases hf : fd.typeVars.findIdx? (fun b => decide (b = a)) with
   | none =>
       have hn := List.findIdx?_eq_none_iff.mp hf a ha
       simp at hn
@@ -32,15 +36,14 @@ theorem call_type_images {fd : BC.FunDecl} {σ δ : BC.Subst}
       have hjtarget : j < τs_l.length := by rw [← hrel.length_eq]; exact hjmap
       have harg := hσ j a hget
       have hval := Option.some.inj ((List.getElem?_eq_getElem hjτ).symm.trans harg)
-      simp only [BC.Subst.applyTy] at hval
       have he := hrel.get hjmap hjtarget
-      simpa only [List.get_eq_getElem, List.getElem_map, hval, LLBC.FunDecl.callSubst,
-        BC.Subst.ofParams, hf, List.getElem?_eq_getElem hjtarget, Option.getD_some] using he
+      simpa only [List.get_eq_getElem, List.getElem_map, hval, List.getElem?_eq_getElem hjtarget,
+        Option.getD_some] using he
 
 theorem call_body_code_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
     {fd : BC.FunDecl} {σ : BC.Subst} {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hwf : fd.WellFormed D) (hlen : τs.length = fd.typeVars.length)
-    (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.ty a))
     (hcode : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.eraseLifetimes =
       τs_l.map BC.Value.eraseLifetimes) :
     eraseBlock (BC.Block.subst Δ.layoutSubst (BC.Block.subst σ fd.body)) =
@@ -48,13 +51,13 @@ theorem call_body_code_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars fd.body ⊆ fd.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    BC.FunDecl.WellFormed.bodyTypeVars hwf
   exact call_type_images hlen hσ hcode a (List.mem_toFinset.mp (hscope ha))
 
 theorem declared_type_scope {D : BC.DeclCtx} {fd : BC.FunDecl} (hwf : fd.WellFormed D) :
     ∀ τ ∈ (fd.inputs ++ fd.locals).map Prod.snd ++ [fd.output],
       τ.typeVars ⊆ fd.typeVars.toFinset := by
-  obtain ⟨hl, ht, hn, ho, hsig, hlocals, hm, hcp, hf, hc, hall, hne, hmov⟩ := hwf
+  obtain ⟨-, -, -, -, hsig, hlocals, -⟩ := hwf
   intro τ hτ
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
   rcases hτ with (hin | hlocal) | rfl
@@ -63,7 +66,7 @@ theorem declared_type_scope {D : BC.DeclCtx} {fd : BC.FunDecl} (hwf : fd.WellFor
   · exact (hsig fd.output (List.mem_append_right _ (List.mem_singleton_self _))).2
 
 theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {fd : BC.FunDecl} {σ : BC.Subst} {αs_l : List Lifetime} {τs τs_l : List BC.Value}
+    {fd : BC.FunDecl} {σ : BC.RenSubst} {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ) (hwf : fd.WellFormed D)
     (hlen : τs.length = fd.typeVars.length)
     (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -79,7 +82,7 @@ theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   apply value_compat_of_erasureLayout hD (hΔ.layout_typeLayout hD ht)
   apply observe_value
   intro a ha
-  exact call_type_images hlen hσ hcode a
+  exact call_type_images (σ := (σ : BC.Subst)) hlen hσ hcode a
     (List.mem_toFinset.mp (declared_type_scope hwf τ hτ ha))
 
 end BorrowCheck.LLBCA.Program

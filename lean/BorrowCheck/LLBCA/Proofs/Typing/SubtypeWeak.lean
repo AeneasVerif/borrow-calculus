@@ -81,7 +81,7 @@ private theorem shrLoan_shape {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
 
 private theorem bot_compat {D : BC.DeclCtx} {τ τ' : BC.Value}
     (h : BC.Compat D τ τ') : BC.Compat D (.bot τ) (.bot τ') :=
-  (BC.Compat.bot rfl h).trans (BC.Compat.bot rfl (.refl rfl)).symm
+  (BC.Compat.bot rfl h).trans (BC.Compat.bot rfl (.refl)).symm
 
 private theorem latest_get (f : BC.Value) (ts : List BC.Value) :
     (f :: ts)[ts.length] = latestFuture f ts := by
@@ -115,7 +115,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   case refl =>
     intro Α Λ v v' he hw
     subst v'
-    exact ⟨hw, .refl rfl⟩
+    exact ⟨hw, .refl⟩
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hw
     obtain ⟨hm, hc₀⟩ := ih₀ hw
@@ -139,7 +139,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     simp only [Value.toBC]
-    exact ⟨trivial, .symbolic rfl (.refl rfl)⟩
+    exact ⟨trivial, .symbolic rfl (.refl)⟩
   case symbolicSubtype =>
     intro Α Λ source target s vis l l' he he' h ih hw
     subst source; subst target
@@ -152,7 +152,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     | true =>
         simp only [Value.toBC]
         exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
-          (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+          (BC.Compat.symbolic rfl (.refl)).symm⟩
   case ifThenElse =>
     intro Α Λ source target inner inner' s b τ_i_0 τ τ' hv hw' hr ht ih hw
     subst source; subst target
@@ -329,7 +329,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ v v' b α β p f hv hd hi ht ih hw
     subst v
     obtain ⟨hn, hc⟩ := ih hw.2.1
-    exact ⟨hn, by simpa only [Value.toBC] using BC.Compat.resBorrow rfl (.refl ht.symm)⟩
+    exact ⟨hn, by simpa only [Value.toBC] using BC.Compat.resBorrow rfl (.reflOld ht.symm)⟩
   case activatedResLoanRight =>
     intro Α Λ v v' α β p c f hv hd hpc hcf ht hw
     subst v'
@@ -502,20 +502,20 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     obtain ⟨hn, hcomp⟩ := ih hw
     exact ⟨⟨hc, hn, hc.wf_fwd hD hn.toBCWF⟩,
-      by simpa only [Value.toBC] using hcomp.trans (hc.trans (BC.Compat.bot rfl (.refl rfl)).symm)⟩
+      by simpa only [Value.toBC] using hcomp.trans (hc.trans (BC.Compat.bot rfl (.refl)).symm)⟩
   case mutBorrowDeadRight =>
     intro Α Λ v v' inner' α p c hv' hd hi hf hpc hct ih ihf hw
     subst v'
     obtain ⟨hn, hcomp⟩ := ih hw
     have hwb := BC.Value.WellFormed.mutBorrow_iff.mp (hct.wf_fwd hD hn.toBCWF)
-    exact ⟨⟨hpc, hwb.2.1, hwb.2.2.1, .refl rfl, hwb.2.1, .refl rfl, hwb.2.2.1, hct, hn⟩,
+    exact ⟨⟨hpc, hwb.2.1, hwb.2.2.1, .refl, hwb.2.1, .refl, hwb.2.2.1, hct, hn⟩,
       by simpa only [Value.toBC] using hcomp.trans hct⟩
   case shrBorrowDeadRight =>
     intro Α Λ v v' inner' α τ hv' hd hi hf hct ih ihf hw
     subst v'
     obtain ⟨hn, hcomp⟩ := ih hw
     have hwb := BC.Value.WellFormed.shrBorrow_iff.mp (hct.wf_fwd hD hn.toBCWF)
-    exact ⟨⟨hwb.1, .refl rfl, hwb.1, hct, hn⟩,
+    exact ⟨⟨hwb.1, .refl, hwb.1, hct, hn⟩,
       by simpa only [Value.toBC] using hcomp.trans hct⟩
   case botBotEmpty =>
     intro Α Λ v v' τ τ' hv hv' hc hw

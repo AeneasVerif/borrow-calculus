@@ -250,7 +250,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-      apply BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty)
+      apply BC.SubtypeM.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl)
       rw [hentry, hc]
       exact hobs
 

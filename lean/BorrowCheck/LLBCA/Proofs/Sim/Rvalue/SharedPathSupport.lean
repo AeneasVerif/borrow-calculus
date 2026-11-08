@@ -52,8 +52,12 @@ theorem Value.HiddenPeel.closedCycles {v w : Value} {P : PathElems}
 private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option Lifetime}
     (hd : BC.LftDead Γ α) (hl : BC.LftLiveNonempty Γ α) : False := by
   cases hd with
-  | empty => exact hl
-  | mem hn => exact hn hl
+  | empty hempty₀ =>
+      subst hempty₀
+      exact hl
+  | mem hdeq hn =>
+      cases hdeq
+      exact hn hl
 
 theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {p c : BC.Value}

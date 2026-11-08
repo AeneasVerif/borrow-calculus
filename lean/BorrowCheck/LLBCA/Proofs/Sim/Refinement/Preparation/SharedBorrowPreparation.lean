@@ -77,11 +77,11 @@ theorem MatchPreparation.read_sharedBorrow
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨initial', rfl, hi⟩ := hv.invert
-      exact ⟨initial', current, hr', hi, .refl rfl⟩
+      exact ⟨initial', current, hr', hi, .refl⟩
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨current', rfl, hc⟩ := hv.invert
-      exact ⟨initial, current', hr', .refl rfl, hc⟩
+      exact ⟨initial, current', hr', .refl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr

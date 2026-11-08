@@ -78,11 +78,11 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false =>
           simp only [Value.toBC]
-          exact hc.trans (BC.Compat.symbolic rfl (.refl rfl)).symm
+          exact hc.trans (BC.Compat.symbolic rfl (.refl)).symm
       | true =>
           simp only [Value.toBC]
           exact (BC.Compat.symbolic rfl hc).trans
-            (BC.Compat.symbolic rfl (.refl rfl)).symm
+            (BC.Compat.symbolic rfl (.refl)).symm
   | ifThenElseTrue hv ht hi hpin ih =>
       subst hv; subst ht
       have hc := ih hw.1
@@ -110,7 +110,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | var hv ht hc =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .refl rfl
+      exact .refl
   | tuple hv ht hlen hs ih =>
       rename_i Γ v τ vs ts
       subst hv; subst ht
@@ -236,8 +236,8 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         | none => simp
         | some as => exact ha as rfl
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
-      refine (weak_adt_fold hwhole hd ?_).trans (BC.Compat.symm (.consAdt rfl rfl hd ?_
-        hlenτ.symm (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_))
+      refine (weak_adt_fold hwhole hd ?_).trans (BC.Compat.symm (.consAdtOld rfl rfl hd ?_
+        hlenτ.symm (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_ ht))
       · simpa using hα
       · simpa using hα
       intro i hi
@@ -275,12 +275,12 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           simp only [Value.toBC]
           exact (BC.Compat.mutBorrow rfl rfl hf hlatest).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
+            ((BC.Compat.resBorrow rfl (.refl)).symm.trans (hs.toCompatRec hD hwr))
       | true =>
           simp only [Value.toBC]
           exact (BC.Compat.resBorrow (α := some _) rfl
             (.mutBorrow rfl rfl hf hlatest)).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
+            ((BC.Compat.resBorrow rfl (.refl)).symm.trans (hs.toCompatRec hD hwr))
   | cyclicResBorrow hv ht hge hm hc hs =>
       subst hv; subst ht
       obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
@@ -292,14 +292,14 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst ht
       simp only [Value.toBC]
       exact (BC.Compat.resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))).trans
-        (BC.Compat.resBorrow rfl (.refl rfl)).symm
+        (BC.Compat.resBorrow rfl (.refl)).symm
   | activatedResBorrowSkip hv hs ih =>
       subst hv
       simp only [Value.toBC]
       exact .resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))
   | resBorrowRight ht hs ih =>
       subst ht
-      exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
+      exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl)).symm
   | resLoan hv hl hβ hp hs hm hsub ih =>
       rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ α α' β β'
       subst hv
@@ -349,7 +349,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hcf' := hcur.symm.trans ((hpc.symm.trans hpf).trans hfuture)
       simp only [Value.toBC]
       exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) hcur).trans
-        (BC.Compat.resLoan rfl hpc' hcf' (.refl rfl)).symm
+        (BC.Compat.resLoan rfl hpc' hcf' (.refl)).symm
   | activatedResLoanSkip hv hs ih =>
       subst hv
       obtain ⟨hmeta, hwv, hview⟩ := hw

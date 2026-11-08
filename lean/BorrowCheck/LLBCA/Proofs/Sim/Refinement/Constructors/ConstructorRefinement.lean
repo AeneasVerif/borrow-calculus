@@ -70,16 +70,16 @@ theorem ConstructorRefines.sharedSubtypeRec
       have hw' := Value.WellFormed.mutBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2
       rw [ha]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (h.sharedSubtypeRec hD
+      exact .mutBorrow rfl rfl (.refl) (.refl) (h.sharedSubtypeRec hD
           hw'.2.2.1).of_empty_alpha
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
       have hw' := Value.WellFormed.shrBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2
       rw [ha]
-      exact .shrBorrow rfl rfl (.refl rfl) (h.sharedSubtypeRec hD hw'.1)
+      exact .shrBorrow rfl rfl (.refl) (h.sharedSubtypeRec hD hw'.1)
   case h_4 =>
-      exact .mutLoan (α := none) (β := none) rfl rfl (.refl rfl)
+      exact .mutLoan (α := none) (β := none) rfl rfl (.refl)
         (h.sharedSubtypeRec hD (Value.WellFormed.mutLoan_iff.mp hw).1)
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
@@ -93,7 +93,7 @@ theorem ConstructorRefines.sharedSubtypeRec
         (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
+      exact .cons rfl rfl rfl (fun _ _ => .refl)
         hlen.symm
         (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
@@ -102,30 +102,30 @@ theorem ConstructorRefines.sharedSubtypeRec
       have hadt := Value.WellFormed.adt_iff.mp hw
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
-      obtain ⟨⟨Td, hd, ha, _⟩, -, _⟩ := id hadt
+      obtain ⟨⟨Td, hd, ha, hτarity⟩, -, _⟩ := id hadt
       obtain rfl := hT.unique hd
-      exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
-        (fun _ _ => .refl rfl) hc rfl
+      exact .consAdtOld rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
+        (fun _ _ => .refl) hc rfl
         hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
-          (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
+          (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega))) hτarity.symm
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       have hw' := Value.WellFormed.resLoan_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2.2.1
       rw [ha]
-      exact .resLoan (β := none) (β' := none) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-        (.refl rfl) (h.sharedSubtypeRec hD hw'.2.2.2.2.1)
+      exact .resLoan (β := none) (β' := none) rfl rfl (.refl) (.refl) (.refl)
+        (.refl) (h.sharedSubtypeRec hD hw'.2.2.2.2.1)
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       have hw' := Value.WellFormed.resBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.1
       obtain ⟨b, hb⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2
       rw [ha, hb]
-      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.sharedSubtypeRec hD hw'.2.1).of_empty_alpha (.refl rfl)
+      exact .resBorrow rfl rfl (.refl) (.refl)
+        (h.sharedSubtypeRec hD hw'.2.1).of_empty_alpha (.refl)
   case h_11 =>
       subst new
-      exact .refl rfl
+      exact .refl
 termination_by sizeOf new
 decreasing_by
   all_goals
@@ -281,7 +281,7 @@ theorem ConstructorRefines.mutLoan
   | some α =>
       have hlive := (BC.Value.AllValidLifetimes_mutLoan.mp hl).1
       simp only [LftVar.monadLift_eq_ofOpt, LftLiveOptV_ofOpt] at hlive
-      exact (hd.not_live hlive).elim
+      exact (hd.not_live (BC.LftLiveOpt_some.mp hlive)).elim
 
 theorem ConstructorRefines.resLoan_future
     {D : DeclCtx} {α : Option LftVar} {p c old new : Value}

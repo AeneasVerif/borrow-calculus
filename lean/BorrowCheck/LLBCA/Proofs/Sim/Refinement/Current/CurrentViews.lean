@@ -44,7 +44,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | mutBorrow ℓ α₀ α τ₀ τ v | shrLoan vis ℓ α v =>
       exact ⟨rfl, CurrentViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, Or.inr rfl⟩
-  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
+  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl⟩
   | adt T n cons αs τs vs =>
       cases cons with
       | false => rfl
@@ -323,7 +323,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | tuple vs => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | box v | mutBorrow ℓ α₀ α τ₀ τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩
-      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl⟩
       | adt T n cons αs τs vs =>
           cases cons with
           | false => rfl

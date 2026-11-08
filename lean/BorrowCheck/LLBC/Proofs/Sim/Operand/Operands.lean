@@ -429,8 +429,8 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       .botNone rfl hAnn rfl, hEnv', he⟩
     · simp [BC.Operand.subst]
     · simpa only [Capa.toLLBC] using hp_l
-    · exact ⟨τ_w, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], .refl rfl⟩
-  · have hnew : ToLLBC D Δ (.bot none τ) (.bot (τ.subst Δ.layoutSubst)) := .botNone rfl (.refl rfl) rfl
+    · exact ⟨τ_w, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], .refl⟩
+  · have hnew : ToLLBC D Δ (.bot none τ) (.bot (τ.subst Δ.layoutSubst)) := .botNone rfl (.refl) rfl
     obtain ⟨π'_l, Ω'_l, hπ', hw_l, hEnv'⟩ := hw.toLLBC hEnv hnew
     have heπ := Option.some.inj (hπ'.symm.trans hπ)
     subst π'_l
@@ -678,8 +678,10 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol.1⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n τs ops vs τf Ωs T_d
-      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs Ωs T_d σ
+      hop hv henvs hstart' hd hn hτ hargs' hσ hlenf hf' hvalues hsteps hend ih =>
+      obtain ⟨hargs, τf, heq, hlen, hfields⟩ := EvalOp.consFields_legacy hargs' hσ hlenf hf'
+      have hstart := hstart'.symm
       intro Ω_l h hs hEnv
       subst hop; subst hv
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
@@ -713,7 +715,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         apply List.forall₂_of_length_eq_of_get (by simp)
         intro i hi hi'
         simp only [List.get_eq_getElem, List.getElem_map]
-        exact .refl rfl
+        exact .refl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
@@ -770,8 +772,10 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n τs ops vs τf Ωs T_d
-      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs Ωs T_d σ
+      hop hv henvs hstart' hd hn hτ hargs' hσ hlenf hf' hvalues hsteps hend ih =>
+      obtain ⟨hargs, τf, heq, hlen, hfields⟩ := EvalOp.consFields_legacy hargs' hσ hlenf hf'
+      have hstart := hstart'.symm
       intro Ω_l h hEnv
       subst hop; subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h
@@ -800,7 +804,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         apply List.forall₂_of_length_eq_of_get (by simp)
         intro i hi hi'
         simp only [List.get_eq_getElem, List.getElem_map]
-        exact .refl rfl
+        exact .refl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩

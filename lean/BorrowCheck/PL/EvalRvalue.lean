@@ -26,7 +26,7 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       EvalOp D S op v
   | cons : ∀ {S : State} {op : BC.Operand} {v : Value}
       {T : String} {n : Nat} {T_d : BC.TypeDecl}
-      {τs τ_f : List BC.Value}
+      {τs : List BC.Value} {σ : BC.Subst}
       {ops : List BC.Operand} {vs : List Value},
       op = .cons T n τs ops →
       D.HasTypeDecl T T_d →
@@ -35,9 +35,9 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       (hops : ops.length = vs.length) →
       (hfields : vs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
-      T_d.fieldTypes n T_d.emptyLftArgs τs = τ_f →
-      (hlen : vs.length = τ_f.length) →
-      (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs →
+      (∀ k (hk : k < ops.length),
+        vs[k].Compatible D (BC.Value.subst σ (T_d.ctor n).fields[k])) →
       v = .adt T n τs vs →
       EvalOp D S op v
 

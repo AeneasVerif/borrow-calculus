@@ -207,7 +207,7 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
     (by simpa only [CompatType, Value.toBC, ht] using hc.symm) hbox
   have hbot : ToLLBC D Δ (.bot none τ_b) (.bot (τ_b.subst Δ.layoutSubst)) :=
-    .botNone rfl (.refl rfl) rfl
+    .botNone rfl (.refl) rfl
   obtain ⟨π'_l, Ω₁_l, hπ', hw_l, hEnv₁⟩ := hw.toLLBC hEnv hbot
   have heπ := Option.some.inj (hπ'.symm.trans hπ)
   subst π'_l

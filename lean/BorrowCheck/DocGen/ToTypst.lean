@@ -351,7 +351,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     let appFn := e.getAppFn
     if let .fvar _ := appFn then
       let fnName ← ppTypst appFn
-      let renderedArgs ← e.getAppArgs.mapM ppArg
+      -- proof arguments (`cont o ho`) are left implicit, as in the reference
+      let dataArgs ← e.getAppArgs.filterM fun a => do return !(← isProof a)
+      let renderedArgs ← dataArgs.mapM ppArg
       return s!"{fnName} \\({String.intercalate ", " renderedArgs.toList}\\)"
     let (fn, args) := e.getAppFnArgs
     if fn == `BorrowCheck.LLBCA.Literal.mk then
@@ -434,6 +436,38 @@ partial def ppTypst (e : Expr) : TypstM String := do
             (body.find? (fun e => e.isConstOf `BorrowCheck.BC.LftVar.free ||
               e.isConstOf `BorrowCheck.BC.LftVar.ofOpt)).isSome then
           return (← ppTypst args[4]!)
+    -- The coercion of a constraint between optional free lifetimes into the
+    -- constraints of a type (`LftOptConstraint.toVar`) is implicit.
+    if fn == `BorrowCheck.BC.LftOptConstraint.toVar && args.size == 1 then
+      return (← ppTypst args[0]!)
+    -- The coercion of a finite set into a set is implicit.
+    if fn == `SetLike.coe then
+      return (← ppTypst args[args.size - 1]!)
+    -- `⋃ (x) (hx : x ∈ s), t`: an indexed union, `⋃_(x ∈ s) t` (`⋃_x t` when
+    -- the index is not bounded by a membership).
+    if fn == `Set.iUnion && args.size == 3 && args[2]!.isLambda then
+      return ← lambdaBoundedTelescope args[2]! 1 fun xs body => do
+        let name ← ppTypst xs[0]!
+        let (bfn, bargs) := body.getAppFnArgs
+        if bfn == `Set.iUnion && bargs.size == 3 && bargs[2]!.isLambda then
+          let (mfn, margs) := bargs[1]!.getAppFnArgs
+          if mfn == ``Membership.mem && margs[margs.size - 1]! == xs[0]! then
+            return ← lambdaBoundedTelescope bargs[2]! 1 fun _ inner => do
+              return s!"union.big_({name} in {← ppTypst margs[margs.size - 2]!}) \
+                {← ppArg inner}"
+        return s!"union.big_({name}) {← ppArg body}"
+    -- Set literals `{a, b, c}`: chains of insertions ending with a singleton.
+    if fn == ``Insert.insert then
+      let rec elems (e : Expr) (acc : Array Expr) : Option (Array Expr) :=
+        let (f, as) := e.getAppFnArgs
+        if f == ``Insert.insert && as.size ≥ 2 then
+          elems as[as.size - 1]! (acc.push as[as.size - 2]!)
+        else if f == ``Singleton.singleton && as.size ≥ 1 then
+          some (acc.push as[as.size - 1]!)
+        else none
+      if let some es := elems e #[] then
+        let parts ← es.mapM ppTypst
+        return "{" ++ String.intercalate ", " parts.toList ++ "}"
     if fn == ``Option.none then
       return "emptyset"
     -- The empty finite set: a typeclass projection with no operands, so it must
@@ -452,7 +486,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
     if fn == ``List.length then
-      return s!"#kw(\"len\")\\({← ppArg args[args.size - 1]!}\\)"
+      return s!"{← ppArg args[args.size - 1]!}.#kw(\"length\")"
     if fn == ``GetElem.getElem then
       return s!"{← ppArg args[args.size - 3]!}_({← ppArg args[args.size - 2]!})"
     if fn == ``GetElem?.getElem? then
@@ -480,7 +514,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
       -- `Option.some` above, that coercion is invisible in the judgements.
       let f := args[args.size - 2]!
       if f.getAppFn.isConstOf ``Option.some || f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.free ||
-          f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.ofOpt then
+          f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.ofOpt ||
+          f.getAppFn.isConstOf `BorrowCheck.BC.LftOptConstraint.toVar then
         return ← ppArg args[args.size - 1]!
       return s!"#kw(\"map\")\\({← ppArg f}, {← ppArg args[args.size - 1]!}\\)"
     if fn == ``OfNat.ofNat then
@@ -625,10 +660,26 @@ def classifyBinders (xs : Array Expr) : MetaM (Array FVarId × Array Expr) := do
       vars := vars.push x.fvarId!
   return (vars, premises)
 
+/-- The variable `x` of a coercion artefact `e = ↑x` (`↑` the coercion
+    `List.map LftOptConstraint.toVar` of constraints between optional free
+    lifetimes, which the reference leaves implicit). -/
+def coercedVar? (e : Expr) : Option FVarId :=
+  let (fn, args) := e.getAppFnArgs
+  if fn == ``List.map && args.size == 4 &&
+      args[2]!.isConstOf `BorrowCheck.BC.LftOptConstraint.toVar then
+    match args[3]! with
+    | .fvar fid => some fid
+    | _ => none
+  else none
+
 /-- Run the substitution pass: eliminate premises of the shape `var = expr`,
     substituting into subsequent premises and the conclusion. Returns the
-    surviving premises and the substituted conclusion. -/
-def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) :
+    surviving premises and the substituted conclusion. The variables of `keep`
+    (the substitutions `σ = …`, which the reference introduces as such) are not
+    eliminated. A coercion artefact `e = ↑x` eliminates `x`, replaced by `e`;
+    with `onlyCoercions`, only the coercion artefacts are eliminated. -/
+def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr)
+    (keep : Array FVarId := #[]) (onlyCoercions : Bool := false) :
     Array Expr × Expr := Id.run do
   let mut froms : Array Expr := #[]
   let mut tos : Array Expr := #[]
@@ -641,12 +692,20 @@ def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) 
     | some (_, lhs, rhs) =>
       match lhs with
       | .fvar fid =>
-        if vars.contains fid then
+        if vars.contains fid && !keep.contains fid && !onlyCoercions then
           froms := froms.push lhs
           tos := tos.push rhs
         else
           kept := kept.push p
-      | _ => kept := kept.push p
+      | _ =>
+        match coercedVar? rhs with
+        | some fid =>
+          if vars.contains fid then
+            froms := froms.push (.fvar fid)
+            tos := tos.push lhs
+          else
+            kept := kept.push p
+        | none => kept := kept.push p
     | none => kept := kept.push p
   let mut concl' := concl
   for _ in [:froms.size + 1] do
@@ -658,6 +717,12 @@ def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) 
         p := p.replaceFVars froms tos
       return p
   return (kept', concl')
+
+/-- The rule variables which are substitutions (`BC.Subst`): their defining
+    premises `σ = …` are kept (`substitutePass`). -/
+def substVars (vars : Array FVarId) : MetaM (Array FVarId) :=
+  vars.filterM fun v => do
+    return (← whnfR (← v.getType)).isConstOf `BorrowCheck.BC.Subst
 
 /-- Drop characters up to and including the first `)`. -/
 private partial def dropClose : List Char → List Char
@@ -714,7 +779,7 @@ def estWidth (s : String) : Nat :=
     ("#pmoveable(", "moveable"),
     ("#pendable(", "endable"),
     ("#pfnvars(", "fn_vars"),
-    ("#jinfnvars(", "fn_vars"),
+    ("#jfnvars(", "fn_vars"),
     ("#ptyvars(", "type_vars"),
     ("#pshare(", "share"),
     ("#padtmode(", "adt_mode"),
@@ -868,11 +933,12 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
   forallTelescopeReducing info.type fun xs concl => do
     let (vars, premises) ← classifyBinders xs
     let preserveEqualities := keepEqualities (← getEnv) ctor
+    let keep ← substVars vars
     let (premises, concl) :=
       if preserveEqualities then
-        (premises, concl)
+        substitutePass vars premises concl keep (onlyCoercions := true)
       else
-        substitutePass vars premises concl
+        substitutePass vars premises concl keep
     return renderRuleTree ruleName (← renderRuleBody premises concl preserveEqualities)
 
 /-- Choose which form of a leaf premise to render. `whnf` is needed to expose
@@ -892,7 +958,7 @@ partial def expandRuleRhs
   let rhs ← whnf rhs
   let (fn, args) := rhs.getAppFnArgs
   if fn == ``True then
-    let (premises, concl) := substitutePass vars premises concl
+    let (premises, concl) := substitutePass vars premises concl (← substVars vars)
     return #[← renderRuleBody premises concl]
   if fn == ``And && args.size == 2 then
     return ← expandRuleRhsCont vars premises concl args[0]! fun vars premises =>
@@ -916,7 +982,8 @@ partial def expandRuleRhs
       expandRuleRhs (vars ++ xs.map (·.fvarId!))
         (premises ++ branchPremises) concl body
     return yes ++ no
-  let (premises, concl) := substitutePass vars (premises.push (leaf rhs₀ rhs)) concl
+  let (premises, concl) :=
+    substitutePass vars (premises.push (leaf rhs₀ rhs)) concl (← substVars vars)
   return #[← renderRuleBody premises concl]
 
 partial def expandRuleRhsCont
@@ -1058,25 +1125,32 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
     (fun m => m.targetLast.getString! == entry.ind.getString! &&
               m.ext.getPrefix == entry.ind.getPrefix)
-  let renderMerge (merge : RulesExtEntry) : TypstM (Array (Bool × String)) := do
+  /- A merged rule may start a figure (`@[docFigure]` on its constructor). -/
+  let renderMerge (merge : RulesExtEntry) :
+      TypstM (Array (Option String × Bool × String)) := do
     let mergeInfo ← getConstInfo merge.ext
+    let env ← getEnv
     match mergeInfo with
     | .inductInfo _ =>
       let specs ← specsFor merge.ext merge.«prefix»
-      specs.mapM (fun (c, n) => renderCtor n c)
+      specs.mapM (fun (c, n) => do
+        let (wide, tree) ← renderCtor n c
+        pure (docFigure? env c, wide, tree))
     | .thmInfo _ =>
-      let overrides := (docRuleExt.getState (← getEnv)).filter
+      let overrides := (docRuleExt.getState env).filter
         (·.ctor == merge.ext)
       let some override := overrides[0]?
         | throwError s!"presentation theorem '{merge.ext}' merged by rules_ext \
             carries no @[docRule] name"
-      pure #[← renderCtor s!"{merge.«prefix»}-{override.name}" merge.ext]
+      let (wide, tree) ← renderCtor s!"{merge.«prefix»}-{override.name}" merge.ext
+      pure #[(docFigure? env merge.ext, wide, tree)]
     | _ =>
-      renderDefinition {
+      let rules ← renderDefinition {
         ind := merge.ext
         title := ""
         «prefix» := merge.«prefix»
       }
+      pure (rules.map fun (wide, tree) => (none, wide, tree))
   let info ← getConstInfo entry.ind
   let env ← getEnv
   /- Each rendered rule carries the caption of the figure it starts, if any
@@ -1092,7 +1166,7 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
       pure (rules.map fun (wide, tree) => (none, wide, tree))
   let mut rendered := base
   for merge in merges do
-    let added := (← renderMerge merge).map fun (wide, tree) => (none, wide, tree)
+    let added ← renderMerge merge
     let position := min merge.position rendered.size
     rendered := (rendered.toList.take position ++ added.toList ++
       rendered.toList.drop position).toArray

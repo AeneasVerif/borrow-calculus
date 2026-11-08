@@ -46,7 +46,7 @@ private theorem SharedEndCtx.lftLeLeft
   by_cases hβ : BC.LftDead Ξ β
   · have hmapped := hctx.endCtx.lftLe h
     have hdead : BC.LftDead Γ' (BC.LftCtx.endLft Ξ α) := by
-      exact BC.LftDead.leDead .empty (by
+      exact BC.LftDead.leDead (.empty rfl) (by
         simpa [BC.LftCtx.endLft, hβ] using hmapped)
     exact BC.LftLe.deadLe hdead
   · simpa [BC.LftCtx.endLft, hβ] using hctx.endCtx.lftLe h
@@ -1234,8 +1234,11 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       | mutBorrowDead hs | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs
       | mutLoanDead hs | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs
       | resLoan hs | box hs | bot hs | fnPtr hs => cases hs
-  | adt hv hτ hd hlenα hlenτV hcompat hm hfieldTypes hlen hfields ih =>
-      rename_i Γ₀ v₀ τ₀ T T_d n cons αs? τs αs' τs' τf vs
+  | adt hv hτ hd hlenα hlenτV hcompat hm hσ hlen hfields ih =>
+      rename_i Γ₀ v₀ τ₀ T T_d n cons αs? τs αs' τs' σ vs
+      subst hσ
+      simp only [BC.TypeDecl.subst_field_getElem] at hfields ih
+      rw [← BC.TypeDecl.length_fieldTypes (αs := αs') (τs := τs')] at hlen
       intro v' τ' hendv hend hwfτ hvv
       subst hv
       subst hτ
@@ -1301,7 +1304,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
                   exact hw)
                 hendsBC)
               hlenBC hendsBC rfl
-          refine .adt rfl rfl hd (by simpa [BC.endLftArgs] using hlenα)
+          refine .adtOld rfl rfl hd (by simpa [BC.endLftArgs] using hlenα)
             (hlenτ.symm.trans (hlenτV.trans hlenBC'))
             (fun j hj => ?_)
             hm rfl ?_ ?_
@@ -1321,7 +1324,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
               simpa only [List.length_map] using hk₀
             have he := end_getElem_eq hsf hk₁ (hendf k (by rw [← hsf]; exact hk₁))
             rw [getElem_map_san] at he
-            exact ih k (by omega) hk₀ hctx
+            exact ih k (by omega) hctx
               (Values.BCWellFormed.get hwfv.2.2 k (by omega))
                 (Values.WeakWellFormed.get (by simp only [Value.WeakWellFormed] at hwwv; exact hwwv.2.1)
                   (List.getElem?_eq_getElem (by omega)))

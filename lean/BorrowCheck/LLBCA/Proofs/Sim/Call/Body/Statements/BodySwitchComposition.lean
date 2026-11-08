@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcome
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -10,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
     place grammar has no operand evaluation or intermediate environment, and
     coverage uses literal membership, including singleton literal types. -/
 theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
+    {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {τ_lit : BC.Value} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block} {Out : Set BC.Outcome}
     (ha : BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
@@ -73,17 +74,23 @@ theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         exact he
   obtain ⟨out_f, heval_f, hwitness_f⟩ := hfchoice
   refine ⟨{o | (∃ lv, o ∈ outs lv) ∨ o ∈ out_f}, ?_, ?_⟩
-  · refine .switch (outs := outs) (out_other := out_f) rfl ha hlit ?_ ?_ ?_ ?_ ?_
+  · refine .switch (Outs := fun lv _ => outs lv) (Out_other := out_f) rfl ha hlit ?_ ?_ ?_ ?_ ?_
     · intro hf lv hτ
       have hf' : fallback = none := by
         simpa only [substFallback_eq_map, Option.map_eq_none_iff] using hf
       rw [substLitBranches_eq_map]
       exact BC.PartialMap.mem_map.mpr (hcover hf' lv hτ)
-    · intro lv b hb
+    · intro lv hlv
+      obtain ⟨bl, hbl⟩ : ∃ bl, (BC.Statement.substLitBranches σ branches)[lv]'hlv = bl :=
+        ⟨_, rfl⟩
+      have hb : (BC.Statement.substLitBranches σ branches)[lv]? = some bl := by
+        rw [← hbl]
+        exact BC.PartialMap.getElem?_eq_some_iff.2 ⟨hlv, rfl⟩
+      rw [hbl]
       rw [substLitBranches_eq_map] at hb
       obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
       exact hevals lv b₀ hb₀
-    · intro lv b hb o ho
+    · intro lv _ o ho
       exact Or.inl ⟨lv, ho⟩
     · intro b hb
       rw [substFallback_eq_map] at hb

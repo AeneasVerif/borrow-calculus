@@ -13,7 +13,7 @@ theorem Write.layoutEquivalent_new {D : DeclCtx} {v new out new' : Value}
   induction hw with
   | base hp ho =>
       subst ho
-      exact ⟨_, .base hp rfl, hn⟩
+      exact ⟨_, .baseOld hp rfl, hn⟩
   | derefBox hv hp ho hw ih =>
       obtain ⟨out', hw', hr⟩ := ih hn
       exact ⟨_, .derefBox hv hp rfl hw', .box rfl ho hr⟩
@@ -34,11 +34,11 @@ theorem Write.layoutEquivalent_new {D : DeclCtx} {v new out new' : Value}
       exact ⟨_, .resLoan hv hp rfl hw', .resLoan rfl ho (.refl rfl) hr (.refl rfl)⟩
   | fieldTuple hv hg hp ho hw ih =>
       obtain ⟨out', hw', hr⟩ := ih hn
-      exact ⟨_, .fieldTuple hv hg hp rfl hw', .tuple rfl ho (by simp)
+      exact ⟨_, .fieldTupleOld hv hg hp rfl hw', .tuple rfl ho (by simp)
         (.set rfl (fun _ _ => .refl rfl) _ hr)⟩
   | fieldCons hv hg hp ho hw ih =>
       obtain ⟨out', hw', hr⟩ := ih hn
-      exact ⟨_, .fieldCons hv hg hp rfl hw', .cons rfl ho rfl (fun _ _ => .refl rfl)
+      exact ⟨_, .fieldConsOld hv hg hp rfl hw', .cons rfl ho rfl (fun _ _ => .refl)
         (by simp) (.set rfl (fun _ _ => .refl rfl) _ hr)⟩
 
 theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
@@ -52,12 +52,12 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hp ho =>
           subst ho
-          exact ⟨_, .base hp rfl, hn⟩
+          exact ⟨_, .baseOld hp rfl, hn⟩
       | fieldTuple he hg hp ho hw =>
           cases he
           obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
           obtain ⟨out', hw', hr⟩ := ih _ (by omega) (hget ▸ hw)
-          exact ⟨_, .fieldTuple rfl (List.getElem?_eq_getElem (by omega)) hp rfl hw',
+          exact ⟨_, .fieldTupleOld rfl (List.getElem?_eq_getElem (by omega)) hp rfl hw',
             .tuple rfl ho (by simpa only [List.length_set] using hlen) (.set hlen hs _ hr)⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldCons he => cases he
@@ -66,7 +66,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefMutBorrow he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ihc hw
@@ -78,7 +78,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefShrBorrow he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ih hw
@@ -90,7 +90,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | mutLoan he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ih hw
@@ -102,7 +102,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | shrLoan he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ih hw
@@ -114,7 +114,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
   | resLoan hv hw hp hc hf ihp ihc ihf =>
@@ -122,7 +122,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | resLoan he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ihc hw
@@ -134,7 +134,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he hP ho hw =>
           cases he
           obtain ⟨out', hw', hr⟩ := ih hw
@@ -146,7 +146,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
   | cons hv hw hlent ht hlen hs ih =>
@@ -154,12 +154,12 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | fieldCons he hg hP ho hw =>
           cases he
           obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
           obtain ⟨out', hw', hr⟩ := ih _ (by omega) (hget ▸ hw)
-          exact ⟨_, .fieldCons rfl (List.getElem?_eq_getElem (by omega)) hP rfl hw',
+          exact ⟨_, .fieldConsOld rfl (List.getElem?_eq_getElem (by omega)) hP rfl hw',
             .cons rfl ho hlent ht (by simpa only [List.length_set] using hlen)
               (.set hlen hs _ hr)⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
@@ -169,7 +169,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
   | fnPtr hv hw hlen hs h ihs ih =>
@@ -177,7 +177,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
   | ifThenElse hv hw ha hb iha ihb =>
@@ -185,7 +185,7 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
       cases hwrite with
       | base hP ho =>
           subst ho
-          exact ⟨_, .base hP rfl, hn⟩
+          exact ⟨_, .baseOld hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
 
@@ -223,7 +223,7 @@ theorem Env.LayoutEquivalent.access {D : DeclCtx} {Ω Ω' : Env}
   | base hpos hl ha hπ =>
       obtain ⟨v, hv, hr⟩ := h.symm.lookup hl
       obtain ⟨υ, hυ, hτ⟩ := hr.symm.access ha
-      exact ⟨υ, .base ((h.findVarPos _).trans hpos) hv hυ hπ, hτ⟩
+      exact ⟨υ, .baseOld ((h.findVarPos _).trans hpos) hv hυ hπ, hτ⟩
 
 theorem Env.LayoutEquivalent.write {D : DeclCtx} {Ω Ω' : Env}
     (h : LayoutEquivalent D Ω Ω') {π : Path} {new new' : Value} {out : Env}
@@ -233,6 +233,6 @@ theorem Env.LayoutEquivalent.write {D : DeclCtx} {Ω Ω' : Env}
   | base hl hw ho =>
       obtain ⟨v, hv, hr⟩ := h.symm.lookup hl
       obtain ⟨out', hw', hr'⟩ := hr.symm.write hn hw
-      exact ⟨_, .base hv hw' rfl, ho ▸ h.update π.pos hr'⟩
+      exact ⟨_, .baseOld hv hw' rfl, ho ▸ h.update π.pos hr'⟩
 
 end BorrowCheck.BC

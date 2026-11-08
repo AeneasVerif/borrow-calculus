@@ -441,7 +441,7 @@ theorem MatchPreparation.visible_shared_spine
   | initial h => exact h.visible_shared_spine hr hs
   | cyclic h =>
       obtain ⟨hr', hs'⟩ := h.visible_shared_spine hr hs
-      exact ⟨initial, hr', hs', .refl rfl⟩
+      exact ⟨initial, hr', hs', .refl⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨middle, hr₀, hs₀, hb₀⟩ := ih₀ hr hs
       obtain ⟨new, hr₁, hs₁, hb₁⟩ := ih₁ hr₀ hs₀

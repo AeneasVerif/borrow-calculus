@@ -22,7 +22,7 @@ def wfType (g : MVarId) : TacticM Unit := do
   match ← runOn g (← `(tactic|
       (unfold BorrowCheck.BC.TypeDecl.WellFormed
        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩))) with
-  | [c, ctors, var, mv, cp, call, fg] =>
+  | [c, ctors, var, mv, cp, fg, call] =>
     let [c] ← runOn c (← `(tactic| unfold BorrowCheck.BC.TypeDecl.Consistent)) | throwError "bc_wf"
     solveTop c
     for h in [ctors, var, mv, cp, fg] do solveTop h
@@ -33,7 +33,7 @@ def wfType (g : MVarId) : TacticM Unit := do
 /-- Prove `f_d.WellFormed 𝒟`. -/
 def wfFun (g : MVarId) : TacticM Unit := do
   let gs ← runOn g (← `(tactic| (unfold BorrowCheck.BC.FunDecl.WellFormed; refine ⟨?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)))
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)))
   for h in gs do solveTop h
 
 /-- `bc_wf`, `bc_wf h`: prove `𝒟.WellFormed` for a declaration context built by

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Env
 public import BorrowCheck.BC.Proofs.FullLifetimes
 public import BorrowCheck.BC.Substitution
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -89,7 +90,7 @@ def Env.fullLifetimeSet (Ω : Env) : Finset Lifetime :=
     lifetimes of the type arguments `τs` and of the environment `Ω`. This is the
     freshness of `SubstFresh` extended to the layout annotations; the simulation
     chooses `σ` (`Call.exists_freshSubst_full`), so it can make it hold. Proof-only. -/
-def SubstFreshFull (σ : BC.Subst) (f_d : BC.FunDecl) (τs : List BC.Value) (Ω : Env) :
+def SubstFreshFull (σ : BC.RenSubst) (f_d : BC.FunDecl) (τs : List BC.Value) (Ω : Env) :
     Prop :=
   ∀ β, β ∉ f_d.lifetimes →
     (∀ τ ∈ τs, σ.applyLft β ∉ τ.fullLifetimes) ∧ σ.applyLft β ∉ Ω.fullLifetimeSet

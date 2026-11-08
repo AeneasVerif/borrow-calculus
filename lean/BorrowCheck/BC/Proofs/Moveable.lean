@@ -146,17 +146,18 @@ theorem Value.isMoveable_adt {T : String} {αs : List (Option LftVar)} {τs : Li
     Value.isMoveable D Δ (.adt T αs τs) ↔
       (∀ α ∈ αs, LftVar.Closed α) ∧
       ∃ T_d C, D.HasTypeDecl T T_d ∧ T_d.move = some C ∧
+        τs.length = T_d.typeVars.length ∧
         ∀ j (hj : j < τs.length), C[j]? = some true → τs[j].isMoveable D Δ := by
   constructor
   · intro h
     cases h with
-    | adt heq hd hmove h =>
+    | adt heq hd hmove hlen h =>
       cases heq
-      exact ⟨fun α hα => LftVar.closed_of_mem_map_ofOpt hα, _, _, hd, hmove, h⟩
+      exact ⟨fun α hα => LftVar.closed_of_mem_map_ofOpt hα, _, _, hd, hmove, hlen, h⟩
     | _ => cases ‹_ = _›
-  · rintro ⟨hαs, T_d, C, hd, hmove, h⟩
+  · rintro ⟨hαs, T_d, C, hd, hmove, hlen, h⟩
     rw [← LftVar.map_ofOpt_toFree?_of_closed hαs]
-    exact .adt rfl hd hmove h
+    exact .adt rfl hd hmove hlen h
 
 theorem Value.isMoveable_cons {T : String} {n : Nat} {τs υs : List Value} :
     Value.isMoveable D Δ (.cons T n τs υs) ↔ ∀ υ ∈ υs, υ.isMoveable D Δ := by

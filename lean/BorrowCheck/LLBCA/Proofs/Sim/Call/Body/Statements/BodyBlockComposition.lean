@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcome
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -10,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 continuations. Aliased target states choose a source witness; neither context
 nor value substitution is assumed injective. -/
 theorem blockSeq_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ Ξ_h : BC.LftCtx} {σ : BC.Subst} {Ω Ω_h : BC.Env}
+    {Γ Ξ Ξ_h : BC.LftCtx} {σ : BC.RenSubst} {Ω Ω_h : BC.Env}
     {s : BC.Statement} {b : BC.Block} {Out_s Out_s' : Set BC.Outcome}
     {cont : BC.Outcome → Set BC.Outcome}
     (hpre : BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
@@ -77,7 +78,7 @@ theorem blockSeq_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   choose cont' hcont' hexit' hout' using hchoose
   refine ⟨{q | ∃ o ∈ Out_s', q ∈ cont' o}, ?_, ?_⟩
   · simp only [BC.Block.subst]
-    exact .seq rfl hpre hhead hcont' hexit' rfl
+    exact .seq (cont := fun o _ => cont' o) rfl hpre hhead hcont' hexit' (by ext q; simp)
   · intro q hq
     obtain ⟨o, ho, hcont⟩ := hq
     exact hout' o ho q hcont

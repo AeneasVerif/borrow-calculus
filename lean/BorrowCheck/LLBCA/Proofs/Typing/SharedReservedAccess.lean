@@ -157,7 +157,7 @@ theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     SharedReservedRoot D Δ Γ true α c τ :=
   SharedReservedRoot.transport h (by
     simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
-    exact ⟨Or.inr ⟨trivial, .refl rfl, .refl rfl⟩, fun hd => (hb hd).elim⟩)
+    exact ⟨Or.inr ⟨trivial, .refl, .refl⟩, fun hd => (hb hd).elim⟩)
 
 theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α β : Option Lifetime} {p f τ current : BC.Value}

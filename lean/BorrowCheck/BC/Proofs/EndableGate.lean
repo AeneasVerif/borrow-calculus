@@ -20,7 +20,7 @@ theorem Subtype.selfBot_iff_forgettable {v : Value} :
   · intro hs
     exact .subtype hs (.bot rfl)
   · intro hf
-    exact .bot rfl rfl hf (.refl rfl) nofun
+    exact .botOld rfl rfl hf (.refl) nofun
 
 theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
     (hD : D.WellFormed) (hw : (Value.mutBorrow α p c).WellFormed D Δ)
@@ -41,13 +41,13 @@ theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value
 theorem Subtype.mutBorrow_selfBot {α : Option Lifetime} {p c : Value}
     (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) :=
-  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf.of_empty_alpha)
-    (.refl rfl) nofun
+  .botOld rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf.of_empty_alpha)
+    (.refl) nofun
 
 theorem Subtype.selfBot_of_subtype {a b : Value}
     (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b)) :
     Subtype D Δ Γ Α a (.bot a) :=
-  .bot rfl rfl (.subtype (.transRule hs hg) (.bot rfl)) (.refl rfl) nofun
+  .botOld rfl rfl (.subtype (.transRule hs hg) (.bot rfl)) (.refl) nofun
 
 /-- The obligation `Endable-ReservedLoan` puts on a dead reserved loan. -/
 theorem Value.Endable.resLoan_bot {α β : Option Lifetime} {p c f : Value}

@@ -213,7 +213,9 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Adt: the copy may get any well-formed header justified by the
       copied fields (BC may copy an ADT through a shared view whose
-      annotations differ from the value's). -/
+      annotations differ from the value's). The `let σ = {…} in` of the
+      reference is the hypothesis `σ = T_d.substParams αs' τs'`; the bound
+      `k < |T_d.C_n.fields|` is a Lean-only index bound. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))}
@@ -232,9 +234,9 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
-          ∀ k (hk : k < υs'.length) (hk' : k < τf.length),
-            HasType D Δ Γ ∅ υs'[k] τf[k]) →
+        ∀ σ, σ = T_d.substParams αs' τs' →
+          ∀ k (hk : k < υs'.length) (hk' : k < (T_d.ctor n).fields.length),
+            HasType D Δ Γ ∅ υs'[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) →
       Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
@@ -359,12 +361,14 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       anonymous bindings while later fields are evaluated. -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {T : String} {n : Nat}
       {τargs : List BC.Value}
-      {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
-      {T_d : BC.TypeDecl},
+      {ops : List Operand} {υs : List Value} {Ωs : List Env}
+      {T_d : BC.TypeDecl} {σ : BC.Subst},
       op = .cons T n τargs ops →
       v = .adt T n true none τargs υs →
+      (henvs : Ωs.length = ops.length + 1) →
+      Ω = Ωs[0] →
       D.HasTypeDecl T T_d →
-      -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
+      -- `n` is a real constructor index, which the *total* `T_d.ctor n` lookup
       -- below does not imply on its own
       n < T_d.constructors.length →
       -- the type arguments have the arity declared for `T`, so that the
@@ -374,10 +378,13 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       -- else in this rule constrains a type argument that the selected
       -- constructor never mentions, so without this premise the value built
       -- here need not be well formed
-      (∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) →
-      (henvs : Ωs.length = ops.length + 1) →
-      Ωs[0] = Ω →
-      Ωs[ops.length] = Ω' →
+      (∀ j (hj : j < τargs.length), BC.Value.WellFormed D Δ.toBC τargs[j]) →
+      σ = T_d.substParams T_d.emptyLftArgs τargs →
+      -- the field values are compatible with the declared (instantiated)
+      -- field types of the constructor
+      (hlenf : υs.length = (T_d.ctor n).fields.length) →
+      (∀ k (hk : k < υs.length),
+        CompatType D υs[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) →
       (hvalues : υs.length = ops.length) →
       (∀ k (hk : k < ops.length),
         EvalOp D Δ Γ
@@ -387,11 +394,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
           υs[k]
           (Env.consAnonList (υs.take k).reverse
             Ωs[k + 1])) →
-      -- the field values are compatible with the declared (instantiated)
-      -- field types of the constructor
-      T_d.fieldTypes n T_d.emptyLftArgs τargs = τf →
-      (hlenf : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
+      Ωs[ops.length] = Ω' →
       EvalOp D Δ Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation
@@ -617,18 +620,21 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-FnPtr: as in BC, the binder of the pointer type is opened with fresh
-      lifetimes `β⃗`, the lifetime arguments `κ⃗`, opened, must be live, and the
+      lifetimes `βs`, the lifetime arguments `κs`, opened, must be live, and the
       forget clauses are checked assuming the constraints recorded in the
       pointer type. The function pointer records the function, its type
       instantiation and its visible type (also pinned as its initial visible
       type), but not the lifetime arguments. As in BC's `Rv-FnPtr`, the opened
-      lifetime arguments and constraints are seen as optional free lifetimes
-      (`BC.LftVar.openFreeList`, `BC.LftVar.openFree`,
-      `BC.LftVarConstraint.openFree`), which is exact. -/
+      lifetime arguments are seen as optional free lifetimes
+      (`BC.LftVar.openFreeList`, `BC.LftVar.openFree`), which is exact, and the
+      opened constraints are the coercion (`BC.LftOptConstraint.toVar`) of
+      constraints `C_o` between optional free lifetimes, with which `Γ` is
+      extended (coercion artefact `open(βs, C) = ↑C_o` of the ⚠ Convention),
+      which does not restrict the rule. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv v Ω'} {f : String}
       {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
       {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
-      {τs' : List BC.Value} {τ' : BC.Value},
+      {C_o : List BC.LftOptConstraint} {τs' : List BC.Value} {τ' : BC.Value},
       rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
       κs.length = f_d.lifetimes.length →
@@ -637,7 +643,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs →
       τ_fn = .fnPtr n C τs' τ' →
       (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
-      Γ' = Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C) →
+      BC.LftVarConstraint.openBody (βs.map some) C = C_o.map BC.LftOptConstraint.toVar →
+      Γ' = Γ.extend βs C_o →
       (∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →

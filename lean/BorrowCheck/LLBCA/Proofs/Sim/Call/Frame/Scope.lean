@@ -200,14 +200,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
-  have aux {s t : BC.LftCtx × Env}
-      (hr : Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
-      envScope t.2 = envScope s.2 := by
-    induction hr with
-    | refl => rfl
-    | tail hr hd ih => exact (scope_directReorg hd).trans ih
-  exact aux h
+  induction h with
+  | refl => rfl
+  | tail _ hd ih => exact (scope_directReorg hd).trans ih
 
 theorem scope_directRefine (h : DirectRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
@@ -311,7 +306,7 @@ theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω :
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
-  | cons hop hv hd hn ht htw hlen hstart hend hvs hsteps hf hlf hc ih =>
+  | cons hop hv hlen hstart hd hn ht htw hσ hlf hc hvs hsteps hend ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
 
@@ -451,7 +446,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
-  | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
+  | callBodyReturn hs hn hd hal htl hwargs hm hi hσ hsl hst hzero hops hinputs hf hg ht he
       hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
@@ -463,12 +458,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans (congrArg envScope hzero))))
-  | callBodyStop hs hn hd hal htl hwargs hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
+  | callBodyStop hs hn hd hal htl hwargs hm hi hσ hsl hst hz hops hinputs hf hg ht he hb hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf
   | callPtrOutOfFuel hs hn ho => simp [ho] at hout
-  | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσl hσt hops hinputs hwfσ hcons hf hg
+  | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσ hσl hσt hops hinputs hwfσ hcons hf hg
       ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
       hfinal hr₁ ho =>
       rw [ho] at hout
@@ -482,7 +477,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans ((scope_op hop).trans (scope_reorg hr₀)))))
-  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
+  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

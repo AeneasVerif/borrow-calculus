@@ -162,9 +162,9 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
       refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
-      intro i hi hi'
+      intro i hi
       have hri := hr.forall₂.get (by omega) hi
-      exact ih i (by omega) hi' hri
+      exact ih i (by omega) hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
   | cons hv hσ hlenτ hc hlen hs ih =>

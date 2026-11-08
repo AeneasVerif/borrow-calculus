@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
     the source body's code-parametric IH for the canonical target body. -/
 theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     {Ω Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat}
-    {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {f : String} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs_l : List BC.Lifetime} {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
     (hd : D.HasFunDecl f f_d) (hα : αs_l.length = f_d.lifetimes.length)
@@ -84,7 +84,8 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.bindingsWf
   have hbodyState : ExecutionState D Δ Γ.freeze Ω_e :=
     ⟨hsub.weak_preservation hframeState.1, hsub.closedCycles hframeState.2⟩
-  have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode
+  have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (σ := (σ : BC.Subst)) (αs_l := αs_l)
+    hwf hτ hst htypesCode
   obtain ⟨o_l, hbody_l, hrel, hstate⟩ := ih hbody b_l hbodyCode hbodyState Ω_body_l hEnv_body
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
 
@@ -95,7 +96,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     observation is up to lifetimes, so both instantiations agree. -/
 theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
-    {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {f : String} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)

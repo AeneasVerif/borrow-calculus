@@ -137,7 +137,7 @@ private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
         rcases hguard rfl with hdead | ⟨δ, hδ, hβδ⟩
         · exact Or.inl (BC.LftDead.leDead hdead hle)
         · exact Or.inr ⟨δ, mem_shrLoan_alpha hδ, BC.LftLe.trans hle hβδ⟩
-  · exact Or.inr ⟨γ, mem_shrLoan_alpha hγΑ, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨γ, mem_shrLoan_alpha hγΑ, BC.LftLe.refl⟩
 
 /-- `Subtype-SharedLoan-Dead-Left` drops the source loan, so the payload's index
     falls back to the ambient one; the loan's own lifetime is dead. -/
@@ -149,7 +149,7 @@ private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   refine hwf.change_alpha (fun γ hγ => ?_)
   rcases shrLoan_alpha_cases hγ with rfl | hγΑ
   · exact Or.inl hdead
-  · exact Or.inr ⟨γ, hγΑ, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨γ, hγΑ, BC.LftLe.refl⟩
 
 /-- `Subtype-SharedLoan-Right` introduces a fresh target loan around a value that
     was well formed at the ambient index; the index only grows. -/
@@ -189,7 +189,7 @@ private theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
     v.MutLoanTargets D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
-  exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, ∅, .refl rfl⟩
+  exact ⟨Q, vis, α, τs, hread, rfl, .refl, ∅, .refl⟩
 
 private theorem Value.MutLoanTargets.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
     {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
@@ -1081,7 +1081,7 @@ private theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
     v.MutLoanOrigins D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
-  exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, ∅, .refl rfl⟩
+  exact ⟨Q, vis, α, τs, hread, rfl, .refl, ∅, .refl⟩
 
 private theorem Value.MutLoanOrigins.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
     {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
@@ -1999,7 +1999,7 @@ private theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
   constructor
   intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
   exact ⟨Q, α, τ_p, v_c, hread, rfl,
-    .refl rfl, .refl rfl, .refl⟩
+    .refl, .refl, .refl⟩
 
 private theorem Value.MutBorrowTargets.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
     {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)

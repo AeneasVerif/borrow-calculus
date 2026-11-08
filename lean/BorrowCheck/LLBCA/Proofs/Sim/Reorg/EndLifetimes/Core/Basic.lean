@@ -51,8 +51,8 @@ theorem BC.NoOutliveFrozen.predecessor_not_seed
       c.shorter ∉ ({c.longer} : Finset Lifetime) := by
   refine ⟨?_, (Γ.liveValid c hc).1, ?_, ?_⟩
   · intro α hα
-    simp [hfrozen] at hα
-  · exact .mem (fun hlive =>
+    simp [BC.LftFrozen, hfrozen] at hα
+  · exact .mem rfl (fun hlive =>
       (Finset.mem_filter.mp hlive).2
         ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩)
   · simpa only [Finset.mem_singleton] using hne

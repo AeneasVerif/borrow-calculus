@@ -1188,7 +1188,7 @@ theorem VInv.merge {S : State} {tmp : String} {Hv : Heap} {Ω_p : Env} {Ω : LLB
       obtain ⟨T_d, hT, _⟩ := hloc
       refine ⟨⟨.adt T (List.replicate T_d.lifetimes.length none) τs,
         .adt T (List.replicate T_d.lifetimes.length LLBC.erasedLifetime) τs,
-        by simp [Value.layout, hT], by simp [LLBC.Value.layout, hT], .refl ?_⟩,
+        by simp [Value.layout, hT], by simp [LLBC.Value.layout, hT], .reflOld ?_⟩,
         .adt T (List.replicate T_d.lifetimes.length LLBC.erasedLifetime) τs,
         by simp [LLBC.Value.layout, hT]⟩
       simp [LLBC.erasedLifetime]

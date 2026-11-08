@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.BC.Proofs.Tactics.LftDecide
 public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.Proofs.AllValid
+public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -66,8 +68,9 @@ def Env.allValidB (Γ : LftCtx) : List (String × Value) → Bool
 theorem lftValidB_sound {Γ : LftCtx} {α : Option LftVar} (h : lftValidB Γ α = true) :
     ∃ a : Option Lifetime, α = (a : Option LftVar) ∧ LftLiveOpt Γ a := by
   match α, h with
-  | none, _ => exact ⟨none, rfl, trivial⟩
-  | some (.free a), h => exact ⟨some a, rfl, by simpa [lftValidB, LftLiveOpt, LftLive] using h⟩
+  | none, _ => exact ⟨none, rfl, LftLiveOpt_none⟩
+  | some (.free a), h =>
+    exact ⟨some a, rfl, LftLiveOpt_some.mpr (by simpa [lftValidB, LftLive] using h)⟩
 
 theorem Value.allValidListB_iff {Γ : LftCtx} :
     ∀ {τs : List Value}, Value.allValidListB Γ τs = true ↔
@@ -145,7 +148,7 @@ theorem Value.allValidB_sound {Γ : LftCtx} :
     obtain ⟨a, ha, hlive⟩ := lftValidB_sound (hαs αs[i] (List.getElem_mem hi))
     rw [List.getElem_map, ha]
     cases a with
-    | none => exact trivial
+    | none => exact LftLiveOpt_none
     | some a => exact hlive
   | .cons T n τs υs, h => by
     rw [Value.allValidB, Value.allValidListB_iff] at h
@@ -176,6 +179,6 @@ theorem Env.allValidB_sound {Γ : LftCtx} :
 
 theorem Env.allValidLifetimes_of_allValidB {Γ : LftCtx} {Ω : Env}
     (h : Env.allValidB Γ Ω.bindings = true) : Env.AllValidLifetimes Γ Ω :=
-  Env.allValidB_sound h
+  fun x τ hp => Env.allValidB_sound h (x, τ) hp
 
 end BorrowCheck.BC.Tactics

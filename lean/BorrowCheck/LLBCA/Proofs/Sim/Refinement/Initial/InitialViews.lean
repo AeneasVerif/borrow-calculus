@@ -82,7 +82,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, InitialViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, InitialViews.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨rfl, InitialViews.refl v⟩
-  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
+  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl⟩
   | adt T n cons αs τs vs => exact ⟨rfl, InitialViewsList.refl vs⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v =>
       cases v with
@@ -969,9 +969,9 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hh
           have hlen' := hr.forall₂.length_eq
           refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
-          intro i hi hi'
+          intro i hi
           have hri := hr.forall₂.get (by omega) hi
-          exact ih i (by omega) hi' hri (Values.WellFormed.get hw.2.1 i hi)
+          exact ih i (by omega) hri (Values.WellFormed.get hw.2.1 i hi)
       case h_19 =>
           cases hrel
           exact .adt rfl hσ hT hlenα hlenτ hc hm hf hlen hs

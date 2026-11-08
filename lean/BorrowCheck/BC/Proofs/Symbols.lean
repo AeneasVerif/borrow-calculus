@@ -260,19 +260,19 @@ private theorem values_closedIn_mem {A : List Nat} :
 theorem Access.closed {Γ : LftCtx} {τ τ' : Value} {P : Projs} {k : Capa} {Pi : PathElems}
     (hacc : Access Γ τ P k τ' Pi) (hcl : τ.Closed) : τ'.Closed := by
   induction hacc with
-  | enterReservedLoan hv _ _ _ _ _ ih => subst hv; exact ih hcl.2.2.1
-  | base _ hout _ => subst hout; exact hcl
+  | enterReservedLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2.2.1
+  | base _ _ => exact hcl
   | derefBox hv _ _ _ ih => subst hv; exact ih hcl
   | derefMutBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2.2
   | derefSharedBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | enterMutableLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | enterSharedLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | fieldTuple hv hlookup _ _ _ ih =>
+  | enterMutableLoan hv _ _ _ ih => subst hv; exact ih hcl.2
+  | enterSharedLoan hv _ _ _ ih => subst hv; exact ih hcl.2
+  | fieldTuple hv _ _ hi _ ih =>
       subst hv
-      exact ih (values_closedIn_mem hcl (List.mem_of_getElem? hlookup))
-  | fieldCons hv hlookup _ _ _ ih =>
+      exact ih (values_closedIn_mem hcl (List.getElem_mem hi))
+  | fieldCons hv _ _ hf _ ih =>
       subst hv
-      exact ih (values_closedIn_mem hcl.2 (List.mem_of_getElem? hlookup))
+      exact ih (values_closedIn_mem hcl.2 (List.getElem_mem hf))
 
 /-- A fresh internal name can realize any BC name fresh for the visible image.
     Hidden images may collide with the requested name; only visible images
@@ -304,29 +304,27 @@ theorem Read.substSymbols {v w : Value} {P : PathElems}
     (h : Read v P w) (σ : SymbolId → SymbolId) :
     Read (v.substSymbols σ) P (w.substSymbols σ) := by
   induction h with
-  | base hp hv => subst hv; exact .base hp rfl
+  | base hp => exact .base hp
   | derefBox hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .derefBox rfl hp ih
   | derefMutBorrow hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .derefMutBorrow rfl hp ih
   | derefShrBorrow hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .derefShrBorrow rfl hp ih
   | mutLoan hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .mutLoan rfl hp ih
   | shrLoan hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .shrLoan rfl hp ih
   | resLoan hv hp hi ih => subst hv; simp only [Value.substSymbols]; exact .resLoan rfl hp ih
-  | fieldTuple hv hg hp hi ih =>
+  | fieldTuple hv hp hf hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .fieldTuple rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
-  | fieldCons hv hg hp hi ih =>
+      exact .fieldTuple rfl hp (by simpa using hf) (by simpa using ih)
+  | fieldCons hv hp hf hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .fieldCons rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
+      exact .fieldCons rfl hp (by simpa using hf) (by simpa using ih)
 
 theorem Write.substSymbols {v new out : Value} {P : PathElems}
     (h : Write v P new out) (σ : SymbolId → SymbolId) :
     Write (v.substSymbols σ) P (new.substSymbols σ) (out.substSymbols σ) := by
   induction h with
-  | base hp ho => subst ho; exact .base hp rfl
+  | base hp => exact .base hp
   | derefBox hv hp ho hi ih =>
       subst hv; subst ho
       simp only [Value.substSymbols]
@@ -351,18 +349,14 @@ theorem Write.substSymbols {v new out : Value} {P : PathElems}
       subst hv; subst ho
       simp only [Value.substSymbols]
       exact .resLoan rfl hp rfl ih
-  | fieldTuple hv hg hp ho hi ih =>
+  | fieldTuple hv hp ho hf hi ih =>
       subst hv; subst ho
       simp only [Value.substSymbols, List.map_set]
-      exact .fieldTuple rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp
-        rfl ih
-  | fieldCons hv hg hp ho hi ih =>
+      exact .fieldTuple rfl hp rfl (by simpa using hf) (by simpa using ih)
+  | fieldCons hv hp ho hf hi ih =>
       subst hv; subst ho
       simp only [Value.substSymbols, List.map_set]
-      exact .fieldCons rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp
-        rfl ih
+      exact .fieldCons rfl hp rfl (by simpa using hf) (by simpa using ih)
 
 @[simp] theorem Env.lookup_substSymbols (Ω : Env) (σ : SymbolId → SymbolId) (i : Nat) :
     (Ω.substSymbols σ).lookup i = (Ω.lookup i).map (Value.substSymbols σ) := by
@@ -382,62 +376,61 @@ theorem EnvRead.substSymbols {Ω : Env} {π : Path} {v : Value}
     (h : EnvRead Ω π v) (σ : SymbolId → SymbolId) :
     EnvRead (Ω.substSymbols σ) π (v.substSymbols σ) := by
   cases h with
-  | base hl hr =>
-      exact .base (by simp only [Env.lookup_substSymbols, hl, Option.map_some]) (hr.substSymbols σ)
+  | base hπ hl hr =>
+      exact .base hπ (by simp only [Env.lookup_substSymbols, hl, Option.map_some])
+        (hr.substSymbols σ)
 
 theorem EnvWrite.substSymbols {Ω Ω' : Env} {π : Path} {v : Value}
     (h : EnvWrite Ω π v Ω') (σ : SymbolId → SymbolId) :
     EnvWrite (Ω.substSymbols σ) π (v.substSymbols σ) (Ω'.substSymbols σ) := by
   cases h with
-  | base hl hw he =>
+  | base hπ he hl hw =>
       subst Ω'
-      exact .base (by simp only [Env.lookup_substSymbols, hl, Option.map_some])
-        (hw.substSymbols σ) (Env.update_substSymbols _ _ _ _)
+      exact .base hπ (Env.update_substSymbols _ _ _ _)
+        (by simp only [Env.lookup_substSymbols, hl, Option.map_some]) (hw.substSymbols σ)
 
 theorem Access.substSymbols {Γ : LftCtx} {v w : Value} {P : List Proj} {k : Capa}
     {Pi : PathElems} (h : Access Γ v P k w Pi) (σ : SymbolId → SymbolId) :
     Access Γ (v.substSymbols σ) P k (w.substSymbols σ) Pi := by
   induction h with
-  | base hp hv hpi => subst hv; exact .base hp rfl hpi
+  | base hp hpi => exact .base hp hpi
   | derefBox hv hp hpi hi ih => subst hv; simp only [Value.substSymbols]; exact .derefBox rfl hp hpi ih
-  | derefMutBorrow hv hp hpi hk hi ih =>
+  | derefMutBorrow hv hp hpi hi hk ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .derefMutBorrow rfl hp hpi hk ih
-  | derefSharedBorrow hv hp hpi hk hi ih =>
+      exact .derefMutBorrow rfl hp hpi ih hk
+  | derefSharedBorrow hv hp hpi hi hk ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .derefSharedBorrow rfl hp hpi hk ih
-  | enterMutableLoan hv hd hp hpi hi ih =>
+      exact .derefSharedBorrow rfl hp hpi ih hk
+  | enterMutableLoan hv hpi hd hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .enterMutableLoan rfl hd hp hpi ih
-  | enterSharedLoan hv hk hp hpi hi ih =>
+      exact .enterMutableLoan rfl hpi hd ih
+  | enterSharedLoan hv hpi hk hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .enterSharedLoan rfl hk hp hpi ih
-  | enterReservedLoan hv hl hk hp hpi hi ih =>
+      exact .enterSharedLoan rfl hpi hk ih
+  | enterReservedLoan hv hpi hl hk hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .enterReservedLoan rfl hl hk hp hpi ih
-  | fieldTuple hv hg hp hpi hi ih =>
+      exact .enterReservedLoan rfl hpi hl hk ih
+  | fieldTuple hv hp hpi hf hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .fieldTuple rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp hpi ih
-  | fieldCons hv hg hp hpi hi ih =>
+      exact .fieldTuple rfl hp hpi (by simpa using hf) (by simpa using ih)
+  | fieldCons hv hp hpi hf hi ih =>
       subst hv
       simp only [Value.substSymbols]
-      exact .fieldCons rfl
-        (by simp only [List.getElem?_map, hg, Option.map_some]) hp hpi ih
+      exact .fieldCons rfl hp hpi (by simpa using hf) (by simpa using ih)
 
 theorem EnvAccess.substSymbols {Γ : LftCtx} {Ω : Env} {p : Place} {k : Capa}
     {v : Value} {π : Path} (h : EnvAccess Γ Ω p k v π) (σ : SymbolId → SymbolId) :
     EnvAccess Γ (Ω.substSymbols σ) p k (v.substSymbols σ) π := by
   cases h with
-  | base hf hl ha hp =>
-      exact .base (by simpa only [Env.findVarPos_substSymbols] using hf)
-        (by simp only [Env.lookup_substSymbols, hl, Option.map_some]) (ha.substSymbols σ) hp
+  | base hp hπ hf hl ha =>
+      exact .base hp hπ (by simpa only [Env.findVarPos_substSymbols] using hf)
+        (by simp only [Env.lookup_substSymbols, hl, Option.map_some]) (ha.substSymbols σ)
 
 theorem Copyable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : Copyable D Δ v) (σ : SymbolId → SymbolId) : Copyable D Δ (v.substSymbols σ) := by

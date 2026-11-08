@@ -91,7 +91,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     | true =>
         refine ⟨trivial, ?_, ?_⟩
         · simp
-        · refine ⟨?_, .refl rfl, by simp⟩
+        · refine ⟨?_, .refl, by simp⟩
           simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b wrapped) := by
@@ -263,7 +263,7 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
     rw [hview]
-    exact .base rfl rfl (.base rfl rfl rfl) rfl
+    exact .base rfl rfl rfl rfl (.base rfl rfl)
   have hc : BC.Compat BC.DeclCtx.empty (.symbolic ⟨0⟩ (.val (.bool b)))
       (.symbolic ⟨4⟩ .bool) :=
     .symbolic rfl (.symm (.symbolic rfl (.symm (.literalValue rfl rfl))))
@@ -275,7 +275,7 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
           else .ifThenElse ⟨0⟩ (.symbolic ⟨4⟩ .bool) (.symbolic ⟨0⟩ (.val (.bool b)))),
           ("visible", .symbolic ⟨2⟩ .bool)]⟩ := by
     rw [hview]
-    exact .base rfl (.base rfl rfl) rfl
+    exact .base rfl rfl rfl (.base rfl)
   refine ⟨conditionalFixture_invariant b false, hi, hns, ?_, rfl,
     hsymbols, ?_, ?_, conditionalFixtureEnv b true, .single hstep,
     conditionalFixture_invariant b true, σ', hi', ?_⟩

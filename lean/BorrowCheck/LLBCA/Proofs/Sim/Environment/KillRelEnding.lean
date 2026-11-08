@@ -54,7 +54,7 @@ theorem killOpt_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} (k : Nat)
       | some β =>
           have hβ : β ∈ βs := List.mem_of_getElem? hi
           have hlive : BC.LftLiveOpt (Ξ.addLives βs) (some β) :=
-            addLives_live_iff.mpr (Or.inr hβ)
+            BC.LftLiveOpt_some.mpr (addLives_live_iff.mpr (Or.inr hβ))
           simp only [Option.map_some, BC.LftVar.ofOpt]
           rw [← BC.LftVar.ofOpt_some, BC.LftCtx.killOpt_ofOpt, BC.LftCtx.endLft_eq_self hlive]
     · simp [hd]
@@ -262,7 +262,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
 private theorem liveNonempty_of_not_dead {Ξ : BC.LftCtx} {α : Option Lifetime}
     (hd : ¬ BC.LftDead Ξ α) : BC.LftLiveNonempty Ξ α := by
   rcases α with _ | γ
-  · exact absurd .empty hd
+  · exact absurd (.empty rfl) hd
   · exact BC.LftDead.some_iff.not.mp hd |> not_not.mp
 
 /-- A well-formed relational lifetime normalization is an ordinary ending.
@@ -337,7 +337,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             obtain ⟨c₀, hc₀, rfl⟩ := hc
             exact ⟨BC.LftVar.LC_openLft (A := []) hl (hca.1 c₀ hc₀).1,
               BC.LftVar.LC_openLft (A := []) hl (hca.1 c₀ hc₀).2⟩
-          refine BC.Value.EndLifetimes.fnPtr (βs := βs)
+          refine BC.Value.EndLifetimes.fnPtrOld (βs := βs)
             (τs'' := ss.map (·.openBody (βs.map some))) (τ''₀ := u.openBody (βs.map some))
             rfl rfl hfresh rfl (by simp [hlen']) hlen' ?_ ?_ ?_ ?_ hcl ?_
           · intro i hi

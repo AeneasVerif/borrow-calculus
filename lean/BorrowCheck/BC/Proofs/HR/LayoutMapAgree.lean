@@ -232,16 +232,7 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
         ((Value.fnPtr n C τs τ).fullLifetimes ∪
           ((Value.fnPtr n C τs τ).mapOptLifetimes k₁).fullLifetimes ∪
           ((Value.fnPtr n C τs τ).mapOptLifetimes k₂).fullLifetimes ∪ Ξ.lifetimes) n
-      have hfrΞ : Fresh n ηs (Ξ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes) := by
-        refine ⟨hlenη, hnd, Finset.eq_empty_of_forall_notMem fun a ha => ?_⟩
-        rw [Finset.mem_inter, List.mem_toFinset, Finset.mem_union] at ha
-        refine hfr a ha.1 ?_
-        simp only [Finset.mem_union]
-        rcases ha.2 with h | h
-        · exact Or.inr h
-        · exact Or.inl (Or.inl (Or.inl h))
-      have hstar := h0.imp_right fun h => Value.AllLiveLifetimes.fnPtr_forall h
-        (hfrΞ.mono (Finset.union_subset_union subset_rfl (Value.lifetimes_subset_fullLifetimes _)))
+      have hstar := h0.imp_right fun h => Value.AllLiveLifetimes.fnPtr_forall h ηs
       let k₁' : Option Lifetime → Option Lifetime := fun o =>
         match o with
         | some a => if a ∈ ηs then some a else k₁ (some a)
@@ -301,8 +292,11 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
       have hC : LftVarConstraint.mapFree k₁ C = LftVarConstraint.mapFree k₂ C := by
         simp only [LftVarConstraint.mapFree]
         refine List.map_congr_left (fun c hc' => ?_)
-        have hne := hstar.imp_right fun h =>
-          LftVarConstraint.AllLive.openBody_ne_none h.1 c hc'
+        have hne : k₁ none = k₂ none ∨ (c.shorter ≠ none ∧ c.longer ≠ none) :=
+          h0.imp_right fun h =>
+            have hcl := (Value.AllLiveLifetimes_fnPtr.mp h).1 c hc'
+            ⟨fun he => LftLiveNonemptyV_none (he ▸ hcl.1),
+              fun he => LftLiveNonemptyV_none (he ▸ hcl.2)⟩
         have hs := LftVar.mapFree_agree (k₁ := k₁) (k₂ := k₂) (α := c.shorter)
           (fun x hx => hk x (by
             simp only [Value.lifetimes, Finset.mem_union]

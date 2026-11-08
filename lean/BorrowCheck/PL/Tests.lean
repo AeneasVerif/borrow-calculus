@@ -37,8 +37,10 @@ private def S : State := ⟨H, [.binding "x" bid₀, .frame]⟩
 
 private def D : BC.DeclCtx :=
   { BC.DeclCtx.empty with
-    types := [{ BC.TypeDecl.default with
-      name := "T", lifetimes := [⟨⟨"a"⟩, .invariant⟩, ⟨⟨"b"⟩, .covariant⟩] }] }
+    types := [{
+      name := "T", lifetimes := [⟨⟨"a"⟩, .invariant⟩, ⟨⟨"b"⟩, .covariant⟩],
+      typeVars := [], constructors := [], lifetimeConstraints := [], forget := [],
+      call := [], move := none, copy := none }] }
 
 #guard match (Value.adt "T" 0 [.lit (.int .u32)] []).layout D with
   | some (.adt "T" [none, none] [.lit (.int .u32)]) => true
@@ -59,17 +61,18 @@ private def D : BC.DeclCtx :=
   | _ => false
 
 private def σ : BC.Subst :=
-  BC.Subst.ofParams [⟨"a"⟩] ["a"] [⟨"b"⟩] [.lit (.int .u32)]
+  (BC.Subst.ofParams [⟨"a"⟩] ["a"] [some ⟨"b"⟩] [.lit (.int .u32)]).orId
 
-#guard σ.lft ⟨"a"⟩ = ⟨"b"⟩
-#guard σ.lft ⟨"c"⟩ = ⟨"c"⟩
+#guard σ.lft ⟨"a"⟩ = some ⟨"b"⟩
+#guard σ.lft ⟨"c"⟩ = some ⟨"c"⟩
+#guard (BC.Subst.ofParams [⟨"a"⟩] ["a"] [some ⟨"b"⟩] [.lit (.int .u32)]).lft ⟨"c"⟩ = none
 #guard match (BC.Value.mutBorrow (some (.free ⟨"a"⟩)) (.var "a") (.var "b")).subst σ with
   | .mutBorrow (some (.free ⟨"b"⟩)) (.lit (.int .u32)) (.var "b") => true
   | _ => false
 
 example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)
     (h : v.layout D = some τ) : v.Compatible D τ :=
-  ⟨τ, h, BC.Compat.refl rfl⟩
+  ⟨τ, h, BC.Compat.refl⟩
 
 example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)
     (h : v.layout D = none) : ¬ v.Compatible D τ := by
@@ -79,18 +82,18 @@ example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)
 
 example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ_p τ : BC.Value) :
     IsPointerOf D (.mutBorrow α τ_p τ) τ :=
-  Or.inl ⟨α, τ_p, BC.Compat.refl rfl⟩
+  Or.inl ⟨α, τ_p, BC.Compat.refl⟩
 
 example (D : BC.DeclCtx) (α : Option BC.Lifetime) (τ : BC.Value) :
     IsPointerOf D (.shrBorrow α τ) τ :=
-  Or.inr (Or.inl ⟨α, BC.Compat.refl rfl⟩)
+  Or.inr (Or.inl ⟨α, BC.Compat.refl⟩)
 
 example (D : BC.DeclCtx) (α β : Option BC.Lifetime) (τ τ_f : BC.Value) :
     IsPointerOf D (.resBorrow α τ β τ_f) τ :=
-  Or.inr (Or.inr (Or.inl ⟨α, β, τ_f, BC.Compat.refl rfl⟩))
+  Or.inr (Or.inr (Or.inl ⟨α, β, τ_f, BC.Compat.refl⟩))
 
 example (D : BC.DeclCtx) (τ : BC.Value) : IsPointerOf D (.box τ) τ :=
-  Or.inr (Or.inr (Or.inr (BC.Compat.refl rfl)))
+  Or.inr (Or.inr (Or.inr (BC.Compat.refl)))
 
 example (H : Heap) (id_block : BlockId) (Pi : PathElems) (v w : Value)
     (hlookup : H.lookup id_block = some (.value v)) (hread : Read v Pi w) :

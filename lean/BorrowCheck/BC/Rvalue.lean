@@ -23,7 +23,7 @@ inductive Proj where
 
 abbrev Projs := List Proj
 
-/-- A place: a variable name and a list of projections. -/
+/-- A place `(x, P)`: a variable name and a list of projections. -/
 structure Place where
   var : String
   elems : Projs
@@ -38,7 +38,7 @@ inductive Operand where
   | copy : Place → Operand
   | lit : Literal.Val → Operand
   | tuple : List Operand → Operand
-  /-- `T.C_n⟨τ⃗⟩(op⃗)`: a constructor applied to operands. -/
+  /-- `T.C_n⟨τs⟩(ops)`: a constructor applied to operands. -/
   | cons : String → Nat → List Value → List Operand → Operand
   deriving Inhabited
 
@@ -95,15 +95,15 @@ inductive Rvalue where
   | mutBorrow : Place → Rvalue
   | shrBorrow : Place → Rvalue
   | resBorrow : Place → Rvalue
-  | binOp : BinOp → Operand → Operand → Rvalue
   | unOp : UnOp → Operand → Rvalue
+  | binOp : BinOp → Operand → Operand → Rvalue
   /-- `op as τ_int`: cast to an integer type. -/
   | cast : Operand → IntTy → Rvalue
   | new : Operand → Rvalue
-  /-- `for<n> f⟨ℓ⃗, τ⃗⟩`: create a pointer to the function `f`, binding `n`
-      lifetimes, instantiated with the lifetime arguments `ℓ⃗` (free lifetimes,
+  /-- `for<n> f⟨αs, τs⟩`: create a pointer to the function `f`, binding `n`
+      lifetimes, instantiated with the lifetime arguments `αs` (free lifetimes,
       or lifetimes `⟨0, m⟩` bound by the pointer type, with `m < n`) and the
-      type arguments `τ⃗`. -/
+      type arguments `τs`. -/
   | fnPtr : String → Nat → List LftVar → List Value → Rvalue
   deriving Inhabited
 
@@ -111,19 +111,20 @@ inductive Rvalue where
 attribute [typst "pderef"] Proj.deref
 attribute [typst "pfield" [true] false] Proj.field
 attribute [typst "pconsfield" [true, true, true] false] Proj.consField
-attribute [typst "omove" [false] false] Operand.move
-attribute [typst "ocopy" [false] false] Operand.copy
+attribute [typst "tpath" [true, true] false] Place.mk
+attribute [typst "emove" [false] false] Operand.move
+attribute [typst "ecopy" [false] false] Operand.copy
 attribute [typst "olit" [true] false] Operand.lit
 attribute [typst "otuple" [true] false] Operand.tuple
 attribute [typst "ocons" [true, true, true, true] false] Operand.cons
 attribute [typst "rop" [true] false] Rvalue.op
-attribute [typst "rmutbrw" [false] false] Rvalue.mutBorrow
-attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow
+attribute [typst "embrw" [false] false] Rvalue.mutBorrow
+attribute [typst "ebrw" [false] false] Rvalue.shrBorrow
 attribute [typst "erbrw" [false] false] Rvalue.resBorrow
-attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "runop" [true, true] false] Rvalue.unOp
+attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "ecast" [true, true] false] Rvalue.cast
-attribute [typst "rnew" [true] false] Rvalue.new
+attribute [typst "enew" [false] false] Rvalue.new
 attribute [typst "efnptr" [true, true, true, true] false] Rvalue.fnPtr
 attribute [typst "badd"] ArithOp.add
 attribute [typst "bsub"] ArithOp.sub

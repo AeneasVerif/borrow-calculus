@@ -63,7 +63,7 @@ private theorem loanSet_subset_tuple_of_mem
 
 private theorem alpha_le_of_subset {Γ : LftCtx} {Α Α' : BC.LftSet}
     (hΑ : Α ⊆ Α') : ∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ :=
-  fun β hβ => ⟨β, hΑ hβ, .refl rfl⟩
+  fun β hβ => ⟨β, hΑ hβ, .refl⟩
 
 /-- LLBCα subtyping is monotone in the enclosing shared-loan set, exactly as
     `BC.Subtype.mono_alpha` is: every premise that reads `Α` reads it either
@@ -225,21 +225,21 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       hsource htarget hinner hforget hcompat ih _ Α' hΑ
     exact .bot hsource htarget (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       hcompat
   case mutBorrowDeadRight =>
     intro Α Λ inner target inner' α' τ_p' τ_c'
       htarget hdead hinner hforget hpc hcompat ih _ Α' hΑ
     exact .mutBorrowDeadRight htarget hdead (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       hpc hcompat
   case shrBorrowDeadRight =>
     intro Α Λ inner target inner' α' τ'
       htarget hdead hinner hforget hcompat ih _ Α' hΑ
     exact .shrBorrowDeadRight htarget hdead (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       hcompat
   case botBotEmpty =>
     intro Α Λ source target τ τ'
@@ -250,21 +250,21 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       hsource htarget hcompat hinner hforget htype ih _ Α' hΑ
     exact .botBotValue hsource htarget hcompat (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       htype
   case deadMutBorrowValue =>
     intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
       hsource htarget hα hp hc hinner hforget htype ih _ Α' hΑ
     exact .deadMutBorrowValue hsource htarget hα hp hc (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       htype
   case deadShrBorrowValue =>
     intro Α Λ source target inner inner' aS aT t0 t t'
       hsource htarget hα hs hinner hforget htype ih _ Α' hΑ
     exact .deadShrBorrowValue hsource htarget hα hs (ih Α' hΑ)
       (hforget.change_alpha
-        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl rfl⟩)))
+        (fun _ hβ => Or.inr (Or.inr ⟨_, hΑ hβ, .refl⟩)))
       htype
   case virtualMutLoanRight =>
     intro Α Λ source target inner inner' α τ_f τs
@@ -585,7 +585,7 @@ private theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
     v.SharedBorrowOrigins D Δ Γ v := by
   constructor
   intro Q ℓ α₀ τ₀ β τ hread
-  exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
+  exact ⟨Q, β, τ, hread, rfl, .refl, .refl⟩
 
 private theorem Read.of_sameChildren {S T x : Value} {Q : PathElems}
     (hc : ∀ e, S.childAt e = T.childAt e) (hr : Read T Q x) (hne : x ≠ T) : Read S Q x := by
@@ -710,7 +710,7 @@ private theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
   constructor
   intro Q vis ℓ α v_inner hread husable
   exact ⟨Q, vis, α, v_inner, hread, rfl,
-    .refl rfl, .refl⟩
+    .refl, .refl⟩
 
 private theorem Value.SharedLoanTargets.sameChildren {Δ : TyVarCtx} {Γ : LftCtx}
     {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
@@ -831,8 +831,8 @@ private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
         · exact Or.inl (BC.LftDead.leDead hdead hle)
         · exact Or.inr ⟨δ, by simpa using hδ, BC.LftLe.trans hle hδle⟩
   · cases vis' with
-    | true => exact Or.inr ⟨γ, by simp [hγΑ], .refl rfl⟩
-    | false => exact Or.inr ⟨γ, by simpa using hγΑ, .refl rfl⟩
+    | true => exact Or.inr ⟨γ, by simp [hγΑ], .refl⟩
+    | false => exact Or.inr ⟨γ, by simpa using hγΑ, .refl⟩
 
 /-- `Subtype-SharedLoan-Dead-Left`: a dead loan is dropped, so its lifetime
     leaves the index. -/
@@ -845,7 +845,7 @@ private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   intro γ hγ
   rcases shrLoan_alpha_cases hγ with rfl | hγΑ
   · exact Or.inl hdead
-  · exact Or.inr ⟨γ, hγΑ, .refl rfl⟩
+  · exact Or.inr ⟨γ, hγΑ, .refl⟩
 
 /-- `Subtype-SharedLoan-Right`: a fresh loan is introduced above the payload,
     which only grows the index. -/

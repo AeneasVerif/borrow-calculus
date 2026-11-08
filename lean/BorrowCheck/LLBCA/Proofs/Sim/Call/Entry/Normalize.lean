@@ -142,7 +142,7 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [killSet_empty]
     intro p hp
     exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
-  apply Relation.ReflTransGen.single
+  apply Reorg.single
   refine .endLifetimes (Α := ∅) (Ω_e := Ω) (noOutliveFrozen_empty Γ)
     hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
   · exact Relation.ReflTransGen.refl

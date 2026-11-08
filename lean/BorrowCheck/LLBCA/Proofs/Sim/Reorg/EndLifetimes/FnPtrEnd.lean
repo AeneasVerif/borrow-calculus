@@ -111,12 +111,16 @@ theorem BC.EndCtx.of_live_sub {Γ Ξ : BC.LftCtx} (h : ∀ a, BC.LftLive Γ a �
   have hdead : ∀ {α : Option Lifetime}, BC.LftDead Ξ α → BC.LftDead Γ α := by
     intro α hα
     cases hα with
-    | mem hn => exact .mem fun hg => hn (h _ hg)
-    | empty => exact .empty
+    | mem hdeq hn =>
+        cases hdeq
+        exact .mem rfl fun hg => hn (h _ hg)
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
   refine ⟨fun {α β} hle => ?_, fun {α} hα => ?_⟩
   · by_cases hα : BC.LftDead Ξ α
     · rw [show Ξ.endLft α = none from if_pos hα]
-      exact .deadLe .empty
+      exact .deadLe (.empty rfl)
     · rw [show Ξ.endLft α = α from if_neg hα]
       by_cases hβ : BC.LftDead Ξ β
       · rw [show Ξ.endLft β = none from if_pos hβ]
@@ -125,7 +129,7 @@ theorem BC.EndCtx.of_live_sub {Γ Ξ : BC.LftCtx} (h : ∀ a, BC.LftLive Γ a �
         exact hle
   · by_cases hd : BC.LftDead Ξ α
     · rw [show Ξ.endLft α = none from if_pos hd]
-      exact .empty
+      exact (.empty rfl)
     · rw [show Ξ.endLft α = α from if_neg hd]
       exact hα
 
@@ -175,9 +179,9 @@ private theorem EndpointAgree.dead_iff {Γ : BC.LftCtx} {βs : List Lifetime} {C
   rcases h with rfl | ⟨-, h₂⟩
   · exact hx
   · rcases y with _ | b
-    · exact .empty
+    · exact (.empty rfl)
     · obtain ⟨hb₁, hb₂⟩ := h₂ b rfl
-      exact .mem fun hm => by
+      exact .mem rfl fun hm => by
         rcases BC.LftCtx.mem_extendPre_live.mp hm with hm | hm
         · exact hb₁ hm
         · exact hb₂ hm
@@ -296,8 +300,12 @@ theorem BC.LftCtx.endLft_endLft_addLives (K : BC.LftCtx) (βs : List Lifetime)
   · rw [show (K.addLives βs).endLft κ = none from if_pos hd, BC.LftCtx.endLft_none]
     refine (if_pos ?_).symm
     cases hd with
-    | mem hn => exact .mem fun hl => hn (BC.LftLive.addLives_iff.mpr (Or.inl hl))
-    | empty => exact .empty
+    | mem hdeq hn =>
+        cases hdeq
+        exact .mem rfl fun hl => hn (BC.LftLive.addLives_iff.mpr (Or.inl hl))
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
   · rw [show (K.addLives βs).endLft κ = κ from if_neg hd]
 
 /-- Ending the dead lifetimes twice is ending them once. -/
@@ -308,7 +316,7 @@ theorem BC.Value.endDead_idem (K : BC.LftCtx) (τ : BC.Value) :
   congr 1
   funext α
   by_cases hd : BC.LftDead K α
-  · simp only [Function.comp, if_pos hd, if_pos (BC.LftDead.empty (Γ := K))]
+  · simp only [Function.comp, if_pos hd, if_pos (BC.LftDead.empty (Γ := K) rfl)]
   · simp only [Function.comp, if_neg hd]
 
 /-- Ending introduces no lifetime in a list of types. -/
@@ -587,7 +595,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     intro j τ_j hj hm
     obtain ⟨τ₀, hτ₀j, rfl⟩ := hmapGet j τ_j hj
     exact BC.Value.isMoveable.mapOptNoLayout (g := fun α => if BC.LftDead K α then none else α)
-      (if_pos BC.LftDead.empty) τ₀ (hmove j τ₀ hτ₀j hm)
+      (if_pos (BC.LftDead.empty rfl)) τ₀ (hmove j τ₀ hτ₀j hm)
   · -- forget clauses
     intro j τ_j hj hc
     obtain ⟨τ₀, hτ₀j, rfl⟩ := hmapGet j τ_j hj
@@ -626,7 +634,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     intro γ hγK j τ_j hj
     have hτjS := List.mem_of_getElem? hj
     have hlive := BC.Value.lifetimes_allLive (hvalid τ_j hτjS)
-    have hγK' : γ ∉ K.live := BC.LftCtx.fresh_iff.mp hγK
+    have hγK' : γ ∉ K.live := hγK
     obtain ⟨γs, hγs⟩ := BC.Fresh.exists (K.lifetimes ∪ (BC.Value.fnPtr n C₀ τs_fn τ').lifetimes ∪
       τ_j.lifetimes ∪ {γ}) 1
     obtain ⟨γ₀, rfl⟩ := List.length_eq_one_iff.mp hγs.1
@@ -635,7 +643,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨⟨hγ₀K, hγ₀C⟩, hγ₀τ⟩, hγ₀γ⟩ := hγ₀X
     obtain ⟨βs₀, τ'_j₀, hfr₀, hinst₀, hw'₀, hmove₀, hcopy₀, hforget₀⟩ :=
-      hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀K) j τ_j hj
+      hγ γ₀ hγ₀K j τ_j hj
     obtain ⟨βs₁, τ'_j₀, hfr₁, hinst₁, hsub₁, hw'₀, hmove₀, hcopy₀, hF₁⟩ :=
       gammaClause_rechoose hD (Δ := Δ.toBC) (Γ := K)
       (γ := γ₀) (X := (BC.Value.fnPtr n C₀ τs_fn τ').lifetimes ∪ τ'_j₀.lifetimes)

@@ -16,81 +16,65 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
+/-- Operand evaluation: `𝒟, Δ, Γ, Ω ⊢ op ⇓ τ, Ω'` — in the environment `Ω`, the
+    operand `op` evaluates to the type `τ` and produces the environment `Ω'`. -/
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
-inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
+inductive EvalOp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+    Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω' p π},
+  | move : ∀ {Ω op τ Ω' p π},
       op = .move p →
       EnvAccess Γ Ω p .mut τ π →
       τ.isMoveable D Δ →
       EnvWrite Ω π (.bot τ) Ω' →
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ τ' Ω' p π},
+  | copy : ∀ {Ω op τ τ' p π},
       op = .copy p →
       EnvAccess Γ Ω p .immut τ π →
       Copy D Δ τ τ' →
-      Ω' = Ω →
-      EvalOp D Δ Γ Ω op τ' Ω'
+      EvalOp D Δ Γ Ω op τ' Ω
   /-- Op-Literal -/
-  | lit : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ_lit Ω' lv},
-      op = .lit lv →
-      τ_lit = lv.toType →
-      Ω' = Ω →
-      EvalOp D Δ Γ Ω op τ_lit Ω'
+  | lit : ∀ {Ω op τ_lit} {lit : Literal.Val},
+      op = .lit lit →
+      τ_lit = lit.toType →
+      EvalOp D Δ Γ Ω op τ_lit Ω
   /-- Op-Literal-Value -/
-  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'}
-      {lit : Literal.Val},
+  | literalValue : ∀ {Ω op τ} {lit : Literal.Val},
       op = .lit lit →
       τ = .lit (.val lit) →
-      Ω' = Ω →
-      EvalOp D Δ Γ Ω op τ Ω'
+      EvalOp D Δ Γ Ω op τ Ω
   /-- Op-Tuple -/
-  | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {ops : List Operand}
-      {τs : List Value} {Ωs : List Env},
+  | tuple : ∀ {Ω op τ Ω'} {n : Nat} {ops : List Operand} {τs : List Value}
+      {Ωs : List Env},
       op = .tuple ops →
       τ = .tuple τs →
-      (henvs : Ωs.length = ops.length + 1) →
+      (hops : ops.length = n) →
+      (hτs : τs.length = n) →
+      (hΩs : Ωs.length = n + 1) →
       Ωs[0] = Ω →
-      Ωs[ops.length] = Ω' →
-      (htypes : τs.length = ops.length) →
-      (∀ i (hi : i < ops.length),
-        EvalOp D Δ Γ
-          Ωs[i]
-          ops[i]
-          τs[i]
-          Ωs[i + 1]) →
+      Ωs[n] = Ω' →
+      (∀ i (hi : i < n), EvalOp D Δ Γ Ωs[i] ops[i] τs[i] Ωs[i + 1]) →
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Cons -/
-  | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {T : String} {n : Nat}
-      {τargs : List Value}
-      {ops : List Operand} {υs : List Value} {τf : List Value} {Ωs : List Env}
-      {T_d : TypeDecl},
-      op = .cons T n τargs ops →
-      τ = .cons T n τargs υs →
+  | cons : ∀ {Ω op τ Ω'} {T : String} {n m : Nat} {τs : List Value}
+      {ops : List Operand} {υs : List Value} {Ωs : List Env} {T_d : TypeDecl}
+      {σ : Subst},
+      op = .cons T n τs ops →
+      τ = .cons T n τs υs →
       D.HasTypeDecl T T_d →
-      -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
-      -- below does not imply on its own
       n < T_d.constructors.length →
-      -- the type arguments have the arity declared for `T`, so that the
-      -- instantiation `σ` below really substitutes every type binder
-      T_d.typeVars.length = τargs.length →
-      -- The type arguments record layout only. They are well formed: nothing
-      -- else in this rule constrains a type argument that the selected
-      -- constructor never mentions, so without this premise the value built
-      -- here need not be well formed
-      (∀ τ ∈ τargs, Value.WellFormed D Δ τ) →
-      (henvs : Ωs.length = ops.length + 1) →
+      T_d.typeVars.length = τs.length →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (hm : m = (T_d.ctor n).fields.length) →
+      (hops : ops.length = m) →
+      (hυs : υs.length = m) →
+      (hΩs : Ωs.length = m + 1) →
       Ωs[0] = Ω →
-      Ωs[ops.length] = Ω' →
-      (htypes : υs.length = ops.length) →
-      (∀ k (hk : k < ops.length),
-        EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
-      -- the field types produced by the operands are compatible with the
-      -- declared (instantiated) field types of the constructor
-      T_d.fieldTypes n T_d.emptyLftArgs τargs = τf →
-      (hlenf : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), Compat D τf[k] υs[k]) →
+      Ωs[m] = Ω' →
+      (∀ k (hk : k < m), EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs →
+      (∀ k (hk : k < m), Compat D (Value.subst σ (T_d.ctor n).fields[k]) υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'
 
 /-! ### DocGen annotations -/

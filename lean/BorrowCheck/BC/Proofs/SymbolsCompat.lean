@@ -114,8 +114,8 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
     Compat D v (v.substSymbols σ) := by
   revert hw hcl
   induction v using Value.induct_open with
-  | lit l => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
-  | var a => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
+  | lit l => intro _ _; simp only [Value.substSymbols]; exact .refl
+  | var a => intro _ _; simp only [Value.substSymbols]; exact .refl
   | tuple vs ih =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -145,14 +145,14 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       rw [Value.WellFormedL.mutLoan_iff] at hw
       obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact (Compat.mutLoan rfl (ih hw hcl.2)).trans (Compat.mutLoan rfl (.refl rfl)).symm
+      exact (Compat.mutLoan rfl (ih hw hcl.2)).trans (Compat.mutLoan rfl (.refl)).symm
   | shrLoan α v ih =>
       intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.shrLoan_iff] at hw
       obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact (Compat.shrLoan rfl (ih hw hcl.2)).trans (Compat.shrLoan rfl (.refl rfl)).symm
+      exact (Compat.shrLoan rfl (ih hw hcl.2)).trans (Compat.shrLoan rfl (.refl)).symm
   | resBorrow α p β f ihp ihf =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -161,7 +161,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       obtain ⟨β', rfl⟩ := LftVar.LC_nil_exists hcl.2.2.1
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hw.2.2 hcl.2.2.2)
-        (ihp hw.2.1 hcl.2.1))).trans (Compat.resBorrow rfl (.refl rfl)).symm
+        (ihp hw.2.1 hcl.2.1))).trans (Compat.resBorrow rfl (.refl)).symm
   | resLoan α p c β f ihp ihc ihf =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -175,7 +175,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       have hcf := hc.symm.trans (hw.1.symm.trans (hw.2.1.trans hf))
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       exact (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) hc).trans
-        (Compat.resLoan rfl hpc hcf (.refl rfl)).symm
+        (Compat.resLoan rfl hpc hcf (.refl)).symm
   | box v ih =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -204,14 +204,14 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       let αs : List (Option Lifetime) := List.replicate T_d.lifetimes.length none
       have hcl' := Values.LCv_iff.mp hcl
       have hfold : Compat D (.cons T n ts vs) (.adt T (αs.map LftVar.ofOpt) ts) := by
-        refine .consAdt rfl rfl hd (List.length_replicate ..) rfl
-          (fun _ _ => .refl rfl) hn rfl hfields.symm ?_
+        refine .consAdtOld rfl rfl hd (List.length_replicate ..) rfl
+          (fun _ _ => .refl) hn rfl hfields.symm ?_ hlen.symm
         intro i hi
         exact (hcompat i (by omega) hi).symm
       have hrenamed : Compat D (.cons T n ts (vs.map (Value.substSymbols σ)))
           (.adt T (αs.map LftVar.ofOpt) ts) := by
-        refine .consAdt rfl rfl hd (List.length_replicate ..) rfl
-          (fun _ _ => .refl rfl) hn rfl ?_ ?_
+        refine .consAdtOld rfl rfl hd (List.length_replicate ..) rfl
+          (fun _ _ => .refl) hn rfl ?_ ?_ hlen.symm
         · simpa only [List.length_map] using hfields.symm
         · intro i hi
           have hiv : i < vs.length := by simpa only [List.length_map] using hi
@@ -220,7 +220,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
           simpa only [List.getElem_map] using hvi.symm.trans
             (hcompat i (by omega) hiv).symm
       exact hfold.trans hrenamed.symm
-  | bot v _ => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
+  | bot v _ => intro _ _; simp only [Value.substSymbols]; exact .refl
   | fnPtr n C τs τ _ _ ihopen =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -238,7 +238,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
   | symbolic s l =>
       intro _ _
       simp only [Value.substSymbols]
-      exact (Compat.symbolic rfl (.refl rfl)).trans (Compat.symbolic rfl (.refl rfl)).symm
+      exact (Compat.symbolic rfl (.refl)).trans (Compat.symbolic rfl (.refl)).symm
   | ifThenElse s a b iha ihb =>
       intro hw hcl
       simp only [Value.substSymbols]
@@ -246,7 +246,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       have ha := iha hw.2.1 hcl.1
       have hb := ihb hw.2.2 hcl.2
       exact (Compat.ifThenElse rfl ha (hw.1.symm.trans ha)).trans
-        (Compat.ifThenElse rfl (.refl rfl) (hb.symm.trans (hw.1.symm.trans ha))).symm
+        (Compat.ifThenElse rfl (.refl) (hb.symm.trans (hw.1.symm.trans ha))).symm
 
 /-- Symbol interpretation preserves the layout of a well-formed value. -/
 theorem Value.WellFormed.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}

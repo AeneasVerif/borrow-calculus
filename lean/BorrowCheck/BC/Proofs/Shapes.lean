@@ -138,7 +138,7 @@ theorem Value.shape_openLft (βs : List (Option Lifetime)) (τ : Value) :
 theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) :
     v₀.shape = v₁.shape := by
   induction h with
-  | refl he => subst he; rfl
+  | refl => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
   | literalValue he0 he1 =>
@@ -174,7 +174,7 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | consAdt he0 he1 _ _ hlen _ _ _ _ _ ihArgs _ =>
+  | consAdt he0 he1 _ _ hlen _ _ _ _ _ _ ihArgs _ =>
       subst he0
       subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]

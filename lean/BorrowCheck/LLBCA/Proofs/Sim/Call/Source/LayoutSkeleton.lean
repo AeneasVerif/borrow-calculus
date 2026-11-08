@@ -85,13 +85,6 @@ theorem BC.Value.skel_openBody (βs : List (Option Lifetime)) (τ : BC.Value) :
     BC.Value.skel (τ.openBody βs) = (BC.Value.skel τ).openBody βs :=
   BC.Value.skel_openLft βs τ 0
 
-private theorem fresh_of_out {n : Nat} {βs : List Lifetime} {X : Finset Lifetime}
-    (hlen : βs.length = n) (hnd : βs.Nodup) (hout : ∀ x ∈ βs, x ∉ X) :
-    BorrowCheck.BC.Fresh n βs X :=
-  ⟨hlen, hnd, Finset.eq_empty_of_forall_notMem fun x hx => by
-    obtain ⟨hxβ, hxX⟩ := Finset.mem_inter.mp hx
-    exact hout x (List.mem_toFinset.mp hxβ) hxX⟩
-
 /-- Validity only depends on the skeleton. -/
 theorem BC.Value.allValid_skel :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx}, τ.AllValidLifetimes Γ ↔ (BC.Value.skel τ).AllValidLifetimes Γ := by
@@ -157,53 +150,10 @@ theorem BC.Value.allValid_skel :
       intro Γ; simp only [BC.Value.skel]
       rw [BC.Value.AllValidLifetimes_ifThenElse, BC.Value.AllValidLifetimes_ifThenElse]
       exact and_congr ih₀ ih₁
-  | fnPtr n C τs τ _ _ ihopen =>
-      intro Γ
-      obtain ⟨βs, hβlen, hβnd, hβout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).lifetimes ∪
-          (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).lifetimes) n
-      have hβ₁ : BorrowCheck.BC.Fresh n βs
-          (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).lifetimes) :=
-        fresh_of_out hβlen hβnd fun x hx hX =>
-          hβout x hx (Finset.mem_union_left _ hX)
-      have hβ₂ : BorrowCheck.BC.Fresh n βs
-          (Γ.lifetimes ∪ (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).lifetimes) :=
-        fresh_of_out hβlen hβnd fun x hx hX => by
-          rcases Finset.mem_union.mp hX with h | h
-          · exact hβout x hx (Finset.mem_union_left _ (Finset.mem_union_left _ h))
-          · exact hβout x hx (Finset.mem_union_right _ h)
-      obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
-      have hτs : ∀ {Γ' : BC.LftCtx},
-          BorrowCheck.BC.Values.AllValidLifetimes Γ' (τs.map (·.openBody (βs.map some))) ↔
-            BorrowCheck.BC.Values.AllValidLifetimes Γ'
-              ((τs.map BC.Value.skel).map (·.openBody (βs.map some))) := by
-        intro Γ'
-        rw [BorrowCheck.BC.Values.allValid_iff, BorrowCheck.BC.Values.allValid_iff]
-        constructor
-        · intro h τ' hτ'
-          obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
-          obtain ⟨σ₀, hσ₀, rfl⟩ := List.mem_map.mp hσ
-          rw [← BC.Value.skel_openBody]
-          exact (ihτs σ₀ hσ₀).mp (h _ (List.mem_map_of_mem hσ₀))
-        · intro h τ' hτ'
-          obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
-          have := h _ (List.mem_map_of_mem (List.mem_map_of_mem (f := BC.Value.skel) hσ))
-          rw [← BC.Value.skel_openBody] at this
-          exact (ihτs σ hσ).mpr this
-      constructor
-      · intro h
-        obtain ⟨hC, hτs₁, hτ₁⟩ := BC.Value.AllValidLifetimes.fnPtr_at h hβlen
-        simp only [BC.Value.skel]
-        refine BC.Value.AllValidLifetimes.fnPtr_intro (by simpa [BC.Value.skel] using hβ₂)
-          ⟨hC, hτs.mp hτs₁, ?_⟩
-        rw [← BC.Value.skel_openBody]
-        exact ihτ.mp hτ₁
-      · intro h
-        simp only [BC.Value.skel] at h
-        obtain ⟨hC, hτs₁, hτ₁⟩ := BC.Value.AllValidLifetimes.fnPtr_at h hβlen
-        refine BC.Value.AllValidLifetimes.fnPtr_intro hβ₁ ⟨hC, hτs.mpr hτs₁, ?_⟩
-        rw [← BC.Value.skel_openBody] at hτ₁
-        exact ihτ.mpr hτ₁
+  | fnPtr n C τs τ ihτs ihτ _ =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllValidLifetimes_fnPtr, BC.Value.AllValidLifetimes_fnPtr]
+      exact and_congr Iff.rfl (and_congr (hlist ihτs) ihτ)
 
 /-- Layout-equivalent types have the same skeleton. -/
 theorem BC.Value.LayoutEquivalent.skel_eq {D : BorrowCheck.BC.DeclCtx} {v w : BC.Value}
@@ -337,43 +287,10 @@ theorem BC.Value.allLive_skel :
       intro Γ; simp only [BC.Value.skel]
       rw [BC.Value.AllLiveLifetimes_ifThenElse, BC.Value.AllLiveLifetimes_ifThenElse]
       exact and_congr ih₀ ih₁
-  | fnPtr n C τs τ _ _ ihopen =>
-      intro Γ
-      obtain ⟨βs, hβlen, hβnd, hβout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).lifetimes ∪
-          (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).lifetimes) n
-      have hβ₁ : BorrowCheck.BC.Fresh n βs
-          (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).lifetimes) :=
-        fresh_of_out hβlen hβnd fun x hx hX =>
-          hβout x hx (Finset.mem_union_left _ hX)
-      have hβ₂ : BorrowCheck.BC.Fresh n βs
-          (Γ.lifetimes ∪ (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).lifetimes) :=
-        fresh_of_out hβlen hβnd fun x hx hX => by
-          rcases Finset.mem_union.mp hX with h | h
-          · exact hβout x hx (Finset.mem_union_left _ (Finset.mem_union_left _ h))
-          · exact hβout x hx (Finset.mem_union_right _ h)
-      obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
-      constructor
-      · intro h
-        obtain ⟨hC, hτs₁, hτ₁⟩ := BorrowCheck.BC.Value.AllLiveLifetimes.fnPtr_forall h hβ₁
-        simp only [BC.Value.skel] at hβ₂ ⊢
-        refine .fnPtr rfl hβ₂ hC (fun i hi => ?_) ?_
-        · have hi' : i < τs.length := by simpa using hi
-          rw [List.getElem_map, ← BC.Value.skel_openBody]
-          exact (ihτs _ (List.getElem_mem hi')).mp (hτs₁ _ (List.getElem_mem hi'))
-        · rw [← BC.Value.skel_openBody]
-          exact ihτ.mp hτ₁
-      · intro h
-        simp only [BC.Value.skel] at h hβ₂
-        obtain ⟨hC, hτs₁, hτ₁⟩ := BorrowCheck.BC.Value.AllLiveLifetimes.fnPtr_forall h hβ₂
-        refine .fnPtr rfl hβ₁ hC (fun i hi => ?_) ?_
-        · refine (ihτs _ (List.getElem_mem hi)).mpr ?_
-          rw [BC.Value.skel_openLft]
-          exact hτs₁ _ (List.mem_map_of_mem (List.getElem_mem hi))
-        · refine ihτ.mpr ?_
-          rw [BC.Value.skel_openLft]
-          exact hτ₁
-
+  | fnPtr n C τs τ ihτs ihτ _ =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_fnPtr, BC.Value.AllLiveLifetimes_fnPtr]
+      exact and_congr Iff.rfl (and_congr (hlist ihτs) ihτ)
 /-- Liveness is invariant under layout equivalence. -/
 theorem BC.Value.LayoutEquivalent.allLive_iff {D : BorrowCheck.BC.DeclCtx} {v w : BC.Value}
     (h : BorrowCheck.BC.Value.LayoutEquivalent D v w) (Γ : BC.LftCtx) :
@@ -463,20 +380,13 @@ theorem BC.Value.allLive_substSymbols (ρ : SymbolId → SymbolId) :
       simp only [BorrowCheck.BC.Value.substSymbols]
       rw [BC.Value.AllLiveLifetimes_ifThenElse] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | fnPtr n C τs τ _ _ ihopen =>
+  | fnPtr n C τs τ ihτs ihτ _ =>
       intro Γ h
-      obtain ⟨βs, hfr, hC, hτs, hτ⟩ := BorrowCheck.BC.Value.AllLiveLifetimes_fnPtr.mp h
-      obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
-      have hfr' : BorrowCheck.BC.Fresh n βs
-          (Γ.lifetimes ∪ ((BorrowCheck.BC.Value.fnPtr n C τs τ).substSymbols ρ).lifetimes) := by
-        rwa [BorrowCheck.BC.Value.lifetimes_substSymbols]
-      simp only [BorrowCheck.BC.Value.substSymbols] at hfr' ⊢
-      refine .fnPtr rfl hfr' hC (fun i hi => ?_) ?_
-      · have hi' : i < τs.length := by simpa using hi
-        rw [List.getElem_map, ← BorrowCheck.BC.Value.substSymbols_openBody]
-        exact ihs _ (List.getElem_mem hi') (hτs _ (List.getElem_mem hi'))
-      · rw [← BorrowCheck.BC.Value.substSymbols_openBody]
-        exact ih hτ
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_fnPtr] at h ⊢
+      refine ⟨h.1, fun τ' hτ' => ?_, ihτ h.2.2⟩
+      obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
+      exact ihτs τ₀ hτ₀ (h.2.1 τ₀ hτ₀)
 
 end BorrowCheck.LLBCA
 

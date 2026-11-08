@@ -29,7 +29,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hva := hs.1.read hp.read_at_output
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
-      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
+      exact hs'.cons_shrBorrow ⟨.refl, hτ, hτ⟩
   | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
@@ -37,7 +37,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hva := hs.1.read hread
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
-      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
+      exact hs'.cons_shrBorrow ⟨.refl, hτ, hτ⟩
   | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
@@ -46,7 +46,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hva := hs.1.read hread
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
-      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
+      exact hs'.cons_shrBorrow ⟨.refl, hτ, hτ⟩
   | boolNot hrv hop hscalar hv =>
       subst hv
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
@@ -89,19 +89,19 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | new hrv hop hv =>
       subst hv
       exact (ExecutionState.box (hop.weak_preserves hs).1).1
-  | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
+  | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C C_o τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _ _
       hwτ _ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
           (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
-        exact .refl rfl
+        exact .refl
       have hws : τ_fn.WellFormed D Δ.toBC := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
         exact fnPtr_sig_wellFormed hs.1.declsWf hf hlτ hwτ
       exact (WeakOperands.cons_fnPtr hs ⟨hwτ, hws, f_d, hf,
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
-        .refl rfl, hws⟩).1
+        .refl, hws⟩).1
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}

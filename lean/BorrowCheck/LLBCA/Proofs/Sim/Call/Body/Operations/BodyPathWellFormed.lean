@@ -13,15 +13,15 @@ theorem access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
     {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ τ P k τ' Pi) : BC.Read τ Pi τ' := by
   induction h with
-  | base hp he hPi => exact .base hPi he
+  | base hp he hPi => exact .baseOld hPi he
   | derefBox hv hp hPi hs ih => exact .derefBox hv hPi ih
   | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow (α := some _) hv hPi ih
   | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow (α := some _) hv hPi ih
   | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
   | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
   | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
-  | fieldTuple hv hg hp hPi hs ih => exact .fieldTuple hv hg hPi ih
-  | fieldCons hv hg hp hPi hs ih => exact .fieldCons hv hg hPi ih
+  | fieldTuple hv hg hp hPi hs ih => exact .fieldTupleOld hv hg hPi ih
+  | fieldCons hv hg hp hPi hs ih => exact .fieldConsOld hv hg hPi ih
 
 theorem envAccess_read {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
     {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
@@ -29,7 +29,7 @@ theorem envAccess_read {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
   cases h with
   | base hf hl ha hπ =>
       subst π
-      exact .base hl (access_read ha)
+      exact .baseOld hl (access_read ha)
 
 theorem read_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
@@ -144,7 +144,7 @@ private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
   · subst j
     simpa only [List.getElem_set, ite_true, he] using hc
   · simp only [List.getElem_set, if_neg hij]
-    exact .refl rfl
+    exact .refl
 
 private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {T : String} {n : Nat} {τs υs υs' : List BC.Value}
@@ -157,13 +157,14 @@ private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     BC.Value.WellFormedL.cons_iff.mp hw
   have hold : BC.Compat D (.cons T n τs υs)
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-    refine .consAdt rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
+    refine .consAdtOld rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp)
+      rfl (fun j hj => .refl) hn rfl hf.symm ?_ hτ.symm
     intro j hj
     exact (hfields j (by omega) hj).symm
   have hnew : BC.Compat D (.cons T n τs υs')
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-    refine .consAdt rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp) rfl (fun j hj => .refl rfl)
-      hn rfl (hlen.trans hf.symm) ?_
+    refine .consAdtOld rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp)
+      rfl (fun j hj => .refl) hn rfl (hlen.trans hf.symm) ?_ hτ.symm
     intro j hj
     exact .trans (hc j hj) (hfields j (by omega) (by omega)).symm
   exact .trans hnew hold.symm
@@ -185,46 +186,46 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl)) hr
       exact .box rfl rfl (ih ht hw hc)
   | derefMutBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl rfl)) hr
-      exact .mutBorrow rfl rfl (.refl rfl) (ih ht hw.2.2 hc)
+      have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl)) hr
+      exact .mutBorrow rfl rfl (.refl) (ih ht hw.2.2 hc)
   | derefShrBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl)) hr
       exact .shrBorrow rfl rfl (ih ht hw hc)
   | mutLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl rfl)) hr
-      exact .mutLoan rfl (.trans (ih ht hw hc) (BC.Compat.mutLoan rfl (.refl rfl)).symm)
+      have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl)) hr
+      exact .mutLoan rfl (.trans (ih ht hw hc) (BC.Compat.mutLoan rfl (.refl)).symm)
   | shrLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl rfl)) hr
-      exact .shrLoan rfl (.trans (ih ht hw hc) (BC.Compat.shrLoan rfl (.refl rfl)).symm)
+      have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl)) hr
+      exact .shrLoan rfl (.trans (ih ht hw hc) (BC.Compat.shrLoan rfl (.refl)).symm)
   | resLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       have hw := BC.Value.WellFormedL.resLoan_iff.mp hw
-      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl)) hr
       have hchild := ih ht hw.2.2.2.1 hc
       have hcf := hw.1.symm.trans hw.2.1
       exact .resLoan rfl (hw.1.trans hchild.symm) (hchild.trans hcf)
-        (hchild.trans (BC.Compat.resLoan rfl hw.1 hcf (.refl rfl)).symm)
+        (hchild.trans (BC.Compat.resLoan rfl hw.1 hcf (.refl)).symm)
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       simp only [BC.Value.WellFormedL] at hw
-      have ht := BC.Read.tail_of_prefix (.fieldTuple rfl hg rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.base rfl)) hr
       have hchild := ih ht (hw _ (List.mem_of_getElem? hg)) hc
       refine .tuple rfl rfl List.length_set ?_
       intro j hj
@@ -233,7 +234,7 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hv; subst hp; subst ho
       intro old hr hw hc
       have hfields := (BC.Value.WellFormedL.cons_iff.mp hw).2.2
-      have ht := BC.Read.tail_of_prefix (.fieldCons rfl hg rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.base rfl)) hr
       have hchild := ih ht (hfields _ (List.mem_of_getElem? hg)) hc
       exact cons_fields_compat hw List.length_set
         (fun j hj => set_compat hg hchild j (by simpa using hj))

@@ -62,7 +62,7 @@ private theorem fieldTypes_compat_layout {D : BC.DeclCtx} (hD : D.WellFormed)
   have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [BC.TypeDecl.fieldTypes] using hk
   have hfield := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk₀)
-  simp only [BC.TypeDecl.fieldTypes, List.getElem_map]
+  simp only [BC.TypeDecl.fieldTypes, List.getElem_map, BC.Value.subst_substParams]
   exact BC.Value.compat_substDecl
     ⟨hD, hlenτ, hlenτ', fun v hv => (hargs v hv).toL,
       fun v hv => (hargs' v hv).toL, hshape, fun v hv => (hargs v hv).closed _,
@@ -131,8 +131,10 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       refine ⟨.tuple ws, Λ, .tuple rfl rfl heval, ?_, hfinal, hevol⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n τs ops vs τf Ωs Td
-      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs Ωs Td σ
+      hop hv henvs hstart' hd hn hτ hargs' hσ hlenf hf' hvalues hsteps hend ih =>
+      obtain ⟨hargs, τf, heq, hlen, hfields⟩ := EvalOp.consFields_legacy hargs' hσ hlenf hf'
+      have hstart := hstart'.symm
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hv
       rw [BC.Operand.subst] at hcode

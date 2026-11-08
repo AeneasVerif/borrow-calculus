@@ -13,49 +13,10 @@ namespace BorrowCheck.BC
 
 private theorem LftLiveOptV.live_of_ne_none {Γ : LftCtx} {α : Option LftVar}
     (h : LftLiveOptV Γ α) (hne : α ≠ none) : LftLiveNonemptyV Γ α := by
-  obtain ⟨a, rfl, h⟩ := h
-  rcases a with _ | a
+  rcases α with _ | (a | b)
   · exact absurd rfl hne
-  · exact ⟨some a, rfl, h⟩
-
-private theorem LftVarConstraint.AllValid.allLive_of_ne_none {Γ : LftCtx}
-    {C : List LftVarConstraint} (h : LftVarConstraint.AllValid Γ C)
-    (hne : ∀ c ∈ C, c.shorter ≠ none ∧ c.longer ≠ none) :
-    LftVarConstraint.AllLive Γ C := by
-  intro c hc
-  obtain ⟨α, β, rfl, hα, hβ⟩ := h c hc
-  obtain ⟨hα', hβ'⟩ := hne _ hc
-  rcases α with _ | a
-  · exact absurd rfl hα'
-  rcases β with _ | b
-  · exact absurd rfl hβ'
-  exact ⟨some a, some b, rfl, hα, hβ⟩
-
-private theorem LftVarConstraint.openBody_ne_none {βs : List Lifetime}
-    {C : List LftVarConstraint} (hne : ∀ c ∈ C, c.shorter ≠ none ∧ c.longer ≠ none) :
-    ∀ c ∈ LftVarConstraint.openBody (βs.map some) C, c.shorter ≠ none ∧ c.longer ≠ none := by
-  have hopt : ∀ {α : Option LftVar}, α ≠ none →
-      α.bind (LftVar.openLft 0 (βs.map some)) ≠ none := by
-    intro α h
-    rcases α with _ | (a | ⟨d, i⟩)
-    · exact absurd rfl h
-    · simp [LftVar.openLft]
-    · simp only [Option.bind_some, LftVar.openLft]
-      split
-      · split
-        · rename_i heq
-          simp only [List.getElem?_map] at heq
-          cases hb : βs[i]? with
-          | none => rw [hb] at heq; cases heq
-          | some b =>
-              rw [hb] at heq
-              cases heq
-              simp [LftVar.ofOpt]
-        · simp
-      · simp
-  intro c hc
-  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-  exact ⟨hopt (hne c₀ hc₀).1, hopt (hne c₀ hc₀).2⟩
+  · exact LftLiveNonemptyV_free.mpr (LftLiveOptV_free.mp h)
+  · exact LftLiveNonemptyV_bound
 
 /-- **Valid lifetimes and no empty lifetime give live lifetimes.** -/
 theorem Value.AllValidLifetimes.allLive_of_noEmpty :
@@ -137,15 +98,13 @@ theorem Value.AllValidLifetimes.allLive_of_noEmpty :
     rw [Value.AllLiveLifetimes_ifThenElse]
     exact ⟨ih₀ h.1 hne.1, ih₁ h.2 hne.2⟩
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ h hne
-    obtain ⟨βs, hfr, hC, hτs, hτ⟩ := Value.AllValidLifetimes_fnPtr.mp h
+    intro n C τs τ ihs ih _ Γ h hne
+    rw [Value.AllValidLifetimes_fnPtr] at h
     simp only [Value.noEmptyLifetime] at hne
     rw [Value.AllLiveLifetimes_fnPtr]
-    refine ⟨βs, hfr, hC.allLive_of_ne_none (LftVarConstraint.openBody_ne_none hne.1),
-      fun τ' hτ' => ?_, ?_⟩
-    · exact (ihop 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
-        (Value.noEmptyLifetime_openLft βs τ' 0 (hne.2.1 τ' hτ'))
-    · exact (ihop 0 (βs.map some)).2 hτ (Value.noEmptyLifetime_openLft βs τ 0 hne.2.2)
+    exact ⟨fun c hc => ⟨(h.1 c hc).1.live_of_ne_none (hne.1 c hc).1,
+        (h.1 c hc).2.live_of_ne_none (hne.1 c hc).2⟩,
+      fun τ' hτ' => ihs τ' hτ' (h.2.1 τ' hτ') (hne.2.1 τ' hτ'), ih h.2.2 hne.2.2⟩
 
 end BorrowCheck.BC
 

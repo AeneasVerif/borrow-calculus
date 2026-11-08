@@ -213,7 +213,7 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi := h.read (.fieldAdt rfl hg rfl (.base rfl rfl))
       have hcomp := OperandPreservation.write_toBC_compat hw (hr.after_child hg) hi.layout hc
       have hfields := OperandPreservation.list_compat_set_at Value.toBC hg hcomp
-      exact cons_wf_transport hD hctor (List.forall₂_same.mpr (fun _ _ => .refl rfl)) hfields
+      exact cons_wf_transport hD hctor (List.forall₂_same.mpr (fun _ _ => .refl)) hfields
 
 theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
@@ -360,7 +360,7 @@ theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
-    · apply BC.Compat.refl
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
@@ -377,8 +377,11 @@ theorem Value.MemoryWf.deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw, by simp [BC.LftVar.ClosedIn]⟩
-    · apply BC.Compat.refl
+      refine BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw, ?_⟩
+      cases α with
+      | none => trivial
+      | some a => trivial
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
@@ -397,7 +400,7 @@ theorem Value.MemoryWf.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
-    · apply BC.Compat.refl
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
@@ -416,10 +419,12 @@ theorem Value.MemoryWf.fakeMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hv.root.layout.bcWf,
-        by simp [BC.LftVar.ClosedIn]⟩
+      refine BC.Value.WellFormed.mutLoan_iff.mpr ⟨hv.root.layout.bcWf, ?_⟩
+      cases α with
+      | none => trivial
+      | some a => trivial
     · simp only [Value.operandLayout, Value.toBC, BC.Value.subst, layout_rename]
-      exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
+      exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl)).symm
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simpa only [Value.AnnotationsWf] using hv.root.annotations

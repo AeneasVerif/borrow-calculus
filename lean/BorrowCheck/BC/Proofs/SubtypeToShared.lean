@@ -33,7 +33,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (t := h)
   case refl =>
       intro _ _ _ _ h0 Α'
-      exact .refl h0
+      exact .reflOld h0
   case transRule =>
       intro _ _ _ _ _ _ _ ih0 ih1 Α'
       exact .transRule (ih0 Α') (ih1 Α')
@@ -51,7 +51,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoan h0 h1 h2 (ih3 Α')
   case shrLoan =>
       intro _ _ _ _ _ β _ _ h0 h1 h2 _ ih3 Α'
-      exact .shrLoan h0 h1 h2 (ih3 (insert β Α'))
+      exact .shrLoanOld h0 h1 h2 (ih3 (insert β Α'))
   case resBorrow =>
       intro Γ _ _ _ _ _ β _ _ _ _ _ h0 h1 h2 h3 _ _ ih4 ih5 Α'
       exact .resBorrow h0 h1 h2 h3 (ih4 (LftSet.filterLe Γ β Α')) (ih5 ∅)
@@ -72,7 +72,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .resLoanDeadRight h0 h1 (by decide) h2 h3 h4
   case shrLoanSubsumed =>
       intro _ _ _ _ _ _ _ _ h0 h1 _ _ _ ih4 Α'
-      exact .sharedShrLoanLeft rfl h0 h1 (ih4 Α')
+      exact .sharedShrLoanLeftOld rfl h0 h1 (ih4 Α')
   case box =>
       intro _ _ _ _ _ _ h0 h1 _ ih2 Α'
       exact .box h0 h1 (ih2 Α')
@@ -81,44 +81,44 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .tuple h0 h1 h2 (fun i hi => ih3 i hi Α')
   case bot =>
       intro _ _ _ _ _ _ h0 h1 _ h3 Α'
-      exact .sharedBot rfl h0 h1 (Compat.symm h3)
+      exact .sharedBotOld rfl h0 h1 (Compat.symm h3)
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ ih3 Α'
-      exact .mutLoanDeadLeft h0 h1 (by decide) h2 (ih3 Α')
+      exact .mutLoanDeadLeftOld h0 h1 (by decide) h2 (ih3 Α')
   case shrLoanDeadLeft =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ ih3 Α'
-      exact .shrLoanDeadLeft h0 h1 (by decide) h2 (ih3 Α')
+      exact .shrLoanDeadLeftOld h0 h1 (by decide) h2 (ih3 Α')
   case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ h0 h1 _ _ ih2 Α'
-      exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')
+      exact .sharedMutLoanRightOld rfl h0 h1 (ih2 Α')
   case mutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .mutLoanRight h0 h1 (ih2 Α')
+      exact .mutLoanRightOld h0 h1 (ih2 Α')
   case shrLoanRight =>
       intro _ _ _ _ α _ _ h0 h1 _ ih2 Α'
-      exact .shrLoanRight h0 h1 (ih2 (insert α Α'))
+      exact .shrLoanRightOld h0 h1 (ih2 (insert α Α'))
   case mutBorrowDeadRight =>
       intro _ _ _ _ _ _ _ _ h0 h1 h2 _ _ h5 Α'
-      exact .sharedMutBorrowDeadRight rfl h0 h1 h2 h5
+      exact .sharedMutBorrowDeadRightOld rfl h0 h1 h2 h5
   case shrBorrowDeadRight =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ h4 Α'
-      exact .sharedShrBorrowDeadRight rfl h0 h1 h2 h4
+      exact .sharedShrBorrowDeadRightOld rfl h0 h1 h2 h4
   case adt =>
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 hs _ Α'
-      exact .adt h0 h1 h2 h3 h4 h5 hs
+      exact .adtOld h0 h1 h2 h3 h4 h5 hs
   case cons =>
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 _ ih6 Α'
       exact .cons h0 h1 h2 h3 h4 (fun k hk => ih6 k hk Α')
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h9 h10 _ ih11 Α'
-      exact .consAdt h0 h1 h2 h3 h4 h5 h8 h9 h10 (fun k hk => ih11 k hk Α')
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h9 h10 _ ih11 harity Α'
+      exact .consAdtOld h0 h1 h2 h3 h4 h5 h8 h9 h10 (fun k hk => ih11 k hk Α') harity
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h10 h11 _ ih12 Α'
-      exact .adtStruct h0 h1 h2 h3 h4 h5 h6 h10 h11 (fun k hk => ih12 k hk Α')
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h10 h11 _ ih12 harity Α'
+      exact .adtStructOld h0 h1 h2 h3 h4 h5 h6 h10 h11 (fun k hk => ih12 k hk Α') harity
   case fnPtr =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
           h14 h15 Α'
-      exact .fnPtr h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
+      exact .fnPtrOld h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
   case symbolicElim =>
       intro _ _ _ _ _ _ h0 h1 Α'
       exact .symbolicElim h0 h1 (by decide)
@@ -130,19 +130,19 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .ifThenElse h0 h1 (ih2 Α') (ih3 Α')
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .sharedShrLoanLeft rfl h0 h1 (ih2 Α')
+      exact .sharedShrLoanLeftOld rfl h0 h1 (ih2 Α')
   case sharedBot =>
       intro _ _ _ _ _ _ h0 h1 h2 Α'
-      exact .sharedBot rfl h0 h1 h2
+      exact .sharedBotOld rfl h0 h1 h2
   case sharedMutBorrowDeadRight =>
       intro _ _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
-      exact .sharedMutBorrowDeadRight rfl h0 h1 h2 h3
+      exact .sharedMutBorrowDeadRightOld rfl h0 h1 h2 h3
   case sharedShrBorrowDeadRight =>
       intro _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
-      exact .sharedShrBorrowDeadRight rfl h0 h1 h2 h3
+      exact .sharedShrBorrowDeadRightOld rfl h0 h1 h2 h3
   case sharedMutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')
+      exact .sharedMutLoanRightOld rfl h0 h1 (ih2 Α')
   case sharedResLoan =>
       intro Γ _ _ _ α _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 _ _ ih6 ih7 Α'
       exact .sharedResLoan rfl h0 h1 h2 h3 h4 (ih6 (LftSet.filterLe Γ α Α')) (ih7 Α')

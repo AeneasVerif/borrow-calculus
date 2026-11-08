@@ -36,14 +36,14 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       Subtype D Δ Γ Α (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
     simp only [List.getElem_map]
     exact (hτ j (by simpa using hj)).toShape
   intro k hk
-  simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
     have hempty : T_d.ctor n = ⟨none, []⟩ := by
@@ -53,10 +53,10 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [hempty] at hk
     simp at hk
   have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+    hvar.types (TypeDecl.ctor_mem hn) (List.getElem_mem hk)
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
-  exact (hwf.substDecl (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
+  exact (hwf.substDecl (hcall.field hctors (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
     (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff

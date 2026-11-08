@@ -26,14 +26,8 @@ namespace BorrowCheck.BC
     endpoints of the constraints are live. -/
 theorem LftCtx.mem_lifetimes_iff_live (Γ : LftCtx) {x : Lifetime} :
     x ∈ Γ.lifetimes ↔ x ∈ Γ.live := by
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union, Finset.mem_image]
-  constructor
-  · rintro ((h | h) | ⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)
-    · exact h
-    · exact Γ.frozenLive h
-    · exact (Γ.liveValid c hc).1
-    · exact (Γ.liveValid c hc).2
-  · exact fun h => Or.inl (Or.inl h)
+  simp only [LftCtx.lifetimes, Finset.mem_union]
+  exact ⟨fun h => h.elim id fun h => Γ.frozenLive h, Or.inl⟩
 
 /-- A type avoids a lifetime exactly when every one of its inspected lifetimes
     differs from it (`Value.lifetimes` and `Value.LftsSat` inspect the same
@@ -127,7 +121,7 @@ theorem LftLe.dead_or_of_constraints_except_sink {Γ Γ' : LftCtx} {α : Lifetim
     {a b : Option Lifetime} (h : LftLe Γ' a b) :
     b = some α ∨ LftDead Γ' a ∨ LftLe Γ a b := by
   induction h with
-  | refl he => exact Or.inr (Or.inr (.refl he))
+  | refl he => exact Or.inr (Or.inr (.reflOld he))
   | assum hc =>
       rcases hsub _ hc with hc | hl
       · exact Or.inr (Or.inr (.assum hc))
@@ -203,9 +197,12 @@ theorem LftCtx.extend_addSink_rel {Γ Γ' : LftCtx} {α : Lifetime} {βs : List 
     rcases LftLe.dead_or_of_constraints_subset hAB h with hd | h'
     · refine .deadLe ?_
       cases hd with
-      | mem hn =>
-          exact .mem fun hm => ((hliveP _).mp hm).elim (fun he => ha (congrArg some he)) hn
-      | empty => exact .empty
+      | mem hdeq hn =>
+          subst hdeq
+          exact .mem rfl fun hm => ((hliveP _).mp hm).elim (fun he => ha (congrArg some he)) hn
+      | empty hdeq =>
+          subst hdeq
+          exact (.empty rfl)
     · exact h'
   have bwd : ∀ {a b : Option Lifetime}, LftLe (Γ'.extendPre βs C) a b → b ≠ some α →
       LftLe (Γ.extendPre βs C) a b := by
@@ -215,8 +212,12 @@ theorem LftCtx.extend_addSink_rel {Γ Γ' : LftCtx} {α : Lifetime} {βs : List 
     · exact absurd he hb
     · refine .deadLe ?_
       cases hd with
-      | mem hn => exact .mem fun hm => hn ((hliveP _).mpr (Or.inr hm))
-      | empty => exact .empty
+      | mem hdeq hn =>
+          cases hdeq
+          exact .mem rfl fun hm => hn ((hliveP _).mpr (Or.inr hm))
+      | empty hdeq =>
+          cases hdeq
+          exact (.empty rfl)
     · exact h'
   have hK : Γ.extendKilled βs C = Γ'.extendKilled βs C := by
     ext x
@@ -227,16 +228,23 @@ theorem LftCtx.extend_addSink_rel {Γ Γ' : LftCtx} {α : Lifetime} {βs : List 
       have hl := (hαC c hcC).2
       generalize c.longer = l at hd hl
       cases hd with
-      | mem hn =>
-          exact .mem fun hm => ((hliveP _).mp hm).elim (fun he => hl (congrArg some he)) hn
-      | empty => exact .empty
+      | mem hdeq hn =>
+          subst hdeq
+          exact .mem rfl fun hm => ((hliveP _).mp hm).elim (fun he => hl (congrArg some he)) hn
+      | empty hdeq =>
+          subst hdeq
+          exact (.empty rfl)
     · rintro ⟨hx, c, hcC, hs, hd⟩
       have hxα : x ≠ α := fun he => (hαC c hcC).1 (hs.trans (congrArg some he))
       refine ⟨((hliveP x).mp hx).resolve_left hxα, c, hcC, hs, ?_⟩
       generalize c.longer = l at hd
       cases hd with
-      | mem hn => exact .mem fun hm => hn ((hliveP _).mpr (Or.inr hm))
-      | empty => exact .empty
+      | mem hdeq hn =>
+          cases hdeq
+          exact .mem rfl fun hm => hn ((hliveP _).mpr (Or.inr hm))
+      | empty hdeq =>
+          cases hdeq
+          exact (.empty rfl)
   have hKα : ∀ k ∈ Γ'.extendKilled βs C, some k ≠ some α := by
     intro k hk he
     rw [← hK, LftCtx.mem_extendKilled] at hk

@@ -34,7 +34,7 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
       ihs ih =>
       subst hv; subst hw
       simp only [Value.substSymbols]
-      refine .fnPtr (τs'' := τs''.map (Value.substSymbols ρ)) (τ''₀ := τ''₀.substSymbols ρ) rfl rfl ?_ hΓ'
+      refine .fnPtrOld (τs'' := τs''.map (Value.substSymbols ρ)) (τ''₀ := τ''₀.substSymbols ρ) rfl rfl ?_ hΓ'
         (by simpa only [List.length_map] using hlen)
         (by simpa only [List.length_map] using hlen') ?_ ?_ ?_ ?_ hclC hC
       · have he : Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ₀.substSymbols ρ) =
@@ -196,7 +196,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hf := Forgettable.of_subtype (inside := false) (hd hdead) (.bot rfl)
       have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm
       simp only [Value.substSymbols] at hf'
-      exact .bot rfl rfl hf' (.refl rfl) nofun
+      exact .botOld rfl rfl hf' (.refl) nofun
   | box hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.box_iff] at hw
@@ -254,16 +254,20 @@ theorem Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
     (ρ : SymbolId → SymbolId) :
     Endable D Δ Γ (Ω.substSymbols ρ) := by
-  intro p hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (h q hq).substSymbolsRec hD (hw q hq) (hc q hq) ρ
+  intro x τ hp
+  obtain ⟨⟨y, υ⟩, hq, he⟩ := List.mem_map.mp hp
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  exact (h y υ hq).substSymbolsRec hD (hw _ hq) (hc _ hq) ρ
 
 theorem Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
     Endable D Δ Γ (Ω.substSymbols ρ) := by
-  intro p hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (h q hq).substSymbols hD (hw q hq) ρ
+  intro x τ hp
+  obtain ⟨⟨y, υ⟩, hq, he⟩ := List.mem_map.mp hp
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  exact (h y υ hq).substSymbols hD (hw _ hq) ρ
 
 end BorrowCheck.BC

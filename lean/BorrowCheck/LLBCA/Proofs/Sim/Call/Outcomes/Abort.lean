@@ -14,7 +14,7 @@ theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
     f_d.BorrowChecks D hwf := by
   refine ⟨∅, ?_, fun _ ho => ho.elim⟩
   rw [hbody]
-  refine .seq (cont := fun o => {o}) rfl Relation.ReflTransGen.refl
+  refine .seq (cont := fun o _ => {o}) rfl .refl
     (.abort rfl rfl) ?_ ?_ ?_
   · intro o ho
     exact ho.elim
@@ -48,12 +48,12 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := ops.length) (Ωs := Ωs) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk x τ hget
     exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
-      Relation.ReflTransGen.refl (.abort rfl rfl) ?_
+      .refl (.abort rfl rfl) ?_
     · rw [hbody]
       rfl
     · simp [Outcome.isUnit]
@@ -84,7 +84,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   let Ω_c := FunDecl.envCall f_d σ υs
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
@@ -97,7 +97,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     simpa [υs, hop] using
       input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
-      Relation.ReflTransGen.refl (.abort rfl rfl) ?_
+      .refl (.abort rfl rfl) ?_
     · rw [hbody]
       rfl
     · simp [Outcome.isUnit]
@@ -138,7 +138,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := 1) (Ωs := fun k => if k = 0 then Ω else Ω_m)
     (υs := fun _ => v) (σ := σ) (Γ₁ := Γ.freeze)
     (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω_m)
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hinputs hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hinputs rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op_k hget
     have hk0 : k = 0 := by omega
@@ -150,7 +150,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst k
     exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
-      Relation.ReflTransGen.refl (.abort rfl rfl) ?_
+      .refl (.abort rfl rfl) ?_
     · rw [hbody]
       rfl
     · simp [Outcome.isUnit]

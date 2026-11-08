@@ -143,20 +143,18 @@ theorem EvalOp.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       intro i hi
       rw [List.getElem_map]
       exact ih i hi
-  | @cons op v T n T_d τs τ_f ops vs hop hdecl hn hτs hops hfields
-      hall hτf hlen hcompat hv ih =>
+  | @cons op v T n T_d τs σ' ops vs hop hdecl hn hτs hops hfields
+      hall hσ hcompat hv ih =>
       subst hv
       refine EvalOp.cons (T_d := T_d) (ops := ops)
         (vs := vs.map (Value.rename σ)) hop hdecl hn hτs
         (by rw [List.length_map]; exact hops)
-        (by rw [List.length_map]; exact hfields) ?_ hτf
-        (by rw [List.length_map]; exact hlen) ?_
+        (by rw [List.length_map]; exact hfields) ?_ hσ ?_
         (Value.rename_adt σ T n τs vs)
       · intro k hk
         rw [List.getElem_map]
         exact ih k hk
       · intro k hk
-        rw [List.length_map] at hk
         rw [List.getElem_map]
         exact Value.compatible_rename (hcompat k hk)
 

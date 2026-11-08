@@ -818,9 +818,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 BC.Value.WellFormedL.adt_iff.mpr
                   ⟨⟨T_d, hd, by simpa using (hαs as rfl).symm, hlen.symm⟩, (fun _x _hx => (htw _x _hx).toL)⟩
               have htsC : ∀ τ ∈ ts, τ.Closed := fun τ hτ => BC.Value.WellFormed.closed _ (htw τ hτ)
-              have hts : BC.Values.LCv [] ts := by
-                simp only [Value.AllValidLifetimes] at hv
-                exact BC.Values.LCv_iff.mpr (fun τ hτ => (hv.2.1 τ hτ).toLCv)
+              have hts : BC.Values.LCv [] ts :=
+                BC.Values.LCv_iff.mpr (fun τ hτ => (htsC τ hτ).toLCv)
               refine ⟨⟨T_d, hd, by simp, hαs,
                 by simpa only [List.length_map] using hlen,
                 hn, ?_⟩,
@@ -1321,6 +1320,8 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht; subst hf
       rename_i T T_d n cons αs ts αs' ts' vs
+      simp only [BC.TypeDecl.subst_field_getElem] at hin ih
+      rw [← BC.TypeDecl.length_fieldTypes (αs := αs') (τs := ts')] at hlen
       have hwv := hw
       simp only [Value.WellFormed] at hw
       obtain ⟨⟨T_d₀, hd₀, hshape, hαs, hlen₀, hn₀, hfields⟩, hvs, htw⟩ := hw
@@ -1352,13 +1353,13 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
               (htw _ (List.getElem_mem hj)).closed
       obtain ⟨hl, hargs⟩ := hargs
       simp only [Value.expandFn, BC.Value.expandFn]
-      refine .adt rfl rfl hd (by simpa using hlenα) hl hargs hn rfl ?_ ?_
+      refine .adtOld rfl rfl hd (by simpa using hlenα) hl hargs hn rfl ?_ ?_
       · simpa only [List.length_map, BC.TypeDecl.fieldTypes] using hlen
       · intro k hk hk'
         simp only [List.length_map] at hk
         have hk₀ : k < (T_d.fieldTypes n αs' ts').length := by omega
         have hfw := BC.TypeDecl.fieldTypes_wellFormedL hD hd hτ k hk₀
-        have hih := ih k hk hk₀ (hvs.get k hk) hfw (by lcv_close) (hvv.get k hk) (hgv k hk)
+        have hih := ih k hk (hvs.get k hk) hfw (by lcv_close) (hvv.get k hk) (hgv k hk)
         have hwk := Value.WellFormed.expandFn hD hsym s c (hvs.get k hk) (hvv.get k hk) (hgv k hk)
         have hts'C : ∀ τ ∈ ts', τ.Closed := BC.Values.LC_iff.mp hτc.2
         have hfsub := fun Γ₀ => BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hτ hts'C

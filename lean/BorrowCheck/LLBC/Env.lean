@@ -75,7 +75,7 @@ inductive Value where
   | box : BoxId → Value → Value
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
-  /-- `FnPtr f ⟨τ⃗⟩`: a pointer to the function `f`, with its type arguments
+  /-- `FnPtr f ⟨τs⟩`: a pointer to the function `f`, with its type arguments
       (but no lifetime arguments). -/
   | fnPtr : String → List BC.Value → Value
   deriving Inhabited

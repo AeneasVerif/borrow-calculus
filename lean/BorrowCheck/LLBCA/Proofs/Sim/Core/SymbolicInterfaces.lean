@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.EvalStatement
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 public import BorrowCheck.BC.Proofs.StatementRank
 public import Mathlib.Data.Finset.Lattice.Fold
 
@@ -110,12 +111,12 @@ def outcomeWithSymbols (ρ : SymbolId → SymbolId) : BC.Outcome → BC.Outcome
   | .state r Γ Ω => .state r Γ (Ω.substSymbols ρ)
 
 /-- Raw caller identities, including hidden saved payloads and semantic type images. -/
-def sourceCallerSymbols (f_d : BC.FunDecl) (σ : BC.Subst) (saved : Env) :
+def sourceCallerSymbols (f_d : BC.FunDecl) (σ : BC.RenSubst) (saved : Env) :
     Finset SymbolId :=
   saved.symbols ∪ f_d.typeVars.foldl (fun acc a => acc ∪ (σ.applyTy a).symbols) ∅
 
 /-- Entry support also reserves argument payloads and the enclosing continuation. -/
-def sourceEntryImportedSymbols (f_d : BC.FunDecl) (σ : BC.Subst)
+def sourceEntryImportedSymbols (f_d : BC.FunDecl) (σ : BC.RenSubst)
     (saved entry : Env) (continuation : Finset SymbolId) : Finset SymbolId :=
   sourceCallerSymbols f_d σ saved ∪ entry.symbols ∪ continuation
 
@@ -150,7 +151,7 @@ def Outcome.NamespaceResult (ν₀ : SymbolId → SymbolId) (support : Finset Sy
 /-- Instantiate already-interpreted checking types. Only inserted semantic
     type-variable images receive `ν`; existing source identities are unchanged.
     Bottom and constructor layout annotations use ordinary substitution. -/
-def instantiateValueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateValueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.Value → BC.Value
   | .lit l => .lit l
   | .var a => (σ.applyTy a).substSymbols ν
@@ -185,11 +186,11 @@ def instantiateValueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (instantiateValueWithSymbols ν σ τ₀) (instantiateValueWithSymbols ν σ τ₁)
 
-def instantiateEnvWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst)
+def instantiateEnvWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst)
     (Ω : BC.Env) : BC.Env :=
   ⟨Ω.bindings.map fun (x, τ) => (x, instantiateValueWithSymbols ν σ τ)⟩
 
-def instantiateOperandWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateOperandWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.Operand → BC.Operand
   | .move p => .move p
   | .copy p => .copy p
@@ -198,7 +199,7 @@ def instantiateOperandWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | .cons T n τs ops =>
       .cons T n (τs.map (BC.Value.subst σ)) (ops.map (instantiateOperandWithSymbols ν σ))
 
-def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.Rvalue → BC.Rvalue
   | .op op => .op (instantiateOperandWithSymbols ν σ op)
   | .mutBorrow p => .mutBorrow p
@@ -215,7 +216,7 @@ def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
 mutual
 /-- Context-sensitive instantiation preserves operand layouts while interpreting
     semantic CALL arguments; it does not rename the checking syntax again. -/
-def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.Statement → BC.Statement
   | .assign p rv => .assign p (instantiateRvalueWithSymbols ν σ rv)
   | .abort => .abort
@@ -236,20 +237,20 @@ def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst)
   | .match p bs => .match p (instantiateConstructorBranchesWithSymbols ν σ bs)
   | .loop b => .loop (instantiateBlockWithSymbols ν σ b)
 
-def instantiateBlockWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateBlockWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.Block → BC.Block
   | [] => []
   | s :: b => instantiateStatementWithSymbols ν σ s :: instantiateBlockWithSymbols ν σ b
 
-def instantiateLiteralBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateLiteralBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.PartialMap BC.Literal.Val BC.Block → BC.PartialMap BC.Literal.Val BC.Block
   | ⟨dom, get⟩ => ⟨dom, fun l h => instantiateBlockWithSymbols ν σ (get l h)⟩
 
-def instantiateConstructorBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateConstructorBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     BC.PartialMap Nat BC.Block → BC.PartialMap Nat BC.Block
   | ⟨dom, get⟩ => ⟨dom, fun n h => instantiateBlockWithSymbols ν σ (get n h)⟩
 
-def instantiateFallbackWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
+def instantiateFallbackWithSymbols (ν : SymbolId → SymbolId) (σ : BC.RenSubst) :
     Option BC.Block → Option BC.Block
   | none => none
   | some b => some (instantiateBlockWithSymbols ν σ b)

@@ -84,16 +84,17 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callOutOfFuel_case hs hn ho
   case callBodyReturn =>
     intros
-    rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
+    rename_i hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
+    subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
       Program.statement_erasure_inv hcode
     simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs
+      Call.initialized_body (σ := ⟨_, _⟩) hd (hαCode.symm.trans hα) hτ hwargs
         hm hi hst hz hops hinputs hΓ
         hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
@@ -136,15 +137,16 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
     intros
-    rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
+    rename_i hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hstop ih
+    subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
       Program.statement_erasure_inv hcode
     simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs
+      Call.initialized_body (σ := ⟨_, _⟩) hd (hαCode.symm.trans hα) hτ hwargs
         hm hi hst hz hops hinputs hΓ
         hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     exact ⟨o_b_l, .callBodyStop rfl hn hinit_l hbody_l
@@ -155,9 +157,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
       hOverwriteDest hwDest hfinal hr' ho ih
+    subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
@@ -169,7 +172,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+      Call.callPtr_initialized_body (σ := ⟨_, _⟩) hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
         (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
@@ -212,8 +215,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hstop ih
+    subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
@@ -225,7 +229,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+      Call.callPtr_initialized_body (σ := ⟨_, _⟩) hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
         (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
     exact ⟨o_b_l, .callPtrBodyStop rfl hn hr_l hop_l hd hinit_l hbody_l
       (hbody_rel.stop hstop), hbody_rel, hbody_state⟩

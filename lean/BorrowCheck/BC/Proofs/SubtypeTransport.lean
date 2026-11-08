@@ -128,14 +128,14 @@ theorem SubstHdrT.ofCore {Γ : LftCtx} {T_d : TypeDecl}
     cases hv : (T_d.typeVars[j]).variance with
     | covariant =>
         exact .covariant
-          (h_post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+          (h_post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl))
     | contravariant =>
         exact .contravariant
-          (h_preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+          (h_preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl))
     | invariant =>
         exact .invariant
-          (h_post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
-          (h_postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
+          (h_post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl))
+          (h_postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl))
   exact ⟨h_shared, h_lft, h_post, h_postRev, h_pre, h_preRev,
     fun hΓ hf => hf.variance.substDecl (fun a ha => hf.fnv a ha) h_shared.shape
       (fun l hl => (h_lft l hl).mono hΓ)

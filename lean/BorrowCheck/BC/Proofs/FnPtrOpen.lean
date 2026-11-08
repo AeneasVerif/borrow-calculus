@@ -73,7 +73,7 @@ theorem LftCtx.extend_ctxLe_of_satisfies (Γ : LftCtx) (βs : List Lifetime)
         rw [hs, hl] at this
         exact this
     · intro x hx
-      refine LftDead.mem ?_
+      refine LftDead.mem rfl ?_
       intro hx₂
       rw [LftCtx.extend_eq_killSet] at hx₂
       have hx₂' := (Finset.mem_filter.mp hx₂).1
@@ -226,7 +226,7 @@ theorem fnPrem_δ_fresh {Γ : LftCtx} {γ δ : Lifetime} {βs : List Lifetime}
         (LftVarConstraint.mapFree (Γ.substDead γ) C₀))).lifetimes := fun x hx => by
     have := LftCtx.mem_extend_replaced_live hcl hx
     simp only [LftCtx.lifetimes, Finset.mem_union]
-    exact Or.inl (Or.inl this)
+    exact Or.inl this
   exact ⟨fun hm => hδ (hl δ (Or.inl (LftCtx.mem_live_of_mem_lifetimes hm))),
     fun hm => hδ (hl δ (Or.inr hm))⟩
 
@@ -250,7 +250,7 @@ theorem Value.fullLifetimes_replaced_subset_ctx {Γ : LftCtx} {γ : Lifetime} {v
   rcases Value.mem_fullLifetimes_mapOpt_substDead hx with rfl | hx
   · exact LftCtx.mem_lifetimes_freshBelow Γ x
   · exact LftCtx.lifetimes_subset_freshBelow Γ γ (by
-      simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx))
+      simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx)
 
 /-- A fresh lifetime. -/
 theorem Lifetime.exists_fresh (X : Finset Lifetime) : ∃ γ, γ ∉ X :=
@@ -282,7 +282,7 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
   set E₂ := LftVarConstraint.openFree (βs₂.map some) C'' with hE₂
   set Γ₂ := (Γ.extend βs₂ E₂).freshBelow δ₂ with hΓ₂
   have hlv : ∀ (Θ : LftCtx) x, x ∈ Θ.live → x ∈ Θ.lifetimes := fun Θ x hx => by
-    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
+    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx
   have hΓY : ∀ x ∈ Γ.lifetimes, x ∈ Y := fun x hx =>
     Finset.mem_union_left _ (Finset.mem_union_left _ hx)
   -- a fresh lifetime, dead in `Γ₂`
@@ -353,9 +353,9 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
       rw [Option.map_some]
       by_cases hx2 : x = δ₂ ∨ x ∈ βs₂
       · rw [hσ₂ x hx2]
-        exact .mem (fun hm => hzΓ₂ (hlv _ _ hm))
+        exact .mem rfl (fun hm => hzΓ₂ (hlv _ _ hm))
       · rw [hσfix x hxβ hx2]
-        refine .mem (fun hm => ?_)
+        refine .mem rfl (fun hm => ?_)
         rcases hΓ₂live x hm with h | h | h
         · exact hx2 (Or.inl h)
         · exact hxΓ h
@@ -511,7 +511,7 @@ theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {γ δ : Lifetime} {f g : Va
   have hfix : ∀ x ∈ Γ.lifetimes, π x = x :=
     fun x hx => Equiv.swap_apply_of_ne_of_ne (fun h => hγΓ (h ▸ hx)) (fun h => hγ'Γ (h ▸ hx))
   have hlive : ∀ x ∈ Γ.live, π x = x := fun x hx => hfix x (by
-    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx))
+    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx)
   have hΓ : Γ.substLifetimes π = Γ := LftCtx.substLifetimes_eq_self _ hfix
   have hργ : π γ = γ' := Equiv.swap_apply_left γ γ'
   have hmap : ∀ v : Value, (v.mapOptLifetimes (Γ.substDead γ)).substLifetimes π =
@@ -1057,7 +1057,7 @@ theorem Subtype.shrBorrow_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
       simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
       obtain ⟨rfl, rfl⟩ := he
       exact ⟨_, _, rfl, .trans hl hl₀, .transRule hs₀ hs⟩)
-    h Γ (Ctx.Le.refl Γ) (Or.inl ⟨α, τ, rfl, .refl rfl, .refl rfl⟩)
+    h Γ (Ctx.Le.refl Γ) (Or.inl ⟨α, τ, rfl, .refl, .refl⟩)
   rcases this with ⟨β₀, τ₀, he, hl, hs⟩ | hd
   · simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
     obtain ⟨rfl, rfl⟩ := he

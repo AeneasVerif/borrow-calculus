@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSyntax
 public import Mathlib.Data.Fintype.Sum
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ theorem checking_maps_permutation
   exact ⟨η, fun s hs => hη (.inl ⟨s, hs⟩), fun s hs => hη (.inr ⟨s, hs⟩)⟩
 
 theorem instantiate_source_value_checking_map
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
     (ν ν' ρ ρ' η : SymbolId → SymbolId)
     (himages : ∀ a ∈ Δ.names,
       ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
@@ -63,7 +64,7 @@ theorem instantiate_source_value_checking_map
     (hm : ∀ s ∈ v.symbols, η (ρ s) = ρ' s) :
     (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
       instantiateValueWithSymbols ν' σ (v.substSymbols ρ') := by
-  have hshift : ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
+  have hshift : ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
       ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
       ∀ a ∈ Δ.names, ((σ.shift.applyTy a).substSymbols ν).substSymbols η =
         (σ.shift.applyTy a).substSymbols ν' := by
@@ -83,12 +84,12 @@ theorem instantiate_source_value_checking_map
   revert hrec
   apply BC.Value.rec
     (motive_1 := fun v => (∀ a ∈ v.typeVars, a ∈ Δ.names) →
-      (∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
+      (∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
         ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
       (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
         instantiateValueWithSymbols ν' σ (v.substSymbols ρ'))
     (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) →
-      (∀ v ∈ vs, ∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
+      (∀ v ∈ vs, ∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
         ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
       (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
         (BC.Value.substSymbols η)) =
@@ -217,7 +218,7 @@ theorem instantiate_source_value_checking_map
         (fun v' hv' => hm v' (List.mem_cons_of_mem v hv')) σ hσ]
 
 theorem instantiate_source_env_checking_map
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
     (ν ν' ρ ρ' η : SymbolId → SymbolId)
     (himages : ∀ a ∈ Δ.names,
       ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
@@ -236,7 +237,7 @@ theorem instantiate_source_env_checking_map
     Ω.bindings ∅ s).mpr (Or.inr ⟨p, hp, hs⟩))
 
 theorem instantiate_value_conjugate_wellFormed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
     (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
     (himages : ∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
@@ -255,7 +256,7 @@ theorem instantiate_value_conjugate_wellFormed
   simpa only [hidentity, BC.Value.substSymbols_id] using he
 
 theorem source_env_layout_instantiate
-    {D : BC.DeclCtx} {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env)
+    {D : BC.DeclCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env)
     {ν : SymbolId → SymbolId} (hν : Function.Injective ν) (hD : D.WellFormed)
     (hσc : ∀ x ∈ f_d.tyVarCtx.names, (σ.ty x).ClosedIn [])
     {Ω Ω' : BC.Env} (h : BC.Env.LayoutEquivalent D Ω Ω')
@@ -295,11 +296,10 @@ theorem EnvPendingLayout.substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
   refine ⟨Ω_m.substSymbols ρ, envSubtype_renameSymbols ρ hD hw hs, fun hvρ => ?_,
     env_wellFormed_substSymbols ρ hwm, env_layout_substSymbols hl ρ⟩
   refine env_allValid_substSymbols ρ (hv ?_)
-  intro q hq
-  obtain ⟨x, v⟩ := q
+  intro x v hq
   have hm : (x, v.substSymbols ρ) ∈ (Ω.substSymbols ρ).bindings :=
     List.mem_map.mpr ⟨(x, v), hq, rfl⟩
-  exact (allValidLifetimes_substSymbols ρ Γ v).mp (hvρ _ hm)
+  exact (allValidLifetimes_substSymbols ρ Γ v).mp (hvρ _ _ hm)
 
 /-- The environment component of `OutcomeLayout` under a symbol renaming. -/
 theorem layoutOrPending_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -327,7 +327,7 @@ theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
     boundary, without changing runtime data or its invariant. -/
 theorem SourceResult.recheck
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
     {Out : Set BC.Outcome} {out : Outcome}
     (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
@@ -401,7 +401,7 @@ theorem SourceResult.recheck
 
 theorem SourceResult.of_checkingFamily
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env) {E : Env}
     {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
     {Out C : Set BC.Outcome} {out : Outcome}
     (hD : D.WellFormed) (hσc : ∀ x, (σ.ty x).ClosedIn [])
@@ -461,20 +461,21 @@ theorem SourceResult.of_checkingFamily
 
 theorem SourceResult.sequence_exit
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {E : Env}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {E : Env}
     {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
-    {Out : Set BC.Outcome} {cont : BC.Outcome → Set BC.Outcome} {out : Outcome}
+    {Out : Set BC.Outcome} {cont : (o : BC.Outcome) → o ∈ Out → Set BC.Outcome}
+    {out : Outcome}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E Out out)
     (hn : ¬ out.isUnit)
-    (hc : ∀ o ∈ Out, (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o = {o}) :
+    (hc : ∀ o (ho : o ∈ Out), (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o ho = {o}) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E
-      {q | ∃ p ∈ Out, q ∈ cont p} out := by
+      (⋃ (p) (hp : p ∈ Out), cont p hp) out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
       (ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) Out o) :
       SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
-        (imported.image ν₀) (K.image ν₀) {q | ∃ p ∈ Out, q ∈ cont p} o := by
+        (imported.image ν₀) (K.image ν₀) (⋃ (p) (hp : p ∈ Out), cont p hp) o := by
     obtain ⟨p, hp, hr, hw⟩ := ho
     have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by
       intro Ξ Ω he
@@ -484,7 +485,7 @@ theorem SourceResult.sequence_exit
           obtain ⟨hr, hΞ, hΩ⟩ := hr
           subst r
           exact hno Ξa Ωa rfl
-    refine ⟨p, ⟨p, hp, ?_⟩, hr, hw⟩
+    refine ⟨p, Set.mem_iUnion.mpr ⟨p, Set.mem_iUnion.mpr ⟨hp, ?_⟩⟩, hr, hw⟩
     rw [hc p hp hnp]
     exact Set.mem_singleton _
   refine ⟨ρ, hρ, ?_, ?_, hf⟩

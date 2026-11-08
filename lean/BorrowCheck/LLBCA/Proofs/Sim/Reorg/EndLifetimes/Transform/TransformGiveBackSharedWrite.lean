@@ -1570,16 +1570,16 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
       refine .adt rfl hτv hd hα hlenτ hcompat hm hfield (by simpa using hlen)
-        (fun j hj hj' => ?_)
+        (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
-        have hcomponent := hcomponents i (by simpa using hi) (by simpa using hj')
+        have hcomponent := hcomponents i (by simpa using hi)
         rw [hget] at hcomponent
         simpa [List.getElem_set, hi] using
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
-          hcomponents j (by simpa using hjSource) hj'
+          hcomponents j (by simpa using hjSource)
   | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
@@ -1945,10 +1945,10 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       /- `SharedSubtype-Adt` constrains the field values, so each field is
          transported exactly as in the `SharedSubtype-Cons` case below. -/
       exact .adt rfl hτv hd hα hlenτ hcompat hm hfield (by omega)
-        (fun i hiTarget hiField => by
+        (fun i hiTarget => by
           have hiSource : i < vs.length := by omega
           exact (hcomponents i hiSource).sharedView hΓΓ'
-            (hviews i hiSource hiField))
+            (hviews i hiSource))
   | cons hsource hτv hlenτ hcompat hτlen hviews =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6

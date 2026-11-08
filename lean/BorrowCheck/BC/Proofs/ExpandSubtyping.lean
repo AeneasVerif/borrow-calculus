@@ -370,19 +370,19 @@ theorem TypeDecl.fieldTypes_expand_layoutEquivalent
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length) :
     Value.LayoutEquivalent D ((T_d.fieldTypes n αs τs)[k].expandFn gs gb)
       ((T_d.fieldTypes n αs (τs.map (Value.expandFn gs gb)))[k]'(by
-        simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
+        simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
     exact List.getElem_mem hn
   have hk' : k < (T_d.ctor n).types.length := by
-    simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
   obtain ⟨hconsistent, hctors, hvariance, hmove, hcopy, hcall, hforget⟩ :=
     hok.decls.typeDecl hd
   have hw := hctors.types hctor k hk'
   obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hcopyLen, hforgetLen,
     hcallLen, hs⟩ := hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
-  simpa only [TypeDecl.fieldTypes, List.getElem_map] using
+  simpa only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map] using
     Value.substDecl_expand_layoutEquivalent gs gb hok hw.toLayoutBound.toL hw.closed hs'
 
 /-- Simplification preserves local closure. -/
@@ -534,7 +534,7 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
     (Γ : LftCtx) (Α : LftSet) (m : SubtypeMode := .regular) :
     let v := (T_d.fieldTypes n αs τs)[k].expandFn gs gb
     let w := (T_d.fieldTypes n αs (τs.map (Value.expandFn gs gb)))[k]'(by
-      simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+      simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)
     SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
   have hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := hwr.toLayout hlc
   obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Value.WellFormedLayout.adt_iff.mp hw
@@ -546,7 +546,7 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
   have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))).WellFormedL D Δ :=
     Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
   have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
-    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+    (by simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)
   have hv := namespace_wellFormed hD hρ hfield
   exact (TypeDecl.fieldTypes_expand_layoutEquivalent gs gb hok hd hn k hk).subtypeRecCS
     hD m Δ Γ Α hv.closed (TypeDecl.fieldTypes_getElem_closed hD hd hok.closedArgs' k _) hv.toL
@@ -676,7 +676,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
   case sRefl =>
     intro Γ _ v w he hw hw' hc hc'
     subst he
-    exact .refl rfl
+    exact .refl
   case sLiteralValue =>
     intro Γ _ v w lit he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
@@ -790,63 +790,63 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     intro Γ _ v w τ τ_p he₀ he₁ hcp hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
-    exact .sharedBot rfl rfl rfl ((hρ hw (Value.ClosedIn.toLCv hc)).symm.trans hcp)
+    exact .sharedBotOld rfl rfl rfl ((hρ hw (Value.ClosedIn.toLCv hc)).symm.trans hcp)
   case sSharedMutBorrowDeadRight =>
     intro Γ _ v w α τ_0 p c he₀ he₁ hd hcb hw hw' hc hc'
     subst he₀; subst he₁
     have hcb' := namespace_compat hρ hw hw' (Value.ClosedIn.toLCv hc)
       (Value.ClosedIn.toLCv hc') hcb
     simp only [Value.expandFn] at hcb' ⊢
-    exact .sharedMutBorrowDeadRight rfl rfl rfl hd hcb'
+    exact .sharedMutBorrowDeadRightOld rfl rfl rfl hd hcb'
   case sSharedShrBorrowDeadRight =>
     intro Γ _ v w α τ_0 τ he₀ he₁ hd hcb hw hw' hc hc'
     subst he₀; subst he₁
     have hcb' := namespace_compat hρ hw hw' (Value.ClosedIn.toLCv hc)
       (Value.ClosedIn.toLCv hc') hcb
     simp only [Value.expandFn] at hcb' ⊢
-    exact .sharedShrBorrowDeadRight rfl rfl rfl hd hcb'
+    exact .sharedShrBorrowDeadRightOld rfl rfl rfl hd hcb'
   case sMutLoanDeadLeft =>
     intro Γ _ v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .mutLoanDeadLeft rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
+    exact .mutLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case sSharedShrLoanLeft =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .sharedShrLoanLeft rfl rfl rfl (ih hw hw' hc.2 hc')
+    exact .sharedShrLoanLeftOld rfl rfl rfl (ih hw hw' hc.2 hc')
   case sSharedMutLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .sharedMutLoanRight rfl rfl rfl (ih hw hw' hc hc'.2)
+    exact .sharedMutLoanRightOld rfl rfl rfl (ih hw hw' hc hc'.2)
   case sMutLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case sShrLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2).of_empty_alpha
+    exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2).of_empty_alpha
   case sAdt =>
     intro Γ _ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.expandFn]
-    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
     simp only [List.getElem_map]
@@ -872,7 +872,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case sConsAdt =>
-    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih
+    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
@@ -885,12 +885,12 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.expandFn]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
         (hargsc _ (List.getElem_mem (by omega))))
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
       have hk : i < (T_d.fieldTypes n αs us).length := by omega
@@ -900,7 +900,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       have hshared := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅ .shared).1
       simpa only [List.getElem_map] using SubtypeM.transRule hren hshared
   case sAdtStruct =>
-    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
@@ -914,16 +914,16 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.expandFn]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (hargsc _ (List.getElem_mem hi))).symm.trans
         (ht i hi)
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       have hk : i < (T_d.fieldTypes 0 αs ts).length := by
-        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+        simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
         (hlcv _ (List.getElem_mem (by omega)))
@@ -987,7 +987,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
       · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
-    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)
       (fun hx => hγ (hsub _ _ hx)) rfl ?_ ?_
@@ -1009,7 +1009,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
   case refl =>
     intro Γ Α v w he hw hw' hc hc'
     subst he
-    exact .refl rfl
+    exact .refl
   case literalValue =>
     intro Γ Α v w lit he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
@@ -1048,7 +1048,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
-    exact .shrLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
+    exact .shrLoanOld rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case resBorrow =>
     intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hc hc'
     subst he₀; subst he₁
@@ -1107,7 +1107,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .shrLoanSubsumed rfl rfl (by decide) hmem hl (ih hw hw' hc.2 hc')
+    exact .shrLoanSubsumedOld rfl rfl (by decide) hmem hl (ih hw hw' hc.2 hc')
   case box =>
     intro Γ Α v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -1131,7 +1131,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     intro Γ Α v w τ τ_b he₀ he₁ hf hcb ih hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
-    exact .bot rfl rfl (ih hw hc) (hcb.trans (hρ hw (Value.ClosedIn.toLCv hc))) nofun
+    exact .botOld rfl rfl (ih hw hc) (hcb.trans (hρ hw (Value.ClosedIn.toLCv hc))) nofun
   case mutBorrowDeadRight =>
     intro Γ Α v w α τ_0 p c he₀ he₁ hd hf hpc hcb ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -1144,56 +1144,56 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     have hpc' := namespace_compat hρ hwb.2.1 hwb.2.2 (Value.ClosedIn.toLCv hcl.2.1)
       (Value.ClosedIn.toLCv hcl.2.2) hpc
     simp only [Value.expandFn] at hcb' ⊢
-    exact .mutBorrowDeadRight rfl rfl (by decide) hd (ih hw hc) hpc' hcb'
+    exact .mutBorrowDeadRightOld rfl rfl (by decide) hd (ih hw hc) hpc' hcb'
   case shrBorrowDeadRight =>
     intro Γ Α v w α τ_0 τ he₀ he₁ hd hf hcb ih hw hw' hc hc'
     subst he₀; subst he₁
     have hcb' := namespace_compat hρ hw hw' (Value.ClosedIn.toLCv hc)
       (Value.ClosedIn.toLCv hc') hcb
     simp only [Value.expandFn] at hcb' ⊢
-    exact .shrBorrowDeadRight rfl rfl (by decide) hd (ih hw hc) hcb'
+    exact .shrBorrowDeadRightOld rfl rfl (by decide) hd (ih hw hc) hcb'
   case mutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .mutLoanDeadLeft rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
+    exact .mutLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case shrLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .shrLoanDeadLeft rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
+    exact .shrLoanDeadLeftOld rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
   case mutLoanRightForget =>
     intro Γ Α v w α τ τ' he₀ he₁ ht hf iht ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRightForget rfl rfl (by decide) (iht hw hw' hc hc'.2) (ihf hw hc)
+    exact .mutLoanRightForgetOld rfl rfl (by decide) (iht hw hw' hc hc'.2) (ihf hw hc)
   case mutLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case shrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case adt =>
     intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.expandFn]
-    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
     simp only [List.getElem_map]
@@ -1221,7 +1221,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case consAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
     have hargsc : ∀ x ∈ us, x.LCv [] := by
@@ -1233,12 +1233,12 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.expandFn]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
         (hargsc _ (List.getElem_mem (by omega))))
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
       have hk : i < (T_d.fieldTypes n αs us).length := by omega
@@ -1250,7 +1250,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
     have hargsc : ∀ x ∈ ts, x.LCv [] := by
@@ -1263,16 +1263,16 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.expandFn]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (hargsc _ (List.getElem_mem hi))).symm.trans
         (ht i hi)
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       have hk : i < (T_d.fieldTypes 0 αs ts).length := by
-        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+        simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
         (hlcv _ (List.getElem_mem (by omega)))
@@ -1364,7 +1364,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .shrLoan rfl (ih hw hc.2) hi
+    exact .shrLoanOld rfl (ih hw hc.2) hi
   case fResBorrow =>
     intro Γ Α inside v α β p f he hf ih hw hc
     subst he
@@ -1414,10 +1414,10 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     subst he; subst hefields
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.expandFn]
-    refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
+    refine .structOld rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
     intro i hi
     have hk : i < (T_d.fieldTypes 0 αs ts).length := by
-      simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+      simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hi
     have hfieldWf := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
     have hren := ih i hk hfieldWf.toL hfieldWf.closed
     have hbridge := namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α
@@ -1475,7 +1475,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
       · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
-    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)
       (fun hx => hγ (hsub _ _ hx)) rfl ?_ ?_
@@ -1502,7 +1502,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
   case fnRefl =>
     intro Γ Α v w he hw hw' hc hc'
     subst he
-    exact .refl rfl
+    exact .refl
   case fnLiteralValue =>
     intro Γ Α v w lit he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
@@ -1541,7 +1541,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
-    exact .shrLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
+    exact .shrLoanOld rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case fnResBorrow =>
     intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hc hc'
     subst he₀; subst he₁
@@ -1589,7 +1589,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     intro Γ Α v w τ τ_b he₀ he₁ hf hcb hside ih hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
-    exact .bot rfl rfl (ih hw hc) (hcb.trans (hρ hw (Value.ClosedIn.toLCv hc)))
+    exact .botOld rfl rfl (ih hw hc) (hcb.trans (hρ hw (Value.ClosedIn.toLCv hc)))
       (fun _ => by
         obtain ⟨τ'', h''⟩ := hside rfl
         exact ⟨τ'', by rw [h'']; simp only [Value.expandFn]⟩)
@@ -1599,21 +1599,21 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case fnShrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .shrLoanRightOld rfl rfl (ih hw hw' hc hc'.2)
   case fnAdt =>
     intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.expandFn]
-    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    refine .adtOld rfl rfl hd hlenα hl (by simpa using hlen) ?_
     intro i hi
     simp only [List.length_map] at hi
     simp only [List.getElem_map]
@@ -1641,7 +1641,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case fnConsAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
     have hargsc : ∀ x ∈ us, x.LCv [] := by
@@ -1653,12 +1653,12 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.expandFn]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
         (hargsc _ (List.getElem_mem (by omega))))
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
       have hk : i < (T_d.fieldTypes n αs us).length := by omega
@@ -1670,7 +1670,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
   case fnAdtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
     have hargsc : ∀ x ∈ ts, x.LCv [] := by
@@ -1683,16 +1683,16 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.expandFn]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (hargsc _ (List.getElem_mem hi))).symm.trans
         (ht i hi)
-    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · simpa only [List.length_map, TypeDecl.fieldTypes_eq_substDecl] using hlenv
     · intro i hi
       have hk : i < (T_d.fieldTypes 0 αs ts).length := by
-        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+        simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
         (hlcv _ (List.getElem_mem (by omega)))
@@ -1723,7 +1723,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
       · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
-    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
+    refine .fnPtrOld (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)
       (fun hx => hγ (hsub _ _ hx)) rfl ?_ ?_
@@ -1811,14 +1811,14 @@ private theorem cons_fields_compat' {D : DeclCtx} {Δ : TyVarCtx}
   have hold : Compat D (.cons T n τs υs)
       (.adt T ((List.replicate T_d.lifetimes.length (none : Option Lifetime)).map
         LftVar.ofOpt) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
+    refine .consAdtOld rfl rfl hd (by simp) rfl (fun _ _ => .refl) hn rfl hf.symm ?_ hτ.symm
     intro j hj
     exact (hfields j (by omega) hj).symm
   have hnew : Compat D (.cons T n τs υs')
       (.adt T ((List.replicate T_d.lifetimes.length (none : Option Lifetime)).map
         LftVar.ofOpt) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl)
-      hn rfl (hlen.trans hf.symm) ?_
+    refine .consAdtOld rfl rfl hd (by simp) rfl (fun _ _ => .refl)
+      hn rfl (hlen.trans hf.symm) ?_ hτ.symm
     intro j hj
     exact .trans (hc j hj) (hfields j (by omega) (by omega)).symm
   exact .trans hnew hold.symm
@@ -1834,11 +1834,11 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
   | lit | var | symbolic =>
     intros
     simp only [Value.expandFn]
-    exact .refl rfl
+    exact .refl
   | bot =>
     intros
     simp only [Value.expandFn]
-    exact .refl rfl
+    exact .refl
   | fnPtr n C τs τ _ _ hop =>
     intro hw hlc
     obtain ⟨βs, hn, hC, hτs, hτ⟩ := Value.WellFormedL.fnPtr_iff.mp hw
@@ -1888,7 +1888,7 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
     simp only [Value.expandFn]
     rw [← LftVar.monadLift_eq_ofOpt]
-    exact (Compat.mutLoan rfl (ih hw hlc.2)).trans (Compat.mutLoan rfl (.refl rfl)).symm
+    exact (Compat.mutLoan rfl (ih hw hlc.2)).trans (Compat.mutLoan rfl (.refl)).symm
   | shrLoan α v ih =>
     intro hw hlc
     simp only [Value.WellFormedL] at hw
@@ -1896,7 +1896,7 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
     simp only [Value.expandFn]
     rw [← LftVar.monadLift_eq_ofOpt]
-    exact (Compat.shrLoan rfl (ih hw hlc.2)).trans (Compat.shrLoan rfl (.refl rfl)).symm
+    exact (Compat.shrLoan rfl (ih hw hlc.2)).trans (Compat.shrLoan rfl (.refl)).symm
   | resBorrow α p β f ihp ihf =>
     intro hw hlc
     simp only [Value.WellFormedL] at hw
@@ -1906,7 +1906,7 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
     simp only [Value.expandFn]
     rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
     exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hw.2.2 hlc.2.2.2)
-      (ihp hw.2.1 hlc.2.1))).trans (Compat.resBorrow rfl (.refl rfl)).symm
+      (ihp hw.2.1 hlc.2.1))).trans (Compat.resBorrow rfl (.refl)).symm
   | resLoan α p c β f ihp ihc ihf =>
     intro hw hlc
     simp only [Value.WellFormedL] at hw
@@ -1921,7 +1921,7 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
     exact (Compat.resLoan rfl
       (hp.trans (hw.1.trans hc.symm))
       (hc.trans (hw.1.symm.trans (hw.2.1.trans hf.symm))) hc).trans
-      (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
+      (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl)).symm
   | box v ih =>
     intro hw hlc
     simp only [Value.WellFormedL] at hw
@@ -1960,14 +1960,14 @@ theorem Value.compat_expandRec {D : DeclCtx} {Δ : TyVarCtx}
       cases b with
       | false =>
           simp only [Value.expandFn, ↓reduceIte, Bool.false_eq_true]
-          exact hr.trans (Compat.ifThenElse rfl hw.1 (.refl rfl)).symm
+          exact hr.trans (Compat.ifThenElse rfl hw.1 (.refl)).symm
       | true =>
           simp only [Value.expandFn, ↓reduceIte]
-          exact hl.trans (Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm
+          exact hl.trans (Compat.ifThenElse rfl (.refl) hw.1.symm).symm
     · simp only [Value.expandFn, hs, ↓reduceIte]
       exact .ifThenElse rfl
-        (hl.trans (Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
-        (hr.trans (Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
+        (hl.trans (Compat.ifThenElse rfl (.refl) hw.1.symm).symm)
+        (hr.trans (Compat.ifThenElse rfl hw.1 (.refl)).symm)
 
 /-- Simplification only changes symbolic guards: it preserves layout. -/
 theorem Value.compat_expand {D : DeclCtx} {Δ : TyVarCtx}
@@ -2018,9 +2018,9 @@ theorem TypeDecl.fieldTypes_expand_subtypes {D : DeclCtx} (hD : D.WellFormed)
     (Γ : LftCtx) (Α : LftSet) :
     Subtype D Δ Γ Α ((T_d.fieldTypes n αs τs)[k].expandFn s b)
         ((T_d.fieldTypes n αs (τs.map (Value.expandFn s b)))[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) ∧
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) ∧
       Subtype D Δ Γ Α ((T_d.fieldTypes n αs (τs.map (Value.expandFn s b)))[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
         ((T_d.fieldTypes n αs τs)[k].expandFn s b) :=
   namespace_field_subtypes hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm)
     hd hw.closed hw.toL hn k hk Γ Α
@@ -2037,7 +2037,7 @@ theorem TypeDecl.fieldTypes_expand_subtypesRec {D : DeclCtx} (hD : D.WellFormed)
     (Γ : LftCtx) (Α : LftSet) :
     Subtype D Δ Γ Α ((T_d.fieldTypes n αs τs)[k].expandFn s b)
         ((T_d.fieldTypes n αs (τs.map (Value.expandFn s b)))[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) :=
   (namespace_field_subtypes hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) hd
     ⟨fun α hα => by
       obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα

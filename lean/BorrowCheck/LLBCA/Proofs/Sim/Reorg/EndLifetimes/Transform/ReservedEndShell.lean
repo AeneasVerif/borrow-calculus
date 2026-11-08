@@ -77,18 +77,18 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
         cases res with
         | false =>
             cases vis with
-            | false => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
-            | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
+            | false => exact .reflOld (by simp only [ReservedShell.wrap, Value.toBC])
+            | true => exact .reflOld (by simp only [ReservedShell.wrap, Value.toBC])
         | true =>
             /- `subtypeBack` is pinned at `∅`, which is where BC's `Subtype-ReservedLoan`
                subtypes the contents. -/
             simpa only [ReservedShell.wrap, Value.toBC] using
-              BC.SubtypeM.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
-                h.subtypeBack.of_empty_alpha (.refl rfl)
+              BC.SubtypeM.resLoan rfl rfl (BC.LftLe.refl) (BC.LftLe.refl) (.refl)
+                h.subtypeBack.of_empty_alpha (.refl)
     | cyclicLoan vis =>
         cases vis with
-        | false | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
-    | activatedLoan | activatedBorrow => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
+        | false | true => exact .reflOld (by simp only [ReservedShell.wrap, Value.toBC])
+    | activatedLoan | activatedBorrow => exact .reflOld (by simp only [ReservedShell.wrap, Value.toBC])
   · intro Ω π π_out P capa out hp hk
     cases hp with
     | base hP hout =>
@@ -175,10 +175,10 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     exact ⟨.loan :: Q', β, σ, ReservedShell.read hr', by simpa using hb, hl, ht⟩
   · cases s with
     | loan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .none, rfl⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl, .none, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | cyclicLoan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .some h.toRetainedTransform, rfl⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl, .some h.toRetainedTransform, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | activatedLoan | activatedBorrow => exact h.reservedRecords.wrap rfl rfl
   · intro hu P P' vis vis' ℓ α α' inner inner' hr hr'

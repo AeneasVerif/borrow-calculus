@@ -139,7 +139,7 @@ theorem TypeDecl.openLft_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : Strin
     (τs : List Value) (βs : List (Option Lifetime)) (k : Nat) :
     (T_d.fieldTypes n αs τs).map (Value.openLft k βs) =
       T_d.fieldTypes n αs (τs.map (Value.openLft k βs)) := by
-  simp only [TypeDecl.fieldTypes, List.map_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
   rw [Value.openLft_substDecl T_d βs f [] k _ τs (TypeDecl.ctor_fields_closed hD hd n hf)
@@ -149,7 +149,7 @@ theorem TypeDecl.openLft_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : Strin
 theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Compat D a b) :
     ∀ (k : Nat) (βs : List (Option Lifetime)), Compat D (a.openLft k βs) (b.openLft k βs) := by
   induction h with
-  | refl he => subst he; intro k βs; exact .refl rfl
+  | refl he => subst he; intro k βs; exact .refl
   | symm _ ih => intro k βs; exact (ih k βs).symm
   | trans _ _ ih₁ ih₂ => intro k βs; exact (ih₁ k βs).trans (ih₂ k βs)
   | tuple he₀ he₁ hlen _ ih =>
@@ -217,13 +217,15 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
         (by simpa only [List.length_map] using hlen) (fun j hj => ?_)
       simp only [List.getElem_map]
       exact ih j (by simpa only [List.length_map] using hj) k βs
-  | @consAdt _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd hlα hlenτ _ hn hf hlenυ _ iht ihυ =>
+  | @consAdt _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd hlα hlenτ _ hn hf hlenυ _ iht ihυ
+      harity =>
       subst he₀; subst he₁; subst hf
       intro k βs
       have hfo := TypeDecl.openLft_fieldTypes hD hd n αs' τs' βs k
       simp only [Value.openLft, LftVar.map_bind_openLft_map_ofOpt, LftVar.map_bind_openLft_map_ofOpt]
-      refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlα)
+      refine .consAdtOld rfl rfl hd (by simpa only [List.length_map] using hlα)
         (by simpa only [List.length_map] using hlenτ) (fun j hj => ?_) hn rfl ?_ (fun j hj => ?_)
+        (by simpa using harity)
       · simp only [List.getElem_map]
         exact iht j (by simpa only [List.length_map] using hj) k βs
       · rw [← hfo, List.length_map, List.length_map]
@@ -892,7 +894,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
   | refl he =>
       subst he
       intro _ _ Δ Γ Α _ _ _ _
-      exact ⟨.refl rfl, .refl rfl⟩
+      exact ⟨.refl, .refl⟩
   | @tuple v w vs ws he₀ he₁ hlen hs ih =>
       subst he₀; subst he₁
       intro hN m Δ Γ Α hlc hlc' hw hw'
@@ -923,9 +925,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hp' := ihp (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1
-      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2
+      exact ⟨.mutBorrow rfl rfl (.refl) hp'.2
           (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2).1,
-        .mutBorrow rfl rfl (.refl rfl) hp'.1
+        .mutBorrow rfl rfl (.refl) hp'.1
           (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2).2⟩
   | shrBorrow he₀ he₁ hv ih =>
       subst he₀; subst he₁
@@ -936,7 +938,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hh := ih (by omega) m.share Δ Γ ∅ (by lcv_close) (by lcv_close) hw hw'
-      exact ⟨.shrBorrow rfl rfl (.refl rfl) hh.1, .shrBorrow rfl rfl (.refl rfl) hh.2⟩
+      exact ⟨.shrBorrow rfl rfl (.refl) hh.1, .shrBorrow rfl rfl (.refl) hh.2⟩
   | mutLoan he₀ he₁ hv ih =>
       subst he₀; subst he₁
       intro hN m Δ Γ Α hlc hlc' hw hw'
@@ -946,7 +948,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hh := ih (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw hw'
-      exact ⟨.mutLoan rfl rfl (.refl rfl) hh.1, .mutLoan rfl rfl (.refl rfl) hh.2⟩
+      exact ⟨.mutLoan rfl rfl (.refl) hh.1, .mutLoan rfl rfl (.refl) hh.2⟩
   | shrLoan he₀ he₁ hv ih =>
       subst he₀; subst he₁
       intro hN m Δ Γ Α hlc hlc' hw hw'
@@ -956,7 +958,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hh := ih (by omega) m Δ Γ (insert a Α) (by lcv_close) (by lcv_close) hw hw'
-      exact ⟨.shrLoan rfl rfl (.refl rfl) hh.1, .shrLoan rfl rfl (.refl rfl) hh.2⟩
+      exact ⟨.shrLoanOld rfl rfl (.refl) hh.1, .shrLoanOld rfl rfl (.refl) hh.2⟩
   | resBorrow he₀ he₁ hp hf ihp ihf =>
       subst he₀; subst he₁
       intro hN m Δ Γ Α hlc hlc' hw hw'
@@ -969,9 +971,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       unfold_wfr hw hw'
       have hf' := ihf (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2
-      exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl)
+      exact ⟨.resBorrow rfl rfl (.refl) (.refl)
           (ihp (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1).1 hf'.2,
-        .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        .resBorrow rfl rfl (.refl) (.refl)
           (ihp (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1).2 hf'.1⟩
   | resLoan he₀ he₁ hp hc hf ihp ihc ihf =>
       subst he₀; subst he₁
@@ -986,10 +988,10 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       unfold_wfr hw hw'
       have hp' := ihp (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2.1 hw'.2.2.1
       have hf' := ihf (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw.2.2.2.2 hw'.2.2.2.2
-      exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl)
+      exact ⟨.resLoan rfl rfl (.refl) (.refl)
           hp'.2 (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1
             hw'.2.2.2.1).1 hf'.1,
-        .resLoan rfl rfl (.refl rfl) (.refl rfl)
+        .resLoan rfl rfl (.refl) (.refl)
           hp'.1 (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1
             hw'.2.2.2.1).2 hf'.2⟩
   | box he₀ he₁ hv ih =>
@@ -1024,13 +1026,13 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       have hl : ∀ p α, LftComp Γ p α α := by
         intro p α
         cases p with
-        | covariant => exact .refl rfl
-        | contravariant => exact .refl rfl
-        | invariant => exact ⟨.refl rfl, .refl rfl⟩
+        | covariant => exact .refl
+        | contravariant => exact .refl
+        | invariant => exact ⟨.refl, .refl⟩
       constructor
-      · exact .adt rfl rfl hd rfl (fun i hi => hl _ _)
+      · exact .adtOld rfl rfl hd rfl (fun i hi => hl _ _)
           hlen (fun i hi => hv i hi _ _)
-      · refine SubtypeM.adt rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm ?_
+      · refine SubtypeM.adtOld rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm ?_
         intro i hi
         have hh := ih i (by omega) (hb i (by omega)) (T_d.adtMode i m) Δ Γ ∅
           (by lcv_close) (by lcv_close)
@@ -1064,8 +1066,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
   | bot he₀ he₁ hc =>
       subst he₀; subst he₁
       intro _ m Δ Γ Α _ _ _ _
-      exact ⟨.bot rfl rfl (.bot rfl) (.symm (.bot rfl hc)) (fun _ => ⟨_, rfl⟩),
-        .bot rfl rfl (.bot rfl) (.symm (.bot rfl hc.symm)) (fun _ => ⟨_, rfl⟩)⟩
+      exact ⟨.botOld rfl rfl (.bot rfl) (.symm (.bot rfl hc)) (fun _ => ⟨_, rfl⟩),
+        .botOld rfl rfl (.bot rfl) (.symm (.bot rfl hc.symm)) (fun _ => ⟨_, rfl⟩)⟩
   | @fnPtr v w n C τs τs' τ τ' he₀ he₁ hlen hs hτ =>
       subst he₀; subst he₁
       intro hN m Δ Γ Α hlc hlc' hw hw'

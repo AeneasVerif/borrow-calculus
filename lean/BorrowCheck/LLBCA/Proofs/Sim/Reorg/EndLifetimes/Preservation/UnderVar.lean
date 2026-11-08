@@ -13,7 +13,7 @@ private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
     (hf : BC.LftFrozenOpt Γ α) : BC.LftLiveOpt Γ α := by
   cases α with
   | none => exact hf.elim
-  | some α => exact Γ.frozenLive hf
+  | some α => exact BC.LftLiveOpt_some.mpr (Γ.frozenLive hf)
 
 private theorem deadMutBorrow_frozen_lft {Γ : BC.LftCtx} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v? : Option Value}

@@ -1069,7 +1069,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
                deadness conjunct of `Value.WellFormed` is vacuous. -/
-            exact ⟨BC.LftLe.refl rfl, by simp, by trivial, hwfτp, by simp⟩
+            exact ⟨BC.LftLe.refl, by simp, by trivial, hwfτp, by simp⟩
           have halLoan :
               Value.AllValidLifetimes Γ
                 (.mutLoan true ℓ α α τ_p []) := by
@@ -1091,11 +1091,11 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
             exact ⟨hαβ,
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
-              .refl rfl, by simpa using hwfCurrent, hwfτp⟩
+              .refl, by simpa using hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes Γ
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
-            exact ⟨hα, by simpa [BC.LftLiveOpt] using hβ,
+            exact ⟨hα, BC.LftLiveOpt_some.mpr hβ,
               hwfτ, hwfτ, halCurrent⟩
           have hfreshSet : ℓ ∉ Ω.loanSet := by
             unfold Env.FreshLoan at hfresh
@@ -1273,7 +1273,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               · exact EnvRead.base
                   (consAnon_lookup_zero _ _)
                   (Read.base rfl rfl)
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.SubtypeM.reflOld rfl⟩
             · obtain ⟨source_b, α_b₀, α_b, τ_b₀, τ_b,
                 current, hborrowSource,
                 hrelated⟩ := hwf.mlToMb hloanSource
@@ -1305,7 +1305,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (EnvRead.base
                     (Env.lookup_update_self hlook)
                     (Write.readback hwriteValue))
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.SubtypeM.reflOld rfl⟩
             · obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
                 hloanSource, hrelated⟩ :=
                 hwf.mbToMl hborrowSource

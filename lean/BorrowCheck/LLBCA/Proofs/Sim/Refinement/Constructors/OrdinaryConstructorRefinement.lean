@@ -21,7 +21,7 @@ theorem SourceConstructorRefines.reverse_subtype
     Subtype D Δ Γ Α old new := by
   classical
   by_cases he : new = old
-  · exact .refl he.symm
+  · exact .reflOld he.symm
   have hnw := h.wellFormed hD hw
   cases old with
   | symbolic | ifThenElse =>
@@ -52,7 +52,7 @@ theorem SourceConstructorRefines.reverse_subtype
             · rw [ConstructorRefines] at hg
               exact .inl hg.2.2
             · exact .inr (hg.mutBorrow hl)
-          exact .mutBorrow (α := some a) (β := some a) rfl rfl (.refl rfl) (.refl rfl)
+          exact .mutBorrow (α := some a) (β := some a) rfl rfl (.refl) (.refl)
             (hc.reverse_subtype hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hl.unfoldStep.2.2
                 hs' hguard)
   | shrBorrow a c =>
@@ -61,38 +61,37 @@ theorem SourceConstructorRefines.reverse_subtype
       | some a =>
           obtain ⟨a, rfl⟩ := LftVar.free_of_LC_nil (Value.WellFormed.shrBorrow_iff.mp hw).2
           obtain ⟨d, rfl, hc⟩ := h.shrBorrow_inv
-          obtain ⟨a', c', heq, hα, hs'⟩ := hs.shrBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl.unfoldStep.1))
+          obtain ⟨a', c', heq, hα, hs'⟩ := hs.shrBorrow_source (LftLiveOpt.not_dead (BC.LftLiveOpt_some.mpr ((LftLiveOptV_free.mp hl.unfoldStep.1))))
             (by intros; simp) (by intros; simp) (by intros; simp)
           cases heq
-          exact .shrBorrow (α := some a) (β := some a) rfl rfl (.refl rfl) hs'
+          exact .shrBorrow (α := some a) (β := some a) rfl rfl (.refl) hs'
   | mutLoan a c =>
       cases a with
       | some a => exact (he (h.eq_of_opaque trivial)).elim
       | none =>
           obtain ⟨d, rfl, hc⟩ := h.mutLoan_none_inv
           have hs' : SharedSubtype D Δ Γ c d :=
-            .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
-              (.transRule hs (.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
+            .transRule (.sharedMutLoanRightOld (α := none) rfl rfl rfl .refl)
+              (.transRule hs (.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl) .refl))
           have hguard : ConstructorRefines D c d ∨ AccessCoherent D Δ Γ c := by
             rcases hg with hg | hg
             · left
               simpa only [ConstructorRefines] using hg
-            · exact .inr (hg.mono (.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl
-                rfl)))
-          exact .mutLoan (α := none) (β := none) rfl rfl (.refl rfl)
+            · exact .inr (hg.mono (.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl) .refl))
+          exact .mutLoan (α := none) (β := none) rfl rfl (.refl)
             (hc.reverse_subtype hD (Value.WellFormed.mutLoan_iff.mp hw).1 hl.unfoldStep.2 hs' hguard)
   | shrLoan a c =>
       obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hw.closed.1
       obtain ⟨d, rfl, hc⟩ := h.shrLoan_inv
       have hs' : SharedSubtype D Δ Γ c d :=
-        .transRule (.shrLoanRight rfl rfl (.refl rfl))
-          (.transRule hs (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
+        .transRule (.shrLoanRightOld rfl rfl (.refl))
+          (.transRule hs (.sharedShrLoanLeftOld rfl rfl rfl (.refl)))
       have hguard : ConstructorRefines D c d ∨ AccessCoherent D Δ Γ c := by
         rcases hg with hg | hg
         · rw [ConstructorRefines] at hg
           exact .inl hg.2
-        · exact .inr (hg.mono (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
-      exact .shrLoan rfl rfl (.refl rfl)
+        · exact .inr (hg.mono (.sharedShrLoanLeftOld rfl rfl rfl (.refl)))
+      exact .shrLoan rfl rfl (.refl)
         (hc.reverse_subtype hD (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2 hs' hguard)
   | resLoan a p c b f =>
       cases b with
@@ -113,28 +112,28 @@ theorem SourceConstructorRefines.reverse_subtype
                     (LftLiveOptV_free.mp hl.unfoldStep.1)
                     (fun hd => hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.2.1))
                 exact .resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl
-                  (.refl rfl) (.refl rfl) (.refl rfl)
+                  (.refl) (.refl) (.refl)
                   (hc.reverse_subtype hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
                     hl.unfoldStep.2.2.2.1 hcurrent (.inr (hg.resLoan_current (β := some _) hl)))
-                  (.refl rfl)
+                  (.refl)
       | none =>
           obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hw.closed.1
           obtain ⟨d, rfl, hc⟩ := h.resLoan_none_inv
           have hp : InitialLoanPath Γ (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none f) f :=
-            .resLoan (β := none) rfl .empty (.refl rfl)
+            .resLoan (β := none) rfl (.empty rfl) (.refl rfl)
           have hn : SharedSubtype D Δ Γ (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none f) d :=
-            .transRule hs ((InitialLoanPath.resLoan (β := none) rfl .empty (.refl rfl)).toShared hnw)
+            .transRule hs ((InitialLoanPath.resLoan (β := none) rfl (.empty rfl) (.refl rfl)).toShared hnw)
           have hfw := (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
           have hchild : SharedSubtype D Δ Γ f d ∧
               (ConstructorRefines D f d ∨ AccessCoherent D Δ Γ f) := by
             rcases hg with hg | hg
             · rw [ConstructorRefines] at hg
               have hlegacy := hg.2.2.2
-              exact ⟨hlegacy.project_loan_path hD hfw hl.unfoldStep.2.2.2.2 hp hw (.refl rfl) hn,
+              exact ⟨hlegacy.project_loan_path hD hfw hl.unfoldStep.2.2.2.2 hp hw (.refl) hn,
                 .inl hlegacy⟩
             · exact ⟨hp.project_coherent_view hw hl hg hn, .inr (hg.mono (hp.toShared hw))⟩
-          exact .resLoan (β := none) (β' := none) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (.refl rfl) (hc.reverse_subtype hD hfw hl.unfoldStep.2.2.2.2 hchild.1 hchild.2)
+          exact .resLoan (β := none) (β' := none) rfl rfl (.refl) (.refl) (.refl)
+            (.refl) (hc.reverse_subtype hD hfw hl.unfoldStep.2.2.2.2 hchild.1 hchild.2)
   | resBorrow a p b f =>
       cases b with
       | none => exact (he (h.eq_of_opaque trivial)).elim
@@ -157,13 +156,13 @@ theorem SourceConstructorRefines.reverse_subtype
               | none =>
                   have hmb : AccessCoherent D Δ Γ (.mutBorrow (some b) f p) :=
                     hg.mono (.resBorrowActivate (α := none) (β := some b) rfl rfl (by decide)
-                        .empty)
+                        (.empty rfl))
                   exact .inr (hmb.mutBorrow (BC.Value.AllValidLifetimes.ofUnfoldStep
                     ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩))
-          exact .resBorrow (α := a₀) (α' := a₀) (β := some b) (β' := some b) rfl rfl (.refl rfl)
-            (.refl rfl)
+          exact .resBorrow (α := a₀) (α' := a₀) (β := some b) (β' := some b) rfl rfl (.refl)
+            (.refl)
             (hc.reverse_subtype hD (Value.WellFormed.resBorrow_iff.mp hw).2.1 hl.unfoldStep.2.2.1 hs' hguard)
-            (.refl rfl)
+            (.refl)
   | tuple vs =>
       obtain ⟨ws, rfl, hlen, hfields⟩ := h.tuple_inv
       obtain ⟨vs', heq, hlen', hsubs⟩ := hs.tuple_source (by intros; simp) (by intros; simp) (by intros; simp)
@@ -182,7 +181,7 @@ theorem SourceConstructorRefines.reverse_subtype
   | cons T n args vs =>
       obtain ⟨ws, rfl, hlen, hfields⟩ := h.cons_inv
       obtain ⟨_, _, hargs, hsubs⟩ := hs.cons_components hD hw
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+      refine .cons rfl rfl rfl (fun _ _ => .refl)
         hlen ?_
       intro i hi
       have hi' : i < ws.length := by omega
@@ -204,15 +203,16 @@ theorem SourceConstructorRefines.reverse_subtype
           hs.folded_cons_components hD hw
         cases hT.unique hT'
         subst n
+        obtain ⟨⟨Td'', hT'', hα', hτ⟩, -⟩ := Value.WellFormed.adt_iff.mp hw
+        cases hT.unique hT''
         have hα : as.length = Td.lifetimes.length := by
-          obtain ⟨⟨Td', hT', hα, hτ⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hw
-          cases hT.unique hT'
-          simpa only [List.length_map] using hα.symm
+          simpa only [List.length_map] using hα'.symm
         have hnorm : SharedSubtype D Δ Γ (.adt T (as.map LftVar.ofOpt) args)
             (.cons T 0 args (Td.fieldTypes 0 as args)) :=
-          .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+          .adtStructOld rfl rfl hT hα hone rfl (fun _ _ => .refl) rfl rfl (fun _ _ => .refl)
+            hτ.symm
         have hnormLive := ((ConstructorRefines.fold (c := 0) hT (by omega)).initial_support hD hw).1 Γ hl
-        refine .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl hlen ?_
+        refine .adtStructOld rfl rfl hT hα hone rfl (fun _ _ => .refl) rfl hlen ?_ hτ.symm
         intro i hi
         have hi' : i < fields.length := by omega
         have hguard : ConstructorRefines D (Td.fieldTypes 0 as args)[i] fields[i] ∨

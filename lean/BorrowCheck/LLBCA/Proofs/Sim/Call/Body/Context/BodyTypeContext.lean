@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ theorem type_variable_names_support (f_d : BC.FunDecl) :
 /-- Every source Forget constraint is discharged by its actual call argument,
 then transported to any callee context retaining caller constraints. -/
 theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
@@ -55,7 +56,7 @@ theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- Every source Forget-constrained type variable is instantiated by a
 well-formed actual call argument. -/
 theorem callee_type_variable_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ) :
     ∀ a, BC.TyVarForget f_d.tyVarCtx a → (σ.applyTy a).WellFormed D Δ := by
@@ -67,7 +68,7 @@ theorem callee_type_variable_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- Every callee type variable is instantiated by a well-formed actual. -/
 theorem callee_type_variable_names_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ) :
     ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
@@ -78,7 +79,7 @@ theorem callee_type_variable_names_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx
 
 theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {τs : List BC.Value}
+    {σ : BC.RenSubst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hargs : ∀ τ ∈ τs, τ.Endable D Δ (Ξ.killSet Alpha)) :
@@ -91,7 +92,7 @@ theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     exact .var rfl
 
 theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {τs : List BC.Value}
+    {σ : BC.RenSubst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hargs : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ) :
@@ -106,13 +107,13 @@ theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- The real call premises instantiate arbitrary body subtyping, including
 callee-local names and finite nonempty loan indices. -/
 theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Α : BC.LftSet} {a b : BC.Value}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)

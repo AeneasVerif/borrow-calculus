@@ -718,14 +718,18 @@ theorem LftLive.substLifetimes_iff {Γ : LftCtx} {α : Lifetime} :
 theorem LftDead.substLifetimes {Γ : LftCtx} {a : Option Lifetime} (h : LftDead Γ a) :
     LftDead (Γ.substLifetimes ρ) (a.map ρ) := by
   cases h with
-  | mem hn => exact .mem (fun hl => hn ((LftLive.substLifetimes_iff ρ).mp hl))
-  | empty => exact .empty
+  | mem hdeq hn =>
+      cases hdeq
+      exact .mem rfl (fun hl => hn ((LftLive.substLifetimes_iff ρ).mp hl))
+  | empty hdeq =>
+      cases hdeq
+      exact (.empty rfl)
 
 /-- Renaming along a permutation preserves the lifetime ordering. -/
 theorem LftLe.substLifetimes {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftLe (Γ.substLifetimes ρ) (a.map ρ) (b.map ρ) := by
   induction h with
-  | refl heq => exact .refl (congrArg _ heq)
+  | refl heq => exact .reflOld (congrArg _ heq)
   | assum hc =>
       exact .assum (Finset.mem_image.mpr ⟨_, hc, rfl⟩)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -811,19 +815,14 @@ theorem LftCtx.kill_substLifetimes (Γ : LftCtx) (a : Option Lifetime) :
 theorem LftCtx.lifetimes_substLifetimes (Γ : LftCtx) :
     (Γ.substLifetimes ρ).lifetimes = Γ.lifetimes.image ρ := by
   ext x
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.substLifetimes, Finset.mem_union,
-    Finset.mem_image, Finset.image_image, Function.comp_def, LftConstraint.substLifetimes]
+  simp only [LftCtx.lifetimes, LftCtx.substLifetimes, Finset.mem_union, Finset.mem_image]
   constructor
-  · rintro (((⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)))
-    · exact ⟨y, Or.inl (Or.inl hy), rfl⟩
-    · exact ⟨y, Or.inl (Or.inr hy), rfl⟩
-    · exact ⟨c.shorter, Or.inr (Or.inl ⟨c, hc, rfl⟩), rfl⟩
-    · exact ⟨c.longer, Or.inr (Or.inr ⟨c, hc, rfl⟩), rfl⟩
-  · rintro ⟨y, ((hy | hy) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)), rfl⟩
-    · exact Or.inl (Or.inl ⟨y, hy, rfl⟩)
-    · exact Or.inl (Or.inr ⟨y, hy, rfl⟩)
-    · exact Or.inr (Or.inl ⟨c, hc, rfl⟩)
-    · exact Or.inr (Or.inr ⟨c, hc, rfl⟩)
+  · rintro (⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩)
+    · exact ⟨y, Or.inl hy, rfl⟩
+    · exact ⟨y, Or.inr hy, rfl⟩
+  · rintro ⟨y, (hy | hy), rfl⟩
+    · exact Or.inl ⟨y, hy, rfl⟩
+    · exact Or.inr ⟨y, hy, rfl⟩
 
 /-- A permutation fixing the lifetimes of a context leaves it unchanged. -/
 theorem LftCtx.substLifetimes_eq_self {Γ : LftCtx} (h : ∀ x ∈ Γ.lifetimes, ρ x = x) :
@@ -835,11 +834,9 @@ theorem LftCtx.substLifetimes_eq_self {Γ : LftCtx} (h : ∀ x ∈ Γ.lifetimes,
   have hc : ∀ c ∈ Γ.constraints, LftConstraint.substLifetimes ρ c = c := by
     intro c hc
     have h₁ : ρ c.shorter = c.shorter :=
-      h _ (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inl ⟨c, hc, rfl⟩))
+      h _ (by simp [LftCtx.lifetimes, (Γ.liveValid c hc).1])
     have h₂ : ρ c.longer = c.longer :=
-      h _ (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inr ⟨c, hc, rfl⟩))
+      h _ (by simp [LftCtx.lifetimes, (Γ.liveValid c hc).2])
     cases c
     simp_all [LftConstraint.substLifetimes]
   ext x

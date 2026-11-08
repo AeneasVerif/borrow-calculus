@@ -71,7 +71,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨_, rfl, InitialViews.refl _⟩
       | tuple cs | adt T n cons αs τs cs =>
           exact ⟨_, rfl, InitialViewsList.refl _⟩
-      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c c | deadShrBorrow α τ_p τ_c c | bot c τ =>
           cases c with
           | none => rfl
@@ -130,7 +130,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | ifThenElse s b c τ_i_0 τ =>
           exact ⟨_, rfl, InitialViews.refl c⟩
       | tuple cs | adt T n cons αs ts cs => exact ⟨_, rfl, InitialViewsList.refl cs⟩
-      | shrBorrow ℓ a₀ p α t => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ a₀ p α t => exact ⟨_, rfl, .refl⟩
       | deadMutBorrow α p₀ p t₀ t c | deadShrBorrow α t₀ t c | bot c t =>
           cases c with
           | none => rfl

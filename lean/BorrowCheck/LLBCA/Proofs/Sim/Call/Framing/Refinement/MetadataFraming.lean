@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RuntimeFraming
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
+public import BorrowCheck.LLBCA.Proofs.NoLifetimeValid
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -16,7 +17,8 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
     (τ : BC.Value) (h : τ.AllValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
     BC.Value.EndLifetimes D Γ τ τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD h.noLifetimeFor hwf
+  BC.Value.EndLifetimes.refl_of_noLifetime hD
+    (BC.Value.AllValidLifetimes.noLifetimeFor_of_closed τ h hwf.closed) hwf
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
     (h : ∀ α ∈ αs, BC.LftLiveOpt Γ α) :
@@ -27,7 +29,7 @@ private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lif
   · simp [BC.LftCtx.endLft]
   · rw [hγ] at hα
     unfold BC.LftCtx.endLft
-    exact (if_neg (fun hd => hd.not_live hα)).symm
+    exact (if_neg (fun hd => hd.not_live (BC.LftLiveOpt_some.mp (hα)))).symm
 
 /-- Source validity permits identity ending whenever an actual ending witness
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
@@ -148,14 +150,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
   | cons hs ht hlτ hτ hlv hv ih =>
       subst_vars
-      exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
+      exact .cons rfl rfl rfl (fun i hi => .refl) rfl
         (fun i hi => ih i hi (Values.AllValidLifetimes.get h i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl)
   | fnPtr hs ht _ _ hτ hτ₀ =>
       subst_vars
       exact .fnPtr rfl rfl rfl (fun j hj => (endDead_self_of_valid (h.1 _ (List.getElem_mem hj))).symm)
@@ -422,15 +424,15 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
   | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
       subst_vars
-      refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
+      refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl)
         (by simp [Values.restrictCyclicSets_eq_map]) ?_
       intro i hi
       have hr := ih i hi (erased_fields h i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
       simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>
       subst_vars
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl)
   | @fnPtr _ _ _ τs _ _ _ _ _ hs ht _ _ hτ hτ₀ =>
       subst_vars
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at h

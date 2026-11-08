@@ -79,7 +79,7 @@ theorem LftLiveOpt.substLifetimes_iff {Γ : LftCtx} {α : Option Lifetime} :
     LftLiveOpt (Γ.substLifetimes ρ) (α.map ρ) ↔ LftLiveOpt Γ α := by
   rcases α with _ | a
   · simp [LftLiveOpt]
-  · simp only [Option.map_some, LftLiveOpt]
+  · simp only [Option.map_some, LftLiveOpt_some]
     exact LftLive.substLifetimes_iff ρ
 
 theorem LftLiveNonempty.substLifetimes_iff {Γ : LftCtx} {α : Option Lifetime} :
@@ -88,6 +88,22 @@ theorem LftLiveNonempty.substLifetimes_iff {Γ : LftCtx} {α : Option Lifetime} 
   · simp [LftLiveNonempty]
   · simp only [Option.map_some, LftLiveNonempty]
     exact LftLive.substLifetimes_iff ρ
+
+theorem LftLiveOptV.substLifetimes_iff {Γ : LftCtx} {α : Option LftVar} :
+    LftLiveOptV (Γ.substLifetimes ρ) (α.map (LftVar.rename ρ)) ↔ LftLiveOptV Γ α := by
+  rcases α with _ | (a | b)
+  · simp
+  · simp only [Option.map_some, LftVar.rename, LftLiveOptV_free]
+    exact LftLive.substLifetimes_iff ρ
+  · simp [LftVar.rename]
+
+theorem LftLiveNonemptyV.substLifetimes_iff {Γ : LftCtx} {α : Option LftVar} :
+    LftLiveNonemptyV (Γ.substLifetimes ρ) (α.map (LftVar.rename ρ)) ↔ LftLiveNonemptyV Γ α := by
+  rcases α with _ | (a | b)
+  · simp
+  · simp only [Option.map_some, LftVar.rename, LftLiveNonemptyV_free]
+    exact LftLive.substLifetimes_iff ρ
+  · simp [LftVar.rename]
 
 /-- Renaming the opened constraints of a function pointer. -/
 theorem LftVarConstraint.substLifetimes_openBody' (βs : List Lifetime)
@@ -122,155 +138,17 @@ theorem Values.allLiveLifetimes_iff {Γ : LftCtx} {τs : List Value} :
 theorem Value.AllValidLifetimes.substLifetimes :
     ∀ (τ : Value) {Γ : LftCtx}, τ.AllValidLifetimes Γ →
       (τ.substLifetimes ρ).AllValidLifetimes (Γ.substLifetimes ρ) := by
-  have hα : ∀ {Γ : LftCtx} {α : Option Lifetime}, LftLiveOpt Γ α →
-      LftLiveOpt (Γ.substLifetimes ρ) (α.map ρ) :=
-    fun h => (LftLiveOpt.substLifetimes_iff ρ).mpr h
   intro τ Γ h
-  induction h with
-  | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
-  | var heq => subst heq; simp only [Value.substLifetimes]; exact .var rfl
-  | tuple heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .tuple rfl (fun i hi => by
-      simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | mutBorrow heq hl _ _ ihp ihc =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutBorrow rfl (hα hl) ihp ihc
-  | shrBorrow heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrBorrow rfl (hα hl) ih
-  | mutLoan heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutLoan rfl (hα hl) ih
-  | shrLoan heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrLoan rfl (hα hl) ih
-  | resBorrow heq hl hl' _ _ ihp ihf =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .resBorrow rfl (hα hl) (hα hl') ihp ihf
-  | resLoan heq hl hl' _ _ _ ihp ihc ihf =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .resLoan rfl (hα hl) (hα hl') ihp ihc ihf
-  | box heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .box rfl ih
-  | adt heq hαs _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    exact .adt rfl
-      (fun i hi => by
-        simpa only [List.getElem_map] using hα (hαs i (by simpa using hi)))
-      (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .cons rfl (fun k hk => by
-      simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | bot heq => subst heq; simp only [Value.substLifetimes]; exact .bot rfl
-  | symbolic heq => subst heq; simp only [Value.substLifetimes]; exact .symbolic rfl
-  | ifThenElse heq _ _ ih₀ ih₁ =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .ifThenElse rfl ih₀ ih₁
-  | @fnPtr Γ v n C τs τ βs heq hfr hC _ _ ihs ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtr (βs := βs.map ρ) rfl ?_ ?_ (fun i hi => ?_) ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
-    · rw [← LftVarConstraint.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact LftVarConstraint.forall_substLifetimes ρ (fun _ h => hα h) hC
-    · have hi' : i < τs.length := by simpa using hi
-      rw [List.getElem_map, ← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ihs i hi'
-    · rw [← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ih
+  rw [Value.allValidLifetimes_iff, Value.allLifetimes_substLifetimes]
+  exact Value.allLifetimes_mono (fun α hα => (LftLiveOptV.substLifetimes_iff ρ).mpr hα) τ h
 
 /-- `Γ ⊢ live(τ)` is invariant under renaming along a permutation. -/
 theorem Value.AllLiveLifetimes.substLifetimes :
     ∀ (τ : Value) {Γ : LftCtx}, τ.AllLiveLifetimes Γ →
       (τ.substLifetimes ρ).AllLiveLifetimes (Γ.substLifetimes ρ) := by
-  have hα : ∀ {Γ : LftCtx} {α : Option Lifetime}, LftLiveNonempty Γ α →
-      LftLiveNonempty (Γ.substLifetimes ρ) (α.map ρ) :=
-    fun h => (LftLiveNonempty.substLifetimes_iff ρ).mpr h
   intro τ Γ h
-  induction h with
-  | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
-  | var heq => subst heq; simp only [Value.substLifetimes]; exact .var rfl
-  | tuple heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .tuple rfl (fun i hi => by
-      simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | mutBorrow heq hl _ _ ihp ihc =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutBorrow rfl (hα hl) ihp ihc
-  | shrBorrow heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrBorrow rfl (hα hl) ih
-  | mutLoan heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutLoan rfl (hα hl) ih
-  | shrLoan heq hl _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrLoan rfl (hα hl) ih
-  | resBorrow heq hl hl' _ _ ihp ihf =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .resBorrow rfl (hα hl) (hα hl') ihp ihf
-  | resLoan heq hl hl' _ _ _ ihp ihc ihf =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .resLoan rfl (hα hl) (hα hl') ihp ihc ihf
-  | box heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .box rfl ih
-  | adt heq hαs _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    exact .adt rfl
-      (fun i hi => by
-        simpa only [List.getElem_map] using hα (hαs i (by simpa using hi)))
-      (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .cons rfl (fun k hk => by
-      simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | bot heq => subst heq; simp only [Value.substLifetimes]; exact .bot rfl
-  | symbolic heq => subst heq; simp only [Value.substLifetimes]; exact .symbolic rfl
-  | ifThenElse heq _ _ ih₀ ih₁ =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .ifThenElse rfl ih₀ ih₁
-  | @fnPtr Γ v n C τs τ βs heq hfr hC _ _ ihs ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtr (βs := βs.map ρ) rfl ?_ ?_ (fun i hi => ?_) ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
-    · rw [← LftVarConstraint.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact LftVarConstraint.forall_substLifetimes ρ (fun _ h => hα h) hC
-    · have hi' : i < τs.length := by simpa using hi
-      rw [List.getElem_map, ← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ihs i hi'
-    · rw [← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ih
+  rw [Value.allLiveLifetimes_iff, Value.allLifetimes_substLifetimes]
+  exact Value.allLifetimes_mono (fun α hα => (LftLiveNonemptyV.substLifetimes_iff ρ).mpr hα) τ h
 
 /-! ### `no_lifetime_for(Γ, τ)` -/
 
@@ -629,8 +507,8 @@ theorem LftLive.addLives_iff {Γ : LftCtx} {βs : List Lifetime} {x : Lifetime} 
 theorem LftLiveOpt.addLives {Γ : LftCtx} {βs : List Lifetime} {α : Option Lifetime}
     (h : LftLiveOpt Γ α) : LftLiveOpt (Γ.addLives βs) α := by
   rcases α with _ | a
-  · trivial
-  · exact LftLive.addLives_iff.mpr (Or.inl h)
+  · exact LftLiveOpt_none
+  · exact LftLiveOpt_some.mpr (LftLive.addLives_iff.mpr (Or.inl (LftLiveOpt_some.mp h)))
 
 /-! ### Fixing the opening lifetimes in a lifetime map -/
 
@@ -690,12 +568,13 @@ theorem LftLiveOpt.fixOn_addLives {Γ Γ' : LftCtx} {g : Option Lifetime → Opt
       LftLiveOpt (Γ'.addLives βs) (Lifetime.fixOn βs g a) := by
   intro a ha
   rcases a with _ | b
-  · exact (hg none trivial).addLives
+  · exact (hg none LftLiveOpt_none).addLives
   · by_cases hb : b ∈ βs
-    · simp only [Lifetime.fixOn, hb, if_true, LftLiveOpt]
+    · simp only [Lifetime.fixOn, hb, if_true, LftLiveOpt_some]
       exact LftLive.addLives_iff.mpr (Or.inr hb)
     · rw [Lifetime.fixOn_of_not_mem g hb]
-      have ha' : LftLive Γ b := (LftLive.addLives_iff.mp ha).resolve_right hb
+      have ha' : LftLiveOpt Γ (some b) :=
+        LftLiveOpt_some.mpr ((LftLive.addLives_iff.mp (LftLiveOpt_some.mp ha)).resolve_right hb)
       exact (hg (some b) ha').addLives
 
 /-- A lifetime map sending valid lifetimes to valid lifetimes sends a valid
@@ -703,10 +582,10 @@ theorem LftLiveOpt.fixOn_addLives {Γ Γ' : LftCtx} {g : Option Lifetime → Opt
 theorem LftLiveOpt.mapFree {Γ Γ' : LftCtx} {g : Option Lifetime → Option Lifetime}
     (hg : ∀ a : Option Lifetime, LftLiveOpt Γ a → LftLiveOpt Γ' (g a))
     {α : Option LftVar} (h : LftLiveOptV Γ α) : LftLiveOptV Γ' (LftVar.mapFree g α) := by
-  obtain ⟨a, rfl, h⟩ := h
-  rcases a with _ | a
-  · exact ⟨g none, rfl, hg none h⟩
-  · exact ⟨g (some a), rfl, hg (some a) h⟩
+  rcases α with _ | (a | b)
+  · exact LftLiveOptV_ofOpt.mpr (hg none h)
+  · exact LftLiveOptV_ofOpt.mpr (hg (some a) (LftLiveOpt_some.mpr (LftLiveOptV_free.mp h)))
+  · exact LftLiveOptV_bound
 
 /-! ### Every fresh choice of opening lifetimes -/
 
@@ -747,6 +626,70 @@ theorem fnPtr_fresh_swap_constraints {ρ : Equiv.Perm Lifetime} {βs βs' : List
   rw [LftVarConstraint.substLifetimes_openBody, hC, hβ]
 
 /-! ### Predicates ignoring the layout annotations -/
+
+/-- `no_lifetime_for(Γ, τ)` ignores the layout annotations. -/
+theorem Value.noLifetimeFor_eraseLayout_iff :
+    ∀ (τ : Value) {Γ : LftCtx}, τ.eraseLayout.noLifetimeFor Γ ↔ τ.noLifetimeFor Γ := by
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  case lit => intros; simp only [Value.eraseLayout]
+  case var => intros; simp only [Value.eraseLayout]
+  case symbolic => intros; simp only [Value.eraseLayout]
+  case bot => intros; simp only [Value.eraseLayout, Value.noLifetimeFor_bot]
+  case tuple =>
+    intro τs ih Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_tuple,
+      List.forall_mem_map]
+    exact forall₂_congr fun τ hτ => ih τ hτ
+  case mutBorrow =>
+    intro α τ_p τ_c ihp ihc Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_mutBorrow, ihp, ihc]
+  case shrBorrow =>
+    intro α τ ih Γ; simp only [Value.eraseLayout, Value.noLifetimeFor_shrBorrow, ih]
+  case mutLoan =>
+    intro α τ ih Γ; simp only [Value.eraseLayout, Value.noLifetimeFor_mutLoan, ih]
+  case shrLoan =>
+    intro α τ ih Γ; simp only [Value.eraseLayout, Value.noLifetimeFor_shrLoan, ih]
+  case resLoan =>
+    intro α τ_p τ_c β τ_f ihp ihc ihf Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_resLoan, ihp, ihc, ihf]
+  case resBorrow =>
+    intro α τ_p β τ_f ihp ihf Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_resBorrow, ihp, ihf]
+  case box => intro τ ih Γ; simp only [Value.eraseLayout, Value.noLifetimeFor_box, ih]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ Γ; simp only [Value.eraseLayout, Value.noLifetimeFor_ifThenElse, ih₀, ih₁]
+  case adt =>
+    intro T αs τs ih Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_adt,
+      List.forall_mem_map]
+    exact and_congr_right' (forall₂_congr fun τ hτ => ih τ hτ)
+  case cons =>
+    intro T n τs υs _ ihυ Γ
+    simp only [Value.eraseLayout, Value.noLifetimeFor_cons,
+      List.forall_mem_map]
+    exact forall₂_congr fun υ hυ => ihυ υ hυ
+  case fnPtr =>
+    intro n C τs τ _ _ ihop Γ
+    have hlft : (Value.fnPtr n C (τs.map Value.eraseLayout) τ.eraseLayout).lifetimes =
+        (Value.fnPtr n C τs τ).lifetimes := by
+      have := Value.lifetimes_eraseLayout_eq (.fnPtr n C τs τ)
+      simpa only [Value.eraseLayout] using this
+    simp only [Value.eraseLayout]
+    rw [Value.noLifetimeFor_fnPtr, Value.noLifetimeFor_fnPtr, hlft]
+    constructor
+    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
+      refine ⟨βs, hfr, hC, fun τ' hτ' => ?_, ?_⟩
+      · exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
+          (by rw [Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
+      · exact ((ihop 0 (βs.map some)).2).mp (by rw [Value.eraseLayout_openLft]; exact hτ)
+    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
+      refine ⟨βs, hfr, hC, fun x hx => ?_, ?_⟩
+      · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
+        rw [Value.openBody, ← Value.eraseLayout_openLft]
+        exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
+      · rw [Value.openBody, ← Value.eraseLayout_openLft]
+        exact ((ihop 0 (βs.map some)).2).mpr hτ
 
 /-- `Γ ⊢ valid(τ)` ignores the layout annotations. -/
 theorem Value.allValid_eraseLayout_iff :
@@ -791,26 +734,9 @@ theorem Value.allValid_eraseLayout_iff :
       List.forall_mem_map]
     exact forall₂_congr fun υ hυ => ihυ υ hυ
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ
-    have hlft : (Value.fnPtr n C (τs.map Value.eraseLayout) τ.eraseLayout).lifetimes =
-        (Value.fnPtr n C τs τ).lifetimes := by
-      have := Value.lifetimes_eraseLayout_eq (.fnPtr n C τs τ)
-      simpa only [Value.eraseLayout] using this
-    simp only [Value.eraseLayout]
-    rw [Value.AllValidLifetimes_fnPtr, Value.AllValidLifetimes_fnPtr, hlft]
-    constructor
-    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, fun τ' hτ' => ?_, ?_⟩
-      · exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
-          (by rw [Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
-      · exact ((ihop 0 (βs.map some)).2).mp (by rw [Value.eraseLayout_openLft]; exact hτ)
-    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, fun x hx => ?_, ?_⟩
-      · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
-        rw [Value.openBody, ← Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
-      · rw [Value.openBody, ← Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).2).mpr hτ
+    intro n C τs τ ihs ih _ Γ
+    simp only [Value.eraseLayout, Value.AllValidLifetimes_fnPtr, List.forall_mem_map, ih]
+    exact and_congr_right' (and_congr_left' (forall₂_congr fun τ' hτ' => ihs τ' hτ'))
 
 /-- `Γ ⊢ live(τ)` ignores the layout annotations. -/
 theorem Value.allLive_eraseLayout_iff :
@@ -855,26 +781,9 @@ theorem Value.allLive_eraseLayout_iff :
       List.forall_mem_map]
     exact forall₂_congr fun υ hυ => ihυ υ hυ
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ
-    have hlft : (Value.fnPtr n C (τs.map Value.eraseLayout) τ.eraseLayout).lifetimes =
-        (Value.fnPtr n C τs τ).lifetimes := by
-      have := Value.lifetimes_eraseLayout_eq (.fnPtr n C τs τ)
-      simpa only [Value.eraseLayout] using this
-    simp only [Value.eraseLayout]
-    rw [Value.AllLiveLifetimes_fnPtr, Value.AllLiveLifetimes_fnPtr, hlft]
-    constructor
-    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, fun τ' hτ' => ?_, ?_⟩
-      · exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
-          (by rw [Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
-      · exact ((ihop 0 (βs.map some)).2).mp (by rw [Value.eraseLayout_openLft]; exact hτ)
-    · rintro ⟨βs, hfr, hC, hτs, hτ⟩
-      refine ⟨βs, hfr, hC, fun x hx => ?_, ?_⟩
-      · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
-        rw [Value.openBody, ← Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
-      · rw [Value.openBody, ← Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).2).mpr hτ
+    intro n C τs τ ihs ih _ Γ
+    simp only [Value.eraseLayout, Value.AllLiveLifetimes_fnPtr, List.forall_mem_map, ih]
+    exact and_congr_right' (and_congr_left' (forall₂_congr fun τ' hτ' => ihs τ' hτ'))
 
 /-- Two fresh choices of opening lifetimes for a function pointer are exchanged
     by a permutation fixing the context and the pointer up to its layout
@@ -898,51 +807,75 @@ theorem fnPtr_fresh_swap_eraseLayout {Γ : LftCtx} {n : Nat} {C : List LftVarCon
     Value.eraseLayout_substLifetimes_eq_self fun x hx =>
       hfix x (Finset.mem_union_right _ (hτ x hx))⟩
 
-/-- `Γ ⊢ valid(fn …)` holds at every fresh choice of opening lifetimes. -/
+/-- `Γ ⊢ valid(fn …)` holds after opening the binder at any lifetimes valid in
+    the extended context. -/
 theorem Value.AllValidLifetimes.fnPtr_forall {Γ : LftCtx} {n : Nat}
     {C : List LftVarConstraint} {τs : List Value} {τ : Value}
-    (h : (Value.fnPtr n C τs τ).AllValidLifetimes Γ) {βs' : List Lifetime}
-    (hfr' : Fresh n βs' (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes)) :
-    LftVarConstraint.AllValid (Γ.addLives βs') (LftVarConstraint.openBody (βs'.map some) C) ∧
+    (h : (Value.fnPtr n C τs τ).AllValidLifetimes Γ) (βs' : List Lifetime) :
+    (∀ c ∈ LftVarConstraint.openBody (βs'.map some) C,
+        LftLiveOptV (Γ.addLives βs') c.shorter ∧ LftLiveOptV (Γ.addLives βs') c.longer) ∧
       (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).AllValidLifetimes (Γ.addLives βs')) ∧
       (τ.openBody (βs'.map some)).AllValidLifetimes (Γ.addLives βs') := by
-  obtain ⟨βs, hfr, hC, hτs, hτ⟩ := Value.AllValidLifetimes_fnPtr.mp h
-  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := fnPtr_fresh_swap_eraseLayout hfr hfr'
-  have hopen : ∀ x : Value, (x.substLifetimes ρ).eraseLayout = x.eraseLayout →
-      (x.openBody (βs.map some)).AllValidLifetimes (Γ.addLives βs) →
-      (x.openBody (βs'.map some)).AllValidLifetimes (Γ.addLives βs') := by
-    intro x hx hv
-    have := Value.AllValidLifetimes.substLifetimes ρ _ hv
-    rw [LftCtx.addLives_substLifetimes, Value.substLifetimes_openBody, hΓ, hβ] at this
-    rw [← Value.allValid_eraseLayout_iff] at this ⊢
-    rwa [Value.eraseLayout_openBody_congr _ hx] at this
-  refine ⟨?_, fun τ' hτ' => hopen τ' (hτsρ τ' hτ') (hτs τ' hτ'), hopen τ hτρ hτ⟩
-  have := LftVarConstraint.forall_substLifetimes ρ
-    (fun _ h => (LftLiveOpt.substLifetimes_iff ρ).mpr h) hC
-  rwa [fnPtr_fresh_swap_constraints hβ hCρ, LftCtx.addLives_substLifetimes, hΓ, hβ] at this
+  have hP : ∀ α, LftLiveOptV Γ α → LftLiveOptV (Γ.addLives βs') α := by
+    intro α hα
+    rcases α with _ | (a | b)
+    · exact LftLiveOptV_none
+    · exact LftLiveOptV_free.mpr (LftLive.addLives_iff.mpr (Or.inl (LftLiveOptV_free.mp hα)))
+    · exact LftLiveOptV_bound
+  have hβ : ∀ β ∈ βs'.map some, LftLiveOptV (Γ.addLives βs') (LftVar.ofOpt β) := by
+    intro β hβ
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hβ
+    exact LftLiveOptV_free.mpr (LftLive.addLives_iff.mpr (Or.inr hb))
+  obtain ⟨hC, hτs, hτ⟩ := Value.AllValidLifetimes_fnPtr.mp h
+  refine ⟨fun c hc => ?_, fun τ' hτ' => Value.allLifetimes_openLft hP hβ τ' (hτs τ' hτ') 0,
+    Value.allLifetimes_openLft hP hβ τ hτ 0⟩
+  have hα : ∀ α, LftLiveOptV Γ α →
+      LftLiveOptV (Γ.addLives βs') (α.bind (LftVar.openLft 0 (βs'.map some))) := by
+    intro α hα
+    rcases LftVar.bind_openLft_cases 0 (βs'.map some) α with he | ⟨β, hβm, he⟩
+    · rw [he]
+      exact hP α hα
+    · rw [he]
+      exact hβ β hβm
+  simp only [LftVarConstraint.openBody, LftVarConstraint.openLft, List.mem_map] at hc
+  obtain ⟨c₀, hc₀, rfl⟩ := hc
+  exact ⟨hα _ (hC c₀ hc₀).1, hα _ (hC c₀ hc₀).2⟩
 
-/-- `Γ ⊢ live(fn …)` holds at every fresh choice of opening lifetimes. -/
+/-- `Γ ⊢ live(fn …)` holds after opening the binder at lifetimes made live in
+    the extended context. -/
 theorem Value.AllLiveLifetimes.fnPtr_forall {Γ : LftCtx} {n : Nat}
     {C : List LftVarConstraint} {τs : List Value} {τ : Value}
-    (h : (Value.fnPtr n C τs τ).AllLiveLifetimes Γ) {βs' : List Lifetime}
-    (hfr' : Fresh n βs' (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes)) :
-    LftVarConstraint.AllLive (Γ.addLives βs') (LftVarConstraint.openBody (βs'.map some) C) ∧
+    (h : (Value.fnPtr n C τs τ).AllLiveLifetimes Γ) (βs' : List Lifetime) :
+    (∀ c ∈ LftVarConstraint.openBody (βs'.map some) C,
+        LftLiveNonemptyV (Γ.addLives βs') c.shorter ∧
+          LftLiveNonemptyV (Γ.addLives βs') c.longer) ∧
       (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).AllLiveLifetimes (Γ.addLives βs')) ∧
       (τ.openBody (βs'.map some)).AllLiveLifetimes (Γ.addLives βs') := by
-  obtain ⟨βs, hfr, hC, hτs, hτ⟩ := Value.AllLiveLifetimes_fnPtr.mp h
-  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := fnPtr_fresh_swap_eraseLayout hfr hfr'
-  have hopen : ∀ x : Value, (x.substLifetimes ρ).eraseLayout = x.eraseLayout →
-      (x.openBody (βs.map some)).AllLiveLifetimes (Γ.addLives βs) →
-      (x.openBody (βs'.map some)).AllLiveLifetimes (Γ.addLives βs') := by
-    intro x hx hv
-    have := Value.AllLiveLifetimes.substLifetimes ρ _ hv
-    rw [LftCtx.addLives_substLifetimes, Value.substLifetimes_openBody, hΓ, hβ] at this
-    rw [← Value.allLive_eraseLayout_iff] at this ⊢
-    rwa [Value.eraseLayout_openBody_congr _ hx] at this
-  refine ⟨?_, fun τ' hτ' => hopen τ' (hτsρ τ' hτ') (hτs τ' hτ'), hopen τ hτρ hτ⟩
-  have := LftVarConstraint.forall_substLifetimes ρ
-    (fun _ h => (LftLiveNonempty.substLifetimes_iff ρ).mpr h) hC
-  rwa [fnPtr_fresh_swap_constraints hβ hCρ, LftCtx.addLives_substLifetimes, hΓ, hβ] at this
+  have hP : ∀ α, LftLiveNonemptyV Γ α → LftLiveNonemptyV (Γ.addLives βs') α := by
+    intro α hα
+    rcases α with _ | (a | b)
+    · exact absurd hα LftLiveNonemptyV_none
+    · exact LftLiveNonemptyV_free.mpr
+        (LftLive.addLives_iff.mpr (Or.inl (LftLiveNonemptyV_free.mp hα)))
+    · exact LftLiveNonemptyV_bound
+  have hβ : ∀ β ∈ βs'.map some, LftLiveNonemptyV (Γ.addLives βs') (LftVar.ofOpt β) := by
+    intro β hβ
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hβ
+    exact LftLiveNonemptyV_free.mpr (LftLive.addLives_iff.mpr (Or.inr hb))
+  obtain ⟨hC, hτs, hτ⟩ := Value.AllLiveLifetimes_fnPtr.mp h
+  refine ⟨fun c hc => ?_, fun τ' hτ' => Value.allLifetimes_openLft hP hβ τ' (hτs τ' hτ') 0,
+    Value.allLifetimes_openLft hP hβ τ hτ 0⟩
+  have hα : ∀ α, LftLiveNonemptyV Γ α →
+      LftLiveNonemptyV (Γ.addLives βs') (α.bind (LftVar.openLft 0 (βs'.map some))) := by
+    intro α hα
+    rcases LftVar.bind_openLft_cases 0 (βs'.map some) α with he | ⟨β, hβm, he⟩
+    · rw [he]
+      exact hP α hα
+    · rw [he]
+      exact hβ β hβm
+  simp only [LftVarConstraint.openBody, LftVarConstraint.openLft, List.mem_map] at hc
+  obtain ⟨c₀, hc₀, rfl⟩ := hc
+  exact ⟨hα _ (hC c₀ hc₀).1, hα _ (hC c₀ hc₀).2⟩
 
 /-- `no_lifetime_for(Γ, fn …)` holds at every fresh choice of opening lifetimes. -/
 theorem Value.noLifetimeFor.fnPtr_forall {Γ : LftCtx} {n : Nat}
@@ -952,9 +885,20 @@ theorem Value.noLifetimeFor.fnPtr_forall {Γ : LftCtx} {n : Nat}
     LftVarConstraint.AllValid (Γ.addLives βs') (LftVarConstraint.openBody (βs'.map some) C) ∧
       (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).noLifetimeFor (Γ.addLives βs')) ∧
       (τ.openBody (βs'.map some)).noLifetimeFor (Γ.addLives βs') := by
-  obtain ⟨hC, hτs, hτ⟩ := (Value.noLifetimeFor_iff_allValid.mp h).fnPtr_forall hfr'
-  exact ⟨hC, fun τ' hτ' => Value.noLifetimeFor_iff_allValid.mpr (hτs τ' hτ'),
-    Value.noLifetimeFor_iff_allValid.mpr hτ⟩
+  obtain ⟨βs, hfr, hC, hτs, hτ⟩ := Value.noLifetimeFor_fnPtr.mp h
+  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := fnPtr_fresh_swap_eraseLayout hfr hfr'
+  have hopen : ∀ x : Value, (x.substLifetimes ρ).eraseLayout = x.eraseLayout →
+      (x.openBody (βs.map some)).noLifetimeFor (Γ.addLives βs) →
+      (x.openBody (βs'.map some)).noLifetimeFor (Γ.addLives βs') := by
+    intro x hx hv
+    have := Value.noLifetimeFor.substLifetimes ρ _ hv
+    rw [LftCtx.addLives_substLifetimes, Value.substLifetimes_openBody, hΓ, hβ] at this
+    rw [← Value.noLifetimeFor_eraseLayout_iff] at this ⊢
+    rwa [Value.eraseLayout_openBody_congr _ hx] at this
+  refine ⟨?_, fun τ' hτ' => hopen τ' (hτsρ τ' hτ') (hτs τ' hτ'), hopen τ hτρ hτ⟩
+  have := LftVarConstraint.forall_substLifetimes ρ
+    (fun _ h => (LftLiveOpt.substLifetimes_iff ρ).mpr h) hC
+  rwa [fnPtr_fresh_swap_constraints hβ hCρ, LftCtx.addLives_substLifetimes, hΓ, hβ] at this
 
 
 end BorrowCheck.BC

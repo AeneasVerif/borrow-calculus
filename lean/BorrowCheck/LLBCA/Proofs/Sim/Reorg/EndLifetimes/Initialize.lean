@@ -46,7 +46,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     Endable D Δ (Γ.killSet Alpha) Ω := by
   intro x v hp
   have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.killSet Alpha) :=
-    hall (x, v.toBC) (bindingsToBC_mem_named hp)
+    hall x v.toBC (bindingsToBC_mem_named hp)
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
@@ -196,7 +196,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
           (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩)
     · intro β hβ
-      exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
+      exact BC.LftDead.mem rfl (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   have hsame : Env.CyclicPairsSameFrame Ω := by
     constructor

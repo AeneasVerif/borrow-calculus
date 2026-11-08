@@ -2,13 +2,14 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCheckingMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
 theorem instantiate_env_conjugate_wellFormed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)
     (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
     (himages : ∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
@@ -26,7 +27,7 @@ theorem instantiate_env_conjugate_wellFormed
     images; the runtime input remains merely layout-related. -/
 theorem source_access_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved : Env}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved : Env}
     {ν₀ : SymbolId → SymbolId} {Ω Ω_a : BC.Env}
     {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)

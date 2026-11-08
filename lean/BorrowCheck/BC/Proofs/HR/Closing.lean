@@ -77,7 +77,8 @@ theorem LftVar.closedIn_sanitize (A : List Nat) (α : Option LftVar) :
     | some m =>
         simp only
         split
-        · simp [LftVar.ClosedIn, *]
+        · rename_i hi
+          exact (LftVar.LC_bound_iff A ⟨d, i⟩).mpr ⟨m, h, hi⟩
         · trivial
 
 theorem LftVar.sanitize_of_LC {A : List Nat} {α : Option LftVar} (h : LftVar.ClosedIn A α) :
@@ -85,13 +86,9 @@ theorem LftVar.sanitize_of_LC {A : List Nat} {α : Option LftVar} (h : LftVar.Cl
   rcases α with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
-  · simp only [LftVar.ClosedIn] at h
-    simp only [LftVar.sanitize]
-    cases hd : A[d]? with
-    | none => simp [hd] at h
-    | some m =>
-        simp only [hd] at h
-        simp [h]
+  · obtain ⟨m, hm, hi⟩ := (LftVar.LC_bound_iff A ⟨d, i⟩).mp h
+    simp only [LftVar.sanitize, hm]
+    simp [hi]
 
 @[simp] theorem LftVar.sanitize_none (A : List Nat) : LftVar.sanitize A none = none := rfl
 
@@ -611,7 +608,7 @@ theorem TypeDecl.sanitize_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : Stri
     (τs : List Value) :
     (T_d.fieldTypes n αs τs).map (Value.sanitize []) =
       T_d.fieldTypes n αs (τs.map (Value.sanitize [])) := by
-  simp only [TypeDecl.fieldTypes, List.map_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
   rw [Value.sanitize_substDecl T_d f [] (αs.map LftVar.ofOpt) τs
@@ -623,7 +620,7 @@ theorem TypeDecl.sanitize_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : Stri
 theorem Compat.sanitize_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
     (h : Compat D τ τ') : Compat D (τ.sanitize []) (τ'.sanitize []) := by
   induction h with
-  | refl he => subst he; exact .refl rfl
+  | refl he => subst he; exact .refl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
   | tuple h₀ h₁ hlen _ ih =>
@@ -672,12 +669,13 @@ theorem Compat.sanitize_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
       simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
       exact .adt rfl rfl hlenα (by simpa using hlen) (fun j hj => by
         simp only [List.getElem_map]; exact ih j (by simpa using hj))
-  | consAdt h₀ h₁ hd hlenα hlenτ _ hn hτf hlenυ _ ihτ ihυ =>
+  | consAdt h₀ h₁ hd hlenα hlenτ _ hn hτf hlenυ _ ihτ ihυ harity =>
       subst h₀ h₁ hτf
       simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
-      refine .consAdt rfl rfl hd hlenα (by simpa using hlenτ) (fun j hj => by
+      refine .consAdtOld rfl rfl hd hlenα (by simpa using hlenτ) (fun j hj => by
           simp only [List.getElem_map]; exact ihτ j (by simpa using hj)) hn
         (TypeDecl.sanitize_fieldTypes hD hd _ _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
+          (by simpa using harity)
       simp only [List.getElem_map]
       exact ihυ k (by simpa using hk)
   | @fnPtr _ _ n n' C C' τs τs' τ τ' γs γs' h₀ h₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
@@ -810,7 +808,7 @@ theorem Value.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
 theorem Value.compat_sanitize {D : DeclCtx} {τ : Value} (hc : τ.Closed) (A : List Nat) :
     Compat D τ (τ.sanitize A) := by
   rw [Value.sanitize_of_LC τ A (Value.closedIn_of_closed hc A)]
-  exact .refl rfl
+  exact .refl
 
 /-- A closed value is layout-equivalent to its sanitized form, which is itself. -/
 theorem Value.layoutEquivalent_sanitize {D : DeclCtx} (τ : Value) (A : List Nat)

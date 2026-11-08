@@ -295,18 +295,22 @@ theorem LftCtx.extend_simulation {Γ_d Γ : LftCtx} {f : Lifetime → Option Lif
     rw [LftCtx.mem_extendPre_live] at hx
     have hx₁ : x ∉ Γ_d.live := fun h => hx (Or.inl h)
     have hx₂ : x ∉ βs := fun h => hx (Or.inr h)
-    exact hLE.lftDead (hdead (a := some x) (.mem hx₁)) (hf x hx₂)
+    exact hLE.lftDead (hdead (a := some x) (.mem rfl hx₁)) (hf x hx₂)
   have hdeadPre' : ∀ {a : Option Lifetime}, LftDead (Γ_d.extendPre βs C) a →
       LftDead (Γ.extend γs (C.map (LftOptConstraint.bindMap f))) (a.bind f) := by
     intro a hd
     cases hd with
-    | mem hx => exact hdeadPre _ hx
-    | empty => exact .empty
+    | mem hdeq hx =>
+        cases hdeq
+        exact hdeadPre _ hx
+    | empty hdeq =>
+        cases hdeq
+        exact (.empty rfl)
   have hpre : ∀ {a b : Option Lifetime}, LftLe (Γ_d.extendPre βs C) a b →
       LftLe (Γ.extend γs (C.map (LftOptConstraint.bindMap f))) (a.bind f) (b.bind f) := by
     intro a b h
     induction h with
-    | refl heq => exact .refl (congrArg (·.bind f) heq)
+    | refl heq => exact .reflOld (congrArg (·.bind f) heq)
     | @assum u v hm =>
         rcases LftCtx.mem_extendPre_constraints hm with h | ⟨⟨c, hc, hs, hl⟩, -⟩
         · have hu : u ∉ βs := fun hu => hβ u hu (Γ_d.liveValid _ h).1
@@ -321,8 +325,11 @@ theorem LftCtx.extend_simulation {Γ_d Γ : LftCtx} {f : Lifetime → Option Lif
     intro a hd
     rw [LftCtx.extend_eq_killSet] at hd
     cases hd with
-    | empty => exact .empty
-    | @mem x hx =>
+    | empty hdeq =>
+        subst hdeq
+        exact (.empty rfl)
+    | @mem x hdeq hx =>
+        subst hdeq
         by_cases hxp : x ∈ (Γ_d.extendPre βs C).live
         · have hex : ∃ k ∈ Γ_d.extendKilled βs C,
               LftLe (Γ_d.extendPre βs C) (some x) (some k) := by
@@ -338,7 +345,7 @@ theorem LftCtx.extend_simulation {Γ_d Γ : LftCtx} {f : Lifetime → Option Lif
   intro a b h
   rw [LftCtx.extend_eq_killSet] at h
   induction h with
-  | refl heq => exact .refl (congrArg (·.bind f) heq)
+  | refl heq => exact .reflOld (congrArg (·.bind f) heq)
   | assum hm => exact hpre (.assum (Finset.mem_filter.mp hm).1)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (hdead' hd)

@@ -44,27 +44,29 @@ termination_by sizeOf v
 
 theorem Value.sourceDepth_succ
     {Γ : LftCtx} {v : Value} {n : Nat}
-    (hl : v.AllValidLifetimes Γ) (hd : v.sourceDepth = some (n + 1)) :
+    (hl : v.AllValidLifetimes Γ) (hlc : v.Closed) (hd : v.sourceDepth = some (n + 1)) :
     ∃ a p c b f, InitialLoanPath Γ v (.resLoan (some a) p c (some b) f) ∧
-      c.sourceDepth = some n ∧ (Value.resLoan (some a) p c (some b) f).AllValidLifetimes Γ := by
+      c.sourceDepth = some n ∧ (Value.resLoan (some a) p c (some b) f).AllValidLifetimes Γ ∧
+      (Value.resLoan (some a) p c (some b) f).Closed := by
   cases v with
   | symbolic | ifThenElse => simp [Value.sourceDepth] at hd
   | mutLoan a c =>
       cases a with
       | some a => simp only [Value.sourceDepth, reduceCtorEq] at hd
       | none =>
-          obtain ⟨a, p, c', b, f, hp, hc, hv⟩ := c.sourceDepth_succ hl.unfoldStep.2 hd
-          exact ⟨a, p, c', b, f, .mutLoan rfl .empty hp, hc, hv⟩
+          obtain ⟨a, p, c', b, f, hp, hc, hv, hvc⟩ := c.sourceDepth_succ hl.unfoldStep.2 hlc.2 hd
+          exact ⟨a, p, c', b, f, .mutLoan rfl (.empty rfl) hp, hc, hv, hvc⟩
   | shrLoan a c =>
-      obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hl.unfoldStep.1.closed
-      obtain ⟨a', p, c', b, f, hp, hc, hv⟩ := c.sourceDepth_succ hl.unfoldStep.2 hd
-      exact ⟨a', p, c', b, f, .shrLoan rfl hp, hc, hv⟩
+      obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
+      obtain ⟨a', p, c', b, f, hp, hc, hv, hvc⟩ := c.sourceDepth_succ hl.unfoldStep.2 hlc.2 hd
+      exact ⟨a', p, c', b, f, .shrLoan rfl hp, hc, hv, hvc⟩
   | resLoan a p c b f =>
       cases b with
       | none =>
-          obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hl.unfoldStep.1.closed
-          obtain ⟨a', p', c', b', f', hp, hc, hv⟩ := f.sourceDepth_succ hl.unfoldStep.2.2.2.2 hd
-          exact ⟨a', p', c', b', f', .resLoan (β := none) rfl .empty hp, hc, hv⟩
+          obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
+          obtain ⟨a', p', c', b', f', hp, hc, hv, hvc⟩ :=
+            f.sourceDepth_succ hl.unfoldStep.2.2.2.2 hlc.2.2.2.2 hd
+          exact ⟨a', p', c', b', f', .resLoan (β := none) rfl (.empty rfl) hp, hc, hv, hvc⟩
       | some b =>
           cases a with
           | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
@@ -73,7 +75,7 @@ theorem Value.sourceDepth_succ
               obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hd
               have he : k = n := by omega
               subst k
-              exact ⟨a, p, c, b, f, .refl rfl, hk, hl⟩
+              exact ⟨a, p, c, b, f, .refl rfl, hk, hl, hlc⟩
   | mutBorrow a p c | shrBorrow a c =>
       cases a with
       | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
@@ -107,31 +109,31 @@ theorem SharedSubtype.coherent_reserved_current
     have hl' := hl.unfoldStep
     rcases β with _ | β
     · have forward : SharedSubtype D Δ Γ (.resLoan α p₀ c₀ none f₀) f₀ :=
-        .transRule (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
-            (.refl rfl) (.refl rfl))
-          (.transRule (.sharedResLoanActivate rfl (β := none) rfl rfl .empty hh.1
+        .transRule (.resLoan (α' := none) rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl)
+            (.refl) (.refl))
+          (.transRule (.sharedResLoanActivate rfl (β := none) rfl rfl (.empty rfl) hh.1
               (hh.1.symm.trans hh.2.1))
-            (.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
+            (.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl) .refl))
       have hsf : SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c b f) := by
         rcases α with _ | α
-        · exact .transRule (.transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
-            (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) .empty hh.1
+        · exact .transRule (.transRule (.sharedMutLoanRightOld (α := none) rfl rfl rfl .refl)
+            (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) (.empty rfl) hh.1
               (hh.1.symm.trans hh.2.1))) hs
-        · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed) (by simp)
+        · exact absurd (hco.resLoan_empty_observer_var hl hw.closed.1) (by simp)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         coherent_reserved_current hD hh.2.2.2.2.1 hl'.2.2.2.2 (hco.mono forward) ha hsf
       exact ⟨current, he, hdepth, hwc, hlc, hcc, hsc,
         fun c' hc => .transRule forward (rebuild c' hc)⟩
     · have hwp : p.WellFormed D Δ := (Value.WellFormed.resLoan_iff.mp (hs.wf_fwd hD hw)).2.2.1
       obtain ⟨hα, hβ, hp, hc, hf⟩ :=
-        hs.live_reserved_current hD ha (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl'.2.1))
+        hs.live_reserved_current hD ha (LftLiveOpt.not_dead (BC.LftLiveOpt_some.mpr ((LftLiveOptV_free.mp hl'.2.1))))
       rcases α with _ | α
-      · exact ((LftDead.empty.leDead hα).not_live ha).elim
+      · exact (((LftDead.empty rfl).leDead hα).not_live ha).elim
       · exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
           hl'.2.2.2.1, hco.resLoan_current hl, hc,
           fun c' hc' => .sharedResLoan rfl rfl rfl hα hβ (hp hwp) hc'.of_empty_alpha hf⟩
-  · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .sharedMutLoanRight rfl rfl rfl
-      (.refl rfl)
+  · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .sharedMutLoanRightOld rfl rfl rfl
+      (.refl)
     have hd : LftDead Γ α := by
       by_contra hn
       have blocked : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan α child) :=
@@ -141,22 +143,22 @@ theorem SharedSubtype.coherent_reserved_current
       · exact hd.not_live ha
       · cases hobs.1
     have he : SharedSubtype D Δ Γ (.mutLoan α child) child :=
-      .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)
+      .mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl)
     rcases α with _ | α
     · obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         coherent_reserved_current hD (Value.WellFormed.mutLoan_iff.mp hw).1 hl.unfoldStep.2
           (hco.mono he) ha (.transRule hi hs)
       exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
-        fun c' hc => .mutLoanDeadLeft rfl rfl (by decide) hd (rebuild c' hc)⟩
+        fun c' hc => .mutLoanDeadLeftOld rfl rfl (by decide) hd (rebuild c' hc)⟩
     · exact (hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.1)).elim
-  · have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .sharedShrLoanLeft rfl rfl rfl
-        (.refl rfl)
+  · have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRightOld rfl rfl (.refl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .sharedShrLoanLeftOld rfl rfl rfl
+        (.refl)
     obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
       coherent_reserved_current hD (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2
         (hco.mono he) ha (.transRule hi hs)
     exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
-      fun c' hc => .sharedShrLoanLeft rfl rfl rfl (rebuild c' hc)⟩
+      fun c' hc => .sharedShrLoanLeftOld rfl rfl rfl (rebuild c' hc)⟩
 termination_by sizeOf source
 
 /-- The target's lifetimes are valid: a bound lifetime at the root of its
@@ -169,26 +171,29 @@ theorem SharedSubtype.sourceDepth
     (hco : AccessCoherent D Δ Γ source)
     (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n) :
     source.sourceDepth = some n := by
+  have hlct : target.Closed := (hs.closed_iff hD).mp hw.closed
   induction n generalizing source target with
   | zero =>
       exact (source.sourceDepth_zero_iff).mpr
-        (hs.constructor_head hls hlt ((target.sourceDepth_zero_iff).mp hd))
+        (hs.constructor_head hls hw.closed hlt hlct ((target.sourceDepth_zero_iff).mp hd))
   | succ n ih =>
-      obtain ⟨a, p, c, b, f, hp, hc, hlroot⟩ := target.sourceDepth_succ hlt hd
+      obtain ⟨a, p, c, b, f, hp, hc, hlroot, hcroot⟩ := target.sourceDepth_succ hlt hlct hd
       obtain ⟨a, rfl⟩ : ∃ a', a = .free a' := by
-        rcases a with a | k
+        rcases a with a | ⟨d, i⟩
         · exact ⟨a, rfl⟩
-        · exact (LftLiveOptV_bound hlroot.unfoldStep.1).elim
+        · obtain ⟨hd0, _⟩ := hcroot.1
+          exact absurd hd0 (Nat.not_lt_zero _)
       obtain ⟨b, rfl⟩ : ∃ b', b = .free b' := by
-        rcases b with b | k
+        rcases b with b | ⟨d, i⟩
         · exact ⟨b, rfl⟩
-        · exact (LftLiveOptV_bound hlroot.unfoldStep.2.1).elim
+        · obtain ⟨hd0, _⟩ := hcroot.2.2.2.1
+          exact absurd hd0 (Nat.not_lt_zero _)
       have hview : BC.SharedSubtype _ _ _ _ _ := SubtypeM.transRule hs (hp.toShared (hs.wf_fwd hD
           hw))
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         hview.coherent_reserved_current (b := some b) hD hw hls hco
           (LftLiveOptV_free.mp hlroot.unfoldStep.1)
-      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc
+      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc hcroot.2.2.1
       rw [hdepth, hcurrent]
       rfl
 

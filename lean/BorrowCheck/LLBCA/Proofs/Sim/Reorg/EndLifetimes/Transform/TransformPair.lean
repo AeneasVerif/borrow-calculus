@@ -58,7 +58,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · subst j
           simpa [List.getElem_map, List.getElem_set, hi, hget] using
             h.subtypeBack.mono hΓΓ'
-        · exact .refl (by
+        · exact .reflOld (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
@@ -174,7 +174,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         by_cases hji : j = i
         · subst j
           simpa [List.getElem_set, hi, hget] using h.subtypeBack
-        · exact .refl (by
+        · exact .reflOld (by
             simp [List.getElem_set_ne (fun heq => hji heq.symm)]))
     sharedView := h.tuple_sharedView hD hlookup htargetWf
     placeEval := ?_
@@ -291,7 +291,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
@@ -309,7 +309,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.tuple_root_or_field with
@@ -337,7 +337,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, α, τ_p, current,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.tuple_root_or_field with
@@ -383,7 +383,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun hview => hview,
+          rfl, .refl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
             fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩⟩
   · constructor
@@ -421,7 +421,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, α, τ,
           .fieldTuple rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · intro huniq Q Q' visR visR' ℓ α α' inner inner' hread hread'
     have hsourceUnique : source.SharedLoanUnique := by
       intro R R' visS visS' k β β' value value' hsource hsource'
@@ -597,17 +597,17 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
   cases cons with
   | false =>
       cases αs with
-      | none => exact .refl (by simp only [Value.toBC])
-      | some lfts => exact .refl (by simp only [Value.toBC])
+      | none => exact .reflOld (by simp only [Value.toBC])
+      | some lfts => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+      refine .cons rfl rfl rfl (fun _ _ => .refl)
         (by simp) (fun k hk => ?_)
       by_cases hki : k = i
       · subst k
         simpa [List.getElem_map, List.getElem_set, hi, hget] using
           h.subtypeBack.mono hΓΓ'
-      · exact .refl (by
+      · exact .reflOld (by
           simp [List.getElem_map,
             List.getElem_set_ne (fun heq => hki heq.symm)])
 
@@ -665,16 +665,16 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
       refine .adt rfl hτv hd hα hlenτ hcompat hm hfield (by simpa using hlen)
-        (fun j hj hj' => ?_)
+        (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
-        have hcomponent := hcomponents i (by simpa using hi) (by simpa using hj')
+        have hcomponent := hcomponents i (by simpa using hi)
         rw [hget] at hcomponent
         simpa [List.getElem_set, hi] using
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
-          hcomponents j (by simpa using hjSource) hj'
+          hcomponents j (by simpa using hjSource)
   | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
@@ -867,7 +867,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with
@@ -885,7 +885,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.adt_root_or_field with
@@ -913,7 +913,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, α, τ_p, current,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.adt_root_or_field with
@@ -959,7 +959,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun hview => hview,
+          rfl, .refl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
             fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩⟩
   · constructor
@@ -997,7 +997,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, α, τ,
           .fieldAdt rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · intro huniq Q Q' visR visR' ℓ α α' inner inner' hread hread'
     have hsourceUnique : source.SharedLoanUnique := by
       intro R R' visS visS' k β β' value value' hsource hsource'

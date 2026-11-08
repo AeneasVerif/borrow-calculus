@@ -71,14 +71,14 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
   induction h with
   | lit h h' =>
       subst h h'
-      exact fun hw => ⟨hw, .refl rfl⟩
+      exact fun hw => ⟨hw, .refl⟩
   | var h h' _ ih =>
       subst h h'
       intro hw
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       obtain ⟨hnew, hcomp⟩ := ih hv
       simp only [Value.toBC]
-      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl rfl⟩
+      exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl⟩
   | @tuple v v' vs vs' h h' hlen _ ih =>
       subst h h'
       intro hw
@@ -330,7 +330,7 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       have hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (vs'.map Value.toBC) := by
         refine List.forall₂_iff_get.mpr ⟨by simp [hlen], fun i h₁ h₂ => ?_⟩
         simpa only [List.get_eq_getElem, List.getElem_map] using (hc i (by simpa using h₁)).2
-      exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2
+      exact adt_weak_compat hD hw rfl (fun _ _ => .refl) hnew hcomp hw.2.2
   | @adt v v' T n αs τs τs' vs vs' h h' hτs hlen _ ih =>
       subst h h'
       intro hw
@@ -352,13 +352,13 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         exact bc_wf hD he (hw.2.2 τ hτ)
   | botNone h h' =>
       subst h h'
-      exact fun hw => ⟨hw, .refl rfl⟩
+      exact fun hw => ⟨hw, .refl⟩
   | botSome h h' _ ih =>
       subst h h'
       intro hw
       obtain ⟨hnew, hchild⟩ := ih hw.2.1
       simp only [Value.toBC]
-      exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl rfl⟩
+      exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl⟩
   | fnPtr h h' hfn' hfn₀' =>
       subst h h'
       intro hw
@@ -376,10 +376,10 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         cases bit with
         | false =>
             simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .ifThenElse rfl hw.2.2.1.symm (.refl rfl)
+            exact .ifThenElse rfl hw.2.2.1.symm (.refl)
         | true =>
             simp only [Value.toBC, ↓reduceIte]
-            exact .ifThenElse rfl (.refl rfl) hw.2.2.1.symm
+            exact .ifThenElse rfl (.refl) hw.2.2.1.symm
       exact ⟨hnew, hview.trans hchild⟩
   | @ifThenElseOther v v' s' bit v₀ v'₀ τ_i_0 τ'_i_0 τ τ' h hs h' _ hi' hτ' ih =>
       subst h h'
@@ -391,10 +391,10 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         cases bit with
         | false =>
             simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .ifThenElse rfl hw.2.2.1.symm (.refl rfl)
+            exact .ifThenElse rfl hw.2.2.1.symm (.refl)
         | true =>
             simp only [Value.toBC, ↓reduceIte]
-            exact .ifThenElse rfl (.refl rfl) hw.2.2.1.symm
+            exact .ifThenElse rfl (.refl) hw.2.2.1.symm
       have hnewView : (Value.ifThenElse s' bit v'₀ τ'_i_0 τ').WeakWellFormed D Δ :=
         ⟨hnew, bc_wf hD hτ' hw.2.1, hchild.symm.trans (hw.2.2.1.trans hc),
           hi.symm.trans (hw.2.2.2.1.trans hc), bc_wf hD hi' hw.2.2.2.2⟩
@@ -402,10 +402,10 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         cases bit with
         | false =>
             simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .ifThenElse rfl hnewView.2.2.1.symm (.refl rfl)
+            exact .ifThenElse rfl hnewView.2.2.1.symm (.refl)
         | true =>
             simp only [Value.toBC, ↓reduceIte]
-            exact .ifThenElse rfl (.refl rfl) hnewView.2.2.1.symm
+            exact .ifThenElse rfl (.refl) hnewView.2.2.1.symm
       exact ⟨hnewView, hview.trans (hchild.trans hout.symm)⟩
 
 /-- An arbitrary expansion keeps the instantiated layout (`metadata_layout` for the

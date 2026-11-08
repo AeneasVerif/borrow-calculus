@@ -24,8 +24,9 @@ private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
     (hΓ : BC.LftLiveOpt Γ α) (hΞ : BC.LftLiveOpt Ξ α) :
     BC.LftLiveOpt (liveIntersection Γ Ξ) α := by
   rcases α with _ | α
-  · trivial
-  · exact live_intersection hΓ hΞ
+  · exact Or.inl rfl
+  · exact BC.LftLiveOpt_some.mpr
+      (live_intersection (BC.LftLiveOpt_some.mp hΓ) (BC.LftLiveOpt_some.mp hΞ))
 
 
 theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}

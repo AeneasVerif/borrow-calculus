@@ -121,76 +121,20 @@ $
     #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$).
 $
 
-*Definition (all lifetimes are valid):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
+*Definition (validity and liveness of lifetimes in a type):*
+$#jallvalid($Gamma$, $tau$)$ means that every lifetime
 occurring in the type $tau$ is _valid_ under $Gamma$ (be careful: it doesn't mean the lifetimes
-are _live_: the type may use $emptyset$).
-This predicate ignores layout annotations (e.g., the type inside $bot$ and the type arguments of
-unfolded constructors).
-$
-  #jallvalid($Gamma$, $tau_"lit"$) &::= top \
-  #jallvalid($Gamma$, $a$) &::= top \
-  #jallvalid($Gamma$, $(#ov($tau_i$))$)
-    &::= forall i. #jallvalid($Gamma$, $tau_i$) \
-  #jallvalid($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$)
-      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$) \
-  #jallvalid($Gamma$, $#tshrb($alpha^?$, $tau$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$) \
-  #jallvalid($Gamma$, $#tmutl($alpha^?$, $tau$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tshrl($alpha^?$, $tau$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
-    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
-      and #jallvalid($Gamma$, $tau_f$) \
-  #jallvalid($Gamma$, $#tbox($tau$)$) &::= #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
-    &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
-      and forall j. #jallvalid($Gamma$, $tau_j$) \
-  #jallvalid($Gamma$,
-      $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
-    &::= forall k. #jallvalid($Gamma$, $upsilon_k$) \
-  #jallvalid($Gamma$, $#tbot($tau$)$) &::= top \
-  #jallvalid($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
-  #jallvalid($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
-    &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$)
-$
-$
-  & #jallvalid($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
-  & quad #pfreshv($n$, $#ov($beta$)$,
-        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$)$) \
-  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $cal(C)$)$) \
-  & quad and (forall i. #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
-  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
-$
-See @sec-bound-lifetimes for the definition of $#pfreshv($n$, $#ov($beta$)$, $X$)$.
+are _live_: the type may use $emptyset$), ignoring layout annotations (e.g., the type
+inside $bot$ and the type arguments of unfolded constructors).
 
-We define $#jalllive($Gamma$, $tau$)$ (all lifetimes are live) similarly to
-$#jallvalid($Gamma$, $tau$)$: every lifetime occurring in $tau$ must
-be _live_ (rather than valid) under $Gamma$. For function pointers, it includes
-the lifetimes referenced in the lifetime constraints:
-$
-  #jalllive($Gamma$, $cal(C)$) ::= forall (alpha^? <= beta^?) in cal(C). thin
-    #jlftlive($Gamma$, $alpha^?$) and #jlftlive($Gamma$, $beta^?$)
-$
-$
-  & #jalllive($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
-  & quad #pfreshv($n$, $#ov($beta$)$,
-        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$)$) \
-  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $cal(C)$)$) \
-  & quad and (forall i. #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
-  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
-$
+We write $alpha^? in tau$ when $alpha^?$ occurs in $tau$, ignoring
+layout annotations.
 
-We lift $#jallvalid($Gamma$, $tau$)$ to lists of types pointwise, and to environments by:
-$
-  #jallvalid($Gamma$, $Omega$)
-  &::= forall (x arrow.r.bar tau) in Omega, #jallvalid($Gamma$, $tau$).
-$
+We define $#jalllive($Gamma$, $tau$)$ (all lifetimes are live) similarly: every lifetime
+occurring in $tau$ must be _live_ under $Gamma$ (in particular, $tau$ may not use $emptyset$).
+
+We lift $#jallvalid($Gamma$, $tau$)$ and $#jalllive($Gamma$, $tau$)$ to lists of
+types and to environments.
 
 === Killing lifetimes <sec-lft-ctx-kill>
 

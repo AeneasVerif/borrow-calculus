@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 public import BorrowCheck.BC.Proofs.HR.ReorgLCv
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -88,9 +89,10 @@ theorem env_substSymbols_substLifetimes (ρ : SymbolId → SymbolId)
 theorem env_allValid_substSymbols {Ξ : BC.LftCtx} {Ω : BC.Env}
     (ρ : SymbolId → SymbolId) (h : BC.Env.AllValidLifetimes Ξ Ω) :
     BC.Env.AllValidLifetimes Ξ (Ω.substSymbols ρ) := by
-  intro p hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (allValidLifetimes_substSymbols ρ Ξ q.2).mpr (h q hq)
+  intro x τ hp
+  obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+  exact (allValidLifetimes_substSymbols ρ Ξ q.2).mpr (h q.1 q.2 hq)
 
 theorem directReorg_renameSymbols
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -161,7 +163,7 @@ theorem reorg_renameSymbols
         obtain ⟨hr, hf, hw'⟩ := ih hw
         exact ⟨hr.tail (directReorg_renameSymbols hρ hD hw' hstep),
           (directReorg_frozen_eq hstep).trans hf, directReorg_wellFormed_full hD hstep hw'⟩
-  exact key h hw
+  exact key h.toRTG hw
 
 theorem reorg_prepare
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -176,6 +178,7 @@ theorem reorg_prepare
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       PreparedSourceNamespace F K (Ω'.substSymbols ρ) := by
   have hrefl : BC.EnvSubtype D Δ Ξ Ω Ω := by
+    apply BC.EnvSubtype.iff_forall₂.mpr
     apply List.forall₂_same.mpr
     intro p hp
     exact ⟨rfl, BC.Subtype.refl' p.2⟩
@@ -191,12 +194,12 @@ theorem reorg_prepare
     exact hρ.2.2 t hf
   · exact Finset.disjoint_left.mp hp (Finset.mem_union_right Ω.symbols hs) hf
 
-theorem value_subst_avoids {σ : BC.Subst} {s : SymbolId}
+theorem value_subst_avoids {σ : BC.RenSubst} {s : SymbolId}
     (hσ : ∀ a, s ∉ (σ.applyTy a).symbols) (v : BC.Value)
     (hv : s ∉ v.symbols) : s ∉ (v.subst σ).symbols := by
   induction v using BC.Value.induct generalizing σ with
   | lit => simp only [BC.Value.subst, BC.Value.symbols, Finset.notMem_empty, not_false_eq_true]
-  | var a => simpa only [BC.Value.subst, BC.Subst.applyTy] using hσ a
+  | var a => simpa only [BC.Value.subst, BC.RenSubst.applyTy, BC.RenSubst.toSubst_ty] using hσ a
   | bot => simp only [BC.Value.subst, BC.Value.symbols, Finset.notMem_empty, not_false_eq_true]
   | symbolic => simpa only [BC.Value.subst] using hv
   | mutBorrow α p c ihp ihc =>
@@ -253,7 +256,7 @@ theorem value_subst_avoids {σ : BC.Subst} {s : SymbolId}
           (.inr ⟨w, hw, hs⟩))) hs
   | fnPtr n C τs τ ihs ih =>
       have hσ' : ∀ a, s ∉ (σ.shift.applyTy a).symbols := fun a => by
-        simpa only [BC.Subst.shift, BC.Subst.applyTy, BC.Value.symbols_shiftLft] using hσ a
+        simpa only [BC.RenSubst.shift, BC.RenSubst.applyTy, BC.Value.symbols_shiftLft] using hσ a
       simp only [BC.Value.subst, BC.Value.symbols, Finset.mem_union, not_or] at hv ⊢
       refine ⟨?_, ih hσ' hv.2⟩
       intro hs
@@ -264,7 +267,7 @@ theorem value_subst_avoids {σ : BC.Subst} {s : SymbolId}
         exact ihs w hw hσ' (fun hs => hv.1 ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr
           (.inr ⟨w, hw, hs⟩))) hs
 
-theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}
+theorem env_subst_avoids {σ : BC.RenSubst} {s : SymbolId} {Ω : BC.Env}
     (hσ : ∀ a, s ∉ (σ.applyTy a).symbols) (hΩ : s ∉ Ω.symbols) :
     s ∉ (substEnv σ Ω).symbols := by
   intro hs
@@ -284,13 +287,13 @@ theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}
     lifetime-only SubstFresh is not a symbol-freshness premise. -/
 theorem callee_directReorg
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -413,13 +416,13 @@ alias callee_directReorg_checking := callee_directReorg
     and value premises from preservation rather than assuming them. -/
 theorem callee_reorg_preserving_source
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -455,17 +458,17 @@ theorem callee_reorg_preserving_source
         intro α ha
         rw [directReorg_frozen_eq hstep]
         exact hs' α ha
-  exact key h hsig hwΩ
+  exact key h.toRTG hsig hwΩ
 
 theorem callee_reorg
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -488,7 +491,7 @@ alias callee_reorg_checking := callee_reorg
     map or frame claim. Caller-image avoidance is derived from original support. -/
 theorem callee_prepared_reorg
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env}
     {ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
@@ -496,7 +499,7 @@ theorem callee_prepared_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)

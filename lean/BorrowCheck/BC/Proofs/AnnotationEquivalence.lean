@@ -24,7 +24,7 @@ theorem FunDecl.sig_eraseLayout_congr (f_d : FunDecl) (γs : List Lifetime)
     (αs : List (Option Lifetime)) {τs τs' : List Value}
     (h : τs.map Value.eraseLayout = τs'.map Value.eraseLayout) :
     (f_d.sig γs αs τs).eraseLayout = (f_d.sig γs αs τs').eraseLayout := by
-  simp only [FunDecl.sig, Value.eraseLayout, Value.closeBody, List.map_map, Function.comp_def,
+  simp only [FunDecl.sig_eq, Value.eraseLayout, Value.closeBody, List.map_map, Function.comp_def,
     Value.eraseLayout_closeLft,
     Value.eraseLayout_substDecl_congr f_d.binders _ (αs.map LftVar.ofOpt) τs τs' h]
 
@@ -34,7 +34,7 @@ theorem FunDecl.sig_eraseAllLfts_congr (f_d : FunDecl) {γs γs' : List Lifetime
     (hγ : γs.length = γs'.length) (αs αs' : List (Option Lifetime)) {τs τs' : List Value}
     (h : τs.map Value.eraseAllLfts = τs'.map Value.eraseAllLfts) :
     (f_d.sig γs αs τs).eraseAllLfts = (f_d.sig γs' αs' τs').eraseAllLfts := by
-  simp only [FunDecl.sig, Value.eraseAllLfts, Value.closeBody, List.map_map, Function.comp_def,
+  simp only [FunDecl.sig_eq, Value.eraseAllLfts, Value.closeBody, List.map_map, Function.comp_def,
     Value.eraseAllLfts_closeLft, hγ,
     Value.eraseAllLfts_substDecl_congr f_d.binders _ (αs.map LftVar.ofOpt)
       (αs'.map LftVar.ofOpt) τs τs' h]

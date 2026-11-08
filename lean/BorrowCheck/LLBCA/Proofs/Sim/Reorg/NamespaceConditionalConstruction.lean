@@ -675,7 +675,7 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hrw := hwf.bindingsWf (binder, root) (List.mem_of_getElem? hq)
         have hcw := hrw.mutRead hc
         have hnew : (Value.ifThenElse s b current τ τ).WellFormed D Δ Γ ∅ :=
-          ⟨hcw, hτ, hcompat, .refl rfl, hτ⟩
+          ⟨hcw, hτ, hcompat, .refl, hτ⟩
         have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
           cases b with
           | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
@@ -853,7 +853,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [hto]
     exact hcompat.substSymbolsRec
       (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
-      (access_toBCWithSymbols_valid η hinv.core.wellFormedAndLive hplace).toLCv
+      (BC.Value.ClosedIn.toLCv (access_toBCWithSymbols_closed η hinv.core.wellFormedAndLive hplace))
       (BC.Value.ClosedIn.toLCv hwf.closed) η.symm
   have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
   have hwf₀ := hwf.substSymbols η.symm

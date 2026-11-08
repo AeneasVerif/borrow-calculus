@@ -603,7 +603,9 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
     declaration, at lifetime arguments that are not dead and with endable
     forget-selected arguments (`doc/Proofs/llbca.typ`, § Reorganizations). The
     declaration's lifetime context `lifetimes ∪ lifetimeConstraints` is
-    `T_d.lftCtx hc`, which needs the consistency proof `hc`. -/
+    `T_d.lftCtx hc`, which needs the consistency proof `hc`. The substitution
+    `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j}` is
+    `T_d.substParams αs τs`. -/
 @[typst "pinstforgettable" [true, true, true, true] false]
 def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Value) : Prop :=
   ∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Value) (Α_d : BC.LftSet) (inside : Bool)
@@ -615,7 +617,7 @@ def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Valu
     (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
     (∀ j (hj : j < τs.length), T_d.forgetClause j = true →
       BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
-    τ = τ_d.substDecl T_d (αs.map BC.LftVar.ofOpt) τs
+    τ = BC.Value.subst (T_d.substParams αs τs) τ_d
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable, forgettable or
     instantiated forgettable supertype, forgettable at `inside = true` as in the
@@ -956,64 +958,70 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Runtime lifetime cleanup in the supplied target context `Γ`.
 
-    As for `Reorg` below, the reference states reflexivity and transitivity as
-    rules of the judgement; here the judgement is the reflexive-transitive
-    closure of the direct rules above. -/
+    The reference states reflexivity and transitivity as rules of the
+    judgement; here the judgement is the reflexive-transitive closure of the
+    direct rules above. -/
 @[typst "jreorgend" [true, true, true, true, true]]
 def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
-@[rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg",
+/-- The reorganization judgement `𝒟, Δ ⊢ Γ, Ω ⇛ Γ', Ω'` (`doc/Proofs/llbca.typ`). -/
+@[rules "LLBCα reorganization rules", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
-inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
-  /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
-     the environment being left untouched. -/
-  | equiv :
+inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Env → LftCtx → Env → Prop where
+  /-- Reorg-Refl -/
+  | refl : ∀ {Γ : LftCtx} {Ω : Env},
+      Reorg D Δ Γ Ω Γ Ω
+  /-- Reorg-Trans -/
+  | trans : ∀ {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env},
+      Reorg D Δ Γ Ω Γ₁ Ω₁ →
+      Reorg D Δ Γ₁ Ω₁ Γ' Ω' →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Equiv: a lifetime context may be replaced by an equivalent one,
+      the environment being left untouched. -/
+  | equiv : ∀ {Γ Γ' : LftCtx} {Ω : Env},
       BC.LftCtx.Le Γ Γ' →
       BC.LftCtx.Le Γ' Γ →
-      Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | freshLifetime : ∀ {α : Lifetime},
-      (hfresh : Γ.fresh α) →
-      Γ' = Γ.addLive α →
-      Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | addConstraint : ∀ {α β : Lifetime},
+      Reorg D Δ Γ Ω Γ' Ω
+  /-- Reorg-FreshLifetime -/
+  | freshLifetime : ∀ {Γ : LftCtx} {Ω : Env} {α : Lifetime},
+      (hfresh : α ∉ Γ) →
+      Reorg D Δ Γ Ω (Γ.addLive α) Ω
+  /-- Reorg-AddConstraint -/
+  | addConstraint : ∀ {Γ : LftCtx} {Ω : Env} {α β : Lifetime},
       (hα : LftLive Γ α) →
       (hβ : LftLive Γ β) →
-      Γ' = Γ.addConstraint ⟨α, β⟩ →
-      Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
-     collapses the single non-frozen lifetime `α` onto `β` and fixes every
-     other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
-  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {α β : Lifetime},
+      Reorg D Δ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω
+  /-- Reorg-CollapseLifetimes. See `BC.Reorg.collapseLifetimes`: `σ`
+      collapses the single non-frozen lifetime `α` onto `β` and fixes every
+      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
+  | collapseLifetimes : ∀ {Γ : LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
+      {α β : Lifetime},
       (hmap : σ α = β) →
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
-      Γ' = BC.LftCtx.substLifetimes σ Γ →
-      Ω' = Env.substLifetimes σ Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | substLifetimes : ∀ {σ : Lifetime → Lifetime},
+      Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) (Env.substLifetimes σ Ω)
+  /-- Reorg-SubstLifetimes -/
+  | substLifetimes : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
       (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
       BC.LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | subtype :
-      Γ' = Γ →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Subtype -/
+  | subtype : ∀ {Γ : LftCtx} {Ω Ω' : Env},
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      Reorg D Δ Γ Ω Γ Ω'
   /-- Reorg-EnlargeCyclicSets -/
-  | enlargeCyclicSets :
+  | enlargeCyclicSets : ∀ {Γ : LftCtx} {Ω Ω' : Env},
       EnlargeCyclicSets Γ Ω Ω' →
-      Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | endLifetimes : ∀ {Α : Finset Lifetime} {Ω_e : Env},
+      Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-EndLifetimes -/
+  | endLifetimes : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {Α : Finset Lifetime} {Ω_e : Env},
       BC.NoOutliveFrozen Γ Α →
       Env.EndableDying D Δ (Γ.killSet Α) Ω →
       Γ' = Γ.killSet Α →
@@ -1023,49 +1031,35 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          which is exactly the simulation invariant's own requirement. -/
       Ω_e.ClosedCycles →
       Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | freshSymbolic : ∀ {s : SymbolId} {p : BC.Place} {π : Path}
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-FreshSymbolic -/
+  | freshSymbolic : ∀ {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolId} {p : BC.Place} {π : Path}
       {q : Option (SymbolId × Bool)} {v_lit : Literal},
       s ∉ Ω.symbols →
       Place Γ Ω p .mut (.lit q v_lit) π →
       (q = none ∨ ∃ s₀, q = some (s₀, false)) →
       EnvWrite Ω π (.lit (some (s, true)) v_lit) Ω' →
-      Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-AddIfThenElse-True -/
+  | addIfThenElseTrue : ∀ {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolId} {p p' : BC.Place}
+      {π π' : Path} {v : Value} {τ' : BC.Value} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s true v τ' τ') Ω' →
-      Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-  | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-AddIfThenElse-False -/
+  | addIfThenElseFalse : ∀ {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolId} {p p' : BC.Place}
+      {π π' : Path} {v : Value} {τ' : BC.Value} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s false v τ' τ') Ω' →
-      Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
-
-/-- The full reorganization judgement.
-
-    The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
-    judgement itself. Here the judgement is instead the reflexive-transitive
-    closure of the direct rules above, so those two have no constructor of their
-    own and do not appear in the generated document. The two presentations are
-    equivalent. -/
-@[typst "jreorg" [true, true, true, true, true, true]]
-def Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
-  Relation.ReflTransGen
-    (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2)
-    (Γ, Ω) (Γ', Ω')
+      Reorg D Δ Γ Ω Γ Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.EndLifetimes.lit
@@ -1121,17 +1115,19 @@ attribute [docRule "ReservedLoan-Keep"] DirectReorgEnd.resLoanKeep
 attribute [docRule "ActivatedReservedLoan"] DirectReorgEnd.activatedResLoan
 attribute [docRule "EnlargeCyclicSets"] DirectReorgEnd.enlargeCyclicSets
 
-attribute [docRule "Equiv"] DirectReorg.equiv
-attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
-attribute [docRule "AddConstraint"] DirectReorg.addConstraint
-attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
-attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
-attribute [docRule "Subtype"] DirectReorg.subtype
-attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets
-attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
-attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic
-attribute [docRule "AddIfThenElse-True"] DirectReorg.addIfThenElseTrue
-attribute [docRule "AddIfThenElse-False"] DirectReorg.addIfThenElseFalse
+attribute [docRule "Refl"] Reorg.refl
+attribute [docRule "Trans"] Reorg.trans
+attribute [docRule "Equiv"] Reorg.equiv
+attribute [docRule "FreshLifetime"] Reorg.freshLifetime
+attribute [docRule "AddConstraint"] Reorg.addConstraint
+attribute [docRule "CollapseLifetimes"] Reorg.collapseLifetimes
+attribute [docRule "SubstLifetimes"] Reorg.substLifetimes
+attribute [docRule "Subtype"] Reorg.subtype
+attribute [docRule "EnlargeCyclicSets"] Reorg.enlargeCyclicSets
+attribute [docRule "EndLifetimes"] Reorg.endLifetimes
+attribute [docRule "FreshSymbolic"] Reorg.freshSymbolic
+attribute [docRule "AddIfThenElse-True"] Reorg.addIfThenElseTrue
+attribute [docRule "AddIfThenElse-False"] Reorg.addIfThenElseFalse
 
 end BorrowCheck.LLBCA
 

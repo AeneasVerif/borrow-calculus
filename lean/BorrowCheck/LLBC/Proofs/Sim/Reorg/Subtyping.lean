@@ -746,7 +746,7 @@ private theorem subtype_value_deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
   apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
   · simp only [Value.toBC]
-    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
+    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', BC.LftVar.closedIn_bind_free _ _⟩
   · simp only [Value.AnnotationsWf]
     exact ⟨hw', ha.2⟩
   · intro T tag cons αs ts vs he
@@ -788,7 +788,7 @@ private theorem subtype_value_deadShrBorrowValue {D : BC.DeclCtx} {Δ : TyVarCtx
   apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
     hparent hm (.deadShrBorrowSome rfl hr) hrel hcg.layout
   · simp only [Value.toBC]
-    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
+    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', BC.LftVar.closedIn_bind_free _ _⟩
   · simp only [Value.AnnotationsWf]
     exact ⟨hw', fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
   · intro T tag cons αs ts vs he
@@ -1164,7 +1164,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hlast
       | true =>
           simp only [Value.toBC]
-          exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, by simp [BC.LftVar.ClosedIn]⟩
+          exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, trivial⟩
     have hann : (Value.mutLoan vis' ℓ α₀ β τ_f ts').AnnotationsWf D Δ.toBC := by
       simpa only [Value.AnnotationsWf] using And.intro ha.1 hts
     have hr' : ToLLBC D Δ (.mutLoan vis' ℓ α₀ β τ_f ts') w := by
@@ -1194,7 +1194,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hlast
       | true =>
           simp only [Value.toBC]
-          exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, by simp [BC.LftVar.ClosedIn]⟩
+          exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, BC.LftVar.closedIn_bind_free _ _⟩
     have hann : (Value.cyclicMutLoan vis' ℓ Α_c β τ_f ts').AnnotationsWf D Δ.toBC := by
       simpa only [Value.AnnotationsWf] using And.intro ha.1 hts
     have hr' : ToLLBC D Δ (.cyclicMutLoan vis' ℓ Α_c β τ_f ts') w := by
@@ -1226,7 +1226,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hτ', by simp [BC.LftVar.ClosedIn]⟩
+      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hτ', BC.LftVar.closedIn_bind_free _ _⟩
     · simpa only [Value.AnnotationsWf] using And.intro ha.1 hτ'
     · intro T tag cons αs ts vs he
       cases he
@@ -1271,7 +1271,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
       hparent hm (.fakeMutLoan rfl hr) hrel hc.layout
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hm'.root.layout.bcWf, by simp [BC.LftVar.ClosedIn]⟩
+      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hm'.root.layout.bcWf, BC.LftVar.closedIn_bind_free _ _⟩
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
@@ -1290,7 +1290,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨w', hrel, hc, ?_⟩
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hrel hc.layout
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hm'.root.layout.bcWf, by simp [BC.LftVar.ClosedIn]⟩
+      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hm'.root.layout.bcWf, BC.LftVar.closedIn_bind_free _ _⟩
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
@@ -1323,7 +1323,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hm'.root.layout.bcWf
       | true =>
           simp only [Value.toBC]
-          exact BC.Value.WellFormed.shrLoan_iff.mpr ⟨hm'.root.layout.bcWf, by simp [BC.LftVar.ClosedIn]⟩
+          exact BC.Value.WellFormed.shrLoan_iff.mpr ⟨hm'.root.layout.bcWf, BC.LftVar.closedIn_bind_free _ _⟩
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
@@ -1358,7 +1358,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hm'.root.layout.bcWf
       | true =>
           simp only [Value.toBC]
-          exact BC.Value.WellFormed.shrLoan_iff.mpr ⟨hm'.root.layout.bcWf, by simp [BC.LftVar.ClosedIn]⟩
+          exact BC.Value.WellFormed.shrLoan_iff.mpr ⟨hm'.root.layout.bcWf, BC.LftVar.closedIn_bind_free _ _⟩
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
@@ -1406,7 +1406,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       hparent hm (.mutBorrow rfl hri rfl) hrel hc.mutBorrow.layout
     · simp only [Value.toBC]
       exact BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hpc.trans (hbc'.1.trans hcurrent), hpwf,
-        hm'.root.layout.bcWf, by simp [BC.LftVar.ClosedIn]⟩
+        hm'.root.layout.bcWf, BC.LftVar.closedIn_bind_free _ _⟩
     · simp only [Value.AnnotationsWf]
       exact ⟨hpwf, hm'.root.annotations⟩
     · intro T tag cons αs ts vs he
@@ -1505,7 +1505,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
       hparent hm (.virtualMutLoan rfl hr) hrel hc.layout
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, by simp [BC.LftVar.ClosedIn]⟩
+      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, trivial⟩
     · simp only [Value.AnnotationsWf]
       exact ⟨hm'.root.annotations, ha.2.1, hts⟩
     · intro T tag cons αs ts vs he
@@ -1530,7 +1530,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨w', hrel, hc, ?_⟩
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hrel hc.layout
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, by simp [BC.LftVar.ClosedIn]⟩
+      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hlast, trivial⟩
     · simp only [Value.AnnotationsWf]
       exact ⟨hm'.root.annotations, hbaseWf, hts⟩
     · intro T tag cons αs ts vs he

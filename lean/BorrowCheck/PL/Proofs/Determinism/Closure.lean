@@ -239,7 +239,7 @@ theorem EvalOp.ids_subset {D : BC.DeclCtx} {S : State} {op : BC.Operand}
       refine Values.ids_subset_of_forall ?_
       intro i hi
       exact ih i (by omega)
-  | cons hop hdecl hn hτs hops hfields hall hτf hlen hcompat hv ih =>
+  | cons hop hdecl hn hτs hops hfields hall hσ hcompat hv ih =>
       subst hv
       rw [Value.ids_adt]
       refine Values.ids_subset_of_forall ?_

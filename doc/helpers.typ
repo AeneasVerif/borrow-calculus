@@ -1148,7 +1148,7 @@
 
 #let jlftge(g, a, b) = $#g tack.r #a >= #b$
 
-#let jlftdead(g, a) = $#g tack.r #a^dagger$
+#let jlftdead(g, a) = $#g tack.r #ldead(a)$
 
 /// Liveness: Γ ⊢ α?
 #let jlftlive(g, a) = $#g tack.r #a$

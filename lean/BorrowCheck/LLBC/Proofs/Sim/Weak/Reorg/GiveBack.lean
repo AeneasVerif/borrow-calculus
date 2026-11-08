@@ -46,7 +46,7 @@ theorem Env.WeakWellFormed.giveBack_extracted
   have herase : EnvWrite Ω (π_b ++ P) (.bot none v.toBC) Ωhole :=
     EnvWrite.append hb heraseChild hparent
   have hread := hb.append hchild
-  have hheld := herase.weak_extract hs hread (.refl rfl) (hs.read hread).toBCWF
+  have hheld := herase.weak_extract hs hread (.refl) (hs.read hread).toBCWF
   have hreserve := herase.loanSet_subset_of_nil (by simp [Value.loans])
   have hrefined := hseq.held_weak hreserve hheld
   have hlHole := (EnvWrite.read_disjoint hparent hdisj).mpr hl
@@ -60,11 +60,11 @@ theorem Env.WeakWellFormed.giveBack_extracted
   have hbCompat : BC.Compat D b.toBC bHole.toBC :=
     OperandPreservation.write_toBC_compat heraseChild hchild
       (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf (hs.read hb))
-      (by simp only [Value.toBC]; exact (BC.Compat.bot rfl (.refl rfl)).symm)
+      (by simp only [Value.toBC]; exact (BC.Compat.bot rfl (.refl)).symm)
   have hlBot : (Value.bot none l.toBC).WeakWellFormed D Δ := (hs.read hl).toBCWF
   have hlCompat : BC.Compat D l.toBC (Value.bot none l.toBC).toBC := by
     simp only [Value.toBC]
-    exact (BC.Compat.bot rfl (.refl rfl)).symm
+    exact (BC.Compat.bot rfl (.refl)).symm
   have hlNoPtrs : ∀ {Q r}, Read (Value.bot none l.toBC) Q r →
       r.loanId = none ∧ r.mutBorrowId = none := by
     intro Q r hr

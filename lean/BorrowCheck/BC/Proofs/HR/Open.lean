@@ -103,9 +103,8 @@ theorem LftVar.openLft_substLftVar {T_d : TypeDecl} {A : List Nat} {k : Nat}
   · exact TypeDecl.lftArg_map (f := (·.bind (LftVar.openLft k a))) rfl
   · have hd : d < A.length := by
       simp only [LftVar.ClosedIn] at h
-      cases hA : A[d]? with
-      | none => rw [hA] at h; exact h.elim
-      | some m => exact (List.getElem?_eq_some_iff.mp hA).1
+      obtain ⟨hd, -⟩ := h
+      exact hd
     simp [TypeDecl.substLftVar, LftVar.openLft, show d ≠ k by omega]
 
 /-- `Value.openLft_substDecl`, for a type closed under `A`. -/

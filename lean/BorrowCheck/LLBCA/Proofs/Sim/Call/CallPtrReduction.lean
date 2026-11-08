@@ -39,12 +39,12 @@ theorem freshBelow_morphism {Γ : BC.LftCtx} {γ : Lifetime} :
       BC.LftDead (Γ.freshBelow γ) (killOptFree Γ α) := by
     intro α hd
     rw [killOptFree, if_pos hd]
-    exact .empty
+    exact (.empty rfl)
   have hle : ∀ {α β}, BC.LftLe Γ α β →
       BC.LftDead Γ α ∨ BC.LftLe (Γ.freshBelow γ) α β := by
     intro α β h
     induction h with
-    | refl he => exact Or.inr (.refl he)
+    | refl he => exact Or.inr (.reflOld he)
     | assum hc => exact Or.inr (.assum (Finset.mem_union_left _ hc))
     | trans h₁ _ ih₁ ih₂ =>
         rcases ih₁ with hd | h₁'
@@ -141,7 +141,7 @@ theorem envAccess_allValid {Γ Γ' : BC.LftCtx} {Ω : BC.Env} {p : BC.Place} {k 
       | some q =>
           have he : q.2 = τ₀ := by
             simpa only [BC.Env.lookup, hg, Option.map_some, Option.some.injEq] using hl
-          exact he ▸ hΩ q (List.mem_of_getElem? hg)
+          exact he ▸ hΩ q.1 q.2 (List.mem_of_getElem? hg)
 
 
 
@@ -189,18 +189,18 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
   | move hop hacc hm hw =>
       intro hΩ
       exact envAccess_allValid hΩ hacc
-  | copy hop hacc hc hΩ' =>
+  | copy hop hacc hc =>
       intro hΩ
       exact copy_allValid hc (envAccess_allValid hΩ hacc)
-  | lit hop hτ hΩ' =>
+  | lit hop hτ =>
       intro _
       subst hτ
       exact BC.Value.AllValidLifetimes_lit.mpr trivial
-  | literalValue hop hτ hΩ' =>
+  | literalValue hop hτ =>
       intro _
       subst hτ
       simp
-  | tuple hop hτ henvs h0 hlast htypes hsteps ih =>
+  | tuple hop hτ hops htypes henvs h0 hlast hsteps ih =>
       intro hΩ
       rename_i Ωs
       subst hτ
@@ -216,9 +216,9 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
-  | cons hop hτ hdecl hn hlτ hwτ henvs h0 hlast htypes hsteps hf hlenf hcompat ih =>
+  | cons hop hτ hdecl hn hlτ hwτ hm hops htypes henvs h0 hlast hsteps hσ hcompat ih =>
       intro hΩ
-      rename_i Ωs _
+      rename_i Ωs _ _
       subst hτ
       have hvalid : ∀ i (hi : i < Ωs.length), BC.Env.AllValidLifetimes Γ Ωs[i] := by
         intro i
@@ -237,7 +237,7 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 theorem write_exists {v a b o : BC.Value} {P : BC.PathElems} (h : BC.Write v P a o) :
     ∃ o', BC.Write v P b o' := by
   induction h with
-  | base hp _ => exact ⟨b, .base hp rfl⟩
+  | base hp _ => exact ⟨b, .baseOld hp rfl⟩
   | derefBox hv hp _ _ ih =>
       obtain ⟨o', h'⟩ := ih
       exact ⟨_, .derefBox hv hp rfl h'⟩
@@ -258,10 +258,10 @@ theorem write_exists {v a b o : BC.Value} {P : BC.PathElems} (h : BC.Write v P a
       exact ⟨_, .resLoan hv hp rfl h'⟩
   | fieldTuple hv hg hp _ _ ih =>
       obtain ⟨o', h'⟩ := ih
-      exact ⟨_, .fieldTuple hv hg hp rfl h'⟩
+      exact ⟨_, .fieldTupleOld hv hg hp rfl h'⟩
   | fieldCons hv hg hp _ _ ih =>
       obtain ⟨o', h'⟩ := ih
-      exact ⟨_, .fieldCons hv hg hp rfl h'⟩
+      exact ⟨_, .fieldConsOld hv hg hp rfl h'⟩
 
 /-- Writing at an environment path does not depend on the written value. -/
 theorem envWrite_exists {Ω Ω' : BC.Env} {π : BC.Path} {a : BC.Value} (b : BC.Value)
@@ -269,7 +269,7 @@ theorem envWrite_exists {Ω Ω' : BC.Env} {π : BC.Path} {a : BC.Value} (b : BC.
   cases h with
   | base hl hw _ =>
       obtain ⟨o', h'⟩ := write_exists (b := b) hw
-      exact ⟨_, .base hl h' rfl⟩
+      exact ⟨_, .baseOld hl h' rfl⟩
 
 /-- Writing related values at the same path gives related values. -/
 theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -319,7 +319,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             injection hp' with _ hPi
             subst hα hτp hτc hPi ho'
             intro hwo Α
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            exact .mutBorrow rfl rfl (.refl) (.refl)
               (ih hab hinner' (BC.Value.WellFormed.mutBorrow_iff.mp hwo).2.2.1 _)
       | base hp' _ =>
           subst hp
@@ -342,7 +342,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
-            exact .mutLoan rfl rfl (.refl rfl)
+            exact .mutLoan rfl rfl (.refl)
               (ih hab hinner' (BC.Value.WellFormed.mutLoan_iff.mp hwo).1 Α)
       | base hp' _ =>
           subst hp
@@ -366,7 +366,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             subst hα hτ hPi ho'
             intro hwo Α
             have hwi := (BC.Value.WellFormed.shrBorrow_iff.mp hwo).1
-            exact .shrBorrow rfl rfl (.refl rfl) ((ih hab hinner' hwi ∅).toSharedRec)
+            exact .shrBorrow rfl rfl (.refl) ((ih hab hinner' hwi ∅).toSharedRec)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -388,7 +388,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
-            exact .shrLoan rfl rfl (.refl rfl)
+            exact .shrLoan rfl rfl (.refl)
               (ih hab hinner' (BC.Value.WellFormed.shrLoan_iff.mp hwo).1 _)
       | base hp' _ =>
           subst hp
@@ -411,8 +411,8 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             injection hp' with _ hPi
             subst hα hτp hτc hβ hτf hPi ho'
             intro hwo Α
-            exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-              (ih hab hinner' (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.2.1 _) (.refl rfl)
+            exact .resLoan rfl rfl (.refl) (.refl) (.refl)
+              (ih hab hinner' (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.2.1 _) (.refl)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -446,7 +446,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
               exact ih hab hinner' (hwo _ (List.getElem_mem (by simpa using hj))
                 |> (by simpa only [List.getElem_set_self] using ·)) Α
             · simp only [List.getElem_set_ne (Ne.symm hji)]
-              exact .refl rfl
+              exact .refl
       | base hp' _ =>
           subst hp
           cases hp'
@@ -471,7 +471,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             injection hg' with hτ
             subst hτ
             intro hwo Α
-            refine .cons rfl rfl rfl (fun j _ => .refl rfl)
+            refine .cons rfl rfl rfl (fun j _ => .refl)
               (by simp) (fun j hj => ?_)
             by_cases hji : j = i
             · subst hji
@@ -480,7 +480,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
               exact ih hab hinner' (hwo.2.2 _ (List.getElem_mem (by simpa using hj))
                 |> (by simpa only [List.getElem_set_self] using ·)) Α
             · simp only [List.getElem_set_ne (Ne.symm hji)]
-              exact .refl rfl
+              exact .refl
       | base hp' _ =>
           subst hp
           cases hp'
@@ -518,7 +518,8 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
                 simp only [BC.Env.update, hg]
                 exact List.mem_set (List.getElem?_eq_some_iff.mp hg).1 _
               have hsub := write_subtype_congr hab hw₁ hw₂ hwo ∅
-              simp only [BC.EnvSubtype, BC.Env.update, hg]
+              rw [BC.EnvSubtype.iff_forall₂]
+              simp only [BC.Env.update, hg]
               have hlt : π.pos < E.bindings.length := (List.getElem?_eq_some_iff.mp hg).1
               apply List.forall₂_iff_get.mpr
               refine ⟨by simp, fun i h₁ h₂ => ?_⟩
@@ -527,5 +528,5 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
                 simp only [List.get_eq_getElem, List.getElem_set_self]
                 exact ⟨trivial, hsub⟩
               · simp only [List.get_eq_getElem, List.getElem_set_ne (Ne.symm hi)]
-                exact ⟨trivial, .refl rfl⟩
+                exact ⟨trivial, .refl⟩
 

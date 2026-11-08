@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.BC.FunDeclWellFormed
+public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 
 @[expose] public section
 
@@ -69,8 +71,8 @@ theorem wpBlock_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : E
       if hu : r = .unit then
         if h : WPBlock D Δ Γ_o Ω_o b Q then Classical.choose h else ∅
       else {.state r Γ_o Ω_o}
-  refine ⟨{o' | ∃ o ∈ Out_s, o' ∈ cont o}, ?_, ?_⟩
-  · refine EvalBlock.seq rfl hr hev ?_ ?_ rfl
+  refine ⟨⋃ (o) (_ : o ∈ Out_s), cont o, ?_, ?_⟩
+  · refine EvalBlock.seq (cont := fun o _ => cont o) rfl hr hev ?_ ?_ rfl
     · intro o ho Γ_o Ω_o heq
       subst heq
       have hwp : WPBlock D Δ Γ_o Ω_o b Q := by
@@ -87,7 +89,10 @@ theorem wpBlock_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : E
         exact hne Γ_o Ω_o (by rw [h])
       simp only [cont, hr', dif_neg, not_false_eq_true]
   · intro o' ho'
-    obtain ⟨o, ho, ho'⟩ := ho'
+    rw [Set.mem_iUnion] at ho'
+    obtain ⟨o, ho'⟩ := ho'
+    rw [Set.mem_iUnion] at ho'
+    obtain ⟨ho, ho'⟩ := ho'
     obtain ⟨r, Γ_o, Ω_o⟩ := o
     by_cases hu : r = .unit
     · subst hu
@@ -114,16 +119,16 @@ theorem wpBlock_reorg {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : 
   obtain ⟨Out, hev, hall⟩ := h
   refine ⟨Out, ?_, hall⟩
   cases hev with
-  | empty hb hr' hout => exact EvalBlock.empty hb (Relation.ReflTransGen.trans hr hr') hout
+  | empty hb hr' hout => exact EvalBlock.empty hb (Reorg.trans hr hr') hout
   | seq hb hr' hs hcont hnc hout =>
-    exact EvalBlock.seq hb (Relation.ReflTransGen.trans hr hr') hs hcont hnc hout
+    exact EvalBlock.seq hb (Reorg.trans hr hr') hs hcont hnc hout
 
 /-- One direct reorganization step before a block. -/
 theorem wpBlock_directReorg {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
     {b : Block} {Q : Outcome → Prop}
     (hr : DirectReorg D Δ Γ Ω Γ' Ω') (h : WPBlock D Δ Γ' Ω' b Q) :
     WPBlock D Δ Γ Ω b Q :=
-  wpBlock_reorg (Relation.ReflTransGen.single hr) h
+  wpBlock_reorg hr.toReorg h
 
 /-- Rewrite the lifetime context of a block. -/
 theorem wpBlock_congr_lftCtx {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
@@ -206,6 +211,27 @@ theorem wpStmt_free {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     rw [Set.mem_singleton_iff] at ho
     exact ho ▸ hq⟩
 
+/-- `m[k]? = some m[k]` for a key of the partial map `m`. -/
+theorem partialMap_getElem?_of_mem {K V : Type} [DecidableEq K] {m : PartialMap K V} {k : K}
+    (h : k ∈ m) : m[k]? = some m[k] := by
+  change m.lookup k = some (m.get k h)
+  simp only [PartialMap.lookup, dif_pos (show k ∈ m.dom from h)]
+
+/-- A key with a value is a key of the partial map. -/
+theorem partialMap_mem_of_getElem? {K V : Type} [DecidableEq K] {m : PartialMap K V} {k : K}
+    {v : V} (h : m[k]? = some v) : k ∈ m := by
+  change m.lookup k = some v at h
+  unfold PartialMap.lookup at h
+  split at h
+  · assumption
+  · exact absurd h (by simp)
+
+/-- The value of a key is its lookup. -/
+theorem partialMap_getElem_of_getElem? {K V : Type} [DecidableEq K] {m : PartialMap K V}
+    {k : K} {v : V} (h : m[k]? = some v) : m[k]'(partialMap_mem_of_getElem? h) = v := by
+  have := (partialMap_getElem?_of_mem (partialMap_mem_of_getElem? h)).symm.trans h
+  exact Option.some.inj this
+
 open Classical in
 theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : Place} {π : Path} {τ_lit : Value}
@@ -217,24 +243,12 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hbranches : ∀ (lv : Literal.Val) b, branches[lv]? = some b → WPBlock D Δ Γ Ω b Q)
     (hfallback : ∀ b, fallback = some b → WPBlock D Δ Γ Ω b Q) :
     WPStmt D Δ Γ Ω (.switch p branches fallback) Q := by
-  let outs : Literal.Val → Set Outcome := fun lv =>
-    if h : ∃ b, branches[lv]? = some b ∧ WPBlock D Δ Γ Ω b Q then
-      Classical.choose (Classical.choose_spec h).2
-    else ∅
+  have hb : ∀ lv (h : lv ∈ branches), WPBlock D Δ Γ Ω branches[lv] Q := fun lv h =>
+    hbranches lv _ (partialMap_getElem?_of_mem h)
   let out_other : Set Outcome :=
     if h : ∃ b, fallback = some b ∧ WPBlock D Δ Γ Ω b Q then
       Classical.choose (Classical.choose_spec h).2
     else ∅
-  have houts : ∀ lv b, branches[lv]? = some b →
-      EvalBlock D Δ Γ Ω b (outs lv) ∧ ∀ o ∈ outs lv, Q o := by
-    intro lv b hb
-    have hex : ∃ b, branches[lv]? = some b ∧ WPBlock D Δ Γ Ω b Q := ⟨b, hb, hbranches lv b hb⟩
-    have hb' : Classical.choose hex = b := by
-      exact Option.some.inj ((Classical.choose_spec hex).1.symm.trans hb)
-    have hspec := Classical.choose_spec (Classical.choose_spec hex).2
-    simp only [outs, hex, dif_pos]
-    rw [← hb']
-    exact hspec
   have hother : ∀ b, fallback = some b →
       EvalBlock D Δ Γ Ω b out_other ∧ ∀ o ∈ out_other, Q o := by
     intro b hb
@@ -245,16 +259,11 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     simp only [out_other, hex, dif_pos]
     rw [← hb']
     exact hspec
-  refine ⟨{o | Q o ∧ ((∃ (lv : Literal.Val) (b : Block), branches[lv]? = some b ∧ o ∈ outs lv) ∨
-      (∃ b, fallback = some b ∧ o ∈ out_other))}, ?_, ?_⟩
-  · refine EvalStmt.switch rfl hacc hlit hcover (fun lv b hb => (houts lv b hb).1) ?_
-      (fun b hb => (hother b hb).1) ?_
-    · intro lv b hb o ho
-      exact ⟨(houts lv b hb).2 o ho, Or.inl ⟨lv, b, hb, ho⟩⟩
-    · intro b hb o ho
-      exact ⟨(hother b hb).2 o ho, Or.inr ⟨b, hb, ho⟩⟩
-  · intro o ho
-    exact ho.1
+  refine ⟨{o | Q o}, EvalStmt.switch (Outs := fun lv h => Classical.choose (hb lv h))
+    (Out_other := out_other) rfl hacc hlit hcover
+    (fun lv h => (Classical.choose_spec (hb lv h)).1)
+    (fun lv h o ho => (Classical.choose_spec (hb lv h)).2 o ho)
+    (fun b hb => (hother b hb).1) (fun b hb o ho => (hother b hb).2 o ho), fun o ho => ho⟩
 
 open Classical in
 theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -269,28 +278,13 @@ theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b → WPBlock D Δ Γ (Ωs k) b Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
-  let outs : Nat → Set Outcome := fun k =>
-    if h : ∃ b, branches[k]? = some b ∧ WPBlock D Δ Γ (Ωs k) b Q then
-      Classical.choose (Classical.choose_spec h).2
-    else ∅
-  have houts : ∀ k b, branches[k]? = some b →
-      EvalBlock D Δ Γ (Ωs k) b (outs k) ∧ ∀ o ∈ outs k, Q o := by
-    intro k b hb
-    have hex : ∃ b, branches[k]? = some b ∧ WPBlock D Δ Γ (Ωs k) b Q :=
-      ⟨b, hb, hbranches k b hb⟩
-    have hb' : Classical.choose hex = b := by
-      exact Option.some.inj ((Classical.choose_spec hex).1.symm.trans hb)
-    have hspec := Classical.choose_spec (Classical.choose_spec hex).2
-    simp only [outs, hex, dif_pos]
-    rw [← hb']
-    exact hspec
-  refine ⟨{o | Q o ∧ ∃ (k : Nat) (b : Block), branches[k]? = some b ∧ o ∈ outs k}, ?_, ?_⟩
-  · refine EvalStmt.matchAdt rfl hacc hdecl hlt hcover hwrite
-      (fun k b hb => (houts k b hb).1) ?_
-    intro k b hb o ho
-    exact ⟨(houts k b hb).2 o ho, k, b, hb, ho⟩
-  · intro o ho
-    exact ho.1
+  have hb : ∀ k (h : k ∈ branches), WPBlock D Δ Γ (Ωs k) branches[k] Q := fun k h =>
+    hbranches k _ (partialMap_getElem?_of_mem h)
+  exact ⟨{o | Q o}, EvalStmt.matchAdt (Ωs := fun k _ => Ωs k)
+    (Outs := fun k h => Classical.choose (hb k h)) rfl hacc hdecl hlt hcover rfl
+    (fun k h => hwrite k _ (partialMap_getElem?_of_mem h))
+    (fun k h => (Classical.choose_spec (hb k h)).1)
+    (fun k h o ho => (Classical.choose_spec (hb k h)).2 o ho), fun o ho => ho⟩
 
 /-- `Eval-Match-Adt` with the environment of each branch given by the branch. -/
 theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -330,7 +324,8 @@ theorem wpStmt_matchCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hbranch : WPBlock D Δ Γ Ω b_l Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
   obtain ⟨Out_l, hev, hall⟩ := hbranch
-  exact ⟨Out_l, EvalStmt.matchCons rfl hacc hb hev (fun _ h => h), hall⟩
+  exact ⟨Out_l, EvalStmt.matchCons rfl hacc (partialMap_mem_of_getElem? hb)
+    (partialMap_getElem_of_getElem? hb) hev (fun _ h => h), hall⟩
 
 theorem lftCtx_le_refl' (Γ : LftCtx) : Γ.Le Γ :=
   ⟨fun _ h => h, fun _ h => h, fun _ _ h => h⟩
@@ -397,13 +392,9 @@ theorem wpStmt_loop {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : LftCtx} {Ω Ω_f : 
     (hbody : WPBlock D Δ Γ_f Ω_f b (LoopPost D Δ Γ_f Ω_f Q)) :
     WPStmt D Δ Γ Ω (.loop b) Q := by
   obtain ⟨Out_b, hev, hall⟩ := hbody
-  refine ⟨_, EvalStmt.loop rfl hle hsub hvalid hev ?_ ?_ rfl, ?_⟩
-  · intro o ho r Γ' Ω' heq
-    subst heq
-    exact (hall _ ho).1
-  · intro o ho Γ' Ω' heq
-    subst heq
-    exact (hall _ ho).2.1 rfl
+  refine ⟨_, EvalStmt.loop rfl hle hsub hvalid hev ?_ rfl, ?_⟩
+  · intro r Γ' Ω' ho
+    exact ⟨(hall _ ho).1, (hall _ ho).2.1⟩
   · intro o' ho'
     obtain ⟨o, ho, hlift⟩ := ho'
     obtain ⟨r, Γ', Ω'⟩ := o
@@ -411,10 +402,13 @@ theorem wpStmt_loop {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : LftCtx} {Ω Ω_f : 
 
 theorem envSubtype_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (Ω : Env) :
     EnvSubtype D Δ Γ Ω Ω := by
-  unfold EnvSubtype
-  induction Ω.bindings with
-  | nil => exact List.Forall₂.nil
-  | cons p ps ih => exact List.Forall₂.cons ⟨rfl, SubtypeM.refl rfl⟩ ih
+  rcases Ω with ⟨bs⟩
+  induction bs with
+  | nil => simp [EnvSubtype]
+  | cons p ps ih =>
+      rcases p with ⟨x, τ⟩
+      simp only [EnvSubtype, true_and]
+      exact ⟨.refl, ih⟩
 
 /-- `Eval-Loop` with the current state as loop invariant. -/
 theorem wpStmt_loop_here {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -423,45 +417,6 @@ theorem wpStmt_loop_here {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hbody : WPBlock D Δ Γ Ω b (LoopPost D Δ Γ Ω Q)) :
     WPStmt D Δ Γ Ω (.loop b) Q :=
   wpStmt_loop (lftCtx_le_refl' Γ) (envSubtype_refl Ω) hvalid hbody
-
-theorem wpStmt_call {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {p : Place} {f : String} {αs : List Lifetime} {τs : List Value}
-    {ops : List Operand} {f_d : FunDecl} {m : Nat} {τ_out τ_dest : Value}
-    {π_dest : Path} {Ω' : Env} {Ωs : Nat → Env} {υs : Nat → Value}
-    {Q : Outcome → Prop}
-    (hdecl : D.HasFunDecl f f_d)
-    (hαs : αs.length = f_d.lifetimes.length)
-    (hτs : τs.length = f_d.typeVars.length)
-    (hm : m = ops.length)
-    (hm' : m = f_d.inputs.length)
-    (hlive : ∀ α ∈ αs, LftLive Γ α)
-    (hτlive : ∀ τ ∈ τs, Value.AllLiveLifetimes Γ τ)
-    (hτwf : ∀ τ ∈ τs, Value.WellFormed D Δ τ)
-    (hcs : ∀ c ∈ f_d.lifetimeConstraints,
-      LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer))
-    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
-      τ_j.isMoveable D Δ)
-    (hcopy : ∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
-      Copyable D Δ τ_j)
-    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
-      Forgettable D Δ Γ ∅ false τ_j)
-    (hΩ0 : Ωs 0 = Ω)
-    (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
-      EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1)))
-    (hargs : ∀ k < m, ∀ x τ_k, f_d.inputs[k]? = some (x, τ_k) →
-      Subtype D Δ Γ ∅ (υs k) (Value.substFunDecl f_d αs τs τ_k))
-    (hout : τ_out = Value.substFunDecl f_d αs τs f_d.output)
-    (hacc : EnvAccess Γ (Ωs m) p .mut τ_dest π_dest)
-    (hdforget : Forgettable D Δ Γ ∅ false τ_dest)
-    (hcompat : Compat D τ_out τ_dest)
-    (hwrite : EnvWrite (Ωs m) π_dest τ_out Ω')
-    (hq : Q (.state .unit Γ Ω')) :
-    WPStmt D Δ Γ Ω (.call p f αs τs ops) Q :=
-  ⟨_, EvalStmt.call rfl hdecl hαs hτs hm hm' hlive hτlive hτwf hcs hmove hcopy hforget
-    hΩ0 hops hargs hout hacc hdforget hcompat hwrite rfl, by
-    intro o ho
-    rw [Set.mem_singleton_iff] at ho
-    exact ho ▸ hq⟩
 
 /-! ### Branches of a `switch` or a `match` -/
 
@@ -514,38 +469,28 @@ inductive EvalOps (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       EvalOps D Δ Γ Ω₁ ops υs Ω' →
       EvalOps D Δ Γ Ω (op :: ops) (υ :: υs) Ω'
 
-theorem EvalOps.functions {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+/-- The environments and values of an evaluation of a list of operands, as the
+    lists of `Eval-Call` and `Eval-CallPtr`. -/
+theorem EvalOps.lists {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {Ω Ω' : Env} {ops : List Operand} {υs : List Value},
       EvalOps D Δ Γ Ω ops υs Ω' →
-      ∃ (Ωs : Nat → Env) (υf : Nat → Value),
-        Ωs 0 = Ω ∧ Ωs ops.length = Ω' ∧ υs.length = ops.length ∧
-        (∀ k < ops.length, υs[k]? = some (υf k)) ∧
-        (∀ k < ops.length, ∀ op_k, ops[k]? = some op_k →
-          EvalOp D Δ Γ (Ωs k) op_k (υf k) (Ωs (k + 1))) := by
+      ∃ (Ωs : List Env) (hΩs : Ωs.length = ops.length + 1),
+        Ωs[0] = Ω ∧ Ωs[ops.length] = Ω' ∧ υs.length = ops.length ∧
+        ∀ k (hk : k < ops.length) (hk' : k < υs.length),
+          EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1] := by
   intro Ω Ω' ops υs h
   induction h with
   | @nil Ω₀ Ω₁ heq =>
-    refine ⟨fun _ => Ω₁, fun _ => default, heq, rfl, rfl, ?_, ?_⟩
-    · intro k hk; exact absurd hk (Nat.not_lt_zero k)
-    · intro k hk; exact absurd hk (Nat.not_lt_zero k)
+    exact ⟨[Ω₁], rfl, heq, rfl, rfl, fun k hk => absurd hk (Nat.not_lt_zero k)⟩
   | @cons Ω Ω₁ Ω' op ops υ υs hop _ ih =>
-    obtain ⟨Ωs, υf, h0, hlast, hlen, hυ, hops⟩ := ih
-    refine ⟨fun k => match k with | 0 => Ω | k + 1 => Ωs k,
-      fun k => match k with | 0 => υ | k + 1 => υf k, rfl, hlast, ?_, ?_, ?_⟩
-    · simp [hlen]
-    · intro k hk
+    obtain ⟨Ωs, hΩs, h0, hlast, hlen, hev⟩ := ih
+    refine ⟨Ω :: Ωs, by simp [hΩs], rfl, ?_, by simp [hlen], ?_⟩
+    · simpa using hlast
+    · intro k hk hk'
       cases k with
-      | zero => rfl
-      | succ k => exact hυ k (by simpa using hk)
-    · intro k hk op_k hk'
-      cases k with
-      | zero =>
-        simp only [List.getElem?_cons_zero, Option.some.injEq] at hk'
-        subst hk'
-        simp only
-        rw [h0]
-        exact hop
-      | succ k => exact hops k (by simpa using hk) op_k (by simpa using hk')
+      | zero => simpa [h0] using hop
+      | succ k =>
+          simpa using hev k (by simpa using hk) (by simpa using hk')
 
 /-- `Eval-Call` with the operands evaluated by `EvalOps` and the arguments
     related to the inputs by `List.Forall₂`. -/
@@ -576,21 +521,32 @@ theorem wpStmt_call' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwrite : EnvWrite Ω_m π_dest (Value.substFunDecl f_d αs τs f_d.output) Ω')
     (hq : Q (.state .unit Γ Ω')) :
     WPStmt D Δ Γ Ω (.call p f αs τs ops) Q := by
-  obtain ⟨Ωs, υf, h0, hlast, hlen, hυ, hev⟩ := hops.functions
+  obtain ⟨Ωs, hΩs, h0, hlast, hlen, hev⟩ := hops.lists
   have hlenin : ops.length = f_d.inputs.length := hlen ▸ hargs.length_eq
-  refine wpStmt_call (m := ops.length) (Ωs := Ωs) (υs := υf) hdecl hαs hτs rfl hlenin
-    hlive hτlive hτwf hcs hmove hcopy hforget h0 hev ?_ rfl (hlast ▸ hacc) hdforget hcompat
-    (hlast ▸ hwrite) hq
-  intro k hk x τ_k hin
-  have hυk := hυ k hk
-  have hk' : k < υs.length := hlen ▸ hk
-  have hk'' : k < f_d.inputs.length := hlenin ▸ hk
-  have := (List.forall₂_iff_get.mp hargs).2 k hk' hk''
-  rw [List.getElem?_eq_getElem hk', Option.some.injEq] at hυk
-  rw [List.getElem?_eq_getElem hk'', Option.some.injEq] at hin
-  simp only [List.get_eq_getElem] at this
-  rw [hυk, hin] at this
-  exact this
+  refine ⟨_, EvalStmt.call (m := ops.length) (Ωs := Ωs) (υs := υs) (Ω' := Ω') rfl hdecl hαs hτs rfl hlenin
+    rfl (fun i hi => hlive _ (List.getElem_mem hi))
+    (fun j hj => hτlive _ (List.getElem_mem hj)) (fun j hj => hτwf _ (List.getElem_mem hj))
+    ?_ (fun j hj => hmove j _ (List.getElem?_eq_getElem hj))
+    (fun j hj => hcopy j _ (List.getElem?_eq_getElem hj))
+    (fun j hj => hforget j _ (List.getElem?_eq_getElem hj)) hΩs h0 hlen
+    (fun k hk => hev k hk (by omega)) ?_ rfl (by rw [hlast]; exact hacc) hdforget ?_ ?_ rfl, ?_⟩
+  · intro c hc
+    rw [FunDecl.substParams_lft, FunDecl.substParams_lft]
+    exact hcs c hc
+  · intro k hk
+    have hk' : k < υs.length := by omega
+    have hk'' : k < f_d.inputs.length := hlenin ▸ hk
+    have := (List.forall₂_iff_get.mp hargs).2 k hk' hk''
+    simp only [List.get_eq_getElem] at this
+    rw [Value.subst_funSubstParams]
+    exact this
+  · rw [Value.subst_funSubstParams]
+    exact hcompat
+  · rw [hlast, Value.subst_funSubstParams]
+    exact hwrite
+  · intro o ho
+    rw [Set.mem_singleton_iff] at ho
+    exact ho ▸ hq
 
 /-- `Eval-CallPtr` with the operands evaluated by `EvalOps` and the arguments
     related to the opened input types by `List.Forall₂`. -/
@@ -615,30 +571,23 @@ theorem wpStmt_callPtr' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwrite : EnvWrite Ω_m π_dest (τ_out.openBody (αs.map some)) Ω')
     (hq : Q (.state .unit Γ Ω')) :
     WPStmt D Δ Γ Ω (.callPtr p op αs ops) Q := by
-  obtain ⟨Ωs, υf, h0, hlast, hlen, hυ, hev⟩ := hops.functions
+  obtain ⟨Ωs, hΩs, h0, hlast, hlen, hev⟩ := hops.lists
   have hlenin : ops.length = τs.length := hlen ▸ hargs.length_eq
-  let Ωs' : Nat → Env := fun k => match k with | 0 => Ω | k + 1 => Ωs k
-  refine ⟨_, EvalStmt.callPtr (Ωs := Ωs') (υs := υf) (m := ops.length)
-    (τs' := τs.map (·.openBody (αs.map some))) rfl rfl (by simpa [Ωs', h0] using hop) hn hlive
-    (by simp) ?_ rfl hclosed hsat ?_ houtlive rfl hlenin ?_ ?_ (by simpa [Ωs', hlast] using hacc)
-    hdforget hcompat (by simpa [Ωs', hlast] using hwrite) rfl, ?_⟩
-  · intro k τ_k hk
-    simp [hk]
-  · intro τ' hτ'
-    obtain ⟨τ_k, hk, rfl⟩ := List.mem_map.mp hτ'
-    exact hτlive τ_k hk
-  · intro k hk op_k hk'
-    exact hev k hk op_k hk'
-  · intro k hk τ'_k hk'
-    have hυk := hυ k hk
-    have hk₁ : k < υs.length := hlen ▸ hk
+  refine ⟨_, EvalStmt.callPtr (Ωs := Ωs) (υs := υs) (m := ops.length) (Ω' := Ω')
+    (τs' := τs.map (·.openBody (αs.map some))) rfl hΩs (h0 ▸ hop) hn
+    (fun i hi => hlive _ (List.getElem_mem hi)) (fun k hk => by simp [hk]) rfl
+    (LftVarConstraint.map_toFree_toVar_of_closed hclosed).symm hsat ?_ houtlive rfl hlenin
+    (by simp) hlen (fun k hk => hev k hk (by omega)) ?_ (by rw [hlast]; exact hacc)
+    hdforget hcompat (by rw [hlast]; exact hwrite) rfl, ?_⟩
+  · intro k hk
+    simp only [List.getElem_map]
+    exact hτlive _ (List.getElem_mem (by simpa using hk))
+  · intro k hk
+    have hk₁ : k < υs.length := by omega
     have hk₂ : k < τs.length := hlenin ▸ hk
     have := (List.forall₂_iff_get.mp hargs).2 k hk₁ hk₂
-    rw [List.getElem?_eq_getElem hk₁, Option.some.injEq] at hυk
-    rw [List.getElem?_map, List.getElem?_eq_getElem hk₂] at hk'
-    simp only [Option.map_some, Option.some.injEq] at hk'
     simp only [List.get_eq_getElem] at this
-    rw [← hk', ← hυk]
+    simp only [List.getElem_map]
     exact this
   · intro o ho
     rw [Set.mem_singleton_iff] at ho

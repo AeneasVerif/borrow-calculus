@@ -106,7 +106,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
         target.WeakWellFormed D Δ ∧ BC.Compat D source.toBC target.toBC := by
       clear hsourceWf
       induction hsteps with
-      | refl => intro hw; exact ⟨hw, .refl rfl⟩
+      | refl => intro hw; exact ⟨hw, .refl⟩
       | step hsub => exact hsub.weak_compat hD
       | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
           intro hw

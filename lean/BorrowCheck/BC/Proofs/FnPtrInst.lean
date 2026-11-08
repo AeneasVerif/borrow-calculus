@@ -426,7 +426,7 @@ theorem Value.mem_fullLifetimes_mapOpt_substDead {Γ : LftCtx} {γ : Lifetime} {
   refine Value.not_mem_fullLifetimes_mapOpt_of_ne (fun o ho => ?_) v hx
   rw [LftCtx.substDead_eq_some ho hn.1] at ho
   unfold LftCtx.substDead at ho
-  rw [if_pos (LftDead.mem hn.2)] at ho
+  rw [if_pos (LftDead.mem rfl hn.2)] at ho
   exact hn.1 (Option.some.inj ho).symm
 
 /-! ### The opened premise context kills nothing -/
@@ -475,10 +475,10 @@ theorem LftVarConstraint.openFree_mapFree_substDead_longer {Γ : LftCtx} {γ : L
       by_cases hd : LftDead Γ o
       · exact ⟨γ, by rw [LftCtx.substDead, if_pos hd], Finset.mem_insert_self _ _⟩
       · rcases o with _ | x
-        · exact absurd .empty hd
+        · exact absurd (.empty rfl) hd
         · refine ⟨x, by rw [LftCtx.substDead, if_neg hd], Finset.mem_insert_of_mem ?_⟩
           by_contra hn
-          exact hd (.mem hn)
+          exact hd (.mem rfl hn)
     rcases a with _ | (x | ⟨d, i⟩)
     · obtain ⟨y, hy, hyl⟩ := hfree none
       refine ⟨y, ?_, Or.inl hyl⟩
@@ -524,19 +524,16 @@ theorem LftCtx.mem_extend_replaced_live {Γ : LftCtx} {γ : Lifetime} {βs : Lis
     constraints are). -/
 theorem LftCtx.mem_live_of_mem_lifetimes {Ξ : LftCtx} {x : Lifetime} (h : x ∈ Ξ.lifetimes) :
     x ∈ Ξ.live := by
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-    Finset.mem_image] at h
-  rcases h with (h | h) | (⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩)
+  simp only [LftCtx.lifetimes, Finset.mem_union] at h
+  rcases h with h | h
   · exact h
   · exact Ξ.frozenLive h
-  · exact (Ξ.liveValid k hk).1
-  · exact (Ξ.liveValid k hk).2
 
 /-- `γ` is below every live lifetime of `Γ.freshBelow γ`. -/
 theorem LftCtx.freshBelow_le_live (Γ : LftCtx) (γ : Lifetime) {l : Lifetime}
     (hl : l ∈ (Γ.freshBelow γ).live) : LftLe (Γ.freshBelow γ) (some γ) (some l) := by
   rcases Finset.mem_insert.mp hl with rfl | hl
-  · exact .refl rfl
+  · exact .refl
   · exact .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hl, rfl⟩))
 
 /-! ### Instantiating a list of lifetimes -/
@@ -607,7 +604,7 @@ theorem LftMorph.freshBelow_update {σ : Lifetime → Lifetime} {Ξ Ξ' : LftCtx
     (hbelow : ∀ l ∈ Ξ.live, LftLe Ξ' (some γ) (some (σ l))) :
     LftMorph (Option.map (Function.update σ g γ)) (Ξ.freshBelow g) Ξ' := by
   have hgl : g ∉ Ξ.live := fun hl => hg (by
-    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl))
+    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hl)
   have hgc : ∀ k ∈ Ξ.constraints, k.shorter ≠ g ∧ k.longer ≠ g := by
     intro k hk
     have hv := Ξ.liveValid k hk
@@ -656,7 +653,7 @@ theorem freshBelow_rechoose {σ₁ : Lifetime → Lifetime} {Ξ Ξ' : LftCtx}
       LftMorph (Option.map (σ₁ ∘ Equiv.swap δ δ')) (Ξ.freshBelow δ) (Ξ'.freshBelow δ') ∧
       (∀ x ∈ (Ξ.freshBelow δ).live, σ₁ (Equiv.swap δ δ' x) ∈ (Ξ'.freshBelow δ').live) := by
   have hlv : ∀ (Θ : LftCtx) x, x ∈ Θ.live → x ∈ Θ.lifetimes := fun Θ x hx => by
-    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
+    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx
   obtain ⟨S, hS⟩ := h.cofin
   obtain ⟨δ', hδ'⟩ := Infinite.exists_notMem_finset (Ξ'.lifetimes ∪ Y ∪ Ξ.lifetimes ∪ S ∪ {δ})
   simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hδ'
@@ -677,8 +674,8 @@ theorem freshBelow_rechoose {σ₁ : Lifetime → Lifetime} {Ξ Ξ' : LftCtx}
     by_cases hd : LftDead Ξ a
     · exact nestMap_dead hd
     · rcases a with _ | x
-      · exact absurd .empty hd
-      · have hx : x ∈ Ξ.live := by by_contra hn; exact hd (.mem hn)
+      · exact absurd (.empty rfl) hd
+      · have hx : x ∈ Ξ.live := by by_contra hn; exact hd (.mem rfl hn)
         rw [nestMap, if_neg hd, LftCtx.substDead, if_neg]
         intro hd'
         rw [Option.map_some] at hd'

@@ -718,7 +718,7 @@ theorem envInv (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ)
         (fun he => by subst he; cases hxb)
       exact ⟨ρ_b, v_b', hb', Linked.skelRoot (NoNode.nodeStep D) h.hjl hroot hroot_b hlink⟩
     · subst hv hv'
-      exact ⟨⟨0, []⟩, _, root_read _ _ _, .resLoan rfl rfl (.refl rfl) h.hc⟩
+      exact ⟨⟨0, []⟩, _, root_read _ _ _, .resLoan rfl rfl (.refl) h.hc⟩
     · subst hv'
       cases hl
   exclusiveLinked ρ v_b ℓ' hr hl := by
@@ -735,7 +735,7 @@ theorem envInv (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ)
       cases hl
     · subst hv hv'
       cases hl
-      exact ⟨shift π, _, h.newRL.shift, .resLoan rfl rfl (.refl rfl) h.hc⟩
+      exact ⟨shift π, _, h.newRL.shift, .resLoan rfl rfl (.refl) h.hc⟩
   shrBorrowLoan ρ_b ρ_l ℓ' τ' v_l hb hl hloan := by
     obtain ⟨w_b, hw_b, he_b⟩ := h.bwd hb
     have hrb := he_b.root_of_new (fun he => by cases he) (fun he => by cases he)

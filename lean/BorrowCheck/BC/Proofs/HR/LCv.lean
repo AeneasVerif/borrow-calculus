@@ -4,9 +4,10 @@
 
   `Value.LCv A τ` is `Value.Closed τ` without the bottom contents and the
   constructor layout arguments, which no lifetime judgement inspects. It is what
-  `Γ ⊢ valid(τ)` guarantees about bound lifetimes
-  (`Value.AllValidLifetimes.toLCv`), and what the structural reflexivity of
-  layout-equivalent types needs (`Value.LayoutEquivalent.subtypeRecCS`).
+  the former inductive `valid` guarantees about bound lifetimes
+  (`Value.AllValidLifetimesRec.toLCv`; `Γ ⊢ valid(τ)` now ignores bound
+  lifetimes), and what the structural reflexivity of layout-equivalent types
+  needs (`Value.LayoutEquivalent.subtypeRecCS`).
 -/
 module
 
@@ -114,13 +115,10 @@ private theorem LftVar.closedIn_append' {α : Option LftVar} {A : List Nat}
   rcases α with _ | (a | ⟨d, i⟩)
   · trivial
   · trivial
-  · simp only [LftVar.ClosedIn] at h ⊢
-    cases hd : A[d]? with
-    | none => rw [hd] at h; exact h.elim
-    | some m =>
-        rw [hd] at h
-        rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hd).1, hd]
-        exact h
+  · obtain ⟨hd, hi⟩ := h
+    refine ⟨by simp; omega, ?_⟩
+    rw [List.getElem_append_left hd]
+    exact hi
 
 /-- Local closedness outside the layout annotations is stable under adding outer
     binders. -/
@@ -325,9 +323,10 @@ theorem Values.allLive_iff {Γ : LftCtx} {τs : List Value} :
     Values.AllLiveLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllLiveLifetimes Γ :=
   Iff.rfl
 
-/-- `Γ ⊢ valid(τ)` makes `τ` closed outside the layout annotations. -/
-theorem Value.AllValidLifetimes.toLCv {Γ : LftCtx} :
-    (τ : Value) → τ.AllValidLifetimes Γ → τ.LCv [] := by
+/-- The former inductive `Γ ⊢ valid(τ)` makes `τ` closed outside the layout
+    annotations. -/
+theorem Value.AllValidLifetimesRec.toLCv {Γ : LftCtx} :
+    (τ : Value) → τ.AllValidLifetimesRec Γ → τ.LCv [] := by
   intro τ h
   induction h with
   | lit heq => subst heq; simp only [Value.LCv]

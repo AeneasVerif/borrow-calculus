@@ -7,6 +7,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 public import BorrowCheck.BC.Proofs.EndReopen
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ namespace BorrowCheck.BC
 private theorem Value.LayoutEquivalent.substArity
     {D : DeclCtx} {v w : Value} (hD : D.WellFormed)
     (h : LayoutEquivalent D v w) :
-    ∀ {σ : Subst}, (∀ x, (σ.ty x).ClosedIn []) → v.ArityOk D →
+    ∀ {σ : RenSubst}, (∀ x, (σ.ty x).ClosedIn []) → v.ArityOk D →
       LayoutEquivalent D (v.subst σ) (w.subst σ) := by
   induction h with
   | refl he =>
@@ -84,7 +85,7 @@ private theorem Value.LayoutEquivalent.substArity
       · intro i hi
         simp only [List.length_map] at hi
         simpa only [List.getElem_map] using
-          LLBCA.Call.compat_subst hD (fun x _ => hσc x) (Values.ArityOk.get hτs i hi) (ht i hi)
+          LLBCA.Call.compat_subst_of_closed hD hσc (Values.ArityOk.get hτs i hi) (ht i hi)
       · intro i hi
         simp only [List.length_map] at hi
         simpa only [List.getElem_map] using ih i hi hσc (Values.ArityOk.get hυs i hi)
@@ -92,7 +93,7 @@ private theorem Value.LayoutEquivalent.substArity
       subst hv; subst hw
       intro σ hσc ha
       simp only [Value.subst]
-      exact .bot rfl rfl (LLBCA.Call.compat_subst hD (fun x _ => hσc x) ha hc)
+      exact .bot rfl rfl (LLBCA.Call.compat_subst_of_closed hD hσc ha hc)
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       intro σ hσc ha'
@@ -106,7 +107,7 @@ private theorem Value.LayoutEquivalent.substArity
         ((Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes ∪
           ((Value.fnPtr n C τs τ).subst σ).fullLifetimes ∪
           ((Value.fnPtr n C τs' τ').subst σ).fullLifetimes) n
-      let σ' : Subst := { lft := fun x => if x ∈ ζs then x else σ.lft x, ty := σ.ty }
+      let σ' : RenSubst := { lft := fun x => if x ∈ ζs then x else σ.lft x, ty := σ.ty }
       have hσ'c : ∀ x, (σ'.ty x).ClosedIn [] := hσc
       have hcomp : ∀ (X : List Value) (y : Value), ∀ x, (x ∈ X ∨ x = y) →
           ∀ a ∈ x.fullLifetimes, a ∈ (Value.fnPtr n C X y).fullLifetimes := by
@@ -131,9 +132,10 @@ private theorem Value.LayoutEquivalent.substArity
       have hfr₁ : ∀ a ∈ (Value.fnPtr n C τs' τ').fullLifetimes, a ∉ ζs := fun a ha haζ =>
         hfr a haζ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ ha)))
       have hfrS := hfr
-      simp only [Value.subst, BC.Subst.shift_eq_of_LC hσc] at hfrS
-      simp only [Value.subst]
-      rw [BC.Subst.shift_eq_of_LC hσc]
+      have hsh : (σ : Subst).shift = σ := by
+        rw [BC.RenSubst.coe_shift, BC.RenSubst.shift_eq_of_LC hσc]
+      simp only [Value.subst, hsh] at hfrS
+      simp only [Value.subst, hsh]
       refine Value.LayoutEquivalent.fnPtr_fresh (by simpa using hlen) ζs hlenζ hnd
         (fun a haζ hm => ?_) (fun i hi => ?_) ?_
       · simp only [Finset.mem_union] at hm
@@ -153,7 +155,7 @@ private theorem Value.LayoutEquivalent.substArity
 theorem Value.LayoutEquivalent.substRec
     {D : DeclCtx} {v w : Value} (hD : D.WellFormed)
     (h : LayoutEquivalent D v w) :
-    ∀ {σ : Subst} {Δ : TyVarCtx}, (∀ x ∈ Δ.names, (σ.ty x).ClosedIn []) →
+    ∀ {σ : RenSubst} {Δ : TyVarCtx}, (∀ x ∈ Δ.names, (σ.ty x).ClosedIn []) →
       v.WellFormedL D Δ → w.WellFormedL D Δ →
       LayoutEquivalent D (v.subst σ) (w.subst σ) := by
   intro σ Δ hσ hv hw
@@ -163,7 +165,7 @@ theorem Value.LayoutEquivalent.substRec
 
 theorem Value.LayoutEquivalent.subst
     {D : DeclCtx} {v w : Value} (hD : D.WellFormed)
-    (h : LayoutEquivalent D v w) (σ : Subst) {Δ : TyVarCtx}
+    (h : LayoutEquivalent D v w) (σ : RenSubst) {Δ : TyVarCtx}
     (hσc : ∀ x ∈ Δ.names, (σ.ty x).ClosedIn [])
     (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) :
     LayoutEquivalent D (v.subst σ) (w.subst σ) :=

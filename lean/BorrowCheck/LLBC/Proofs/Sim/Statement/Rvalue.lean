@@ -52,7 +52,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
@@ -73,7 +73,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst π'_l
       refine ⟨.resBorrow ℓ (tp.subst Δ.layoutSubst), Ω'_l,
         .resBorrow (p := p) (π := π_l) ?_ ?_ (fresh_toLLBC hEnv hfresh) hcompat hw_l rfl,
-        .resBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .resBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | op hrv hop =>
@@ -88,7 +88,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwf
         hc.symm hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
-        .mutLoan rfl (.refl rfl) rfl
+        .mutLoan rfl (.refl) rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
       have heπ := Option.some.inj (hπ'.symm.trans hπ)
       subst π'_l
@@ -109,7 +109,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst π'_l
       refine ⟨.shrBorrow ℓ (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowFresh (p := p) (π := π_l) ?_ ?_ (fresh_toLLBC hEnv hfresh) hcompat hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | shrBorrowBorrow hrv hc hp hr hβ hle hpe hs hvalid hfresh hw hv =>
@@ -141,7 +141,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowBorrow (p := p) (P := P) (τ_b := τ') (π_b := π_bl) ?_ ?_ hrl hpe_l hcompat
           (fresh_toLLBC hEnv hfresh) hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | shrBorrowLoan hrv hc hp hβ hle hpe hs hvalid hfresh hw hv =>
@@ -171,7 +171,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowLoan (p := p) (P := P) (ℓ := ℓ) (π_l := π_ll) ?_ ?_ hpe_l hcompat
           (fresh_toLLBC hEnv hfresh) hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | boolNot hrv hop hguard hv =>
@@ -312,7 +312,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
@@ -332,7 +332,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcompat := CompatType.toLLBC_weak hctx.1.declsWf hctx.1.tyVarsWf
         (hctx.1.read hp.read_at_output) hc.symm hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
-        .mutLoan rfl (.refl rfl) rfl
+        .mutLoan rfl (.refl) rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
       have heπ := Option.some.inj (hπ'.symm.trans hπ)
       subst π'_l
@@ -354,7 +354,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst π'_l
       refine ⟨.shrBorrow ℓ (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowFresh (p := p) (π := π_l) ?_ ?_ (fresh_toLLBC hEnv hfresh) hcompat hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | shrBorrowBorrow hrv hc hp hr hβ hle hpe hs hvalid hfresh hw hv =>
@@ -386,7 +386,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowBorrow (p := p) (P := P) (τ_b := τ') (π_b := π_bl) ?_ ?_ hrl hpe_l hcompat
           (fresh_toLLBC hEnv hfresh) hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | shrBorrowLoan hrv hc hp hβ hle hpe hs hvalid hfresh hw hv =>
@@ -416,7 +416,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowLoan (p := p) (P := P) (ℓ := ℓ) (π_l := π_ll) ?_ ?_ hpe_l hcompat
           (fresh_toLLBC hEnv hfresh) hw_l rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
+        .shrBorrow rfl (.refl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | boolNot hrv hop hguard hv =>

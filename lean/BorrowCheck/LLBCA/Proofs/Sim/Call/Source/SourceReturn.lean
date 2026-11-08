@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.LayoutBoundary
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -63,14 +64,14 @@ theorem return_bound_pullback_namespace
 
 theorem callee_subtype_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {v w : BC.Value}
     (ν : SymbolId → SymbolId) (hν : Function.Injective ν)
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hlen : τs.length = f_d.typeVars.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hwargs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hlargs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -111,7 +112,7 @@ theorem callee_subtype_namespace
 /-- Instantiating a callee value at well-formed type arguments, with the caller's symbol
     namespace, keeps it well formed. -/
 theorem callee_instantiate_wellFormedV
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {τs : List BC.Value} {v : BC.Value}
     (ν : SymbolId → SymbolId) (hν : Function.Injective ν)
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
@@ -134,7 +135,7 @@ theorem callee_instantiate_wellFormedV
     (hwv.substSymbols η.symm)).substSymbols η
 
 theorem instantiate_lookupVar (Ω : BC.Env) (ν : SymbolId → SymbolId)
-    (σ : BC.Subst) (x : String) :
+    (σ : BC.RenSubst) (x : String) :
     (instantiateEnvWithSymbols ν σ Ω).lookupVar x =
       (Ω.lookupVar x).map (instantiateValueWithSymbols ν σ) := by
   cases Ω with
@@ -149,7 +150,7 @@ theorem instantiate_lookupVar (Ω : BC.Env) (ν : SymbolId → SymbolId)
 
 theorem return_bottom_lookup_namespace
     {D : BC.DeclCtx} {Ω : Env} {Ω_s : BC.Env}
-    {ν₀ ν ρ : SymbolId → SymbolId} {σ : BC.Subst} {x : String} {τ : BC.Value}
+    {ν₀ ν ρ : SymbolId → SymbolId} {σ : BC.RenSubst} {x : String} {τ : BC.Value}
     (h : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
       (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
     (hl : Ω_s.lookupVar x = some (.bot τ)) :

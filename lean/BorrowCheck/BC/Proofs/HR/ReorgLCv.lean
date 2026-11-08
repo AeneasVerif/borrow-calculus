@@ -60,7 +60,8 @@ theorem LftVar.closedIn_map_closeLft {B : List Nat} {x : Option LftVar} (h : Lft
     | none => trivial
     | some i =>
         obtain ⟨hlt, -, -⟩ := List.idxOf?_eq_some_iff.mp hi
-        simp [LftVar.ClosedIn, hk, hlt]
+        obtain ⟨hkB, hBk⟩ := List.getElem?_eq_some_iff.mp hk
+        exact ⟨hkB, by rw [hBk]; exact hlt⟩
   · exact h
 
 theorem Value.LCv_openLft_any (τ : Value) :

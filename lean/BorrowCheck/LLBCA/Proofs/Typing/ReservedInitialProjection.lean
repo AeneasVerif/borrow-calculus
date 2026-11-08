@@ -213,7 +213,7 @@ private theorem InitialBorrowView.realize
       rw [← LftVar.monadLift_eq_ofOpt]
       apply SubtypeM.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2.of_empty_alpha)
       exact .transRule (.resBorrowRight rfl rfl)
-        (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+        (.resBorrow rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl))
   | resBorrow α p β f =>
       simp only [Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
@@ -226,7 +226,7 @@ private theorem InitialBorrowView.realize
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .mutLoanDeadLeft rfl rfl (by decide) h.1
+      exact .mutLoanDeadLeftOld rfl rfl (by decide) h.1
         (InitialBorrowView.realize h.2 (Value.WellFormedL.mutLoan_iff.mp hw) hlc.2
           (Value.WellFormed.mutLoan_iff.mp hW).1 hF)
   | shrLoan α c =>
@@ -234,7 +234,7 @@ private theorem InitialBorrowView.realize
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       simp only [InitialBorrowView] at h
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .sharedShrLoanLeft rfl rfl rfl
+      exact .sharedShrLoanLeftOld rfl rfl rfl
         (InitialBorrowView.realize h (Value.WellFormedL.shrLoan_iff.mp hw) hlc.2
           (Value.WellFormed.shrLoan_iff.mp hW).1 hF)
   | resLoan α p c β f =>
@@ -246,9 +246,9 @@ private theorem InitialBorrowView.realize
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       have hW' := Value.WellFormed.resLoan_iff.mp hW
       apply SubtypeM.transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
-      exact .transRule (.sharedResLoanActivate rfl rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-        (.mutLoanDeadLeft rfl rfl (by decide) h.1
+        (.resLoan rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl) (.refl))
+      exact .transRule (.sharedResLoanActivate rfl rfl rfl (.empty rfl) hh.1 (hh.1.symm.trans hh.2.1))
+        (.mutLoanDeadLeftOld rfl rfl (by decide) h.1
           (InitialBorrowView.realize h.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
   | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
 termination_by sizeOf source
@@ -264,7 +264,7 @@ theorem SharedSubtype.resBorrow_initial_projectionRec
       ∀ p', SharedSubtype D Δ Γ c p' →
         SharedSubtype D Δ Γ source (.resBorrow α p' (some β) f) := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl, .refl, .refl⟩
   obtain ⟨c, hc, hp⟩ := ho.project
   exact ⟨c, hc, hp, fun p' hh => (ho.replace hc hh).realize hW.toL hlc hW
     (Value.WellFormed.resBorrow_iff.mp (h.wf_fwd hD hW)).2.2.1⟩
@@ -287,7 +287,7 @@ theorem SharedSubtype.resBorrow_components
     LftLe Γ α α' ∧ LftGe Γ β (some β') ∧ SharedSubtype D Δ Γ f' f ∧
       SharedSubtype D Δ Γ p p' := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl, .refl, .refl⟩
   simp only [InitialBorrowView, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
@@ -301,7 +301,7 @@ theorem SharedSubtype.resLoan_resBorrow_future
     (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resBorrow reservation promise (some observer) future)) :
     SharedSubtype D Δ Γ f (.resBorrow reservation promise (some observer) future) := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   simp only [InitialBorrowView] at ho
   simp only [Value.LCv] at hlc
   exact ho.2.realize (Value.WellFormedL.resLoan_iff.mp hw.toL).2.2.2.2 hlc.2.2.2.2
@@ -320,15 +320,15 @@ theorem SharedSubtype.resBorrow_nonloan_source
     ∃ (α : Lifetime) (p c : Value), source = .mutBorrow (some α) p c ∧ LftGe Γ (some α) (some observer) ∧
       SharedSubtype D Δ Γ future p ∧ SharedSubtype D Δ Γ c promise := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   cases source with
   | symbolic => exact ho.elim
   | ifThenElse s a b => exact ho.elim
   | mutBorrow α p c =>
       rcases α with _ | (α | b)
-      · exact (ho.1 .empty).elim
+      · exact (ho.1 (.empty rfl)).elim
       · exact ⟨α, p, c, rfl, ho.2⟩
-      · exact (ho.1 .empty).elim
+      · exact (ho.1 (.empty rfl)).elim
   | mutLoan α c => exact (hm α c rfl).elim
   | shrLoan α c => exact (hs α c rfl).elim
   | resLoan α p c β f => exact (hr α p c β f rfl).elim
@@ -342,7 +342,7 @@ theorem SharedSubtype.mutLoan_to_resBorrow_dead
     (h : SharedSubtype D Δ Γ (.mutLoan α c) (.resBorrow reservation promise (some observer) future)) :
     LftDead Γ α := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   simp only [InitialBorrowView, LftVar.toFree?_monadLift] at ho
   exact ho.1
 
@@ -353,7 +353,7 @@ theorem SharedSubtype.resLoan_to_resBorrow_dead
     (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resBorrow reservation promise (some observer) future)) :
     LftDead Γ β := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   simp only [InitialBorrowView, LftVar.toFree?_monadLift] at ho
   exact ho.1
 
@@ -388,7 +388,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       simp only [Value.BorrowReady] at hr
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .mutLoanDeadLeft rfl rfl (by decide) h.1
+      exact .mutLoanDeadLeftOld rfl rfl (by decide) h.1
         (InitialBorrowView.realize_mutBorrow h.2 hr.2 (Value.WellFormedL.mutLoan_iff.mp hw) hlc.2
           (Value.WellFormed.mutLoan_iff.mp hW).1 hF)
   | shrLoan α c =>
@@ -397,7 +397,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       simp only [InitialBorrowView] at h
       simp only [Value.BorrowReady] at hr
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .sharedShrLoanLeft rfl rfl rfl
+      exact .sharedShrLoanLeftOld rfl rfl rfl
         (InitialBorrowView.realize_mutBorrow (source := c) h hr
           (Value.WellFormedL.shrLoan_iff.mp hw) hlc.2 (Value.WellFormed.shrLoan_iff.mp hW).1 hF)
   | resLoan α p c β f =>
@@ -410,9 +410,9 @@ private theorem InitialBorrowView.realize_mutBorrow
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       have hW' := Value.WellFormed.resLoan_iff.mp hW
       apply SubtypeM.transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
-      exact .transRule (.sharedResLoanActivate rfl rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-        (.mutLoanDeadLeft rfl rfl (by decide) h.1
+        (.resLoan rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl) (.refl))
+      exact .transRule (.sharedResLoanActivate rfl rfl rfl (.empty rfl) hh.1 (hh.1.symm.trans hh.2.1))
+        (.mutLoanDeadLeftOld rfl rfl (by decide) h.1
           (InitialBorrowView.realize_mutBorrow h.2 hr.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
   | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
 termination_by sizeOf source
@@ -426,7 +426,7 @@ theorem SharedSubtype.resBorrow_to_mutBorrow
     (hlold : LftLive Γ oldObserver) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future promise) := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   exact ho.realize_mutBorrow (hold.borrowReady hlold) hw.toL hlc hw
     (Value.WellFormed.resBorrow_iff.mp (h.wf_fwd hD hw)).2.2.1
 
@@ -438,7 +438,7 @@ theorem SharedSubtype.mutBorrow_resBorrow_components
     LftGe Γ α (some observer) ∧ SharedSubtype D Δ Γ future p ∧
       SharedSubtype D Δ Γ c promise := by
   have ho := InitialBorrowView.backward h
-    ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨.reflOld (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl, .refl, .refl⟩
   simp only [InitialBorrowView, LftVar.toFree?_monadLift] at ho
   exact ho.2
 

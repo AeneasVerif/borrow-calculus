@@ -49,7 +49,7 @@ private theorem sharedList_refl {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
     (xs : List BC.Value) : List.Forall₂ (BC.SharedSubtype D Δ Γ) xs xs := by
   induction xs with
   | nil => exact .nil
-  | cons x xs ih => exact .cons (.refl rfl) ih
+  | cons x xs ih => exact .cons (.refl) ih
 
 private theorem sharedList_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {xs ys zs : List BC.Value}
@@ -457,7 +457,7 @@ private theorem shared_constructorFields
             (BC.Value.WellFormed.mutLoan_iff.mp hw).1 hsource as ha
           refine ⟨bs, hb, ?_⟩
           simpa using fieldsBelow_map (f := BC.Value.mutLoan α) (g := id)
-            (fun x y hxy => BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd hxy) hab
+            (fun x y hxy => BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) hd hxy) hab
   case sharedShrLoanLeft =>
       intro Γ _ v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -471,7 +471,7 @@ private theorem shared_constructorFields
             (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hsource as ha
           refine ⟨bs, hb, ?_⟩
           simpa using fieldsBelow_map (f := BC.Value.shrLoan α) (g := id)
-            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl hxy) hab
+            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeftOld rfl rfl rfl hxy) hab
   case sharedMutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -479,7 +479,7 @@ private theorem shared_constructorFields
       refine ⟨ys.map (List.map (BC.Value.mutLoan α)),
         by simp only [constructorFields, hy, Option.map_some], ?_⟩
       simpa using fieldsBelow_map (f := id) (g := BC.Value.mutLoan α)
-        (fun x y hxy => BC.SubtypeM.sharedMutLoanRight rfl rfl rfl hxy) hxy
+        (fun x y hxy => BC.SubtypeM.sharedMutLoanRightOld rfl rfl rfl hxy) hxy
   case shrLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -487,7 +487,7 @@ private theorem shared_constructorFields
       refine ⟨ys.map (List.map (BC.Value.shrLoan α)),
         by simp only [constructorFields, hy, Option.map_some], ?_⟩
       simpa using fieldsBelow_map (f := id) (g := BC.Value.shrLoan α)
-        (fun x y hxy => BC.SubtypeM.shrLoanRight rfl rfl hxy.of_empty_alpha) hxy
+        (fun x y hxy => BC.SubtypeM.shrLoanRightOld rfl rfl hxy.of_empty_alpha) hxy
   case adt =>
       intro Γ _ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -498,7 +498,7 @@ private theorem shared_constructorFields
         subst xs
         have hsub : BC.SharedSubtype D Δ Γ (.adt T (as.map BC.LftVar.ofOpt) ts)
             (.adt T (bs.map BC.LftVar.ofOpt) us) :=
-          .adt rfl rfl hd hnα hl hnτ ht
+          .adtOld rfl rfl hd hnα hl hnτ ht
         have hcl := BC.Value.WellFormed.closed _ hw
         have hw' := (hsub.wellFormedL_iff hD).mp hw.toL
         obtain ⟨⟨Td₀, hd₀, _, hnt₀⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw.toL
@@ -535,7 +535,7 @@ private theorem shared_constructorFields
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hD hT hc hw
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih _ T Td c hD hT hc hw
           hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -553,7 +553,7 @@ private theorem shared_constructorFields
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hD hT hc hw
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _ T Td c hD hT hc hw
           hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -601,7 +601,7 @@ private theorem shared_constructorFields
             (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hsource as ha
           refine ⟨bs, hb, ?_⟩
           simpa using fieldsBelow_map (f := BC.Value.shrLoan α) (g := id)
-            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl hxy) hab
+            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeftOld rfl rfl rfl hxy) hab
   case shrLoanDeadLeft =>
       intro Γ _ v w α a b he₀ he₁ _ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -615,7 +615,7 @@ private theorem shared_constructorFields
             (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hsource as ha
           refine ⟨bs, hb, ?_⟩
           simpa using fieldsBelow_map (f := BC.Value.shrLoan α) (g := id)
-            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl hxy) hab
+            (fun x y hxy => BC.SubtypeM.sharedShrLoanLeftOld rfl rfl rfl hxy) hab
   case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -623,7 +623,7 @@ private theorem shared_constructorFields
       refine ⟨ys.map (List.map (BC.Value.mutLoan α)),
         by simp only [constructorFields, hy, Option.map_some], ?_⟩
       simpa using fieldsBelow_map (f := id) (g := BC.Value.mutLoan α)
-        (fun x y hxy => BC.SubtypeM.mutLoanRight rfl rfl hxy) hxy
+        (fun x y hxy => BC.SubtypeM.mutLoanRightOld rfl rfl hxy) hxy
   case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ hs _ ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -631,7 +631,7 @@ private theorem shared_constructorFields
       refine ⟨ys.map (List.map (BC.Value.mutLoan α)),
         by simp only [constructorFields, hy, Option.map_some], ?_⟩
       simpa using fieldsBelow_map (f := id) (g := BC.Value.mutLoan α)
-        (fun x y hxy => BC.SubtypeM.sharedMutLoanRight rfl rfl rfl hxy) hxy
+        (fun x y hxy => BC.SubtypeM.sharedMutLoanRightOld rfl rfl rfl hxy) hxy
   case bot =>
       intro Γ _ v w a b he₀ he₁ _ hs T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelow_none xs⟩
@@ -729,16 +729,16 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.constructor_common_refinement_of_sub
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
     (∀ Γ', (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).AllValidLifetimes Γ' →
       (BC.Value.cons T c τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
-  obtain ⟨⟨Td, hd, ha, _⟩, hargsF, _⟩ := BC.Value.WellFormed.adt_iff.mp hwF
+  obtain ⟨⟨Td, hd, ha, hτarity⟩, hargsF, _⟩ := BC.Value.WellFormed.adt_iff.mp hwF
   obtain rfl := hT.unique hd
   have hαarity : αs.length = T_d.lifetimes.length := by
     simpa only [List.length_map] using ha.symm
-  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
-    (fun _ _ => .refl rfl), h.unfold_constructor_of_subtype hD hT hc hwF, ?_⟩
+  refine ⟨.consAdtOld rfl rfl hT hαarity rfl (fun _ _ => .refl) hc rfl rfl
+    (fun _ _ => .refl) hτarity.symm, h.unfold_constructor_of_subtype hD hT hc hwF, ?_⟩
   intro Γ' hl
   obtain ⟨hα, hτ⟩ := BC.Value.AllValidLifetimes_adt.mp hl
   refine BC.Value.AllValidLifetimes_cons.mpr fun τ hτf => ?_
-  exact BC.TypeDecl.fieldTypes_allLive hD hT
+  exact BC.TypeDecl.fieldTypes_allLive
     (fun α hαm => BC.LftLiveOptV_ofOpt.mp (hα _ (List.mem_map_of_mem hαm))) hτ c hτf
 
 /-- Keep an already selected constructor when unfolding its folded target.
@@ -938,10 +938,10 @@ theorem sharedAdtHead_back
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih hh
       simp only [he₀, sharedAdtHead]
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih hh
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih _ hh
       simp only [he₀, sharedAdtHead]
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih hh
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _ hh
       simp only [he₀, sharedAdtHead]
   case literalValue =>
       intros
@@ -1072,6 +1072,7 @@ theorem SharedSubtypeVT.adt_constructor
       have heq := hd.unique hT
       cases heq
       subst hf
+      obtain ⟨hlen, hs⟩ := SharedSubtypeVT.adt_fieldsOld rfl hlen hs
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
@@ -1149,13 +1150,13 @@ private theorem constructorChoice_back
       subst he₀; subst he₁
       exact hc
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hT hc
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih _ T Td c hT hc
       subst he₀; subst he₁
       obtain ⟨rfl, hone, rfl⟩ := hc
       cases hd.unique hT
       exact ⟨rfl, by omega⟩
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hT hc
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _ T Td c hT hc
       subst he₀; subst he₁
       obtain ⟨rfl, rfl⟩ := hc
       cases hd.unique hT
@@ -1198,7 +1199,7 @@ private theorem cons_wrap_fields
     (wrap : BC.Value → BC.Value)
     (hwrap : ∀ v, BC.SharedSubtype D Δ Γ v (wrap v)) :
     BC.SharedSubtype D Δ Γ (.cons T c args fields) (.cons T c args (fields.map wrap)) := by
-  refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+  refine .cons rfl rfl rfl (fun _ _ => .refl) (by simp) ?_
   intro i hi
   simpa only [List.getElem_map] using hwrap fields[i]
 
@@ -1216,15 +1217,15 @@ private theorem constructorChoice_source
   | adt U as ts =>
       obtain ⟨rfl, hone, rfl⟩ := hc
       obtain ⟨as, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hcl.1
-      obtain ⟨⟨Td', hd, hα, _⟩, hts, _⟩ := BC.Value.WellFormed.adt_iff.mp hw
+      obtain ⟨⟨Td', hd, hα, hτarity⟩, hts, _⟩ := BC.Value.WellFormed.adt_iff.mp hw
       cases hd.unique hT
       exact ⟨ts, Td.fieldTypes 0 as ts,
         by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt],
-        .adtStruct rfl rfl hT (by simpa only [List.length_map] using hα.symm) hone rfl
-          (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl), hts⟩
+        .adtStructOld rfl rfl hT (by simpa only [List.length_map] using hα.symm) hone rfl
+          (fun _ _ => .refl) rfl rfl (fun _ _ => .refl) hτarity.symm, hts⟩
   | cons U n ts vs =>
       obtain ⟨rfl, rfl⟩ := hc
-      exact ⟨ts, vs, by simp only [constructorFields, ↓reduceIte], .refl rfl,
+      exact ⟨ts, vs, by simp only [constructorFields, ↓reduceIte], .refl,
         (BC.Value.WellFormed.cons_iff.mp hw).1⟩
   | mutLoan α v =>
       obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
@@ -1235,16 +1236,16 @@ private theorem constructorChoice_source
         constructorChoice_source hT (BC.Value.WellFormed.mutLoan_iff.mp hw).1 hc hh'.2
       refine ⟨args, fields.map (BC.Value.mutLoan α), ?_, ?_, hargs⟩
       · simp only [constructorFields, ho, Option.map_some]
-      · exact .transRule (.mutLoanDeadLeft rfl rfl (by decide) hh'.1 hs)
-          (cons_wrap_fields _ (fun _ => .sharedMutLoanRight rfl rfl rfl (.refl rfl)))
+      · exact .transRule (.mutLoanDeadLeftOld rfl rfl (by decide) hh'.1 hs)
+          (cons_wrap_fields _ (fun _ => .sharedMutLoanRightOld rfl rfl rfl (.refl)))
   | shrLoan α v =>
       obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
       obtain ⟨args, fields, ho, hs, hargs⟩ :=
         constructorChoice_source hT (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hc hh
       refine ⟨args, fields.map (BC.Value.shrLoan α), ?_, ?_, hargs⟩
       · simp only [constructorFields, ho, Option.map_some]
-      · exact .transRule (.sharedShrLoanLeft rfl rfl rfl hs)
-          (cons_wrap_fields _ (fun _ => .shrLoanRight rfl rfl (.refl rfl)))
+      · exact .transRule (.sharedShrLoanLeftOld rfl rfl rfl hs)
+          (cons_wrap_fields _ (fun _ => .shrLoanRightOld rfl rfl (.refl)))
   | resLoan α p current β future =>
       obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
       obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.2.2.2.1
@@ -1255,14 +1256,14 @@ private theorem constructorChoice_source
       obtain ⟨args, fields, ho, hs, hargs⟩ :=
         constructorChoice_source hT hr.2.2.2.2.1 hc hh'.2
       have hactivate : BC.SharedSubtype D Δ Γ (.resLoan α p current β future) (.mutLoan β future) :=
-        .transRule (.resLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          (.refl rfl) (.refl rfl) (.refl rfl))
-          (.sharedResLoanActivate rfl rfl rfl .empty hr.1 (hr.1.symm.trans hr.2.1))
+        .transRule (.resLoan rfl rfl (.deadLe (.empty rfl)) (.refl)
+          (.refl) (.refl) (.refl))
+          (.sharedResLoanActivate rfl rfl rfl (.empty rfl) hr.1 (hr.1.symm.trans hr.2.1))
       refine ⟨args, fields.map (BC.Value.mutLoan β), ?_, ?_, hargs⟩
       · simp only [constructorFields, ho, Option.map_some]
       · exact .transRule hactivate
-          (.transRule (.mutLoanDeadLeft rfl rfl (by decide) hh'.1 hs)
-            (cons_wrap_fields _ (fun _ => .sharedMutLoanRight rfl rfl rfl (.refl rfl))))
+          (.transRule (.mutLoanDeadLeftOld rfl rfl (by decide) hh'.1 hs)
+            (cons_wrap_fields _ (fun _ => .sharedMutLoanRightOld rfl rfl rfl (.refl))))
   | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       exact hc.elim
 termination_by sizeOf source
@@ -1362,9 +1363,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_cons_future
   have hfields := constructorFields_cons_compare hD hT hc hwF ho' h
   have hforward : BC.SharedSubtype D Δ Γ (.resLoan α p current β future) future :=
     .transRule
-      (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
-      (.transRule (.sharedResLoanActivate rfl rfl rfl .empty hr.1 (hr.1.symm.trans hr.2.1))
-        (.mutLoanDeadLeft rfl rfl (by decide) hh.1 (.refl rfl)))
+      (.resLoan rfl rfl (.deadLe (.empty rfl)) (.refl) (.refl) (.refl) (.refl))
+      (.transRule (.sharedResLoanActivate rfl rfl rfl (.empty rfl) hr.1 (hr.1.symm.trans hr.2.1))
+        (.mutLoanDeadLeftOld rfl rfl (by decide) hh.1 (.refl)))
   have hws := (hs.wellFormedL_iff hD).mp hr.2.2.2.2
   have hwcl := (hs.closed_iff hD).mp hcl.2.2.2.2
   have hshape : sourceArgs.map BC.Value.shape = args.map BC.Value.shape := by
@@ -1379,7 +1380,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_cons_future
   intro i hi
   have hfield := hfields.get (i := i) (by simpa using hi) (by omega)
   simp only [List.get_eq_getElem, List.getElem_map] at hfield
-  exact .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) hfield
+  exact .transRule (.sharedMutLoanRightOld rfl rfl rfl (.refl)) hfield
 
 /-- Both constructor views compare the same actual source fields, including
     the loan wrappers contributed by a reserved source. -/

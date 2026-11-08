@@ -242,7 +242,7 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
       ⟨h.1, h.2.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.1,
         h.2.2.2.1, h.2.2.2.2⟩
   | .fakeMutLoan _ w, h => ⟨h.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
-  | .shrLoan false _ _ w, h => ⟨trivial, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
+  | .shrLoan false _ _ w, h => ⟨.inl rfl, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
   | .shrLoan true _ _ w, h => ⟨h.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _ none, h => h

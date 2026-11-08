@@ -64,7 +64,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hβ : BC.LftDead (Γ.killSet Alpha) β := .leDead hd hb.1
   have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).WellFormed
       D Δ (Γ.killSet Alpha) ∅ true :=
-    ⟨hb.2.2.1, .empty, hb.2.2.2.2.2.1,
+    ⟨hb.2.2.1, (.empty rfl), hb.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2,
       hb.2.2.2.1,
       (hb.2.2.2.2.1.baseToLatest).toSharedRec,
@@ -84,11 +84,11 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl)
+    exact .mutBorrow rfl rfl (.deadLe hβ) (.refl) (.refl)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) none)
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
-    hr hwrite hn he hf hs hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
+    hr hwrite hn he hf hs hval ⟨(Or.inl rfl), hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
@@ -131,7 +131,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
        has no live member once `β₀` is dead. -/
     refine hwLoan.2.2.2.1.change_alpha (fun γ hγ => .inl ?_)
     cases γ with
-    | none => exact .empty
+    | none => exact (.empty rfl)
     | some g =>
         rcases hwBorrow.2.1 g hγ with hd | ⟨x, hx, -, hnd⟩
         · exact hd.2
@@ -139,7 +139,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
     hlLoan.2.2.2.1
   have hlCut : cut.AllValidLifetimes Γ :=
-    hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
+    hlLoan.2.2.2.1.write hwrite ⟨(Or.inl rfl), hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
@@ -192,7 +192,7 @@ private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
       rw [BC.LftVar.some_free_eq_monadLift] at hα
       subst hα hf
       rw [if_pos hd]
-      exact .mutLoanDead (α := none) rfl ht .empty hi
+      exact .mutLoanDead (α := none) rfl ht (.empty rfl) hi
   | mutLoanLive hv ht hl hi =>
       injection hv with hα hf
       rw [BC.LftVar.some_free_eq_monadLift] at hα
@@ -390,7 +390,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       rcases hallow with hi | hd
       · exact .inl hi
       · rw [hβ, if_pos hd]
-        exact .inr .empty
+        exact .inr (.empty rfl)
     cases vis with
     | false => exact hvalue
     | true => exact .fakeMutLoan rfl hallow' hvalue
@@ -409,15 +409,15 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     have hle : BC.LftLe (Γ.killSet Alpha) β'_l (some β_l) := by
       rw [hβ]
       split
-      · exact .deadLe .empty
-      · exact .refl rfl
+      · exact .deadLe (.empty rfl)
+      · exact .refl
     cases vis with
     | false =>
         simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
-        exact .refl rfl
+        exact .refl
     | true =>
         simp only [↓reduceIte, Value.toBC, hto]
-        exact .mutLoan rfl rfl hle (.refl rfl)
+        exact .mutLoan rfl rfl hle (.refl)
   have hlLoan := hinv.allValid.read hloan
   have hlNew : (if vis then Value.fakeMutLoan β'_l v_f else v_f).AllValidLifetimes Γ := by
     cases vis with
@@ -426,8 +426,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         refine ⟨?_, hlF⟩
         rw [hβ]
         split
-        · trivial
-        · exact hlLoan.2.1
+        · exact Or.inl rfl
+        · exact (BC.LftLiveOpt_some.mpr (hlLoan.2.1))
   have hlocal := hwrite.endWrite_preserves_transport_side hD
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
     (fun {mode} hm _ => by

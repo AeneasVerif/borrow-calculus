@@ -345,9 +345,9 @@ theorem LftOptConstraint.toVar_substLifetimes (σ : Lifetime → Lifetime)
 
 theorem FunDecl.instConstraints_substLifetimes (σ : Lifetime → Lifetime) (f_d : FunDecl)
     (αs : List (Option Lifetime)) :
-    LftOptConstraint.substLifetimes σ (f_d.instConstraints αs) =
-      f_d.instConstraints (αs.map (Option.map σ)) := by
-  simp only [LftOptConstraint.substLifetimes, FunDecl.instConstraints, List.map_map,
+    LftOptConstraint.substLifetimes σ (f_d.instConstraintsOld αs) =
+      f_d.instConstraintsOld (αs.map (Option.map σ)) := by
+  simp only [LftOptConstraint.substLifetimes, FunDecl.instConstraintsOld, List.map_map,
     Function.comp_def]
   refine List.map_congr_left (fun c _ => ?_)
   rw [TypeDecl.lftArg_map (f := Option.map σ) rfl, TypeDecl.lftArg_map (f := Option.map σ) rfl]
@@ -368,7 +368,7 @@ theorem FunDecl.sig_substLifetimes {σ : Lifetime → Lifetime} (hσ : Function.
     (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option Lifetime)) (τs : List Value) :
     (f_d.sig γs αs τs).substLifetimes σ =
       f_d.sig (γs.map σ) (αs.map (Option.map σ)) (τs.map (Value.substLifetimes σ)) := by
-  simp only [FunDecl.sig, Value.substLifetimes_fnPtr, List.length_map, LftOptConstraint.closeBody,
+  simp only [FunDecl.sig_eq, Value.substLifetimes_fnPtr, List.length_map, LftOptConstraint.closeBody,
     LftVarConstraint.closeBody, LftVarConstraint.closeLft_substLifetimes hσ,
     LftOptConstraint.toVar_substLifetimes, FunDecl.instConstraints_substLifetimes, List.map_map,
     Function.comp_def, Value.closeBody_substLifetimes hσ, Value.substDecl_substLifetimes,
@@ -392,7 +392,7 @@ theorem FunDecl.not_mem_lifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
       · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
         exact hα (hb ▸ ha)
   have hC : b ∉ LftVarConstraint.lifetimes
-      (LftOptConstraint.closeBody γs (f_d.instConstraints αs)) := by
+      (LftOptConstraint.closeBody γs (f_d.instConstraintsOld αs)) := by
     rcases h with hb | ⟨hα, -⟩
     · exact LftVarConstraint.not_mem_lifetimes_closeLft hb _
     · refine LftVarConstraint.not_mem_lifetimes_closeLft_of ?_
@@ -419,7 +419,7 @@ theorem FunDecl.not_mem_lifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
       rcases hm with hm | hm
       · exact hl _ hm
       · exact hl _ hm
-  simp only [FunDecl.sig, Value.lifetimes, Finset.mem_union, not_or]
+  simp only [FunDecl.sig_eq, Value.lifetimes, Finset.mem_union, not_or]
   refine ⟨⟨hC, fun hm => ?_⟩, hval _⟩
   obtain ⟨v, hv, hbv⟩ := (Values.mem_foldl_lifetimes_iff.mp hm).resolve_left
     (Finset.notMem_empty b)
@@ -444,7 +444,7 @@ theorem FunDecl.not_mem_fullLifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
       · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
         exact hα (hb ▸ ha)
   have hC : b ∉ LftVarConstraint.lifetimes
-      (LftOptConstraint.closeBody γs (f_d.instConstraints αs)) := by
+      (LftOptConstraint.closeBody γs (f_d.instConstraintsOld αs)) := by
     rcases h with hb | ⟨hα, -⟩
     · exact LftVarConstraint.not_mem_lifetimes_closeLft hb _
     · refine LftVarConstraint.not_mem_lifetimes_closeLft_of ?_
@@ -471,7 +471,7 @@ theorem FunDecl.not_mem_fullLifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
       rcases hm with hm | hm
       · exact hl _ hm
       · exact hl _ hm
-  simp only [FunDecl.sig, Value.fullLifetimes, Finset.mem_union, not_or]
+  simp only [FunDecl.sig_eq, Value.fullLifetimes, Finset.mem_union, not_or]
   refine ⟨⟨hC, fun hm => ?_⟩, hval _⟩
   obtain ⟨v, hv, hbv⟩ := (Values.mem_foldl_fullLifetimes_iff.mp hm).resolve_left
     (Finset.notMem_empty b)
@@ -549,7 +549,7 @@ theorem Forgettable.extend_ctxLe {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   have hβΓ : ∀ β ∈ βs', β ∉ Γ.live := by
     intro β hβ hl
     have hΓ : β ∈ Γ.lifetimes := by
-      simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)
+      simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hl
     exact hfr'.not_mem hβ (Finset.mem_union_right _ hΓ)
   exact ⟨βs', hfr'.mono (fun x hx => Finset.mem_union_left _ hx),
     hρ.mono (hle.extend hβΓ _)⟩

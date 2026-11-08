@@ -72,7 +72,8 @@
       `move = none`); likewise `has Copy if A₀: Copy …` and `copy`.
     - function: `move`, `copy`, `forget` list the parameters `A` with `A: Move`,
       `A: Copy`, `A: Forget`, in parameter order (`Call` is rejected).
-  - `'b <= 'a` (`'a` outlives `'b`)       ↦ the constraint `⟨'b, 'a⟩` (shorter, longer)
+  - `'b <= 'a` (`'a` outlives `'b`)       ↦ the constraint `⟨'b, 'a⟩` (shorter, longer), in
+    the list `lifetimeConstraints` of a type or function declaration, in order
   - `external fn …;`, `external type …;`: as above, the locals and body (resp.
     the constructors) being fields of the structure `X.Externals`.
 
@@ -881,11 +882,11 @@ def trTypeItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
         lifetimes := $(← mkList lfts)
         typeVars := $(← mkList tvs)
         constructors := $ctors
-        move := $move
-        copy := $copy
+        lifetimeConstraints := $(← mkList cs)
         forget := $forget
         call := $call
-        lifetimeConstraints := { c | c ∈ $(← mkList cs) } : TypeDecl })
+        move := $move
+        copy := $copy : TypeDecl })
 
 /-- Translate a function declaration. -/
 def trFunItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do

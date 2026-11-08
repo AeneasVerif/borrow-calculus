@@ -53,7 +53,10 @@ inductive Copyable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where ...
 
 not `inductive Copyable (D : DeclCtx) : TyVarCtx → Value → Prop`. Only
 arguments that some constructor changes (e.g. the lifetime context of a rule
-that kills a lifetime in its premise) stay indices.
+that kills a lifetime in its premise) stay indices. Lean only accepts a leading
+run of arguments as parameters: a uniform argument that comes after an index
+(e.g. the result of `Read`) stays an index; do not reorder the arguments of a
+judgement to make it a parameter.
 
 ### Finite sequences
 
@@ -62,6 +65,20 @@ When a rule of the reference uses a finite sequence (`Ω_0, …, Ω_n`,
 `Vector`/`Vec` when the length is part of the rule, never with a total function
 `Nat → X`. When a function is the natural encoding (e.g. a continuation),
 prefer a partial function.
+
+### Index proofs by `grind`
+
+Proofs about indices (bounds of `xs[i]`, lengths) are discharged by `grind`
+(the default `get_elem_tactic` is `grind`, see `BC/Ty.lean`); avoid explicit
+index proofs such as `xs[i]'(by simp …; omega)`, in definitions and in proofs.
+The definitions are *not* shaped to make these `grind` calls succeed: the
+criterion for a definition is its closeness to the reference. Instead, annotate
+definitions and lemmas with `grind` attributes (e.g. `@[grind =]` on the
+definition whose length `grind` needs to see, `@[grind]` lemmas) so that the
+default `grind` goes through. Lemmas whose only purpose is to let the proof
+obligations of the definitions go through (index bounds, `by grind` fields of
+structures) may live in the definition layer, next to the definitions that
+need them (owner-approved exception to "Separate definitions from proofs").
 
 ### Docstrings of constructors
 
@@ -165,7 +182,9 @@ enough.
   bound by a quantifier (e.g. a projected field index).
 - Length equalities that share a vector are grouped into one chain, e.g.
   `|τ⃗_k| = |τ⃗'_k| = |τ⃗''_k|` rather than `|τ⃗_k| = |τ⃗''_k|` and
-  `|τ⃗_k| = |τ⃗'_k|`, or `|τ⃗_j| = |τ⃗'_j| = |T_d.typeVars|`.
+  `|τ⃗_k| = |τ⃗'_k|`, or `|τ⃗_j| = |τ⃗'_j| = |T_d.typeVars|`. In Lean, a chain
+  `a = b = c` is mechanized as adjacent premises `a = b` and `b = c`, in the
+  order of the chain.
 - Substitutions are named as in the reference: when the reference writes
   `σ = {…}` and `σ(T_d.C_n.fields[k])`, Lean defines the substitution `σ` (a
   `Subst`) and applies it, rather than an ad-hoc helper computing the

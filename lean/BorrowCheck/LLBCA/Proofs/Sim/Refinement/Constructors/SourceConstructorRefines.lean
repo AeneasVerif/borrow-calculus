@@ -183,13 +183,13 @@ theorem SourceConstructorRefines.of_currentStep
       rcases α with _ | α
       · obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
         exact .mutLoan (ih hl.unfoldStep.2
-          (hco.mono (.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
+          (hco.mono (.mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (.empty rfl) .refl))
           (Value.WellFormed.mutLoan_iff.mp hwf).1 hw hleaf hcap)
       · exact (hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.1)).elim
   | enterSharedLoan hv hk hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
+      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.sharedShrLoanLeftOld rfl rfl rfl (.refl)))
         (Value.WellFormed.shrLoan_iff.mp hwf).1 hw hleaf hcap)
   | enterReservedLoan hv ha hk hQ hPi hacc ih =>
       subst hv; subst hPi
@@ -200,7 +200,7 @@ theorem SourceConstructorRefines.of_currentStep
         | none => cases hco.resLoan_empty_observer (α := some a) hl
         | some b =>
             obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-            exact .resLoanCurrent ha (LftLiveOptV_free.mp hl.unfoldStep.2.1)
+            exact .resLoanCurrent ha (BC.LftLiveOpt_some.mpr ((LftLiveOptV_free.mp hl.unfoldStep.2.1)))
               (ih hl.unfoldStep.2.2.2.1
                 (hco.resLoan_current hl)
                 (Value.WellFormed.resLoan_iff.mp hwf).2.2.2.1 hw hleaf hcap)
@@ -231,7 +231,7 @@ private theorem shared_set_left
   · subst j
     simpa only [List.getElem_set_self] using h
   · simp only [List.getElem_set, if_neg he]
-    exact .refl rfl
+    exact .refl
 
 theorem SourceConstructorRefines.sharedSubtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
@@ -244,18 +244,18 @@ theorem SourceConstructorRefines.sharedSubtypeRec
       have hw' := Value.WellFormed.resLoan_iff.mp hw
       have hs := ih hw'.2.2.2.1
       exact .resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl
-          (.refl rfl) (.refl rfl) (.refl rfl) hs.of_empty_alpha (.refl rfl)
+          (.refl) (.refl) (.refl) hs.of_empty_alpha (.refl)
   | box h ih =>
       exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw))
   | @mutBorrow a p old new h ih =>
       have hs := ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
-      exact .mutBorrow (α := some a) (β := some a) rfl rfl (.refl rfl) (.refl rfl)
+      exact .mutBorrow (α := some a) (β := some a) rfl rfl (.refl) (.refl)
           hs.of_empty_alpha
   | @shrBorrow a old new h ih =>
-      exact .shrBorrow (α := some a) (β := some a) rfl rfl (.refl rfl)
+      exact .shrBorrow (α := some a) (β := some a) rfl rfl (.refl)
         (ih (Value.WellFormed.shrBorrow_iff.mp hw).1)
   | mutLoan h ih =>
-      exact .mutLoan (α := none) (β := none) rfl rfl (.refl rfl)
+      exact .mutLoan (α := none) (β := none) rfl rfl (.refl)
         (ih (Value.WellFormed.mutLoan_iff.mp hw).1)
   | @shrLoan a old new h ih =>
       obtain ⟨a', rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormed.shrLoan_iff.mp hw).2
@@ -266,19 +266,19 @@ theorem SourceConstructorRefines.sharedSubtypeRec
       exact .tuple rfl rfl (by simp) (shared_set_left hi hs)
   | cons_at hi h ih =>
       have hs := ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set_left hi hs)
+      exact .cons rfl rfl rfl (fun _ _ => .refl) (by simp) (shared_set_left hi hs)
   | @resLoanFuture a p c old new h ih =>
       have hw' := Value.WellFormed.resLoan_iff.mp hw
       obtain ⟨a', rfl⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2.2.1
       have hs := ih hw'.2.2.2.2.1
-      exact .resLoan (α := a') (α' := a') (β := none) (β' := none) rfl rfl (.refl rfl)
-          (.refl rfl) (.refl rfl) (.refl rfl) hs
+      exact .resLoan (α := a') (α' := a') (β := none) (β' := none) rfl rfl (.refl)
+          (.refl) (.refl) (.refl) hs
   | @resBorrowCurrent b p old new h ih =>
       have hw' := Value.WellFormed.resBorrow_iff.mp hw
       obtain ⟨b', rfl⟩ := LftVar.free_of_LC_nil hw'.2.2.2.2
       have hs := ih hw'.2.1
       exact .resBorrow (α := none) (α' := none) (β := some b') (β' := some b') rfl rfl
-          (.refl rfl) (.refl rfl) hs.of_empty_alpha (.refl rfl)
+          (.refl) (.refl) hs.of_empty_alpha (.refl)
   | trans h₀ h₁ ih₀ ih₁ =>
       have hs₀ := ih₀ hw
       exact .transRule (ih₁ (hs₀.wf_bwd hD hw)) hs₀
@@ -354,15 +354,15 @@ theorem SourceConstructorRefines.initial_supportRec
   | @tuple_at vs i new hi h ih =>
       obtain ⟨hl, hf⟩ := ih ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi))
       have ha : Access Γ (.tuple vs) [.field i] .immut vs[i] [.field i] :=
-        .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl rfl)
+        .fieldTupleOld rfl (List.getElem?_eq_getElem hi) rfl rfl (.baseOld rfl rfl rfl)
       exact ha.write_initial_support
-        (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf
+        (.fieldTupleOld rfl (List.getElem?_eq_getElem hi) rfl rfl (.baseOld rfl rfl)) hl hf
   | @cons_at T n args vs i new hi h ih =>
       obtain ⟨hl, hf⟩ := ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
       have ha : Access Γ (.cons T n args vs) [.consField T n i] .immut vs[i] [.field i] :=
-        .fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl rfl)
+        .fieldConsOld rfl (List.getElem?_eq_getElem hi) rfl rfl (.baseOld rfl rfl rfl)
       exact ha.write_initial_support
-        (.fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf
+        (.fieldConsOld rfl (List.getElem?_eq_getElem hi) rfl rfl (.baseOld rfl rfl)) hl hf
   | resLoanFuture h ih =>
       obtain ⟨hl, hf⟩ := ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
       refine ⟨fun Ξ h => ?_, ?_⟩

@@ -194,9 +194,9 @@ theorem _root_.BorrowCheck.BC.Value.AllFrozen.lifetimes_frozen {Γ : BC.LftCtx} 
 
 /-- A closed type whose inspected lifetimes are frozen is valid in the frozen-only
     context. -/
-theorem allFrozen_allValid {Γ : BC.LftCtx} (τ : BC.Value) (hfrozen : τ.AllFrozen Γ)
-    (hc : τ.Closed) : τ.AllValidLifetimes Γ.frozenOnly :=
-  BC.Value.allLive_of_lifetimes τ hc (fun α hα => hfrozen.lifetimes_frozen α hα)
+theorem allFrozen_allValid {Γ : BC.LftCtx} (τ : BC.Value) (hfrozen : τ.AllFrozen Γ) :
+    τ.AllValidLifetimes Γ.frozenOnly :=
+  BC.Value.allLive_of_lifetimes τ (fun α hα => hfrozen.lifetimes_frozen α hα)
 
 theorem frozenOnly_killOptFree (Γ : BC.LftCtx) :
     killOptFree Γ.frozenOnly = keepFrozen Γ := by
@@ -224,7 +224,7 @@ theorem forget_frozenOnly_mono {D : BC.DeclCtx} {Γ Γ_f : BC.LftCtx}
   have hm : LftMorphism (killOptFree Γ.frozenOnly) Γ.frozenOnly Γ_f.frozenOnly := by
     rw [frozenOnly_killOptFree]
     exact keepFrozen_morphism hle
-  have hv := allFrozen_allValid τ hfrozen hw.closed
+  have hv := allFrozen_allValid τ hfrozen
   have hw' : (τ.killOutside Γ.frozenOnly).WellFormed D BC.TyVarCtx.empty := by
     rw [BC.Value.killOutside_eq_of_valid hv]
     exact hw

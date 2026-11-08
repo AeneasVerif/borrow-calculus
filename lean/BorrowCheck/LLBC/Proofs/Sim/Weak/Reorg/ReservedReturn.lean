@@ -37,7 +37,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
   have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+    exact .mutBorrow rfl rfl (.refl) (.refl)
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwnew hr hcomp
   have hback : ∀ {ρ u}, EnvRead Ω' ρ u → (u.loanId ≠ none ∨ u.mutBorrowId ≠ none) →
       ∃ before, EnvRead Ω ρ before ∧ WeakHeads.loan before = WeakHeads.loan u ∧
@@ -256,7 +256,7 @@ theorem Env.reservedReturn_weak
     ((hrootCut.readback.append (.cyclicResLoan rfl rfl (.base rfl rfl))).loanSet_subset).trans hcutCover
   have hbareCover := hbare.loanSet_cover hcutCover hcurrentCover
   obtain ⟨Ωhole, herase⟩ := hbare.readback.write_exists (new := .bot none cut.toBC)
-  have hsHeld := herase.weak_extract hsBare hbare.readback (.refl rfl)
+  have hsHeld := herase.weak_extract hsBare hbare.readback (.refl)
     (hsBare.read hbare.readback).toBCWF
   have hholeCover := (herase.loanSet_subset_of_nil (by simp [Value.loans])).trans hbareCover
   have hsP := hsp.held_weak hholeCover hsHeld

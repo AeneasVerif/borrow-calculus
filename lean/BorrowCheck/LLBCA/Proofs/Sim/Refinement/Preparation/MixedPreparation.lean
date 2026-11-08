@@ -246,7 +246,7 @@ theorem MatchPreparation.shared_spine
   | initial h => exact h.shared_spine hr hs
   | @cyclic source target h =>
       obtain ⟨hr', hs'⟩ := h.shared_spine hr hs
-      exact ⟨τ₀, hr', hs', .refl rfl⟩
+      exact ⟨τ₀, hr', hs', .refl⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hinv₁ := h₁.refinement.preserves hinv
       obtain ⟨η₁, hr₁, hs₁, hb₁⟩ := ih₁ hinv hr hs
@@ -326,7 +326,7 @@ theorem MatchPreparation.finish_constructor
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hinv.core.wellFormedAndLive.declsWf hT hc hwr
+      hready hacc hT hc hwr
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc⟩
 
 end BorrowCheck.LLBCA

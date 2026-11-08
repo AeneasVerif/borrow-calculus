@@ -593,7 +593,7 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
             = .shrLoan vis ℓ α (Value.dissolveAt ℓ₀ v_f inner) from by
           simp [Value.dissolveAt]] at htarget
       exact ⟨π, vis, α, Value.dissolveAt ℓ₀ v_f inner, htarget,
-        .refl rfl, .outer rfl⟩
+        .refl, .outer rfl⟩
   sharedBorrowOrigin := by
     intro π ℓ α₀ τ₀ β τ' hread
     obtain ⟨π₀, δ, σ, hsource, hle, hsub, _⟩ :=
@@ -661,7 +661,7 @@ private theorem Env.dissolve_occ_of_read {allowDead : Bool}
   rw [hpath] at hread'
   have hvalue := EnvRead.det hloan hread'
   injection hvalue with hvis hℓ hA hα hτf hτs
-  refine ⟨hτf.symm, hτs.symm, fun β hβ => Or.inr ⟨β, ?_, BC.LftLe.refl rfl⟩⟩
+  refine ⟨hτf.symm, hτs.symm, fun β hβ => Or.inr ⟨β, ?_, BC.LftLe.refl⟩⟩
   rw [hindex]
   exact hβ
 

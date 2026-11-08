@@ -23,7 +23,7 @@ theorem WfVarLft.substLifetimes {T_d : TypeDecl} (hfix : ∀ x ∈ T_d.boundLife
   rcases α with _ | a
   · exact h
   · simp only [Option.map_some, WfVarLft] at h ⊢
-    rcases h with ha | ⟨i, hi, hname, hle⟩
+    rcases h with ha | ⟨i, hi, var, hname, hle⟩
     · left
       intro hρa
       apply ha
@@ -32,8 +32,8 @@ theorem WfVarLft.substLifetimes {T_d : TypeDecl} (hfix : ∀ x ∈ T_d.boundLife
     · right
       have hb : a ∈ T_d.boundLifetimes := by
         simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
-        exact ⟨_, List.getElem_mem hi, hname⟩
-      exact ⟨i, hi, by rw [hfix a hb, hname], hle⟩
+        exact ⟨_, List.getElem_mem hi, by rw [hname]⟩
+      exact ⟨i, hi, var, by rw [hfix a hb, hname], hle⟩
 
 /-- `wf_variance` is invariant under a permutation fixing the binders of `T_d`. -/
 theorem WfVariance.substLifetimes {D : DeclCtx} {p : Variance}
@@ -42,7 +42,7 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {p : Variance}
     WfVariance D p T_d (τ.substLifetimes ρ) := by
   induction h with
   | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
-  | var hi heq hname hle => subst heq; simp only [Value.substLifetimes]; exact .var hi rfl hname hle
+  | var hi heq hname hle => subst heq; simp only [Value.substLifetimes]; exact .varOld hi rfl hname hle
   | tuple heq _ ih =>
       subst heq
       simp only [Value.substLifetimes]
@@ -94,7 +94,7 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {p : Variance}
   | @fnPtr _ T_d' _ n C τs τ₀ βs heq hfr _ _ hcl hC ihs ih =>
       subst heq
       rw [Value.substLifetimes_fnPtr]
-      refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun k hk => ?_) ?_ ?_ ?_
+      refine .fnPtrOld (βs := βs.map ρ) rfl ?_ (fun k hk => ?_) ?_ ?_ ?_
       · have := hfr.substLifetimes ρ
         rw [Finset.image_union, ← Value.lifetimes_substLifetimes,
           Value.substLifetimes_fnPtr] at this
@@ -135,7 +135,7 @@ theorem WfVariance.of_eraseLayout_eq {D : DeclCtx} {p : Variance} {T_d : TypeDec
   induction h with
   | lit heq => intro w hw; subst heq; exact .lit (Value.eraseLayout_eq_lit hw)
   | var hi heq hname hvar =>
-      intro w hw; subst heq; exact .var hi (Value.eraseLayout_eq_var hw) hname hvar
+      intro w hw; subst heq; exact .varOld hi (Value.eraseLayout_eq_var hw) hname hvar
   | tuple heq _ ih =>
       intro w hw
       subst heq
@@ -197,7 +197,7 @@ theorem WfVariance.of_eraseLayout_eq {D : DeclCtx} {p : Variance} {T_d : TypeDec
       subst heq
       obtain ⟨τs', τ₀', rfl, hτs, hτ₀⟩ := Value.eraseLayout_eq_fnPtr hw
       have hlen := List.length_eq_of_map_eraseLayout hτs
-      refine .fnPtr rfl ?_ (fun k hk => ihs k (by omega) ?_) (ih ?_) hcl hC
+      refine .fnPtrOld rfl ?_ (fun k hk => ihs k (by omega) ?_) (ih ?_) hcl hC
       · rwa [Value.lifetimes_eq_of_eraseLayout_eq hw]
       · exact Value.eraseLayout_openBody_congr _
           (List.apply_getElem_eq_of_map_eq hτs k hk (by omega))

@@ -54,7 +54,7 @@ theorem Value.isMoveable_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
     intro T αs vs ih
     simp only [Value.substSymbols, Value.isMoveable_adt, List.length_map, List.getElem_map]
     refine and_congr Iff.rfl (exists_congr fun T_d => exists_congr fun C =>
-      and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun j => ?_)))
+      and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun j => ?_))))
     exact forall_congr' fun hj => imp_congr_right fun _ => ih _ (List.getElem_mem hj)
   case cons =>
     intro T n τ vs ihτ ih

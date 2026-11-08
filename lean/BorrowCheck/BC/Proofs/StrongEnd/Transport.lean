@@ -29,6 +29,7 @@ public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 public import BorrowCheck.BC.Proofs.Basic
 public import BorrowCheck.BC.StrongReorganization
+public import BorrowCheck.BC.Proofs.EnvLegacy
 
 @[expose] public section
 
@@ -314,7 +315,7 @@ private theorem Value.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.Wel
         hτs' hend hτ'₀ hC hC' _ _ =>
         intro hn hw hl τ₁ h₁
         have h₀ : τ.EndLifetimes D Ξ' τ' :=
-          .fnPtr he₀ he₁ hfr₀ hΓ'' hlen hlen' hends hτs' hend hτ'₀ hC hC'
+          .fnPtrOld he₀ he₁ hfr₀ hΓ'' hlen hlen' hends hτs' hend hτ'₀ hC hC'
         subst he₀
         have hwf : (Value.fnPtr n C τs τ₀).WellFormedLayout D Δ :=
           Value.WellFormedLayout.iff_closed_L.mpr ⟨hl, hw⟩
@@ -534,10 +535,10 @@ private theorem Value.exists_endLifetimesAux {D : DeclCtx} (hD : D.WellFormed) {
       obtain ⟨υs', hlenυ, hendsυ⟩ :=
         Values.exists_endLifetimes Ξ υs (fun υ hυ => ihυ υ hυ Ξ (hl υ hυ) (hw'.2.2 υ hυ))
       exact ⟨.cons T n τs υs',
-        .cons rfl rfl rfl (fun _ _ => .refl rfl) hlenυ hendsυ⟩
+        .cons rfl rfl rfl (fun _ _ => .refl) hlenυ hendsυ⟩
   | bot τ₀ _ =>
       intro Ξ _ hw
-      exact ⟨.bot τ₀, .bot rfl rfl (.refl rfl)⟩
+      exact ⟨.bot τ₀, .bot rfl rfl (.refl)⟩
   | fnPtr n C τs τ₀ _ _ hopen =>
       intro Ξ hl hw
       simp only [Value.LCv, Values.LCv_iff] at hl
@@ -551,7 +552,7 @@ private theorem Value.exists_endLifetimesAux {D : DeclCtx} (hD : D.WellFormed) {
           exact hopens τ' hτ' _ (Value.LCv_openBody hβ (hl.2.1 τ' hτ')) (hwo.2.1 τ' hτ'))
       obtain ⟨τ''₀, hend₀⟩ := hopen₀ (Ξ.addLives βs) (Value.LCv_openBody hβ hl.2.2) hwo.2.2
       simp only [List.length_map] at hlen
-      exact ⟨_, .fnPtr rfl rfl hfr rfl hlen (τs' := τs''.map (Value.closeBody βs)) (by simp [hlen])
+      exact ⟨_, .fnPtrOld rfl rfl hfr rfl hlen (τs' := τs''.map (Value.closeBody βs)) (by simp [hlen])
         (fun k hk => by
           have := hends k (by simpa using hk)
           rwa [List.getElem_map] at this)
@@ -861,7 +862,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       exact .transRule (.sharedResLoanActivate rfl rfl rfl (hctx.lftDead hd)
         (hpc.endLifetimesRec hD hr.2.2.1 hep₀ hec₀)
         (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀))
-        (.mutLoan rfl rfl (.refl rfl) (hef₀.relatedRec hD hr.2.2.2.2 (by lcv_close) hef₁).2.2.1)
+        (.mutLoan rfl rfl (.refl) (hef₀.relatedRec hD hr.2.2.2.2 (by lcv_close) hef₁).2.2.1)
   case sResBorrowActivate =>
       intros; intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       subst he₀; subst he₁
@@ -870,7 +871,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [ho₀, ho₁]
       have hr := Value.WellFormedL.resBorrow_iff.mp hw
       exact .transRule (.resBorrowActivate rfl rfl (by decide) (hctx.lftDead hd))
-        (.mutBorrow rfl rfl (.refl rfl)
+        (.mutBorrow rfl rfl (.refl)
           (hef₀.relatedRec hD hr.2.2 (by lcv_close) hef₁).2.2.2
           (hep₀.relatedRec hD hr.2.1 (by lcv_close) hep₁).2.2.1.of_empty_alpha)
   case sResLoanDeadRight =>
@@ -883,7 +884,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hwc := (Compat.wellFormedL_iff hD hcf).mpr hwf
       have hwp := (Compat.wellFormedL_iff hD hpc).mpr hwc
       exact .transRule
-        (.mutLoan rfl rfl (.refl rfl) (hef₀.relatedRec hD hwf (by lcv_close) hef₁).2.2.1)
+        (.mutLoan rfl rfl (.refl) (hef₀.relatedRec hD hwf (by lcv_close) hef₁).2.2.1)
         (.resLoanDeadRight rfl rfl (by decide) (hctx.lftDead hd)
           (hpc.endLifetimesRec hD hwp hep₁ hec₁) (hcf.endLifetimesRec hD hwc hec₁ hef₁))
   case sResBorrowRight =>
@@ -894,7 +895,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [ho₀, ho₁]
       have hr := Value.WellFormedL.mutBorrow_iff.mp hw
       exact .transRule
-        (.mutBorrow rfl rfl (.refl rfl)
+        (.mutBorrow rfl rfl (.refl)
           (hef₀.relatedRec hD hr.2.1 (by lcv_close) hef₁).2.2.2
           (hep₀.relatedRec hD hr.2.2 (by lcv_close) hep₁).2.2.1.of_empty_alpha)
         (.resBorrowRight rfl rfl)
@@ -1004,7 +1005,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
         injection hsource with hsource
         subst hsource
         subst hout
-        exact .sharedBot rfl rfl rfl
+        exact .sharedBotOld rfl rfl rfl
           (Compat.trans ((h₀.wellFormedL_compat hD (Δ := Δ)).2 hw).symm
             (hc.trans hcb))
       | _ => simp only [reduceCtorEq] at *
@@ -1015,7 +1016,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ'₁) h₁
       rw [hout₁]
-      exact .sharedMutBorrowDeadRight rfl rfl rfl (hctx.lftDead hdead)
+      exact .sharedMutBorrowDeadRightOld rfl rfl rfl (hctx.lftDead hdead)
         (hc.endLifetimesRec hD hw h₀ (hout₁ ▸ h₁))
   case sSharedShrBorrowDeadRight =>
       intros; intros; rename_i he₀ he₁ hdead hc hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
@@ -1024,7 +1025,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ'₁) h₁
       rw [hout₁]
-      exact .sharedShrBorrowDeadRight rfl rfl rfl (hctx.lftDead hdead)
+      exact .sharedShrBorrowDeadRightOld rfl rfl rfl (hctx.lftDead hdead)
         (hc.endLifetimesRec hD hw h₀ (hout₁ ▸ h₁))
   case sMutLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead hinner ih hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
@@ -1033,7 +1034,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨a, hout₀, ha⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ'₀) h₀
       rw [hout₀]
-      exact .mutLoanDeadLeft rfl rfl (by decide)
+      exact .mutLoanDeadLeftOld rfl rfl (by decide)
         (hctx.lftDead hdead) (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx ha h₁)
   case sSharedShrLoanLeft =>
@@ -1043,7 +1044,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨a, hout₀, ha⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ'₀) h₀
       rw [hout₀]
-      apply SubtypeM.sharedShrLoanLeft rfl
+      apply SubtypeM.sharedShrLoanLeftOld rfl
       · rfl
       · rfl
       · exact ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close) (by lcv_close)
@@ -1055,7 +1056,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ'₁) h₁
       rw [hout₁]
-      apply SubtypeM.sharedMutLoanRight rfl
+      apply SubtypeM.sharedMutLoanRightOld rfl
       · rfl
       · rfl
       · by_cases hm : LftDead Ξ α
@@ -1074,7 +1075,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ'₁) h₁
       rw [hout₁]
-      exact .mutLoanRight rfl rfl
+      exact .mutLoanRightOld rfl rfl
         (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb)
   case sShrLoanRight =>
       intros; intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
@@ -1083,7 +1084,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ'₁) h₁
       rw [hout₁]
-      exact .shrLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close)
+      exact .shrLoanRightOld rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close)
           hctx h₀ hb).of_empty_alpha
   case sAdt =>
       intros; intros
@@ -1096,7 +1097,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
         Value.EndLifetimes.adt_inv (out := τ'₁) h₁
       subst hout₀
       subst hout₁
-      refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
+      refine .adtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
         (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
@@ -1133,7 +1134,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (by lcv_close) (by lcv_close) hctx
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case sConsAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS
         hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       -- The declared field types are instantiated at the *current* arguments,
       -- and `TypeDecl.fieldTypes_endLifetimes` says instantiation commutes
@@ -1150,8 +1151,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
-          hfields).wellFormedL_iff hD |>.mp hw)
+        ((SubtypeM.consAdtOld rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+          hfields (by simpa using harity)).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
       have hokf : SubstWfOk D T_da Δ _ _ :=
@@ -1178,8 +1179,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
-      refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+      refine .consAdtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -1190,7 +1191,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (by lcv_close) (fieldTypes_LC_of hD hd hlT hwT hf k (by omega)) hctx
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case sAdtStruct =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS
+      intros; intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS
         hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       subst he₀
       subst he₁
@@ -1228,8 +1229,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
-      refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+      refine .adtStructOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans
@@ -1255,7 +1256,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
     rename_i hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _
       hw₀ hw₁ hl₀ hl₁ Ξ Γ' σ₀ σ₁
       hctx h₀ h₁
-    have hsrc := SubtypeM.fnPtr (Α := ∅) (m := .shared) hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ
+    have hsrc := SubtypeM.fnPtrOld (Α := ∅) (m := .shared) hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ
       hΓ₃ hιlen hιlive hC hsat hargs hret
     obtain ⟨C₀, τs₀, τ₀, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₀
     obtain ⟨C₁, τs₁, τ₁, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₁
@@ -1341,7 +1342,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [Finset.image_empty] at hfg
       exact .transRule (.resLoanActivate rfl rfl (by decide) (hctx.lftDead hd)
         (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀) hfg)
-        (.mutLoan rfl rfl (.refl rfl) (hef₀.relatedRec hD hr.2.2.2.2 (by lcv_close)
+        (.mutLoan rfl rfl (.refl) (hef₀.relatedRec hD hr.2.2.2.2 (by lcv_close)
             hef₁).1.of_empty_alpha)
   case resBorrowActivate =>
       intros; intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ _ _ _ hctx h₀ h₁
@@ -1351,7 +1352,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [ho₀, ho₁]
       have hr := Value.WellFormedL.resBorrow_iff.mp hw
       exact .transRule (.resBorrowActivate rfl rfl (by decide) (hctx.lftDead hd))
-        (.mutBorrow rfl rfl (.refl rfl)
+        (.mutBorrow rfl rfl (.refl)
           (hef₀.relatedRec hD hr.2.2 (by lcv_close) hef₁).2.1
           (hep₀.relatedRec hD hr.2.1 (by lcv_close) hep₁).1.of_empty_alpha)
   case resLoanDeadRight =>
@@ -1364,7 +1365,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hwc := (Compat.wellFormedL_iff hD hcf).mpr hwf
       have hwp := (Compat.wellFormedL_iff hD hpc).mpr hwc
       exact .transRule
-        (.mutLoan rfl rfl (.refl rfl) (hef₀.relatedRec hD hwf (by lcv_close) hef₁).1.of_empty_alpha)
+        (.mutLoan rfl rfl (.refl) (hef₀.relatedRec hD hwf (by lcv_close) hef₁).1.of_empty_alpha)
         (.resLoanDeadRight rfl rfl (by decide) (hctx.lftDead hd)
           (hpc.endLifetimesRec hD hwp hep₁ hec₁) (hcf.endLifetimesRec hD hwc hec₁ hef₁))
   case resBorrowRight =>
@@ -1375,7 +1376,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [ho₀, ho₁]
       have hr := Value.WellFormedL.mutBorrow_iff.mp hw
       exact .transRule
-        (.mutBorrow rfl rfl (.refl rfl)
+        (.mutBorrow rfl rfl (.refl)
           (hef₀.relatedRec hD hr.2.1 (by lcv_close) hef₁).2.1
           (hep₀.relatedRec hD hr.2.2 (by lcv_close) hep₁).1.of_empty_alpha)
         (.resBorrowRight rfl rfl)
@@ -1463,7 +1464,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hin : _ := ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close) (by
           lcv_close) hctx ha hb
       rw [Finset.image_insert] at hin
-      exact .shrLoan rfl rfl (hctx.lftLe hle) hin
+      exact .shrLoanOld rfl rfl (hctx.lftLe hle) hin
   case shrLoanSubsumed =>
       /- The enclosing target-side shared loan is still recorded in the index
          after ending, so the source's shared loan is still subsumed. -/
@@ -1474,7 +1475,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨a, hout₀, ha⟩ :=
         Value.EndLifetimes.shrLoan_inv h₀
       rw [hout₀]
-      exact .shrLoanSubsumed rfl rfl (by decide) (Finset.mem_image_of_mem _ hmem)
+      exact .shrLoanSubsumedOld rfl rfl (by decide) (Finset.mem_image_of_mem _ hmem)
         (hctx.lftLe hle) (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close)
           (by lcv_close) hctx ha h₁)
   case box =>
@@ -1512,7 +1513,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hcb⟩ :=
         Value.EndLifetimes.bot_inv h₁
       subst hout₁
-      exact .bot rfl rfl (ihforget hw (by lcv_close) hctx h₀ rfl)
+      exact .botOld rfl rfl (ihforget hw (by lcv_close) hctx h₀ rfl)
         (Compat.trans hcb.symm
           (Compat.trans hc ((h₀.wellFormedL_compat hD (Δ := Δ)).2 hw))) nofun
   case mutBorrowDeadRight =>
@@ -1523,7 +1524,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
         Value.EndLifetimes.mutBorrow_inv h₁
       rw [hout₁]
-      exact .mutBorrowDeadRight rfl rfl (by decide)
+      exact .mutBorrowDeadRightOld rfl rfl (by decide)
         (hctx.lftDead hdead)
         (ihforget hw (by lcv_close) hctx h₀ rfl)
         (hpc.endLifetimesRec hD (Value.WellFormedL.mutBorrow_iff.mp hwT).2.1 hb_p hb_c)
@@ -1536,7 +1537,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.shrBorrow_inv h₁
       rw [hout₁]
-      exact .shrBorrowDeadRight rfl rfl (by decide)
+      exact .shrBorrowDeadRightOld rfl rfl (by decide)
         (hctx.lftDead hdead)
         (ihforget hw (by lcv_close) hctx h₀ rfl)
         (hc.endLifetimesRec hD hw h₀ (hout₁ ▸ h₁))
@@ -1548,7 +1549,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨a, hout₀, ha⟩ :=
         Value.EndLifetimes.mutLoan_inv h₀
       rw [hout₀]
-      exact .mutLoanDeadLeft rfl rfl (by decide)
+      exact .mutLoanDeadLeftOld rfl rfl (by decide)
         (hctx.lftDead hdead) (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx ha h₁)
   case shrLoanDeadLeft =>
@@ -1559,7 +1560,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨a, hout₀, ha⟩ :=
         Value.EndLifetimes.shrLoan_inv h₀
       rw [hout₀]
-      exact .shrLoanDeadLeft rfl rfl (by decide)
+      exact .shrLoanDeadLeftOld rfl rfl (by decide)
         (hctx.lftDead hdead) (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx ha h₁)
   case mutLoanRightForget =>
@@ -1570,7 +1571,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.mutLoan_inv h₁
       rw [hout₁]
-      exact .mutLoanRightForget rfl rfl (by decide)
+      exact .mutLoanRightForgetOld rfl rfl (by decide)
         (ih hw (by wfr_close) (by lcv_close) (by lcv_close) (hctx.kill _) h₀ hb)
         (ihforget hw (by lcv_close) hctx h₀ rfl)
   case mutLoanRight =>
@@ -1581,7 +1582,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.mutLoan_inv h₁
       rw [hout₁]
-      exact .mutLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb)
+      exact .mutLoanRightOld rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb)
   case shrLoanRight =>
       intros; intros
       rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ _ _ _ hctx h₀ h₁
@@ -1592,7 +1593,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [hout₁]
       have hin : _ := ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb
       rw [Finset.image_insert] at hin
-      exact .shrLoanRight rfl rfl hin
+      exact .shrLoanRightOld rfl rfl hin
   case adt =>
       intros; intros
       rename_i he₀ he₁ hd hlenα hlfts hlenτ hargs ih hw hwT hlS hlT Ξ Γ' _ _ hctx h₀ h₁
@@ -1604,7 +1605,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
         Value.EndLifetimes.adt_inv h₁
       subst hout₀
       subst hout₁
-      refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
+      refine .adtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
         (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
@@ -1642,7 +1643,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -1657,8 +1658,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
-          hfields).wellFormedL_iff hD |>.mp hw)
+        ((SubtypeM.consAdtOld rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+          hfields (by simpa using harity)).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
       have hokf : SubstWfOk D T_da Δ _ _ :=
@@ -1685,8 +1686,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
-      refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+      refine .consAdtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -1698,7 +1699,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -1741,8 +1742,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
-      refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+      refine .adtStructOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans
@@ -1851,7 +1852,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [hout]
       have hin := ih (Value.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hctx houtInner rfl
       rw [Finset.image_insert] at hin
-      refine .shrLoan rfl hin ?_
+      refine .shrLoanOld rfl hin ?_
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hins
       · exact Or.inr (Or.inl (hctx.lftDead hdead))
@@ -1922,7 +1923,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (AnnOk.of_ends hD hlena hlen
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hends)
           hlen hends hτf
-      exact .struct rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
+      exact .structOld rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen) hone rfl (fun k hk =>
         ih k (by omega) (hτfwf k (by omega)) (fieldTypes_LC_of hD hd hlS hw hτf k (by omega)) hctx
           (hendf k (by omega)) rfl)
@@ -1940,7 +1941,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
     rename_i hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _
       hw₀ hw₁ hl₀ hl₁ Ξ Γ' σ₀ σ₁
       hctx h₀ h₁
-    have hsrc := fun Α₀ => SubtypeM.fnPtr (Α := Α₀) (m := .regular) hγ hΓ' hr₀ hr₁ hlen hfr hC'
+    have hsrc := fun Α₀ => SubtypeM.fnPtrOld (Α := Α₀) (m := .regular) hγ hΓ' hr₀ hr₁ hlen hfr hC'
       hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret
     obtain ⟨C₀, τs₀, τ₀, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₀
     obtain ⟨C₁, τs₁, τ₁, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₁
@@ -2024,7 +2025,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hin : _ := ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close) (by
           lcv_close) hctx ha hb
       rw [Finset.image_insert] at hin
-      exact .shrLoan rfl rfl (hctx.lftLe hle) hin
+      exact .shrLoanOld rfl rfl (hctx.lftLe hle) hin
   case fnResBorrow =>
       intros; intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hwT hlS hlT Ξ _ _ _ hctx h₀ h₁
       subst he₀; subst he₁
@@ -2046,7 +2047,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [ho₀, ho₁]
       have hr := Value.WellFormedL.mutBorrow_iff.mp hw
       exact .transRule
-        (.mutBorrow rfl rfl (.refl rfl)
+        (.mutBorrow rfl rfl (.refl)
           (hef₀.relatedRecM hD .fnptr hr.2.1 (by lcv_close) hef₁).2
           (hep₀.relatedRecM hD .fnptr hr.2.2 (by lcv_close) hep₁).1.of_empty_alpha)
         (.resBorrowRight rfl rfl)
@@ -2100,7 +2101,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hcb⟩ :=
         Value.EndLifetimes.bot_inv h₁
       subst hout₁
-      exact .bot rfl rfl (ihforget hw (by lcv_close) hctx h₀ rfl)
+      exact .botOld rfl rfl (ihforget hw (by lcv_close) hctx h₀ rfl)
         (Compat.trans hcb.symm
           (Compat.trans hc ((h₀.wellFormedL_compat hD (Δ := Δ)).2 hw))) (fun hm => by
             obtain ⟨τ'', rfl⟩ := hbot hm
@@ -2114,7 +2115,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.mutLoan_inv h₁
       rw [hout₁]
-      exact .mutLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb)
+      exact .mutLoanRightOld rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb)
   case fnShrLoanRight =>
       intros; intros
       rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ _ _ _ hctx h₀ h₁
@@ -2125,7 +2126,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       rw [hout₁]
       have hin : _ := ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ hb
       rw [Finset.image_insert] at hin
-      exact .shrLoanRight rfl rfl hin
+      exact .shrLoanRightOld rfl rfl hin
   case fnAdt =>
       intros; intros
       rename_i he₀ he₁ hd hlenα hlfts hlenτ hargs ih hw hwT hlS hlT Ξ Γ' _ _ hctx h₀ h₁
@@ -2137,7 +2138,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
         Value.EndLifetimes.adt_inv h₁
       subst hout₀
       subst hout₁
-      refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
+      refine .adtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
         (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
@@ -2175,7 +2176,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case fnConsAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -2190,8 +2191,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
-          hfields).wellFormedL_iff hD |>.mp hw)
+        ((SubtypeM.consAdtOld rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+          hfields (by simpa using harity)).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
       have hokf : SubstWfOk D T_da Δ _ _ :=
@@ -2218,8 +2219,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
-      refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+      refine .consAdtOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -2231,7 +2232,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case fnAdtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -2274,8 +2275,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
-      refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+      refine .adtStructOld rfl rfl hd (by simpa [endLftArgs] using hlenα)
+        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_) (by omega)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans
@@ -2289,7 +2290,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
     rename_i hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _
       hw₀ hw₁ hl₀ hl₁ Ξ Γ' σ₀ σ₁
       hctx h₀ h₁
-    have hsrc := fun Α₀ => SubtypeM.fnPtr (Α := Α₀) (m := .fnptr) hγ hΓ' hr₀ hr₁ hlen hfr hC'
+    have hsrc := fun Α₀ => SubtypeM.fnPtrOld (Α := Α₀) (m := .fnptr) hγ hΓ' hr₀ hr₁ hlen hfr hC'
       hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret
     obtain ⟨C₀, τs₀, τ₀, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₀
     obtain ⟨C₁, τs₁, τ₁, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₁
@@ -2883,14 +2884,14 @@ private theorem Value.StrongEndLifetimes.compat_of_wf {D : DeclCtx} (hD : D.Well
     {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : τ.StrongEndLifetimes D Δ Γ τ') (hw : τ.WellFormed D Δ) : Compat D τ τ' := by
   induction h with
-  | symbolic he he' => subst_vars; exact .refl rfl
+  | symbolic he he' => subst_vars; exact .refl
   | ifThenElse he he' h₀ h₁ ih₀ ih₁ =>
       subst he; subst he'
       rename_i τ₀ τ₁ τ'₀ τ'₁ s
       have hr := Value.WellFormed.ifThenElse_iff.mp hw
       have hc₀ := ih₀ hr.2.1
       have hc₁ := ih₁ hr.2.2
-      have htarget := Compat.ifThenElse (s := s) rfl (Compat.refl rfl)
+      have htarget := Compat.ifThenElse (s := s) rfl (Compat.reflOld rfl)
         (hc₁.symm.trans (hr.1.symm.trans hc₀))
       exact .ifThenElse rfl (hc₀.trans htarget.symm)
         ((hr.1.symm.trans hc₀).trans htarget.symm)
@@ -2903,12 +2904,12 @@ private theorem Value.StrongEndLifetimes.compat_of_wf {D : DeclCtx} (hD : D.Well
       exact .resLoan rfl hr.1 (hr.1.symm.trans hr.2.1)
         (hc.trans (.symm (.resLoan rfl
           (hp.symm.trans (hr.1.trans hc))
-          (hc.symm.trans ((hr.1.symm.trans hr.2.1).trans hf)) (.refl rfl))))
+          (hc.symm.trans ((hr.1.symm.trans hr.2.1).trans hf)) (.refl))))
   | resBorrowLive he he' _ _ _ _ ihp ihf =>
       subst he; subst he'
       have hr := Value.WellFormed.resBorrow_iff.mp hw
       exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf hr.2.2.1) (ihp hr.2.1)).trans
-        (.symm (.resBorrow rfl (.refl rfl))))
+        (.symm (.resBorrow rfl (.refl))))
   | resLoanActivate he hd hinner ih =>
       subst he
       have hr := Value.WellFormed.resLoan_iff.mp hw
@@ -2920,8 +2921,8 @@ private theorem Value.StrongEndLifetimes.compat_of_wf {D : DeclCtx} (hD : D.Well
       have hr := Value.WellFormed.resBorrow_iff.mp hw
       exact .resBorrow rfl (ih (Value.WellFormed.mutBorrow_iff.mpr
         ⟨hr.1.symm, hr.2.2.1, hr.2.1, hr.2.2.2.2⟩))
-  | lit he he' => subst he; subst he'; exact .refl rfl
-  | var he he' => subst he; subst he'; exact .refl rfl
+  | lit he he' => subst he; subst he'; exact .refl
+  | var he he' => subst he; subst he'; exact .refl
   | @tuple _ _ _ τs τs' he he' hlen _ ih =>
       subst he; subst he'
       exact .tuple rfl rfl hlen (fun i hi =>
@@ -2967,11 +2968,11 @@ private theorem Value.StrongEndLifetimes.compat_of_wf {D : DeclCtx} (hD : D.Well
   | mutLoanLive he he' _ _ ih =>
       subst he; subst he'
       exact .mutLoan rfl ((ih (Value.WellFormed.mutLoan_iff.mp hw).1).trans
-        (Compat.mutLoan rfl (.refl rfl)).symm)
+        (Compat.mutLoan rfl (.refl)).symm)
   | shrLoanLive he he' _ _ ih =>
       subst he; subst he'
       exact .shrLoan rfl ((ih (Value.WellFormed.shrLoan_iff.mp hw).1).trans
-        (Compat.shrLoan rfl (.refl rfl)).symm)
+        (Compat.shrLoan rfl (.refl)).symm)
   | bot he he' hc =>
       subst he; subst he'
       exact (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm
@@ -3001,6 +3002,12 @@ private theorem Value.StrongEndLifetimes.wf_fwd {D : DeclCtx} (hD : D.WellFormed
     (hw : τ.WellFormed D Δ) : τ'.WellFormed D Δ :=
   (h.compat_of_wf hD hw).wf_fwd hD hw
 
+/-- A lifetime argument all of whose lifetimes are live is live. -/
+private theorem LftLiveNonemptyV.of_lift {Γ : LftCtx} {α : Option Lifetime}
+    (h : LftLiveNonemptyV Γ (α >>= fun a => pure (LftVar.free a))) : LftLiveNonempty Γ α := by
+  rw [LftVar.monadLift_eq_ofOpt] at h
+  exact LftLiveNonemptyV_ofOpt.mp h
+
 /-- A type all of whose lifetimes are live has no dead borrow: every case of
     `has_dead_borrow` exhibits a dead lifetime, or a component that is not all live. -/
 private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : LftCtx}
@@ -3012,14 +3019,8 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
       exact ih (Value.AllLiveLifetimes_tuple.mp hall _ (List.getElem_mem hi))
   | adtLifetime he hi hd =>
       subst he
-      cases hall with
-      | adt he' hα _ =>
-          simp only [Value.adt.injEq] at he'
-          obtain ⟨-, hαs, -⟩ := he'
-          rw [LftVar.map_ofOpt_inj] at hαs
-          subst hαs
-          exact (hα _ hi).not_dead hd
-      | _ => cases ‹_ = _›
+      exact (LftLiveNonemptyV_ofOpt.mp ((Value.AllLiveLifetimes_adt.mp hall).1 _
+        (List.mem_map_of_mem (List.getElem_mem hi)))).not_dead hd
   | adtArg he hj _ ih =>
       subst he
       exact ih ((Value.AllLiveLifetimes_adt.mp hall).2 _ (List.getElem_mem hj))
@@ -3034,13 +3035,7 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
       exact ih (Value.AllLiveLifetimes_box.mp hall)
   | mutBorrowDead he hd =>
       subst he
-      cases hall with
-      | mutBorrow he' hl _ _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact hl.not_dead hd
-      | _ => cases ‹_ = _›
+      exact (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_mutBorrow.mp hall).1).not_dead hd
   | mutBorrowPromised he _ ih =>
       subst he
       exact ih (Value.AllLiveLifetimes_mutBorrow.mp hall).2.1
@@ -3049,13 +3044,7 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
       exact ih (Value.AllLiveLifetimes_mutBorrow.mp hall).2.2
   | shrBorrowDead he hd =>
       subst he
-      cases hall with
-      | shrBorrow he' hl _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact hl.not_dead hd
-      | _ => cases ‹_ = _›
+      exact (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_shrBorrow.mp hall).1).not_dead hd
   | shrBorrow he _ ih =>
       subst he
       exact ih (Value.AllLiveLifetimes_shrBorrow.mp hall).2
@@ -3070,13 +3059,7 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
       exact hnl hall
   | resBorrowDead he hd =>
       subst he
-      cases hall with
-      | resBorrow he' _ hl _ _ =>
-          injection he' with _ _ hβ
-          rw [LftVar.monadLift_inj] at hβ
-          subst hβ
-          exact hl.not_dead hd
-      | _ => cases ‹_ = _›
+      exact (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_resBorrow.mp hall).2.1).not_dead hd
   | resBorrowPromised he _ ih =>
       subst he
       exact ih (Value.AllLiveLifetimes_resBorrow.mp hall).2.2.1
@@ -3085,13 +3068,7 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
       exact ih (Value.AllLiveLifetimes_resBorrow.mp hall).2.2.2
   | resLoanDead he hd _ _ =>
       subst he
-      cases hall with
-      | resLoan he' hl _ _ _ _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact hl.not_dead hd
-      | _ => cases ‹_ = _›
+      exact (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_resLoan.mp hall).1).not_dead hd
   | resLoanPromised he _ _ ih =>
       subst he
       exact ih (Value.AllLiveLifetimes_resLoan.mp hall).2.2.1
@@ -3128,66 +3105,36 @@ private theorem Value.StrongEndLifetimes.toEnd {D : DeclCtx}
       exact .ifThenElse rfl he' (ih₀ hr.1) (ih₁ hr.2)
   | resLoanLive he he' _ _ _ _ ihp ihc ihf =>
       subst he he'
-      cases hall with
-      | resLoan he₀ hα hβ hp hc hf =>
-          injection he₀ with hα₀ hp₀ hc₀ hβ₀ hf₀
-          rw [LftVar.monadLift_inj] at hα₀ hβ₀
-          subst hα₀ hp₀ hc₀ hβ₀ hf₀
-          exact .resLoan rfl rfl (by unfold LftCtx.endLft; rw [if_neg hα.not_dead])
-            (by unfold LftCtx.endLft; rw [if_neg hβ.not_dead]) (ihp hp) (ihc hc) (ihf hf)
-      | _ => cases ‹_ = _›
+      obtain ⟨hα, hβ, hp, hc, hf⟩ := Value.AllLiveLifetimes_resLoan.mp hall
+      exact .resLoan rfl rfl
+        (by unfold LftCtx.endLft; rw [if_neg (LftLiveNonemptyV.of_lift hα).not_dead])
+        (by unfold LftCtx.endLft; rw [if_neg (LftLiveNonemptyV.of_lift hβ).not_dead])
+        (ihp hp) (ihc hc) (ihf hf)
   | resBorrowLive he he' _ _ _ _ ihp ihf =>
       subst he he'
-      cases hall with
-      | resBorrow he₀ hα hβ hp hf =>
-          injection he₀ with hα₀ hp₀ hβ₀ hf₀
-          rw [LftVar.monadLift_inj] at hα₀ hβ₀
-          subst hα₀ hp₀ hβ₀ hf₀
-          exact .resBorrow rfl rfl (by unfold LftCtx.endLft; rw [if_neg hα.not_dead])
-            (by unfold LftCtx.endLft; rw [if_neg hβ.not_dead]) (ihp hp) (ihf hf)
-      | _ => cases ‹_ = _›
+      obtain ⟨hα, hβ, hp, hf⟩ := Value.AllLiveLifetimes_resBorrow.mp hall
+      exact .resBorrow rfl rfl
+        (by unfold LftCtx.endLft; rw [if_neg (LftLiveNonemptyV.of_lift hα).not_dead])
+        (by unfold LftCtx.endLft; rw [if_neg (LftLiveNonemptyV.of_lift hβ).not_dead])
+        (ihp hp) (ihf hf)
   | resLoanActivate he hd _ _ =>
       subst he
-      cases hall with
-      | resLoan he' hl _ _ _ _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact absurd hd hl.not_dead
-      | _ => cases ‹_ = _›
+      exact absurd hd (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_resLoan.mp hall).1).not_dead
   | resBorrowActivate he hd _ _ =>
       subst he
-      cases hall with
-      | resBorrow he' hl _ _ _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact absurd hd hl.not_dead
-      | _ => cases ‹_ = _›
+      exact absurd hd (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_resBorrow.mp hall).1).not_dead
   | resBorrowDead he _ _ hdb _ =>
       subst he
       exact absurd hdb hall.not_hasDeadBorrow
   | mutLoanDead he _ hd _ _ =>
       subst he
-      cases hall with
-      | mutLoan he' hl _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact absurd hd hl.not_dead
-      | _ => cases ‹_ = _›
+      exact absurd hd (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_mutLoan.mp hall).1).not_dead
   | mutLoanLive he he' hl _ ih =>
       subst he he'
       exact .mutLoanLive rfl rfl hl (ih (Value.AllLiveLifetimes_mutLoan.mp hall).2)
   | shrLoanDead he _ hd _ _ =>
       subst he
-      cases hall with
-      | shrLoan he' hl _ =>
-          injection he' with hα
-          rw [LftVar.monadLift_inj] at hα
-          subst hα
-          exact absurd hd hl.not_dead
-      | _ => cases ‹_ = _›
+      exact absurd hd (LftLiveNonemptyV.of_lift (Value.AllLiveLifetimes_shrLoan.mp hall).1).not_dead
   | shrLoanLive he he' hl _ ih =>
       subst he he'
       exact .shrLoanLive rfl rfl hl (ih (Value.AllLiveLifetimes_shrLoan.mp hall).2)
@@ -3237,8 +3184,8 @@ private theorem Value.StrongEndLifetimes.toEnd {D : DeclCtx}
   | @fnPtrLive Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he he' hnd hfr hΓ' hlen hlen'
       hends hτs' hend hτ'₀ hC hC' ihs ih =>
       subst he he' hΓ'
-      obtain ⟨-, hτs, hτ⟩ := hall.fnPtr_forall hfr
-      exact .fnPtr rfl rfl hfr rfl hlen hlen'
+      obtain ⟨-, hτs, hτ⟩ := hall.fnPtr_forall βs
+      exact .fnPtrOld rfl rfl hfr rfl hlen hlen'
         (fun k hk => ihs k hk (hτs _ (List.getElem_mem hk)))
         hτs' (ih hτ) hτ'₀ hC hC'
 
@@ -3248,7 +3195,7 @@ private theorem Value.endLifetimes_below_bot {D : DeclCtx} (hD : D.WellFormed)
     (hforget : Forgettable D Δ Ξ ∅ false τ) (hw : τ.WellFormed D Δ)
     (hend : τ.EndLifetimes D Ξ τ_e) (hcompat : Compat D τ_b τ) :
     Subtype D Δ Ξ ∅ τ_e (.bot τ_b) :=
-  SubtypeM.bot rfl rfl
+  SubtypeM.botOld rfl rfl
     (hforget.endLifetimesCtxRec hD (EndCtx.refl Ξ) hw.toL hend hw.closed)
     (hcompat.trans ((hend.wellFormedL_compat hD (Δ := Δ)).2 hw.toL)) nofun
 
@@ -3285,8 +3232,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       subst he; subst he'
       rw [hend.symbolic_inv]
       cases polarity with
-      | positive => exact .refl rfl
-      | negative => exact .refl rfl
+      | positive => exact .refl
+      | negative => exact .refl
   | ifThenElse he he' hs₀ hs₁ ih₀ ih₁ =>
       subst he; subst he'
       obtain ⟨e₀, e₁, ho, he₀, he₁⟩ := hend.ifThenElse_inv
@@ -3319,12 +3266,12 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [ho, LftCtx.endLft, if_neg hnd, LftCtx.endLft, if_neg hβ]
       cases polarity with
       | positive =>
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+          exact .resLoan rfl rfl (.refl) (.refl)
             (ihp hp .negative hw.2.2.1 hsp (.of_clean hcleanp))
             (Subtype.of_empty_alpha (ihc hc .positive hw.2.2.2.1 hsc hnc))
             (ihf hf .positive hw.2.2.2.2 hsf hnf)
       | negative =>
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+          exact .resLoan rfl rfl (.refl) (.refl)
             (ihp hp .positive hw.2.2.1 hsp (.of_clean hcleanp))
             (Subtype.of_empty_alpha (ihc hc .negative hw.2.2.2.1 hsc hnc))
             (ihf hf .negative hw.2.2.2.2 hsf hnf)
@@ -3344,11 +3291,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [ho, LftCtx.endLft, if_neg hnd, LftCtx.endLft, if_neg hβ]
       cases polarity with
       | positive =>
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+          exact .resBorrow rfl rfl (.refl) (.refl)
             (Subtype.of_empty_alpha (ihp hp .positive hw.2.1 hsp (.of_clean hnp)))
             (ihf hf .negative hw.2.2 hsf (.of_clean hnf))
       | negative =>
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+          exact .resBorrow rfl rfl (.refl) (.refl)
             (Subtype.of_empty_alpha (ihp hp .negative hw.2.1 hsp (.of_clean hnp)))
             (ihf hf .positive hw.2.2 hsf (.of_clean hnf))
   | @resLoanActivate Γ τ τ' τ_p τ_c τ_f α β hτ hd hs ih =>
@@ -3379,11 +3326,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1.1, hw.2.2.2.1.1,
               (Value.WellFormed.resLoan_iff.mp hvalueWf.1).2.2.2.2.2.1⟩
           have hfg' := hfg.endLifetimesCtxRec hD (EndCtx.refl Γ) hwmb.toL hemb hwmb.closed
-          exact .transRule (.resLoanActivate rfl rfl (by decide) .empty hcf hfg')
+          exact .transRule (.resLoanActivate rfl rfl (by decide) (.empty rfl) hcf hfg')
             (ih heml .positive hwml hmlEndable hn)
       | negative =>
           exact .transRule (ih heml .negative hwml hmlEndable hn)
-            (.resLoanDeadRight rfl rfl (by decide) .empty hpc hcf)
+            (.resLoanDeadRight rfl rfl (by decide) (.empty rfl) hpc hcf)
   | @resBorrowActivate Γ τ τ' τ_p τ_f α β hτ hd hs ih =>
       subst hτ
       obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
@@ -3403,7 +3350,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         · exact .resBorrowPromised rfl h
       cases polarity with
       | positive =>
-          exact .transRule (.resBorrowActivate rfl rfl (by decide) .empty)
+          exact .transRule (.resBorrowActivate rfl rfl (by decide) (.empty rfl))
             (ih hemb .positive hwmb hmbEndable hn)
       | negative =>
           exact .transRule (ih hemb .negative hwmb hmbEndable hn)
@@ -3416,8 +3363,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         injection hsource
         subst_vars
         cases polarity
-        · exact SubtypeM.refl rfl
-        · exact SubtypeM.refl rfl
+        · exact SubtypeM.reflOld rfl
+        · exact SubtypeM.reflOld rfl
       | _ => simp only [reduceCtorEq] at *
   | var hτ hτs =>
       subst hτ
@@ -3427,8 +3374,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         injection hsource
         subst_vars
         cases polarity
-        · exact SubtypeM.refl rfl
-        · exact SubtypeM.refl rfl
+        · exact SubtypeM.reflOld rfl
+        · exact SubtypeM.reflOld rfl
       | _ => simp only [reduceCtorEq] at *
   | @tuple Γ τ τ' τs ss hτ hτs hlenStrong hstrongs ih =>
       subst hτ
@@ -3494,10 +3441,10 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : LftCtx.endLft Γ α = α := by simp [LftCtx.endLft, hnα]
       rw [hα]
       cases polarity
-      · exact .mutBorrow rfl rfl (LftLe.refl rfl)
+      · exact .mutBorrow rfl rfl (LftLe.refl)
           (ihp hp .negative hvalueWf.2.1 hsp (.of_clean hnp))
           (Subtype.of_empty_alpha (ihc hc .positive hvalueWf.2.2 hsc (.of_clean hnc)))
-      · exact .mutBorrow rfl rfl (LftLe.refl rfl)
+      · exact .mutBorrow rfl rfl (LftLe.refl)
           (ihp hp .positive hvalueWf.2.1 hsp (.of_clean hnp))
           (Subtype.of_empty_alpha (ihc hc .negative hvalueWf.2.2 hsc (.of_clean hnc)))
   | shrBorrowDead hτ hτs hdead hcompat =>
@@ -3527,9 +3474,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hwe : τ_ei.WellFormed D Δ := hi.wf_fwd hD hvalueWf.1
       have hws : τ'₀.WellFormed D Δ := hstrong.wf_fwd hD hvalueWf.1
       cases polarity
-      · exact .shrBorrow rfl rfl (LftLe.refl rfl)
+      · exact .shrBorrow rfl rfl (LftLe.refl)
           ((ih hi .positive hvalueWf hse (.of_clean hn)).toShared)
-      · exact .shrBorrow rfl rfl (LftLe.refl rfl)
+      · exact .shrBorrow rfl rfl (LftLe.refl)
           ((ih hi .negative hvalueWf hse (.of_clean hn)).toShared)
   | @mutLoanDead Γ τ τ' τ₀ τ'₀ α hτ hτs hdead hstrong ih =>
       subst hτ
@@ -3542,9 +3489,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : LftCtx.endLft Γ α = none := by simp [LftCtx.endLft, hdead]
       rw [hα]
       cases polarity
-      · exact .mutLoanDeadLeft rfl rfl (by decide) LftDead.empty
+      · exact .mutLoanDeadLeftOld rfl rfl (by decide) (LftDead.empty rfl)
           (ih hi .positive hvalueWf hendable hn)
-      · exact .mutLoanRight rfl rfl
+      · exact .mutLoanRightOld rfl rfl
           (ih hi .negative hvalueWf hendable hn)
   | @mutLoanLive Γ τ τ' τ₀ τ'₀ α hτ hτs hlive hstrong ih =>
       subst hτ
@@ -3557,9 +3504,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : LftCtx.endLft Γ α = α := by simp [LftCtx.endLft, hlive.not_dead]
       rw [hα]
       cases polarity
-      · exact .mutLoan rfl rfl (LftLe.refl rfl)
+      · exact .mutLoan rfl rfl (LftLe.refl)
           (ih hi .positive hvalueWf hendable hn)
-      · exact .mutLoan rfl rfl (LftLe.refl rfl)
+      · exact .mutLoan rfl rfl (LftLe.refl)
           (ih hi .negative hvalueWf hendable hn)
   | @shrLoanDead Γ τ τ' τ₀ τ'₀ α hτ hτs hdead hstrong ih =>
       subst hτ
@@ -3572,9 +3519,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : LftCtx.endLft Γ α = none := by simp [LftCtx.endLft, hdead]
       rw [hα]
       cases polarity
-      · exact .shrLoanDeadLeft rfl rfl (by decide) LftDead.empty
+      · exact .shrLoanDeadLeftOld rfl rfl (by decide) (LftDead.empty rfl)
           (ih hi .positive hvalueWf hendable hn)
-      · exact .shrLoanRight rfl rfl
+      · exact .shrLoanRightOld rfl rfl
           (Subtype.of_empty_alpha (ih hi .negative hvalueWf hendable hn))
   | @shrLoanLive Γ τ τ' τ₀ τ'₀ α hτ hτs hlive hstrong ih =>
       subst hτ
@@ -3587,9 +3534,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : LftCtx.endLft Γ α = α := by simp [LftCtx.endLft, hlive.not_dead]
       rw [hα]
       cases polarity
-      · exact .shrLoan rfl rfl (LftLe.refl rfl)
+      · exact .shrLoan rfl rfl (LftLe.refl)
           (Subtype.of_empty_alpha (ih hi .positive hvalueWf hendable hn))
-      · exact .shrLoan rfl rfl (LftLe.refl rfl)
+      · exact .shrLoan rfl rfl (LftLe.refl)
           (Subtype.of_empty_alpha (ih hi .negative hvalueWf hendable hn))
   | bot hτ hτs hcs =>
       subst hτ
@@ -3600,9 +3547,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         subst hsource
         subst hout
         cases polarity
-        · exact SubtypeM.bot rfl rfl (Forgettable.bot rfl)
+        · exact SubtypeM.botOld rfl rfl (Forgettable.bot rfl)
             (Compat.symm (Compat.bot rfl (hce.symm.trans hcs))) nofun
-        · exact SubtypeM.bot rfl rfl (Forgettable.bot rfl)
+        · exact SubtypeM.botOld rfl rfl (Forgettable.bot rfl)
             (Compat.symm (Compat.bot rfl (hcs.symm.trans hce))) nofun
       | _ => simp only [reduceCtorEq] at *
   | fnPtrDead hτ hτs hdead hcompat =>
@@ -3618,7 +3565,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       -- regular ending: both endings are layout equivalent and well formed, hence subtypes
       -- of each other in any context.
       have hstrong : τ₁.StrongEndLifetimes D Δ Γ τ' :=
-        .fnPtrLive he he' hnd hfr hΓ' hlen hlen' hends hτs' hend' hτ'₀ hC hC'
+        .fnPtrLiveOld he he' hnd hfr hΓ' hlen hlen' hends hτs' hend' hτ'₀ hC hC'
       subst he
       have hw := hvalueWf.1
       have hend₂ := hstrong.toEnd (Value.HasDeadBorrow.fnPtr_allLive hnd)
@@ -3685,7 +3632,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         exact hle.subtypeRecCS hD .fnptr Δ Γ ∅ hwe.closed hws.closed hwe.toL hws.toL
       cases polarity with
       | positive =>
-        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
+        refine .adtOld rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         by_cases hcj : T_d.callClause j = true
@@ -3709,7 +3656,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hendable' j hj₀) (hn _ j hj₀))
       | negative =>
-        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
+        refine .adtOld rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         by_cases hcj : T_d.callClause j = true
@@ -3773,14 +3720,11 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     (fun p p' => p.1 = p'.1 ∧
       Value.EndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
     bindings bindings' at hend
-  change List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧
-      Value.StrongEndLifetimes D Δ (Γ.killSet Alpha) p.2 p'.2)
-    bindings bindings'' at hstrong
-  change bindings.Forall
-    (fun p => p.2.StrongEndable D Δ (Γ.killSet Alpha)) at hendable
-  change bindings.Forall
-    (fun p => p.2.WellFormed D Δ) at hΩwf
+  replace hstrong := hstrong.forall₂
+  replace hendable : bindings.Forall (fun p => p.2.StrongEndable D Δ (Γ.killSet Alpha)) :=
+    List.forall_iff_forall_mem.mpr fun p hp => hendable p.1 p.2 hp
+  replace hΩwf := Env.WellFormed_iff_forall.mp hΩwf
+  refine EnvSubtype.iff_forall₂.mpr ?_
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
       Subtype D Δ (Γ.endLifetimes Alpha) ∅ p.2 p'.2)

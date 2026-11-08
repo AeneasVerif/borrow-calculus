@@ -258,13 +258,14 @@ theorem Copyable.fieldTypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {T
     (n : Nat) {σ : Value} (hσ : σ ∈ T_d.fieldTypes n (αs.map some) τs) :
     Copyable D Δ σ := by
   have hwfT := hD.typeDecl hd
+  rw [TypeDecl.fieldTypes_eq_substDecl] at hσ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hcopy : Copyable D T_d.tyVarCtxCopy f := hwfT.2.2.2.2.1 C hC _ hctor f hf
+  have hcopy : Copyable D T_d.tyVarCtxCopy f := hwfT.2.2.2.2.1.types hC hctor hf
   have hbound : f.lifetimes ⊆ T_d.boundLifetimes := (hwfT.1.1 _ hctor f hf).1
   refine Copyable.substDecl (fun α hα => ?_) (fun a ha => ?_) hcopy hbound
   · have hmem := TypeDecl.lftArg_mem (αs := (αs.map some).map LftVar.ofOpt) hα
@@ -340,11 +341,11 @@ theorem Value.CopyableD.of_copyable {D : DeclCtx} (hD : D.WellFormed) {Γ : LftC
       have hαs : ∀ α ∈ αs.map some, LftLiveOpt Γ α := by
         intro α hα
         exact LftLiveOptV_ofOpt.mp (hval.1 _ (List.mem_map_of_mem hα))
-      refine ⟨T_d, αs.map some, hd, rfl, fun n σ hσ => ⟨σ, ?_, ?_, ?_, .refl rfl⟩⟩
+      refine ⟨T_d, αs.map some, hd, rfl, fun n σ hσ => ⟨σ, ?_, ?_, ?_, .refl⟩⟩
       · exact Copyable.fieldTypes hD hd hC (by simpa using hlα) hlen hargs n hσ
       · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
         exact TypeDecl.fieldTypes_wellFormed hD hd (by simpa [List.map_map] using hw) k hk
-      · exact TypeDecl.fieldTypes_allLive hD hd hαs hval.2 n hσ
+      · exact TypeDecl.fieldTypes_allLive hαs hval.2 n hσ
   | cons hv hfields _ =>
       intro hw hval
       subst hv
@@ -352,7 +353,7 @@ theorem Value.CopyableD.of_copyable {D : DeclCtx} (hD : D.WellFormed) {Γ : LftC
       intro υ hυ
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
       exact ⟨_, hfields k hk, (Value.WellFormed.cons_iff.mp hw).2.2 _ hυ,
-        Value.AllValidLifetimes_cons.mp hval _ hυ, .refl rfl⟩
+        Value.AllValidLifetimes_cons.mp hval _ hυ, .refl⟩
 
 /-- A type below a copyable type, if well formed, is relaxed-copyable (once the
     backward transport `SubtypeM.copyableD` is available, see below). -/
@@ -391,7 +392,7 @@ private theorem TypeDecl.adtMode_le_shared (T_d : TypeDecl) (j : Nat) (m : Subty
 private theorem TypeDecl.fieldTypes_of_length_le {T_d : TypeDecl} {n : Nat}
     (hn : T_d.constructors.length ≤ n) (αs : List (Option Lifetime)) (τs : List Value) :
     T_d.fieldTypes n αs τs = [] := by
-  simp [TypeDecl.fieldTypes, TypeDecl.ctor, List.getElem?_eq_none hn, Constructor.types]
+  simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor, List.getElem?_eq_none hn, Constructor.types]
 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a subtyping.** -/
@@ -563,7 +564,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       obtain rfl := hd.unique hd'
       obtain rfl : αs' = αs₀ := List.map_injective_iff.mpr
         (fun _ _ h => LftVar.ofOpt_inj.mp h) hαs
-      have hw' := (SubtypeM.adt rfl rfl hd hlenα hα hlenτ hτ :
+      have hw' := (SubtypeM.adtOld rfl rfl hd hlenα hα hlenτ hτ :
         SubtypeM D Δ Γ₀ ∅ m₀ _ _).wf_fwd hD hw
       obtain ⟨⟨T_d₀, hd₀, -, hnt₀⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd₀
@@ -592,7 +593,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Value.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hc _ (List.getElem_mem (by omega)))
   case consAdt =>
-      intro Γ₀ _ _ _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ _ _ hc
       subst he₀; subst he₁
       obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
       obtain rfl := hd.unique hd'
@@ -605,7 +606,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Value.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hfields n _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro Γ₀ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ _ _ hc
       subst he₀; subst he₁
       simp only [Value.CopyableD] at hc
       refine ⟨T_d, αs, hd, rfl, fun n σ hσ => ?_⟩

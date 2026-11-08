@@ -124,20 +124,67 @@ theorem allValidLifetimes_substSymbols (ρ : SymbolId → SymbolId)
       intro Γ
       simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_cons, List.forall_mem_map]
       exact forall₂_congr fun υ hυ => ihυ υ hυ Γ
-  | fnPtr n C τs τ _ _ ihopen =>
+  | fnPtr n C τs τ ihs ih _ =>
       intro Γ
-      have hl : (BC.Value.fnPtr n C (τs.map (BC.Value.substSymbols ρ))
-          (τ.substSymbols ρ)).lifetimes = (BC.Value.fnPtr n C τs τ).lifetimes := by
-        have h := lifetimes_substSymbols ρ (.fnPtr n C τs τ)
-        simpa only [BC.Value.substSymbols] using h
-      simp only [BC.Value.substSymbols]
-      rw [BC.Value.AllValidLifetimes_fnPtr, BC.Value.AllValidLifetimes_fnPtr, hl]
-      refine exists_congr fun βs => and_congr_right fun _ => and_congr_right fun _ => ?_
-      simp only [List.forall_mem_map, ← BC.Value.substSymbols_openBody]
-      exact and_congr (forall₂_congr fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' _)
-        ((ihopen 0 (βs.map some)).2 _)
+      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_fnPtr, List.forall_mem_map]
+      exact and_congr_right fun _ =>
+        and_congr (forall₂_congr fun τ' hτ' => ihs τ' hτ' Γ) (ih Γ)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro Γ
       simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
+
+/-- Renaming the symbols does not change the liveness of the lifetimes of a
+    type. -/
+theorem allLiveLifetimes_substSymbols (ρ : SymbolId → SymbolId)
+    (Γ : BC.LftCtx) (τ : BC.Value) :
+    (τ.substSymbols ρ).AllLiveLifetimes Γ ↔ τ.AllLiveLifetimes Γ := by
+  revert Γ
+  induction τ using BC.Value.induct_open with
+  | lit | var | symbolic | bot =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_lit,
+          BC.Value.AllLiveLifetimes_var, BC.Value.AllLiveLifetimes_bot,
+          BC.Value.AllLiveLifetimes_symbolic]
+  | tuple τs ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_tuple, List.forall_mem_map]
+      exact forall₂_congr fun τ hτ => ih τ hτ Γ
+  | mutBorrow α p c ihp ihc =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_mutBorrow, ihp Γ, ihc Γ]
+  | shrBorrow α τ ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_shrBorrow, ih Γ]
+  | mutLoan α τ ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_mutLoan, ih Γ]
+  | shrLoan α τ ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_shrLoan, ih Γ]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_resLoan, ihp Γ, ihc Γ, ihf Γ]
+  | resBorrow α p β f ihp ihf =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_resBorrow, ihp Γ, ihf Γ]
+  | box τ ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_box, ih Γ]
+  | adt T αs τs ih =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_adt, List.forall_mem_map]
+      exact and_congr_right fun _ => forall₂_congr fun τ hτ => ih τ hτ Γ
+  | cons T n τs υs _ ihυ =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_cons, List.forall_mem_map]
+      exact forall₂_congr fun υ hυ => ihυ υ hυ Γ
+  | fnPtr n C τs τ ihs ih _ =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_fnPtr, List.forall_mem_map]
+      exact and_congr_right fun _ =>
+        and_congr (forall₂_congr fun τ' hτ' => ihs τ' hτ' Γ) (ih Γ)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Γ
+      simp only [BC.Value.substSymbols, BC.Value.AllLiveLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
 
 end BorrowCheck.LLBCA

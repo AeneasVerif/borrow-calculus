@@ -21,6 +21,7 @@ import BorrowCheck.BC.Proofs.Tactics.Lemmas
 import BorrowCheck.BC.Proofs.Tactics.LftDecide
 import BorrowCheck.BC.Proofs.Tactics.AllValid
 import BorrowCheck.BC.Tactics.Trace
+import BorrowCheck.BC.Proofs.EnvLegacy
 
 namespace BorrowCheck.BC.Tactics
 
@@ -74,13 +75,19 @@ def splitLemmas : List Name :=
    ``forall_lt_zero_intro, ``forall_lt_succ_intro,
    ``forall_lt_zero_intro', ``forall_lt_succ_intro',
    ``forall_getElem?_nil_intro, ``forall_getElem?_cons_intro,
-   ``forall_pair_mem_nil_intro, ``forall_pair_mem_cons_intro]
+   ``forall_pair_mem_nil_intro, ``forall_pair_mem_cons_intro,
+   ``forall_some_eq_intro, ``forall_none_eq_intro]
 
 /-- The equations used to normalize the arguments of a judgement (BC functions
     defined by well-founded recursion do not reduce by unification). -/
 def normLemmas : List Name :=
   [``Value.lifetimes, ``Value.symbols, ``Value.typeVars,
    ``Value.tyvars, ``Value.substDecl, ``TypeDecl.fieldTypes, ``Value.substFunDecl,
+   ``Value.subst, ``LftVar.subst, ``Subst.shift, ``TypeDecl.substParams,
+   ``FunDecl.substParams, ``Subst.ofParams, ``TypeDecl.emptyLftArgs, ``Subst.lft, ``Subst.ty,
+   ``List.findIdx?_map, ``Function.comp_apply,
+   ``Value.AllLiveLifetimes, ``Value.AllValidLifetimes, ``Value.allLifetimes,
+   ``Values.AllValidLifetimes, ``Values.AllLiveLifetimes,
    ``Value.noEmptyLifetime, ``Value.substLifetimes, ``Env.substLifetimes,
    ``Value.openBody, ``Value.openLft, ``Value.closeBody, ``Value.closeLft, ``Value.shiftLft,
    ``Value.Closed, ``Value.ClosedIn, ``Values.ClosedIn, ``LftVar.ClosedIn, ``LftVar.openLft,
@@ -162,8 +169,8 @@ def tryDecide (g : MVarId) : TacticM Bool := do
       addLives_live, LftVar.openFree, LftVar.openBody, LftVar.openLft, LftVar.toFree?,
       LftVar.ofOpt, List.map_cons, List.map_nil, ite_true, Option.map_some,
       LftVarConstraint.toFree, Option.bind_some, LftCtx.lifetimes,
-      lftLe_iff_lftLeB, killSet_eq_killSetB, NoOutliveFrozen, TyVarForget, TyVarMove,
-      TyVarCopy, LftGe, variance_le_iff, WfVarLft, TypeDecl.lftVariance,
+      lftLe_iff_lftLeB, killSet_eq_killSetB, NoOutliveFrozen, LftFrozen, TyVarForget, TyVarMove,
+      TyVarCopy, LftGe, variance_le_iff, WfVarLft, exists_lftBinder_eq_iff, TypeDecl.lftVariance,
       TypeDecl.tyVarVariance, Variance.compose, Variance.reverse, List.getElem_cons_zero,
       List.getElem_cons_succ, List.getElem?_cons_zero, List.getElem?_cons_succ]
      bc_decide))
@@ -610,7 +617,35 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
       g.assign (mkApp3 (mkConst ``Env.allValidLifetimes_of_allValidB) Γ Ω
         (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
       return
+  -- `Γ ⊢ valid(τ)`: by computation (`Value.allValidB`) when it holds
+  if ty.isAppOfArity ``Value.AllValidLifetimes 2 && !ty.hasMVar then
+    let #[Γ, τ] := ty.getAppArgs | unreachable!
+    let b := mkApp2 (mkConst ``Value.allValidB) Γ τ
+    if Kernel.isDefEq (← getEnv) (← getLCtx) b (mkConst ``Bool.true) |>.toOption |>.getD false then
+      g.assign (mkApp3 (mkConst ``Value.allValidB_sound) Γ τ
+        (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+      return
   let ty' ← whnfR ty
+  -- `∀ α? ∈ τ, P(α?)` (`Γ ⊢ valid(τ)`, `Γ ⊢ live(τ)`) on a type of known
+  -- head: one step of the traversal
+  let tyA ← if ty'.isAppOf ``Value.AllValidLifetimes || ty'.isAppOf ``Value.AllLiveLifetimes
+    then pure ((← unfoldDefinition? ty').getD ty') else pure ty'
+  if tyA.isAppOfArity ``Value.allLifetimes 2 then
+    let v ← whnfD (← instantiateMVars tyA.appArg!)
+    if ← isConstructorApp v then
+      -- `Value.allLifetimes` is defined by well-founded recursion: its equations
+      let s ← saveState
+      try
+        let g₀ ← g.replaceTargetDefEq tyA
+        setGoals [g₀]
+        evalTactic (← `(tactic| simp only [Value.allLifetimes, LftVar.toFree?]))
+        match ← getUnsolvedGoals with
+        | [] => return
+        | [g'] =>
+          solve g' (depth - 1)
+          return
+        | _ => throwError "bc_solve: allLifetimes"
+      catch _ => s.restore
   -- `Fresh n ?βs X`: lifetimes named `#βi`, which no lifetime of a crate is
   let tyF := if ty.isAppOfArity ``Fresh 3 then ty else ty'
   if tyF.isAppOfArity ``Fresh 3 then
@@ -819,7 +854,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
                 let s' ← saveState
                 try
                   let ra := r.getAppArgs
-                  let pr := mkAppN (mkConst ``SubtypeM.refl) (ra ++ #[← mkEqRefl ra[5]!])
+                  let pr := mkAppN (mkConst ``SubtypeM.refl) (ra.extract 0 6)
                   let pl ← mkEqRefl (← instantiateMVars (l.getArg! 1))
                   h.assign (mkApp4 (mkConst ``And.intro) l (ht.getArg! 1) pl pr)
                   done := true
@@ -828,6 +863,14 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
           g := t
       return
     catch _ => s.restore
+  -- `EnvSubtype` (defined by recursion on the bindings): binding by binding
+  if ty'.isAppOfArity ``EnvSubtype 5 then
+    let s ← saveState
+    if let some gs ← tryApply g ``EnvSubtype.of_forall₂ then
+      try
+        solveAll gs depth
+        return
+      catch _ => s.restore
   if ty'.isAppOfArity ``LftCtx.Le 2 then
     for c in [``lftCtx_le_refl, ``lftCtx_le_of_subsets, ``lftCtx_le_of_implied] do
       let s ← saveState
@@ -865,8 +908,8 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
         for ιs in choices n do
           let s ← saveState
           try
-            -- `SubtypeM.fnPtr` with `γ` (10), `δ` (11), `β⃗` (20), `ι⃗` (21) given
-            let c ← mkConstWithFreshMVarLevels ``SubtypeM.fnPtr
+            -- `SubtypeM.fnPtrOld` with `γ` (10), `δ` (11), `β⃗` (20), `ι⃗` (21) given
+            let c ← mkConstWithFreshMVarLevels ``SubtypeM.fnPtrOld
             let (xs, _, _) ← forallMetaTelescopeReducing (← inferType c) (some 22)
             for (i, e) in [(10, lft "#γ"), (11, lft "#δ"), (20, ← freshLfts n'),
                 (21, ← mkListLit (mkConst ``Lifetime) ιs)] do
@@ -967,8 +1010,13 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
       let ctors := info.ctors.filter (!lateCtors.contains ·) ++
         info.ctors.filter (lateCtors.contains ·)
       let args := ty'.getAppArgs
-      for c in ctors ++ extra do
-        if skippedCtors.contains c then continue
+      for c₀ in ctors ++ extra do
+        if skippedCtors.contains c₀ then continue
+        -- a rule restated with its former equation premises (`…Old`, proof
+        -- layer) is searched in that form: the equations are solved by the
+        -- normalizing equality procedure rather than by unification
+        let cOld := c₀.appendAfter "Old"
+        let c := if (← getEnv).contains cOld then cOld else c₀
         -- rule indexing: skip a rule whose shape premise `x = C …` contradicts
         -- the head constructor of the corresponding argument
         if ← ctorExcluded c args then continue

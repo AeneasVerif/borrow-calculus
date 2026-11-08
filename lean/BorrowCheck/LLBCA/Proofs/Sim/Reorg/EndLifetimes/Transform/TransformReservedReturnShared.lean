@@ -17,10 +17,10 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | nil =>
       rw [List.mem_singleton] at hm
       subst hm
-      exact .refl rfl
+      exact .refl
   | cons σ τs ih =>
       rcases List.mem_cons.mp hm with rfl | hm'
-      · exact .refl rfl
+      · exact .refl
       · exact BC.Subtype.trans h.1 (ih h.2 hm')
 
 private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -34,7 +34,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hcompat : BC.Compat D (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+    exact .mutBorrow rfl rfl (.refl) (.refl)
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro he hΓ
@@ -91,7 +91,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     Value.SharedTransform D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.deadMutBorrow none f₀ f p (latestFuture p ts) none) := by
   have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).WellFormed D Δ Γ ∅ true :=
-    ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
+    ⟨hw.2.2.1, (.empty rfl), hw.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
       hw.2.2.2.1,
       (hw.2.2.2.2.1.baseToLatest).toSharedRec,
@@ -379,7 +379,7 @@ private theorem return_sharedLoan_target
       hcutShared.trans (hsteps.toSharedTransform hwf.declsWf hwi)⟩
   · obtain ⟨inner', hr', hs⟩ := hwrite.sharedLoanTarget_outside hwf.declsWf hwf.bindingsWf hloan
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
-    exact ⟨π, visible, a, inner', hr', .refl rfl, hs⟩
+    exact ⟨π, visible, a, inner', hr', .refl, hs⟩
 
 include hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot in
 private theorem return_cmb_target

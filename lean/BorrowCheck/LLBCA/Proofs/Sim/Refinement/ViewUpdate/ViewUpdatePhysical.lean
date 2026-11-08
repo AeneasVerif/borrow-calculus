@@ -101,7 +101,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact Finset.mem_union.mpr (Or.inl (Finset.mem_union.mpr
             (Or.inl (hr_i.loanSet_subset hℓ))))
         have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
-          BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => hal.1 α hα)
+          BC.TypeDecl.fieldTypes_allLive (fun α hα => hal.1 α hα)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
@@ -167,7 +167,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       change k < targetTypes.length
       omega) hk'
   refine ⟨.adt T c true none τs outs,
-    .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl rfl)
+    .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl)
       (by simp) hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
       (by simp), hto_out,

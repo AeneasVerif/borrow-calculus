@@ -23,7 +23,7 @@ theorem SBStep.nodeStep (D : BC.DeclCtx) : NodeStep D SBStep where
     | succ i => rfl
   layout := by
     rintro v v' ⟨ℓ, τ, rfl, rfl⟩ _ τ₀ hτ₀
-    exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl rfl⟩
+    exact ⟨τ₀, by simpa [LLBC.Value.layout] using hτ₀, .refl⟩
   localLayout := by
     rintro v v' ⟨ℓ, τ, rfl, rfl⟩ _ _
     trivial

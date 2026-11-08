@@ -457,7 +457,7 @@ theorem FunDecl.sig_lftDrop {P : Lifetime → Prop} (f_d : FunDecl) (βs : List 
     exact (hκ i (by simpa using hi) (by simpa using hi')).ofOpt
   have hlenα : (κs.map LftVar.ofOpt).length = (κs'.map LftVar.ofOpt).length := by
     simpa using hlenκ
-  simp only [FunDecl.sig]
+  simp only [FunDecl.sig_eq]
   exact .fnPtr (by simp) (fun i hi hi' => by
       simp only [List.getElem_map]
       exact (Value.lftDrop_substDecl _ hlenα hα hlen hτ).closeLft 0)

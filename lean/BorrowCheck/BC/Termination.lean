@@ -5,7 +5,7 @@
   Several predicates of the reference (`doc/BC/04-lifetimes.typ`,
   `doc/BC/13-well-formed.typ`,
   `doc/BC/17-strong-reorg.typ`, `doc/Proofs/llbca.typ`) recurse on
-  `open(β⃗, τ)` when they go inside a function pointer, which is not a structural
+  `open(βs, τ)` when they go inside a function pointer, which is not a structural
   subterm. They are defined by well-founded recursion on `Value.size`, a size
   which ignores the contents of the lifetimes (every lifetime slot counts for
   one), so that opening a binder preserves it.

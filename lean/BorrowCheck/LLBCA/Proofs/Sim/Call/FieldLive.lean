@@ -8,6 +8,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodySubst
 public import BorrowCheck.BC.Proofs.AllValidNoEmpty
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -51,6 +52,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     ∀ τ ∈ T_d.fieldTypes n αs τs, τ.AllLiveLifetimes Γ := by
   intro τ hτ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
+  rw [BC.Value.subst_substParams]
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [BC.TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
@@ -59,7 +61,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
   obtain ⟨hfl, hft⟩ := (hD.consistent hd).1 _ hctor f hf
   have hfc : f.ClosedIn [] := BC.TypeDecl.ctor_fields_LC hD hd n hf
   have hne : f.noEmptyLifetime := hD.ctor_noEmptyLifetime hd n hf
-  let σ : BC.Subst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩
+  let σ : BC.RenSubst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩
   have hlft : ∀ α ∈ f.lifetimes, T_d.lftArg αs α = some (σ.applyLft α) := by
     intro α hα
     obtain ⟨i, hi, he⟩ := lftArg_of_mem_bound (hfl hα) hlenα
@@ -68,7 +70,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     · rw [hai] at hlive
       exact hlive.elim
     · rw [hai] at he
-      simp only [BC.Subst.applyLft, σ, he, Option.getD_some]
+      simp only [BC.RenSubst.applyLft, σ, he, Option.getD_some]
   -- the lifetimes of the layout annotations of `f` need not be bound by `T_d`
   -- (`TypeDecl.Consistent`), but liveness ignores the annotations
   have heq : (f.subst σ).eraseLayout =
@@ -80,9 +82,9 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
         hlft α (BC.Value.fullLifetimes_eraseLayout f α hα)]
       rfl
     · obtain ⟨j, hj, he⟩ := tyArg_of_mem_bound (hft (typeVars_eraseLayout_subset f a ha)) hlenτ
-      simp only [BC.Subst.applyTy, σ, he, Option.getD_some]
+      simp only [BC.RenSubst.applyTy, σ, he, Option.getD_some]
   rw [← BC.Value.allLive_eraseLayout_iff, ← heq, BC.Value.allLive_eraseLayout_iff]
-  have hown := BC.Value.AllValidLifetimes.allLive_of_noEmpty f (BC.Value.allValid_own hfc) hne
+  have hown := BC.Value.AllValidLifetimes.allLive_of_noEmpty f (BC.Value.allValid_own f) hne
   refine BC.Value.AllLiveLifetimes.subst (fun a => ?_) (fun α hα => ?_) (fun a => ?_) hown
   · simp only [σ]
     cases h : T_d.tyArg τs a with

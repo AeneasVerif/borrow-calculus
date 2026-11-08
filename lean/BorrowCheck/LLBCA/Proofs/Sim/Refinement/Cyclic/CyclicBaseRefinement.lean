@@ -295,7 +295,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
     cases hl.det hl'
-    exact .refl rfl
+    exact .refl
   have hpos : π_l.pos = π.pos := by
     obtain ⟨ρ, vis', β', f', ts', c', hl', hp⟩ := hclosed.2 hr
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl

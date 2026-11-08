@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Context
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.EndableArguments
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -48,9 +49,9 @@ theorem liftContext_source_constraint {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lif
   .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨c, hc, rfl⟩))
 
 theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) (α : Lifetime) :
     BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) ↔ BC.LftLive Ξ α := by
   rw [liftContext_live]
@@ -72,22 +73,25 @@ theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Deadness reflects through the total substitution even with duplicate actual
 signature lifetimes; only off-signature names use injectivity. -/
 theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) :
     FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft) := by
   have hd : ∀ {α : Option Lifetime}, BC.LftDead Ξ α →
       BC.LftDead (liftContext Γ Ξ σ.applyLft) (α.map σ.applyLft) := by
     intro α ha
     cases ha with
-    | empty => exact .empty
-    | @mem α hn =>
-        exact .mem (fun hl => hn ((liftContext_source_live_iff hσ hfresh hsig α).mp hl))
+    | empty hα =>
+        subst hα
+        exact .empty rfl
+    | @mem a hα hn =>
+        subst hα
+        exact .mem rfl (fun hl => hn ((liftContext_source_live_iff hσ hfresh hsig a).mp hl))
   refine ⟨rfl, ?_, hd⟩
   intro α β hl
   induction hl with
-  | refl he => exact .refl (congrArg (Option.map σ.applyLft) he)
+  | refl he => exact .reflOld (congrArg (Option.map σ.applyLft) he)
   | assum hc => exact liftContext_source_constraint hc
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe ha => exact .deadLe (hd ha)
@@ -103,10 +107,10 @@ theorem liftContext_initial_equiv {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetim
     · exact ha
     · exact hlive β hβ
   have hfreeze : BC.Ctx.Le Γ Γ.freeze :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
   have hto : BC.Ctx.Le Γ.freeze (liftContext Γ Ξ σ) :=
     ⟨fun _ hc => liftContext_caller_constraint hc,
-      fun α hn => .mem (fun hl => hn (hback α hl))⟩
+      fun α hn => .mem rfl (fun hl => hn (hback α hl))⟩
   have hfrom : BC.Ctx.Le (liftContext Γ Ξ σ) Γ.freeze := by
     refine ⟨?_, ?_⟩
     · intro c hc
@@ -116,7 +120,7 @@ theorem liftContext_initial_equiv {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetim
         obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
         exact hfreeze.lftLe (hconstraints d hd)
     · intro α hn
-      exact .mem (fun hl => hn ((liftContext_live Γ Ξ σ α).mpr (Or.inl hl)))
+      exact .mem rfl (fun hl => hn ((liftContext_live Γ Ξ σ α).mpr (Or.inl hl)))
   constructor
   · refine ⟨fun α hα => (liftContext_live Γ Ξ σ α).mpr (Or.inl hα), ?_,
       fun _ _ h => hto.lftLe h⟩
@@ -134,7 +138,7 @@ theorem liftContext_initial_equiv {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetim
 /-- The initial lifted context can be entered by the existing equivalence rule;
 the caller's entailed signature edges need not be stored verbatim. -/
 theorem callee_liftContext_equiv {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {αs : List Lifetime} {σ : BC.Subst} (hwf : f_d.WellFormed D)
+    {Γ : BC.LftCtx} {αs : List Lifetime} {σ : BC.RenSubst} (hwf : f_d.WellFormed D)
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hαs : ∀ α ∈ αs, BC.LftLive Γ α)
     (hcontext : FrozenForget.LftMorphism (Option.map σ.applyLft)
@@ -148,7 +152,7 @@ theorem callee_liftContext_equiv {D : BC.DeclCtx} {f_d : BC.FunDecl}
     exact hαs _ (List.mem_of_getElem? (hσ i _ (List.getElem?_eq_getElem hi)))
   · intro c hc
     have hback : BC.Ctx.Le Γ.freeze Γ :=
-      ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+      ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
     exact hback.lftLe (hcontext.le (.assum hc))
 
 /-- Global ordering preservation also preserves deadness, so context ordering
@@ -158,13 +162,13 @@ theorem lftCtx_le_live_iff {Ξ Ξ' : BC.LftCtx} (h : Ξ.Le Ξ') (α : Lifetime) 
   refine ⟨h.1 α, ?_⟩
   intro ha
   by_contra hn
-  have ho := h.2.2 (some α) none (BC.LftLe.deadLe (BC.LftDead.mem hn))
-  exact (BC.LftDead.leDead .empty ho).not_live ha
+  obtain ⟨β, hβ⟩ := BC.Lifetime.exists_fresh Ξ'.live
+  exact hβ (BC.LftLe.live (h.2.2 α β (BC.LftLe.deadLe (BC.LftDead.mem rfl hn))) ha)
 
 theorem liftContext_le {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ' α) (h : Ξ.Le Ξ') :
     (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
   have hm := liftContext_source_morphism hσ hfresh hsig
@@ -181,7 +185,7 @@ theorem liftContext_le {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
         obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
         exact hm.le (h.2.2 _ _ (.assum hd))
     · intro α hn
-      exact .mem (fun ha => hn ((hv α).mpr ha))
+      exact .mem rfl (fun ha => hn ((hv α).mpr ha))
   refine ⟨fun α ha => (hv α).mp ha, ?_, fun _ _ hl => hc.lftLe hl⟩
   intro α ha
   rcases Finset.mem_union.mp ha with ha | ha

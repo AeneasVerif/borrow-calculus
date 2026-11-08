@@ -8,28 +8,38 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 
 namespace BorrowCheck.LLBCA
 
-/-- Declaration field instantiation commutes with the ordinary operand substitution. -/
-theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
+/-- The layout substitution is the renaming substitution with the identity
+    lifetime renaming. -/
+theorem layoutSubst_eq_ren (Δ : TyVarCtx) :
+    Δ.layoutSubst = ((⟨id, Δ.layoutSubst.ty⟩ : BC.RenSubst) : BC.Subst) := rfl
+
+/-- Declaration field instantiation commutes with the layout substitution. -/
+theorem fieldTypes_operand_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String}
     {T_d : BC.TypeDecl} {n : Nat} {τs : List BC.Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
-    (T_d.fieldTypes n T_d.emptyLftArgs τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)) := by
-  rw [Call.fieldTypes_subst hD hd hlen]
+    (T_d.fieldTypes n T_d.emptyLftArgs τs).map (BC.Value.subst Δ.layoutSubst) =
+      T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst Δ.layoutSubst)) := by
+  rw [layoutSubst_eq_ren, Call.fieldTypes_subst hD hd hlen]
   simp [BC.TypeDecl.emptyLftArgs]
 
-private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename id) = α := by
+private theorem lftVar_subst_of_lft_some {σ : BC.Subst} (hσ : σ.lft = some)
+    (α : Option BC.LftVar) : BC.LftVar.subst σ α = α := by
   cases α with
   | none => rfl
   | some a =>
       cases a with
-      | free a => rfl
+      | free a => simp [BC.LftVar.subst, hσ, BC.LftVar.ofOpt]
       | bound b => rfl
 
 /-- The layout substitution leaves lifetimes unchanged. -/
 theorem layout_rename (Δ : TyVarCtx) (α : Option BC.LftVar) :
-    α.map (BC.LftVar.rename Δ.layoutSubst.lft) = α :=
-  rename_id_opt α
+    BC.LftVar.subst Δ.layoutSubst α = α :=
+  lftVar_subst_of_lft_some rfl α
+
+/-- The layout substitution leaves lifetimes unchanged (unapplied form). -/
+theorem layout_lftVar_subst (Δ : TyVarCtx) : BC.LftVar.subst Δ.layoutSubst = id :=
+  funext (layout_rename Δ)
 
 /-- Pointwise closedness of a list of types. -/
 theorem values_closedIn_of_forall {A : List Nat} :
@@ -45,7 +55,7 @@ private theorem map_subst_eq_self {σ : BC.Subst} {τs : List BC.Value}
     _ = τs := List.map_id τs
 
 private theorem subst_noVar_of_lft_id (τ : BC.Value) :
-    ∀ σ : BC.Subst, σ.lft = id → τ.hasNoVariable → τ.subst σ = τ := by
+    ∀ σ : BC.Subst, σ.lft = some → τ.hasNoVariable → τ.subst σ = τ := by
   induction τ using BC.Value.induct with
   | symbolic s l => intro σ _ h; simp only [BC.Value.subst]
   | ifThenElse s left right ihl ihr =>
@@ -57,14 +67,13 @@ private theorem subst_noVar_of_lft_id (τ : BC.Value) :
   | fnPtr n C τs τ ihs ih =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      have hσ' : σ.shift.lft = id := hσ
+      have hσ' : σ.shift.lft = some := hσ
       have hm := map_subst_eq_self (fun τ' ht => ihs τ' ht σ.shift hσ' (h.1 τ' ht))
-      have hC : C.map (fun c => (⟨c.shorter.map (BC.LftVar.rename σ.lft),
-          c.longer.map (BC.LftVar.rename σ.lft)⟩ : BC.LftVarConstraint)) = C := by
-        rw [hσ]
+      have hC : C.map (fun c => (⟨BC.LftVar.subst σ c.shorter,
+          BC.LftVar.subst σ c.longer⟩ : BC.LftVarConstraint)) = C := by
         calc
           _ = C.map id := List.map_congr_left (fun c _ => by
-                simp only [rename_id_opt, id])
+                simp only [lftVar_subst_of_lft_some hσ, id])
           _ = C := List.map_id C
       simp only [BC.Value.subst, hm, ih σ.shift hσ' h.2, hC]
   | tuple τs ih =>
@@ -75,28 +84,28 @@ private theorem subst_noVar_of_lft_id (τ : BC.Value) :
   | mutBorrow α p c ihp ihc =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ihp σ hσ h.1, ihc σ hσ h.2, hσ, rename_id_opt]
+      simp only [BC.Value.subst, ihp σ hσ h.1, ihc σ hσ h.2, lftVar_subst_of_lft_some hσ]
   | resBorrow α p β f ihp ihf =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ihp σ hσ h.1, ihf σ hσ h.2, hσ, rename_id_opt]
+      simp only [BC.Value.subst, ihp σ hσ h.1, ihf σ hσ h.2, lftVar_subst_of_lft_some hσ]
   | resLoan α p c β f ihp ihc ihf =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ihp σ hσ h.1, ihc σ hσ h.2.1, ihf σ hσ h.2.2, hσ,
-        rename_id_opt]
+      simp only [BC.Value.subst, ihp σ hσ h.1, ihc σ hσ h.2.1, ihf σ hσ h.2.2,
+        lftVar_subst_of_lft_some hσ]
   | shrBorrow α τ ih =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ih σ hσ h, hσ, rename_id_opt]
+      simp only [BC.Value.subst, ih σ hσ h, lftVar_subst_of_lft_some hσ]
   | mutLoan α τ ih =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ih σ hσ h, hσ, rename_id_opt]
+      simp only [BC.Value.subst, ih σ hσ h, lftVar_subst_of_lft_some hσ]
   | shrLoan α τ ih =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
-      simp only [BC.Value.subst, ih σ hσ h, hσ, rename_id_opt]
+      simp only [BC.Value.subst, ih σ hσ h, lftVar_subst_of_lft_some hσ]
   | box τ ih =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
@@ -105,7 +114,8 @@ private theorem subst_noVar_of_lft_id (τ : BC.Value) :
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
       have hm := map_subst_eq_self (fun τ ht => ih τ ht σ hσ (h τ ht))
-      simp only [BC.Value.subst, hm, hσ, rename_id_opt, List.map_id']
+      have hf : BC.LftVar.subst σ = id := funext (lftVar_subst_of_lft_some hσ)
+      simp only [BC.Value.subst, hm, hf, List.map_id]
   | cons T n τs vs iht ihv =>
       intro σ hσ h
       simp only [BC.Value.hasNoVariable] at h
@@ -133,7 +143,7 @@ private theorem literal_layout_compat {D : BC.DeclCtx} (lv : Literal) :
   cases lv with
   | mk transparent lit =>
       cases transparent with
-      | false => exact .refl rfl
+      | false => exact .refl
       | true => exact (BC.Compat.literalValue rfl rfl).symm
 
 theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
@@ -207,20 +217,20 @@ theorem TyVarCtx.WellFormed.layout_typeLayout {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     {τ : BC.Value} (ht : τ.WellFormedLayout D Δ.toBC) :
     (τ.subst Δ.layoutSubst).WellFormedLayout D BC.TyVarCtx.empty := by
-  refine Call.value_subst_wellFormedLayout hD Δ.layoutSubst ?_ ht
+  refine Call.value_subst_wellFormedLayout hD ⟨id, Δ.layoutSubst.ty⟩ ?_ ht
   intro a ha
   obtain ⟨μ, hm⟩ := ha
-  simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using
+  simpa only [BC.RenSubst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using
     (hΔ.typesWf hm).toLayout
 
 theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     {τ : BC.Value} (ht : τ.WellFormed D Δ.toBC) :
     (τ.subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := by
-  refine Call.value_subst_wellFormed hD Δ.layoutSubst ?_ ht
+  refine Call.value_subst_wellFormed hD ⟨id, Δ.layoutSubst.ty⟩ ?_ ht
   intro a ha
   obtain ⟨μ, hm⟩ := ha
-  simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
+  simpa only [BC.RenSubst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
 
 /-- Substituting the type variables of a shape (proof-only). -/
 private def shapeSubstTy (F : String → BC.Shape) : BC.Shape → BC.Shape
@@ -276,7 +286,7 @@ private theorem shape_subst (τ : BC.Value) :
 /-- The shape of a signature instantiated at substituted type arguments is the
     substituted shape of the signature. -/
 private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String}
-    {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d) (σ : BC.Subst) (βs : List Lifetime)
+    {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d) (σ : BC.RenSubst) (βs : List Lifetime)
     (κs : List (Option Lifetime)) {τs : List BC.Value}
     (hlτ : τs.length = f_d.typeVars.length) :
     (f_d.sig βs κs (τs.map (BC.Value.subst σ))).shape =
@@ -287,7 +297,7 @@ private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String
         shapeSubstTy (fun a => (σ.ty a).shape)
           (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs).shape := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := BC.FunDecl.WellFormed.typesWf hwf τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -300,7 +310,8 @@ private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String
     rw [BC.Value.shape_substDecl (αs' := (κs.map BC.LftVar.ofOpt).map
         (Option.map (BC.LftVar.rename σ.lft))) (τs' := τs.map (BC.Value.subst σ)) rfl τ,
       ← Call.substDecl_subst (by simp [BC.FunDecl.binders, hlτ]) hsc, shape_subst]
-  simp only [BC.FunDecl.sig, BC.Value.shape, shapeSubstTy, List.map_map, Function.comp_def,
+    rfl
+  simp only [BC.FunDecl.sig_eq, BC.Value.shape, shapeSubstTy, List.map_map, Function.comp_def,
     BC.Value.shape_closeBody]
   congr 1
   · exact List.map_congr_left (fun p hp =>
@@ -356,8 +367,10 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp [LLBC.Value.HasLayout, LLBC.Value.layout, hlookup]
   · refine BC.FunDecl.sig_compat_of_shape hD hf _ _ hlτ' (fun τ hτ => (hwτs' τ hτ).toLayout)
       (hΔ.layout_type hD hwfn) ?_
-    rw [f_d.sig_shape _ βs _ κs hshape, sig_shape_subst hD hf _ βs κs hlτ,
+    rw [f_d.sig_shape _ βs _ κs hshape, layoutSubst_eq_ren,
+      sig_shape_subst hD hf ⟨id, Δ.layoutSubst.ty⟩ βs κs hlτ,
       BC.Compat.toShape hsig, shape_subst]
+    rfl
 
 mutual
 
@@ -394,7 +407,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                 simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
             | true =>
                 simp only [Value.toBC, BC.Value.subst]
-                exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
+                exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl)).symm
   | fnPtr f τs τ_fn τ_fn_0 =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τs', hτs, rfl⟩ := he
@@ -492,7 +505,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         Value.WeakWellFormed.layout_toLLBC hD hΔ hwv (ToLLBC.cases_iff.mp he)
       have hlink := weak_compat_layout hD hwv ht
       have hview : BC.Compat D (.resBorrow α p β f) (.mutBorrow β f p) :=
-        .resBorrow rfl (.refl rfl)
+        .resBorrow rfl (.refl)
       exact ⟨τ, hl, (hc.trans hlink).trans
         (Call.compat_layout hD hsource.arityOk hview).symm⟩
   | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
@@ -618,12 +631,12 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfold' := Call.compat_layout (Δ := Δ) hD hwBC.arityOk hfold
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
           ((BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).subst Δ.layoutSubst) := by
-        simp only [BC.Value.subst]
+        simp only [BC.Value.subst, List.map_replicate, layout_rename]
         refine .adt (αs := List.replicate Td.lifetimes.length LLBC.erasedLifetime)
           (αs' := List.replicate Td.lifetimes.length none) (T := T) (τs := ts')
           (τs' := ts.map (BC.Value.subst Δ.layoutSubst)) ?_ ?_ ?_ ?_ ?_
         · simp only [List.map_replicate, BC.LftVar.monadLift_eq_ofOpt]
-        · simp only [List.map_replicate, BC.LftVar.ofOpt_none, Option.map_none]
+        · simp only [List.map_replicate, BC.LftVar.ofOpt_none]
         · simp only [List.length_replicate]
         · simpa only [List.length_map] using hAnn.length_eq.symm
         · intro j hj

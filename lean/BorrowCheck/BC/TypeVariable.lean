@@ -27,21 +27,26 @@ structure TyVarCtx where
   names : Set String
   constraints : Set TyVarConstraint
 
+/-- `∅`: the empty type-variable context (no variables and no constraints). -/
+@[typst "sym.emptyset"]
 def TyVarCtx.empty : TyVarCtx := ⟨∅, ∅⟩
 
+/-- TyVar-Copy: `Δ ⊢ a : Copy`. -/
 @[rules "Type-variable constraint rules", "TyVar",
   typst "jtycopy" [true, true], docRule "Copy"]
-def TyVarCopy (Δ : TyVarCtx) (name : String) : Prop :=
-  ⟨name, .copy⟩ ∈ Δ.constraints
+def TyVarCopy (Δ : TyVarCtx) (a : String) : Prop :=
+  ⟨a, .copy⟩ ∈ Δ.constraints
 
+/-- TyVar-Move: `Δ ⊢ a : Move`. -/
 @[rules_ext TyVarCopy "TyVar" 1, typst "jtymove" [true, true], docRule "Move"]
-def TyVarMove (Δ : TyVarCtx) (name : String) : Prop :=
-  ⟨name, .move⟩ ∈ Δ.constraints
+def TyVarMove (Δ : TyVarCtx) (a : String) : Prop :=
+  ⟨a, .move⟩ ∈ Δ.constraints
 
+/-- TyVar-Forget: `Δ ⊢ a : Forget`. -/
 @[rules_ext TyVarCopy "TyVar" 2, typst "jtyforget" [true, true],
   docRule "Forget"]
-def TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
-  ⟨name, .forget⟩ ∈ Δ.constraints
+def TyVarForget (Δ : TyVarCtx) (a : String) : Prop :=
+  ⟨a, .forget⟩ ∈ Δ.constraints
 
 end BorrowCheck.BC
 

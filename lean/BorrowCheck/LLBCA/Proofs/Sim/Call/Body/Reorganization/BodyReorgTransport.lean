@@ -61,21 +61,22 @@ theorem envSubtype_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.EnvSubtype D Δ Ξ Ω Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ :=
-  forall₂_wellFormed (fun _ _ hs hw => (hs.2.wf_fwd hD hw.toWF).toV) h hw
+  forall₂_wellFormed (fun _ _ hs hw => (hs.2.wf_fwd hD hw.toWF).toV)
+    (BC.EnvSubtype.iff_forall₂.mp h) hw
 
 private theorem reorg_access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
     {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ τ P k τ' Pi) : BC.Read τ Pi τ' := by
   induction h with
-  | base hp he hPi => exact .base hPi he
+  | base hp he hPi => exact .baseOld hPi he
   | derefBox hv hp hPi hs ih => exact .derefBox hv hPi ih
   | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow (α := some _) hv hPi ih
   | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow (α := some _) hv hPi ih
   | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
   | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
   | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
-  | fieldTuple hv hg hp hPi hs ih => exact .fieldTuple hv hg hPi ih
-  | fieldCons hv hg hp hPi hs ih => exact .fieldCons hv hg hPi ih
+  | fieldTuple hv hg hp hPi hs ih => exact .fieldTupleOld hv hg hPi ih
+  | fieldCons hv hg hp hPi hs ih => exact .fieldConsOld hv hg hPi ih
 
 private theorem reorg_set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
     {τ τ' : BC.Value} (hg : τs[i]? = some τ) (hc : BC.Compat D τ' τ) :
@@ -87,7 +88,7 @@ private theorem reorg_set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat
   · subst j
     simpa only [List.getElem_set, ite_true, he] using hc
   · simp only [List.getElem_set, if_neg hij]
-    exact .refl rfl
+    exact .refl
 
 /- BodyPathWellFormed is downstream of this module; only the lower-level
 path argument needed by direct reorganization is established here. -/
@@ -105,45 +106,45 @@ private theorem reorg_write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | derefBox hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl)) hr
       exact .box rfl rfl (ih ht (BC.Value.WellFormedL.box_iff.mp hw) hc)
   | derefMutBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl rfl)) hr
-      exact .mutBorrow rfl rfl (.refl rfl)
+      have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl)) hr
+      exact .mutBorrow rfl rfl (.refl)
         (ih ht (BC.Value.WellFormedL.mutBorrow_iff.mp hw).2.2 hc)
   | derefShrBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl)) hr
       exact .shrBorrow rfl rfl (ih ht (BC.Value.WellFormedL.shrBorrow_iff.mp hw) hc)
   | mutLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl)) hr
       exact .mutLoan rfl ((ih ht (BC.Value.WellFormedL.mutLoan_iff.mp hw) hc).trans
-        (BC.Compat.mutLoan rfl (.refl rfl)).symm)
+        (BC.Compat.mutLoan rfl (.refl)).symm)
   | shrLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl)) hr
       exact .shrLoan rfl ((ih ht (BC.Value.WellFormedL.shrLoan_iff.mp hw) hc).trans
-        (BC.Compat.shrLoan rfl (.refl rfl)).symm)
+        (BC.Compat.shrLoan rfl (.refl)).symm)
   | resLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       have hw := BC.Value.WellFormedL.resLoan_iff.mp hw
-      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl)) hr
       have hchild := ih ht hw.2.2.2.1 hc
       have hcf := hw.1.symm.trans hw.2.1
       exact .resLoan rfl (hw.1.trans hchild.symm) (hchild.trans hcf)
-        (hchild.trans (BC.Compat.resLoan rfl hw.1 hcf (.refl rfl)).symm)
+        (hchild.trans (BC.Compat.resLoan rfl hw.1 hcf (.refl)).symm)
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
       have hfields := BC.Value.WellFormedL.tuple_iff.mp hw
-      have ht := BC.Read.tail_of_prefix (.fieldTuple rfl hg rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.base rfl)) hr
       have hchild := ih ht (hfields _ (List.mem_of_getElem? hg)) hc
       exact .tuple rfl rfl List.length_set
         (fun j hj => reorg_set_compat hg hchild j (by simpa using hj))
@@ -151,9 +152,9 @@ private theorem reorg_write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hv; subst hp; subst ho
       intro old hr hw hc
       have hfields := (BC.Value.WellFormedL.cons_iff.mp hw).2.2
-      have ht := BC.Read.tail_of_prefix (.fieldCons rfl hg rfl (.base rfl rfl)) hr
+      have ht := BC.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.base rfl)) hr
       have hchild := ih ht (hfields _ (List.mem_of_getElem? hg)) hc
-      exact (BC.Compat.cons_of_wellFormedL hw rfl (fun _ _ => .refl rfl)
+      exact (BC.Compat.cons_of_wellFormedL hw rfl (fun _ _ => .refl)
         List.length_set.symm (fun j hj => (reorg_set_compat hg hchild j hj).symm)).symm
 
 private theorem reorg_envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -195,11 +196,11 @@ theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases h with
   | freshSymbolic hf ha hwrite hΓ =>
-      exact reorg_envWrite_wellFormed hD ha hwrite hw (.symbolic rfl (.refl rfl))
+      exact reorg_envWrite_wellFormed hD ha hwrite hw (.symbolic rfl (.refl))
   | addIfThenElseTrue hg ha hc hl hv hwrite hΓ =>
-      exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl (.refl rfl) hc.symm)
+      exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl (.refl) hc.symm)
   | addIfThenElseFalse hg ha hc hl hv hwrite hΓ =>
-      exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl hc.symm (.refl rfl))
+      exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl hc.symm (.refl))
   | subtype hΓ hs hv =>
       exact envSubtype_wellFormed hD hs hw
   | equiv hle hge hΩ => subst Ω'; exact hw

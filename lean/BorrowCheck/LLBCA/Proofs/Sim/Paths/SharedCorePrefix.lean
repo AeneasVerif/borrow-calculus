@@ -63,7 +63,7 @@ theorem SharedCorePrefix.toShared_of_equal_depth
     (hds : source.sourceDepth = some n) (hdt : target.sourceDepth = some n) :
     SharedSubtype D Δ Γ target source := by
   induction hp generalizing n with
-  | refl he => exact .refl he
+  | refl he => exact .reflOld he
   | shared hs hmw hml hmc hp ih =>
       have hmd := hs.sourceDepth hD hmw hml hl hmc hds
       exact .transRule (ih hmw hml hmc hmd hdt) hs

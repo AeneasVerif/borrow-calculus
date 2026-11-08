@@ -450,7 +450,7 @@ private theorem Env.giveBack_mutLoanOrigin {Δ : TyVarCtx}
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, vis, γ, σs,
       hwrite_b.returnBorrow_mutLoanOrigin hsource,
-      .refl rfl, ⟨∅, .refl rfl⟩, .same rfl⟩
+      .refl, ⟨∅, .refl⟩, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     obtain ⟨R₀, vis₀, δ, δs, hsource, hbranches,
@@ -593,7 +593,7 @@ private theorem Env.giveBack_mutBorrowOriginFull {Δ : TyVarCtx} {allowDead : Bo
   · obtain ⟨sourceCurrent, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hsource
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, .refl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     have hsourceUnique : source.MutBorrowUnique := by
@@ -624,7 +624,7 @@ private theorem Env.giveBack_mutBorrowOriginFull {Δ : TyVarCtx} {allowDead : Bo
     obtain ⟨sourceCurrent₀, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hold
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent₀,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, .refl, .same rfl⟩
 
 private theorem EnvRead.mutLoan_not_prefix
     {Ω : Env} {π_l π : Path}
@@ -983,7 +983,7 @@ private theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
       hwrite_l.mutBorrowTarget_outside
         hborrow₁ hnotLoanPrefix
     exact ⟨π, γ, σ_p, targetCurrent, hborrow₂,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl, .refl, .same rfl⟩
 
 private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1214,7 +1214,7 @@ private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
       ⟨hnotLoanPrefix, hnotReadPrefix⟩
     exact ⟨π, vis, γ, σs,
       (EnvWrite.read_disjoint hwrite_l hdisjLoan).mpr hread₁,
-      .refl rfl, ⟨∅, .refl rfl⟩, .same rfl⟩
+      .refl, ⟨∅, .refl⟩, .same rfl⟩
 
 theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1693,7 +1693,7 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, γ, τ,
       hwrite_b.returnBorrow_shrBorrowOrigin hsource,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl, .refl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     obtain ⟨R₀, δ, σ, hsource, hbranches, hle, hsub⟩ :=
@@ -1945,7 +1945,7 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
               hsub⟩
   · have hdisj : Path.Disjoint p q := ⟨hnotInside, hancestor⟩
     exact ⟨v_c, (EnvWrite.read_disjoint hwrite hdisj).mpr hborrow,
-      .refl rfl⟩
+      .refl⟩
 
 theorem EnvRead.cyclicMutLoan_prefix_eq
     {Ω : Env} {π_l π : Path}
@@ -2219,7 +2219,7 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
       δ, θ_p_0, θ_p, θ_c_0, θ_c, v_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      .refl rfl,
+      .refl,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩

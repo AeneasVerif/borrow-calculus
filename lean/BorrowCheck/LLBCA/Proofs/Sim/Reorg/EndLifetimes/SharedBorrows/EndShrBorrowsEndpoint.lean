@@ -28,7 +28,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | shrBorrowDead hsource htarget hmem' hinner =>
       injection hsource
       subst_vars
-      exact .shrBorrowDead rfl rfl .empty hinner
+      exact .shrBorrowDead rfl rfl (.empty rfl) hinner
   | shrBorrowLive hsource htarget hnot hinner =>
       injection hsource with hα hτ
       rw [BC.LftVar.monadLift_inj] at hα

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -9,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- A declared input's finite instantiation agrees with the chosen substitution,
     without changing the caller context or the actual value. -/
 theorem input_hasType_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {k : Nat} {x : String} {τ : BC.Value} {v : Value}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →

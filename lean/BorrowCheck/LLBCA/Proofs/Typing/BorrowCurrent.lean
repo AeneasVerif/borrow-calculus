@@ -145,7 +145,7 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
-  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
+  | adt hs ho | cons hs ho | consAdt _ hs ho | adtStruct _ hs ho | adtStructAdt _ hs ho
   | fnPtr hs ho =>
       cases ht.trans ho
   | mutBorrowDeadRight ho hd =>
@@ -203,7 +203,7 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases he
       cases ht
       cases Option.some.inj hproj
-      exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc'⟩
+      exact ⟨.refl, fun c' hc' => .mutBorrow rfl rfl (.refl) (.refl) hc'⟩
   | mutBorrow hs ho hl hp hc hwf ihp ihc =>
       subst hs
       have hx := ht.trans ho
@@ -240,7 +240,7 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
-  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
+  | adt hs ho | cons hs ho | consAdt _ hs ho | adtStruct _ hs ho | adtStructAdt _ hs ho
   | fnPtr hs ho =>
       cases ht.trans ho
   | mutBorrowDeadRight ho hd =>
@@ -437,7 +437,7 @@ theorem SharedSubtype.borrowCurrent
     (hβ : LftLive Γ β) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current :=
   CurrentObservation.project (CurrentObservation.backward h
-    ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩)
+    ⟨fun hd => hd.not_live hβ, .refl, .refl, .refl⟩)
 
 theorem SharedSubtype.resBorrow_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime} {γ : Lifetime}
@@ -447,7 +447,7 @@ theorem SharedSubtype.resBorrow_view
     LftDead Γ α ∧ LftGe Γ β (some γ) ∧ SharedSubtype D Δ Γ promise f ∧
       SharedSubtype D Δ Γ p current := by
   have ho := CurrentObservation.backward h
-    ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨fun hd => hd.not_live hγ, .refl, .refl, .refl⟩
   simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
@@ -458,7 +458,7 @@ theorem SharedSubtype.borrowCurrentVar
     (hβ : ¬ LftDead Γ (some β)) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current :=
   CurrentObservation.project (CurrentObservation.backward h
-    ⟨hβ, .refl rfl, .refl rfl, .refl rfl⟩)
+    ⟨hβ, .refl, .refl, .refl⟩)
 
 /-- `SharedSubtype.resBorrow_view` for an observer that is not dead. -/
 theorem SharedSubtype.resBorrow_viewVar
@@ -468,7 +468,7 @@ theorem SharedSubtype.resBorrow_viewVar
     (hγ : ¬ LftDead Γ (some γ)) :
     LftDead Γ α ∧ LftGe Γ β (some γ) ∧ SharedSubtype D Δ Γ promise f ∧
       SharedSubtype D Δ Γ p current := by
-  have ho := CurrentObservation.backward h ⟨hγ, .refl rfl, .refl rfl, .refl rfl⟩
+  have ho := CurrentObservation.backward h ⟨hγ, .refl, .refl, .refl⟩
   simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
@@ -483,7 +483,7 @@ theorem SharedSubtype.mutBorrow_view
     ¬ LftDead Γ α ∧ LftGe Γ α (some γ) ∧ SharedSubtype D Δ Γ promise p ∧
       SharedSubtype D Δ Γ c current := by
   have ho := CurrentObservation.backward h
-    ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
+    ⟨fun hd => hd.not_live hγ, .refl, .refl, .refl⟩
   simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
   exact ho
 
@@ -516,7 +516,7 @@ theorem SharedSubtype.borrowReady
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ β) : source.BorrowReady Γ :=
   CurrentObservation.ready (CurrentObservation.backward h
-    ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩)
+    ⟨fun hd => hd.not_live hβ, .refl, .refl, .refl⟩)
 
 end BorrowCheck.BC
 

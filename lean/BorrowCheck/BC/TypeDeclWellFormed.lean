@@ -64,14 +64,14 @@ def TypeDecl.tyVarCtxCopy (T_d : TypeDecl) : TyVarCtx :=
 def Value.typeVars : Value → Finset String
   | .lit _ => ∅
   | .var a => {a}
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
   | .mutBorrow _ τ_p τ_c => τ_p.typeVars ∪ τ_c.typeVars
-  | .shrBorrow _ τ => τ.typeVars
   | .mutLoan _ τ => τ.typeVars
+  | .shrBorrow _ τ => τ.typeVars
   | .shrLoan _ τ => τ.typeVars
   | .resBorrow _ τ_p _ τ_f => τ_p.typeVars ∪ τ_f.typeVars
   | .resLoan _ τ_p τ_c _ τ_f => τ_p.typeVars ∪ τ_c.typeVars ∪ τ_f.typeVars
   | .box τ => τ.typeVars
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
   | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
   | .cons _ _ τs υs =>
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
@@ -85,11 +85,10 @@ def Value.typeVars : Value → Finset String
 def Value.noEmptyLifetime : Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.noEmptyLifetime
   | .mutBorrow α τ_p τ_c =>
       α ≠ none ∧ τ_p.noEmptyLifetime ∧ τ_c.noEmptyLifetime
-  | .shrBorrow α τ => α ≠ none ∧ τ.noEmptyLifetime
   | .mutLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
+  | .shrBorrow α τ => α ≠ none ∧ τ.noEmptyLifetime
   | .shrLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
   | .resBorrow α τ_p β τ_f =>
       α ≠ none ∧ β ≠ none ∧ τ_p.noEmptyLifetime ∧ τ_f.noEmptyLifetime
@@ -97,6 +96,7 @@ def Value.noEmptyLifetime : Value → Prop
       α ≠ none ∧ β ≠ none ∧ τ_p.noEmptyLifetime ∧
         τ_c.noEmptyLifetime ∧ τ_f.noEmptyLifetime
   | .box τ => τ.noEmptyLifetime
+  | .tuple τs => ∀ τ ∈ τs, τ.noEmptyLifetime
   | .adt _ αs τs =>
       (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime)
   | .cons _ _ τs υs =>
@@ -141,187 +141,206 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
 
 /-- A declaration has *well-formed constructors* when every declared field of
     every constructor is well formed at the binders of the declaration, in
-    `Δ(T_d)`. -/
+    `Δ(T_d)`:
+    `∀ n < |T_d.constructors|, ∀ k < |T_d.C_n.fields|, 𝒟, Δ(T_d) ⊢ T_d.C_n.fields[k]`. -/
 def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
-    Value.WellFormed D T_d.tyVarCtx C.fields[i]
+  ∀ n (hn : n < T_d.constructors.length) k (hk : k < (T_d.ctor n).fields.length),
+    Value.WellFormed D T_d.tyVarCtx (T_d.ctor n).fields[k]
 
 /-! ### Well-formed variance conditions -/
 
 /-- `lft_variance(T_d, α?, q)`: the lifetime `α?`, appearing at polarity `q`,
     is empty, is not a lifetime parameter of `T_d` (it was introduced by opening
-    the binder of a function pointer), or is a lifetime parameter of `T_d` whose
-    declared variance accommodates `q` (`doc/BC/15-adt.typ`). -/
+    the binder of a function pointer), or is a lifetime parameter
+    `T_d.lifetimes[i] = α^variance` of `T_d` whose declared variance
+    accommodates `q` (`doc/BC/15-adt.typ`). -/
 @[typst "pwfvarlft" [true, true, true] false]
 def WfVarLft (T_d : TypeDecl) : Option Lifetime → Variance → Prop
   | none, _ => True
   | some α, q =>
       α ∉ T_d.boundLifetimes ∨
-        ∃ i, ∃ hi : i < T_d.lifetimes.length,
-          (T_d.lifetimes[i]).name = α ∧ q ≤ (T_d.lifetimes[i]).variance
+        ∃ i, ∃ _ : i < T_d.lifetimes.length, ∃ variance : Variance,
+          T_d.lifetimes[i] = ⟨α, variance⟩ ∧ q ≤ variance
 
-/-- `wf_variance(𝒟, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
-    consistently with their declared variance. `polarity` is the current variance.
+/-- `wf_variance(𝒟, p, T_d, τ)`: `τ` uses the binders of `T_d` consistently
+    with their declared variance; `p` is the current polarity
+    (`doc/BC/15-adt.typ`, § Well-formed variance conditions).
 
-    Every premise about a lifetime binder has the uniform shape
-    `Variance.compose polarity q ≤ variance`, where `q` is the variance of the
-    *position* the lifetime occupies, i.e. the variance at which `LftComp`
-    compares it in the subtyping rules: `.covariant` for the lifetime of a borrow,
-    `.contravariant` for the lifetime of a loan (the two are dual), and
-    `U_d.lftVariance i` for the `i`-th lifetime argument of an ADT `U`.
-    The inequality points that way because a binder declared with `variance` only
-    ever yields `LftComp Γ variance`, which entails `LftComp Γ q'` exactly when
-    `q' ≤ variance`. `WfVariance-Var` reads the same way, at position variance
-    `.covariant`. -/
+    Every premise about a lifetime is a `lft_variance(T_d, α?, q)` premise, where
+    `q` is the variance of the *position* the lifetime occupies composed with the
+    polarity, i.e. the variance at which `LftComp` compares it in the subtyping
+    rules: `p` for the lifetime of a borrow, `reverse(p)` for the lifetime of a
+    loan (the two are dual), and `compose(p, U_d.lifetimes[i].variance)` for the
+    `i`-th lifetime argument of an ADT `Υ`. A binder declared with `variance`
+    only ever yields `LftComp Γ variance`, which entails `LftComp Γ q` exactly
+    when `q ≤ variance`. WfVariance-Var reads the same way. -/
 @[rules "Well-formed variance rules", "WfVariance",
   typst "pwfvariance" [true, true, true, true]]
-inductive WfVariance : DeclCtx → Variance → TypeDecl → Value → Prop where
-  /-- WfVariance-Literal -/
-  | lit : ∀ {D p T_d} {τ : Value} {l : Literal.Ty},
-      τ = .lit l → WfVariance D p T_d τ
-  /-- WfVariance-Var -/
-  | var : ∀ {D p T_d} {τ : Value} {a : String} {i : Nat}
-      (hi : i < T_d.typeVars.length),
-      τ = .var a →
-      (T_d.typeVars[i]).name = a →
-      p ≤ (T_d.typeVars[i]).variance →
-      WfVariance D p T_d τ
-  /-- WfVariance-Tuple -/
-  | tuple : ∀ {D p T_d} {τ : Value} {τs : List Value},
-      τ = .tuple τs →
+inductive WfVariance (D : DeclCtx) : Variance → TypeDecl → Value → Prop where
+  /-- WfVariance-Literal: literal types use no binder. -/
+  | lit : ∀ {p T_d} {v : Value} {τ_lit : Literal.Ty},
+      v = .lit τ_lit → WfVariance D p T_d v
+  /-- WfVariance-Var: the type variable `a` is the `i`-th type variable
+      `a^variance` of `T_d`, whose declared variance accommodates the polarity. -/
+  | var : ∀ {p T_d} {v : Value} {a : String} {i : Nat} {variance : Variance},
+      v = .var a →
+      (hi : i < T_d.typeVars.length) →
+      T_d.typeVars[i] = ⟨a, variance⟩ →
+      p ≤ variance →
+      WfVariance D p T_d v
+  /-- WfVariance-Tuple: every component is checked at the current polarity. -/
+  | tuple : ∀ {p T_d} {v : Value} {τs : List Value},
+      v = .tuple τs →
       (∀ i (hi : i < τs.length), WfVariance D p T_d τs[i]) →
-      WfVariance D p T_d τ
-  /-- WfVariance-MutBorrow -/
-  | mutBorrow : ∀ {D p T_d} {τ : Value} {α : Option Lifetime}
+      WfVariance D p T_d v
+  /-- WfVariance-MutBorrow: the promised type is checked at the reversed
+      polarity, the current type at the current one. -/
+  | mutBorrow : ∀ {p T_d} {v : Value} {α : Option Lifetime}
       {τ_p τ_c : Value},
-      τ = .mutBorrow α τ_p τ_c →
+      v = .mutBorrow α τ_p τ_c →
       WfVarLft T_d α p →
       WfVariance D p.reverse T_d τ_p →
       WfVariance D p T_d τ_c →
-      WfVariance D p T_d τ
+      WfVariance D p T_d v
   /-- WfVariance-SharedBorrow -/
-  | shrBorrow : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrBorrow α τ₀ →
+  | shrBorrow : ∀ {p T_d} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrBorrow α τ →
       WfVarLft T_d α p →
-      WfVariance D p T_d τ₀ →
-      WfVariance D p T_d τ
-  /-- WfVariance-MutLoan -/
-  | mutLoan : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .mutLoan α τ₀ →
-      WfVarLft T_d α p.reverse →
-      WfVariance D p T_d τ₀ →
-      WfVariance D p T_d τ
-  /-- WfVariance-ReservedBorrow -/
-  | resBorrow : ∀ {D p T_d} {τ : Value} {α β : Option Lifetime}
+      WfVariance D p T_d τ →
+      WfVariance D p T_d v
+  /-- WfVariance-ReservedBorrow: the lifetime `α?` of the borrow is checked at
+      the reversed polarity and the lifetime `β?` of the future borrow at the
+      current one; the future type is checked at the reversed polarity. -/
+  | resBorrow : ∀ {p T_d} {v : Value} {α β : Option Lifetime}
       {τ_p τ_f : Value},
-      τ = .resBorrow α τ_p β τ_f →
+      v = .resBorrow α τ_p β τ_f →
       WfVarLft T_d α p.reverse →
       WfVarLft T_d β p →
       WfVariance D p T_d τ_p →
       WfVariance D p.reverse T_d τ_f →
-      WfVariance D p T_d τ
-  /-- WfVariance-ReservedLoan -/
-  | resLoan : ∀ {D p T_d} {τ : Value} {α β : Option Lifetime}
+      WfVariance D p T_d v
+  /-- WfVariance-MutLoan: the lifetime of a loan is checked at the reversed
+      polarity. -/
+  | mutLoan : ∀ {p T_d} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .mutLoan α τ →
+      WfVarLft T_d α p.reverse →
+      WfVariance D p T_d τ →
+      WfVariance D p T_d v
+  /-- WfVariance-SharedLoan: the lifetime of a loan is checked at the reversed
+      polarity. -/
+  | shrLoan : ∀ {p T_d} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrLoan α τ →
+      WfVarLft T_d α p.reverse →
+      WfVariance D p T_d τ →
+      WfVariance D p T_d v
+  /-- WfVariance-ReservedLoan: dual of WfVariance-ReservedBorrow for the
+      lifetimes; the promised type is checked at the reversed polarity. -/
+  | resLoan : ∀ {p T_d} {v : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
-      τ = .resLoan α τ_p τ_c β τ_f →
+      v = .resLoan α τ_p τ_c β τ_f →
       WfVarLft T_d α p →
       WfVarLft T_d β p.reverse →
       WfVariance D p.reverse T_d τ_p →
       WfVariance D p T_d τ_c →
       WfVariance D p T_d τ_f →
-      WfVariance D p T_d τ
-  /-- WfVariance-SharedLoan -/
-  | shrLoan : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrLoan α τ₀ →
-      WfVarLft T_d α p.reverse →
-      WfVariance D p T_d τ₀ →
-      WfVariance D p T_d τ
+      WfVariance D p T_d v
   /-- WfVariance-Box -/
-  | box : ∀ {D p T_d} {τ τ₀ : Value},
-      τ = .box τ₀ →
-      WfVariance D p T_d τ₀ →
-      WfVariance D p T_d τ
-  /-- WfVariance-Adt -/
-  | adt : ∀ {D p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
+  | box : ∀ {p T_d} {v τ : Value},
+      v = .box τ →
+      WfVariance D p T_d τ →
+      WfVariance D p T_d v
+  /-- WfVariance-Adt: the `i`-th lifetime argument and the `j`-th type argument
+      are checked at the polarity composed with the declared variance of the
+      corresponding binder of `U_d`. -/
+  | adt : ∀ {p T_d} {v : Value} {Υ : String} {U_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value},
-      τ = .adt U (αs.map LftVar.ofOpt) τs →
-      D.HasTypeDecl U U_d →
+      v = .adt Υ (αs.map LftVar.ofOpt) τs →
+      D.HasTypeDecl Υ U_d →
       (hlenα : U_d.lifetimes.length = αs.length) →
       (hlenτ : U_d.typeVars.length = τs.length) →
       (∀ i (hi : i < αs.length),
         WfVarLft T_d αs[i] (p.compose (U_d.lftVariance i))) →
       (∀ j (hj : j < τs.length),
         WfVariance D (p.compose (U_d.tyVarVariance j)) T_d τs[j]) →
-      WfVariance D p T_d τ
-  /-- WfVariance-Cons -/
-  | cons : ∀ {D p T_d} {τ : Value} {U : String} {n : Nat}
+      WfVariance D p T_d v
+  /-- WfVariance-Cons: every field is checked at the current polarity. -/
+  | cons : ∀ {p T_d} {v : Value} {Υ : String} {n : Nat}
       {τs υs : List Value},
-      τ = .cons U n τs υs →
+      v = .cons Υ n τs υs →
       (∀ k (hk : k < υs.length), WfVariance D p T_d υs[k]) →
-      WfVariance D p T_d τ
+      WfVariance D p T_d v
   /-- WfVariance-FnPtr: the binder is opened with fresh lifetimes; the inputs are
       checked at the reversed polarity, the output at the current one. In every
       constraint `γ? ≤ γ'?` the longer lifetime is checked at the current
       polarity and the shorter one at the reversed polarity: the supertype of a
       function pointer may only strengthen its constraints (Subtype-FnPtr).
-      The premise `closed(open(β⃗, C))` is a Lean-only artefact: the
-      constraints `γ? ≤ γ'?` of `open(β⃗, C)` range over optional free lifetimes
-      (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
-      (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ₀ : Value} {βs : List Lifetime},
-      τ = .fnPtr n C τs τ₀ →
-      Fresh n βs (T_d.boundLifetimes ∪ τ.lifetimes) →
+      The constraints `γ? ≤ γ'?` of `open(βs, C)` range over optional free
+      lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention): `open(βs, C)` is the
+      coercion (`LftOptConstraint.toVar`) of such constraints `C_o`, over which
+      the rule ranges instead (coercion artefact `open(βs, C) = ↑C_o`); the rule
+      does not apply when `open` leaves a bound lifetime. -/
+  | fnPtr : ∀ {p T_d} {v : Value} {n : Nat} {C : List LftVarConstraint}
+      {C_o : List LftOptConstraint}
+      {τs : List Value} {τ : Value} {βs : List Lifetime},
+      v = .fnPtr n C τs τ →
+      Fresh n βs (T_d.boundLifetimes ∪ (Value.fnPtr n C τs τ).lifetimes) →
       (∀ k (hk : k < τs.length),
         WfVariance D p.reverse T_d (τs[k].openBody (βs.map some))) →
-      WfVariance D p T_d (τ₀.openBody (βs.map some)) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      (∀ c ∈ LftVarConstraint.openFree (βs.map some) C,
+      WfVariance D p T_d (τ.openBody (βs.map some)) →
+      LftVarConstraint.openBody (βs.map some) C = C_o.map LftOptConstraint.toVar →
+      (∀ c ∈ C_o,
         WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) →
-      WfVariance D p T_d τ
+      WfVariance D p T_d v
   /-- WfVariance-Bottom -/
-  | bot : ∀ {D p T_d} {τ τ₀ : Value},
-      τ = .bot τ₀ → WfVariance D p T_d τ
+  | bot : ∀ {p T_d} {v τ : Value},
+      v = .bot τ → WfVariance D p T_d v
 
-/-- A declaration has *well-formed variance conditions* when every declared field
-    type of every constructor is checked at positive polarity. -/
+/-- A declaration has *well-formed variance conditions* when, for every
+    constructor `T_d.C_n`, `wf_variance(𝒟, +, T_d, T.C_n⟨as⟩(τs))`, where `as`
+    are the type variables of `T_d` and `τs` the declared types of the fields of
+    `T_d.C_n`. -/
 def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
-    WfVariance D .covariant T_d τ
+  ∀ n < T_d.constructors.length,
+    WfVariance D .covariant T_d
+      (.cons T_d.name n (T_d.typeVars.map (fun a => .var a.name)) (T_d.ctor n).types)
 
-/-! ### Well-formed moveability and forgettability conditions -/
+/-! ### Well-formed moveability, copyability and forgettability conditions -/
 
-/-- If the declaration has a move clause, all its declared field types must be
-    moveable under the clause. -/
+/-- *Well-formed moveability conditions*: if the declaration has a move clause,
+    every declared field of every constructor is moveable under the clause. -/
 def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C, T_d.move = some C →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      τ.isMoveable D T_d.tyVarCtxMove
+    ∀ n (hn : n < T_d.constructors.length) k (hk : k < (T_d.ctor n).fields.length),
+      Value.isMoveable D T_d.tyVarCtxMove (T_d.ctor n).fields[k]
 
 /-- *Well-formed copyability conditions*: if the declaration has a copy clause,
-    all its declared field types must be copyable under the clause. -/
+    every declared field of every constructor is copyable under the clause. -/
 def TypeDecl.WfCopyable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C, T_d.copy = some C →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      Copyable D T_d.tyVarCtxCopy τ
+    ∀ n (hn : n < T_d.constructors.length) k (hk : k < (T_d.ctor n).fields.length),
+      Copyable D T_d.tyVarCtxCopy (T_d.ctor n).fields[k]
 
-/-- The lifetime context of a consistent declaration: its bound lifetimes,
-    live, together with its declared lifetime constraints. -/
-noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
+/-- `Γ := T_d.lifetimes ∪ T_d.lifetimeConstraints`: the lifetime context of a
+    consistent declaration, with its bound lifetimes live, together with its
+    declared lifetime constraints (`doc/BC/15-adt.typ`, § Well-formed
+    forgettability conditions). The consistency of the declaration
+    (`TypeDecl.Consistent`: its constraints only relate bound lifetimes) ensures
+    that the lifetimes of every constraint of the context are live (`LftCtx`). -/
+def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
   { live := T_d.boundLifetimes
     frozen := ∅
-    constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
-      hconsistent.2.2.1
+    constraints := T_d.lifetimeConstraints.toFinset
     frozenLive := by grind
-    liveValid := by grind }
+    liveValid := by grind [TypeDecl.Consistent] }
 
-/-- All declared field types must be forgettable outside an indirection
-    under the mandatory forget constraints. -/
+/-- *Well-formed forgettability conditions*: every declared field of every
+    constructor is forgettable outside an indirection, under the mandatory forget
+    constraints and the lifetime context `T_d.lifetimes ∪ T_d.lifetimeConstraints`
+    of the consistent declaration `T_d`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
-        ∅ false τ
+  ∀ n (hn : n < T_d.constructors.length) k (hk : k < (T_d.ctor n).fields.length),
+    Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent) ∅ false (T_d.ctor n).fields[k]
 
 /-! ### Well-formed callability conditions -/
 
@@ -333,14 +352,14 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
 def Value.tyvars : Value → Finset String
   | .lit _ => ∅
   | .var a => {a}
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
   | .mutBorrow _ τ_p τ_c => τ_p.tyvars ∪ τ_c.tyvars
-  | .shrBorrow _ τ => τ.tyvars
   | .mutLoan _ τ => τ.tyvars
+  | .shrBorrow _ τ => τ.tyvars
   | .shrLoan _ τ => τ.tyvars
   | .resBorrow _ τ_p _ τ_f => τ_p.tyvars ∪ τ_f.tyvars
   | .resLoan _ τ_p τ_c _ τ_f => τ_p.tyvars ∪ τ_c.tyvars ∪ τ_f.tyvars
   | .box τ => τ.tyvars
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
   | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
   | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.tyvars) ∅
   | .bot _ => ∅
@@ -348,171 +367,197 @@ def Value.tyvars : Value → Finset String
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.tyvars ∪ τ₁.tyvars
 
-/-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
-    `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
-    ADT argument at a `Call` parameter (`doc/BC/15-adt.typ`, § Well-formed
-    callability conditions).
+/-- `fn_vars(𝒟, τ) = A`: `A` is the set of the type variables that occur in `τ`
+    at a position that `τ` compares in the `fnptr` mode: inside a
+    function-pointer type, or inside an ADT argument at a `Call` parameter
+    (`doc/BC/15-adt.typ`, § Well-formed callability conditions).
 
-    The reference defines `fn_vars` by equations; it is mechanized as an inductive
-    membership judgement with one constructor per operand of each union (none for
-    the `∅` equations), so that its lifetime metavariables range over optional
-    *free* lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention) and the ADT equation
-    only applies to a declared ADT. The `if` of the ADT equation is split into
-    one constructor per branch. -/
+    The reference defines `fn_vars` by equations; it is mechanized as the graph
+    of the function, with one constructor per equation, in the order of the
+    reference (one per member of a chain of equations `= ∅`), so that its
+    lifetime metavariables range over optional *free* lifetimes
+    (`doc/BC/01-grammar.typ`, ⚠ Convention) and the ADT equation only applies to
+    a declared ADT. An indexed union `⋃_i fn_vars(𝒟, τ_i)` is mechanized with a
+    list `As` of sets, one per operand (`As.length = τs.length`). -/
 @[rules "Type variables compared in the fnptr mode", "FnVars",
-  typst "jinfnvars" [true, true, true] false]
-inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
-  | tuple : ∀ {v : Value} {a : String} {τs : List Value} {i : Nat},
+  typst "jfnvars" [true, true, true] false]
+inductive Value.FnVars (D : DeclCtx) : Value → Set String → Prop where
+  /-- FnVars-Literal: `fn_vars(𝒟, τ_lit) = ∅` -/
+  | lit : ∀ {v : Value} {A : Set String} {τ_lit : Literal.Ty},
+      v = .lit τ_lit →
+      A = ∅ →
+      FnVars D v A
+  /-- FnVars-Var: `fn_vars(𝒟, a) = ∅` -/
+  | var : ∀ {v : Value} {A : Set String} {a : String},
+      v = .var a →
+      A = ∅ →
+      FnVars D v A
+  /-- FnVars-Bottom: `fn_vars(𝒟, ⊥τ) = ∅` -/
+  | bot : ∀ {v : Value} {A : Set String} {τ : Value},
+      v = .bot τ →
+      A = ∅ →
+      FnVars D v A
+  /-- FnVars-Symbolic: `fn_vars(𝒟, symb(s, τ_lit)) = ∅` -/
+  | symbolic : ∀ {v : Value} {A : Set String} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      A = ∅ →
+      FnVars D v A
+  /-- FnVars-Tuple: `fn_vars(𝒟, (τs)) = ⋃_i fn_vars(𝒟, τ_i)` -/
+  | tuple : ∀ {v : Value} {A : Set String} {τs : List Value} {As : List (Set String)},
       v = .tuple τs →
-      (hi : i < τs.length) →
-      InFnVars D τs[i] a →
-      InFnVars D v a
-  | box : ∀ {v : Value} {a : String} {τ : Value},
+      (hlen : As.length = τs.length) →
+      (∀ i (hi : i < τs.length), FnVars D τs[i] As[i]) →
+      A = ⋃ i : Fin As.length, As[i] →
+      FnVars D v A
+  /-- FnVars-Box: `fn_vars(𝒟, box τ) = fn_vars(𝒟, τ)` -/
+  | box : ∀ {v : Value} {A : Set String} {τ : Value},
       v = .box τ →
-      InFnVars D τ a →
-      InFnVars D v a
-  | shrBorrow : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+      FnVars D τ A →
+      FnVars D v A
+  /-- FnVars-MutBorrow: `fn_vars(𝒟, &α? mut (τ_p | τ_c)) = fn_vars(𝒟, τ_p) ∪ fn_vars(𝒟, τ_c)` -/
+  | mutBorrow : ∀ {v : Value} {A A_p A_c : Set String} {α : Option Lifetime}
+      {τ_p τ_c : Value},
+      v = .mutBorrow α τ_p τ_c →
+      FnVars D τ_p A_p →
+      FnVars D τ_c A_c →
+      A = A_p ∪ A_c →
+      FnVars D v A
+  /-- FnVars-SharedBorrow: `fn_vars(𝒟, &α? τ) = fn_vars(𝒟, τ)` -/
+  | shrBorrow : ∀ {v : Value} {A : Set String} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
-      InFnVars D τ a →
-      InFnVars D v a
-  | mutLoan : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+      FnVars D τ A →
+      FnVars D v A
+  /-- FnVars-ReservedBorrow:
+      `fn_vars(𝒟, &α? res (τ_p | β? τ_f)) = fn_vars(𝒟, τ_p) ∪ fn_vars(𝒟, τ_f)` -/
+  | resBorrow : ∀ {v : Value} {A A_p A_f : Set String} {α β : Option Lifetime}
+      {τ_p τ_f : Value},
+      v = .resBorrow α τ_p β τ_f →
+      FnVars D τ_p A_p →
+      FnVars D τ_f A_f →
+      A = A_p ∪ A_f →
+      FnVars D v A
+  /-- FnVars-MutLoan: `fn_vars(𝒟, mut_loan α? τ) = fn_vars(𝒟, τ)` -/
+  | mutLoan : ∀ {v : Value} {A : Set String} {α : Option Lifetime} {τ : Value},
       v = .mutLoan α τ →
-      InFnVars D τ a →
-      InFnVars D v a
-  | shrLoan : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ : Value},
+      FnVars D τ A →
+      FnVars D v A
+  /-- FnVars-SharedLoan: `fn_vars(𝒟, shr_loan α? τ) = fn_vars(𝒟, τ)` -/
+  | shrLoan : ∀ {v : Value} {A : Set String} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ →
-      InFnVars D τ a →
-      InFnVars D v a
-  | mutBorrowPromised : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ_p τ_c : Value},
-      v = .mutBorrow α τ_p τ_c →
-      InFnVars D τ_p a →
-      InFnVars D v a
-  | mutBorrowCurrent : ∀ {v : Value} {a : String} {α : Option Lifetime} {τ_p τ_c : Value},
-      v = .mutBorrow α τ_p τ_c →
-      InFnVars D τ_c a →
-      InFnVars D v a
-  | resBorrowPromised : ∀ {v : Value} {a : String} {α β : Option Lifetime} {τ_p τ_f : Value},
-      v = .resBorrow α τ_p β τ_f →
-      InFnVars D τ_p a →
-      InFnVars D v a
-  | resBorrowFuture : ∀ {v : Value} {a : String} {α β : Option Lifetime} {τ_p τ_f : Value},
-      v = .resBorrow α τ_p β τ_f →
-      InFnVars D τ_f a →
-      InFnVars D v a
-  | resLoanPromised : ∀ {v : Value} {a : String} {α β : Option Lifetime}
+      FnVars D τ A →
+      FnVars D v A
+  /-- FnVars-ReservedLoan: `fn_vars(𝒟, res_loan α? (τ_p | τ_c | β? τ_f))
+      = fn_vars(𝒟, τ_p) ∪ fn_vars(𝒟, τ_c) ∪ fn_vars(𝒟, τ_f)` -/
+  | resLoan : ∀ {v : Value} {A A_p A_c A_f : Set String} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
-      InFnVars D τ_p a →
-      InFnVars D v a
-  | resLoanCurrent : ∀ {v : Value} {a : String} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : Value},
-      v = .resLoan α τ_p τ_c β τ_f →
-      InFnVars D τ_c a →
-      InFnVars D v a
-  | resLoanFuture : ∀ {v : Value} {a : String} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : Value},
-      v = .resLoan α τ_p τ_c β τ_f →
-      InFnVars D τ_f a →
-      InFnVars D v a
-  | ifThenElseLeft : ∀ {v : Value} {a : String} {s : SymbolId} {τ₀ τ₁ : Value},
+      FnVars D τ_p A_p →
+      FnVars D τ_c A_c →
+      FnVars D τ_f A_f →
+      A = A_p ∪ A_c ∪ A_f →
+      FnVars D v A
+  /-- FnVars-IfThenElse: `fn_vars(𝒟, ite(s, τ₀, τ₁)) = fn_vars(𝒟, τ₀) ∪ fn_vars(𝒟, τ₁)` -/
+  | ifThenElse : ∀ {v : Value} {A A₀ A₁ : Set String} {s : SymbolId} {τ₀ τ₁ : Value},
       v = .ifThenElse s τ₀ τ₁ →
-      InFnVars D τ₀ a →
-      InFnVars D v a
-  | ifThenElseRight : ∀ {v : Value} {a : String} {s : SymbolId} {τ₀ τ₁ : Value},
-      v = .ifThenElse s τ₀ τ₁ →
-      InFnVars D τ₁ a →
-      InFnVars D v a
-  | adtCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
+      FnVars D τ₀ A₀ →
+      FnVars D τ₁ A₁ →
+      A = A₀ ∪ A₁ →
+      FnVars D v A
+  /-- FnVars-Adt: `fn_vars(𝒟, T⟨αs, τs⟩) = ⋃_j (if T_d.call[j] then type_vars(τ_j)
+      else fn_vars(𝒟, τ_j))` where `𝒟[T] = T_d`. The `j`-th set `As[j]` of the
+      union is given by two premises, one for each branch of the `if` (`then`
+      first): Lean rejects the occurrence of `FnVars` nested in an `ite`. -/
+  | adt : ∀ {v : Value} {A : Set String} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Value} {As : List (Set String)},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
-      (hj : j < τs.length) →
-      T_d.callClause j = true →
-      a ∈ τs[j].tyvars →
-      InFnVars D v a
-  | adtNotCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
-      v = .adt T (αs.map LftVar.ofOpt) τs →
-      D.HasTypeDecl T T_d →
-      (hj : j < τs.length) →
-      ¬ T_d.callClause j = true →
-      InFnVars D τs[j] a →
-      InFnVars D v a
-  | cons : ∀ {v : Value} {a : String} {T : String} {n : Nat} {τs υs : List Value}
-      {k : Nat},
+      (hlen : As.length = τs.length) →
+      (∀ j (hj : j < τs.length), T_d.callClause j = true →
+        As[j] = (τs[j].tyvars : Set String)) →
+      (∀ j (hj : j < τs.length), ¬ T_d.callClause j = true →
+        FnVars D τs[j] As[j]) →
+      A = ⋃ j : Fin As.length, As[j] →
+      FnVars D v A
+  /-- FnVars-Cons: `fn_vars(𝒟, T.C_n⟨τs⟩(υs)) = ⋃_k fn_vars(𝒟, υ_k)` -/
+  | cons : ∀ {v : Value} {A : Set String} {T : String} {n : Nat} {τs υs : List Value}
+      {As : List (Set String)},
       v = .cons T n τs υs →
-      (hk : k < υs.length) →
-      InFnVars D υs[k] a →
-      InFnVars D v a
-  | fnPtr : ∀ {v : Value} {a : String} {n : Nat} {C : List LftVarConstraint}
+      (hlen : As.length = υs.length) →
+      (∀ k (hk : k < υs.length), FnVars D υs[k] As[k]) →
+      A = ⋃ k : Fin As.length, As[k] →
+      FnVars D v A
+  /-- FnVars-FnPtr: `fn_vars(𝒟, fnptr(n, C, τs, τ)) = type_vars(fnptr(n, C, τs, τ))` -/
+  | fnPtr : ∀ {v : Value} {A : Set String} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value},
       v = .fnPtr n C τs τ →
-      a ∈ (Value.fnPtr n C τs τ).tyvars →
-      InFnVars D v a
-
-/-- `fn_vars(𝒟, τ)`: the type variables of `τ` compared in the `fnptr` mode
-    (`Value.InFnVars`). -/
-@[typst "pfnvars" [true, true] false]
-def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
-  { a | Value.InFnVars D τ a }
+      A = ((Value.fnPtr n C τs τ).tyvars : Set String) →
+      FnVars D v A
 
 /-- *Well-formed callability conditions*: every type variable of a declared field
     compared in the `fnptr` mode is marked `Call`:
-    `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.call[j]}`.
-    See `doc/BC/15-adt.typ`. -/
+    `∀ n < |T_d.constructors|, ∀ k < |T_d.C_n.fields|,
+      fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | j < |T_d.typeVars| ∧ T_d.call[j]}`
+    (`doc/BC/15-adt.typ`). As `fn_vars` is mechanized as a relation
+    (`Value.FnVars`), `fn_vars(𝒟, τ) ⊆ S` reads `∀ A, fn_vars(𝒟, τ) = A → A ⊆ S`:
+    the relation is functional, and it has no derivation exactly on the types
+    outside the domain of the reference equations (an undeclared ADT, a borrow
+    or a loan carrying a bound lifetime), which the other conditions (well-formed
+    constructors) exclude. -/
 def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
-    Value.fnVars D T_d.constructors[n].fields[k] ⊆
-      { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
+  ∀ n (hn : n < T_d.constructors.length) k (hk : k < (T_d.ctor n).fields.length),
+    ∀ A, Value.FnVars D (T_d.ctor n).fields[k] A →
+      A ⊆ { a | ∃ j, ∃ _ : j < T_d.typeVars.length,
           (T_d.typeVars[j]).name = a ∧ T_d.callClause j = true }
 
 /-! ### Well-formed type declaration -/
 
 /-- A type declaration is *well formed* when it satisfies all the conditions
-    above. -/
+    above, in the order of the reference: consistency, well-formed constructors,
+    well-formed variance, moveability, copyability, forgettability and
+    callability conditions. The forgettability conditions are stated in the
+    lifetime context of the declaration, which needs its consistency
+    (`TypeDecl.lftCtx`): the consistency is bound as `hconsistent`. -/
 @[typst "pwfdecl" [true, true] false]
 def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∃ hconsistent : T_d.Consistent,
-  T_d.WellFormedCtors D ∧
-  T_d.WfVarianceCond D ∧
-  T_d.WfMoveable D ∧
-  T_d.WfCopyable D ∧
-  T_d.WfCall D ∧
-  T_d.WfForgettable D hconsistent
+    T_d.WellFormedCtors D ∧
+    T_d.WfVarianceCond D ∧
+    T_d.WfMoveable D ∧
+    T_d.WfCopyable D ∧
+    T_d.WfForgettable D hconsistent ∧
+    T_d.WfCall D
 
 /-! ### DocGen annotations -/
-attribute [docRule "Tuple"] Value.InFnVars.tuple
-attribute [docRule "Box"] Value.InFnVars.box
-attribute [docRule "SharedBorrow"] Value.InFnVars.shrBorrow
-attribute [docRule "MutLoan"] Value.InFnVars.mutLoan
-attribute [docRule "SharedLoan"] Value.InFnVars.shrLoan
-attribute [docRule "MutBorrow-Promised"] Value.InFnVars.mutBorrowPromised
-attribute [docRule "MutBorrow-Current"] Value.InFnVars.mutBorrowCurrent
-attribute [docRule "ReservedBorrow-Promised"] Value.InFnVars.resBorrowPromised
-attribute [docRule "ReservedBorrow-Future"] Value.InFnVars.resBorrowFuture
-attribute [docRule "ReservedLoan-Promised"] Value.InFnVars.resLoanPromised
-attribute [docRule "ReservedLoan-Current"] Value.InFnVars.resLoanCurrent
-attribute [docRule "ReservedLoan-Future"] Value.InFnVars.resLoanFuture
-attribute [docRule "IfThenElse-Left"] Value.InFnVars.ifThenElseLeft
-attribute [docRule "IfThenElse-Right"] Value.InFnVars.ifThenElseRight
-attribute [docRule "Adt-Call"] Value.InFnVars.adtCall
-attribute [docRule "Adt-NotCall"] Value.InFnVars.adtNotCall
-attribute [docRule "Cons"] Value.InFnVars.cons
-attribute [docRule "FnPtr"] Value.InFnVars.fnPtr
 attribute [docRule "Literal"] WfVariance.lit
 attribute [docRule "Var"] WfVariance.var
 attribute [docRule "Tuple"] WfVariance.tuple
 attribute [docRule "MutBorrow"] WfVariance.mutBorrow
 attribute [docRule "SharedBorrow"] WfVariance.shrBorrow
-attribute [docRule "MutLoan"] WfVariance.mutLoan
 attribute [docRule "ReservedBorrow"] WfVariance.resBorrow
-attribute [docRule "ReservedLoan"] WfVariance.resLoan
+attribute [docRule "MutLoan"] WfVariance.mutLoan
 attribute [docRule "SharedLoan"] WfVariance.shrLoan
+attribute [docRule "ReservedLoan"] WfVariance.resLoan
 attribute [docRule "Box"] WfVariance.box
 attribute [docRule "Adt"] WfVariance.adt
 attribute [docRule "Cons"] WfVariance.cons
 attribute [docRule "FnPtr"] WfVariance.fnPtr
 attribute [docRule "Bottom"] WfVariance.bot
+attribute [docRule "Literal"] Value.FnVars.lit
+attribute [docRule "Var"] Value.FnVars.var
+attribute [docRule "Bottom"] Value.FnVars.bot
+attribute [docRule "Symbolic"] Value.FnVars.symbolic
+attribute [docRule "Tuple"] Value.FnVars.tuple
+attribute [docRule "Box"] Value.FnVars.box
+attribute [docRule "MutBorrow"] Value.FnVars.mutBorrow
+attribute [docRule "SharedBorrow"] Value.FnVars.shrBorrow
+attribute [docRule "ReservedBorrow"] Value.FnVars.resBorrow
+attribute [docRule "MutLoan"] Value.FnVars.mutLoan
+attribute [docRule "SharedLoan"] Value.FnVars.shrLoan
+attribute [docRule "ReservedLoan"] Value.FnVars.resLoan
+attribute [docRule "IfThenElse"] Value.FnVars.ifThenElse
+attribute [docRule "Adt"] Value.FnVars.adt
+attribute [docRule "Cons"] Value.FnVars.cons
+attribute [docRule "FnPtr"] Value.FnVars.fnPtr
 
 end BorrowCheck.BC
 

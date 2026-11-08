@@ -105,9 +105,9 @@ theorem coe_list_ofOpt (αs : List (Option Lifetime)) :
       rfl
 
 /-- A frozen closed type has valid lifetimes. -/
-theorem allValid_of_allFrozen {Γ : LftCtx} {τ : BC.Value} (hcl : τ.Closed)
+theorem allValid_of_allFrozen {Γ : LftCtx} {τ : BC.Value}
     (h : τ.AllFrozen Γ) : BC.Value.AllValidLifetimes Γ τ :=
-  BC.Value.allLive_of_lifetimes τ hcl (fun α hα => Γ.frozenLive (h.lifetimes_frozen α hα))
+  BC.Value.allLive_of_lifetimes τ (fun α hα => Γ.frozenLive (h.lifetimes_frozen α hα))
 
 /-! ## The core lemma
 
@@ -192,7 +192,7 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
         simpa [Value.toBC, BC.Value.CopyableD] using hcp
       have hcopyD : τ_c.CopyableD D Γ Δ.toBC :=
         BC.Value.CopyableD.of_copyable hD (hcopyτ htyvar) hwfτc
-          (allValid_of_allFrozen (BC.Value.WellFormed.closed _ hwfτc) (hfroz hlookup))
+          (allValid_of_allFrozen (hfroz hlookup))
       have hinner : u.toBC.CopyableD D Γ Δ.toBC :=
         BC.Subtype.copyableD hD htype (hwfInner.weak hD).toBCWF hcopyD
       simpa [PathElem.derefCount] using ih hinner ⟨Α, hwfInner⟩ hal

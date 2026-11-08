@@ -29,9 +29,9 @@ theorem Value.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCt
     (σ : Lifetime → Lifetime) {τ : Value} (h : τ.WellFormedLayout D Δ) :
     Compat D τ (τ.substLifetimes σ) := by
   induction h with
-  | lit h₀ => subst h₀; simp only [Value.substLifetimes]; exact .refl rfl
-  | var h₀ _ => subst h₀; simp only [Value.substLifetimes]; exact .refl rfl
-  | symbolic h₀ => subst h₀; simp only [Value.substLifetimes]; exact .refl rfl
+  | lit h₀ => subst h₀; simp only [Value.substLifetimes]; exact .refl
+  | var h₀ _ => subst h₀; simp only [Value.substLifetimes]; exact .refl
+  | symbolic h₀ => subst h₀; simp only [Value.substLifetimes]; exact .refl
   | tuple h₀ _ ih =>
     subst h₀
     simp only [Value.substLifetimes]
@@ -49,15 +49,16 @@ theorem Value.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCt
       simp only [TypeDecl.fieldTypes, Constructor.types, List.length_map]; exact hlenυ
     -- `cons T n τs υs ~ adt T ∅⃗ τs ~ adt T ∅⃗ σ(τs) ~ cons T n σ(τs) σ(υs)`
     have hl : Compat D (.cons T n τs υs) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
-      .consAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl rfl) hn rfl
-        hfl.symm (fun k hk => (hcomp k (by omega) hk).symm)
+      .consAdtOld rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl) hn rfl
+        hfl.symm (fun k hk => (hcomp k (by omega) hk).symm) hlenτ.symm
     have hr : Compat D (.cons T n (τs.map (Value.substLifetimes σ)) (υs.map (Value.substLifetimes σ)))
         (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) (τs.map (Value.substLifetimes σ))) := by
       have hf := TypeDecl.fieldTypes_substLifetimes (σ := σ)
         (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs = _)
       rw [TypeDecl.emptyLftArgs_map] at hf
-      refine .consAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl rfl) hn
+      refine .consAdtOld rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl) hn
         hf (by simp only [List.length_map]; exact hfl.symm) (fun k hk => ?_)
+        (by simpa using hlenτ.symm)
       simp only [List.getElem_map]
       exact ((hcomp k (by simp at hk; omega) (by simpa using hk)).substLifetimes σ).symm
     have hm : Compat D (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs)

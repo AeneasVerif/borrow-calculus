@@ -30,20 +30,22 @@ theorem LftMorphism.kill
   have hdead : ∀ {β}, BC.LftDead (Γ.kill a) β → BC.LftDead (Γ'.kill (σ a)) (σ β) := by
     intro β hd
     cases hd with
-    | @mem b hb =>
+    | @mem b hβ hb =>
+        subst hβ
         by_cases halive : BC.LftLive Γ b
         · have hle := h.le (BC.LftLive.le_of_not_live_kill halive hb)
           exact .leDead hkilled (hle.kill_mono _)
-        · exact (h.dead (.mem halive)).kill_mono _
-    | empty =>
+        · exact (h.dead (.mem rfl halive)).kill_mono _
+    | empty hβ =>
+        subst hβ
         rw [h.empty]
-        exact .empty
+        exact .empty rfl
   have hle : ∀ {β γ}, BC.LftLe (Γ.kill a) β γ →
       BC.LftLe (Γ'.kill (σ a)) (σ β) (σ γ) := by
     intro β γ hβγ
     induction hβγ with
     | refl heq =>
-        exact .refl (congrArg _ heq)
+        exact .reflOld (congrArg _ heq)
     | assum hc =>
         exact (h.le (.assum (Γ.kill_constraints_subset _ hc))).kill_mono _
     | trans h₁ h₂ ihab ihbc =>
@@ -76,18 +78,21 @@ theorem keepFrozen_morphism {Γ Γ_f : BC.LftCtx} (hle : Γ.Le Γ_f) :
       BC.LftDead Γ_f.frozenOnly (keepFrozen Γ α) := by
     intro α hd
     cases hd with
-    | @mem a ha =>
+    | @mem a hα ha =>
+        subst hα
         change _ ∉ Γ.frozen at ha
         change BC.LftDead _ (if a ∈ Γ.frozen then some a else none)
         rw [if_neg ha]
-        exact .empty
-    | empty => exact .empty
+        exact .empty rfl
+    | empty hα =>
+        subst hα
+        exact .empty rfl
   have horder : ∀ {α β}, BC.LftLe Γ.frozenOnly α β →
       BC.LftLe Γ_f.frozenOnly (keepFrozen Γ α) (keepFrozen Γ β) := by
     intro α β hαβ
     induction hαβ with
     | refl heq =>
-        exact .refl (congrArg _ heq)
+        exact .reflOld (congrArg _ heq)
     | @assum a b hc =>
         have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
         change BC.LftLe _ (if a ∈ Γ.frozen then some a else none)
@@ -120,9 +125,9 @@ theorem LftMorphism.adtLftForgettable
     (hfixed : ∀ α ∈ αs, σ α = α)
     (h : BC.AdtLftForgettable D Γ T αs) :
     BC.AdtLftForgettable D Γ' T αs := by
-  obtain ⟨T_d, hd, hconstraints⟩ := h
+  obtain ⟨T_d, hd, hconstraints⟩ := BC.AdtLftForgettable.iff.mp h
   have hmap : αs.map σ = αs := (List.map_congr_left hfixed).trans (List.map_id αs)
-  refine ⟨T_d, hd, fun c hc => ?_⟩
+  refine BC.AdtLftForgettable.iff.mpr ⟨T_d, hd, fun c hc => ?_⟩
   have hle := hm.le (hconstraints c hc)
   rw [BC.TypeDecl.lftArg_map hm.empty, BC.TypeDecl.lftArg_map hm.empty, hmap] at hle
   exact hle
@@ -410,6 +415,7 @@ theorem fields_allFrozen
     {ρ : BC.Value} (hρ : ρ ∈ T_d.fieldTypes n αs τs) :
     ρ.AllFrozen Γ := by
   simp only [BC.Value.AllFrozen] at hfrozen
+  rw [BC.TypeDecl.fieldTypes_eq_substDecl] at hρ
   obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hρ
   have hbound := ((hD.consistent hd).1 _ (BC.TypeDecl.ctor_mem hn) _ hυ).1
   have hnone := (hD.consistent hd).2.1 _ (BC.TypeDecl.ctor_mem hn) _ hυ

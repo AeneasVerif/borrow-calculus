@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimePrimitives
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -31,7 +32,7 @@ def runtimeSourceEnv (η θ : SymbolId → SymbolId) (σ : BC.Subst) (Ω : BC.En
     BC.Env := (substEnv σ (Ω.substSymbols θ)).substSymbols η
 
 theorem runtimeSource_access
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env}
+    {Γ Ξ : BC.LftCtx} {σ : BC.RenSubst} {Ω : BC.Env}
     {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (η θ : SymbolId → SymbolId)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
@@ -60,7 +61,7 @@ theorem runtimeSource_wellFormed
   exact (subst_wellFormedV_of_full hσ _ ((hw s hs).substSymbols θ)).substSymbols η
 
 theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
-    {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime} (Ω : BC.Env)
+    {σ : BC.RenSubst} {ρ ρ' : Lifetime → Lifetime} (Ω : BC.Env)
     (hc : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
     (ht : ∀ a, (σ.applyTy a).substLifetimes ρ' = σ.applyTy a) :
     (runtimeSourceEnv η θ σ Ω).substLifetimes ρ' =
@@ -71,7 +72,7 @@ theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
 
 theorem runtimeSource_lifetime_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {σ : BC.Subst} {saved E : Env} {Ω : BC.Env} {ν : SymbolId → SymbolId}
+    {σ : BC.RenSubst} {saved E : Env} {Ω : BC.Env} {ν : SymbolId → SymbolId}
     (η θ : SymbolId → SymbolId) (S : Finset SymbolId)
     {ρ ρ' : Lifetime → Lifetime}
     (hD : D.WellFormed)
@@ -125,7 +126,7 @@ theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem callee_runtime_direct
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
     (η : Equiv.Perm SymbolId) (θ : SymbolId → SymbolId)
@@ -133,7 +134,7 @@ theorem callee_runtime_direct
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -298,13 +299,14 @@ theorem callee_runtime_direct
       have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
       have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
           (runtimeSourceEnv η θ σ Ω') := by
-        intro p hp
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        intro x τ hp
+        obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
         obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
         obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
         exact (allValidLifetimes_substSymbols η _ _).mpr
           (callee_allValid_subst hσty hfallback hcl hl
-            ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
+            ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t.1 t.2 ht)))
       have hsactual := hb.subtype_leftV hD (actual_source_wellFormed hi ν) hws hsB
       exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
         (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
@@ -358,12 +360,12 @@ theorem callee_runtime_direct
             obtain ⟨hs, hl, ho⟩ := BC.LftCtx.mem_constraints_frozenOnly.mp hc
             exact .assum (BC.LftCtx.mem_constraints_frozenOnly.mpr ⟨hs, hl, hctx.lftLe ho⟩)
           · intro γ hn
-            exact .mem hn
+            exact .mem rfl hn
         have hdead : ∀ γ, BC.LftDead Γ' γ → BC.LftDead Γ_l γ := by
           intro γ hd
           cases hd with
-          | empty => exact .empty
-          | mem hn => exact .mem hn
+          | empty h => exact .empty h
+          | mem h hn => exact .mem h hn
         exact hi.mono hctx (fun _ h => h) (fun _ hd => hdead _ hd) (fun _ h => h)
           (fun ht => BC.Value.AllFrozen.mono (Γ := Γ_l) (fun _ h => h)
             (hi.core.wellFormedAndLive.tyVarsWf.frozen ht))
@@ -443,10 +445,11 @@ theorem callee_runtime_direct
       have hendraw : BC.Endable D Δ.toBC
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (substEnv σ (Ω.substSymbols θ)) := by
-        intro p hp
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        intro x τ hp
+        obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
         exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hg
-          hw hl heargs hf (hwθ q hq).toLayout (hendθ q hq)
+          hw hl heargs hf (hwθ q hq).toLayout (hendθ q.1 q.2 hq)
       have hfinishθ := hfinish.substSymbols θ
       have hfinishraw : BC.Env.EndLifetimes D
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))

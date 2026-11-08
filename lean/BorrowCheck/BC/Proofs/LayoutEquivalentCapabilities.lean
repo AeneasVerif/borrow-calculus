@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.LayoutEquivalentWrite
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.BC.Proofs.Moveable
+public import BorrowCheck.BC.Proofs.EnvLegacy
 
 @[expose] public section
 
@@ -51,7 +52,8 @@ theorem Env.LayoutEquivalent.subtype_left
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
-  unfold LayoutEquivalent EnvSubtype at *
+  rw [EnvSubtype.iff_forall₂] at hs ⊢
+  unfold LayoutEquivalent at *
   generalize Ω_a.bindings = ps, Ω.bindings = qs, Ω'.bindings = rs at *
   induction h generalizing rs with
   | nil =>
@@ -137,7 +139,8 @@ theorem Value.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       rw [Value.isMoveable_adt, Value.isMoveable_adt]
       exact and_congr Iff.rfl (exists_congr fun T_d => exists_congr fun C =>
-        and_congr Iff.rfl (and_congr Iff.rfl ((moveable_lists hlen ih).2 C)))
+        and_congr Iff.rfl (and_congr Iff.rfl
+          (and_congr (by rw [hlen]) ((moveable_lists hlen ih).2 C))))
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       rw [Value.isMoveable_cons, Value.isMoveable_cons]

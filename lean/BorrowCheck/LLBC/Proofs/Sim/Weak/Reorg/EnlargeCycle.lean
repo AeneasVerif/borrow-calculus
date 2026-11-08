@@ -652,12 +652,12 @@ theorem Env.WeakWellFormed.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hnl : (Value.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s).WeakWellFormed D Δ := by
     simpa only [Value.WeakWellFormed] using hs.read hl
   have hcb : BC.Compat D (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC
-      (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := .refl (by simp only [Value.toBC])
+      (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := .reflOld (by simp only [Value.toBC])
   have hcl : BC.Compat D (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_s).toBC
       (Value.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s).toBC := by
     cases vis with
-    | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | false => exact .reflOld (by simp only [Value.toBC])
+    | true => exact .reflOld (by simp only [Value.toBC])
   have hbs₁ := hwb.weak_bindings hD hΔ hs.bindingsWf hnb hb hcb
   have hbs' := hwl.weak_bindings hD hΔ hbs₁ hnl hl₁ hcl
   have hchl := leaf_children (v := .cyclicMutLoan vis ℓ Α_c α τ_f τ_s)
@@ -743,11 +743,11 @@ theorem Env.WeakWellFormed.enlargeRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hcl : BC.Compat D (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c).toBC
       (Value.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c).toBC := by
     cases vis with
-    | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | false => exact .reflOld (by simp only [Value.toBC])
+    | true => exact .reflOld (by simp only [Value.toBC])
   have hcb : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s).toBC
       (Value.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s).toBC :=
-    .refl (by simp only [Value.toBC])
+    .reflOld (by simp only [Value.toBC])
   have hbs₁ := hwl.weak_bindings hD hΔ hs.bindingsWf hnl hl hcl
   have hbs' := hwb.weak_bindings hD hΔ hbs₁ hnb hb₁ hcb
   have hchb := leaf_children (v := .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s)

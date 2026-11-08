@@ -24,12 +24,22 @@ namespace BorrowCheck.DocGen
 
 open BorrowCheck Lean
 
+/- The reference presents the lifetime constraints in two figures: the rules of
+   `Γ ⊢ α? ≤ β?`, then the direct deadness cases (`BC.LftDead`) together with
+   Lft-Dead-Le. The deadness rules are merged into the figure of `BC.LftLe`,
+   before Lft-Dead-Le, and start the second figure. -/
+attribute [rules_ext LftLe "Lft" 3] BC.LftDead
+attribute [docFigure "Direct deadness cases and lifetime comparison"] BC.LftDead.mem
+
+/- `LLBCA.accumulatedLoanSet Λ vs i`: the loan set of step `i` of
+   `subtyped_val_sequence` (Subtype-VirtualMutableLoan-Dead-Left, inlined). -/
+attribute [typst "paccloans" [true, true, true] false] LLBCA.accumulatedLoanSet
+
 /-- The ordered, sectioned table of contents for the generated typst document. -/
 def documentSections : List (String × List Lean.Name) :=
   [ ("Borrow Calculus (BC)",
       [ ``BC.TyVarCopy,
-        ``BC.LftLe, ``BC.LftDead,
-        ``BC.Value.AllValidLifetimes, ``BC.Value.AllLiveLifetimes,
+        ``BC.LftLe,
         /- `BC.SubtypeMV` is deliberately omitted: the reference only introduces
            the variance-indexed comparisons as abbreviations. `BC.SubtypeM` renders
            as two figures: the subtyping rules and, from `@[docFigure]` on, the
@@ -41,9 +51,9 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
-        ``BC.DirectReorg,
+        ``BC.Reorg,
         ``BC.Value.WellFormed,
-        ``BC.WfVariance, ``BC.Value.InFnVars ])
+        ``BC.WfVariance, ``BC.Value.FnVars ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
@@ -66,7 +76,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Value.noLifetimeFor,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectEnlargeCyclicSets,
-        ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])
+        ``LLBCA.Reorg, ``LLBCA.DirectReorgEnd ])
   , ("Pointer Language (PL)",
       [ ``PL.Value.Compatible, ``PL.Read, ``PL.Write,
         ``PL.StateRead, ``PL.StateWrite, ``PL.PlaceEval, ``PL.IsPointerOf,

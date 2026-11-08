@@ -143,14 +143,6 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       EnvWrite Ω π (.mutLoan ℓ τ) Ω' →
       v = .mutBorrow ℓ v_c →
       EvalRv D Ω rv v Ω'
-  | shrBorrowFresh : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_c : Value} {π : Path} {ℓ : LoanId} {τ : BC.Value},
-      rv = .shrBorrow p →
-      Place Ω p .noShrDeref v_c π → Ω.FreshLoan ℓ →
-      v_c.Compatible D τ →
-      EnvWrite Ω π (.shrLoan ℓ v_c) Ω' →
-      v = .shrBorrow ℓ τ →
-      EvalRv D Ω rv v Ω'
   | resBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
       {v v_c : Value} {π : Path} {ℓ : LoanId} {τ : BC.Value},
       rv = .resBorrow p →
@@ -158,6 +150,14 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       v_c.Compatible D τ →
       EnvWrite Ω π (.resLoan ℓ v_c τ) Ω' →
       v = .resBorrow ℓ τ →
+      EvalRv D Ω rv v Ω'
+  | shrBorrowFresh : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
+      {v v_c : Value} {π : Path} {ℓ : LoanId} {τ : BC.Value},
+      rv = .shrBorrow p →
+      Place Ω p .noShrDeref v_c π → Ω.FreshLoan ℓ →
+      v_c.Compatible D τ →
+      EnvWrite Ω π (.shrLoan ℓ v_c) Ω' →
+      v = .shrBorrow ℓ τ →
       EvalRv D Ω rv v Ω'
   | shrBorrowBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
       {v v_l v_c : Value} {π_b π_l π : Path} {ℓ ℓ' : LoanId}

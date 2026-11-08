@@ -162,10 +162,10 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hwrite : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hlook (.base rfl rfl) rfl
   have hwriteBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
-    .base hlookBC (.base rfl rfl) rfl
+    .baseOld hlookBC (.baseOld rfl rfl) rfl
   have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht hclosed
     (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, htoEq, hs, ht, hwrite,
@@ -220,17 +220,17 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst root
     exact .base rfl rfl
   have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hwrBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
-    .base hlookBC (.base rfl rfl) rfl
+    .baseOld hlookBC (.baseOld rfl rfl) rfl
   have hcompat : CompatType D out τ := by
     simp only [CompatType, hto]
-    exact .refl rfl
+    exact .refl
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
-  · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
+  · refine ⟨⟨wf_move_relocate hw hto .refl hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
       Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
@@ -269,11 +269,11 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   rw [Env.update_override] at hm hi
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
   have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hfinal : EnvWrite Ω ⟨i, []⟩ (.bot none τ') (Ω.update i (.bot none τ')) :=
     .base hlook (.base rfl rfl) rfl
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
-    .base hlookBC (.base rfl rfl) rfl
+    .baseOld hlookBC (.baseOld rfl rfl) rfl
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),

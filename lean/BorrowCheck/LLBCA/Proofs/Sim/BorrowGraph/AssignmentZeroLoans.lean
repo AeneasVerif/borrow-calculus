@@ -87,7 +87,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       split at hβ
       · have heq : β = none := by simpa using hβ
         subst β
-        exact .empty
+        exact (.empty rfl)
       · simp at hβ)
     exact ih hm.2 hw hal.2
       (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
@@ -224,7 +224,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         split at hβ
         · have heq : β = none := by simpa using hβ
           subst β
-          exact .empty
+          exact (.empty rfl)
         · simp at hβ)
       exact ih hw hal.2
         (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
@@ -318,7 +318,7 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | intCast hrv hop hview hv
   | boolCast hrv hop hview hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

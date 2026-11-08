@@ -35,37 +35,37 @@ theorem LftCtx.endLft_eq_self {Γ : LftCtx} {α : Option Lifetime}
     (h : LftLiveOpt Γ α) : Γ.endLft α = α := by
   rcases α with _ | α
   · exact LftCtx.endLft_none Γ
-  · exact if_neg (fun hd => hd.not_live h)
+  · exact if_neg (fun hd => hd.not_live (LftLiveOpt_some.mp h))
 
 /-- A lifetime that is not dead is valid. -/
 theorem LftLiveOpt.of_not_dead {Γ : LftCtx} {α : Option Lifetime}
     (h : ¬ LftDead Γ α) : LftLiveOpt Γ α := by
   rcases α with _ | α
-  · exact absurd .empty h
-  · exact Classical.byContradiction fun hn => h (.mem hn)
+  · exact absurd (.empty rfl) h
+  · exact LftLiveOpt_some.mpr (Classical.byContradiction fun hn => h (.mem rfl hn))
 
 /-- A nonempty valid lifetime is not dead. -/
 theorem LftLiveOpt.not_dead {Γ : LftCtx} {α : Lifetime}
     (h : LftLiveOpt Γ (some α)) : ¬ LftDead Γ (some α) :=
-  fun hd => hd.not_live h
+  fun hd => hd.not_live (LftLiveOpt_some.mp h)
 
 /-- Ending a lifetime yields a valid lifetime. -/
 theorem LftCtx.endLft_valid (Γ : LftCtx) (α : Option Lifetime) :
     LftLiveOpt Γ (Γ.endLft α) := by
   rcases α with _ | α
-  · simp [LftLiveOpt]
+  · simp
   · by_cases hd : LftDead Γ (some α)
-    · simp [LftCtx.endLft, hd, LftLiveOpt]
+    · simp [LftCtx.endLft, hd]
     · rw [LftCtx.endLft, if_neg hd]
-      exact Classical.byContradiction fun hn => hd (.mem hn)
+      exact LftLiveOpt_some.mpr (Classical.byContradiction fun hn => hd (.mem rfl hn))
 
 theorem LftEq.endLifetime (Γ : LftCtx) (α : Option Lifetime) :
     LftEq Γ α (LftCtx.endLft Γ α) := by
   by_cases hd : LftDead Γ α
   · rw [LftCtx.endLft, if_pos hd]
-    exact ⟨.deadLe hd, .deadLe .empty⟩
+    exact ⟨.deadLe hd, .deadLe (.empty rfl)⟩
   · rw [LftCtx.endLft, if_neg hd]
-    exact ⟨.refl rfl, .refl rfl⟩
+    exact ⟨.refl, .refl⟩
 
 theorem LftLe.endLifetime {Γ : LftCtx} {α β : Option Lifetime}
     (h : LftLe Γ α β) :
@@ -75,7 +75,7 @@ theorem LftLe.endLifetime {Γ : LftCtx} {α β : Option Lifetime}
 theorem LftDead.endLifetime {Γ : LftCtx} {α : Option Lifetime}
     (h : LftDead Γ α) : LftDead Γ (LftCtx.endLft Γ α) := by
   rw [LftCtx.endLft, if_pos h]
-  exact .empty
+  exact (.empty rfl)
 
 structure EndCtx (Γ Γ' Ξ : LftCtx) : Prop where
   lftLe : ∀ {α β}, LftLe Γ α β →
@@ -155,24 +155,26 @@ theorem EndCtx.kill {Γ Γ' Ξ : LftCtx}
       LftDead (Γ'.kill (LftCtx.endLft Ξ γ)) (LftCtx.endLft Ξ α) := by
     intro α hd
     cases hd with
-    | @mem α hnot =>
+    | @mem α hα hnot =>
+        subst hα
         by_cases hlive : LftLive Γ α
         · have hle := hctx.lftLe (LftLive.le_of_not_live_kill hlive hnot)
           rcases γ with _ | γ
           · exact (hnot hlive).elim
           · by_cases hγ : LftDead Ξ (some γ)
             · rw [show LftCtx.endLft Ξ (some γ) = none from if_pos hγ] at hle ⊢
-              exact LftDead.leDead .empty hle
+              exact LftDead.leDead (.empty rfl) hle
             · rw [show LftCtx.endLft Ξ (some γ) = some γ from if_neg hγ] at hle ⊢
               exact .leDead (LftDead.killed Γ' (some γ)) (hle.kill_mono _)
-        · exact (hctx.lftDead (.mem hlive)).kill_mono _
-    | empty =>
+        · exact (hctx.lftDead (.mem rfl hlive)).kill_mono _
+    | empty hα =>
+        subst hα
         rw [LftCtx.endLft_none]
-        exact .empty
+        exact .empty rfl
   refine ⟨?_, hdead⟩
   intro α β h
   induction h with
-  | refl heq => exact .refl (congrArg (LftCtx.endLft Ξ) heq)
+  | refl heq => exact .reflOld (congrArg (LftCtx.endLft Ξ) heq)
   | assum hc =>
       exact (hctx.lftLe (.assum (Γ.kill_constraints_subset γ hc))).kill_mono _
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂

@@ -19,7 +19,7 @@ namespace BorrowCheck.BC
 /-- `Γ.freshBelow δ` weakens `Γ` except on `δ`. -/
 theorem Ctx.LeExcept.freshBelow_self (Γ : LftCtx) (δ : Lifetime) :
     Ctx.LeExcept {δ} Γ (Γ.freshBelow δ) := by
-  refine ⟨fun c hc => .assum (Finset.mem_union_left _ hc), fun x hx hl => .mem fun hl' => ?_⟩
+  refine ⟨fun c hc => .assum (Finset.mem_union_left _ hc), fun x hx hl => .mem rfl fun hl' => ?_⟩
   rcases Finset.mem_insert.mp hl' with he | hl'
   · exact hx (Finset.mem_singleton.mpr he)
   · exact hl hl'
@@ -95,7 +95,7 @@ theorem fnPtr_same_setup {R : LftCtx → Value → Value → Prop} {Γ : LftCtx}
   simp only [Finset.mem_union, List.mem_toFinset, not_or] at hδ
   obtain ⟨⟨⟨⟨⟨hδΓ, hδf⟩, hδg⟩, hδ₀⟩, hδ₁⟩, hδβ⟩ := hδ
   have hδl : δ ∉ Γ''.live := fun hm => hδΓ (by
-    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hm))
+    simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hm)
   obtain ⟨hC₀X, hτs₀X, hτ₀X⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
     (τs := τs) (τ := τ)
   obtain ⟨-, hτs₁X, hτ₁X⟩ := Value.fullLifetimes_fnPtr_components (n := n)
@@ -145,7 +145,7 @@ theorem SubtypeM.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx}
   obtain ⟨δ, hδ, hlive, hsat', hargs', hret'⟩ := fnPtr_same_setup
     (R := fun Θ a b => SubtypeM D Δ Θ ∅ .fnptr a b)
     (fun h hδΓ hδ₀ hδ₁ => h.weaken_freshBelow hδΓ hδ₀ hδ₁) hv₁ hlen hfr hC' hsat hargs hret
-  exact .fnPtr (Value.not_mem_union_lifetimes_of_full hγ) rfl hv₀ hv₁ hlen
+  exact .fnPtrOld (Value.not_mem_union_lifetimes_of_full hγ) rfl hv₀ hv₁ hlen
     (hfr.mono (Value.union_lifetimes_subset_fullLifetimes _ _ _)) hC' rfl
     (Value.not_mem_union_lifetimes_of_full hδ) rfl hfr.1 hlive hC hsat' hargs' hret'
 

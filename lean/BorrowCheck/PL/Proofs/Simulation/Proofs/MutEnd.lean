@@ -150,7 +150,7 @@ theorem MBSetup.hjl (h : MBSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {u u'
     have hl : LLBC.Value.layout D (.mutBorrow ℓ v) = some τ_b := h.lay
     rw [hl] at hτ
     cases hτ
-    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl⟩
   · subst hu hu'
     intro τ hτ
     simp only [LLBC.Value.layout, Option.some.injEq] at hτ

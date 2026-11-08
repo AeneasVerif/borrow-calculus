@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ namespace BorrowCheck.LLBCA.Call
     it is not pending, hence layout equivalent. -/
 theorem SourceOutcomeWithSymbols.preimage
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
-    {σ : BC.Subst} {ν ρ : SymbolId → SymbolId} {F K : Finset SymbolId}
+    {σ : BC.RenSubst} {ν ρ : SymbolId → SymbolId} {F K : Finset SymbolId}
     {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
     (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out (.state r Ξ' Ω'))
     (hr : ∀ Ξ Ω, BC.Outcome.state r Ξ Ω ∈ Out → r ≠ .unit) :
@@ -118,7 +119,7 @@ theorem lookupVar_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- A symbol-free declared type can acquire semantic symbols only from caller
     type images, including when it contains arbitrary layout annotations. -/
-theorem declared_subst_symbols {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem declared_subst_symbols {f_d : BC.FunDecl} {σ : BC.RenSubst}
     (saved : Env) {τ : BC.Value}
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hτ : τ.symbols = ∅) :
@@ -138,7 +139,7 @@ theorem declared_subst_symbols {f_d : BC.FunDecl} {σ : BC.Subst}
 
 theorem return_bottom_lookup
     {D : BC.DeclCtx} {Ω : Env} {Ω_s : BC.Env}
-    {ν ρ : SymbolId → SymbolId} {σ : BC.Subst} {x : String} {τ : BC.Value}
+    {ν ρ : SymbolId → SymbolId} {σ : BC.RenSubst} {x : String} {τ : BC.Value}
     (h : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
       (substEnv σ (Ω_s.substSymbols ρ)))
     (hl : Ω_s.lookupVar x = some (.bot τ)) :

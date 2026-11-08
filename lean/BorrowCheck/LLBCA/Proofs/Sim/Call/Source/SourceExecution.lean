@@ -225,8 +225,11 @@ private theorem source_statement_step
               intro a ha
               rw [hbsy] at ha
               exact (Finset.notMem_empty a ha).elim
-            have hbody := hbodies lv b hget
-            rw [← hbfixed] at hbody
+            have hbeq : branches[lv]'hbranch = b := by
+              obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+              exact he
+            have hbody := hbodies lv hbranch
+            rw [hbeq, ← hbfixed] at hbody
             have hsmall : BC.Statement.blockRank b <
                 BC.Statement.rank (BC.Statement.switch p branches fallback) :=
               BC.Statement.blockRank_lt_switch_branch hget
@@ -237,7 +240,7 @@ private theorem source_statement_step
             refine ⟨out, .switchBranch
               (branches := branches.map (BC.Block.subst σ))
               (fallback := BC.Statement.substFallback σ fallback)
-              ?_ hplace ?_ hebody, hresult.mono (houts lv b hget)⟩
+              ?_ hplace ?_ hebody, hresult.mono (houts lv hbranch)⟩
             · simp only [BC.Statement.subst, substLitBranches_eq_map]
             · exact BC.PartialMap.getElem?_map_of_getElem? hget
           · cases hfall : fallback with
@@ -393,11 +396,12 @@ private theorem source_statement_step
         exact (Finset.notMem_empty t (hsymbols ht)).elim
       rw [hmatch] at hbc
       cases hbc with
-      | matchCons he hacc hget hbody hout =>
+      | matchCons he hacc hn hgetn hbody hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
           rename_i π T c τs υs b Out_b
+          have hget : branches[c]? = some b := BC.PartialMap.getElem?_eq_some_iff.2 ⟨hn, hgetn⟩
           have hbsy : blockSymbols b = ∅ :=
             Finset.subset_empty.mp ((constructor_branch_symbols hget).trans hsymbols)
           have hbfixed : blockWithSymbols ν₀ b = b := by
@@ -424,11 +428,12 @@ private theorem source_statement_step
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget
-      | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hσm hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T ts T_d αs Ωs outs
+          rename_i π T ts T_d αs σm Ωs outs
+          subst hσm
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
@@ -442,7 +447,11 @@ private theorem source_statement_step
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
           obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
-          obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp (hcover c hc)
+          have hcm : c ∈ branches := hcover c hc
+          obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hcm
+          have hbeq : branches[c]'hcm = b := by
+            obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            exact he
           obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
             (sourceCallerSymbols f_d σ saved)
           have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -453,7 +462,7 @@ private theorem source_statement_step
             apply Finset.mem_union_right
             exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
               (Or.inr ⟨a, ha, hs⟩)
-          have hwrite := hwrites c b hget
+          have hwrite := hwrites c hcm
           obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
             source_folded_branch ν₀ σ η himages hD (fun x _ => ht.closed x) hdecl hc hw hacc
               (envAccess_wellFormed (actual_source_wellFormed hinv ν) hacc_a)
@@ -461,12 +470,12 @@ private theorem source_statement_step
           obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hwrite_a
           have hagree' : NamespaceAgrees (imported ∪ ∅) ν₀ ν' :=
             fun s hs => (ha' s hs).trans (hagree s hs)
-          have hsubset : (Ωs c).symbols ⊆ Ω_s.symbols :=
+          have hsubset : (Ωs c hcm).symbols ⊆ Ω_s.symbols :=
             envWrite_symbols_subset hwrite
               ((source_unfold_symbols_subset hD hdecl hc).trans
                 (envRead_symbols_subset (envAccess_read hacc)))
           have hp' : PreparedSourceNamespace (imported.image ν₀)
-              ((∅ : Finset SymbolId).image ν₀) (Ωs c) := by
+              ((∅ : Finset SymbolId).image ν₀) (Ωs c hcm) := by
             unfold PreparedSourceNamespace at hprepared ⊢
             exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
           have hbsy : blockSymbols b = ∅ :=
@@ -479,8 +488,8 @@ private theorem source_statement_step
           have hsmall : BC.Statement.blockRank b <
               BC.Statement.rank (BC.Statement.match p branches) :=
             BC.Statement.blockRank_lt_match_branch hget
-          have hbody := hbodies c b hget
-          rw [← hbfixed] at hbody
+          have hbody := hbodies c hcm
+          rw [hbeq, ← hbfixed] at hbody
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks b hsmall hinj₀ hn' hagree' himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
@@ -488,7 +497,7 @@ private theorem source_statement_step
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot
-            (hresult.mono (hout c b hget))
+            (hresult.mono (hout c hcm))
           refine ⟨out, .match
             (branches := branches.map (BC.Block.subst σ))
             ?_ hplace ?_ (href.toRaw hD hinv) hebody, hfinal.prepend hf'⟩
@@ -511,7 +520,7 @@ private theorem source_statement_step
             exact (Finset.notMem_empty s hs).elim
           simp only [statementWithSymbols, hbfixed] at hbc
           cases hbc with
-          | loop he hle hsub hvalid hbody hnot hback hOut =>
+          | loop he hle hsub hvalid hbody hloop hOut =>
               injection he with hb'
               subst hb'
               subst Out
@@ -563,7 +572,7 @@ private theorem source_statement_step
                           subst Ξo
                           obtain ⟨hsig', hw', hp'⟩ := hgood r Ξs Ωs rfl
                           cases r with
-                          | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
+                          | unit => exact ((hloop _ _ _ hmem).1 rfl).elim
                           | «return» => cases hlift
                           | «break» k =>
                               cases k with
@@ -573,10 +582,10 @@ private theorem source_statement_step
                               cases k with
                               | succ k => cases hlift
                               | zero =>
-                                  obtain ⟨hleBack, hsubBack⟩ := hback _ hmem _ _ rfl
+                                  obtain ⟨hleBack, hsubBack⟩ := (hloop _ _ _ hmem).2 rfl
                                   have hloop : BC.EvalStmt D f_d.tyVarCtx Ξs Ωs (.loop b)
                                       {q | ∃ p ∈ Out_b, p.lift = some q} :=
-                                    .loop rfl hleBack hsubBack hvalid hbody hnot hback rfl
+                                    .loop rfl hleBack hsubBack hvalid hbody hloop rfl
                                   have hwρh := env_wellFormed_substSymbols ρh hw'
                                   obtain ⟨Cloop, hloopρ, hCloop⟩ :=
                                     (renamedCheckingBodyMap ρh hD hρh.1).statement hD
@@ -821,9 +830,10 @@ private theorem source_block_step
                     hsig' hwρh hisim.1 (hΩ.imp_right And.right) hframe.2
                     ((hsaved.trans hf₁).trans hframe.1) htailρ
                 have hfinal := SourceResult.mono
-                  (Out' := {q | ∃ p ∈ Out_s, q ∈ cont p})
+                  (Out' := ⋃ (p) (hp : p ∈ Out_s), cont p hp)
                   (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1 hCtail htailResult)
-                  (fun q hq => ⟨.state .unit Ξs Ωs, hmem, hq⟩)
+                  (fun q hq => Set.mem_iUnion.mpr ⟨.state .unit Ξs Ωs,
+                    Set.mem_iUnion.mpr ⟨hmem, hq⟩⟩)
                 have hfixed := SourceResult.recheck himported hroot hfinal
                 refine ⟨out', .seqContinue ?_ hr hehead hetail,
                   hfixed.prepend (hf₁.trans hframe.1)⟩

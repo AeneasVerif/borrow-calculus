@@ -65,9 +65,14 @@
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.
 #let pdisjoint(a, b) = $#box[#raw("disjoint")$(#a, #b)$]$
 
-// `BC.Value.InFnVars 𝒟 τ a`: the membership `a ∈ fn_vars(𝒟, τ)`. The reference
-// defines `fn_vars` by equations (doc/BC/15-adt.typ) and has no membership helper.
-#let jinfnvars(dctx, t, a) = $#a in #helpers.pfnvars(dctx, t)$
+// `BC.Value.FnVars 𝒟 τ A`: the equation `fn_vars(𝒟, τ) = A`. The reference
+// defines `fn_vars` by equations (doc/BC/15-adt.typ) and has no helper for its graph.
+#let jfnvars(dctx, t, a) = $#helpers.pfnvars(dctx, t) = #a$
+
+// `BC.TyVarBinder.mk a variance` / `BC.LftBinder.mk α variance`: a binder of a
+// type declaration with its variance, written `a^variance` in the reference
+// (doc/BC/15-adt.typ, WfVariance-Var and `lft_variance`).
+#let dbinder(x, v) = $#x^#v$
 
 // Integer literals `n : τ_int`. Lean keeps the integer type and the bit vector
 // as separate arguments of `BC.Literal.Val.int`, `BC.Literal.arith`,
@@ -117,3 +122,35 @@
 #let plProgramInit(d, f, v, se, b) = helpers.plProgramInit(d, f, $(#v : #helpers.tu32)$, se, b)
 #let plEvalProgram(d, n, f, v, out) = helpers.plEvalProgram(d, n, f, $#v : #helpers.tu32$, out)
 #let plProgramValue(v) = $#v : #helpers.tu32$
+
+// `BC.LftFrozen`: `Γ ⊢ frozen(α)`, written inline in the reference
+// (`no_outlive_frozen`, doc/BC/12-reorganization.typ) with `lfrozen`.
+#let jlftfrozen(g, a) = $#g tack.r #helpers.lfrozen(a)$
+
+// Substitutions (`BC.Subst`). `BC.TypeDecl.substParams T_d αs τs` and
+// `BC.FunDecl.substParams f_d αs τs`: the substitution
+// `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j}`, written inline in the
+// reference. The lifetimes are mapped to `∅` when the arguments are
+// `T_d.emptyLftArgs` (`well_formed`, Op-Cons), and the type variables are
+// omitted when there is no type argument (`adt_lft_forgettable`).
+#let dsubstparams(decl, ls, ts) = {
+  let l = if ls == $#helpers.dlftemptyargs(decl)$ { $emptyset$ } else { math.attach(ls, br: $i$) }
+  let lpart = $#helpers.dat(decl, "lifetimes", $i$) |-> #l$
+  if ts == $#helpers.nil$ {
+    ${#lpart}$
+  } else {
+    ${#lpart, #helpers.dat(decl, "typeVars", $j$) |-> #math.attach(ts, br: $j$)}$
+  }
+}
+// `BC.Subst.orId σ`: `σ`, leaving unchanged the lifetimes it maps to `∅`. The
+// reference of LLBC and PL writes the instantiation `σ` of the callee and leaves
+// the lifetimes the callee does not bind implicit.
+#let substorid(s) = s
+// `BC.Subst.ofRenaming ρ θ`: the substitution `σ` with `σ(α) = ρ(α)` and
+// `σ(a) = θ(a)` (the total renaming `σ` of `Eval-Call-Body-*` in LLBCα).
+#let substofrenaming(r, t) = ${alpha |-> #r (alpha), a |-> #t (a)}$
+
+// `LLBCA.accumulatedLoanSet Λ vs i`: the loan set `Λ ∪ ⋃_(j < i) loans(vs_j)` of the
+// `i`-th step of `subtyped_val_sequence` (doc/Proofs/llbca.typ), which the
+// generated Subtype-VirtualMutableLoan-Dead-Left inlines.
+#let paccloans(l, vs, i) = $#l union union.big_(j < #i) #helpers.loansOf($#vs _j$)$

@@ -46,7 +46,7 @@ theorem wpBlock_join {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_j : LftCtx} {Ω Ω_j :
     (hs : WPStmt D Δ Γ Ω s (JoinPost Γ_j Ω_j Q))
     (hrest : WPBlock D Δ Γ_j Ω_j b Q) :
     WPBlock D Δ Γ Ω (s :: b) Q := by
-  refine wpBlock_cons Relation.ReflTransGen.refl (wpStmt_mono hs ?_)
+  refine wpBlock_cons .refl (wpStmt_mono hs ?_)
   intro o ho
   obtain ⟨r, Γ', Ω'⟩ := o
   by_cases hr : r = .unit
@@ -68,18 +68,22 @@ theorem lftCtx_le_of_lftLeB {Γ Γ' : LftCtx} (hlive : Γ.live = Γ'.live)
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hcs : ∀ c ∈ Γ.constraints, lftLeB Γ' (some c.shorter) (some c.longer) = true) :
     Γ.Le Γ' := by
-  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => ?_⟩
-  · simp only [LftLive] at h ⊢
-    exact hlive ▸ h
-  · induction h with
-    | refl heq => exact LftLe.refl heq
+  have hgen : ∀ {x y : Option Lifetime}, LftLe Γ x y → LftLe Γ' x y := by
+    intro x y h
+    induction h with
+    | refl heq =>
+      subst heq
+      exact LftLe.refl
     | assum hc => exact (lftLe_iff_lftLeB _ _ _).mpr (hcs _ hc)
     | trans _ _ ih₁ ih₂ => exact LftLe.trans ih₁ ih₂
     | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
-      | mem hn => exact LftDead.mem (hlive ▸ hn)
-      | empty => exact LftDead.empty
+      | mem hα hn => exact LftDead.mem hα (hlive ▸ hn)
+      | empty hα => exact LftDead.empty hα
+  refine ⟨fun α h => ?_, fun α h => hfrozen h, fun α β h => hgen h⟩
+  simp only [LftLive] at h ⊢
+  exact hlive ▸ h
 
 end BorrowCheck.BC.Tactics
 

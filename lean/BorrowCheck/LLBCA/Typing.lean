@@ -25,14 +25,17 @@ noncomputable def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
     frozenLive := by grind
     liveValid := by grind only [Finset.mem_filter, LftConstraint.mem_endpointPairs] }
 
-/-- `frozen_lifetimes(Γ, τ)` — every lifetime occurrence of `τ` is empty or
-    *frozen* in `Γ`, i.e. `τ` has all-valid lifetimes in the context whose live
-    set is `Γ`'s frozen set.
+/-- `frozen_lifetimes(Γ, τ)` — every optional free lifetime occurring in `τ` is
+    empty or *frozen* in `Γ` (defined like `Γ ⊢ valid(τ)`,
+    `doc/BC/04-lifetimes.typ`, with the frozen set in place of the live set);
+    bound lifetimes are ignored.
 
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
 def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
-  Value.AllValidLifetimes Γ.frozenOnly τ
+  τ.allLifetimes (fun α => match α with
+    | some (.free α) => α ∈ Γ.frozen
+    | _ => True)
 
 end BorrowCheck.BC
 

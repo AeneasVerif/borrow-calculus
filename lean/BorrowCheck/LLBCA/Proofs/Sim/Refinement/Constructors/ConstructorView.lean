@@ -52,7 +52,7 @@ private theorem shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [List.getElem_set_self, heq] using h
   · simp only [List.getElem_set]
     rw [if_neg (Ne.symm hki)]
-    exact .refl rfl
+    exact .refl
 
 /-- A shared refinement of the accessed leaf lifts through the exact selected
     BC write. Lifetime validity is threaded separately, rather than inferred
@@ -100,7 +100,7 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨-, -, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2 hwc
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs'.of_empty_alpha,
+          exact ⟨.mutBorrow rfl rfl (.refl) (.refl) hs'.of_empty_alpha,
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
@@ -117,7 +117,7 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
             (Value.WellFormed.shrBorrow_iff.mp hwf).1
-          exact ⟨.shrBorrow rfl rfl (.refl rfl) hs',
+          exact ⟨.shrBorrow rfl rfl (.refl) hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
@@ -133,7 +133,7 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
             (Value.WellFormed.mutLoan_iff.mp hwf).1
-          exact ⟨.mutLoan rfl rfl (.refl rfl) hs',
+          exact ⟨.mutLoan rfl rfl (.refl) hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | shrLoan hv hPi hout hw
@@ -165,8 +165,8 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨-, -, -, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1 hwc
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs'.of_empty_alpha
-              (.refl rfl),
+          exact ⟨.resLoan rfl rfl (.refl) (.refl) (.refl) hs'.of_empty_alpha
+              (.refl),
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
                 hsource.unfoldStep.2.2.2.2⟩⟩
@@ -207,7 +207,7 @@ theorem Access.write_shared_refinement
           rw [hvalue] at hal
           obtain ⟨-, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hal (hwυ _ (List.mem_of_getElem? hget))
-          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl) (by simp)
             (shared_set hget hs'),
             BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -223,20 +223,22 @@ theorem Access.write_constructor_refinement
     {T : String} {T_d : TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List Value}
     (ha : Access Γ source P k (.adt T (αs.map LftVar.ofOpt) τs) Pi)
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hlenα : αs.length = T_d.lifetimes.length)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : T_d.typeVars.length = τs.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ)
     (hwf : source.WellFormed D Δ) :
-    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
-  ha.write_shared_refinement
-    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
-      (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
-    (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
-      (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT
-        (fun _ hα => LftLiveOptV_ofOpt.mp (h.unfoldStep.1 _ (List.mem_map_of_mem hα)))
-        h.unfoldStep.2 c (τ := τ) hτ)))
-    hw hl hwf
+    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ := by
+  refine ha.write_shared_refinement
+    (.consAdtOld rfl rfl hT hlenα rfl (fun _ _ => .refl) hc rfl rfl
+      (fun i hi => .reflOld (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)) hlenτ.symm)
+    (fun h => ?_) hw hl hwf
+  rw [Value.AllValidLifetimes_cons]
+  intro τ hτ
+  exact TypeDecl.fieldTypes_allLive
+    (fun _ hα => LftLiveOptV_ofOpt.mp ((Value.AllValidLifetimes_adt.mp h).1 _
+      (List.mem_map_of_mem hα)))
+    (Value.AllValidLifetimes_adt.mp h).2 c hτ
 
 end BorrowCheck.BC
 

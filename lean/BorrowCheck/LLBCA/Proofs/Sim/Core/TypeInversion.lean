@@ -107,7 +107,7 @@ private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : 
   obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, hlatest⟩ := h
   cases α with
   | none => exact ⟨ℓ, Α_c, τ_f, τs, rfl, hlatest⟩
-  | some a => exact absurd hal.1 (hwf.1 rfl).not_live
+  | some a => exact absurd (BC.LftLiveOpt_some.mp hal.1) (hwf.1 rfl).not_live
 
 /-- A hidden shared loan exposes its payload's total functional image. -/
 def Value.HiddenShrLoan (v : Value) (τ : BC.Value) : Prop :=

@@ -118,7 +118,7 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       -- visible type
       ∃ f_d, D.HasFunDecl f f_d ∧
         (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
-          -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
+          -- the vector `κs` instantiates every lifetime parameter of `f`
           κs.length = f_d.lifetimes.length ∧
           BC.Compat D (f_d.sig βs κs τs) τ_fn) ∧
         -- the type instantiation has the proper length

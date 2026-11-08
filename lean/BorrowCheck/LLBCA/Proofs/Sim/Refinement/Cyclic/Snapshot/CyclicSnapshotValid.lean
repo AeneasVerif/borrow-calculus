@@ -23,7 +23,7 @@ private theorem Values.AllValidLifetimes.of_forall_getElem {Γ : BC.LftCtx} {vs 
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
-private theorem SuffixStep.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
+private theorem SuffixStep.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
     {b : BC.Value} {τs τs' : List BC.Value} (hs : SuffixStep D Γ b τs τs')
     (hb : b.AllValidLifetimes Γ') (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ') :
     ∀ τ ∈ τs', τ.AllValidLifetimes Γ' := by
@@ -33,11 +33,11 @@ private theorem SuffixStep.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ'
   · rcases List.mem_append.mp hτ with hτ | hτ
     · exact hτs τ hτ
     · rw [List.mem_singleton.mp hτ]
-      exact he.allValidLifetimes hD Γ' (BC.Value.AllValidLifetimes.latestFuture hb hτs)
+      exact he.allValidLifetimes Γ' (BC.Value.AllValidLifetimes.latestFuture hb hτs)
 
 /-- Realization keeps every lifetime valid: it only appends erased views and replaces
     annotations by erasures. -/
-theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
+theorem Value.Realized.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
     {s d : Value} (h : Value.Realized D Γ s d) (hs : s.AllValidLifetimes Γ') : d.AllValidLifetimes Γ' := by
   induction h with
   | refl he =>
@@ -67,41 +67,41 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : B
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
       obtain ⟨F, he⟩ := hτ
-      exact ⟨ih hs.1, hs.2.1, he.allValidLifetimes hD Γ' hs.2.2⟩
+      exact ⟨ih hs.1, hs.2.1, he.allValidLifetimes Γ' hs.2.2⟩
   | mutLoan hv hw hstep =>
       subst hv hw
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hD hs.2.2.1 hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hs.2.2.1 hs.2.2.2⟩
   | virtualMutLoan hv hw hstep =>
       subst hv hw
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hstep.allValid hD hs.2.2.2.1 hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hstep.allValid hs.2.2.2.1 hs.2.2.2.2⟩
   | cyclicMutLoan hv hw hstep =>
       subst hv hw
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hD hs.2.2.1 hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hs.2.2.1 hs.2.2.2⟩
   | resLoan hv hw _ hstep ih =>
       subst hv hw
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, ih hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hs.2.2.2.2.2.2.1, hstep.allValid hD hs.2.2.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResLoan hv hw hstep =>
       subst hv hw
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        hstep.allValid hD hs.2.2.2.2.1 hs.2.2.2.2.2⟩
+        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2⟩
   | resBorrow hv hw hstep =>
       subst hv hw
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hs.2.2.2.2.2.2.1, hstep.allValid hD hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResBorrow hv hw hstep =>
       subst hv hw
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hstep.allValid hD hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
+        hstep.allValid hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
   | activatedResLoan hv hw hf =>
       subst hv hw
       obtain ⟨F, he⟩ := hf
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        he.allValidLifetimes hD Γ' hs.2.2.2.2.2⟩
+        he.allValidLifetimes Γ' hs.2.2.2.2.2⟩
   | activatedResBorrow hv hw hp =>
       subst hv hw
       obtain ⟨F, he⟩ := hp
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes hD Γ' hs.2.2.2.1, hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes Γ' hs.2.2.2.1, hs.2.2.2.2⟩
 
 /-- Realization commutes with the erasure of the cyclic sets. -/
 theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
@@ -194,7 +194,7 @@ theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : 
         rfl hp
 
 /-- Realization keeps the lifetimes of the BC image valid. -/
-theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
+theorem Value.Realized.toBC_allValid {D : BC.DeclCtx}
     {Γ Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d) (hs : s.toBC.AllValidLifetimes Γ') :
     d.toBC.AllValidLifetimes Γ' := by
   have hlatest : ∀ {b : BC.Value} {τs τs' : List BC.Value}, SuffixStep D Γ b τs τs' →
@@ -203,7 +203,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
     rcases hst with rfl | ⟨e, rfl, F, he⟩
     · exact hl
     · rw [latestFuture_append_one]
-      exact he.allValidLifetimes hD Γ' hl
+      exact he.allValidLifetimes Γ' hl
   induction h with
   | refl he =>
       subst he
@@ -268,10 +268,10 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte,
               BC.Value.AllValidLifetimes_ifThenElse] at hs ⊢
-          exact ⟨he.allValidLifetimes hD Γ' hs.1, ih hs.2⟩
+          exact ⟨he.allValidLifetimes Γ' hs.1, ih hs.2⟩
       | true =>
           simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes_ifThenElse] at hs ⊢
-          exact ⟨ih hs.1, he.allValidLifetimes hD Γ' hs.2⟩
+          exact ⟨ih hs.1, he.allValidLifetimes Γ' hs.2⟩
   | @mutLoan v w vis ℓ α₀ α τ_f τs τs' hv hw hst =>
       subst hv hw
       cases vis with
@@ -341,17 +341,17 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
       obtain ⟨F, he⟩ := hf
       simp only [Value.toBC, BC.Value.AllValidLifetimes_resLoan,
           BC.LftVar.monadLift_eq_ofOpt] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, he.allValidLifetimes hD Γ' hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, he.allValidLifetimes Γ' hs.2.2.2.2⟩
   | activatedResBorrow hv hw hp =>
       subst hv hw
       obtain ⟨F, he⟩ := hp
       simp only [Value.toBC, BC.Value.AllValidLifetimes_resBorrow,
           BC.LftVar.monadLift_eq_ofOpt] at hs ⊢
-      exact ⟨hs.1, hs.2.1, he.allValidLifetimes hD Γ' hs.2.2.1, hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, he.allValidLifetimes Γ' hs.2.2.1, hs.2.2.2⟩
 
 /-- Realization keeps every lifetime of the erased view valid: a shared loan it hides
     loses its lifetime in the erasure. -/
-theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} (hD : D.WellFormed)
+theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx}
     {Γ Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d)
     (hs : s.eraseHiddenLoanLifetimes.AllValidLifetimes Γ') :
     d.eraseHiddenLoanLifetimes.AllValidLifetimes Γ' := by
@@ -400,7 +400,7 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} (hD : D.WellFormed)
         exact ⟨hs.1, ih hs.2⟩
       · simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes, Bool.false_eq_true,
           ↓reduceIte] at hs ⊢
-        exact ⟨trivial, ih hs.2⟩
+        exact ⟨(Or.inl rfl), ih hs.2⟩
   | mutBorrow hv hw _ ih =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
@@ -409,50 +409,50 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} (hD : D.WellFormed)
       subst hv hw
       obtain ⟨F, he⟩ := hτ
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨ih hs.1, hs.2.1, he.allValidLifetimes hD Γ' hs.2.2⟩
+      exact ⟨ih hs.1, hs.2.1, he.allValidLifetimes Γ' hs.2.2⟩
   | mutLoan hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hD hs.2.2.1 hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hs.2.2.1 hs.2.2.2⟩
   | virtualMutLoan hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hstep.allValid hD hs.2.2.2.1 hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hstep.allValid hs.2.2.2.1 hs.2.2.2.2⟩
   | cyclicMutLoan hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hD hs.2.2.1 hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hstep.allValid hs.2.2.1 hs.2.2.2⟩
   | resLoan hv hw _ hstep ih =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, ih hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hs.2.2.2.2.2.2.1, hstep.allValid hD hs.2.2.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResLoan hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        hstep.allValid hD hs.2.2.2.2.1 hs.2.2.2.2.2⟩
+        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2⟩
   | resBorrow hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hs.2.2.2.2.2.2.1, hstep.allValid hD hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResBorrow hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hstep.allValid hD hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
+        hstep.allValid hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
   | activatedResLoan hv hw hf =>
       subst hv hw
       obtain ⟨F, he⟩ := hf
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        he.allValidLifetimes hD Γ' hs.2.2.2.2.2⟩
+        he.allValidLifetimes Γ' hs.2.2.2.2.2⟩
   | activatedResBorrow hv hw hp =>
       subst hv hw
       obtain ⟨F, he⟩ := hp
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes hD Γ' hs.2.2.2.1, hs.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes Γ' hs.2.2.2.1, hs.2.2.2.2⟩
 
 theorem Values.eraseCyclicSets_length (vs : List Value) :
     (Values.eraseCyclicSets vs).length = vs.length := by
@@ -473,7 +473,7 @@ theorem Values.eraseCyclicSets_getElem (vs : List Value) (i : Nat) (hi : i < vs.
           exact ih i (by simpa using hi)
 
 /-- Realized fields keep their lifetimes valid. -/
-theorem SnapTable.realizeFields_allValid (bases : SnapTable) (hD : bases.decls.WellFormed)
+theorem SnapTable.realizeFields_allValid (bases : SnapTable)
     {Γ : BC.LftCtx} {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ss : List Value}
     (h : Values.AllValidLifetimes Γ ss) :
@@ -481,11 +481,11 @@ theorem SnapTable.realizeFields_allValid (bases : SnapTable) (hD : bases.decls.W
   refine Values.AllValidLifetimes.of_forall_getElem fun i hi => ?_
   have hi₀ : i < ss.length := by simpa only [SnapTable.realizeFields_length] using hi
   rw [SnapTable.realizeFields_getElem]
-  exact (bases.realizeAt_realized hidden A T n cons αs τs i _).allValid hD
+  exact (bases.realizeAt_realized hidden A T n cons αs τs i _).allValid
     (Values.AllValidLifetimes.get h i hi₀)
 
 /-- Realized fields keep their lifetimes valid, cyclic sets erased. -/
-theorem SnapTable.realizeFields_allValid_ecs (bases : SnapTable) (hD : bases.decls.WellFormed) {Γ : BC.LftCtx}
+theorem SnapTable.realizeFields_allValid_ecs (bases : SnapTable) {Γ : BC.LftCtx}
     {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ss : List Value}
     (h : Values.AllValidLifetimes Γ (Values.eraseCyclicSets ss)) :
@@ -498,7 +498,7 @@ theorem SnapTable.realizeFields_allValid_ecs (bases : SnapTable) (hD : bases.dec
     using hi₀), SnapTable.realizeFields_getElem]
   have hx := Values.AllValidLifetimes.get h i (by rw [Values.eraseCyclicSets_length]; exact hi₀)
   rw [Values.eraseCyclicSets_getElem _ _ hi₀] at hx
-  exact (bases.realizeAt_realized hidden A T n cons αs τs i _).eraseCyclicSets.allValid hD hx
+  exact (bases.realizeAt_realized hidden A T n cons αs τs i _).eraseCyclicSets.allValid hx
 
 /-- Lifetime validity of the table entries a snapshot of `v` materializes: the
     cyclic-loan bases and rollback views, and the reserved-borrow views. -/
@@ -606,7 +606,7 @@ private theorem Values.snapshot_allValid_eh_ecs
   exact h i hi₀
 
 /-- Realized fields keep the lifetimes of their erased view valid. -/
-theorem SnapTable.realizeFields_allValid_eh_ecs (bases : SnapTable) (hD : bases.decls.WellFormed) {Γ : BC.LftCtx}
+theorem SnapTable.realizeFields_allValid_eh_ecs (bases : SnapTable) {Γ : BC.LftCtx}
     {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ss : List Value}
     (h : Values.AllValidLifetimes Γ
@@ -619,7 +619,7 @@ theorem SnapTable.realizeFields_allValid_eh_ecs (bases : SnapTable) (hD : bases.
   have hx := Values.AllValidLifetimes.get_eh_ecs h i hi₀
   rw [Value.eraseCyclicSets_eraseHidden] at hx ⊢
   exact (bases.realizeAt_realized hidden A T n cons αs τs i _).eraseCyclicSets
-    |>.allValid_eraseHidden hD hx
+    |>.allValid_eraseHidden hx
 
 private theorem Values.snapshotImage_allValid
     {Γ : BC.LftCtx} {bases : SnapTable} {A : BC.LftSet} (vs : List Value)
@@ -712,7 +712,7 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       cases vis with
       | false => simpa only [Value.toBC] using hf
       | true => simp only [Value.toBC, BC.Value.AllValidLifetimes_mutLoan,
-          BC.LftLiveOptV_ofOpt]; exact ⟨hal.2.1, hf⟩
+          BC.LftLiveOptV_ofOpt]; exact ⟨(BC.LftLiveOpt_some.mpr (hal.2.1)), hf⟩
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       have hb' := hb.cml [] vis ℓ Α_c α f ts (.base rfl rfl)
       have hf : (latestFuture (bases ℓ)
@@ -827,7 +827,7 @@ theorem Value.cyclicSnapshot_image_allValid_eh
         simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
       rw [SnapTable.realizeFields_getElem, Values.cyclicSnapshot_get bases true A vs i hi₀]
-      exact (bases.realizeAt_realized true A T n cons αs τs i _).toBC_allValid hb.declsWf
+      exact (bases.realizeAt_realized true A T n cons αs τs i _).toBC_allValid
         (vs[i].cyclicSnapshot_image_allValid_eh _
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi₀)
           (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))))
@@ -979,7 +979,7 @@ theorem Value.cyclicSnapshot_allValid
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         exact cs[i].cyclicSnapshot_allValid hidden _ (Values.AllValidLifetimes.get hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid hb.declsWf (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid (hidden := hidden) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
@@ -1130,7 +1130,7 @@ theorem Value.cyclicSnapshot_allValid_ecs
         exact cs[i].cyclicSnapshot_allValid_ecs hidden _
           (Values.AllValidLifetimes.get_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid_ecs hb.declsWf (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid_ecs (hidden := hidden) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
@@ -1287,7 +1287,7 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
         exact cs[i].cyclicSnapshot_allValid_eh_ecs hidden _
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid_eh_ecs hb.declsWf (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid_eh_ecs (hidden := hidden) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
@@ -1319,10 +1319,10 @@ theorem Value.snapshot_lives_of_partners
     have hbase : (bases ℓ).AllValidLifetimes Γ' := by
       rw [heq]
       exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2.2.2.2 rfl
-    exact ⟨hbase, (hb.cmlView hr).1.allValidLifetimes hD Γ' hbase⟩
-  rb hr := (hb.rb hr).1.allValidLifetimes hD Γ' (hal.read hr).2.2.2.2.1
-  crb hr := (hb.crb hr).1.allValidLifetimes hD Γ' (hal.read hr).2.2.2.2.2.1
-  erase F x y hx := (hb.erase F x y).allValidLifetimes hD Γ' hx
+    exact ⟨hbase, (hb.cmlView hr).1.allValidLifetimes Γ' hbase⟩
+  rb hr := (hb.rb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.1
+  crb hr := (hb.crb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.2.1
+  erase F x y hx := (hb.erase F x y).allValidLifetimes Γ' hx
   declsWf := hb.decls ▸ hD
 
 /-- The fields of an ADT value have valid lifetimes when the value has. -/
@@ -1343,10 +1343,10 @@ theorem Value.SnapshotBounds.lives
     v.SnapshotLives Γ bases where
   cml := fun _ _ _ _ _ _ _ hr =>
     ⟨hb.cmlLive _ _ _ _ _ _ _ hr,
-      (hb.cmlView hr).1.allValidLifetimes hD Γ (hb.cmlLive _ _ _ _ _ _ _ hr)⟩
-  rb hr := (hb.rb hr).1.allValidLifetimes hD Γ (hb.live.read hr).2.2.2.2.1
-  crb hr := (hb.crb hr).1.allValidLifetimes hD Γ (hb.live.read hr).2.2.2.2.2.1
-  erase F x y hx := (hb.erase F x y).allValidLifetimes hD Γ hx
+      (hb.cmlView hr).1.allValidLifetimes Γ (hb.cmlLive _ _ _ _ _ _ _ hr)⟩
+  rb hr := (hb.rb hr).1.allValidLifetimes Γ (hb.live.read hr).2.2.2.2.1
+  crb hr := (hb.crb hr).1.allValidLifetimes Γ (hb.live.read hr).2.2.2.2.2.1
+  erase F x y hx := (hb.erase F x y).allValidLifetimes Γ hx
   declsWf := hb.decls ▸ hD
 
 /-- The snapshot of a value within its bounds has valid lifetimes. -/

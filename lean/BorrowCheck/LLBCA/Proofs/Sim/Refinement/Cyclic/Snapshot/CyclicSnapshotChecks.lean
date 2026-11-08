@@ -70,12 +70,12 @@ theorem Value.cyclicSnapshot_erasedValid
           have hcE := (Read.eraseHidden hc).eraseCyclicSets
           exact toBC_allLive (hw.read hc).2.2.1.eraseHidden.eraseCyclicSets
             (Value.AllValidLifetimes.read hf hcE).2.2.2.2.2.2 rfl
-        exact ⟨hbase, (hbd.cmlView hr).1.allValidLifetimes hD Ξ hbase⟩
-      rb := fun hr => (hbd.rb hr).1.allValidLifetimes hD Ξ
+        exact ⟨hbase, (hbd.cmlView hr).1.allValidLifetimes Ξ hbase⟩
+      rb := fun hr => (hbd.rb hr).1.allValidLifetimes Ξ
           (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.1
-      crb := fun hr => (hbd.crb hr).1.allValidLifetimes hD Ξ
+      crb := fun hr => (hbd.crb hr).1.allValidLifetimes Ξ
           (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.2.1
-      erase := fun F x y hx => (hbd.erase F x y).allValidLifetimes hD Ξ hx
+      erase := fun F x y hx => (hbd.erase F x y).allValidLifetimes Ξ hx
       declsWf := hbd.decls ▸ hD }
   exact v.cyclicSnapshot_allValid_eh_ecs hidden Α hf hb
 

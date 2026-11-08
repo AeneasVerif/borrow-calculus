@@ -25,7 +25,7 @@ private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ
       BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
   intro β hβ
   rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hm | hd
-  · exact Or.inr ⟨β, hm, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨β, hm, BC.LftLe.refl⟩
   · exact Or.inl hd
 
 /-- Context transport needs no global frozen-set inclusion when each opaque
@@ -184,8 +184,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α := by
     intro α ha
     by_contra hn
-    cases hΓ'.2 α hn with
-    | mem hd => exact hd ha
+    exact (hΓ'.2 α hn).not_live ha
   refine
     { declsWf := h.declsWf
       tyVarsWf := hty
@@ -272,15 +271,15 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze)
   have hl : ∀ α, BC.LftLive Γ_b α ↔ BC.LftLive Γ α :=
     fun α => lftCtx_le_live_iff h α
   have hback : BC.Ctx.Le Γ.freeze Γ :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
   refine ⟨⟨?_, ?_⟩, hcon, ?_⟩
   · intro c hc
-    have he := h.2.2 (some c.shorter) (some c.longer) (.assum hc)
+    have he := h.2.2 c.shorter c.longer (.assum hc)
     exact hback.lftLe he
   · intro α hn
-    exact .mem (fun ha => hn ((hl α).mpr ha))
+    exact .mem rfl (fun ha => hn ((hl α).mpr ha))
   · intro α hn
-    exact .mem (fun ha => hn ((hl α).mp ha))
+    exact .mem rfl (fun ha => hn ((hl α).mp ha))
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held

@@ -44,7 +44,7 @@ def Rvalue.typeVars : Rvalue → Finset String
   | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
   | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
 
-/-- Symbols in the type arguments of an rvalue, ignoring constructor operand
+/-- Symbolic ids in the type arguments of an rvalue, ignoring constructor operand
     layout arguments: only a function pointer creation carries type arguments
     that are not layout annotations. -/
 def Rvalue.symbols : Rvalue → Finset SymbolId
@@ -84,7 +84,7 @@ def Block.typeVars : List Statement → Finset String
 end
 
 mutual
-/-- Symbols in source syntax, ignoring constructor operand layout arguments. -/
+/-- Symbolic ids in source syntax, ignoring constructor operand layout arguments. -/
 def Statement.symbols : Statement → Finset SymbolId
   | .assign _ rv => rv.symbols
   | .abort | .free _ | .return | .break _ | .continue _ | .nop | .callPtr .. => ∅
@@ -116,9 +116,11 @@ See `doc/BC/16-functions.typ` (§ Well-formed function declarations). -/
 /-- A function declaration is *well formed* when its binders are pairwise
     distinct, its variables are pairwise distinct and distinct from `outVar`,
     its signature lifetimes and all type variables in its signature, locals
-    and body are bound, every input, local and output type is well formed,
-    no empty lifetime occurs in the signature, and the declared output type
-    is moveable.
+    and body are bound, no symbolic id occurs in its signature or body, its
+    lifetime constraints and clauses only name bound lifetimes and type
+    variables, every input, local and output type is well formed, no empty
+    lifetime occurs in the signature, and the declared output type is
+    moveable (in the order of `doc/BC/16-functions.typ`).
 
     The empty-lifetime condition is stated on the inputs and the output only:
     together they form the signature of the function. The declared type of a
@@ -139,6 +141,11 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- a local type is layout information only, so its *lifetimes* are left
   -- unconstrained; its type variables must still be bound
   (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
+  -- the type variables of the body are bound
+  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
+  -- no symbolic id occurs in the signature or in the body
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
+  Block.symbols f_d.body = ∅ ∧
   -- the declared lifetime constraints only relate bound lifetimes
   (∀ c ∈ f_d.lifetimeConstraints,
       c.shorter ∈ f_d.lifetimes.toFinset ∧ c.longer ∈ f_d.lifetimes.toFinset) ∧
@@ -147,19 +154,16 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   (∀ a ∈ f_d.copy, a ∈ f_d.typeVars.toFinset) ∧
   (∀ a ∈ f_d.forget, a ∈ f_d.typeVars.toFinset) ∧
   -- every input, local and output type is well formed
-  (∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
-      τ.WellFormed D f_d.tyVarCtx) ∧
+  (∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals → τ.WellFormed D f_d.tyVarCtx) ∧
+  f_d.output.WellFormed D f_d.tyVarCtx ∧
   -- no empty lifetime occurs in the signature
   (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.noEmptyLifetime) ∧
   -- the output type is moveable: the caller *moves* the value held by `outVar`
   -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
   -- so the output type must be one a value can be moved at
-  f_d.output.isMoveable D f_d.tyVarCtx ∧
-  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
-  Block.symbols f_d.body = ∅
+  f_d.output.isMoveable D f_d.tyVarCtx
 
-/-- Both endpoints of every constraint of a well-formed function are bound. -/
+/-- Both lifetimes of every constraint of a well-formed function are bound. -/
 @[grind →]
 theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
     (hwf : f_d.WellFormed D) :
@@ -167,7 +171,7 @@ theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
       c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by
   intro c hc
   simp only [FunDecl.WellFormed] at hwf
-  rcases hwf with ⟨_, _, _, _, _, _, hbound, _⟩
+  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, hbound, _⟩
   simpa using hbound c hc
 
 /-- Every type declaration *and* every function declaration of a declaration
@@ -185,7 +189,7 @@ See `doc/BC/16-functions.typ` (§ Borrow-checking a function). -/
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
     signature lifetimes are live *and frozen*: they must outlive the body.
-    Both endpoints of every exact declared constraint must be bound. -/
+    Both lifetimes of every exact declared constraint must be bound. -/
 @[typst "dlftctx" [true, false] false]
 def FunDecl.lftCtx (f_d : FunDecl)
     (hliveValid : ∀ c ∈ f_d.lifetimeConstraints,

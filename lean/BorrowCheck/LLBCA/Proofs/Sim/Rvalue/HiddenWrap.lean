@@ -797,7 +797,7 @@ theorem hiddenWrap_mem_filterLe {Γ : LftCtx} {β α₀ : Lifetime} {Α : BC.Lft
     ∃ γ ∈ BC.LftSet.filterLe Γ (some α₀) Α,
       BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ := by
   obtain ⟨γ, hγ, hβγ, -⟩ := hjust
-  refine ⟨some β, ?_, BC.LftLe.refl rfl, hiddenWrap_notDead (BC.LftLe.refl rfl) hβ⟩
+  refine ⟨some β, ?_, BC.LftLe.refl, hiddenWrap_notDead (BC.LftLe.refl) hβ⟩
   exact BC.LftSet.mem_filterLe.mpr ⟨hβ, hle, γ, hγ, hβγ⟩
 
 theorem Env.WellFormedAndLive.root_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -929,7 +929,7 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
             rw [(List.getElem?_eq_some_iff.mp hg).2]
             refine ⟨rfl, hwr.toBC_congr hrd (by simp only [Value.toBC]), fun Ξ hv => ?_⟩
             exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-              ⟨trivial, Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets⟩
+              ⟨(Or.inl rfl), Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets⟩
           · simp [Ne.symm hpos]
 
 end Call
@@ -980,7 +980,7 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hwfOut : out.WellFormed D Δ Γ ∅ := hpath.wellFormed hw hwfRoot hjust
       have halOut : out.AllValidLifetimes Γ :=
         Value.AllValidLifetimes.write (hwf.allLive_of_envRead hrootRead) hw
-          ⟨by simpa [BC.LftLiveOpt] using hβ, hwf.allLive_of_envRead hread⟩
+          ⟨BC.LftLiveOpt_some.mpr hβ, hwf.allLive_of_envRead hread⟩
       have hforget : b = .anon → Forgettable D Δ Γ ∅ false out :=
         fun hb => hpath.forgettable hw (hanon (List.mem_of_getElem? hget) hb)
       subst hΩ

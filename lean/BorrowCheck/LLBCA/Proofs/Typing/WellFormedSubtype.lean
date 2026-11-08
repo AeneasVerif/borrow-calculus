@@ -71,7 +71,7 @@ private theorem retarget_insert {Γ : LftCtx} {α : Option Lifetime} {Α Αw : B
     ∀ β ∈ insert α Α, BC.LftDead Γ β ∨ ∃ γ ∈ insert α Αw, BC.LftLe Γ β γ := by
   intro β hβ
   rcases Finset.mem_insert.mp hβ with rfl | hβ
-  · exact Or.inr ⟨β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨β, Finset.mem_insert_self _ _, BC.LftLe.refl⟩
   · rcases hret β hβ with hd | ⟨γ, hγ, hle⟩
     · exact Or.inl hd
     · exact Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hle⟩
@@ -333,7 +333,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
               (hwfInner.relax_alpha (fun γ hγ => ?_))⟩
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact ⟨β, Finset.mem_insert_self _ _, hΓΓ'.lftLe hα⟩
-            · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl rfl⟩
+            · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl⟩
         | false =>
             refine ⟨fun _ => hiddenJustify rfl (hhidden' rfl),
               ih _ hret (hwfInner.change_alpha (fun γ hγ => ?_))⟩
@@ -341,7 +341,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
             · rcases hhidden' rfl with hdead | ⟨γ₀, hγ₀, hle₀⟩
               · exact Or.inl (hdead.leDead (hΓΓ'.lftLe hα))
               · exact Or.inr ⟨γ₀, hγ₀, BC.LftLe.trans (hΓΓ'.lftLe hα) hle₀⟩
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
     | false =>
         cases vis' with
         | true =>
@@ -362,7 +362,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         refine hwfInner.change_alpha (fun γ hγ => ?_)
         rcases Finset.mem_insert.mp hγ with rfl | hγ
         · exact Or.inl (hΓΓ'.lftDead hdead)
-        · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+        · exact Or.inr ⟨γ, hγ, BC.LftLe.refl⟩
   case box =>
     intro Α Λ v v' v_inner v'_inner hv hv' hsubInner ih Αw hret hwf
     subst v
@@ -388,7 +388,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hin := ih Αw hret hwf
     have hwfB := (BC.Value.WellFormed.mutBorrow_iff.mp
       (BC.Compat.wf_fwd hct hD (hin.weak hD).toBCWF))
-    exact ⟨hpc, hΓΓ'.lftDead hdead, hwfB.2.1, hwfB.2.2.1, .refl rfl, .refl rfl, hwfB.2.2.1,
+    exact ⟨hpc, hΓΓ'.lftDead hdead, hwfB.2.1, hwfB.2.2.1, .refl, .refl, hwfB.2.2.1,
       (hforget.mono hΓΓ').retarget_alpha hret, hct, hin⟩
   case shrBorrowDeadRight =>
     intro Α Λ v v' v'_inner α τ hv' hdead hsubInner hforget hct ih _ Αw hret hwf
@@ -396,7 +396,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hin := ih Αw hret hwf
     have hwfB := (BC.Value.WellFormed.shrBorrow_iff.mp
       (BC.Compat.wf_fwd hct hD (hin.weak hD).toBCWF))
-    exact ⟨hΓΓ'.lftDead hdead, hwfB.1, .refl rfl, hwfB.1,
+    exact ⟨hΓΓ'.lftDead hdead, hwfB.1, .refl, hwfB.1,
       (hforget.mono hΓΓ').retarget_alpha hret, hct, hin⟩
   case botBotEmpty =>
     intros
@@ -418,7 +418,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hwfF : BC.Value.WellFormed D Δ.toBC τ_f :=
       hbase.wf_fwd hD
         ((ih Αw hret hwf).weak hD).toBCWF
-    exact ⟨ih Αw hret hwf, BC.LftLe.refl rfl,
+    exact ⟨ih Αw hret hwf, BC.LftLe.refl,
       (hbase.mono (hΓΓ'.kill (some α))).retarget_alpha (retarget_kill hret),
       (hseq.mono hΓΓ').retarget_alpha hret, (hforget.mono hΓΓ').change_alpha_inside,
       hwfF,
@@ -535,7 +535,12 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       obtain rfl := hd.unique hd'
       subst αs'
       simp only [Option.getD_some] at hτf'
-      exact (BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')).retarget_alpha hret
+      subst hτf'
+      have hk'' : k < (T_d.ctor n).fields.length := by
+        simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hk'
+      have hsub := hhas _ rfl k hk hk''
+      simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map]
+      exact (BC.Subtype.mono hΓΓ' hsub).retarget_alpha hret
   case lit => intros; trivial
   case resLoan =>
     intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
@@ -659,7 +664,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.WellFormed D Δ Γ' Α true :=
   Value.WellFormed.subtype_of_le_retarget hD hΓΓ'
-    (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf.to_allowDead hsub
+    (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl⟩) hwf.to_allowDead hsub
 
 /-- The ambient-context specialisation of `Value.WellFormed.subtype_of_le`; like
     it, its conclusion is in the permissive mode. -/

@@ -419,7 +419,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   /- Lifetime validity. -/
   have hdeadValid :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).AllValidLifetimes Γ :=
-    ⟨trivial, hborrowValid.2.2.1, hborrowValid.2.2.2.1, hborrowValid.2.2.2.2.1,
+    ⟨(Or.inl rfl), hborrowValid.2.2.1, hborrowValid.2.2.2.1, hborrowValid.2.2.2.2.1,
       hborrowValid.2.2.2.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
     hwrite_b.allValid hinv.allValid hborrow hdeadValid
@@ -462,7 +462,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
        `CMB ℓ β τ_p_0 τ_p τ_c_0 τ_c v_c` has frozen types and pins, and the
        replacement `DMB ∅ τ_p_0 τ_p τ_c_0 τ_c` mentions nothing else. -/
     hinv.outerFrozen.envWrite hborrow hwrite_b
-      (fun hold => ⟨trivial, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1,
+      (fun hold => ⟨(Or.inl rfl), hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1,
         hold.2.2.2.2.2.1⟩)
   have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ := by
     by_cases hcur : π_l.pos < Ω.curFrame.bindings.length

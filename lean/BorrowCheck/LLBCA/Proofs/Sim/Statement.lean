@@ -176,7 +176,11 @@ private theorem block_checking_of_layout
   have hpair : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols ν) Ω_r ∧
       BC.Env.AllValidLifetimes Γ Ω_r := by
     unfold BC.Env.LayoutEquivalent at hl
-    unfold BC.EnvSubtype BC.Env.AllValidLifetimes
+    rw [BC.EnvSubtype.iff_forall₂]
+    suffices h : List.Forall₂ (fun p p' => p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+        (Ω.toBCWithSymbols ν).bindings Ω_r.bindings ∧
+        ∀ p ∈ Ω_r.bindings, BC.Value.AllValidLifetimes Γ p.2 from
+      ⟨h.1, fun x τ hp => h.2 (x, τ) hp⟩
     generalize (Ω.toBCWithSymbols ν).bindings = ps at *
     generalize Ω_r.bindings = qs at *
     induction hl with
@@ -192,8 +196,7 @@ private theorem block_checking_of_layout
         · subst p
           exact (hp.2.allValidLifetimes Γ).mp hv₀
         · exact hv p hm
-  have hr : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ Ω_r :=
-    Relation.ReflTransGen.single (.subtype rfl hpair.1 hpair.2)
+  have hr : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ Ω_r := .subtype hpair.1 hpair.2
   cases hb with
   | empty he hreorg ho => exact .empty he (hr.trans hreorg) ho
   | seq he hreorg hh ht hx ho => exact .seq he (hr.trans hreorg) hh ht hx ho
@@ -321,11 +324,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               intro a ha
               rw [hbsy] at ha
               exact (Finset.notMem_empty a ha).elim
-            have hbody := hbodies lv b hget
-            rw [← hbfixed] at hbody
+            have hbeq : branches[lv]'hbranch = b := by
+              obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+              exact he
+            have hbody := hbodies lv hbranch
+            rw [hbeq, ← hbfixed] at hbody
             obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
             exact ⟨out, .switchBranch rfl hplace hget heval,
-              hresult.mono (houts lv b hget)⟩
+              hresult.mono (houts lv hbranch)⟩
           · cases hfall : fallback with
             | none => exact (hbranch (hcover hfall lv htype)).elim
             | some b =>
@@ -391,11 +397,12 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
   | «match» p branches =>
       simp only [statementWithSymbols, constructorBranchesWithSymbols_eq_map] at hbc
       cases hbc with
-      | matchCons he hacc hget hbody hout =>
+      | matchCons he hacc hn hgetn hbody hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
           rename_i π T c τs υs b Out_b
+          have hget := BC.PartialMap.getElem?_eq_some_iff.2 ⟨hn, hgetn⟩
           obtain ⟨b₀, hget₀, hb⟩ := BC.PartialMap.exists_of_getElem?_map hget
           obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
             Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
@@ -409,11 +416,12 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           obtain ⟨out, hebody, hresult⟩ :=
             block_sim hD hbchk hbsymbols ν hinj hinv Out_b hbody
           exact ⟨out, .match rfl hplace hget₀ (.refl rfl) hebody, hresult.mono hout⟩
-      | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hσm hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T αs ts T_d Ωs outs
+          rename_i π T ts T_d αs σm Ωs outs
+          subst hσm
           have hv : ∀ b ∈ Ω.bindings, ∀ {P name w},
               Read b.2 P (.var name w) → w.Frozen Γ := by
             intro b hb P name w hr
@@ -425,9 +433,13 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           obtain ⟨b₀, hget₀⟩ := (BC.PartialMap.mem_dom_iff (m := branches)).mp hcb
           have hget : (branches.map (blockWithSymbols ν))[c]? = some (blockWithSymbols ν b₀) :=
             BC.PartialMap.getElem?_map_of_getElem? hget₀
-          have hwrite := hwrites c _ hget
+          have hcbm : c ∈ branches.map (blockWithSymbols ν) := BC.PartialMap.mem_map.mpr hcb
+          have hbeq : (branches.map (blockWithSymbols ν))[c]'hcbm = blockWithSymbols ν b₀ := by
+            obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            exact he
+          have hwrite := hwrites c hcbm
           obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf'⟩ :=
-            hbranch (Ωs c) hwrite
+            hbranch (Ωs c hcbm) hwrite
           have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
             blockWithSymbols_congr b₀
               (fun s hs => hagree s (Call.constructor_branch_symbols hget₀ hs))
@@ -435,7 +447,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           have hwroot := Call.envAccess_wellFormed hwΩ hacc
           have hwr := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc) hwΩ
             (Call.unfold_cons_compat hdecl hc hwroot)
-          have hbody := block_checking_of_layout hD hi' hlayout hwr (hbodies c _ hget)
+          have hbc := hbodies c hcbm
+          rw [hbeq] at hbc
+          have hbody := block_checking_of_layout hD hi' hlayout hwr hbc
           rw [← hsyntax] at hbody
           have hbsymbols : blockSymbols b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr
@@ -444,9 +458,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             rw [show constructorBranchSymbols branches = ∅ from hsymbols] at hm
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
-            block_sim hD hbchk hbsymbols η hη hi' (outs c) hbody
+            block_sim hD hbchk hbsymbols η hη hi' (outs c hcbm) hbody
           exact ⟨out, .match rfl hplace hget₀ (href.toRaw hD hinv) hebody,
-            hresult.mono (hout c _ hget)⟩
+            hresult.mono (hout c hcbm)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -455,7 +469,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | succ n' =>
           simp only [statementWithSymbols] at hbc
           cases hbc with
-          | loop he hle hsub hvalid hbody hnot hback hOut =>
+          | loop he hle hsub hvalid hbody hloop hOut =>
               injection he with hb
               subst hb
               subst Out
@@ -484,7 +498,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   | state r Γ' Ω' =>
                       obtain ⟨hi', μ, hμ, hmem⟩ := hresult
                       cases r with
-                      | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
+                      | unit => exact ((hloop _ _ _ hmem).1 rfl).elim
                       | «return» => cases hlift
                       | «break» k =>
                           cases k with
@@ -500,7 +514,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                     hi₁.core.wellFormedAndLive.allLive hebody
                                     (.loopOutOfFuel rfl rfl rfl), trivial⟩
                               | succ m =>
-                                  obtain ⟨hbackCtx, hbackEnv⟩ := hback _ hmem _ _ rfl
+                                  obtain ⟨hbackCtx, hbackEnv⟩ := (hloop _ _ _ hmem).2 rfl
                                   have hsyntaxμ : blockWithSymbols μ b = blockWithSymbols ν b :=
                                     blockWithSymbols_congr b (fun a ha =>
                                       (Finset.notMem_empty a (hsymbols ▸ ha)).elim)
@@ -508,7 +522,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   rw [← hsyntaxμ] at hbodyμ
                                   have hloop : BC.EvalStmt D Δ.toBC Γ' (Ω'.toBCWithSymbols μ)
                                       (statementWithSymbols μ (.loop b)) _ :=
-                                    .loop rfl hbackCtx hbackEnv hvalid hbodyμ hnot hback rfl
+                                    .loop rfl hbackCtx hbackEnv hvalid hbodyμ hloop rfl
                                   obtain ⟨next, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
@@ -575,10 +589,10 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   rw [← hsyntaxTail] at hb
                   obtain ⟨out, hetail, hout⟩ := block_sim hD hbchk hparts.2 μ hμ hi₂ _ hb
                   exact ⟨out, .seqContinue rfl hr hehead hetail,
-                    hout.mono (fun o ho => ⟨_, hmem, ho⟩)⟩
+                    hout.mono (fun o ho => Set.mem_iUnion.mpr ⟨_, Set.mem_iUnion.mpr ⟨hmem, ho⟩⟩)⟩
               | «return» | «break» k | «continue» k =>
                   refine ⟨_, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), hi₂, μ, hμ, ?_⟩
-                  refine ⟨_, hmem, ?_⟩
+                  refine Set.mem_iUnion.mpr ⟨_, Set.mem_iUnion.mpr ⟨hmem, ?_⟩⟩
                   rw [hexit _ hmem (by intros; simp)]
                   exact Set.mem_singleton _
 termination_by (n, BC.Statement.blockRank b)

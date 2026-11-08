@@ -151,7 +151,7 @@ private theorem killOpt_eq_self_of {Ξ : LftCtx} {x : Option LftVar}
     (h : ∀ a, x = some (.free a) → LftLive Ξ a) : Ξ.killOpt x = x := by
   rcases x with _ | (a | b)
   · exact LftCtx.killOpt_none Ξ
-  · simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_eq_self (α := some a) (h a rfl)]
+  · simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_eq_self (α := some a) (LftLiveOpt_some.mpr (h a rfl))]
     rfl
   · exact LftCtx.killOpt_bound Ξ b
 
@@ -440,8 +440,9 @@ theorem Value.isMoveable_mapOpt_transport {D : DeclCtx} {Δ : TyVarCtx}
       rw [Value.LftsSat, Values.lftsSat_iff] at hP
       simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_adt,
         List.map_map, List.forall_mem_map, Function.comp_apply] at hm ⊢
-      obtain ⟨hαs, T_d, C, hd, hC, hs⟩ := hm
-      refine ⟨fun α hα => hcl α (hαs α hα), T_d, C, hd, hC, fun j hj hCj => ?_⟩
+      obtain ⟨hαs, T_d, C, hd, hC, hlen, hs⟩ := hm
+      refine ⟨fun α hα => hcl α (hαs α hα), T_d, C, hd, hC, by simpa using hlen,
+        fun j hj hCj => ?_⟩
       have hj' : j < τs.length := by simpa only [List.length_map] using hj
       have hF := hs j (by simpa only [List.length_map] using hj') hCj
       simp only [List.getElem_map, Function.comp_apply] at hF ⊢
@@ -517,16 +518,19 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       LftDead Γ (α.bind ((lftDecl F).lftArg αs)) := by
     intro α hα
     cases hα with
-    | empty => exact .empty
-    | @mem a hn =>
+    | empty hdeq =>
+        subst hdeq
+        exact (.empty rfl)
+    | @mem a hdeq hn =>
+        subst hdeq
         show LftDead Γ ((lftDecl F).lftArg αs a)
         rw [lftDecl_lftArg_none hn]
-        exact .empty
+        exact (.empty rfl)
   have hlft : LftSubstOk (lftDecl F) αs Ξ Γ := by
     refine ⟨?_, hdead⟩
     intro α β hl
     induction hl with
-    | refl he => exact .refl (congrArg (·.bind ((lftDecl F).lftArg αs)) he)
+    | refl he => exact .reflOld (congrArg (·.bind ((lftDecl F).lftArg αs)) he)
     | @assum a b hcon =>
         show LftLe Γ ((lftDecl F).lftArg αs a) ((lftDecl F).lftArg αs b)
         rw [lftDecl_lftArg (σ := σ) (Ξ.liveValid ⟨a, b⟩ hcon).1,

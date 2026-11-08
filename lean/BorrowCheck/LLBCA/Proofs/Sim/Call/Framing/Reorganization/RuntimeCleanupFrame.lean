@@ -201,7 +201,7 @@ private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
     (hd : BC.LftDead Γ α) (hv : BC.LftLiveOpt Γ α) : α = none := by
   cases α with
   | none => rfl
-  | some a => exact (hd.not_live hv).elim
+  | some a => exact (hd.not_live (BC.LftLiveOpt_some.mp (hv))).elim
 
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}

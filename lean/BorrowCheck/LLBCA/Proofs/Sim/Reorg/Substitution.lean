@@ -349,8 +349,8 @@ private theorem BC.LftDead.substLifetimesTight_inv
     (h : BC.LftDead (BC.LftCtx.substLifetimesTight σ Γ) (α.map σ)) :
     BC.LftDead Γ α := by
   rcases α with _ | α
-  · exact .empty
-  · exact .mem (fun hlive => h.not_live
+  · exact (.empty rfl)
+  · exact .mem rfl (fun hlive => h.not_live
       (BC.LftLive.substLifetimesTight hcompat hlive))
 
 private theorem BC.Compat.substLifetimes
@@ -528,8 +528,9 @@ private theorem BC.AdtLftForgettable.substLifetimes
       (αs.map (Option.map σ)) := by
   obtain ⟨T_d, hd, hcons⟩ := h
   refine ⟨T_d, hd, fun c hc => ?_⟩
-  simpa only [← BC.TypeDecl.lftArg_map (f := Option.map σ) rfl] using
-    BC.LftLe.substLifetimesTight σ (hcons c hc)
+  have hle := BC.LftLe.substLifetimesTight σ (hcons c hc)
+  simp only [BC.TypeDecl.substParams_lft] at hle ⊢
+  simpa only [← BC.TypeDecl.lftArg_map (f := Option.map σ) rfl] using hle
 
 private theorem BC.LftSet.filterLe_image_subst (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ] {μ : Option Lifetime} {Α : BC.LftSet} :
@@ -557,7 +558,7 @@ private theorem BC.LftSet.filterLe_image_subst_retarget (σ : Lifetime → Lifet
         BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ) β γ := by
   intro β hβ
   rcases BC.LftSet.filterLe_image_subst σ β hβ with hmem | hdead
-  · exact Or.inr ⟨β, hmem, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨β, hmem, BC.LftLe.refl⟩
   · exact Or.inl hdead
 
 /-- `replace_dead(Γ, γ, ·)` followed by a compatible collapse `σγ` of `Γ'` equals `σ` followed by
@@ -571,7 +572,7 @@ private theorem BC.Value.substLifetimes_mapOpt_substDead_compat {σ σγ : Lifet
   rw [BC.Value.substLifetimes_eq_mapOpt, BC.Value.substLifetimes_eq_mapOpt,
     BC.Value.mapOptLifetimes_comp, BC.Value.mapOptLifetimes_comp]
   refine BC.Value.mapOptLifetimes_congr ?_ v fun x _ => ?_
-  · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, Option.map_some, hσγ,
+  · simp only [BC.LftCtx.substDead, if_pos (BC.LftDead.empty rfl), Option.map_some, hσγ,
       Option.map_none]
   · have hd := hcompat.dead_iff (a := some x)
     simp only [Option.map_some] at hd
@@ -580,7 +581,7 @@ private theorem BC.Value.substLifetimes_mapOpt_substDead_compat {σ σγ : Lifet
     · rw [if_pos h, if_pos (hd.mpr h), Option.map_some, hσγ]
     · have hx : x ∈ Γ.live := by
         by_contra hn
-        exact h (.mem hn)
+        exact h (.mem rfl hn)
       rw [if_neg h, if_neg (fun h' => h (hd.mp h')), Option.map_some, hagree x hx]
 
 /-- Setup for renaming an instance of the function-pointer rule along a compatible
@@ -605,10 +606,10 @@ private theorem LftSubstCompat.fnPtr_substDead_setup {σ : Lifetime → Lifetime
   have hγ'Γ : γ' ∉ Γ.live.image σ := fun h => hγ' (Finset.mem_union_left _
     (Finset.mem_union_left _ (by
       simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-      exact Or.inl (Or.inl h))))
+      exact Or.inl h)))
   have hγΓ : γ ∉ Γ.live := fun h => hγ (Finset.mem_union_left _ (Finset.mem_union_left _ (by
     simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-    exact Or.inl (Or.inl h))))
+    exact Or.inl h)))
   obtain ⟨σγ, h₁, h₂, h₃, h₄⟩ := hcompat.freshBelow_renaming hγΓ hγ'Γ
   have hag : ∀ x ∈ Γ.live, σγ x = σ x := fun x hx =>
     h₂ x (fun he => hγΓ (he ▸ hx)) (fun he => hγ'Γ (he ▸ Finset.mem_image_of_mem σ hx))
@@ -795,7 +796,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       intros
       rename_i h₀ σ hcompat
       subst h₀
-      exact .refl rfl
+      exact .refl
   case transRule =>
       intros
       rename_i ih₀ ih₁ σ hcompat
@@ -834,7 +835,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₁
       simp only [Finset.image_insert] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .shrLoan rfl rfl
+      exact .shrLoanOld rfl rfl
         (BC.LftLe.substLifetimesTight σ hle) ih
   case shrLoanSubsumed =>
       /- Subtype-SharedLoan-Subsumed: the witness `β ∈ Α` travels into the
@@ -844,7 +845,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .shrLoanSubsumed rfl rfl hne
+      exact .shrLoanSubsumedOld rfl rfl hne
         (Finset.mem_image_of_mem (Option.map σ) hmem)
         (BC.LftLe.substLifetimesTight σ hle) ih
   case box =>
@@ -869,7 +870,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .bot rfl rfl ih (BC.Compat.substLifetimes σ hc) (fun hm => ?_)
+      refine .botOld rfl rfl ih (BC.Compat.substLifetimes σ hc) (fun hm => ?_)
       obtain ⟨τ'', rfl⟩ := hfb hm
       exact ⟨τ''.substLifetimes σ, by simp only [BC.Value.substLifetimes]⟩
   case mutLoanDeadLeft =>
@@ -878,7 +879,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanDeadLeft rfl rfl hne
+      exact .mutLoanDeadLeftOld rfl rfl hne
         (BC.LftDead.substLifetimesTight σ hdead) ih
   case shrLoanDeadLeft =>
       intros
@@ -886,7 +887,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .shrLoanDeadLeft rfl rfl hne
+      exact .shrLoanDeadLeftOld rfl rfl hne
         (BC.LftDead.substLifetimesTight σ hdead) ih
   case mutLoanRightForget =>
       intros
@@ -896,14 +897,14 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       have ihinner := ihinner (σ := σ) (hcompat := inferInstance)
       rw [BC.LftCtx.substLifetimesTight_kill σ] at ihinner
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanRightForget rfl rfl hne ihinner ihforget
+      exact .mutLoanRightForgetOld rfl rfl hne ihinner ihforget
   case mutLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ hcompat
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanRight rfl rfl ih
+      exact .mutLoanRightOld rfl rfl ih
   case shrLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ hcompat
@@ -911,14 +912,14 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst h₁
       simp only [Finset.image_insert] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .shrLoanRight rfl rfl ih
+      exact .shrLoanRightOld rfl rfl ih
   case adt =>
       intros
       rename_i h₀ h₁ hd hlenα hlfts hlenτ _ ih σ hcompat
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .adt rfl rfl hd (by simpa)
+      refine .adtOld rfl rfl hd (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
@@ -939,14 +940,14 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ σ hcompat
+      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ harity σ hcompat
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_
+      refine .consAdtOld rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_
         hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
-        (by simpa) (fun k hk => ?_)
+        (by simpa) (fun k hk => ?_) (by simpa using harity)
       · intro j hj
         simpa only [List.getElem_map] using
           BC.Compat.substLifetimes σ (hargs j (by simpa using hj))
@@ -954,13 +955,13 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ σ hcompat
+      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ harity σ hcompat
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
+      refine .adtStructOld rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
-        (by simpa) (fun k hk => ?_)
+        (by simpa) (fun k hk => ?_) (by simpa using harity)
       · intro j hj
         simpa only [List.getElem_map] using
           BC.Compat.substLifetimes σ (hargs j (by simpa using hj))
@@ -1036,7 +1037,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       have ih := ih (σ := σ) (hcompat := inferInstance)
       rw [Finset.image_insert] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      refine .shrLoan rfl ih ?_
+      refine .shrLoanOld rfl ih ?_
       rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hin
       · exact Or.inr (Or.inl (BC.LftDead.substLifetimesTight σ hdead))
@@ -1061,7 +1062,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       rename_i hτ hd hlenα hlenτ hone hτf _ ih σ hcompat
       subst hτ
       simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
+      refine .structOld rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
       have hfield := ih (σ := σ) k (by simpa using hk)
@@ -1096,7 +1097,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         rcases BC.Value.mem_fullLifetimes_mapOpt_substDead hx with rfl | hx
         · exact BC.LftCtx.mem_lifetimes_freshBelow Γ x
         · exact BC.LftCtx.lifetimes_subset_freshBelow Γ γ (by
-            simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx))
+            simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hx)
       have hsub₀ := hsub v₀
       have hsub₁ := hsub v₁
       rw [hv₀] at hsub₀ hv₀'
@@ -1136,11 +1137,11 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       simp only [Finset.mem_union, not_or] at hδ
       obtain ⟨⟨hδΓ'', hδv₀⟩, hδv₁⟩ := hδ
       have hδl : δ ∉ Γ''.live := fun h => hδΓ'' (by
-        simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl h))
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl h)
       have hδ'l : δ' ∉ Γ''.live.image σ' := fun h => hδ'Γ (by
         obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp h
         exact Finset.mem_image_of_mem σ' (by
-          simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hy)))
+          simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl hy))
       obtain ⟨σδ, -, hagreeδ, hcδ, hctxδ⟩ := hc'.freshBelow_renaming hδl hδ'l
       have hδfr : δ ∉ (Γ.freshBelow γ).lifetimes ∧ δ ∉ βs := by
         obtain ⟨C₁, τs₁, τ₁, -, hC₁, -, -⟩ := BC.Value.mapOptLifetimes_eq_fnPtr hv₁
@@ -1164,7 +1165,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         refine List.map_congr_left fun b hb => hagreeδ b (fun he => hδfr.2 (he ▸ hb))
           (fun he => hδ'Γ (he ▸ Finset.mem_image_of_mem σ' ?_))
         simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-        exact Or.inl (Or.inl (hβlive b hb))
+        exact Or.inl (hβlive b hb)
       have hctxδ' : BC.LftCtx.substLifetimesTight σδ (Γ''.freshBelow δ) (hc := hcδ) =
           Γ''σ.freshBelow δ' := by
         rw [hcδ.tight_eq, hctxδ, hctx']
@@ -1189,7 +1190,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         · exact Or.inr (Or.inl h)
         · exact Or.inr (Or.inr h)
       rw [hcompat.tight_eq]
-      refine .fnPtr (ιs := ιs.map σδ) hγ' rfl hv₀'.symm hv₁'.symm
+      refine .fnPtrOld (ιs := ιs.map σδ) hγ' rfl hv₀'.symm hv₁'.symm
         (by simpa only [List.length_map] using hlen) hfr' ?_ rfl
         (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hδ'Γσ, hδ'v₀⟩, hδ'v₁⟩) rfl
         (by rw [List.length_map, hιlen]) ?_ ?_ ?_ ?_ ?_
@@ -1247,13 +1248,13 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       rename_i h₀ h₁ hc σ _
       subst_vars
       simp only [BC.Value.substLifetimes]
-      exact .sharedBot rfl rfl rfl (BC.Compat.substLifetimes σ hc)
+      exact .sharedBotOld rfl rfl rfl (BC.Compat.substLifetimes σ hc)
   case sharedShrLoanLeft =>
       intros
       rename_i h₀ h₁ _ ih σ _
       subst_vars
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .sharedShrLoanLeft rfl rfl rfl ih
+      exact .sharedShrLoanLeftOld rfl rfl rfl ih
   case sharedMutLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ _
@@ -1261,7 +1262,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       have ih := ih (σ := σ) (hcompat := inferInstance)
       rw [BC.LftCtx.substLifetimesTight_kill σ] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .sharedMutLoanRight rfl rfl rfl ih
+      exact .sharedMutLoanRightOld rfl rfl rfl ih
   case mutBorrowDeadRight =>
       intros
       rename_i h₀ h₁ hne hdead _ hpc hc ihf σ _
@@ -1269,7 +1270,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       have hpc' := BC.Compat.substLifetimes σ hpc
       have hc' := BC.Compat.substLifetimes σ hc
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hpc' hc' ⊢
-      exact .mutBorrowDeadRight rfl rfl hne (BC.LftDead.substLifetimesTight σ hdead)
+      exact .mutBorrowDeadRightOld rfl rfl hne (BC.LftDead.substLifetimesTight σ hdead)
         (ihf (σ := σ) (hcompat := inferInstance)) hpc' hc'
   case shrBorrowDeadRight =>
       intros
@@ -1277,7 +1278,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst_vars
       have hc' := BC.Compat.substLifetimes σ hc
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hc' ⊢
-      exact .shrBorrowDeadRight rfl rfl hne (BC.LftDead.substLifetimesTight σ hdead)
+      exact .shrBorrowDeadRightOld rfl rfl hne (BC.LftDead.substLifetimesTight σ hdead)
         (ihf (σ := σ) (hcompat := inferInstance)) hc'
   case sharedMutBorrowDeadRight =>
       intros
@@ -1285,14 +1286,14 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst_vars
       have hc' := BC.Compat.substLifetimes σ hc
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hc' ⊢
-      exact .sharedMutBorrowDeadRight rfl rfl rfl (BC.LftDead.substLifetimesTight σ hdead) hc'
+      exact .sharedMutBorrowDeadRightOld rfl rfl rfl (BC.LftDead.substLifetimesTight σ hdead) hc'
   case sharedShrBorrowDeadRight =>
       intros
       rename_i h₀ h₁ hdead hc σ _
       subst_vars
       have hc' := BC.Compat.substLifetimes σ hc
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hc' ⊢
-      exact .sharedShrBorrowDeadRight rfl rfl rfl (BC.LftDead.substLifetimesTight σ hdead) hc'
+      exact .sharedShrBorrowDeadRightOld rfl rfl rfl (BC.LftDead.substLifetimesTight σ hdead) hc'
 
 
 private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
@@ -2129,7 +2130,7 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
         hfixes c.longer hc.2.1] using
         BC.LftLe.substLifetimesTight σ hc.2.2
   · intro α hnot
-    exact BC.LftDead.mem (fun hlive =>
+    exact BC.LftDead.mem rfl (fun hlive =>
       hnot (BC.LftCtx.mem_frozen_of_substLifetimesTight hfixes hlive))
 
 /-- A lifetime substitution transports the coverage conjunct of the cyclic clauses,
@@ -2184,7 +2185,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
       BC.LftLiveOpt (Γ.substLifetimes σ) (a.map σ) := by
     rintro (_ | a) ha
     · trivial
-    · exact hliveT a ha
+    · exact (BC.LftLiveOpt_some.mpr (hliveT a (BC.LftLiveOpt_some.mp ha)))
   have hτσ : ∀ τ : BC.Value, τ.substLifetimes σ = τ.mapOptLifetimes (Option.map σ) :=
     BC.Value.substLifetimes_eq_mapOpt σ
   -- ending the dead lifetimes commutes with the renaming
@@ -2324,10 +2325,10 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
         rcases κ with _ | x
         · simp [BC.LftCtx.endLft, BC.LftDead.empty]
         · by_cases hxβ : x ∈ βs
-          · have hdΓ : BC.LftDead Γ (some x) := .mem fun hl => hfrβ.not_mem hxβ
+          · have hdΓ : BC.LftDead Γ (some x) := .mem rfl fun hl => hfrβ.not_mem hxβ
               (Finset.mem_union_left _ ((BC.LftCtx.mem_lifetimes_iff_live _).mpr hl))
             have hσx : σs x ∈ γs := hσsmap ▸ List.mem_map_of_mem hxβ
-            have hdT : BC.LftDead (Γ.substLifetimes σ) (some (σs x)) := .mem fun hl =>
+            have hdT : BC.LftDead (Γ.substLifetimes σ) (some (σs x)) := .mem rfl fun hl =>
               hγs.not_mem hσx (Finset.mem_union_left _
                 ((BC.LftCtx.mem_lifetimes_iff_live _).mpr hl))
             rw [show Γ.endLft (some x) = none from if_pos hdΓ]
@@ -2414,7 +2415,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
     obtain ⟨τ₀, hτ₀, rfl⟩ := hmapGet S j τ_j hj
     have hτ₀mem : τ₀ ∈ S := List.mem_of_getElem? hτ₀
     have hlive₀ := BC.Value.lifetimes_allLive (hvalid τ₀ hτ₀mem)
-    have hγT' : γ ∉ (Γ.substLifetimes σ).live := BC.LftCtx.fresh_iff.mp hγT
+    have hγT' : γ ∉ (Γ.substLifetimes σ).live := hγT
     obtain ⟨γs₀, hγs₀⟩ := BC.Fresh.exists (Γ.lifetimes ∪
       (BC.Value.fnPtr n C₀ τs_fn τ').lifetimes ∪ τ₀.lifetimes) 1
     obtain ⟨γ₀, rfl⟩ := List.length_eq_one_iff.mp hγs₀.1
@@ -2422,7 +2423,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
     simp only [Finset.mem_union, not_or, BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨hγ₀Γ, hγ₀C⟩, hγ₀τ⟩ := hγ₀X
     obtain ⟨βs₀', τ'₀, hfr₀', hinst₀, hw', hmv, hcp, hfg₀⟩ :=
-      hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀Γ) j τ₀ hτ₀
+      hγ γ₀ hγ₀Γ j τ₀ hτ₀
     -- re-choose the opened lifetimes away from the layout lifetimes of the type argument
     obtain ⟨βs₀, τ'₀, hfr₀, hinst, -, hw', hmv, hcp, hfg⟩ := gammaClause_rechoose hD
       (Δ := Δ.toBC) (Γ := Γ)
@@ -2529,7 +2530,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
       simp only [BC.Value.replaceDead]
       rw [BC.Value.mapOptLifetimes_comp, BC.Value.mapOptLifetimes_comp]
       refine BC.Value.mapOptLifetimes_congr ?_ τ₀ (fun x _ => ?_)
-      · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, Option.map_some, hσγ'₀,
+      · simp only [BC.LftCtx.substDead, if_pos (BC.LftDead.empty rfl), Option.map_some, hσγ'₀,
           Option.map_none]
       · by_cases hd : BC.LftDead (Γ.extend βs₀
             (BC.LftVarConstraint.openFree (βs₀.map some) C₀)) (some x)
@@ -2944,6 +2945,19 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (hvals.2 τ₀ hτ₀)
   exact key (sizeOf v + 1) v Α allowDead (Nat.lt_succ_self _) hval h
 
+/-- Renaming the lifetimes of the arguments of `T_d` renames the instantiated
+    declared field types. -/
+private theorem BC.Value.subst_substParams_substLifetimes {T_d : BC.TypeDecl} {n k : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {σ : Lifetime → Lifetime}
+    (hk : k < (T_d.ctor n).fields.length) :
+    BC.Value.subst (T_d.substParams (αs.map (Option.map σ)) (τs.map (BC.Value.substLifetimes σ)))
+        (T_d.ctor n).fields[k].type =
+      (BC.Value.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k].type).substLifetimes σ := by
+  have h := congrArg (·[k]?)
+    (BC.TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := n) (αs := αs) (τs := τs)
+      (σ := σ) rfl)
+  simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types, hk] using h
+
 private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
@@ -3203,15 +3217,15 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       simp only [Value.substLifetimes, BC.Value.substLifetimes, map_rename_map_ofOpt]
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
          and substituting the lifetimes of the target arguments substitutes them
-         in the declared field types (`fieldTypes_substLifetimes`). -/
+         in the declared field types (`subst_substParams_substLifetimes`). -/
       refine .adt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (fun j hj => ?_)
-        hm
-        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
-        (by simpa using hlen) (fun k hk hk' => ?_)
+        hm rfl
+        (by simpa using hlen) (fun k hk => ?_)
       · simpa only [List.getElem_map] using
           BC.Compat.substLifetimes σ (hargs j (by simpa using hj))
-      · have hf := ih k (by simpa using hk) (by simpa using hk')
+      · have hf := ih k (by simpa using hk)
+        rw [BC.Value.subst_substParams_substLifetimes]
         simpa only [List.getElem_map] using hf
   | cons hv hτ hlenτ hargs hlen _ ih =>
       subst_vars
@@ -4027,7 +4041,7 @@ private theorem BC.LftLiveOpt.substLive
     BC.LftLiveOpt Γ' (α.map σ) := by
   rcases α with _ | α
   · trivial
-  · exact hlive α h
+  · exact (BC.LftLiveOpt_some.mpr (hlive α (BC.LftLiveOpt_some.mp h)))
 
 private theorem BC.LftSet.liveOpt_substLive
     {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx}
@@ -4055,7 +4069,7 @@ private theorem BC.Value.AllValidLifetimes.substLive
   refine BC.Value.AllValidLifetimes.mapOpt (fun a ha => ?_) τ h
   cases a with
   | none => trivial
-  | some a => exact hlive a ha
+  | some a => exact (BC.LftLiveOpt_some.mpr (hlive a (BC.LftLiveOpt_some.mp ha)))
 
 /-- Lifetime substitution commutes with erasing hidden-loan lifetimes. -/
 theorem Value.eraseHidden_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
@@ -4383,8 +4397,8 @@ private theorem Value.AllValidLifetimes.substLive
               BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.1,
               ih v (by simp_all; omega) h.2.2.2.2⟩
             cases α with
-            | none => trivial
-            | some α => exact hlive _ h.2.1
+            | none => exact Or.inl rfl
+            | some α => exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.2.1)))
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
             cases inner with
             | none =>
@@ -4396,9 +4410,9 @@ private theorem Value.AllValidLifetimes.substLive
                   BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.1,
                   BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.2⟩
                 cases α with
-                | none => trivial
+                | none => exact Or.inl rfl
                 | some α =>
-                    exact hlive _ h.1
+                    exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
             | some w =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
@@ -4409,9 +4423,9 @@ private theorem Value.AllValidLifetimes.substLive
                   BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.2.1,
                   ih w (by simp_all; omega) h.2.2.2.2.2⟩
                 cases α with
-                | none => trivial
+                | none => exact Or.inl rfl
                 | some α =>
-                    exact hlive _ h.1
+                    exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_,
@@ -4421,8 +4435,8 @@ private theorem Value.AllValidLifetimes.substLive
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
                 exact BC.Value.AllValidLifetimes.substLive hlive (h.2.2.2 τ₀ hτ₀)⟩
             cases α with
-            | none => trivial
-            | some α => exact hlive _ h.1
+            | none => exact Or.inl rfl
+            | some α => exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_,
@@ -4433,8 +4447,8 @@ private theorem Value.AllValidLifetimes.substLive
               BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.2.2.1,
               ih v (by simp_all; omega) h.2.2.2.2.2.2⟩
             cases β with
-            | none => trivial
-            | some β => exact hlive _ h.1
+            | none => exact Or.inl rfl
+            | some β => exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | virtualMutLoan α₀ α v τ_f τs =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             exact ⟨hlive _ h.1,
@@ -4449,23 +4463,23 @@ private theorem Value.AllValidLifetimes.substLive
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih v (by simp_all; omega) h.2⟩
             cases α with
-            | none => trivial
-            | some α => exact hlive _ h.1
+            | none => exact Or.inl rfl
+            | some α => exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | shrLoan vis ℓ α v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih v (by simp_all; omega) h.2⟩
             cases α with
-            | none => trivial
-            | some α => exact hlive _ h.1
+            | none => exact Or.inl rfl
+            | some α => exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨hlive _ h.1,
               BC.Value.AllValidLifetimes.substLive hlive h.2.1,
               ?_, BC.Value.AllValidLifetimes.substLive hlive h.2.2.2⟩
             cases α with
-            | none => trivial
+            | none => exact Or.inl rfl
             | some α =>
-                exact hlive _ h.2.2.1
+                exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.2.2.1)))
         | deadShrBorrow α τ₀ τ inner =>
             cases inner with
             | none =>
@@ -4475,9 +4489,9 @@ private theorem Value.AllValidLifetimes.substLive
                   BC.Value.AllValidLifetimes.substLive hlive h.2.1,
                   BC.Value.AllValidLifetimes.substLive hlive h.2.2⟩
                 cases α with
-                | none => trivial
+                | none => exact Or.inl rfl
                 | some α =>
-                    exact hlive _ h.1
+                    exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
             | some w =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
@@ -4486,9 +4500,9 @@ private theorem Value.AllValidLifetimes.substLive
                   BC.Value.AllValidLifetimes.substLive hlive h.2.2.1,
                   ih w (by simp_all; omega) h.2.2.2⟩
                 cases α with
-                | none => trivial
+                | none => exact Or.inl rfl
                 | some α =>
-                    exact hlive _ h.1
+                    exact (BC.LftLiveOpt_some.mpr (hlive _ (BC.LftLiveOpt_some.mp h.1)))
         | box v =>
             simp only [Value.substLifetimes]
             exact ih v (by simp_all; omega) h
@@ -5669,8 +5683,12 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
   · have hDeadBack' : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α := by
       intro α hd
       cases hd with
-      | mem hn => exact hDeadBack (some _) (.mem hn)
-      | empty => exact .empty
+      | mem hα hn =>
+          subst hα
+          exact hDeadBack (some _) (.mem rfl hn)
+      | empty hempty₀ =>
+          subst hempty₀
+          exact (.empty rfl)
     intro p hp
     exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hfrozen (fun _ => hDeadBack')
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
@@ -5754,15 +5772,17 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ.freeze Ω := by
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem rfl hn⟩
   have hfr : Γ.frozen ⊆ Γ.freeze.frozen :=
     fun _ ha => Finset.mem_union_right _ ha
   have hle : Γ.Le Γ.freeze := ⟨fun _ ha => ha, hfr, fun _ _ ha => hΓ.lftLe ha⟩
   have hdead : ∀ α, BC.LftDead Γ.freeze α → BC.LftDead Γ α := by
     intro α hd
     cases hd with
-    | mem hn => exact .mem hn
-    | empty => exact .empty
+    | mem hα hn => exact .mem hα hn
+    | empty hempty₀ =>
+        subst hempty₀
+        exact (.empty rfl)
   have hforget : ∀ {name : String},
       TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
@@ -5799,7 +5819,7 @@ theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (hβ : c.longer ∈ Γ.live := by grind) :
     BC.Ctx.Le Γ (Γ.addConstraint c hα hβ) := by
   exact ⟨fun _ hd => BC.LftLe.assum (Finset.mem_insert_of_mem hd),
-    fun _ hdead => BC.LftDead.mem hdead⟩
+    fun _ hdead => BC.LftDead.mem rfl hdead⟩
 
 private theorem Env.ClosedCycles.substLifetimes
     (σ : Lifetime → Lifetime)

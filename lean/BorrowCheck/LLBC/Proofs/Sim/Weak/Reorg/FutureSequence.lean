@@ -67,7 +67,7 @@ theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π w Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωhole, herase⟩ := hr.write_exists (new := .bot none v.toBC)
-  have hheld := herase.weak_extract hs hr (.refl rfl) (hs.read hr).toBCWF
+  have hheld := herase.weak_extract hs hr (.refl) (hs.read hr).toBCWF
   have hreserve := (herase.held_loanSet_subset hr).trans hΛ
   have hnew : (Env.consAnon w Ωhole).WeakWellFormed D Δ Γ :=
     hheld.subtype_root (i := 0) rfl hsub hreserve
@@ -83,7 +83,7 @@ theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π w Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωhole, herase⟩ := hr.write_exists (new := .bot none v.toBC)
-  have hheld := herase.weak_extract hs hr (.refl rfl) (hs.read hr).toBCWF
+  have hheld := herase.weak_extract hs hr (.refl) (hs.read hr).toBCWF
   have hreserve := (herase.loanSet_subset_of_nil (by simp [Value.loans])).trans hΛ
   have hnew := h.held_weak hreserve hheld
   have hv := hs.read hr

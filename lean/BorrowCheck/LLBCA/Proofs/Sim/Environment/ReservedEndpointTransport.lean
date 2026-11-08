@@ -84,7 +84,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
       obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread hwf.declsWf
       exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1 hvc
-        (htype (.refl rfl))
+        (htype (.refl))
 
 theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     {D Δ Γ source target} {allowSource allowTarget : Bool}

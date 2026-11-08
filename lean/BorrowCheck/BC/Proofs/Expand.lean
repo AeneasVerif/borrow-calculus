@@ -275,21 +275,12 @@ theorem Value.AllValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool)
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
     exact ihv v hv (h v hv)
   case fnPtr =>
-    intro n C τs τ _ _ ihop Γ h
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.expandFn s b)) (τ.expandFn s b)).lifetimes) n
-    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
+    intro n C τs τ ihs ih _ Γ h
+    rw [Value.AllValidLifetimes_fnPtr] at h
     rw [Value.expandFn, Value.AllValidLifetimes_fnPtr]
-    refine ⟨βs, hfr.mono fun x hx => ?_, hC, ?_, ?_⟩
-    · rcases Finset.mem_union.mp hx with hx | hx
-      · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-      · exact Finset.mem_union_right _ hx
-    · intro w hw
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
-      rw [Value.openBody, ← Value.openLft_expand]
-      exact (ihop 0 (βs.map some)).1 v hv (hτs v hv)
-    · rw [Value.openBody, ← Value.openLft_expand]
-      exact (ihop 0 (βs.map some)).2 hτ
+    refine ⟨h.1, fun w hw => ?_, ih h.2.2⟩
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+    exact ihs v hv (h.2.1 v hv)
   case ifThenElse =>
     intro symbol left right ihl ihr Γ h
     rw [Value.AllValidLifetimes_ifThenElse] at h

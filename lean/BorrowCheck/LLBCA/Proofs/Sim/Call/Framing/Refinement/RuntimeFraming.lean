@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.DeclaredEntry
 public import BorrowCheck.LLBCA.Proofs.FullLifetimes
 import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -239,10 +240,10 @@ theorem runtimeEnv_substLifetimes_fixed {ρ : Lifetime → Lifetime} (Ω : Env)
 
 /-- The off-signature lift fixes the actual caller value representation, not
 only its visible lifetime support or BC image. -/
-theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {ρ : Lifetime → Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω) (hfull : SubstFreshFull σ f_d τs Ω)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω) (hfull : SubstFreshFull σ f_d τs Ω)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ f_d.lifetimes, ρ α = α) :
     ∃ ρ' : Lifetime → Lifetime,
       Function.Injective ρ' ∧
@@ -255,7 +256,7 @@ theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC
 
 /-- The collapse map used by instantiated bodies also fixes all saved caller
 values, even where their layout mentions a nonlive lifetime. -/
-theorem collapse_lift_fixes_caller {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem collapse_lift_fixes_caller {f_d : BC.FunDecl} {σ : BC.RenSubst}
     {τs : List BC.Value} {Ω : Env} {α β : Lifetime}
     (hfull : SubstFreshFull σ f_d τs Ω) (ha : α ∉ f_d.lifetimes) :
     Ω.substLifetimes (fun γ => if γ = σ.applyLft α then σ.applyLft β else γ) = Ω := by

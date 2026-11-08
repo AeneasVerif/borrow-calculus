@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Parametric.Weakening
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ open BorrowCheck.LLBCA
     and `hcallτ` on the actual (concrete) type arguments. -/
 theorem parametric_sourceTransport
     {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {Ts : List String}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {Ts : List String}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hlenτ : f_d.typeVars.length = Ts.length)
@@ -42,7 +43,7 @@ theorem parametric_sourceTransport
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
       (Ts.map BC.Value.var)[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs (Ts.map BC.Value.var) saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs (Ts.map BC.Value.var) saved)
     (hfull : SubstFreshFull σ f_d (Ts.map BC.Value.var) saved)
     (hnames : ∀ T ∈ Ts, Δ'.Contains T)
     (hmoveC : ∀ j T, Ts[j]? = some T → f_d.moveClause j = true → TyVarMove Δ' T)

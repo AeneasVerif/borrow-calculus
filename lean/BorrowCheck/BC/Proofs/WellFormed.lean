@@ -655,7 +655,7 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormed.tuple rfl
+  · exact Value.WellFormed.tupleOld rfl
 
 @[simp] theorem Value.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
     {τ_p τ_c : Value} :
@@ -917,7 +917,7 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
   · rintro ⟨βs, hlen, hC, hτs, hτ⟩
-    exact Value.WellFormed.fnPtr rfl hlen hC hτs hτ
+    exact Value.WellFormed.fnPtrOld rfl hlen hC hτs hτ
 
 @[simp] theorem Value.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
     (Value.lit l).WellFormed D Δ ↔ True :=
@@ -1019,7 +1019,7 @@ theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
       exact List.map_congr_left fun α hαm =>
         (LftVar.ofOpt_toFree?_of_closed (hαc α hαm)).symm
     rw [hfree]
-    exact Value.WellFormed.adt rfl hD (by simp [hα]) hτ hτs
+    exact Value.WellFormed.adtOld rfl hD (by simp [hα]) hτ hτs
 
 theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {τs υs : List Value} :
@@ -1057,7 +1057,7 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
-    exact Value.WellFormed.cons rfl hτs hD hτ hn
+    exact Value.WellFormed.consOld rfl hτs hD hτ hn
       (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
@@ -1412,9 +1412,9 @@ theorem Value.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
   induction h with
   | lit hv => exact .lit hv
   | var hv ha => exact .var hv ha
-  | tuple hv _ ih => exact .tuple hv ih
-  | adt hv hD hα hτ _ ih => exact .adt hv hD hα hτ ih
-  | cons hv _ hD hτ hn hυ hcomp _ ihτs ih => exact .cons hv ihτs hD hτ hn hυ hcomp ih
+  | tuple hv _ ih => exact .tupleOld hv ih
+  | adt hv hD hα hτ _ ih => exact .adtOld hv hD hα hτ ih
+  | cons hv _ hD hτ hn hυ hcomp _ ihτs ih => exact .consOld hv ihτs hD hτ hn hυ hcomp ih
   | box hv _ ih => exact .box hv ih
   | mutBorrow hv hc _ _ ihp ihc => exact .mutBorrow hv hc ihp ihc
   | shrBorrow hv _ ih => exact .shrBorrow hv ih
@@ -1425,7 +1425,7 @@ theorem Value.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
   | bot hv _ ih => exact .bot hv ih
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv hc _ _ ih₀ ih₁ => exact .ifThenElse hv hc ih₀ ih₁
-  | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtr hv hlen hC ihs ih
+  | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtrOld hv hlen hC ihs ih
 
 /-- A closed type satisfying the lifetime-insensitive part of well-formedness is
     well formed. -/

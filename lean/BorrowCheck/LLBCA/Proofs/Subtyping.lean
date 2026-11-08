@@ -333,6 +333,52 @@ theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 /-! ### DocGen annotations -/
 attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeftRule
 
+
+/-- A field type of constructor `n`, instantiated by `T_d.substParams αs τs`, is the
+    corresponding entry of `T_d.fieldTypes n αs τs` (rewrites the `σ` form of the
+    rules into the `fieldTypes` form). -/
+theorem _root_.BorrowCheck.BC.TypeDecl.subst_field_getElem {T_d : BC.TypeDecl} {n k : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} (h : k < (T_d.ctor n).fields.length) :
+    BC.Value.subst (T_d.substParams αs τs) ((T_d.ctor n).fields[k]'h).type =
+      (T_d.fieldTypes n αs τs)[k]'(by grind) := by
+  simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map]
+
+/-- `SharedSubtype-Adt` with the field premises stated over the instantiated
+    field types `T_d.fieldTypes n αs' τs'` (legacy form). -/
+theorem SharedSubtypeVT.adtOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+    {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {αs' : List (Option Lifetime)} {τs' τf : List BC.Value} {vs : List Value}
+    (hv : v = .adt T n cons αs? τs vs) (hτ : τ = .adt T (αs'.map BC.LftVar.ofOpt) τs')
+    (hd : D.HasTypeDecl T T_d) (hlenα : αs'.length = T_d.lifetimes.length)
+    (hlenτ : τs.length = τs'.length) (hcompat : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
+    (hn : n < T_d.constructors.length) (hτf : T_d.fieldTypes n αs' τs' = τf)
+    (hlen : vs.length = τf.length)
+    (hfields : ∀ k (hk : k < vs.length) (hk' : k < τf.length), SharedSubtypeVT D Δ Γ vs[k] τf[k]) :
+    SharedSubtypeVT D Δ Γ v τ := by
+  subst hτf
+  refine .adt hv hτ hd hlenα hlenτ hcompat hn rfl
+    (by simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen)
+    fun k hk => ?_
+  have h := hfields k hk (by grind)
+  simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] using h
+
+/-- The field premises of `SharedSubtype-Adt`, restated over the instantiated
+    field types `T_d.fieldTypes n αs' τs'` (legacy form). -/
+theorem SharedSubtypeVT.adt_fieldsOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T_d : BC.TypeDecl} {n : Nat} {αs' : List (Option Lifetime)} {τs' : List BC.Value}
+    {σ : BC.Subst} {vs : List Value}
+    (hσ : σ = T_d.substParams αs' τs') (hlen : vs.length = (T_d.ctor n).fields.length)
+    (hfields : ∀ k (hk : k < vs.length),
+      SharedSubtypeVT D Δ Γ vs[k] (BC.Value.subst σ (T_d.ctor n).fields[k])) :
+    vs.length = (T_d.fieldTypes n αs' τs').length ∧
+      ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs' τs').length),
+        SharedSubtypeVT D Δ Γ vs[k] (T_d.fieldTypes n αs' τs')[k] := by
+  subst hσ
+  refine ⟨by simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen,
+    fun k hk _ => ?_⟩
+  simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] using hfields k hk
+
 end BorrowCheck.LLBCA
 
 end

@@ -15,7 +15,7 @@ theorem Literal.toBC_compat (D : BC.DeclCtx) (lv : Literal) :
   obtain ⟨transparent, lit⟩ := lv
   cases transparent with
   | false => exact (BC.Compat.literalValue rfl rfl).symm
-  | true => exact .refl rfl
+  | true => exact .refl
 
 theorem Value.literal_toBC_compat (D : BC.DeclCtx)
     (q : Option (SymbolId × Bool)) (lv : Literal) :

@@ -146,9 +146,9 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hv)
   refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm'
-      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf₀),
-    .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl rfl) (.refl rfl)
-      (.refl rfl) hbelow.of_empty_alpha (.refl rfl),
+      (.resLoan rfl rfl (.refl) (.refl) (.refl) (.refl) hf₀),
+    .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl) (.refl)
+      (.refl) hbelow.of_empty_alpha (.refl),
     .sharedResLoan rfl (α := some a) (β := b) rfl rfl hα hβ hp htarget.of_empty_alpha hf, ?_,
         ?_,
     hprep.refinement.preserves hinv, hprep.toBC_eq⟩
@@ -238,9 +238,9 @@ theorem EnvRead.prepare_pending_current_constructor
       (.resLoan (some a) promise (.adt T αs τs) b future)
       (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) :=
     ⟨T, T_d, c, αs, τs, [], [BC.PathElem.loan], hT, hc,
-      .enterReservedLoan (α := some a) (β := b) rfl (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
-        (.inr (.inl rfl)) rfl rfl (.base rfl (by rw [coeLft_eq_map]) rfl),
-      .resLoan (α := some a) (β := b) rfl rfl rfl (.base rfl rfl)⟩
+      .enterReservedLoanOld (α := some a) (β := b) rfl (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+        (.inr (.inl rfl)) rfl rfl (.baseOld rfl (by rw [coeLft_eq_map]) rfl),
+      .resLoan (α := some a) (β := b) rfl rfl rfl (.baseOld rfl rfl)⟩
   have hco : BC.AccessCoherent D Δ.toBC Γ
       (.resLoan (some a) promise (.adt T αs τs) b future) :=
     hwf.accessCoherent hinv.borrowDepAcyclic hr hview

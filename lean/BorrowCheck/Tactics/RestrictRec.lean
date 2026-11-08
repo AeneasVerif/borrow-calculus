@@ -169,10 +169,30 @@ private partial def foldAbbrevs (pats : Array FoldPat) (e : Expr) : Expr :=
           return some (mkAppN (mkConst pat.abbr) (vals.map fun v => foldAbbrevs pats v.get!))
     return none
 
+/-- The data of a recursor used by the derivations: its level parameters, its type,
+    and its numbers of parameters, motives and minor premises. A theorem shaped like
+    a recursor (e.g. a recursor stated with former constructor shapes) is accepted
+    too: its counts are those of the recursor of its namespace. -/
+private structure RecLike where
+  levelParams : List Name
+  type : Expr
+  numParams : Nat
+  numMotives : Nat
+  numMinors : Nat
+
+private def getRecLike (recName : Name) : MetaM RecLike := do
+  match (← getEnv).find? recName with
+  | some (.recInfo info) =>
+      return ⟨info.levelParams, info.type, info.numParams, info.numMotives, info.numMinors⟩
+  | some ci =>
+      let base ← getConstInfoRec (recName.getPrefix ++ `rec)
+      return ⟨ci.levelParams, ci.type, base.numParams, base.numMotives, base.numMinors⟩
+  | none => throwError "unknown constant {recName}"
+
 def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : List Nat)
     (spec : Option Name := none) (folds : List Name := []) : MetaM Unit := do
   let pats ← folds.toArray.mapM mkFoldPat
-  let info ← getConstInfoRec recName
+  let info ← getRecLike recName
   let us := info.levelParams.map mkLevelParam
   -- the specialised index: its type `T`, its value `c` and the constructors of `T`
   let (T, cName, ctors) ← match spec with
@@ -397,7 +417,7 @@ def elabDeriveRestrictedRec : CommandElab := fun stx => do
 def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
     (order : List (Name × String)) (folds : List Name) : MetaM Unit := do
   let pats ← folds.toArray.mapM mkFoldPat
-  let info ← getConstInfoRec recName
+  let info ← getRecLike recName
   let us := info.levelParams.map mkLevelParam
   let some (.inductInfo ii) := (← getEnv).find? T | throwError "{T} is not an inductive"
   let ctors := ii.ctors
@@ -563,6 +583,26 @@ def elabDeriveSplitRec : CommandElab := fun stx => do
   let folds ← if stx[10].isNone then pure [] else
     stx[10][2].getSepArgs.toList.mapM fun i => liftCoreM (realizeGlobalConstNoOverload i)
   liftTermElabM <| deriveSplitRec newName recName fpre T order folds
+
+/-- `derive_unfolded T' from T unfolding [N, …]` adds the theorem `T'`, proved by `T`,
+    whose statement is the statement of `T` with the definitions of the namespaces
+    `N, …` (relative to the current namespace) unfolded (`deltaExpand`). Lets a theorem with very large hypotheses be stated through
+    small definitions, each elaborated separately, and used with its hypotheses
+    spelled out. -/
+syntax (name := deriveUnfoldedCmd) "derive_unfolded " ident " from " ident
+  " unfolding " "[" ident,* "]" : command
+
+@[command_elab deriveUnfoldedCmd]
+def elabDeriveUnfolded : CommandElab := fun stx => do
+  let ns ← getCurrNamespace
+  let newName := ns ++ stx[1].getId
+  let src ← liftCoreM <| realizeGlobalConstNoOverload stx[3]
+  let prefixes := stx[6].getSepArgs.toList.map fun i => ns ++ i.getId
+  liftTermElabM do
+    let ci ← getConstInfo src
+    let type ← Meta.deltaExpand ci.type (fun n => prefixes.any (·.isPrefixOf n))
+    let value := mkConst src (ci.levelParams.map mkLevelParam)
+    addDecl (.thmDecl { name := newName, levelParams := ci.levelParams, type, value })
 
 end BorrowCheck.Tactics
 

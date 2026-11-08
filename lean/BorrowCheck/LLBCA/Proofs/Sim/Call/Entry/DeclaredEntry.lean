@@ -38,19 +38,21 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
       (List.getElem?_eq_getElem hi)
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
+  refine BC.EnvSubtype.of_forall₂ ?_
   apply List.rel_append
   · apply List.rel_append
-    · exact List.forall₂_same.mpr (fun _ _ => ⟨rfl, .refl rfl⟩)
+    · exact List.forall₂_same.mpr (fun _ _ => ⟨rfl, .refl⟩)
     · exact List.rel_reverse hi
-  · exact .cons ⟨rfl, .refl rfl⟩ .nil
+  · exact .cons ⟨rfl, .refl⟩ .nil
 
 theorem declaredEnv_allValid {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     (h : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     BC.Env.AllValidLifetimes Γ (declaredEnv f_d σ) := by
   rw [declaredEnv_eq]
-  intro p hp
-  simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton] at hp
-  rcases hp with (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩) | rfl
+  intro x τ hp
+  simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton,
+    Prod.mk.injEq] at hp
+  rcases hp with (⟨q, hq, rfl, rfl⟩ | ⟨q, hq, rfl, rfl⟩) | ⟨rfl, rfl⟩
   · exact BC.Value.AllValidLifetimes_bot.mpr trivial
   · exact h q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
   · exact BC.Value.AllValidLifetimes_bot.mpr trivial

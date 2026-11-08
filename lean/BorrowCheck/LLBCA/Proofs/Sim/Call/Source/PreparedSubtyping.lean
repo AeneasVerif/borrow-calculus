@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -14,7 +15,8 @@ theorem envSubtype_renameSymbols
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
-  unfold BC.EnvSubtype BC.Env.substSymbols at *
+  rw [BC.EnvSubtype.iff_forall₂] at hsub ⊢
+  unfold BC.Env.substSymbols
   generalize Ω.bindings = ps at *
   generalize Ω'.bindings = qs at *
   induction hsub with
@@ -33,7 +35,7 @@ theorem envSubtype_target_wellFormedV
     (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ := by
-  unfold BC.EnvSubtype at hsub
+  rw [BC.EnvSubtype.iff_forall₂] at hsub
   generalize Ω.bindings = ps at *
   generalize Ω'.bindings = qs at *
   induction hsub with
@@ -47,22 +49,22 @@ theorem envSubtype_target_wellFormedV
 /-- Pull back checking identities before ordinary substitution, then interpret
     inserted semantic images. Neither renaming visits layout annotations. -/
 theorem instantiateValueWithSymbols_conjugate
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (τ : BC.Value) :
     ((τ.substSymbols η.symm).subst σ).substSymbols η =
       instantiateValueWithSymbols ν σ τ := by
-  have hlft : ∀ σ' : BC.Subst, σ'.applyLft = σ'.lft := by
+  have hlft : ∀ σ' : BC.RenSubst, σ'.applyLft = σ'.lft := by
     intro σ'
     funext α
-    simp only [BC.Subst.applyLft]
+    simp only [BC.RenSubst.applyLft]
   revert σ
   apply BC.Value.rec
-    (motive_1 := fun τ => ∀ σ : BC.Subst,
+    (motive_1 := fun τ => ∀ σ : BC.RenSubst,
       (∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν) →
       ((τ.substSymbols η.symm).subst σ).substSymbols η =
         instantiateValueWithSymbols ν σ τ)
-    (motive_2 := fun τs => ∀ σ : BC.Subst,
+    (motive_2 := fun τs => ∀ σ : BC.RenSubst,
       (∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν) →
       ((τs.map (BC.Value.substSymbols η.symm)).map (BC.Value.subst σ)).map
           (BC.Value.substSymbols η) =
@@ -74,7 +76,7 @@ theorem instantiateValueWithSymbols_conjugate
   case var =>
     intro a σ hη
     simpa only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols,
-      BC.Subst.applyTy] using hη a
+      BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy] using hη a
   case tuple =>
     intro τs ih σ hη
     simpa only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols] using
@@ -84,40 +86,47 @@ theorem instantiateValueWithSymbols_conjugate
     have hη' : ∀ a, (σ.shift.applyTy a).substSymbols η =
         (σ.shift.applyTy a).substSymbols ν := by
       intro a
-      simp only [BC.Subst.applyTy, BC.Subst.shift, BC.Value.substSymbols_shiftLft]
+      simp only [BC.RenSubst.applyTy, BC.RenSubst.shift, BC.Value.substSymbols_shiftLft]
       exact congrArg (BC.Value.shiftLft 0) (hη a)
     simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols,
-      ihs σ.shift hη', ih σ.shift hη', hlft]
+      BC.RenSubst.coe_shift, BC.RenSubst.lftVar_subst_eq, ihs σ.shift hη', ih σ.shift hη', hlft]
   case mutBorrow =>
     intro α p c ihp ihc σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols,
       ihp σ hη, ihc σ hη, hlft]
   case shrBorrow =>
     intro α v ih σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ih σ hη,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols, ih σ hη,
       hlft]
   case mutLoan =>
     intro α v ih σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ih σ hη,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols, ih σ hη,
       hlft]
   case shrLoan =>
     intro α v ih σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ih σ hη,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols, ih σ hη,
       hlft]
   case resBorrow =>
     intro α p β f ihp ihf σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols,
       ihp σ hη, ihf σ hη, hlft]
   case resLoan =>
     intro α p c β f ihp ihc ihf σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols,
       ihp σ hη, ihc σ hη, ihf σ hη, hlft]
   case box =>
     intro v ih σ hη
     simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ih σ hη]
   case adt =>
     intro T αs τs ih σ hη
-    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ih σ hη,
+    simp only [BC.Value.substSymbols, BC.Value.subst, BC.RenSubst.lftVar_subst_eq,
+      instantiateValueWithSymbols, ih σ hη,
       hlft]
   case cons =>
     intro T n τs υs iht ihv σ hη
@@ -139,7 +148,7 @@ theorem instantiateValueWithSymbols_conjugate
     simp only [List.map_cons, ih σ hη, ihs σ hη]
 
 theorem instantiateEnvWithSymbols_conjugate
-    (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
+    (ν : SymbolId → SymbolId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (Ω : BC.Env) :
     (substEnv σ (Ω.substSymbols η.symm)).substSymbols η =
@@ -151,7 +160,7 @@ theorem instantiateEnvWithSymbols_conjugate
   exact congrArg (Prod.mk p.1) (instantiateValueWithSymbols_conjugate ν σ η hη p.2)
 
 theorem exists_callerImage_permutation
-    {ν : SymbolId → SymbolId} {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env)
+    {ν : SymbolId → SymbolId} {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env)
     (hν : Function.Injective ν)
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a) :
     ∃ η : Equiv.Perm SymbolId,
@@ -171,7 +180,7 @@ theorem exists_callerImage_permutation
 /-- Context-sensitive instantiation obtained by conjugating the existing raw
     substitution theorem; its raw-subtyping dependencies are retained. -/
 theorem envSubtype_instantiateWithSymbols
-    {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
+    {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx} {σ : BC.RenSubst}
     {Ω Ω' : BC.Env} (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed) (B : Finset String)
@@ -193,7 +202,7 @@ theorem envSubtype_instantiateWithSymbols
     exact (hw q hq).substSymbols η.symm
   have hs₀ := envSubtype_renameSymbols η.symm hD hw hsub
   have hnames : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ := fun x hx => by
-    simpa only [BC.Value.subst, BC.Subst.applyTy] using
+    simpa only [BC.Value.subst, BC.RenSubst.toSubst_ty, BC.RenSubst.applyTy] using
       hσ (.var x) (BC.Value.WellFormed.var_iff.mpr hx)
   have hs₁ := envSubtype_subst hD B hm hbound hnamesB hvars hwf hnames
     (fun p hp => (hw₀ p hp).toWF) hs₀
@@ -268,14 +277,14 @@ theorem envSubtype_prepare
 
 theorem callee_prepared_envSubtype
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlenτ : f_d.typeVars.length = τs.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →

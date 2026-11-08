@@ -183,7 +183,7 @@ theorem CSetup.hjlL (_ : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : L
   intro τ hτ
   simp only [LLBC.Value.layout, Option.some.injEq] at hτ
   subst hτ
-  exact ⟨_, by simp [LLBC.Value.layout], .refl rfl⟩
+  exact ⟨_, by simp [LLBC.Value.layout], .refl⟩
 
 theorem CSetup.layRel_vv (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) : LayRel D v v' :=
   h.hvvL.layRel (NoNode.nodeStep D) h.hjlL
@@ -196,7 +196,7 @@ theorem CSetup.hjl (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : LL
     have hl : LLBC.Value.layout D (.mutBorrow ℓ v) = some τ_b := h.lay
     rw [hl] at hτ
     cases hτ
-    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl⟩
   · exact h.hjlL hJ
 
 theorem CSetup.wf_v' (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) : LayoutWf D v' := by
@@ -228,7 +228,7 @@ theorem CSetup.hjw (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : LL
       simp only [children, List.mem_singleton] at hw
       subst hw
       exact h.wf_v'
-    · exact ⟨LLBC.erasedLifetime, τ_v, τ_v, by rw [← hl]; exact .refl rfl, .refl rfl, τ', hτ',
+    · exact ⟨LLBC.erasedLifetime, τ_v, τ_v, by rw [← hl]; exact .refl, .refl, τ', hτ',
         .symm hc⟩
   · subst hu'
     refine .intro ⟨τ_l, by simp [LLBC.Value.layout]⟩ ?_ trivial

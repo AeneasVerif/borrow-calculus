@@ -215,7 +215,7 @@ private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
     CallerTransport Ωs[0] Ωs[n] := by
   induction n with
   | zero => exact CallerTransport.refl _
-  | succ k ih => exact CallerTransport.trans (ih (by omega) h) (h k hn)
+  | succ k ih => exact CallerTransport.trans (ih (by omega)) (h k hn)
 
 /-- Evaluating an operand only moves values out (writing `⊥`): the named
     bindings of the current frame keep the validity of their erased view. -/
@@ -242,7 +242,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
-  | cons _ _ _ _ _ _ henvs h0 hlast _ _ _ _ _ ih =>
+  | cons _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))

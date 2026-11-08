@@ -594,7 +594,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         have hmb : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (.mutBorrow α p (current.endHardShrBorrows (Γ.killSet Alpha)).toBC)
             (.mutBorrow α p current.toBC) :=
-          .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          .mutBorrow rfl rfl (.refl) (.refl)
             (hresult.subtypeBack.mono_alpha (Finset.empty_subset _))
         have hwmbF : (BC.Value.mutBorrow α p current.toBC).WellFormed D Δ.toBC :=
           BC.Value.WellFormed.mutBorrow_iff.mpr
@@ -736,7 +736,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
       Value.endHardShrBorrows_result hwf.declsWf hdead hinnerWf
         (hval.read (hread.append (.shrLoan rfl rfl (.base rfl rfl))))
     exact ⟨π, vis, α, inner.endHardShrBorrows Ξ,
-      htarget, .refl rfl, hresult.shared⟩
+      htarget, .refl, hresult.shared⟩
   sharedBorrowOrigin := by
     intro π ℓ α₀ τ₀ β τ hread
     obtain ⟨source, hsource, hvalue⟩ :=
@@ -744,7 +744,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     have hinv :=
       source.endHardShrBorrows_shrBorrow_inv hvalue.symm
     rw [hinv.1] at hsource
-    exact ⟨π, β, τ, hsource, .refl rfl, .refl rfl⟩
+    exact ⟨π, β, τ, hsource, .refl, .refl⟩
   cyclicMutBorrowTarget := by
     intro π ℓ A α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     have htarget :=
@@ -1390,7 +1390,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
   have hD : D.WellFormed := hinv.wellFormed.declsWf
   let Γ' := Γ.killSet Alpha
   have hdead : ∀ α, ¬ BC.LftLive Γ' α → BC.LftDead Γ' (some α) :=
-    fun _ hα => .mem hα
+    fun _ hα => .mem rfl hα
   have hbindingSource : ∀ p' ∈
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings,
       ∃ p ∈ Ω.bindings,

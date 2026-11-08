@@ -375,16 +375,6 @@ def bools (e : Expr) : MetaM (List Bool) := do
 def strs (e : Expr) : MetaM (List String) := do
   (← list e).mapM str
 
-/-- The list `l` of a set `{c | c ∈ l}`. -/
-def setOfList (e : Expr) : MetaM (List Expr) := do
-  let e ← norm e
-  if e.isAppOfArity ``setOf 2 || e.isAppOfArity ``Set.ofPred 2 then
-    if let .lam _ _ body _ := (← norm e.appArg!) then
-      for a in body.consumeMData.getAppArgs do
-        if !a.hasLooseBVars && (← isListLit a) then return ← list a
-  throwError "#bc_print: the lifetime constraints{indentExpr e}\nare not of the form \
-    `\{c | c ∈ [...]}`"
-
 def typeDecl (e : Expr) : MetaM PTypeDecl := do
   let (c, args) ← head e
   unless c == ``TypeDecl.mk do unexpected "type declaration" e
@@ -407,11 +397,11 @@ def typeDecl (e : Expr) : MetaM PTypeDecl := do
     lifetimes := lfts
     typeVars := tvs
     ctors
-    move := ← (← option args[4]!).mapM bools
-    copy := ← (← option args[5]!).mapM bools
-    forget := ← strs args[6]!
-    call := ← strs args[7]!
-    constraints := ← (← setOfList args[8]!).mapM lftConstraint }
+    move := ← (← option args[7]!).mapM bools
+    copy := ← (← option args[8]!).mapM bools
+    forget := ← strs args[5]!
+    call := ← strs args[6]!
+    constraints := ← (← list args[4]!).mapM lftConstraint }
 
 def funDecl (e : Expr) : MetaM PFunDecl := do
   let (c, args) ← head e

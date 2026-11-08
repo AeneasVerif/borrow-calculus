@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Tactics.StorageDead
+public import BorrowCheck.BC.Proofs.EnvLegacy
 
 @[expose] public section
 
@@ -151,7 +152,7 @@ theorem DropEnd.of_endStable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : L
   · rw [he]
     exact S.1
   · rw [he, hc]
-    exact SubtypeM.refl rfl
+    exact SubtypeM.reflOld rfl
   · rw [hc]
     exact S.2.2
 
@@ -182,9 +183,9 @@ theorem Value.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : L
     unfold DropEnd
     refine ⟨.mutBorrowLive (α := some a) rfl rfl ha Sp.1 ihc.1,
       .mutBorrow (α := some a) rfl (fun hd => absurd hd (not_lftDead_of_mem ha)) ihc.2.1,
-      fun Α => .mutBorrow (α := some a) (β := some a) rfl rfl (LftLe.refl rfl) (.refl rfl)
+      fun Α => .mutBorrow (α := some a) (β := some a) rfl rfl (LftLe.refl) (.refl)
         (ihc.2.2.1 _),
-      .mutBorrow (α := some a) rfl ha Sp.2.2 ihc.2.2.2⟩
+      .mutBorrow (α := some a) rfl (LftLiveOpt_some.mpr ha) Sp.2.2 ihc.2.2.2⟩
   | .shrBorrow β τ, h => DropEnd.of_endStable h rfl rfl
   | .mutLoan β τ, h => by
     simp only [Value.dropEndB, Bool.or_eq_true, Bool.and_eq_true] at h
@@ -205,9 +206,9 @@ theorem Value.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : L
       unfold DropEnd
       refine ⟨?_, .mutLoan (α := some α) rfl S'.2.1, fun Α => ?_, ?_⟩
       · rw [he]
-        exact .mutLoanDead (α := some α) rfl rfl (LftDead.mem hα) S'.1
+        exact .mutLoanDead (α := some α) rfl rfl (LftDead.mem rfl hα) S'.1
       · rw [he, hc]
-        exact .mutLoanDeadLeft (α := none) rfl rfl (by decide) LftDead.empty (.refl rfl)
+        exact .mutLoanDeadLeftOld (α := none) rfl rfl (by decide) (LftDead.empty rfl) (.refl)
       · rw [hc]
         exact S'.2.2
     · have h' : lftLiveB Γ β = true ∧ Value.dropEndB D Γ α τ = true := by
@@ -228,9 +229,9 @@ theorem Value.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : L
       · rw [he]
         exact .mutLoanLive (α := some a) rfl rfl ha ih.1
       · rw [he, hc]
-        exact .mutLoan (α := some a) (β := some a) rfl rfl (LftLe.refl rfl) (ih.2.2.1 Α)
+        exact .mutLoan (α := some a) (β := some a) rfl rfl (LftLe.refl) (ih.2.2.1 Α)
       · rw [hc]
-        exact .mutLoan (α := some a) rfl ha ih.2.2.2
+        exact .mutLoan (α := some a) rfl (LftLiveOpt_some.mpr ha) ih.2.2.2
   | .shrLoan β τ, h => DropEnd.of_endStable h rfl rfl
   | .resBorrow β τ_p γ τ_f, h => DropEnd.of_endStable h rfl rfl
   | .resLoan β τ_p τ_c γ τ_f, h => DropEnd.of_endStable h rfl rfl
@@ -246,14 +247,14 @@ theorem Value.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : L
     have ih : ∀ k (hk : k < υs.length), DropEnd D Δ Γ α υs[k] := fun k hk =>
       Value.dropEndB_sound hα υs[k] (h k hk)
     unfold DropEnd
-    refine ⟨.cons (υs' := υs.map (Value.endLoan α)) rfl ?_ rfl (fun _ _ => .refl rfl) ?_ ?_, .cons rfl (fun k hk => (ih k hk).2.1),
+    refine ⟨.cons (υs' := υs.map (Value.endLoan α)) rfl ?_ rfl (fun _ _ => .refl) ?_ ?_, .cons rfl (fun k hk => (ih k hk).2.1),
       fun Α => ?_, ?_⟩
     · rw [Value.endLoan, Value.endLoanList_eq_map]
     · simp
     · intro k hk
       simpa using (ih k hk).1
     · rw [Value.endLoan, Value.cleanLoan, Value.endLoanList_eq_map, Value.cleanLoanList_eq_map]
-      exact SubtypeM.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+      exact SubtypeM.cons rfl rfl rfl (fun _ _ => .refl) (by simp)
         (fun k hk => by simpa using (ih k (by simpa using hk)).2.2.1 Α)
     · rw [Value.cleanLoan, Value.cleanLoanList_eq_map]
       exact .cons rfl (fun k hk => by simpa using (ih k (by simpa using hk)).2.2.2)
@@ -350,10 +351,10 @@ theorem wpBlock_dropGlue {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {Ω :
   set Ω₁ := Ω.update i v'_x with hΩ₁
   have hdk₁ : Ω₁.findVarPos dk = some j := by rw [Env.update_findVarPos]; exact hdk
   have hv_dk₁ : Ω₁.lookup j = some v_dk := by rw [Env.update_lookup, hv_dk]; simp [hij']
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons .refl ?_
   refine wpStmt_assign (EvalRv.mutBorrow (α := α) (β := α) (τ_p := .bot τ) rfl
-    (EnvAccess.base hx hv_x hacc rfl) hcompat_x (.bot rfl) hαΓ₂ (LftLe.refl rfl)
-    (EnvWrite.base hv_x hwrite rfl) rfl)
+    (EnvAccess.baseOld hx hv_x hacc rfl) hcompat_x (.bot rfl) hαΓ₂ LftLe.refl
+    (EnvWrite.baseOld hv_x hwrite rfl) rfl)
     (envAccess_var hdk₁ hv_dk₁) hforget_dk hcompat_dk (envWrite_var hv_dk₁) ?_
   rw [SeqPost.unit]
   -- `_rk = f::<αs, τ>(move _dk)`
@@ -365,7 +366,7 @@ theorem wpBlock_dropGlue {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {Ω :
     rw [Env.update_findVarPos, Env.update_findVarPos, Env.update_findVarPos]; exact hrk
   have hv_rk₃ : Ω₃.lookup k = some v_rk := by
     rw [Env.update_lookup, Env.update_lookup, Env.update_lookup, hv_rk]; simp [hjk', hik']
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons .refl ?_
   refine wpStmt_call' hdecl hαs hτs hlive hτlive hτwf hcs hmove hcopy hforget
     (EvalOps.cons (EvalOp.move rfl (envAccess_var hdk₂ hv_dk₂) hmoveable (envWrite_var hv_dk₂))
       (EvalOps.nil rfl))
@@ -386,22 +387,24 @@ theorem wpBlock_dropGlue {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {Ω :
   refine wpBlock_directReorg
     (Ω' := ((Ω.update i (Value.endLoan α v'_x)).update j (.bot mb)).update k τ_o)
     (DirectReorg.endLifetimes (Alpha := (α :: βs).toFinset) ?_ ?_ ?_ rfl) ?_
-  · rw [NoOutliveFrozen, hkill, LftCtx.storageDeadCtx_frozen]
-    exact fun a ha => Γ.frozenLive ha
+  · rw [NoOutliveFrozen, hkill]
+    intro a ha
+    rw [LftFrozen, LftCtx.storageDeadCtx_frozen] at ha
+    exact Γ.frozenLive ha
   · rw [hkill]
-    exact Env.update3_forall_mem (P := fun v => v.Endable D Δ Γ) hτ_oS.2.1 (.bot rfl)
-      hrootS.2.1 (fun n q hq hni hnj hnk => (hother n q hq hni hnj hnk).2.1)
+    exact fun x τ hp => Env.update3_forall_mem (P := fun v => v.Endable D Δ Γ) hτ_oS.2.1
+      (.bot rfl) hrootS.2.1 (fun n q hq hni hnj hnk => (hother n q hq hni hnj hnk).2.1) (x, τ) hp
   · rw [hkill]
     exact Env.update3_forall₂ (R := Value.EndLifetimes D Γ) hτ_oS.1
-      (.bot rfl rfl (.refl rfl)) hrootS.1
+      (.bot rfl rfl .refl) hrootS.1
       (fun n q hq hni hnj hnk => (hother n q hq hni hnj hnk).1)
   rw [hkill]
   -- Reorg-Subtype: the dead loan of `p`
   refine wpBlock_directReorg (DirectReorg.subtype rfl ?_ ?_) h
-  · exact Env.update3_forall₂ (R := Subtype D Δ Γ ∅) (SubtypeM.refl rfl) (SubtypeM.refl rfl)
-      (hrootS.2.2.1 ∅) (fun _ _ _ _ _ _ => SubtypeM.refl rfl)
-  · exact Env.update3_forall_mem (P := Value.AllValidLifetimes Γ) hτ_oS.2.2 (.bot rfl)
-      hrootS.2.2.2 (fun n q hq hni hnj hnk => (hother n q hq hni hnj hnk).2.2)
+  · exact EnvSubtype.iff_forall₂.mpr (Env.update3_forall₂ (R := Subtype D Δ Γ ∅) .refl .refl
+      (hrootS.2.2.1 ∅) (fun _ _ _ _ _ _ => .refl))
+  · exact fun x τ hp => Env.update3_forall_mem (P := Value.AllValidLifetimes Γ) hτ_oS.2.2
+      (.bot rfl) hrootS.2.2.2 (fun n q hq hni hnj hnk => (hother n q hq hni hnj hnk).2.2) (x, τ) hp
 
 end BorrowCheck.BC.Tactics
 

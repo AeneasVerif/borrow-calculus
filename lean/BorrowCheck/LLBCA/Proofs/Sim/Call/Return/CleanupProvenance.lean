@@ -101,7 +101,7 @@ theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨v, hv, he⟩ := hr.endHardShrBorrows_inv
   obtain ⟨inner, rfl, hw⟩ := batch_var_inv he
   have hf := hwf.var_payload_frozen hv
-  have he := hf.endHardShrBorrows_eq (fun _ hn => BC.LftDead.mem hn)
+  have he := hf.endHardShrBorrows_eq (fun _ hn => BC.LftDead.mem rfl hn)
   rw [hw, he]
   exact hp hv
 
@@ -117,7 +117,7 @@ theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨inner, rfl, hw⟩ := batch_var_inv he
   have hinner : inner.Frozen Γ₀ := binding_var_frozen_iff.mp hvars hv
   have hdead : ∀ a, ¬ BC.LftLive Γ a → BC.LftDead Γ₀.frozenOnly (some a) :=
-    fun a hn => .mem (fun hf => hn (hkeep a hf))
+    fun a hn => .mem rfl (fun hf => hn (hkeep a hf))
   have hf : inner.Frozen Γ₀.frozenOnly :=
     Value.Frozen.mono (Γ := Γ₀) (fun _ h => h) hinner
   have he := Value.Frozen.endHardShrBorrows_eq hdead hf
@@ -138,7 +138,7 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hdead : ∀ a, ¬ BC.LftLive (Γ.killSet Alpha) a →
-      BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem hn
+      BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem rfl hn
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left

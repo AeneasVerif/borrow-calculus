@@ -190,7 +190,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     subtypeBack := by
       simp only [Value.toBC]
       rw [hto]
-      exact .mutLoan rfl rfl hβ (.refl rfl)
+      exact .mutLoan rfl rfl hβ (.refl)
     sharedView :=
       Value.virtualMutLoan_fakeMutLoan_sharedView
         hD hsourceWf htargetWf hseq hto

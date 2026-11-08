@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -117,21 +118,19 @@ theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
       have ht := map_fixed (fun τ hτ => ihs τ hτ (fullLifetimes_support_of_mem h.1.2 hτ))
       simp only [BC.Value.substLifetimes, constraints_fixed h.1.1, ht, ih h.2]
 
-theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime}
+theorem substLifetimes_subst_comm {σ : BC.RenSubst} {ρ ρ' : Lifetime → Lifetime}
     (hcomm : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
     (hvars : ∀ a, (σ.applyTy a).substLifetimes ρ' = σ.applyTy a) :
     ∀ τ : BC.Value, (τ.subst σ).substLifetimes ρ' = (τ.substLifetimes ρ).subst σ := by
-  have hrename : ∀ {σ : BC.Subst}, (∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α)) →
+  have hrename : ∀ {σ : BC.RenSubst}, (∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α)) →
       ∀ a : Option BC.LftVar,
-        (a.map (BC.LftVar.rename σ.lft)).map (BC.LftVar.rename ρ') =
-          (a.map (BC.LftVar.rename ρ)).map (BC.LftVar.rename σ.lft) := by
+        (BC.LftVar.subst σ a).map (BC.LftVar.rename ρ') =
+          BC.LftVar.subst σ (a.map (BC.LftVar.rename ρ)) := by
     intro σ hcomm a
     match a with
     | none => rfl
     | some (.bound b) => rfl
-    | some (.free α) =>
-        simp only [Option.map_some, BC.LftVar.rename]
-        exact congrArg (some ∘ BC.LftVar.free) (hcomm α)
+    | some (.free α) => exact congrArg (some ∘ BC.LftVar.free) (hcomm α)
   intro τ
   induction τ using BC.Value.induct generalizing σ with
   | lit l => simp only [BC.Value.subst, BC.Value.substLifetimes]
@@ -178,7 +177,7 @@ theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetim
         intro a
         change ((σ.applyTy a).shiftLft 0).substLifetimes ρ' = (σ.applyTy a).shiftLft 0
         rw [BC.Value.substLifetimes_shiftLft, hvars]
-      simp only [BC.Value.subst, BC.Value.substLifetimes, List.map_map,
+      simp only [BC.Value.subst, BC.RenSubst.coe_shift, BC.Value.substLifetimes, List.map_map,
         ih hcomm' hvars', Function.comp_def, hrename hcomm]
       exact congrArg (BC.Value.fnPtr n _ · _)
         (List.map_congr_left (fun τ' hτ' => ihs τ' hτ' hcomm' hvars'))
