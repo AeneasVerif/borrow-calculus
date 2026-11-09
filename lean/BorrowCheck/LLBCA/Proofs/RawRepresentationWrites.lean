@@ -247,9 +247,9 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
               | succ i =>
                   exact .binding rfl (EqModComp.refl_weak hu) (ih htail hl) rfl
 
-theorem EnvSubtype.update_lookup_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.update_lookup_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v w : Value} (hl : Ω.lookup i = some v)
-    (hsub : Subtype D Δ (Env.wfCtx Γ Ω) ∅ Ω.loanSet v w) :
+    (hsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v w) :
     EnvSubtype D Δ Γ Ω (Ω.update i w) := by
   simp only [Env.lookup] at hl
   obtain ⟨⟨b, v₀⟩, hget, he⟩ := Option.map_eq_some_iff.mp hl
@@ -257,14 +257,6 @@ theorem EnvSubtype.update_lookup_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   subst v₀
   exact EnvSubtypeAux.update Ω.elems Ω.loanSet i b v w hget hsub
     (fun _ hp => Env.loanSet_subset_of_mem_bindings hp)
-
-/-- `EnvSubtype.update_lookup_wfCtx` from `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
-    (`Env.wfCtx_eq_extend`). -/
-theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {v w : Value} (hl : Ω.lookup i = some v)
-    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v w) :
-    EnvSubtype D Δ Γ Ω (Ω.update i w) :=
-  EnvSubtype.update_lookup_wfCtx hl (Env.wfCtx_eq_extend Γ Ω ▸ hsub)
 
 end BorrowCheck.LLBCA
 

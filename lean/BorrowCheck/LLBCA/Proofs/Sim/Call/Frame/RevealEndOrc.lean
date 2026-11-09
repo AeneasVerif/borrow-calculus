@@ -23,14 +23,14 @@ namespace BorrowCheck.LLBCA.Call
     cover in the callee's `outer_revealed_covered` of the run (`horc`, on an environment `Ω₀` whose
     named outer bindings include those of `Ω`), at an invisible path; that cover, above `n`,
     covers every tracked node of the written value. -/
-theorem Env.RevealPayload.write_orc {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γk : BC.LftCtx}
+theorem Env.RevealPayload.write_orc {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γk Θ : BC.LftCtx}
     {F : Finset Lifetime} {X : List Lifetime} {Ω₀ Ω : Env} {i : Nat} {root root' n nv : Value}
     {P : PathElems} (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root')
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular nv.toBC n.toBC)
     (hsubE : ∀ x r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings →
       (BC.Binder.named x, r) ∈ Ω₀.outFrames.bindings)
-    (horc : Env.OuterRevealedCoveredAt D Δ Γk X Ω₀) (hG : BC.Ctx.Le (Γk.extend X []) G)
+    (horc : Env.OuterRevealedCoveredAt D Δ Γk X Θ Ω₀) (hG : BC.Ctx.Le Θ G)
     (hn : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hob : ∀ x, (BC.Binder.named x, root) ∈ Ω₀.outFrames.bindings →
       ¬ root.VisibleAlong P ∧

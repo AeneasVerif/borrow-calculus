@@ -394,13 +394,13 @@ theorem InitialPreparation.visible_shared_spine
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
         VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) initial' initial := by
   cases hr with
   | @base root hlook hr =>
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
       obtain ⟨leaf, hspine, hleaf⟩ := hrel.visibleViewSpine (hs root hlook)
       obtain ⟨initial', rfl, hbelow⟩ := hleaf.invert
-      refine ⟨initial', .base hlook' hspine.read, ?_, hbelow.mono (Env.wfCtx_le_self Γ Ω)⟩
+      refine ⟨initial', .base hlook' hspine.read, ?_, hbelow⟩
       intro other hother
       cases Option.some.inj (hlook'.symm.trans hother)
       exact hspine
@@ -439,17 +439,17 @@ theorem MatchPreparation.visible_shared_spine
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial a current)) :
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+        VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) := by
   induction h generalizing initial with
-  | initial h => exact h.visible_shared_spine hr hs
+  | initial h =>
+      obtain ⟨initial', hr', hs', -⟩ := h.visible_shared_spine hr hs
+      exact ⟨initial', hr', hs'⟩
   | cyclic h =>
       obtain ⟨hr', hs'⟩ := h.visible_shared_spine hr hs
-      exact ⟨initial, hr', hs', .refl rfl⟩
+      exact ⟨initial, hr', hs'⟩
   | trans h₀ h₁ ih₀ ih₁ =>
-      obtain ⟨middle, hr₀, hs₀, hb₀⟩ := ih₀ hr hs
-      obtain ⟨new, hr₁, hs₁, hb₁⟩ := ih₁ hr₀ hs₀
-      exact ⟨new, hr₁, hs₁, .transRule hb₁ hb₀⟩
+      obtain ⟨middle, hr₀, hs₀⟩ := ih₀ hr hs
+      exact ih₁ hr₀ hs₀
 
 theorem Env.CyclicRepr.write_visible_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Ω Ω' out : Env}
@@ -495,7 +495,7 @@ theorem MatchPreparation.write_visible_image
         (hw'.curFrame_bindings_length.trans h.frameLength).trans hw.curFrame_bindings_length.symm
       exact ⟨out', hw', houtputs.toBC_eq hframe⟩
   | trans h₀ h₁ ih₀ ih₁ =>
-      obtain ⟨middle, hr₀, hs₀, hb₀⟩ := h₀.visible_shared_spine hr hs
+      obtain ⟨middle, hr₀, hs₀⟩ := h₀.visible_shared_spine hr hs
       obtain ⟨out₀, hw₀, he₀⟩ := ih₀ hr hs hw
       obtain ⟨out₁, hw₁, he₁⟩ := ih₁ hr₀ hs₀ hw₀
       exact ⟨out₁, hw₁, he₁.trans he₀⟩

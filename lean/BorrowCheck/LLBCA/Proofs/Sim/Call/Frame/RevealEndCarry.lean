@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedEnd
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 /-!
 # The carried covers across the writes of a callee's cleanup run
 
@@ -759,26 +757,26 @@ theorem Value.resCyclic_loan_hardInFree {res_l vis : Bool} {ℓ : LoanId} {Α_c 
 def Env.RevealCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω Ω' : Env) (π : Path) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-    Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
+    Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
     ∀ π' : Path, π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       ∀ root', (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
-        Env.RevealPayloadAt D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω') root'
+        Env.RevealPayloadAt D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω') root'
           π'.projs
 
 /-- **The carry across a write keeping the hidden lifetimes**, given the step on the frames at
     the depth of the write, in the context of the source. -/
 theorem Env.RevealCarry.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {old new : Value} (hr : EnvRead Ω π old)
-    (hw : EnvWrite Ω π new Ω') (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hw : EnvWrite Ω π new Ω')
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
     (hstep : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), F ⊆ L →
       π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       EnvRead (Env.outFrames^[k] Ω) π' old →
       EnvWrite (Env.outFrames^[k] Ω) π' new (Env.outFrames^[k] Ω') →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω')) :
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω')) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F hF hk
-  have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
   rcases EnvWrite.iterate_outFrames_offset hr hw k with heq | ⟨π', hp, hq, hr', hw'⟩
   · rw [heq]
     exact hk.mono hle (Finset.Subset.refl _)
@@ -807,10 +805,11 @@ theorem Env.RevealPayload.envWrite_below {D : BC.DeclCtx} {Δ : TyVarCtx} {G : B
 theorem Env.RevealCarry.one_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π new Ω')
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new.toBC old.toBC)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
+    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-  Env.RevealCarry.of_write hr hw hhid fun k F π' hF hp hq hr' hw' h =>
+  Env.RevealCarry.of_write hr hw hle fun k F π' hF hp hq hr' hw' h =>
     h.envWrite_below hr' hw' hsub fun root' hl => hin k F hF h π' hp hq root' hl
 
 /-- **The carry across a step made of two lowering writes**, the first one keeping the carried
@@ -819,15 +818,15 @@ theorem Env.RevealCarry.two_writes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
     {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env} {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value}
     (hr₀ : EnvRead Ω π₀ old₀) (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hstep₀ : ∀ (F : Finset Lifetime) (E E' : Env) (π' : Path), EnvRead E π' old₀ →
-      EnvWrite E π' new₀ E' → Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F E →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F E')
+      EnvWrite E π' new₀ E' → Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F E →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F E')
     (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
-    (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Ξ.thaw.extend Ω.hidden []) Α new₁.toBC old₁.toBC)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π₁) :
+    (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
+    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π₁) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F hF hk
-  have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
-  have h₁ : Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω₁) := by
+  have h₁ : Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) := by
     rcases EnvWrite.iterate_outFrames_offset hr₀ hw₀ k with heq | ⟨π', -, -, hr', hw'⟩
     · rw [heq]
       exact hk
@@ -847,19 +846,18 @@ theorem Env.RevealCarry.two_writes_step {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Fi
     (hstep₀ : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π₀.projs →
       EnvRead (Env.outFrames^[k] Ω) π' old₀ →
       EnvWrite (Env.outFrames^[k] Ω) π' new₀ (Env.outFrames^[k] Ω₁) →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω₁))
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁))
     (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hstep₁ : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π₁.projs →
       EnvRead (Env.outFrames^[k] Ω₁) π' old₁ →
       EnvWrite (Env.outFrames^[k] Ω₁) π' new₁ (Env.outFrames^[k] Ω') →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω₁) →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω'))
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) :
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω'))
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω')) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F _ hk
-  have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
-  have h₁ : Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω₁) := by
+  have h₁ : Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) := by
     rcases EnvWrite.iterate_outFrames_offset hr₀ hw₀ k with heq | ⟨π', -, hq, hr', hw'⟩
     · rw [heq]
       exact hk

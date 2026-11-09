@@ -4,8 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverHctx
 
 /-!
 # The kill-step carry across a call
@@ -121,6 +120,138 @@ theorem EvalOp.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         exact .inl ⟨u, List.mem_reverse.mpr hu, hau⟩
       · exact .inr (hlast ▸ ha)
 
+/-- A write keeps every folded value of the environment, but those of the overwritten value. -/
+theorem EnvWrite.folds_mem {Ω Ω' : Env} {π : Path} {old new : Value} (hw : EnvWrite Ω π new Ω')
+    (hr : EnvRead Ω π old) : ∀ f ∈ Ω.folds, f ∈ Ω'.folds ∨ f ∈ old.folds := by
+  cases hw with
+  | base hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hrd =>
+          rw [hl] at hl'
+          cases hl'
+          intro f hf
+          have hp := Env.folds_swap_perm hl hrd hwv
+          rcases List.mem_append.mp (hp.mem_iff.mpr (List.mem_append_right _ hf)) with h | h
+          · exact .inr h
+          · exact .inl h
+
+/-- A write of a value with the folded values of the overwritten one keeps the folded values. -/
+theorem EnvWrite.folds_perm_of_eq {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old) (hf : new.folds = old.folds) :
+    Ω'.folds.Perm Ω.folds := by
+  cases hw with
+  | base hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hrd =>
+          rw [hl] at hl'
+          cases hl'
+          have hp := Env.folds_swap_perm hl hrd hwv
+          rw [hf] at hp
+          exact (List.perm_append_left_iff _).mp hp
+
+/-- The folded values of a written value are folded values of the environment. -/
+theorem EnvWrite.new_folds_mem {Ω Ω' : Env} {π : Path} {new : Value} (hw : EnvWrite Ω π new Ω') :
+    ∀ f ∈ new.folds, f ∈ Ω'.folds := by
+  cases hw with
+  | base hl hwv hΩ =>
+      subst hΩ
+      intro f hf
+      obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup (Env.lookup_update_self hl)
+      exact List.mem_flatMap.mpr ⟨_, hb, Read.folds_subset hwv.readback f hf⟩
+
+/-- Storing a held value at a place, the overwritten value pushed, permutes the folded values. -/
+theorem EnvWrite.store_folds_perm {Ω Ω_w : Env} {π : Path} {v old : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π v Ω_w) :
+    (Ω_w.pushAnon old).folds.Perm (Env.consAnon v Ω).folds := by
+  have he : (Ω_w.pushAnon old).folds = old.folds ++ Ω_w.folds := by
+    simp [Env.folds, Env.bindings_pushAnon]
+  rw [he, Env.folds_consAnon]
+  cases hw with
+  | base hl hwv hΩ =>
+      subst hΩ
+      cases hr with
+      | base hl' hrd =>
+          rw [hl] at hl'
+          cases hl'
+          exact Env.folds_swap_perm hl hrd hwv
+
+private theorem evalFields_folds {S : List (List Lifetime × Option Lifetime)} {n : Nat}
+    {vs : List Value} {Ωs : List Env} (hlen : vs.length = n) (henvs : Ωs.length = n + 1)
+    (hstep : ∀ i (hi : i < n),
+      ∀ f ∈ (Env.consAnonList (vs.take i).reverse Ωs[i]).folds,
+        f ∈ (Env.consAnon vs[i] (Env.consAnonList (vs.take i).reverse Ωs[i + 1])).folds)
+    (hstart : ∀ f ∈ S, f ∈ (Ωs[0]'(by omega)).folds) :
+    ∀ f ∈ S, f ∈ (Env.consAnonList vs.reverse (Ωs[n]'(by omega))).folds := by
+  have hwalk : ∀ i (hi : i ≤ n),
+      ∀ f ∈ S, f ∈ (Env.consAnonList (vs.take i).reverse (Ωs[i]'(by omega))).folds := by
+    intro i hi
+    induction i with
+    | zero => simpa using hstart
+    | succ i ih =>
+        have htake : (vs.take (i + 1)).reverse = vs[i] :: (vs.take i).reverse := by
+          rw [List.take_add_one, List.getElem?_eq_getElem (by omega)]
+          simp
+        intro f hf
+        rw [htake]
+        exact hstep i (by omega) f (ih (by omega) f hf)
+  have hlast := hwalk n le_rfl
+  have htake : vs.take n = vs := hlen ▸ (List.take_length (l := vs))
+  rwa [htake] at hlast
+
+/-- **Operand evaluation keeps the folded values**: a moved value is held, a copy and a literal
+    write nothing, and the components of a tuple or constructor are held in it. -/
+theorem EvalOp.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
+    ∀ f ∈ Ω.folds, f ∈ (Env.consAnon v Ω').folds := by
+  induction h with
+  | move _ hp _ _ hw =>
+      intro f hf
+      rw [Env.folds_consAnon, List.mem_append]
+      exact (EnvWrite.folds_mem hw (place_envRead hp) f hf).symm
+  | copy _ _ _ hout =>
+      subst hout
+      intro f hf
+      rw [Env.folds_consAnon]
+      exact List.mem_append_right _ hf
+  | lit _ _ hout =>
+      subst hout
+      intro f hf
+      rw [Env.folds_consAnon]
+      exact List.mem_append_right _ hf
+  | literalValue _ _ hout =>
+      subst hout
+      intro f hf
+      rw [Env.folds_consAnon]
+      exact List.mem_append_right _ hf
+  | tuple _ hv henvs hfirst hlast hvalues _ ih =>
+      subst hv
+      have hfields := evalFields_folds hvalues henvs ih (S := _) (fun f hf => hfirst ▸ hf)
+      intro f hf
+      have h' := hfields f hf
+      rw [Env.folds_consAnonList, List.mem_append] at h'
+      rw [Env.folds_consAnon, List.mem_append]
+      rcases h' with h' | h'
+      · left
+        simp only [Value.folds, Values.folds_eq_flatMap, List.mem_flatMap] at h' ⊢
+        obtain ⟨u, hu, hfu⟩ := h'
+        exact ⟨u, List.mem_reverse.mp hu, hfu⟩
+      · exact .inr (hlast ▸ h')
+  | cons _ hv _ _ _ _ henvs hfirst hlast hvalues _ _ _ _ ih =>
+      subst hv
+      have hfields := evalFields_folds hvalues henvs ih (S := _) (fun f hf => hfirst ▸ hf)
+      intro f hf
+      have h' := hfields f hf
+      rw [Env.folds_consAnonList, List.mem_append] at h'
+      rw [Env.folds_consAnon, List.mem_append]
+      rcases h' with h' | h'
+      · left
+        simp only [Value.folds, Values.folds_eq_flatMap, List.mem_cons, List.mem_flatMap] at h' ⊢
+        obtain ⟨u, hu, hfu⟩ := h'
+        exact .inr ⟨u, List.mem_reverse.mp hu, hfu⟩
+      · exact .inr (hlast ▸ h')
+
 /-- The arguments of a call, evaluated in sequence and held, add no hidden lifetime. -/
 theorem EvalOp.chain_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value} (h0 : Ωs 0 = Ω)
@@ -142,6 +273,28 @@ theorem EvalOp.chain_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         by simp [List.range_succ]
       rw [he] at ha
       exact hstep a ha
+
+/-- The arguments of a call, evaluated in sequence and held, keep the folded values. -/
+theorem EvalOp.chain_folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value} (h0 : Ωs 0 = Ω)
+    (hchain : ∀ k < ops.length, ∀ op_k, ops[k]? = some op_k →
+      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)) op_k (υs k)
+        (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) :
+    ∀ k ≤ ops.length, ∀ f ∈ Ω.folds,
+      f ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).folds := by
+  intro k
+  induction k with
+  | zero =>
+      intro _ f hf
+      simpa [h0] using hf
+  | succ k ih =>
+      intro hk f hf
+      have hstep := EvalOp.folds_mem
+        (hchain k (by omega) ops[k] (List.getElem?_eq_getElem (by omega))) f (ih (by omega) f hf)
+      have he : ((List.range (k + 1)).map υs).reverse = υs k :: ((List.range k).map υs).reverse :=
+        by simp [List.range_succ]
+      rw [he]
+      exact hstep
 
 theorem Env.iterate_outFrames_succ (k : Nat) (Ω : Env) :
     Env.outFrames^[k + 1] Ω = Env.outFrames^[k] Ω.outFrames :=
@@ -200,9 +353,20 @@ theorem BC.LftCtx.substLifetimesTight_thaw (σ : Lifetime → Lifetime) (Ξ : BC
   · simp [BC.LftCtx.thaw, BorrowCheck.BC.LftCtx.substLifetimes]
   · rfl
 
+/-- The kill-steps of the step's own invariant (`frozen_kill_steps`, the disjunct outside the
+    current frame), at every depth, thawed: the borrows whose initial lifetime is not frozen. Reads the invariant's
+    `Env.hctx` into the thawed carry context `Env.hctx Γ.thaw Ω`. -/
+theorem Env.SimInvariant.callerKillSteps_thaw {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : Env.SimInvariant D Δ Γ [] Ω) (F : Finset Lifetime)
+    (hFh : ∀ a ∈ F, a ∉ Ω.hidden) (k : Nat) :
+    Env.CallerKillSteps D Δ Γ.thaw (F \ Γ.frozen) (Env.hctx Γ.thaw Ω) (Env.outFrames^[k] Ω) :=
+  ((Env.SimInvariant.callerKillSteps h F (by simpa only [Env.consAnonList_nil] using hFh)
+    ).iterate_outFrames k).mono_ctx (Env.hctx_le_thaw Γ Ω)
+    fun _ ha _ => Finset.mem_sdiff.mp ha
+
 /-- No tracked lifetime, no obligation. -/
 theorem Env.CallerKillSteps.empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {Ω : Env} : Env.CallerKillSteps D Δ Γ ∅ X Ω :=
+    {Θ : BC.LftCtx} {Ω : Env} : Env.CallerKillSteps D Δ Γ ∅ Θ Ω :=
   fun _ _ _ _ _ _ _ _ _ _ hF => absurd hF (Finset.notMem_empty _)
 
 /-- The carried covers of the frames below the current one are carried covers of the frames below
@@ -223,36 +387,45 @@ theorem Env.KillCarry.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset L
     {Ξ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) [hc : LftSubstCompat σ Ξ.thaw]
     (hsep : LftSubstSep σ Ω.hidden) (N : Finset Lifetime)
     (hpre : ∀ a, a ∉ N → σ a ∈ L → σ a = a)
-    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N Ω.hidden (Env.outFrames^[k] Ω))
-    (hnewR : ∀ k, Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) N (Env.outFrames^[k] Ω)) :
+    (hnew : ∀ k, Env.CallerKillSteps D Δ Ξ.thaw N (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω))
+    (hnewR : ∀ k, Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) N (Env.outFrames^[k] Ω))
+    (hfixL : ∀ a ∈ L, σ a = a) :
     Env.KillCarry D Δ L Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) := by
-  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
+  obtain ⟨hcW, hleW, -, -⟩ := Env.hctx_subst_of_extend (σ := σ) (Γ := Ξ.thaw) (Ω := Ω)
+    ⟨LftSubstCompat.extend_sep (fun c hc => absurd hc List.not_mem_nil) hsep, by
+      rw [Env.hidden_substLifetimes]
+      exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
+        (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+  rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
+  have hpreF : ∀ {F : Finset Lifetime}, F ⊆ L → ∀ a, σ a ∈ F → a ∈ F ∪ N := by
+    intro F hF a ha
+    by_cases haN : a ∈ N
+    · exact Finset.mem_union_right _ haN
+    · refine Finset.mem_union_left _ ?_
+      rw [← hpre a haN (hF ha)]
+      exact ha
+  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_⟩
+  rotate_right
+  · rw [Env.iterate_outFrames_substLifetimes, rename_bindings] at hm
+    obtain ⟨⟨b, v⟩, hp, he⟩ := List.mem_map.mp hm
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [Value.initLfts_substLifetimes]
+    intro a ha
+    obtain ⟨a₀, ha₀, rfl⟩ := Finset.mem_image.mp ha
+    rcases Finset.mem_union.mp (h x v hp ha₀) with hF₀ | hR
+    · exact Finset.mem_union_left _ (by rw [hfixL a₀ (hF hF₀)]; exact hF₀)
+    · exact Finset.mem_union_right _
+        (Env.reach_substLifetimes_of (fun b hb => by rw [hfixL b (hF hb)]; exact hb) hR)
   swap
-  · have hcG : LftSubstCompat σ (Ξ.thaw.extend Ω.hidden []) :=
-      LftSubstCompat.extend_sep (fun c hc => absurd hc List.not_mem_nil) hsep
-    have hctx : BC.LftCtx.substLifetimesTight σ (Ξ.thaw.extend Ω.hidden []) =
-        (BC.LftCtx.substLifetimesTight σ Ξ.thaw).extend (Ω.hidden.map σ) [] :=
-      LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
-        (fun c hc => absurd hc List.not_mem_nil) hsep
-    have h' := (h.union (hnewR k)).substCompat σ (F := F) (fun a ha => by
-      by_cases haN : a ∈ N
-      · exact Finset.mem_union_right _ haN
-      · refine Finset.mem_union_left _ ?_
-        rw [← hpre a haN (hF ha)]
-        exact ha)
-    rw [hctx, BC.LftCtx.substLifetimesTight_thaw] at h'
-    rw [Env.hidden_substLifetimes, Env.iterate_outFrames_substLifetimes]
-    exact h'
-  have h' := (h.union (hnew k)).substCompat σ hsep (F := F) (fun a ha => by
-      by_cases haN : a ∈ N
-      · exact Finset.mem_union_right _ haN
-      · refine Finset.mem_union_left _ ?_
-        rw [← hpre a haN (hF ha)]
-        exact ha)
+  · have h' := (h.union (hnewR k)).substCompat (hcG := hcW) σ (F := F) (hpreF hF)
+    rw [Env.iterate_outFrames_substLifetimes]
+    exact h'.mono hleW (Finset.Subset.refl _)
+  have h' := (h.union (hnew k)).substCompat (hcΘ := hcW) σ (F := F) (hpreF hF)
     (fun _ _ => Finset.notMem_empty _)
   rw [BC.LftCtx.substLifetimesTight_thaw] at h'
-  rw [Env.hidden_substLifetimes, Env.iterate_outFrames_substLifetimes]
-  exact h'
+  rw [Env.iterate_outFrames_substLifetimes]
+  exact h'.mono_ctx hleW fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
 
 /-- **The carry across an injective renaming fixing the kept lifetimes**
     (Reorg-SubstLifetimes, the normalization of a reveal, Reorg-RenameHidden). -/
@@ -263,7 +436,7 @@ theorem Env.KillCarry.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
   have : LftSubstCompat σ Ξ.thaw := LftSubstCompat.of_injective hinj
   Env.KillCarry.substCompat σ (fun _ _ _ he => hinj he) ∅
     (fun _ _ ha => hinj (hfix _ ha)) (fun _ => Env.CallerKillSteps.empty)
-    fun _ => Env.RevealPayload.empty
+    (fun _ => Env.RevealPayload.empty) hfix
 
 /-- **The carry across a collapse** (Reorg-CollapseLifetimes of `α` onto `β`, `Γ ⊢ α = β`, `α`
     not frozen, neither hidden). The kill-steps and the covers follow the collapse morphism; a
@@ -273,7 +446,8 @@ theorem Env.KillCarry.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
 theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ : BC.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime} (hmap : σ α = β)
     (heq : BC.LftEq Γ (some α) (some β)) (hnot : α ∉ Γ.frozen) (hfix : ∀ a ≠ α, σ a = a)
-    (hαH : α ∉ Ω.hidden) (hβH : β ∉ Ω.hidden) (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hαH : α ∉ Ω.hidden) (hβH : β ∉ Ω.hidden) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hL : L ⊆ Γ.frozen) :
     Env.KillCarry D Δ L Γ Ω (BC.LftCtx.substLifetimes σ Γ) (Ω.substLifetimes σ) := by
   have heq' : BC.LftEq Γ.thaw (some α) (some β) :=
     ⟨(BC.Ctx.Le.thaw_self Γ).lftLe heq.1, (BC.Ctx.Le.thaw_self Γ).lftLe heq.2⟩
@@ -281,15 +455,16 @@ theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Life
   obtain ⟨hfixH, hpreH⟩ := collapse_fixesHidden hmap hfix hαH hβH
   refine Env.KillCarry.substCompat σ (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη)))
     {α} (fun a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) (fun k => ?_)
-    fun k => ?_
-  · have h := Env.SimInvariant.callerKillSteps_thaw hinv {α} k
+    (fun k => ?_) fun a ha => hfix a fun he => hnot (he ▸ hL ha)
+  · have h := Env.SimInvariant.callerKillSteps_thaw hinv {α}
+      (fun a ha => by rwa [Finset.mem_singleton.mp ha]) k
     rwa [Finset.sdiff_eq_self_of_disjoint (Finset.disjoint_singleton_left.mpr hnot)] at h
   · have horc : Env.OuterRevealedCovered D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
     exact ((horc.revealPayload fun a ha => by
         obtain rfl := Finset.mem_singleton.mp ha
         exact ⟨hnot, hαH⟩).iterate_outFrames k).mono
-      (BC.Ctx.Le.extend_thaw Γ Ω.hidden) (Finset.Subset.refl _)
+      (Env.hctx_le_thaw Γ Ω) (Finset.Subset.refl _)
 
 /-- **The carry of `Eval-Call-Body-Return`**, from the carry of the body one frame deeper. The
     arguments keep the outer frames and add no hidden lifetime, the callee's entry has the
@@ -313,26 +488,38 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     (hr_out : Ω_r.outFrames = Ω_b.outFrames)
     (hfin_out : Ω''.outFrames = Ω_r.popFrame.outFrames)
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
-    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live) :
+    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live)
+    (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors) :
     Env.KillCarry D Δ Γ.frozen Γ Ω Γ Ω'' := by
   have hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames := by
     rw [hfin_out, popFrame_outFrames, hr_out, Env.outFrames_eq_of_afterCurFrame hrest_out]
-  have hle_e := BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
-    he_live'
-  have hle_b := BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
-    hfin_live hfin_live'
+  have hle_e : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ_e.thaw Ω_e) :=
+    Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
+      he_live') fun ζ η h _ => .inl (he_anc (ζ, η) h)
+  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
+    Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
+      hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
   have hL : ∀ {F : Finset Lifetime}, F ⊆ Γ.frozen → F ⊆ Γ.live :=
     fun hF => hF.trans fun _ ha => Γ.frozenLive ha
-  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_⟩
+  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_⟩
+  rotate_right
+  · have h_e : Env.OuterFrz F (k + 1) Ω_e := fun y v hm' => by
+      simp only [Function.iterate_succ_apply, he_out, hargs_out] at hm' h
+      exact (h y v (by simpa only [Function.iterate_succ_apply] using hm')).trans
+        (Finset.union_subset_union subset_rfl (Env.reach_mono_of_anchors subset_rfl he_anc))
+    have h_b := hbody.frz (k + 1) F (hL hF) h_e
+    simp only [Function.iterate_succ_apply, hfin] at hm h_b
+    exact (h_b x v' hm).trans
+      (Finset.union_subset_union subset_rfl (Env.reach_mono_of_anchors subset_rfl hfin_anc))
   swap
-  · have h_e : Env.RevealPayload D Δ (Γ_e.thaw.extend Ω_e.hidden []) F
+  · have h_e : Env.RevealPayload D Δ (Env.hctx Γ_e.thaw Ω_e) F
         (Env.outFrames^[k + 1] Ω_e) := by
       rw [Env.iterate_outFrames_succ, he_out]
       exact (h.iterate_of_outFrames_eq hargs_out k).mono hle_e (Finset.Subset.refl _)
     have h_b := hbody.2 (k + 1) F (hL hF) h_e
     rw [Env.iterate_outFrames_succ] at h_b
     exact (h_b.iterate_of_outFrames_eq hfin k).mono hle_b (Finset.Subset.refl _)
-  have h_e : Env.CallerKillSteps D Δ Γ_e.thaw F Ω_e.hidden (Env.outFrames^[k + 1] Ω_e) := by
+  have h_e : Env.CallerKillSteps D Δ Γ_e.thaw F (Env.hctx Γ_e.thaw Ω_e) (Env.outFrames^[k + 1] Ω_e) := by
     rw [Env.iterate_outFrames_succ, he_out]
     exact (h.iterate_congr_outFrames hargs_out k).mono_ctx hle_e
       fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩

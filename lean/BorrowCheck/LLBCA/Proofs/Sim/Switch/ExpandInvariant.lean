@@ -5,6 +5,8 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
@@ -1911,12 +1913,12 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     Env.wellFormed_read_at hwf.bindingsWf h
   have hhid : (Ω.expandFn s c).hidden = Ω.hidden := Env.hidden_expandFn s c Ω
   refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro p hp
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.WellFormed.expandFn hD hsym s c (hwf.bindingsWf q hq) (hal q hq) (hg.mem hq)
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_mutLoan hx.symm hy
@@ -1934,7 +1936,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
         v_cur.expandFn s c, Or.inr ⟨τ_c.expandFn s c, ?_⟩, hrel.1,
         hrel.2.expandRec hD s c hwb.2.2.2.2.1.toL hwb.2.2.2.2.1.closed⟩
       simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p_00, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
@@ -1948,7 +1950,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       τs.map (BC.Value.expandFn s c), ?_, hrel.1,
       hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
@@ -1963,7 +1965,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1979,7 +1981,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1997,7 +1999,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
       hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, τs₀, τ_f_00, τ_f₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -2014,7 +2016,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
       hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
@@ -2031,7 +2033,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
     · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f_00, τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -2061,7 +2063,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     rw [Value.mutBorrowId_expand hy] at hl
     rw [Value.mutBorrowId_expand hy'] at hl'
     rw [hwf.borrowUnique hry hry' hl hl']
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.expand_eq_shrBorrow hx.symm hy
@@ -2507,8 +2509,8 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftC
     Env.OuterFramesFrozen K (Ω.expandFn s c) ∧ Env.HiddenPinned Γ (Ω.expandFn s c) ∧
       Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillSteps D Δ Γ (Ω.expandFn s c) := by
   obtain ⟨hp, hl, hf⟩ := h
-  rw [Env.HiddenPinned.iff_pre] at hp
-  rw [Env.FrozenKillSteps.iff_pre] at hf
+  have hA : ∀ p, p ∈ (Ω.expandFn s c).anchors ↔ p ∈ Ω.anchors := fun p => by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
   have hD := hwal.declsWf
   have hH := Env.hidden_expandFn s c Ω
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -2525,38 +2527,40 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftC
     rcases Finset.mem_union.mp ha with ha | ha
     · exact h0 (Finset.mem_union_left _ (BC.Value.mem_lifetimes_expandFn s c _ ha))
     · exact h0 (Finset.mem_union_right _ ha)
-  · refine Env.HiddenPinned.iff_pre.mpr ?_
-    intro x v' hm
+  · intro x v' hm
     rw [Env.expand_bindings] at hm
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
     obtain ⟨hb, rfl⟩ := Prod.mk.inj he
     have hq' : (BC.Binder.named x, q.2) ∈ Ω.bindings := by
       rw [← hb]
       exact hq
-    rw [hH, Value.initLfts_expandFn]
+    rw [hH, Value.initLfts_expandFn, Env.prot_congr_perm (Ω' := Ω) rfl fun p => by
+      simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map,
+        Value.folds_expandFn]]
     exact hp x q.2 hq'
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl⟩ :=
       Value.expand_eq_pinnedMutBorrow hx.symm hy
     obtain ⟨π_l, vis, α_l, τ_f, τs, hml, hs, ht⟩ := hl π' ℓ α₀ β_c τ_p₀_0 τ_p₀ τ_c₀ v₀ hry
-    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read hry
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
     obtain ⟨p', P'⟩ := π'
     have hgv : v₀.GuardsAgree s c :=
       hg.read (hry.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
-    rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+    rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     refine ⟨Env.trPath s Ω π_l, vis, α_l, τ_f.expandFn s c, τs.map (BC.Value.expandFn s c),
       ?_, ?_, ?_⟩
     · simpa only [Value.expandFn] using hml.expandFn (s := s) (c := c)
     · exact BC.Subtype.expandRec hD s c hs hwb.2.2.2.2.1.toL (hwb.2.2.2.2.1.closed _)
     · exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
-  · refine Env.FrozenKillSteps.iff_pre.mpr ?_
-    rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+  · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
     obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
-    rw [hH, Env.outsideCurFrame_expandFn] at hcond
-    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π' α₀ := by
-      refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReadsHeader
+    rw [Env.prot_congr_perm rfl hA, hH, Env.outsideCurFrame_expandFn] at hcond
+    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain π' α₀ := by
+      refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.of_prefixReadsHeader
+        (fun η h => by
+          rwa [Env.chain_congr_perm (fun x => by rw [hH]) hA α₀])
         (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
       have htr := Env.trPath_append (s := s) hrQ (e :: S)
       have hπ' : π' = (⟨π'.pos, Q⟩ : Path) ++ (e :: S) := by
@@ -2617,11 +2621,11 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftC
                 ⟨x, r, hbr, hvQ⟩, .base hl hQr, hη, hυ₀, hv₀⟩
     obtain ⟨hn, hs⟩ := hf π' ℓ α₀ α τ_p₀_0 τ_p₀ v₀
       ⟨hry, fun hv => hnv (Env.VisiblePath.expandFn hry hv), hcond, hfold₀⟩
-    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read hry
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
     obtain ⟨p', P'⟩ := π'
     have hgv : v₀.GuardsAgree s c :=
       hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
-    rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)]
+    rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     exact ⟨fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hn (hα.imp_right hnh)),
       fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hs hα)⟩
 
@@ -2730,13 +2734,33 @@ theorem Env.OuterRevealedCovered.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     h x r Q₀ e R y d u hmem₀ hvis₀ hy hct₀ hyd hu₀ hfree₀ hmb₀ ⟨a, ha, hfz, hh⟩
   obtain ⟨i, hri⟩ := Env.OuterRevealedCovered.envRead hmem₀ hy hyd hw₁
   have hgw : w.GuardsAgree s c := hg.read hri
-  obtain ⟨Αw, hwfw⟩ := hwal.toWellFormed.wellFormed_read hri
+  obtain ⟨Αw, hwfw⟩ := hwal.toWellFormed.wellFormed_read_hctx hri
   refine ⟨Value.trProjs s d R₁, Value.trProjs s w R₂, w.expandFn s c, ?_, hw₁.expandFn, Α,
     inside, ?_⟩
   · rw [← htrR, hR, Value.trProjs_append hw₁]
-  · rw [Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω), Value.toBC_expand s c w hgw]
+  · rw [(Env.hctx_expandFn (Γ := Γ) s c Ω), Value.toBC_expand s c w hgw]
     exact BC.Forgettable.expandRec hD s c hf (hwfw.weak hD).toBCWF.toL
       (hwfw.weak hD).toBC_closed
+
+/-- Simplification keeps `var_frozen`: a type-variable payload of the simplified environment is
+    the simplification of a payload of the original (`Read.of_expand_tr`). -/
+theorem Env.VarPayloadsFrozen.expandFn {Γ : LftCtx} {Ω : Env} (s : SymbolId) (c : Bool)
+    (h : Env.VarPayloadsFrozen Γ Ω) : Env.VarPayloadsFrozen Γ (Ω.expandFn s c) := by
+  intro b hb P name w hr
+  rw [Env.expand_bindings, List.mem_map] at hb
+  obtain ⟨⟨b₀, v⟩, hv, rfl⟩ := hb
+  obtain ⟨P', y, hy, hx, hng, -⟩ := Read.of_expand_tr hr
+  cases y with
+  | var name' w₀ =>
+      simp only [Value.expandFn, Value.var.injEq] at hx
+      obtain ⟨rfl, rfl⟩ := hx
+      exact Value.Frozen.expandFn s c w₀ (h _ hv hy)
+  | ifThenElse s' b' w' τ₀ τ =>
+      by_cases hs : s' = s
+      · subst hs; exact (hng b' w' τ₀ τ rfl).elim
+      · simp [Value.expandFn, Ne.symm hs] at hx
+  | bot v τ => cases v <;> simp [Value.expandFn] at hx
+  | _ => simp [Value.expandFn] at hx
 
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
@@ -2750,7 +2774,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨hof, hhp, hpl, hfks⟩ :=
     Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen.stored
       ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps.1⟩
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := by
+      simpa [Env.consAnonList] using
+        (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
+    ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -2763,7 +2790,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-    simp only [Env.consAnonList_nil, Env.wfCtx_congr (Env.hctx_expandFn (Γ := Γ) s c Ω)] at hinv ⊢
+    simp only [Env.consAnonList_nil, id (Env.hctx_expandFn (Γ := Γ) s c Ω)] at hinv ⊢
     exact (hinv.core.anonDroppable hq hb).expandFn hD s c
       ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)
   · rw [Env.consAnonList_nil]

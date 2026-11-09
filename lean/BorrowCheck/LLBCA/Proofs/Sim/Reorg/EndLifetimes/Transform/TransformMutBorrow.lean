@@ -130,6 +130,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     /- `subtypeBack` is pinned at `∅`, so the contents' step back holds at BC's
        filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
@@ -182,7 +183,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.mutBorrow ℓ α₀ α τ_p_0 τ_p target, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun hwf hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefMutBorrow hv hP hallow hinner =>
@@ -487,6 +488,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .refl (by simp [Value.toBC])
     sharedView := h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
     placeEval := ?_
@@ -531,7 +533,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun hwf hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefPinnedMutBorrow hv hP hallow hinner =>

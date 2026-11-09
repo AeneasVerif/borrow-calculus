@@ -203,7 +203,7 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option A
 /-- The values of an operand stack are well formed at `∅`. -/
 theorem Values.WellFormed.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList vs.reverse Ω)) :
-    Values.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
+    Values.WellFormed D Δ (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
   Values.WellFormed.of_get (fun i hi => by
     apply hwf.bindingsWf
       ((.anon : Binder), vs[i])
@@ -238,7 +238,7 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
     (hvalueWf : (Value.adt T n c αs τargs vs [] ζ φ).WellFormed D Δ
-      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅)
+      (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) ∅)
     (hvalueLive : (Value.adt T n c αs τargs vs [] ζ φ).AllValidLifetimes
       (Γ.extend (Env.consAnonList vs.reverse Ω).hidden [])) :
     Env.WellFormedAndLive D Δ Γ
@@ -248,12 +248,12 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     exact BC.LftCtx.extend_nil_congr Γ (fun a => by
       simp [Env.hidden_consAnon, Env.hidden_consAnonList, Value.hidden,
         Values.hidden_eq_flatMap, or_comm])
-  have hW : Env.wfCtx Γ (Env.consAnon (.adt T n c αs τargs vs [] ζ φ) Ω) =
-      Env.wfCtx Γ (Env.consAnonList vs.reverse Ω) :=
-    Env.wfCtx_congr (Env.hctx_consAnon_adt_nil Γ T n c αs τargs vs ζ φ Ω)
+  have hW : Env.hctx Γ (Env.consAnon (.adt T n c αs τargs vs [] ζ φ) Ω) =
+      Env.hctx Γ (Env.consAnonList vs.reverse Ω) :=
+    id (Env.hctx_consAnon_adt_nil Γ T n c αs τargs vs ζ φ Ω)
   have hpairs : (Env.consAnon (Value.adt T n c αs τargs vs [] ζ φ) Ω).ReservedPairs D Δ
-      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+      (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
         intro he
@@ -399,7 +399,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   have hvsWf := Values.WellFormed.of_stack hwf
   have hvalueWf :
       (Value.adt T n true none τargs vs [] none false).WellFormed D Δ
-        (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ := by
+        (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) ∅ := by
     have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
       fun τ hτ => (hτargsWf τ hτ).toL
     have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=

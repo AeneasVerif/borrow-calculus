@@ -355,4 +355,103 @@ theorem FrameTransport.of_outFrames_eq {Ω Ω' : Env} (h : Ω'.outFrames = Ω.ou
   rw [h]
   exact FrameTransport.refl _
 
+/-! ### Transport up to a renaming of the initial lifetimes
+
+`FrameTransport` keeps the initial lifetimes BC sees. Under `outer_frozen` in `Γ^Ω` an outer
+initial lifetime may be a frozen hidden one (`Env.frz`), which a renaming fixing only the frozen
+lifetimes of the stored context may move (`reports/bc3-assess-subst-shrink.md` Q4).
+`FrameTransportOn F` allows a renaming `ρ` of the initial lifetimes that fixes `F`. -/
+
+/-- Proof-only: `NamedImage` with the initial lifetimes renamed along `ρ`. -/
+def NamedImageR (ρ : Lifetime → Lifetime) (p q : Binder × Value) : Prop :=
+  p.1 = q.1 ∧ (p.1 ≠ .anon → ViewImage p.2.toBC q.2.toBC ∧ q.2.initLfts = p.2.initLfts.image ρ)
+
+theorem NamedImage.toR {p q : Binder × Value} (h : NamedImage p q) : NamedImageR id p q :=
+  ⟨h.1, fun hn => ⟨(h.2 hn).1, by rw [(h.2 hn).2, Finset.image_id]⟩⟩
+
+theorem NamedImageR.trans {ρ₁ ρ₂ : Lifetime → Lifetime} {p q r : Binder × Value}
+    (h₁ : NamedImageR ρ₁ p q) (h₂ : NamedImageR ρ₂ q r) : NamedImageR (ρ₂ ∘ ρ₁) p r := by
+  refine ⟨h₁.1.trans h₂.1, fun hp => ?_⟩
+  obtain ⟨hto₁, hi₁⟩ := h₁.2 hp
+  obtain ⟨hto₂, hi₂⟩ := h₂.2 (h₁.1 ▸ hp)
+  exact ⟨hto₁.trans hto₂, by rw [hi₂, hi₁, Finset.image_image]⟩
+
+/-- Proof-only: `ρ` only moves lifetimes outside `F`, to lifetimes outside `F` (it fixes `F`, and
+    no lifetime outside `F` is moved into it). -/
+def MovesOutside (F : Finset Lifetime) (ρ : Lifetime → Lifetime) : Prop :=
+  ∀ a, ρ a ≠ a → a ∉ F ∧ ρ a ∉ F
+
+theorem MovesOutside.id (F : Finset Lifetime) : MovesOutside F id :=
+  fun _ h => absurd rfl h
+
+theorem MovesOutside.fix {F : Finset Lifetime} {ρ : Lifetime → Lifetime} (h : MovesOutside F ρ)
+    {a : Lifetime} (ha : a ∈ F) : ρ a = a := by
+  by_contra hne
+  exact (h a hne).1 ha
+
+/-- A lifetime moved into `F` was already there. -/
+theorem MovesOutside.mem_of_image {F : Finset Lifetime} {ρ : Lifetime → Lifetime}
+    (h : MovesOutside F ρ) {a : Lifetime} (ha : ρ a ∈ F) : ρ a = a := by
+  by_contra hne
+  exact (h a hne).2 ha
+
+theorem MovesOutside.comp {F : Finset Lifetime} {ρ₁ ρ₂ : Lifetime → Lifetime}
+    (h₁ : MovesOutside F ρ₁) (h₂ : MovesOutside F ρ₂) : MovesOutside F (ρ₂ ∘ ρ₁) := by
+  intro a hne
+  simp only [Function.comp_apply] at hne ⊢
+  by_cases h₁a : ρ₁ a = a
+  · rw [h₁a] at hne ⊢
+    exact h₂ a hne
+  · refine ⟨(h₁ a h₁a).1, ?_⟩
+    by_cases h₂a : ρ₂ (ρ₁ a) = ρ₁ a
+    · rw [h₂a]
+      exact (h₁ a h₁a).2
+    · exact (h₂ _ h₂a).2
+
+theorem MovesOutside.mono {F F' : Finset Lifetime} {ρ : Lifetime → Lifetime} (hF : F' ⊆ F)
+    (h : MovesOutside F ρ) : MovesOutside F' ρ :=
+  fun a hne => ⟨fun ha => (h a hne).1 (hF ha), fun ha => (h a hne).2 (hF ha)⟩
+
+/-- A proof-only certificate as `FrameTransport`, up to a renaming of the initial lifetimes that
+    only moves lifetimes outside `F`. -/
+structure FrameTransportOn (F : Finset Lifetime) (Ω Ω' : Env) : Prop where
+  frames : Ω.frames = Ω'.frames
+  bindings : ∃ ρ : Lifetime → Lifetime, MovesOutside F ρ ∧
+    List.Forall₂ (NamedImageR ρ) Ω.bindings Ω'.bindings
+
+theorem FrameTransport.toOn {Ω Ω' : Env} (h : FrameTransport Ω Ω') (F : Finset Lifetime) :
+    FrameTransportOn F Ω Ω' :=
+  ⟨h.frames, id, MovesOutside.id F, h.bindings.imp fun _ _ hp => hp.toR⟩
+
+theorem FrameTransportOn.refl {F : Finset Lifetime} (Ω : Env) : FrameTransportOn F Ω Ω :=
+  (FrameTransport.refl Ω).toOn F
+
+theorem FrameTransportOn.trans {F : Finset Lifetime} {Ω Ω₁ Ω₂ : Env}
+    (h₁ : FrameTransportOn F Ω Ω₁) (h₂ : FrameTransportOn F Ω₁ Ω₂) :
+    FrameTransportOn F Ω Ω₂ := by
+  obtain ⟨ρ₁, hρ₁, hb₁⟩ := h₁.bindings
+  obtain ⟨ρ₂, hρ₂, hb₂⟩ := h₂.bindings
+  refine ⟨h₁.frames.trans h₂.frames, ρ₂ ∘ ρ₁, hρ₁.comp hρ₂, ?_⟩
+  clear hρ₁ hρ₂
+  have key : ∀ {xs ys zs : List (Binder × Value)}, List.Forall₂ (NamedImageR ρ₁) xs ys →
+      List.Forall₂ (NamedImageR ρ₂) ys zs → List.Forall₂ (NamedImageR (ρ₂ ∘ ρ₁)) xs zs := by
+    intro xs ys zs h h'
+    induction h generalizing zs with
+    | nil => cases h'; exact .nil
+    | cons hp _ ih =>
+        cases h' with
+        | cons hq ht => exact .cons (hp.trans hq) (ih ht)
+  exact key hb₁ hb₂
+
+theorem FrameTransportOn.mono {F F' : Finset Lifetime} {Ω Ω' : Env} (hF : F' ⊆ F)
+    (h : FrameTransportOn F Ω Ω') : FrameTransportOn F' Ω Ω' :=
+  let ⟨ρ, hρ, hb⟩ := h.bindings
+  ⟨h.frames, ρ, hρ.mono hF, hb⟩
+
+theorem FrameTransportOn.outFrames {F : Finset Lifetime} {Ω Ω' : Env}
+    (h : FrameTransportOn F Ω Ω') : FrameTransportOn F Ω.outFrames Ω'.outFrames :=
+  let ⟨ρ, hρ, hb⟩ := h.bindings
+  let ⟨hf, hb'⟩ := related_outFrames h.frames hb
+  ⟨hf, ρ, hρ, hb'⟩
+
 end BorrowCheck.LLBCA.Call

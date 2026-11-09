@@ -5,8 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -52,10 +50,11 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
     to the original environment; no shared-typing-to-ordinary-subtyping
     implication is assumed. -/
 theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {Γ₀ Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
-    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ₀ Ω)
+    (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false (some (αs, θ₀)) τs vs [] none φ))
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false (some (αs, θ₀)) τs vs [] none φ))
@@ -112,8 +111,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
             (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
-            (hΩ.mutBorrowLinked_of_envRead hr_i)
-            (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
+            (hΩ.mutBorrowLinked_of_envRead_le hcl hr_i)
+            (hΩ.sharedBorrowLinked_of_envRead_le hcl hr_i) hvalid_i hal_i hD
             (fun η hη => hHL η (by
               simp only [Value.hidden, List.nil_append]
               exact Values.mem_hidden_of_getElem hiSource hη))

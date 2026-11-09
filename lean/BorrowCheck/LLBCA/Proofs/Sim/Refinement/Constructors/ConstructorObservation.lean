@@ -631,10 +631,10 @@ theorem PlaceEval.constructor_observation_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v P k out π) (hP : P = [])
-    (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v τ)
-    (htl : τ.AllValidLifetimes (Env.wfCtx Γ Ω)) (hh : τ.ConstructorHead) :
-    SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) out τ := by
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v P k out π) (hP : P = [])
+    (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ)
+    (htl : τ.AllValidLifetimes (Env.hctx Γ Ω)) (hh : τ.ConstructorHead) :
+    SharedSubtypeVT D Δ (Env.hctx Γ Ω) out τ := by
   induction hp with
   | ifThenElse hv hp ih =>
       cases hv
@@ -653,36 +653,36 @@ theorem PlaceEval.constructor_observation_forward
       cases hv
       exact ih hP (hr.append (Read.shrLoan rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
-          (hwf.allLive_read_wfCtx hr) htl hh)
+          (hwf.allLive_read_hctx hr) htl hh)
   | enterVirtualMutLoan hv hk hp ih =>
       cases hv
       exact ih hP (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
-          (hwf.allLive_read_wfCtx hr) htl hh)
+          (hwf.allLive_read_hctx hr) htl hh)
   | enterFakeMutLoan hv hp ih =>
       cases hv
       exact ih hP (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
-          (hwf.allLive_read_wfCtx hr) htl hh)
+          (hwf.allLive_read_hctx hr) htl hh)
   | enterVirtualBottom hv hp ih =>
       cases hv
       exact ih hP (hr.append (Read.bot rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
-          (hwf.allLive_read_wfCtx hr) htl hh)
+          (hwf.allLive_read_hctx hr) htl hh)
   | enterReservedLoan hv hk hp ih =>
       cases hv
       exact ih hP (hr.append (Read.resLoan rfl rfl (.base rfl rfl)))
-        (hs.constructor_reserved_child rfl (hwf.allLive_read_wfCtx hr) htl hh
+        (hs.constructor_reserved_child rfl (hwf.allLive_read_hctx hr) htl hh
           (hs.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)))
   | enterActivatedResLoan hv hp ih =>
       cases hv
       exact ih hP (hr.append (Read.activatedResLoan rfl rfl (.base rfl rfl)))
-        (hs.constructor_reserved_child rfl (hwf.allLive_read_wfCtx hr) htl hh
+        (hs.constructor_reserved_child rfl (hwf.allLive_read_hctx hr) htl hh
           (hs.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)))
   | enterActivatedResBorrow hv hp ih =>
       cases hv
       exact ih hP (hr.append (Read.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (hs.constructor_reserved_child rfl (hwf.allLive_read_wfCtx hr) htl hh
+        (hs.constructor_reserved_child rfl (hwf.allLive_read_hctx hr) htl hh
           (hs.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)))
   | cyclicMutLoan hv hb hp ih =>
       cases hv
@@ -690,7 +690,7 @@ theorem PlaceEval.constructor_observation_forward
         (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hwf.declsWf htl hh
       have hrchild := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf
-      obtain ⟨Α, hlw⟩ := hwf.toWellFormed.wellFormed_read_wfCtx hr
+      obtain ⟨Α, hlw⟩ := hwf.toWellFormed.wellFormed_read_hctx hr
       obtain ⟨π_b', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v', hb', ht⟩ := hwf.cmlToCmbH hr
       have hπ := hwf.cmbUnique hb hb'
       subst π_b'

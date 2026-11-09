@@ -166,6 +166,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := Values.hiddenLive_set hlookup h.hiddenLive
     subtypeBack := by
       simp only [Value.toBC]
       exact .tuple rfl rfl (by simp) (fun j hj => by
@@ -244,7 +245,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.tuple (vs.set i target), π, .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, Values.hiddenLive_set hlookup h.hiddenLive hHL,
             fun hview =>
               h.tuple_sharedView hD hlookup htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
@@ -273,7 +274,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hcomponent
           exact ⟨out, π_out,
             .fieldTuple rfl htargetComponent rfl hinner,
-            fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+            Value.PlaceKept.refl _⟩
     | fieldAdt hroot hcomponentLookup hP hinner =>
         simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
@@ -406,7 +407,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           .fieldTuple rfl htargetComponent rfl hinner,
           rfl, .refl rfl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
-            fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩⟩
+            Value.PlaceKept.refl _⟩⟩
   · constructor
     intro Q visR ℓ α inner hread
     rcases hread.tuple_root_or_field with
@@ -773,6 +774,9 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := fun hl => List.forall_mem_append.mpr
+      ⟨(List.forall_mem_append.mp hl).1,
+        Values.hiddenLive_set hlookup h.hiddenLive (List.forall_mem_append.mp hl).2⟩
     subtypeBack :=
       Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl Γ)
     sharedView := h.adt_sharedView hD hlookup htargetWf
@@ -846,7 +850,9 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         subst out
         exact ⟨.adt T n? cons αs τs (vs.set i target) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool), π,
           .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, List.forall_mem_append.mpr
+              ⟨(List.forall_mem_append.mp hHL).1,
+                Values.hiddenLive_set hlookup h.hiddenLive (List.forall_mem_append.mp hHL).2⟩,
             fun hview =>
               h.adt_sharedView hD hlookup htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
@@ -875,7 +881,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hcomponent
           exact ⟨out, π_out,
             .fieldAdt rfl htargetComponent rfl hinner,
-            fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+            Value.PlaceKept.refl _⟩
     | fieldTuple hroot hcomponentLookup hP hinner =>
         simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
@@ -1008,7 +1014,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           .fieldAdt rfl htargetComponent rfl hinner,
           rfl, .refl rfl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
-            fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩⟩
+            Value.PlaceKept.refl _⟩⟩
   · constructor
     intro Q visR ℓ α inner hread
     rcases hread.adt_root_or_field with

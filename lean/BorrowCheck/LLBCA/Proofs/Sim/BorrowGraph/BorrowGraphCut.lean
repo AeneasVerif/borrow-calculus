@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

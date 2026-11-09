@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Parametric.BCWeakening
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+attribute [local semireducible] BorrowCheck.LLBCA.Env.hctx
 
 @[expose] public section
 

@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.DocGen.Attr
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

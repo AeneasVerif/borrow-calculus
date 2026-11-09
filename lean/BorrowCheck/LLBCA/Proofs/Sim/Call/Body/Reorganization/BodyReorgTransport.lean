@@ -6,8 +6,6 @@ import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.HR.WellFormedVOps
 import all BorrowCheck.BC.Proofs.SubstDecl
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

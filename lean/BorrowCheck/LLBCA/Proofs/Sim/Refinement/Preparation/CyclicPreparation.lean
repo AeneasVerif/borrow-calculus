@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BindingImages
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -462,18 +460,18 @@ theorem Env.OrdinaryBases.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.CyclicRepr D Δ (Env.wfCtx Γ Ω) Ω Ω'
+  views : Env.CyclicRepr D Δ (Env.hctx Γ Ω) Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
-  ordinaryBases : Env.OrdinaryBases D Δ (Env.wfCtx Γ Ω) Ω Ω'
+  ordinaryBases : Env.OrdinaryBases D Δ (Env.hctx Γ Ω) Ω Ω'
 
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
-    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Env.wfCtx Γ Ω) v w)
-    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Env.wfCtx Γ Ω) w)
-    (hob : CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) v w)
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Env.hctx Γ Ω) v w)
+    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Env.hctx Γ Ω) w)
+    (hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v w)
     (hinit : w.initLfts ⊆ v.initLfts)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
     (hvis : CyclicRepr.SpineVis v w) :

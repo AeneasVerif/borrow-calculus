@@ -5,8 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.RetargetPinnedLinks
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

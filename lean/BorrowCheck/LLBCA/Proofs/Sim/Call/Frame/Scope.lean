@@ -8,8 +8,6 @@ public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.StatementRank
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -114,7 +112,7 @@ private theorem names_of_forall₂ {R : Value → Value → Prop}
 
 theorem scope_subtype (h : EnvSubtype D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
-  exact scope_of_frames_bindings h.frames (names_of_forall₂ h.forall₂)
+  exact scope_of_frames_bindings h.frames (names_of_forall₂ h.forall₂_hctx)
 
 theorem scope_endLifetimes (h : Env.EndLifetimes D Γ Ω Ω') :
     envScope Ω' = envScope Ω := by

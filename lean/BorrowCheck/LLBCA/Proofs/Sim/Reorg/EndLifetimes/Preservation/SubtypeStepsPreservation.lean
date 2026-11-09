@@ -42,7 +42,7 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     weakening.
 
     The index is **existential on both sides**, exactly as for
-    `SubtypeSteps.wellFormed`: `SubtypeSteps.step` quantifies its own `Α`, so no
+    `SubtypeSteps.wellFormed_of_hiddenLive`: `SubtypeSteps.step` quantifies its own `Α`, so no
     fixed index is preserved by a chain. At a fixed `Α₀` the statement is false —
     `Subtype-SharedLoan-Right` at `Α = {some 'a}` with `'a` live relates `42` to
     `SL false ℓ (some 'a) 42`, and the latter is well formed at no `Α₀` with

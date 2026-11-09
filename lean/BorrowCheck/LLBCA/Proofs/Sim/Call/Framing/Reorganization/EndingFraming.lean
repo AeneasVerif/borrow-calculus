@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OpaquePayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

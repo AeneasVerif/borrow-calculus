@@ -108,7 +108,7 @@ private theorem hidden_of_values_eq {Ω Ω' : Env}
     simp only [Env.hidden, List.flatMap_map]
   rw [hfm, hfm, hv]
 
-private theorem anchors_of_values_eq {Ω Ω' : Env}
+theorem anchors_of_values_eq {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) : Ω'.anchors = Ω.anchors := by
   have hfm : ∀ Ω₀ : Env, Ω₀.anchors = ((Ω₀.bindings.map Prod.snd).flatMap Value.folds).flatMap
       foldAnchors := by
@@ -217,8 +217,8 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact List.mem_map.mpr ⟨p, hp, rfl⟩
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
     exact ⟨q, hq, he.symm⟩
-  have hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω :=
-    Env.wfCtx_congr (Env.hctx_congr (fun _ => by rw [hidden_of_values_eq hv])
+  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    id (Env.hctx_congr (fun _ => by rw [hidden_of_values_eq hv])
       (fun _ => by rw [anchors_of_values_eq hv]))
   have hhid : Ω'.hidden = Ω.hidden := hidden_of_values_eq hv
   refine {
@@ -242,41 +242,41 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     conditionalAgreement := fun h₀ h₁ =>
       hw.conditionalAgreement (back h₀) (back h₁)
     allLive := ?_ }
-  · rw [hW]
+  · simp only [hW]
     intro p hp
     obtain ⟨q, hq, he⟩ := values hp
     rw [he]
     exact hw.bindingsWf q hq
-  · rw [hW]
+  · simp only [hW]
     intro π vis ℓ α₀ α f fs hr
     obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hw.mlToMbH (back hr)
     exact ⟨π', β₀, β, p₀, p, v,
       hr'.imp forward (Exists.imp fun _ h => forward h), hrel⟩
-  · rw [hW]
+  · simp only [hW]
     intro π ℓ α₀ α p₀ p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMlH (back hr)
     exact ⟨π', vis, β₀, β, f, fs, forward hr', hrel⟩
-  · rw [hW]
+  · simp only [hW]
     intro π vis ℓ Α_c α f fs hr
     obtain ⟨π', β, p₀, p, c₀, c, v, hr', hty⟩ := hw.cmlToCmbH (back hr)
     exact ⟨π', β, p₀, p, c₀, c, v, forward hr', hty⟩
-  · rw [hW]
+  · simp only [hW]
     intro π ℓ Α_c β p₀ p c₀ c v hr
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hw.cmbToCmlH (back hr)
     exact ⟨π', vis, α, f, fs, forward hr', hty⟩
-  · rw [hW]
+  · simp only [hW]
     intro π res vis ℓ α₀ β₀ β α p f fs v hr
     obtain ⟨π', res', α', β', p', f₀', f', fs', hr', hp, hf⟩ := hw.rlToRbH (back hr)
     exact ⟨π', res', α', β', p', f₀', f', fs', forward hr', hp, hf⟩
-  · rw [hW]
+  · simp only [hW]
     intro π res ℓ α₀ α β₀ β p f₀ f fs hr
     obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ := hw.rbToRlH (back hr)
     exact ⟨π', res', vis, α', β', p', f', fs', v, forward hr', hp, hf⟩
-  · rw [hW]
+  · simp only [hW]
     intro π vis ℓ Α_c β₀ β f fs v hr
     obtain ⟨π', β', f₀', f', p, fs', hr', hty, hf⟩ := hw.crlToCrbH (back hr)
     exact ⟨π', β', f₀', f', p, fs', forward hr', hty, hf⟩
-  · rw [hW]
+  · simp only [hW]
     intro π ℓ Α_c β₀ β f₀ f p fs hr
     obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ := hw.crbToCrlH (back hr)
     exact ⟨π', vis, β', f', fs', v, forward hr', hty, hf⟩
@@ -284,7 +284,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hw.loanUnique (back hr) (back hr') hi hi'
   · intro π π' ℓ v v' hr hr' hi hi'
     exact hw.borrowUnique (back hr) (back hr') hi hi'
-  · rw [hW]
+  · simp only [hW]
     intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hw.sbToSlH (back hr)
     exact ⟨π_l, vis, β, v_l, forward hr', hle, hsub⟩
@@ -296,13 +296,48 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [he]
     exact Value.AllValidLifetimes.hctx_iff.mp <| hw.allLive q hq
 
+/-- A hidden initial lifetime of a visible mutable borrow is protected (`hidden_pinned`). -/
+private theorem Env.HiddenPinned.mem_prot_of_visible {Γ : BC.LftCtx} {Ω : Env}
+    (hp : Ω.HiddenPinned Γ) {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Value} {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hv : Ω.VisiblePath π) (hα : α₀ ∈ Ω.hidden) : α₀ ∈ Env.prot Γ Ω := by
+  obtain ⟨x, root, hget, hvis⟩ := hv
+  cases hr with
+  | @base root' hl hread =>
+      have hroot : root' = root := by
+        unfold Env.lookup at hl
+        rw [hget] at hl
+        exact (Option.some.inj hl).symm
+      subst hroot
+      exact hp x root' (List.mem_of_getElem? hget)
+        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hα, hread.mutBorrow_initLft hvis⟩)
+
+/-- `Env.InsideFoldedHiding.of_prefixReads` for the chain exemption, along a map that keeps the
+    anchor chain. -/
+private theorem Env.InsideFoldedHidingChain.of_prefixReads {Ω Ω' : Env} {π π' : Path}
+    {α₀ : Lifetime}
+    (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
+      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+      π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
+      ∃ Q' e' S', π'.projs = Q' ++ e' :: S' ∧
+        EnvRead Ω' ⟨π'.pos, Q'⟩ (.adt T n false αs τs υs ηs ζ φ))
+    (hC : ∀ η, η ∈ Env.chain Ω α₀ → η ∈ Env.chain Ω' α₀)
+    (h : Ω.InsideFoldedHidingChain π α₀) : Ω'.InsideFoldedHidingChain π' α₀ := by
+  obtain ⟨⟨k, Q⟩, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hη⟩ := h
+  simp only at hpos
+  subst hpos
+  obtain ⟨Q', e', S', hprojs', hr'⟩ := hmap Q e S T n αs τs υs ηs ζ φ hprojs hr
+  exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, hprojs', hr',
+    hη.imp_right fun ⟨η, hm, hc⟩ => ⟨η, hm, hC η hc⟩⟩
+
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
 theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω)
     (hc : ∀ p ∈ Ω.curFrame.bindings,
-      Forgettable D Δ (Env.wfCtx Γ (Env.consAnonList held Ω)) ∅ false p.2) :
+      Forgettable D Δ (Env.hctx Γ (Env.consAnonList held Ω)) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω.popFrame := by
   have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
@@ -322,8 +357,8 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
   have hhid := hidden_of_values_eq hv
-  have hW : Env.wfCtx Γ (Env.consAnonList held Ω.popFrame) = Env.wfCtx Γ (Env.consAnonList held Ω) :=
-    Env.wfCtx_congr (Env.hctx_congr (fun _ => by rw [hhid])
+  have hW : Env.hctx Γ (Env.consAnonList held Ω.popFrame) = Env.hctx Γ (Env.consAnonList held Ω) :=
+    id (Env.hctx_congr (fun _ => by rw [hhid])
       (fun _ => by rw [anchors_of_values_eq hv]))
   have hnamed : ∀ x v, (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω.popFrame).bindings →
       (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω).bindings := by
@@ -354,55 +389,61 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨π₀, hr₀, rfl⟩ := hbw (by simp [Value.loans]) hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ _ hr₀
     refine ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, ?_, ?_⟩ <;>
-      rw [hW]
+      simp only [hW]
     · exact hsub
     · exact hty
+  have hP : Env.prot Γ (Env.consAnonList held Ω.popFrame) =
+      Env.prot Γ (Env.consAnonList held Ω) :=
+    Env.prot_congr rfl hhid (anchors_of_values_eq hv)
   have hprem : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {w : Value},
       EnvRead (Env.consAnonList held Ω.popFrame) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      (α₀ ∈ (Env.consAnonList held Ω.popFrame).hidden ∨
-        ((Env.consAnonList held Ω.popFrame).OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) →
-      (α = none ∨ ¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHiding π α₀) →
-      (α₀ ∈ (Env.consAnonList held Ω).hidden ∨
-        ((Env.consAnonList held Ω).OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) ∧
-      (α = none ∨ ¬ (Env.consAnonList held Ω).InsideFoldedHiding π α₀) := by
+      (α₀ ∈ (Env.consAnonList held Ω.popFrame).hidden.toFinset \
+          Env.prot Γ (Env.consAnonList held Ω.popFrame) ∨
+        ((Env.consAnonList held Ω.popFrame).OutsideCurFrame π ∧
+          α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω.popFrame).hidden.toFinset)) →
+      (α = none ∨ ¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHidingChain π α₀) →
+      (α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \ Env.prot Γ (Env.consAnonList held Ω) ∨
+        ((Env.consAnonList held Ω).OutsideCurFrame π ∧
+          α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω).hidden.toFinset)) ∧
+      (α = none ∨ ¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀) := by
     intro π ℓ α₀ α τ_p_0 τ_p w hr hcond hfold
-    rw [consAnonList_popFrame] at hcond
-    have hout : (Env.consAnonList held Ω).popFrame.OutsideCurFrame π →
-        (Env.consAnonList held Ω).OutsideCurFrame π := fun ho =>
-      (curFrame_length_le_popFrame _).trans ho
-    have hH : α₀ ∈ (Env.consAnonList held Ω).popFrame.hidden →
-        α₀ ∈ (Env.consAnonList held Ω).hidden := by
-      rw [← consAnonList_popFrame, hhid]
-      exact id
-    refine ⟨?_, hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads
-        (fun Q e S _ _ _ _ _ _ _ _ hP hrQ => ⟨Q, e, S, hP, (read_of_values_eq hv).mpr hrQ⟩) hi)⟩
+    rw [hP, hhid] at hcond
+    have hout : (Env.consAnonList held Ω.popFrame).OutsideCurFrame π →
+        (Env.consAnonList held Ω).OutsideCurFrame π := fun ho => by
+      rw [consAnonList_popFrame] at ho
+      exact (curFrame_length_le_popFrame _).trans ho
+    refine ⟨?_, hfold.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.of_prefixReads
+        (fun Q e S _ _ _ _ _ _ _ _ hP hrQ => ⟨Q, e, S, hP, (read_of_values_eq hv).mpr hrQ⟩)
+        (fun η hη => by simpa only [Env.chain_congr hhid (anchors_of_values_eq hv)] using hη) hi)⟩
     rcases hcond with hh | ⟨ho, hf⟩
-    · exact Or.inl (hH hh)
+    · exact Or.inl hh
     · exact Or.inr ⟨hout ho, hf⟩
   have hfks : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω.popFrame) := by
-    have hfks₀ := Env.FrozenKillStepsHeld.iff_pre.mp h.frozenKillSteps
-    refine Env.FrozenKillStepsHeld.iff_pre.mpr ⟨?_, ?_⟩
+    have hfks₀ := h.frozenKillSteps
+    refine ⟨?_, ?_⟩
     · rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
       have hr₀ := (read_of_values_eq hv).mp hr
       obtain ⟨hcond₀, hfold₀⟩ := hprem hr hcond hfold
       have hnv₀ : ¬ (Env.consAnonList held Ω).VisiblePath π := by
         intro hvis
-        rw [consAnonList_popFrame] at hnv hcond
         rcases hcond with hh | ⟨ho, -⟩
-        · rw [← consAnonList_popFrame, hhid] at hh
-          exact h.hiddenPinned.not_hidden_of_visible hr₀ hvis hh
-        · obtain ⟨x, v, hget, hvv⟩ := hvis
+        · simp only [hP] at hh; rw [hhid] at hh
+          obtain ⟨hh, hnp⟩ := Finset.mem_sdiff.mp hh
+          exact hnp (Env.HiddenPinned.mem_prot_of_visible h.hiddenPinned hr₀ hvis
+            (List.mem_toFinset.mp hh))
+        · rw [consAnonList_popFrame] at hnv ho
+          obtain ⟨x, v, hget, hvv⟩ := hvis
           exact hnv ⟨x, v, popFrame_getElem?_outside ((curFrame_length_le_popFrame _).trans ho)
             hget, hvv⟩
-      rw [hW]
+      simp only [hW]
       obtain ⟨hn, hs⟩ := hfks₀.1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
       exact ⟨fun hα => hn (hα.imp_right (Env.InsideFoldedNotHiding.of_reads
         (fun hρ => (read_of_values_eq hv).mp hρ) (fun ⟨x, v, hget, hvv⟩ =>
           ⟨x, v, popFrame_named_getElem? (consAnonList_popFrame held Ω ▸ hget), hvv⟩))), hs⟩
     · intro π ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi
       obtain ⟨hcond₀, hfold₀⟩ := hprem hr hcond hfold
-      rw [hW]
+      simp only [hW]
       refine hfks₀.2 π ℓ α₀ α τ_p_0 τ_p w ((read_of_values_eq hv).mp hr) hcond₀
         hfold₀ ?_
       obtain ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hQ, hlt, hb, hvf, hrf, hη, hυ,
@@ -412,15 +453,23 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       rw [← Env.consAnonList_bindings_getElem?_held hlt]
       rw [hpos] at hb ⊢
       exact hb
+  have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω.popFrame) :=
+    h.varFrozen.of_payloads_eq (by
+      have := congrArg (List.map Call.varPayloads) hv
+      simpa only [List.map_map, Function.comp_def] using this)
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ?_
   refine ⟨⟨hw', by
-      rw [hW]
+      simp only [hW]
       exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
-    Env.HiddenPinned.iff_pre.mpr fun x v hm =>
-      hhid ▸ Env.HiddenPinned.iff_pre.mp h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
-    h.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
+    fun x v hm => by
+      rw [Env.prot_congr rfl (hidden_of_values_eq hv) (anchors_of_values_eq hv), hhid]
+      exact h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
+    h.outerRevealedCovered.of_outFrames_hctx (fun q hq => by
       rw [Env.outFrames_consAnonList] at hq ⊢
-      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid]),
+      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])
+      (id (Env.hctx_congr (fun _ => by rw [hhid])
+        (fun _ => by rw [anchors_of_values_eq hv]))),
     h.anchorsContained.of_subset (fun a => by rw [hhid])
       (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals⟩
   exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
@@ -431,7 +480,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     counted acyclicity once the exiting frame's values are droppable. -/
 theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Env.wfCtx Γ Ω) ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Env.hctx Γ Ω) ∅ false p.2) :
     Env.SimInvariant D Δ Γ [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
@@ -458,12 +507,12 @@ theorem current_droppable_of_binding_bottoms
 theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hd : Env.AnonDroppable D Δ (Env.wfCtx Γ Ω) Ω)
+    (hd : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ)
     (hhw : Env.HiddenWf Γ Ω) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Env.wfCtx Γ Ω) ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Env.hctx Γ Ω) ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf (fun p hp => hval p hp)
-    hd hb (fun p hp η hη => (Env.wfCtx_live_iff _ _ η).2
+    hd hb (fun p hp η hη => (Env.hctx_live_mem_iff _ _ η).2
       (Or.inr (List.mem_flatMap.mpr ⟨p, hp, hη⟩)))
     (fun p hp => (hhw.2.2.2 p.1 p.2 hp).anchorsDead)
 

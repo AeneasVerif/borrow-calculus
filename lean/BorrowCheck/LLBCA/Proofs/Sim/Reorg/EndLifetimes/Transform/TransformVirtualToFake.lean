@@ -184,6 +184,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := fun hl η hη => hl η (hsteps.hidden_subset η hη)
     subtypeBack := by
       simp only [Value.toBC]
       rw [hto]
@@ -237,7 +238,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan β target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun hwf hHL => ⟨⟨Α, htargetWf⟩, fun η hη => hHL η (hsteps.hidden_subset η hη),
             fun hview =>
               Value.virtualMutLoan_fakeMutLoan_sharedView
                 hD hsourceWf htargetWf hseq hto hsrcHL
@@ -249,8 +250,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
           hsteps.placeEval_sameEnv hinner hcap _
         exact ⟨out', π',
           .enterFakeMutLoan rfl hinner',
-          fun hwf => ⟨hstepsOut.wellFormed hD ⟨_, hwf⟩,
-            fun hview => hstepsOut.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩
+          hstepsOut.placeKept hD⟩
     | derefBox hv hP hinner => cases hv
     | derefPinnedMutBorrow hv => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
@@ -279,13 +279,14 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         (hread.append
           (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨Q', vis', δ, inner', htarget, hbranches, hle,
-      fun hview => hinnerSteps.sharedSubtype hD hinnerWf hview,
+      fun hview => hinnerSteps.sharedSubtype_of_hiddenLive hD hinnerWf
+        (fun η hη => hsrcHL η ((hread.append (.shrLoan rfl rfl (.base rfl rfl))).hidden_subset η hη))
+        hview,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hstepsOut⟩ :=
           hinnerSteps.placeEval_sameEnv hpe hcap _
         exact ⟨out', π', hpe',
-          fun hwf => ⟨hstepsOut.wellFormed hD ⟨_, hwf⟩,
-            fun hview => hstepsOut.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩⟩
+          hstepsOut.placeKept hD⟩⟩
   · intro huniq
     have hsourceInnerUnique : source.SharedLoanUnique := by
       intro Q Q' vis₁ vis₂ ℓ γ γ' inner inner' hread hread'

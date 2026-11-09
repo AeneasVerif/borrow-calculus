@@ -328,7 +328,7 @@ theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ Ω true) (s
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π visible k a₀ a f ts}, EnvRead Ω' π (.mutLoan visible k a₀ a f ts) →
       ∃ π_b b₀ b p₀ p c, (EnvRead Ω' π_b (.mutBorrow k b₀ b p₀ p c) ∨
           ∃ τ_c, EnvRead Ω' π_b (.pinnedMutBorrow k b₀ b p₀ p τ_c c)) ∧
@@ -353,7 +353,7 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π k b₀ b p₀ p c}, EnvRead Ω' π (.mutBorrow k b₀ b p₀ p c) →
       ∃ π_l visible a₀ a f ts, EnvRead Ω' π_l (.mutLoan visible k a₀ a f ts) ∧
         relatedMutb D Δ Γ a₀ b₀ f p := by
@@ -389,7 +389,7 @@ theorem Env.activateCyclic_pinnedLoans (hpin : Env.PinnedLoans Ω) : Env.PinnedL
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π visible k Α' a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k Α' a f ts) →
       ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧ HasType D Δ Γ ∅ c f := by
   intro π visible k A a f ts hr
@@ -407,7 +407,7 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π k Α' b p₀ p t₀ t c}, EnvRead Ω' π (.cyclicMutBorrow k Α' b p₀ p t₀ t c) →
       ∃ π_l visible a f ts, EnvRead Ω' π_l (.cyclicMutLoan visible k Α' a f ts) ∧
         HasType D Δ Γ ∅ c f := by
@@ -446,7 +446,7 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
   have htype : HasType D Δ Γ ∅ cut p_b := by simpa only [HasType, hto] using hcurrent

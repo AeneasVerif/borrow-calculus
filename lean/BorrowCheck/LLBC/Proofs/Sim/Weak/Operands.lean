@@ -459,8 +459,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
   | copy hop hp hc hΩ =>
       intro h hs
       subst hΩ
-      -- TODO(selfref): P2r(stage 6): Op-Copy's premise is read in `Γ^Ω` (L3); lower it to `Γ`.
-      exact h.copy hp.read_at_output (by sorry) (hs.1.read hp.read_at_output)
+      exact h.copy hp.read_at_output hc (hs.1.read hp.read_at_output)
   | lit hop hv hΩ | literalValue hop hv hΩ =>
       intro h hs
       subst hv; subst hΩ

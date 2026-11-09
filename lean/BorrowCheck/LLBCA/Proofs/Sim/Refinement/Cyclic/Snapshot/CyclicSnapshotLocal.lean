@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotValid
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicFoldsOk
 
 @[expose] public section
 
@@ -50,11 +51,11 @@ theorem CyclicRepr.forgettable_lower
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
     (hv : v.WellFormed D Δ Γ Α allow)
     (hw : w.WellFormed D Δ Γ Α allow) {Γv : BC.LftCtx} (hwv : w.AllValidLifetimes Γv)
-    (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w := by
-  exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecCS (h.toBC_subtype hb (hv.weak hD))
-      (hf.toBC hv))
+    (hHL : w.HiddenLive Γ) (hf : Forgettable D Δ Γ Α inside v) :
+    Forgettable D Δ Γ Α inside w :=
+  CyclicRepr.forgettable_transport hD h hb hv.to_allowDead hw.to_allowDead hwv hHL
+    (BC.Ctx.Le.refl Γ) subset_rfl (fun _ hx => hx)
+    (fun β hβ => Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)) hf
 
 /-- `CyclicRepr.forgettable_lower` at `inside = true`, where the forgettability
     index is inert: the values may be well formed at any index `Α_w`. -/
@@ -65,11 +66,10 @@ theorem CyclicRepr.forgettable_lower_inside
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
     (hv : v.WellFormed D Δ Γ Α_w allow)
     (hw : w.WellFormed D Δ Γ Α_w allow) {Γv : BC.LftCtx} (hwv : w.AllValidLifetimes Γv)
-    (hf : Forgettable D Δ Γ Α true v) :
+    (hHL : w.HiddenLive Γ) (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
-  (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecCS (Α := Α_w)
-      (h.toBC_subtype hb (hv.weak hD)) (hf.toBC hv).change_alpha_inside)).change_alpha_inside
+  CyclicRepr.forgettable_transport hD h hb hv.to_allowDead hw.to_allowDead hwv hHL
+    (BC.Ctx.Le.refl Γ) subset_rfl (fun _ hx => hx) (fun _ _ => Or.inl rfl) hf
 
 theorem Values.Frozen.of_forall_get {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].Frozen Γ) : Values.Frozen Γ vs := by
@@ -162,47 +162,6 @@ theorem Value.Realized.frozen {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {s d : Value
       exact ⟨hf.1, hf.2.1, hf.2.2.1, BCValueAllFrozenDeep.snapErasure hD he hf.2.2.2.1,
         hf.2.2.2.2⟩
 
-private theorem Values.hidden_congr {vs ws : List Value} (hlen : vs.length = ws.length)
-    (h : ∀ i (hi : i < vs.length), (ws[i]'(hlen ▸ hi)).hidden = vs[i].hidden) :
-    Values.hidden ws = Values.hidden vs := by
-  induction vs generalizing ws with
-  | nil =>
-      cases ws with
-      | nil => rfl
-      | cons w ws => simp at hlen
-  | cons v vs ih =>
-      cases ws with
-      | nil => simp at hlen
-      | cons w ws =>
-          have h0 := h 0 (by simp)
-          simp only [List.getElem_cons_zero] at h0
-          simp only [Values.hidden, h0,
-            ih (by simpa using hlen) (fun i hi => h (i + 1) (by simpa using hi))]
-
-/-- A realization keeps the hidden lists: it keeps every ADT's `η⃗` and only rewrites types
-    and annotations. -/
-theorem Value.Realized.hidden_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {v w : Value}
-    (h : Value.Realized D Γ v w) : w.hidden = v.hidden := by
-  induction h with
-  | refl he => rw [he]
-  | tuple hv hw hlen _ ih =>
-      subst hv hw
-      simpa only [Value.hidden] using Values.hidden_congr hlen ih
-  | adt hv hw hlen _ ih =>
-      subst hv hw
-      simp only [Value.hidden, Values.hidden_congr hlen ih]
-  | box hv hw _ ih | fakeMutLoan hv hw _ ih | mutBorrow hv hw _ ih =>
-      subst hv hw
-      simpa only [Value.hidden] using ih
-  | shrLoan hv hw _ _ ih | ifThenElse hv hw _ _ ih | resLoan hv hw _ _ ih =>
-      subst hv hw
-      simpa only [Value.hidden] using ih
-  | mutLoan hv hw | virtualMutLoan hv hw | cyclicMutLoan hv hw | cyclicResLoan hv hw
-  | resBorrow hv hw | cyclicResBorrow hv hw | activatedResLoan hv hw
-  | activatedResBorrow hv hw =>
-      subst hv hw
-      simp only [Value.hidden]
-
 /-- The cyclic snapshot keeps the hidden lists: it rewrites types and annotations, keeps every
     `η⃗`, and the realization of the fields of an exposed abstract ADT is a `Value.Realized`
     step. -/
@@ -275,6 +234,13 @@ theorem Value.hidden_cyclicSnapshot (bases : SnapTable) (hidden : Bool) (A : BC.
         rw [SnapTable.realizeFields_getElem]
         exact (SnapTable.realizeAt_realized ..).hidden_eq
       simp only [Value.cyclicSnapshot, Value.hidden, hr, hm]
+
+/-- The hidden lifetimes of a snapshot are live: they are the source's. -/
+theorem Value.SnapshotBounds.hiddenLive_cyclicSnapshot {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable} {v : Value}
+    (hb : v.SnapshotBounds D Δ Γ Α bases) (hidden : Bool) (A : BC.LftSet) :
+    (v.cyclicSnapshot bases hidden A).HiddenLive Γ := fun η hη =>
+  hb.hiddenLive η (by rwa [Value.hidden_cyclicSnapshot] at hη)
 
 set_option hygiene false in
 /-- The image of a sub-value of the validated value `d` is closed outside its
@@ -1423,7 +1389,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
       exact ⟨hd, (hr.toBC_subtype_empty ho (hv.2.2.2.1.weak hD)).trans ht,
         (hr.forgettable_lower hD ho hv.2.2.2.1 hc (hbc.snapshot_allValid hD _ _)
-          (hf.change_alpha_inside)).change_alpha_inside⟩
+          (hbc.hiddenLive_cyclicSnapshot _ _) (hf.change_alpha_inside)).change_alpha_inside⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       cases hidden with
       | false => exact hv
@@ -1468,7 +1434,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hr := c.cyclicSnapshot_repr_of true hD hv.2.2.2.1 hc hbc (hs.mono hlt)
       exact ⟨hv.1, hv.2.1, hv.2.2.1, hc,
         hr.forgettable_lower_inside hD (hs.child (e := .loan) rfl hv.2.2.2.1 hbc true).1
-          hv.2.2.2.1 hc (hbc.snapshot_allValid hD _ _) hv.2.2.2.2.1, hv.2.2.2.2.2⟩
+          hv.2.2.2.1 hc (hbc.snapshot_allValid hD _ _) (hbc.hiddenLive_cyclicSnapshot _ _)
+          hv.2.2.2.2.1, hv.2.2.2.2.2⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .activatedResLoan α p c β f l) (e := .loan) rfl
@@ -1606,7 +1573,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
         hv.2.2.1
       have hf : Forgettable D Δ bases.ctx Α true c :=
         hv.2.2.2.2.1.change_alpha_inside
-      have hf' := hr.forgettable_lower hD ho hv.1 hc (hbc.snapshot_allValid hD _ _) hf
+      have hf' := hr.forgettable_lower hD ho hv.1 hc (hbc.snapshot_allValid hD _ _)
+        (hbc.hiddenLive_cyclicSnapshot _ _) hf
       exact ⟨hc, hv.2.1, ht, hv.2.2.2.1,
         hf'.change_alpha_inside, hv.2.2.2.2.2⟩
   | fakeMutLoan α c =>
@@ -1630,7 +1598,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
           have hc := c.cyclicSnapshot_wellFormed_of hidden hD hv.2.2.1 hbc hallow (hs.mono hlt)
           have hr := c.cyclicSnapshot_repr_of hidden hD hv.2.2.1 hc hbc (hs.mono hlt)
           exact ⟨hr.forgettable_lower hD (hs.child (e := .bot) rfl hv.2.2.1 hbc hidden).1
-              hv.2.2.1 hc (hbc.snapshot_allValid hD _ _) hv.1, hr.compatType hD hv.2.2.1 hc hv.2.1, hc, hv.2.2.2⟩
+              hv.2.2.1 hc (hbc.snapshot_allValid hD _ _) (hbc.hiddenLive_cyclicSnapshot _ _) hv.1,
+            hr.compatType hD hv.2.2.1 hc hv.2.1, hc, hv.2.2.2⟩
   | tuple cs =>
       apply Values.snapshot_wellFormed
       intro i hi
@@ -1778,6 +1747,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
                     have hlv := hb.live
                     obtain ⟨hle, hwr⟩ := hb.realizeLe hT
                       (List.getElem?_eq_getElem hi') (hnew i hi) (ho.2 rfl)
+                      (fun η hη => (hbcs i hi).hiddenLive η
+                        (by rwa [Value.hidden_cyclicSnapshot] at hη))
                       (((hrep i hi).toBC_subtype ho.1 (hwi.weak hD)).trans (htyped rfl i hi hi'))
                       (Value.toBC_LCv hD (hnew i hi) ((hbcs i hi).snapshot_allValid hD _ _))
                       (BC.TypeDecl.fieldTypes_LCv hD hT
@@ -2254,6 +2225,7 @@ theorem Value.cyclicSnapshot_ordinaryBases
             have ho := hs.child hci hwi hbc true
             have hlv := hb.live
             obtain ⟨hle, -⟩ := hb.realizeLe hT (List.getElem?_eq_getElem hi') hnew (ho.2 rfl)
+              (fun η hη => hbc.hiddenLive η (by rwa [Value.hidden_cyclicSnapshot] at hη))
               ((hrep.toBC_subtype ho.1 (hwi.weak hD)).trans (htyped i hi₀ hi'))
               (Value.toBC_LCv hD hnew (hbc.snapshot_allValid hD _ _))
               (BC.TypeDecl.fieldTypes_LCv hD hT

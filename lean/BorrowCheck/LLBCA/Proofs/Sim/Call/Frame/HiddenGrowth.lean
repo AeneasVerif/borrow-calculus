@@ -105,7 +105,7 @@ theorem Env.CallerKillSteps.grow_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hf : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Value) (w : Value), EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       FreshFor Γ X Y w τ_p)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F Y Ω := by
+    (h : Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω) : Env.CallerKillSteps D Δ Γ F (Γ.extend Y []) Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   have hfw := hf π_b ℓ α₀ α τ_p_0 τ_p w hr
   obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold

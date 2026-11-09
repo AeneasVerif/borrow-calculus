@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -50,16 +51,33 @@ theorem Forgettable.of_toBC_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   exact Forgettable.of_toBC hD hwf hval hto
     (BC.Forgettable.extend_nil_of_not_mem hD (fun x hx ha => hvis x ha hx) hw hc hforget) hHL hanc
 
+/-- `Forgettable.of_toBC_extend_nil` in `Env.hctx Γ Ω`: LLBCα forgettability from BC
+    forgettability in `Γ`, for a value whose BC view avoids the hidden lifetimes
+    (`BC.Forgettable.hctx_hidden`; body-independent). -/
+theorem Forgettable.of_toBC_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {inside allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hvis : ∀ a ∈ τ.lifetimes, a ∉ Ω.hidden) (hto : v.toBC = τ)
+    (hforget : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ)
+    (hHL : v.HiddenLive (Env.hctx Γ Ω)) (hanc : v.AnchorsDead (Env.hctx Γ Ω)) :
+    Forgettable D Δ (Env.hctx Γ Ω) ∅ inside v := by
+  have hweak := hwf.weak hD
+  have hw : τ.WellFormedL D Δ.toBC := hto ▸ hweak.toBC
+  have hc : τ.Closed := hto ▸ hweak.toBC_closed
+  exact Forgettable.of_toBC hD hwf hval hto
+    (BC.Forgettable.hctx_hidden hD (fun x hx ha => hvis x ha hx) hw hc hforget) hHL hanc
+
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
-theorem Forgettable.overwritable_of_wellFormed
+theorem Forgettable.overwritable_of_wellFormed_hctx
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
-    (hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v)
+    (hf' : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v)
     (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
-    (hwf : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ allowDead)
+    (hwf : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
     (hal : v.AllValidLifetimes (Γ.extend Ω.hidden [])) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
-  have hwf : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true := hwf.to_allowDead hEnv.declsWf
+  have hwf : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ true := hwf.to_allowDead hEnv.declsWf
   /- The context `Ξ` varies: Forgettable-Adt checks the fields of a folded value in
      `Ξ ∪ {η⃗, ζ ≤ η⃗}`, which only adds constraints since `η⃗` is hidden, hence live in `Ξ`. -/
   have key : ∀ n, ∀ {Ξ : BC.LftCtx} {v : Value} {π : Path}, (∀ η ∈ Ω.hidden, η ∈ Ξ.live) →
@@ -269,9 +287,34 @@ theorem Forgettable.overwritable_of_wellFormed
                     omega)
                   hwi hal (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
                 exact .botSome rfl hinner
-  exact key (sizeOf v + 1) (fun η hη => (Env.wfCtx_live_iff Γ Ω η).2 (Or.inr hη))
-    (Nat.lt_succ_self _) hwf (Value.AllValidLifetimes.wfCtx_iff.mpr hal) hc hr
-    (hf'.mono (Env.extend_le_wfCtx Γ Ω) fun η _ hη => Env.extend_live_subset_wfCtx Γ Ω η hη)
+  exact key (sizeOf v + 1) (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).2 (Or.inr hη))
+    (Nat.lt_succ_self _) hwf (Value.AllValidLifetimes.hctx_iff.mpr hal) hc hr hf'
+
+/-- `Forgettable.overwritable_of_wellFormed_hctx` from forgettability in `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem Forgettable.overwritable_of_wellFormed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {v : Value} {π : Path} {allowDead : Bool}
+    (hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v)
+    (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
+    (hal : v.AllValidLifetimes (Γ.extend Ω.hidden [])) (hc : v.ClosedCycles)
+    (hr : EnvRead Ω π v) : Overwritable Ω v :=
+  Forgettable.overwritable_of_wellFormed_hctx
+    (hf'.mono (Env.extend_le_hctx Γ Ω) fun η _ hη => Env.extend_live_subset_hctx Γ Ω η hη)
+    hEnv hwf hal hc hr
+
+/-- `Env.SimInvariant.overwritable_held_place` from forgettability in `Env.hctx`. -/
+theorem Env.SimInvariant.overwritable_held_place_hctx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
+    {p : BC.Place} {v : Value} {π : Path}
+    (h : Env.SimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
+    (hf : Forgettable D Δ (Env.hctx Γ (Env.consAnonList held Ω)) ∅ false v) :
+    Overwritable (Env.consAnonList held Ω) v := by
+  have hp' := place_mut_lift (held := held) hp
+  have hwf := h.core.wellFormedAndLive
+  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp'
+  exact hf.overwritable_of_wellFormed_hctx hwf hw ha (hp'.closedCycles h.closedCycles)
+    (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_held_place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
@@ -294,6 +337,19 @@ theorem Env.SimInvariant.overwritable_box_payload
   have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
   have hc : Value.ClosedCycles (.box v) := hp.closedCycles h.closedCycles
   exact hf.overwritable_of_wellFormed hwf hw ha
+    (hc.read_without_cycle hr (by simp)) ((place_envRead hp).append hr)
+
+/-- `Env.SimInvariant.overwritable_box_payload` with the payload forgettable in `Env.hctx Γ Ω`. -/
+theorem Env.SimInvariant.overwritable_box_payload_hctx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {p : BC.Place} {v : Value} {π : Path}
+    (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
+    (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v) : Overwritable Ω v := by
+  have hwf := h.core.wellFormedAndLive
+  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp
+  have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
+  have hc : Value.ClosedCycles (.box v) := hp.closedCycles h.closedCycles
+  exact hf.overwritable_of_wellFormed_hctx hwf hw ha
     (hc.read_without_cycle hr (by simp)) ((place_envRead hp).append hr)
 
 /-- A moveable value whose cycles are closed can be overwritten: moveability
@@ -412,10 +468,20 @@ theorem Env.mem_hidden_moveHeld {Ω : Env} {i : Nat} {out w : Value}
       · exact h
       · simp [hw] at h
 
+/-- Moving the value of binding `i` out into a held anonymous binding, leaving a value without
+    hidden lifetimes behind, keeps the anchor pairs of the environment. -/
+theorem Env.mem_anchors_moveHeld {Ω : Env} {i : Nat} {out w : Value}
+    (hl : Ω.lookup i = some out) (hw : w.hidden = []) :
+    ∀ p, p ∈ Ω.anchors ↔ p ∈ (Env.consAnonList [out] (Ω.update i w)).anchors := by
+  intro p
+  have h := (Env.anchors_update_perm (v' := w) hl).mem_iff (a := p)
+  rw [Value.anchorList_eq_nil_of_hidden hw, List.append_nil, List.mem_append] at h
+  rw [Env.anchors_consAnonList, List.flatMap_singleton, List.mem_append, ← h, or_comm]
+
 /-- At a function return, every binding of the callee frame can be overwritten
     just before the output is moved out: the output binding holds the moved
     value (moveable), and every other binding is unchanged by the move, so it
-    is forgettable after the move in `Γ ∪ {hidden(Ω), ∅}` (`return_frame_cleanup_held`) and,
+    is forgettable after the move in `Env.hctx Γ Ω` (`return_frame_cleanup_held`) and,
     being well formed and live, overwritable. -/
 theorem Env.SimInvariant.curFrame_overwritable_of_move
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -423,7 +489,7 @@ theorem Env.SimInvariant.curFrame_overwritable_of_move
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlook : Ω.lookup i = some out)
     (hmv : Moveable D Δ Ω out)
     (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings,
-      Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false bv.2) :
+      Forgettable D Δ (Env.hctx Γ Ω) ∅ false bv.2) :
     ∀ bv ∈ Ω.curFrame.bindings, Overwritable Ω bv.2 := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -454,9 +520,9 @@ theorem Env.SimInvariant.curFrame_overwritable_of_move
           rw [← hset]
           exact List.getElem_mem hk'
     have hread : EnvRead Ω ⟨k, []⟩ Ω.curFrame.bindings[k].2 := .base hlookk (.base rfl rfl)
-    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 :=
+    have hf' : Forgettable D Δ (Env.hctx Γ Ω) ∅ false Ω.curFrame.bindings[k].2 :=
       hd _ hmem
-    exact hf'.overwritable_of_wellFormed hwf
+    exact hf'.overwritable_of_wellFormed_hctx hwf
       (hwf.bindingsWf _ (List.mem_of_getElem? hgetk)) (hwf.allLive_read hread)
       (hclosed.root hlookk) hread
 

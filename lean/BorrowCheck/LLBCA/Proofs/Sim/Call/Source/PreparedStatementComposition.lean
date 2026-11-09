@@ -5,7 +5,6 @@ public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.ExpandGraph
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

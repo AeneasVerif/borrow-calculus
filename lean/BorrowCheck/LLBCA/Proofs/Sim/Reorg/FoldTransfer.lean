@@ -157,7 +157,7 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     | base hl hrd => exact ⟨_, hl, hrd⟩
   obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
   have hvwf := (hwf.bindingsWf (b, root) hmem).mutRead (hm root hlook)
-  obtain ⟨υs, rfl, hυs⟩ := cons_of_mutable_image hvwf (hwf.allLive_read_wfCtx hr) hcc
+  obtain ⟨υs, rfl, hυs⟩ := cons_of_mutable_image hvwf (hwf.allLive_read_hctx hr) hcc
     (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr htoBC
   -- the BC constructor is well formed, hence so are its type arguments and the new ones
   have hτwf : (BC.Value.cons T n τs fields).WellFormed D Δ.toBC :=

@@ -1342,7 +1342,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     {b : Value} (hborrow : EnvRead Ω π_b b)
     (hloan : EnvRead Ω π_l
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
@@ -1485,7 +1485,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     {b : Value} (hborrow : EnvRead Ω π_b b)
     (hloan : EnvRead Ω π_l
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
@@ -3341,7 +3341,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
     {source target : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
-    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     {b : Value} (hborrow : EnvRead Ω π_b b)
@@ -3391,7 +3391,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
     {source target : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
-    (hcl : BC.Ctx.Le (Env.wfCtx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     {b : Value} (hborrow : EnvRead Ω π_b b)

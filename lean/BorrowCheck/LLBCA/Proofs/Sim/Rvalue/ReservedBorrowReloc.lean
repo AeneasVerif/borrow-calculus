@@ -72,8 +72,8 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlook : Ω.lookup i = some root) (hcut : MutRead root P current)
     (hwrite : EnvWrite Ω ⟨i, P⟩
       (.resLoan true ℓ α (some α) τ_p current true β β τ_f []) Ω')
-    (hloanWf : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
-    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f).WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+    (hloanWf : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).WellFormed D Δ (Env.hctx Γ Ω) ∅)
+    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f).WellFormed D Δ (Env.hctx Γ Ω) ∅)
     (hloanLive : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).AllValidLifetimes (Γ.extend Ω.hidden []))
     (hborrowLive : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f).AllValidLifetimes (Γ.extend Ω.hidden []))
     (hfresh : ℓ ∉ Ω.loanSet) (hnoBot : PathElem.bot ∉ P) (hpath : root.UnfoldedPath P) :
@@ -210,7 +210,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨j, Q⟩ := q
         rfl
       · exact (hnl hv).elim
-  have hW : Env.wfCtx Γ (Env.consAnon borrow Ω') = Env.wfCtx Γ Ω := by
+  have hW : Env.hctx Γ (Env.consAnon borrow Ω') = Env.hctx Γ Ω := by
     cases hwrite with
     | base hl hw he =>
         subst Ω'
@@ -218,7 +218,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst hr
         have h := Env.folds_swap_perm hl hcut.toRead hw
         simp only [Value.folds] at h
-        refine Env.wfCtx_congr (Env.hctx_eq_of_folds_perm ?_)
+        refine id (Env.hctx_eq_of_folds_perm ?_)
         simp only [Env.folds_consAnon, borrow, Value.folds, List.nil_append]
         exact (List.perm_append_left_iff _).mp h
   have hhid : Γ.extend (Env.consAnon borrow Ω').hidden [] = Γ.extend Ω.hidden [] := by
@@ -274,7 +274,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hroot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
           have hout := hroot.write_pres hw hcut hloanWf
             (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath hwf.declsWf
-          exact update_forall (P := fun w => w.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+          exact update_forall (P := fun w => w.WellFormed D Δ (Env.hctx Γ Ω) ∅)
             hget hwf.bindingsWf hout entry hmem
   · rw [hW]
     intro π vis k a₀ a f ts hr

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
@@ -154,9 +155,9 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (.lit (some (t, vis)) lv')) : False :=
     ht (hr.symbols_subset (by simp [Value.symbols]))
   have hhid := (show (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)).hidden = (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).hidden from by simp [Env.hidden, Env.bindings, Value.hidden])
-  have hW : Env.wfCtx Γ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)) =
-      Env.wfCtx Γ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)) :=
-    Env.wfCtx_congr (Env.hctx_eq_of_folds (by simp [Env.folds, Env.bindings, Value.folds]))
+  have hW : Env.hctx Γ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)) =
+      Env.hctx Γ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)) :=
+    id (Env.hctx_eq_of_folds (by simp [Env.folds, Env.bindings, Value.folds]))
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -285,13 +286,20 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     .base rfl (.base rfl rfl) rfl
   have hsel := Env.selfrefFields_retag hr hw ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
-  refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
+  have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList []
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩) := by
+    have hvf₀ : Env.VarPayloadsFrozen Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ := by
+      simpa [Env.consAnonList] using hinv.varFrozen
+    simpa [Env.consAnonList] using hvf₀.write hw (by simp) (by simp [Call.varPayloads])
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
     (hinv.core.outerFrozen.stored.envWrite hr hw
       (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])).toOuterFrozen
       (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
-    hinv.outerRevealedCovered.envWrite_of_lt hw (by simp [Env.curFrame, Env.bindings])
+    hinv.outerRevealedCovered.envWrite_of_lt_hctx hw (by simp [Env.curFrame, Env.bindings])
       (fun a => by
-        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])]),
+        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
+      (by simpa only [Env.consAnonList_nil] using
+        id (EnvWrite.hctx_eq hw hr (by simp [Value.folds]))),
     Env.AnchorsContained.envWrite hinv.anchorsContained hw hr
       (fun a => by
         rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
@@ -302,9 +310,10 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     rcases List.mem_cons.mp hm with he | hm
     · cases he
       cases hb
-    · rw [Env.consAnonList_nil, Env.wfCtx_congr (Ω₂ := ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
-        (Env.hctx_eq_of_folds
-        (by simp [Env.folds, Env.bindings, Value.folds]))]
+    · rw [Env.consAnonList_nil, Env.hctx_eq_of_folds
+        (Ω₁ := ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩)
+        (Ω₂ := ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
+        (by simp [Env.folds, Env.bindings, Value.folds])]
       exact hinv.core.anonDroppable (List.mem_cons_of_mem _ hm) hb
   · apply hinv.closedCycles.envWrite hw Value.ClosedCycles.lit
     intro root hroot
@@ -702,8 +711,8 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact Env.mem_hidden_of_lookup (Env.lookup_update_self hl) a (hro a ha)
   have hΓ : Γ.extend (Ω.update i out).hidden [] = Γ.extend Ω.hidden [] :=
     BC.LftCtx.extend_nil_congr Γ (fun a => ⟨fun h => hhid.1 h, fun h => hhid.2 h⟩)
-  have hW : Env.wfCtx Γ (Ω.update i out) = Env.wfCtx Γ Ω :=
-    Env.wfCtx_congr (EnvWrite.hctx_eq (π := ⟨i, P⟩) (.base hl hw rfl) (.base hl hm.toRead)
+  have hW : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
+    id (EnvWrite.hctx_eq (π := ⟨i, P⟩) (.base hl hw rfl) (.base hl hm.toRead)
       (by simp [Value.folds]))
   have houtWf := hrootWf.write_pres hw hm (by trivial) hshape hn hu
   refine {
@@ -711,7 +720,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := by
       rw [hW]
-      exact update_forall (P := fun v => Value.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ v)
+      exact update_forall (P := fun v => Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v)
         hq hwf.bindingsWf (houtWf hwf.declsWf)
     mlToMbH := ?_
     mbToMlH := ?_
@@ -963,12 +972,18 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Env.visiblePath_of_mutable hfind hm hu hn)
         ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
       refine ⟨Ω.update π.pos out, hew,
-        ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
-          hinv.outerRevealedCovered.envWrite_of_lt hew
+        Env.SimInvariant.PreFlip.toSimV (hvf := by
+          have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
+          simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
+            (by simp [Call.varPayloads])) ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
+          hinv.outerRevealedCovered.envWrite_of_lt_hctx hew
             (Env.lt_curFrame_length_of_findVarPos hfind)
             (fun a => by
               rw [Env.consAnonList_nil, Env.consAnonList_nil,
-                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])]),
+                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
+            (by simpa only [Env.consAnonList_nil] using
+              id (EnvWrite.hctx_eq hew (.base hl hread)
+                (by simp [Value.folds]))),
           Env.AnchorsContained.envWrite hinv.anchorsContained hew (.base hl hread)
             (fun a => by
               rw [Env.consAnonList_nil, Env.consAnonList_nil,
@@ -980,7 +995,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
           (hm root hl) hw hm' hb htag (hu root hl) hn ht
       · rw [Env.consAnonList_nil,
-          Env.wfCtx_congr (EnvWrite.hctx_eq hew (.base hl hread) (by simp [Value.folds]))]
+          (EnvWrite.hctx_eq hew (.base hl hread) (by simp [Value.folds]))]
         intro b v hmem hbanon
         obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hl
         obtain ⟨binder, root'⟩ := q
@@ -1365,7 +1380,7 @@ theorem freshSymbolic_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
   obtain ⟨tag, lv, rfl, htag, hτ⟩ :=
     literal_of_mutable_image (hm.wellFormed hinv.core.wellFormedAndLive.bindingsWf hr)
-      (hinv.core.wellFormedAndLive.allLive_read_wfCtx hr) hinv.closedCycles
+      (hinv.core.wellFormedAndLive.allLive_read_hctx hr) hinv.closedCycles
       (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
   obtain ⟨t, σ', ht, hi, he, hfix, hsource⟩ :=
     Ω.fresh_toBCWithSymbols hinj (Finset.Subset.refl _) hs
@@ -1406,7 +1421,7 @@ theorem freshSymbolic_sim_of_runtime_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
   obtain ⟨tag, lv, rfl, htag, hτ⟩ :=
     literal_of_mutable_image (hm.wellFormed hinv.core.wellFormedAndLive.bindingsWf hr)
-      (hinv.core.wellFormedAndLive.allLive_read_wfCtx hr) hinv.closedCycles
+      (hinv.core.wellFormedAndLive.allLive_read_hctx hr) hinv.closedCycles
       (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
   obtain ⟨Ω', hw, hinv'⟩ :=
     freshSymbolic_place_invariant hinv hp htag hu hm
@@ -1493,7 +1508,7 @@ private theorem namespaceRegression_invariant :
       declsWf := ?_
       tyVarsWf := TyVarCtx.WellFormed.empty _ _
       bindingsWf := by
-        rw [Env.wfCtx_of_hidden_nil (by simp [namespaceRegressionEnv, Env.hidden, Env.bindings,
+        rw [Env.hctx_of_hidden_nil (by simp [namespaceRegressionEnv, Env.hidden, Env.bindings,
           Value.hidden])]
         exact hbindings
       mlToMbH := ?_
@@ -1551,7 +1566,6 @@ private theorem namespaceRegression_invariant :
     · simp [namespaceRegressionEnv, Env.bindings, Env.AllValidLifetimes,
         Value.AllValidLifetimes]
   have hpin : Env.HiddenPinned .empty (Env.consAnonList [] namespaceRegressionEnv) := by
-    refine Env.HiddenPinned.iff_pre.mpr ?_
     intro x v hm
     simp [namespaceRegressionEnv, Env.consAnonList, Env.hidden, Env.bindings, Value.hidden]
   have hlinks : Env.PinnedLinks .empty .empty .empty
@@ -1562,7 +1576,9 @@ private theorem namespaceRegression_invariant :
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
+      rcases namespaceRegression_read hr with h | h | h | h <;> cases h)
+    ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_⟩
   · intro b v hm he
     subst b

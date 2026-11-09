@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldContext
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Initial lifetimes after a hide
@@ -107,6 +106,20 @@ theorem Value.mem_initLfts_visible {a : Lifetime} :
         obtain ⟨P, N, hr, hvis, hN⟩ := ih _ hlt c rfl hac
         exact ⟨e :: P, N, Read.cons_iff.mpr ⟨c, Value.childAt_of_visibleChildAt hc, hr⟩,
           Value.visibleAlong_cons.mpr ⟨c, hc, hvis⟩, hN⟩
+
+/-- A node contributes its own initial lifetimes to `init_lfts`. -/
+theorem Value.ownInitLfts_subset_initLfts (N : Value) : N.ownInitLfts ⊆ N.initLfts := by
+  intro a ha
+  cases N with
+  | mutBorrow => simpa [Value.ownInitLfts, Value.initLfts] using Or.inl ha
+  | resBorrow => simpa [Value.ownInitLfts, Value.initLfts] using ha
+  | resLoan =>
+      simp only [Value.ownInitLfts] at ha
+      simp only [Value.initLfts]
+      exact Finset.mem_union_left _ ha
+  | mutLoan | virtualMutLoan | shrBorrow | cyclicResBorrow | cyclicResLoan =>
+      simpa [Value.ownInitLfts, Value.initLfts] using ha
+  | _ => simp [Value.ownInitLfts] at ha
 
 section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {γs : List Lifetime}
@@ -260,7 +273,7 @@ end
 /-- **`hidden_pinned` for a hide of `γ⃗`, from the pins and the views.** In a well-formed
     environment `Ω` whose context `Γ'` has every `γ ∈ γ⃗` live and only reflexively constrained,
     whose hidden lifetimes are those of `Ω₀` (unknown to `Γ'`) and `γ⃗`, whose context
-    `Env.wfCtx Γ' Ω` derives nothing more than `Env.wfCtx Γ' Ω₀` (the hide adds no anchor pair),
+    `Env.hctx Γ' Ω` derives nothing more than `Env.hctx Γ' Ω₀` (the hide adds no anchor pair),
     whose current-frame BC views avoid `γ⃗` and the hidden lifetimes of `Ω₀`, and whose visible
     dead mutable borrows of the current frame are pinned, no current-frame initial lifetime is in
     `γ⃗`. -/
@@ -270,7 +283,7 @@ theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {�
     (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
     (hX : ∀ x ∈ Ω₀.hidden, x ∉ Γ'.live)
     (hhid : ∀ x, x ∈ Ω.hidden ↔ x ∈ Ω₀.hidden ∨ x ∈ γs)
-    (hle : BC.Ctx.Le (Env.wfCtx Γ' Ω) (Env.wfCtx Γ' Ω₀))
+    (hle : BC.Ctx.Le (Env.hctx Γ' Ω) (Env.hctx Γ' Ω₀))
     (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω.curFrame.bindings →
       ∀ a ∈ w.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω₀.hidden)
     (hdvp : Env.DeadVisiblePinned γs Ω) :
@@ -278,9 +291,9 @@ theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {�
   intro x w hm a ha
   have hD := hwf.declsWf
   obtain ⟨hleΓ, hgeΓ⟩ := BC.LftCtx.isolated_of_unconstrained hγl hc
-  have hlive : ∀ y, y ∈ (Env.wfCtx Γ' Ω).live ↔ y ∈ Γ'.live ∨ y ∈ Ω₀.hidden := by
+  have hlive : ∀ y, y ∈ (Env.hctx Γ' Ω).live ↔ y ∈ Γ'.live ∨ y ∈ Ω₀.hidden := by
     intro y
-    rw [Env.wfCtx_live_iff, hhid]
+    rw [Env.hctx_live_mem_iff, hhid]
     constructor
     · rintro (h | h | h)
       · exact .inl h
@@ -289,28 +302,28 @@ theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {�
     · rintro (h | h)
       · exact .inl h
       · exact .inr (.inl h)
-  have hγl' : ∀ γ ∈ γs, γ ∈ (Env.wfCtx Γ' Ω).live := fun γ hγ => (hlive γ).2 (.inl (hγl γ hγ))
-  have hHl : ∀ η ∈ Ω₀.hidden, η ∈ (Env.wfCtx Γ' Ω).live := fun η hη => (hlive η).2 (.inr hη)
-  have hHup : ∀ η ∈ Ω₀.hidden, ∀ b, BC.LftLe (Env.wfCtx Γ' Ω) (some η) b →
+  have hγl' : ∀ γ ∈ γs, γ ∈ (Env.hctx Γ' Ω).live := fun γ hγ => (hlive γ).2 (.inl (hγl γ hγ))
+  have hHl : ∀ η ∈ Ω₀.hidden, η ∈ (Env.hctx Γ' Ω).live := fun η hη => (hlive η).2 (.inr hη)
+  have hHup : ∀ η ∈ Ω₀.hidden, ∀ b, BC.LftLe (Env.hctx Γ' Ω) (some η) b →
       ∃ η' ∈ Ω₀.hidden, b = some η' := by
     intro η hη b h
-    obtain ⟨y, hy, hym⟩ := Env.wfCtx_lftLe_hidden hX (hle.lftLe h) η rfl hη
+    obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hX (hle.lftLe h) η rfl hη
     exact ⟨y, hym, hy⟩
-  have hge : ∀ γ ∈ γs, ∀ b, BC.LftLe (Env.wfCtx Γ' Ω) (some γ) b →
+  have hge : ∀ γ ∈ γs, ∀ b, BC.LftLe (Env.hctx Γ' Ω) (some γ) b →
       b = some γ ∨ ∃ η ∈ Ω₀.hidden, b = some η := by
     intro γ hγ b h
-    rcases Env.wfCtx_lftLe_reflect hX (hle.lftLe h) γ rfl (hγl γ hγ) with ⟨y, hy, hym⟩ | h'
+    rcases Env.hctx_lftLe_reflect hX (hle.lftLe h) γ rfl (hγl γ hγ) with ⟨y, hy, hym⟩ | h'
     · exact .inr ⟨y, hym, hy⟩
     · exact .inl (hgeΓ γ hγ b h')
-  have hle' : ∀ γ ∈ γs, ∀ y ∈ (Env.wfCtx Γ' Ω).live,
-      BC.LftLe (Env.wfCtx Γ' Ω) (some y) (some γ) → y = γ := by
+  have hle' : ∀ γ ∈ γs, ∀ y ∈ (Env.hctx Γ' Ω).live,
+      BC.LftLe (Env.hctx Γ' Ω) (some y) (some γ) → y = γ := by
     intro γ hγ y hy h
     rcases (hlive y).1 hy with hy | hy
-    · rcases Env.wfCtx_lftLe_reflect hX (hle.lftLe h) y rfl hy with ⟨z, hz, hzm⟩ | h'
+    · rcases Env.hctx_lftLe_reflect hX (hle.lftLe h) y rfl hy with ⟨z, hz, hzm⟩ | h'
       · cases hz
         exact absurd (hγl γ hγ) (hX γ hzm)
       · exact hleΓ γ hγ y hy h'
-    · obtain ⟨z, hz, hzm⟩ := Env.wfCtx_lftLe_hidden hX (hle.lftLe h) y rfl hy
+    · obtain ⟨z, hz, hzm⟩ := Env.hctx_lftLe_hidden hX (hle.lftLe h) y rfl hy
       cases hz
       exact absurd (hγl γ hγ) (hX γ hzm)
   obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
@@ -323,7 +336,7 @@ theorem Env.initLfts_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {�
   have hroot := hwf.bindingsWf _ (Env.mem_bindings_of_mem_curFrame hm)
   obtain ⟨Α', hNwf⟩ := hroot.read hr
   exact Value.ownInitLfts_avoid hγl' hHl hle' hge hHup hNwf
-    (Value.AllValidLifetimes.wfCtx_iff.mpr (hwf.allLive_read hrd))
+    (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_read hrd))
     (fun b hb => hviews x w hm b (Read.toBC_lifetimes_subset hr hvis hb))
     (fun ℓ α₀ τ_p_0 τ_p v he => by
       subst he

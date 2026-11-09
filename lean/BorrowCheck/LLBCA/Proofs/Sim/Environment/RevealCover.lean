@@ -430,7 +430,7 @@ theorem Env.ClosedCycles.not_cyclicResBorrow_forgetFree {Ω : Env} (hcc : Env.Cl
         (`Value.headCover_child`);
     (3) covered heads descend along the path of `u` (`Value.reveal_descend`) and stop at a
         forgettable node, since `u`'s head is not covered: Subtype-Bot. -/
-theorem Env.OuterRevealedCovered.hidden_elsewhere_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Env.OuterRevealedCovered.hidden_elsewhere_of_liveFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hcc : Env.ClosedCycles Ω) {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem}
     {R : PathElems} {y c u : Value}
@@ -438,9 +438,9 @@ theorem Env.OuterRevealedCovered.hidden_elsewhere_wfCtx {D : BC.DeclCtx} {Δ : T
     (hvis : root.VisibleAlong Q₀) (hy : Read root Q₀ y) (hct : y.IsContentContainer)
     (hyc : y.childAt e = some c) (hu : Read c R u) (hfree : root.ForgetFreeAlong (Q₀ ++ e :: R))
     {a : Lifetime} (ha : a ∈ u.hardInitLfts) (hah : a ∈ Ω.hidden) (hroot : a ∉ root.hidden)
-    (hfreeW : (Env.wfCtx Γ Ω).LiveFree a) (hfzW : a ∉ (Env.wfCtx Γ Ω).frozen) :
+    (hfreeW : (Env.hctx Γ Ω).LiveFree a) (hfzW : a ∉ (Env.hctx Γ Ω).frozen) :
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w.toBC := by
+      ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α inside w.toBC := by
   have hD : D.WellFormed := hwf.declsWf
   have hfreeΞ := hfreeW.revealFree
   have hbind := Env.mem_bindings_of_mem_outFrames hmem
@@ -456,7 +456,7 @@ theorem Env.OuterRevealedCovered.hidden_elsewhere_wfCtx {D : BC.DeclCtx} {Δ : T
   have hywf := hrwf.read_at hy
   have hyah := (hhw.2.2.2 _ _ hbind).read_forgetFree (hfree.left_of_append) hy
   have hyhid : a ∉ y.hidden := fun h => hroot (Read.hidden_subset hy a h)
-  have hHc : HeadCover D Δ.toBC (Env.wfCtx Γ Ω) {a} c.toBC := by
+  have hHc : HeadCover D Δ.toBC (Env.hctx Γ Ω) {a} c.toBC := by
     rcases Value.headCover_child hD hfreeΞ.toUpLive hywf hyah
       (Value.foldsAvoidAlong_of_not_hidden [e] hyhid).1 hyff.1 hyc (.clean hclean)
       (HeadCover.unpacked_of_clean hclean) with h | ⟨n, rfl⟩
@@ -465,57 +465,13 @@ theorem Env.OuterRevealedCovered.hidden_elsewhere_wfCtx {D : BC.DeclCtx} {Δ : T
   have hcwf := hywf.read_at hy₁
   have hpath : Read root (Q₀ ++ e :: R) u := hy.append (Read.cons_iff.mpr ⟨c, hyc, hu⟩)
   have hnu := Value.not_unpacked_of_hard hfreeΞ (hrwf.read_at hpath)
-    (Value.AllValidLifetimes.wfCtx_iff.mpr <| Value.AllValidLifetimes.hctx_iff.mp <|
+    (Value.AllValidLifetimes.hctx_iff.mpr <| Value.AllValidLifetimes.hctx_iff.mp <|
       (hwf.allLive _ hbind).read hpath) ha
     (Env.ClosedCycles.not_cyclicResBorrow_forgetFree hcc hget hpath hfree)
-  have hnf : ¬ u.Frozen (Env.wfCtx Γ Ω) := fun hf => hfzW (Value.hardInitLfts_frozen hf a ha)
+  have hnf : ¬ u.Frozen (Env.hctx Γ Ω) := fun hf => hfzW (Value.hardInitLfts_frozen hf a ha)
   exact Value.reveal_descend hD hfreeΞ.toUpLive hnu hnf R hcwf (hyah.child hyff.1 hyc)
     (Value.foldsAvoidAlong_of_not_hidden R fun h => hyhid (Read.hidden_subset hy₁ a h)) hHc hu
     (hyff.2 c hyc)
-
-/-- `Env.OuterRevealedCovered.hidden_elsewhere_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`, where `a` is live,
-    unconstrained and not frozen by `hidden_wf`. Read off the body of `Env.wfCtx`
-    (`Env.wfCtx_eq_extend`): the reveal of a hidden lifetime into `outer_revealed_covered`, whose
-    context is `Γ ∪ {hidden(Ω), ∅}`. -/
-theorem Env.OuterRevealedCovered.hidden_elsewhere {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hcc : Env.ClosedCycles Ω) {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem}
-    {R : PathElems} {y c u : Value}
-    (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings)
-    (hvis : root.VisibleAlong Q₀) (hy : Read root Q₀ y) (hct : y.IsContentContainer)
-    (hyc : y.childAt e = some c) (hu : Read c R u) (hfree : root.ForgetFreeAlong (Q₀ ++ e :: R))
-    {a : Lifetime} (ha : a ∈ u.hardInitLfts) (hah : a ∈ Ω.hidden) (hroot : a ∉ root.hidden) :
-    ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC := by
-  have h := Env.OuterRevealedCovered.hidden_elsewhere_wfCtx hwf hhw hcc hmem hvis hy hct hyc hu
-    hfree ha hah hroot (Env.wfCtx_eq_extend Γ Ω ▸ hhw.liveFree hah) (fun hf => by
-      rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen] at hf
-      exact hhw.not_live a hah (Γ.frozenLive hf))
-  rwa [Env.wfCtx_eq_extend] at h
-
-/-- **A step that keeps the outer frames and may drop or reveal hidden lifetimes keeps
-    `outer_revealed_covered`**: a dropped or revealed hidden lifetime was hidden by a binding other
-    than the outer root (which the step keeps), so `Env.OuterRevealedCovered.hidden_elsewhere`
-    covers it in the source; the covers move to the target context, a weakening. -/
-theorem Env.OuterRevealedCovered.of_outFrames_reveal {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hcc : Env.ClosedCycles Ω)
-    (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
-    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
-    (hle : BC.Ctx.Le (Env.wfCtx Γ Ω) (Env.wfCtx Γ' Ω')) :
-    Env.OuterRevealedCovered D Δ Γ' Ω' := by
-  intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
-  have hmem₀ := hout _ hmem
-  by_cases hah : a ∈ Ω.hidden
-  · have hroot : a ∉ root.hidden := fun hr =>
-      hh (Env.hidden_of_mem_bindings (Env.mem_bindings_of_mem_outFrames hmem) hr)
-    obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ := Env.OuterRevealedCovered.hidden_elsewhere hwf
-      hhw hcc hmem₀ hvis hy hct hyc hu hfree ha hah hroot
-    exact ⟨R₁, R₂, w, hR, hw, Α, inside, (hf.mono (Env.extend_le_wfCtx Γ Ω)).mono hle⟩
-  · obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
-      h x root Q₀ e R y c u hmem₀ hvis hy hct hyc hu hfree hmb
-        ⟨a, ha, fun hf => hfz (hfrozen hf), hah⟩
-    exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
 
 end BorrowCheck.LLBCA
 

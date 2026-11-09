@@ -96,7 +96,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases)
+    (htable : Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases)
     (n : Nat) :
     Refine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshotPrefix bases n) := by
@@ -120,7 +120,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
           obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
-            (by rw [href.wfCtx_eq hΩ.declsWf]; exact hΩ.snapshot_bounds htable hsource)
+            (by rw [href.hctx_eq hΩ.declsWf]; exact hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
               ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)) :=
@@ -131,16 +131,16 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases)
+    (htable : Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases)
     (n : Nat) :
-    Env.CyclicRepr D Δ (Env.wfCtx Γ Ω) Ω (Ω.cyclicSnapshotPrefix bases n) ∧
+    Env.CyclicRepr D Δ (Env.hctx Γ Ω) Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshotPrefix bases n) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
   have each (i : Nat) {b : Binder} {v : Value}
       (hget : Ω.bindings[i]? = some (b, v)) :
-      LLBCA.CyclicRepr D Δ (Env.wfCtx Γ Ω) v (v.cyclicSnapshot bases false ∅) ∧
+      LLBCA.CyclicRepr D Δ (Env.hctx Γ Ω) v (v.cyclicSnapshot bases false ∅) ∧
         (v.cyclicSnapshot bases false ∅).toBC = v.toBC := by
     have hlook : Ω.lookup i = some v := by
       simp only [Env.lookup, hget, Option.map_some]
@@ -262,10 +262,10 @@ theorem Env.SimInvariant.cyclicSnapshot_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
-      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
-      Env.CyclicRepr D Δ (Env.wfCtx Γ Ω) Ω (Ω.cyclicSnapshot bases) ∧
+      Env.CyclicRepr D Δ (Env.hctx Γ Ω) Ω (Ω.cyclicSnapshot bases) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshot bases) ∧
       (Ω.cyclicSnapshot bases).curFrame.bindings.length = Ω.curFrame.bindings.length ∧
       (Ω.cyclicSnapshot bases).toBC = Ω.toBC := by

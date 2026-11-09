@@ -655,6 +655,76 @@ private theorem Env.dissolve_occ_of_read {allowDead : Bool}
   rw [hindex]
   exact hβ
 
+mutual
+/-- `Value.dissolveAt` only adds the hidden lifetimes of the restored value. -/
+private theorem Value.dissolveAt_hiddenLive {ℓ₀ : LoanId} {v_f : Value}
+    (hf : v_f.HiddenLive Γ) : ∀ {v : Value}, v.HiddenLive Γ →
+      (Value.dissolveAt ℓ₀ v_f v).HiddenLive Γ
+  | .lit .., h => h
+  | .fnPtr .., h => h
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := c) h
+  | .resBorrow .., h => h
+  | .activatedResLoan _ _ _ _ _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .activatedResBorrow _ _ _ _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .cyclicResLoan _ _ _ _ _ _ _ c, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := c) h
+  | .cyclicResBorrow .., h => h
+  | .var _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .tuple vs, h => by
+      simp only [Value.dissolveAt]; exact Values.dissolveAt_hiddenLive hf (vs := vs) h
+  | .mutLoan .., h => h
+  | .mutBorrow _ _ _ _ _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .pinnedMutBorrow _ _ _ _ _ _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .deadMutBorrow .., h => h
+  | .cyclicMutLoan vis ℓ _ _ _ _, h => by
+      simp only [Value.dissolveAt]
+      split
+      · cases vis
+        · exact hf
+        · exact hf
+      · exact h
+  | .cyclicMutBorrow ℓ _ _ _ _ _ _ v, h => by
+      simp only [Value.dissolveAt]
+      split
+      · intro η hη; simp [Value.hidden] at hη
+      · exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .virtualMutLoan _ _ v _ _, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .fakeMutLoan _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .shrLoan _ _ _ v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .shrBorrow .., h => h
+  | .deadShrBorrow .., h => h
+  | .box v, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .adt _ _ _ _ _ vs _ _ _, h => by
+      simp only [Value.dissolveAt]
+      exact List.forall_mem_append.mpr ⟨(List.forall_mem_append.mp h).1,
+        Values.dissolveAt_hiddenLive hf (vs := vs) (List.forall_mem_append.mp h).2⟩
+  | .bot none _, h => h
+  | .bot (some v) _, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+  | .ifThenElse _ _ v _ _, h => by
+      simp only [Value.dissolveAt]; exact Value.dissolveAt_hiddenLive hf (v := v) h
+
+private theorem Values.dissolveAt_hiddenLive {ℓ₀ : LoanId} {v_f : Value}
+    (hf : v_f.HiddenLive Γ) : ∀ {vs : List Value}, (∀ η ∈ Values.hidden vs, η ∈ Γ.live) →
+      ∀ η ∈ Values.hidden (Values.dissolveAt ℓ₀ v_f vs), η ∈ Γ.live
+  | [], h => h
+  | v :: vs, h => by
+      simp only [Values.dissolveAt, Values.hidden]
+      exact List.forall_mem_append.mpr
+        ⟨Value.dissolveAt_hiddenLive hf (v := v) (List.forall_mem_append.mp h).1,
+          Values.dissolveAt_hiddenLive hf (vs := vs) (List.forall_mem_append.mp h).2⟩
+end
+
 /-- The `inner` regime of `Value.DissolveCorr` reduces to the `outer` one: a
     value satisfying both locality premises is fixed by `Value.dissolveAt`, and
     `SubtypeSteps.placeEval_sameEnv` then moves the replay from it to the
@@ -671,16 +741,16 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
     (houter : ∃ out' π',
       PlaceEval Γ Ω₂ pre' (Value.dissolveAt ℓ₀ v_f v) P capa out' π' ∧
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
-          Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+          Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) → out.HiddenLive Γ →
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧ out'.HiddenLive Γ ∧
         ∀ {τ : BC.Value},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ)) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P capa out' π' ∧
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
-          Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+          Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) → out.HiddenLive Γ →
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧ out'.HiddenLive Γ ∧
         ∀ {τ : BC.Value},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ) := by
@@ -693,10 +763,11 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       rw [Value.dissolveAt_id hlocL hlocB] at hpe₁
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
         hsubsteps.placeEval_sameEnv hpe₁ hcap pre'
-      refine ⟨out', π', hpe', fun hwfOut => ?_⟩
-      obtain ⟨hwfMid, hviews⟩ := hpres₁ hwfOut
-      exact ⟨hstepsOut.wellFormed hD hwfMid,
-        fun hview => hstepsOut.sharedSubtype hD hwfMid (hviews hview)⟩
+      refine ⟨out', π', hpe', fun hwfOut hHL => ?_⟩
+      obtain ⟨hwfMid, hHLMid, hviews⟩ := hpres₁ hwfOut hHL
+      exact ⟨hstepsOut.wellFormed_of_hiddenLive hD hwfMid hHLMid,
+        fun η hη => hHLMid η (hstepsOut.hidden_subset η hη),
+        fun hview => hstepsOut.sharedSubtype_of_hiddenLive hD hwfMid hHLMid (hviews hview)⟩
 
 /-- **W5 (shared layer), the replay.**  The single induction that replaces
     `PlaceEval.retargetSharedEnv ∘ Value.SharedTransform.placeDeref`: it changes
@@ -720,13 +791,13 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     (hδ : BC.LftLive Γ δ)
     (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
     (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P (.deref δ) out' π' ∧
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true ∧
-          Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt Γ π_l) Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+          Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt Γ π_l) Α out) → out.HiddenLive Γ →
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧ out'.HiddenLive Γ ∧
         ∀ {τ : BC.Value},
           SharedSubtypeVT D Δ Γ out τ →
           SharedSubtypeVT D Δ Γ out' τ) := by
@@ -786,7 +857,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
   | base hP hout =>
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
         (Or.inr ⟨_, hcapa.symm⟩) ?_
-      refine ⟨_, pre', .base hP rfl, fun hwfOut => ?_⟩
+      refine ⟨_, pre', .base hP rfl, fun hwfOut hHLOut => ?_⟩
       subst hout
       obtain ⟨Α_out, hwfOut, hoccOut⟩ := hwfOut
       have hresult :=
@@ -794,6 +865,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
           (hvf.monoLive fun _ h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h))
           (hval.read hroot) (fun η h => hhidLive η (hroot.hidden_subset η h))
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
+        Value.dissolveAt_hiddenLive hdata.restoredHL hHLOut,
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
       subst hsource
@@ -1004,7 +1076,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       EnvRead Ω₂ π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
       BC.LftLive Γ α₀)
-    (hcl : Env.wfCtx Γ Ω = Γ) :
+    (hcl : Env.hctx Γ Ω = Γ) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -1015,19 +1087,19 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         SharedSubtypeVT D Δ Γ v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live := fun x hx => by
-    have h := (Env.wfCtx_live_iff Γ Ω x).2 (Or.inr hx)
-    rwa [hcl] at h
+    have h := (Env.hctx_live_mem_iff Γ Ω x).2 (Or.inr hx)
+    simpa only [hcl] using h
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'
   obtain ⟨π_ls, vis_s, β, v_l, hloans, hα₀β, hshared⟩ :=
-    hwf.sbToSl_le (Env.wfCtx_le_of_eq hcl) hsource
+    hwf.sbToSl_le (Env.hctx_le_of_eq hcl) hsource
   have hα₀Live : BC.LftLive Γ α₀ := hlive hsource hborrow'
   have husable : UsableSharedLifetime Γ β := ⟨α₀, hα₀Live, hα₀β⟩
   obtain ⟨π_l', vis_t, γ, v_l', hloan', hβγ, hvcorr⟩ :=
     hcorr.sharedLoanTarget hloans husable
   have hrootLoan := hloans.append (.shrLoan rfl rfl (.base rfl rfl))
   have hwfl := Env.wellFormed_read_at hwf.bindingsWf hrootLoan hwf.declsWf
-  rw [hcl] at hwfl
+  simp only [hcl] at hwfl
   refine ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
   cases hvcorr with
   | outer heq =>
@@ -1038,7 +1110,8 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         (hval.read hrootLoan) (fun η h => hhidLive η (hrootLoan.hidden_subset η h))
       exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
   | inner _ _ hsteps' =>
-      exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared
+      exact hsteps'.sharedSubtype_of_hiddenLive hwf.declsWf ⟨_, hwfl⟩
+        (fun η h => hhidLive η (hrootLoan.hidden_subset η h)) hshared
 
 end BorrowCheck.LLBCA
 

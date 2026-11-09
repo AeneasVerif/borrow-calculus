@@ -1,11 +1,10 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.VarFrozenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SameShapeWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -20,9 +19,9 @@ private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
 /-- Every simple end step either leaves the variable payloads of each binding unchanged,
     or ends the lifetime of a shared loan (which may be hidden below a variable wrapper). -/
 theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω true) :
+    (hvf : Env.VarPayloadsFrozen Γ Ω) :
     (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
       (Ω.lookup i) (Ω'.lookup i)) ∨
     ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftLiveOpt Γ ↑α ∧
@@ -35,7 +34,7 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
         EnvRead Ω π (.shrLoan vis ℓ α w) ∧ EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
     intro π old new hr hw hn he
     exact Or.inl (Call.env_varPayloads_eq_of_write hr hw
-      (hwf.envRead_no_var_of_not_frozen hr hn) he)
+      (hvf.envRead_no_var hr hn) he)
   cases h with
   | resLoanKeep hr hn hl hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.2.1)) (by simp only [Call.varPayloads])
@@ -70,23 +69,40 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
 theorem DirectSimpleEnd.var_payload_property
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (h : DirectSimpleEnd Γ Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ Ω true) (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
       Write v Q (.shrLoan false ℓ none w) v' → P v')
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload) :
     ∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload := by
-  rcases h.lookup_varPayloads_or_shrLoan hwf with he | ⟨π, vis, ℓ, α, w, hn, hr, hw⟩
+  rcases h.lookup_varPayloads_or_shrLoan hvf with he | ⟨π, vis, ℓ, α, w, hn, hr, hw⟩
   · exact Env.var_payload_property_of_lookup hp he
-  · exact hw.var_payload_property_shrLoanEnd hwf hp hstable
+  · exact hw.var_payload_property_shrLoanEnd_of_varFrozen hwf hvf hp hstable
       (fun hf => hn (frozen_opt_live hf)) hr
+
+/-- Ending the lifetime of a hidden shared loan keeps a value frozen (`Value.Frozen` exempts hidden
+    shared loans). -/
+theorem Value.Frozen.endHiddenShrLoan {Γ : BC.LftCtx} {v v' : Value} {Q : PathElems}
+    {ℓ : LoanId} {α : Option Lifetime} {w : Value}
+    (hf : v.Frozen Γ) (hr : Read v Q (.shrLoan false ℓ α w))
+    (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.Frozen Γ :=
+  hf.write hr hw (fun h => ⟨Or.inl rfl, h.2⟩)
+
+/-- `var_frozen` in the phase-start context `Γ₀` across a simple end step (taken in `Γ`). -/
+theorem DirectSimpleEnd.varFrozen
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω')
+    (hwf : Env.WellFormed D Δ Γ Ω true) (hvfΓ : Env.VarPayloadsFrozen Γ Ω)
+    (hvf : Env.VarPayloadsFrozen Γ₀ Ω) : Env.VarPayloadsFrozen Γ₀ Ω' :=
+  Env.VarPayloadsFrozen.of_envRead
+    (h.var_payload_property hwf hvfΓ Value.Frozen.endHiddenShrLoan hvf.envRead)
 
 theorem DirectSimpleEnd.cyclicResPairsUnderVar
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hs : DirectSimpleEnd Γ Ω Ω') (h : Ω.CyclicResPairsUnderVar)
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ Ω true) (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hwf' : Env.WellFormed D Δ Γ Ω' true) : Ω'.CyclicResPairsUnderVar := by
-  rcases hs.lookup_varPayloads_or_shrLoan hwf with he | ⟨π, vis, ℓ, α, w, hn, hr, hw⟩
+  rcases hs.lookup_varPayloads_or_shrLoan hvf with he | ⟨π, vis, ℓ, α, w, hn, hr, hw⟩
   · exact h.of_lookup_varPayloads hwf hwf' he
   · exact h.write_sameShape hr hw shrLoan_sameShape.1 shrLoan_sameShape.2
 

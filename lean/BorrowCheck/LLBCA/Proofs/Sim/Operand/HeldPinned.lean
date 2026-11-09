@@ -13,6 +13,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
+public import BorrowCheck.LLBCA.Proofs.ProtWP2
 
 @[expose] public section
 
@@ -104,14 +105,6 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv'
       simp [Value.initLfts]
 
-/-- `Env.HeldPinned` with no protected lifetime: the held values carry no hidden initial lifetime.
-    Read off the body of `Env.protW` (`Env.protW_eq_empty`). -/
-theorem Env.HeldPinned.iff_pre {Γ : LftCtx} {held : List Value} {Ω : Env} :
-    Env.HeldPinned Γ held Ω ↔
-      ∀ v ∈ held, ∀ a ∈ v.initLfts, a ∉ (Env.consAnonList held Ω).hidden := by
-  unfold Env.HeldPinned
-  simp only [Env.protW_eq_empty, Finset.notMem_empty, imp_false]
-
 /-- Held values whose initial lifetimes are live in `Γ` carry no hidden one. -/
 theorem Env.HeldPinned.of_live {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hhw : Env.HiddenWf Γ (Env.consAnonList held Ω))
@@ -122,30 +115,28 @@ theorem Env.HeldPinned.of_live {Γ : LftCtx} {held : List Value} {Ω : Env}
 theorem Env.heldPinned_moveOut {Ω Ω' : Env} {π : Path} {v nv : Value}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
     (hhid : nv.hidden = []) (hp : Ω.HiddenPinned Γ) : Env.HeldPinned Γ [v] Ω' := by
-  refine Env.HeldPinned.iff_pre.mpr ?_
   intro u hu a ha hm
   simp only [List.mem_singleton] at hu
   subst hu
   have hH := Env.mem_hidden_movePlace hr hw hhid rfl a
   change a ∈ (Env.consAnon u Ω').hidden at hm
+  change a ∈ Env.prot Γ (Env.consAnon u Ω')
+  rw [Env.prot_congr_perm rfl (Env.anchors_movePlace hr hw hhid)]
   obtain ⟨x, root, hget, hvisA⟩ := hvis
   cases hr with
   | base hlook hread =>
       have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
       have hroot := Option.some.inj (hl.symm.trans hlook)
       subst hroot
-      have hsub := hread.initLfts_subset hvisA ha
-      have hpin := Env.HiddenPinned.iff_pre.mp hp x root (List.mem_of_getElem? hget)
-      have hmem : a ∈ Ω.hidden.toFinset ∩ root.initLfts :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr (hH.mp hm), hsub⟩
-      rw [hpin] at hmem
-      simp at hmem
+      exact hp x root (List.mem_of_getElem? hget)
+        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr (hH.mp hm), hread.initLfts_subset hvisA ha⟩)
 
 /-- `hidden_pinned` for the bindings above the bottom `N` ones, all anonymous: the held prefix
     of an operand evaluation, positionally. -/
-def Env.AnonPinnedAbove (N : Nat) (E : Env) : Prop :=
+def Env.AnonPinnedAbove (Γ : LftCtx) (N : Nat) (E : Env) : Prop :=
   ∀ i, i + N < E.bindings.length →
-    ∃ v, E.bindings[i]? = some (BC.Binder.anon, v) ∧ ∀ a ∈ v.initLfts, a ∉ E.hidden
+    ∃ v, E.bindings[i]? = some (BC.Binder.anon, v) ∧
+      ∀ a ∈ v.initLfts, a ∈ E.hidden → a ∈ Env.prot Γ E
 
 theorem Env.consAnonList_bindings_getElem?_lt {held : List Value} {Ω : Env} {i : Nat}
     (hi : i < held.length) :
@@ -161,17 +152,15 @@ theorem Env.consAnonList_bindings_getElem?_add {held : List Value} {Ω : Env} {i
 
 theorem Env.AnonPinnedAbove.of_heldPinned {held : List Value} {Ω : Env}
     (h : Env.HeldPinned Γ held Ω) :
-    Env.AnonPinnedAbove Ω.bindings.length (Env.consAnonList held Ω) := by
-  rw [Env.HeldPinned.iff_pre] at h
+    Env.AnonPinnedAbove Γ Ω.bindings.length (Env.consAnonList held Ω) := by
   intro i hi
   simp only [Env.bindings_consAnonList, List.length_append, List.length_map] at hi
   have hih : i < held.length := by omega
   exact ⟨held[i], Env.consAnonList_bindings_getElem?_lt hih, h _ (List.getElem_mem hih)⟩
 
 theorem Env.AnonPinnedAbove.heldPinned {held : List Value} {Ω : Env}
-    (h : Env.AnonPinnedAbove Ω.bindings.length (Env.consAnonList held Ω)) :
+    (h : Env.AnonPinnedAbove Γ Ω.bindings.length (Env.consAnonList held Ω)) :
     Env.HeldPinned Γ held Ω := by
-  refine Env.HeldPinned.iff_pre.mpr ?_
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
   obtain ⟨w, hw, hpin⟩ := h i (by simp [Env.bindings_consAnonList]; omega)
@@ -179,15 +168,16 @@ theorem Env.AnonPinnedAbove.heldPinned {held : List Value} {Ω : Env}
   cases hw
   exact hpin
 
-/-- Pushing a value with no hidden initial lifetime on an environment whose anonymous bindings
-    are kept, and whose hidden lifetimes are among the old ones. -/
+/-- Pushing a value whose hidden initial lifetimes are protected on an environment whose anonymous
+    bindings are kept, whose hidden lifetimes are among the old ones and whose anchor pairs (with
+    the pushed value's) include the old ones. -/
 theorem Env.AnonPinnedAbove.push {N : Nat} {E E₂ : Env} {v : Value}
-    (h : Env.AnonPinnedAbove N E) (hlen : E₂.bindings.length = E.bindings.length)
+    (h : Env.AnonPinnedAbove Γ N E) (hlen : E₂.bindings.length = E.bindings.length)
     (hanon : ∀ (i : Nat) (w : Value), E.bindings[i]? = some (BC.Binder.anon, w) →
       E₂.bindings[i]? = some (BC.Binder.anon, w))
     (hhid : ∀ a, a ∈ (Env.consAnon v E₂).hidden → a ∈ E.hidden)
-    (hv : Env.HeldPinned Γ [v] E₂) : Env.AnonPinnedAbove N (Env.consAnon v E₂) := by
-  rw [Env.HeldPinned.iff_pre] at hv
+    (hA : ∀ p ∈ E.anchors, p ∈ (Env.consAnon v E₂).anchors)
+    (hv : Env.HeldPinned Γ [v] E₂) : Env.AnonPinnedAbove Γ N (Env.consAnon v E₂) := by
   intro i hi
   simp only [Env.bindings_consAnon, List.length_cons] at hi
   cases i with
@@ -196,14 +186,15 @@ theorem Env.AnonPinnedAbove.push {N : Nat} {E E₂ : Env} {v : Value}
   | succ i =>
       obtain ⟨w, hw, hpin⟩ := h i (by omega)
       exact ⟨w, by simpa [Env.bindings_consAnon] using hanon i w hw,
-        fun a ha hm => hpin a ha (hhid a hm)⟩
+        fun a ha hm => Env.prot_mono_of_anchors subset_rfl hA (hpin a ha (hhid a hm))⟩
 
 /-- Packing the top held values into one value (a tuple or a constructor application). -/
 theorem Env.AnonPinnedAbove.pack {N : Nat} {Ω : Env} {vals : List Value} {w : Value}
-    (h : Env.AnonPinnedAbove N (Env.consAnonList vals.reverse Ω))
+    (h : Env.AnonPinnedAbove Γ N (Env.consAnonList vals.reverse Ω))
     (hinit : ∀ a ∈ w.initLfts, ∃ u ∈ vals, a ∈ u.initLfts)
-    (hhid : ∀ a, a ∈ w.hidden → ∃ u ∈ vals, a ∈ u.hidden) :
-    Env.AnonPinnedAbove N (Env.consAnon w Ω) := by
+    (hhid : ∀ a, a ∈ w.hidden → ∃ u ∈ vals, a ∈ u.hidden)
+    (hA : ∀ p ∈ (Env.consAnonList vals.reverse Ω).anchors, p ∈ (Env.consAnon w Ω).anchors) :
+    Env.AnonPinnedAbove Γ N (Env.consAnon w Ω) := by
   have hH : ∀ a, a ∈ (Env.consAnon w Ω).hidden →
       a ∈ (Env.consAnonList vals.reverse Ω).hidden := by
     intro a ha
@@ -226,12 +217,13 @@ theorem Env.AnonPinnedAbove.pack {N : Nat} {Ω : Env} {vals : List Value} {w : V
       obtain ⟨u', hu', hpin⟩ := h j (by rw [hlenE]; simp only [List.length_reverse] at hj; omega)
       rw [Env.consAnonList_bindings_getElem?_lt hj] at hu'
       cases hu'
-      exact hpin a (hju ▸ hau) (hH a hm)
+      exact Env.prot_mono_of_anchors subset_rfl hA (hpin a (hju ▸ hau) (hH a hm))
   | succ i =>
       obtain ⟨u, hu, hpin⟩ := h (i + vals.reverse.length) (by
         rw [hlenE, List.length_reverse]; omega)
       rw [Env.consAnonList_bindings_getElem?_add] at hu
-      exact ⟨u, by simpa [Env.bindings_consAnon] using hu, fun a ha hm => hpin a ha (hH a hm)⟩
+      exact ⟨u, by simpa [Env.bindings_consAnon] using hu,
+        fun a ha hm => Env.prot_mono_of_anchors subset_rfl hA (hpin a ha (hH a hm))⟩
 
 /-- A write into a named binding keeps the anonymous bindings and the length. -/
 theorem EnvWrite.anon_kept {Ω Ω' : Env} {π : Path} {nv : Value}
@@ -331,11 +323,11 @@ theorem EvalOp.bindings_length {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
         omega)
 
 /-- One step of the held stack keeps `hidden_pinned` of the held values above every depth. -/
-def Env.AnonPinnedStep (E E' : Env) : Prop :=
-  ∀ N, Env.AnonPinnedAbove N E → Env.AnonPinnedAbove N E'
+def Env.AnonPinnedStep (Γ : LftCtx) (E E' : Env) : Prop :=
+  ∀ N, Env.AnonPinnedAbove Γ N E → Env.AnonPinnedAbove Γ N E'
 
 theorem Env.AnonPinnedStep.heldPinned {held held' : List Value} {Ω Ω' : Env}
-    (h : Env.AnonPinnedStep (Env.consAnonList held Ω) (Env.consAnonList held' Ω'))
+    (h : Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList held' Ω'))
     (hlen : Ω'.bindings.length = Ω.bindings.length) (hp : Env.HeldPinned Γ held Ω) :
     Env.HeldPinned Γ held' Ω' := by
   have h' := h _ (Env.AnonPinnedAbove.of_heldPinned hp)
@@ -344,16 +336,19 @@ theorem Env.AnonPinnedStep.heldPinned {held held' : List Value} {Ω Ω' : Env}
 
 /-- Pushing a value without hidden lifetimes nor hidden initial lifetimes. -/
 theorem Env.AnonPinnedAbove.push_same {N : Nat} {E : Env} {v : Value}
-    (h : Env.AnonPinnedAbove N E) (hhid : v.hidden = []) (hv : Env.HeldPinned Γ [v] E) :
-    Env.AnonPinnedAbove N (Env.consAnon v E) :=
+    (h : Env.AnonPinnedAbove Γ N E) (hhid : v.hidden = []) (hv : Env.HeldPinned Γ [v] E) :
+    Env.AnonPinnedAbove Γ N (Env.consAnon v E) :=
   h.push rfl (fun _ _ hi => hi)
-    (fun a ha => by rwa [Env.hidden_consAnon, hhid, List.nil_append] at ha) hv
+    (fun a ha => by rwa [Env.hidden_consAnon, hhid, List.nil_append] at ha)
+    (fun p hp => by rw [Env.anchors_consAnon]; exact List.mem_append_right _ hp) hv
 
 /-- The held-value fact only depends on the values of the environment. -/
 theorem Env.HeldPinned.of_values_eq {held : List Value} {Ω Ω' : Env}
     (h : Env.HeldPinned Γ held Ω) (heq : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
     Env.HeldPinned Γ held Ω' := by
-  rw [Env.HeldPinned.iff_pre] at h ⊢
+  have hP : Env.prot Γ (Env.consAnonList held Ω') = Env.prot Γ (Env.consAnonList held Ω) :=
+    Env.prot_congr_perm rfl fun p => by
+      rw [Env.anchors_consAnonList, Env.anchors_consAnonList, Env.anchors_of_values_eq heq]
   have hH : ∀ a, a ∈ (Env.consAnonList held Ω').hidden → a ∈ (Env.consAnonList held Ω).hidden := by
     intro a ha
     rw [Env.mem_hidden_consAnonList] at ha ⊢
@@ -363,7 +358,7 @@ theorem Env.HeldPinned.of_values_eq {held : List Value} {Ω Ω' : Env}
       simp only [Env.hidden, List.flatMap_map]
     rw [e] at ha ⊢
     rwa [heq] at ha
-  exact fun v hv a ha hm => h v hv a ha (hH a hm)
+  exact fun v hv a ha hm => by exact hP ▸ h v hv a ha (hH a hm)
 
 mutual
 /-- The initial lifetimes BC sees are live in every context the value is valid in. -/

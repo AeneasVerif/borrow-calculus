@@ -2,8 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorReflection
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -39,11 +37,12 @@ theorem Env.WellFormed.cml_payload_observation
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (hm : view ∈ future :: suffix)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan γ view) target) :
+    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan γ view) target)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ := by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) :
     BC.SharedSubtype D Δ.toBC Γ child.toBC target := by
   have hread := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  obtain ⟨Α, hcw⟩ := hwf.wellFormed_read hread
-  have hview := hwf.cml_payload_view hr hb hm
+  obtain ⟨Α, hcw⟩ := hwf.wellFormed_read_hctx hread
+  have hview := hwf.cml_payload_view_le hcl hr hb hm
   have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
     .sharedMutLoanRight rfl rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
   exact BC.SubtypeM.transRule hloan hs
@@ -54,7 +53,7 @@ theorem MatchPreparation.read_cmb
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child)) :
     ∃ w, EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ c, v = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c) :
       ∃ c, w = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c := by
     obtain ⟨c, rfl⟩ := hp
@@ -76,7 +75,7 @@ theorem MatchPreparation.read_cml
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α future suffix)) :
     ∃ f s, EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α f s) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ f s, v = .cyclicMutLoan vis ℓ Α_c α f s) :
       ∃ f s, w = .cyclicMutLoan vis ℓ Α_c α f s := by
     obtain ⟨f, s, rfl⟩ := hp

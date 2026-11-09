@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -26,7 +24,8 @@ theorem assign_write_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwHeld := hwrite.consAnonList (held := [v])
   have hw := hinv.core.wellFormedAndLive.toWellFormed
   have hc : (Env.consAnonList [v] Ω).ClosedCycles := hinv.closedCycles
-  have hpath : PathElem.var ∉ Q := place_no_var hw hc hpHeld (by simp) (by simp)
+  have hpath : PathElem.var ∉ Q := place_no_var hw
+      hinv.varFrozen hc hpHeld (by simp) (by simp)
   have hout := write_outFrames_current (mutable_place_current hw hc hpHeld) hwHeld
   have hbase := tail_var_frozen hvars
   have hvalue : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀ := by
@@ -91,7 +90,8 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Ω_i Ω' p v old π hi hP hp hw
     obtain ⟨hout, hv⟩ := assign_write_framed hi hP.2.2 hp hw
     exact ⟨hP.1.trans (.of_outFrames_eq hout), fun L Ξ => (hP.2.1 L Ξ).trans
-      (Env.KillCarry.of_outFrames_eq hout (EnvWrite.store_hidden_mem (place_envRead hp) hw)), hv⟩
+      (Env.KillCarry.of_outFrames_folds hout fun f =>
+        (EnvWrite.store_folds_perm (place_envRead hp) hw).mem_iff), hv⟩
   rcases assign_sim_realization_of_namespace hinj hchoose hfinish rfl hsym
       hinv.core.wellFormedAndLive.declsWf
       hinv Out hbc ⟨FrameTransport.refl _, fun _ _ => Env.KillCarry.refl _ _, hvars⟩ with

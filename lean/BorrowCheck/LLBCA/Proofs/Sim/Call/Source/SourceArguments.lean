@@ -3,8 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -91,7 +90,7 @@ theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E : Env} {held : List Value} {v : Value}
     (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
-    v.WellFormed D Δ (Γ.extend (Env.consAnonList held E).hidden []) ∅ := by
+    v.WellFormed D Δ (Env.hctx Γ (Env.consAnonList held E)) ∅ := by
   apply hi.core.wellFormedAndLive.bindingsWf (.anon, v)
   rw [Env.bindings_consAnonList]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)

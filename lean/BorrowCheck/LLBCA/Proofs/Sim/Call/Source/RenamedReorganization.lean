@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RenamedStatements
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-! # Reorganizations under a symbol renaming and a callee instantiation
 

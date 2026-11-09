@@ -6,7 +6,6 @@ public import BorrowCheck.BC.Endable
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Moveable
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -374,13 +373,12 @@ def Env.HiddenWf (Γ : LftCtx) (Ω : Env) : Prop :=
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
   ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsHidden
 
-/-- `hidden_pinned(Ω)`: every hidden initial lifetime that BC sees in a named binding is
-    protected (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned dependents*). The
-    protected lifetimes `Env.protW Γ Ω` are empty in the invariant as stated, so no such lifetime
-    is hidden; `Γ` is only read through them. -/
-@[typst "phiddenpinned" [false, true] false]
+/-- `hidden_pinned(Γ, Ω)`: every hidden initial lifetime that BC sees in a named binding is
+    protected, `Env.prot Γ Ω` (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned
+    dependents*). -/
+@[typst "phiddenpinned" [true, true] false]
 def Env.HiddenPinned (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.initLfts ⊆ Env.protW Γ Ω
+  ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.initLfts ⊆ Env.prot Γ Ω
 
 mutual
 /-- `anchors_dead(Γ, v)`: the ADT values of `v` outside bottoms have a fold anchor dead in `Γ`

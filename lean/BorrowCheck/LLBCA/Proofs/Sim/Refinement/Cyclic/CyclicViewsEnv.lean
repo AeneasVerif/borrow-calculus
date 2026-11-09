@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

@@ -132,7 +132,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem no_live_reserved_empty_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     {V : Finset LoanId} {v : Value} {ρ : Path}
@@ -249,7 +249,7 @@ decreasing_by
 
 theorem Env.WellFormedAndLive.no_live_reserved_empty_future_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Value}
@@ -259,22 +259,11 @@ theorem Env.WellFormedAndLive.no_live_reserved_empty_future_le
     .empty hα hs
     (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
-/-- `Env.WellFormedAndLive.no_live_reserved_empty_future_le` through `Env.wfCtx_le_self`. -/
-theorem Env.WellFormedAndLive.no_live_reserved_empty_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
-    (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Value}
-    (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
-    (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False :=
-  hwf.no_live_reserved_empty_future_le (Env.wfCtx_le_self Γ Ω) hval hacyc hr hα hs
-
 /-- Access coherence of a shared view of a value of `Ω`, in a context `Γ` where every value read
-    in `Ω` is valid and that `Env.wfCtx Γ Ω` derives. -/
+    in `Ω` is valid and that `Env.hctx Γ Ω` derives. -/
 theorem Env.WellFormedAndLive.accessCoherent_of_valid_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Value}
@@ -288,39 +277,16 @@ theorem Env.WellFormedAndLive.accessCoherent_of_valid_le
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
   exact hwf.no_live_reserved_empty_future_le hcl hval hacyc hr' hα ht
 
-/-- Access coherence of a shared view of a value of `Ω`, in a context `Γ` where every value read
-    in `Ω` is valid (`Env.WellFormedAndLive.accessCoherent_of_valid_le` through
-    `Env.wfCtx_le_self`). -/
-theorem Env.WellFormedAndLive.accessCoherent_of_valid
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
-    (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {source : BC.Value}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
-    BC.AccessCoherent D Δ.toBC Γ source :=
-  hwf.accessCoherent_of_valid_le (Env.wfCtx_le_self Γ Ω) hval hacyc hr hs
-
-/-- `accessCoherent_of_valid` in `Γ ∪ {hidden(Ω), ∅}`, where every value of `Ω` is valid. -/
-theorem Env.WellFormedAndLive.accessCoherent_hidden
+/-- `accessCoherent_of_valid` in `Env.hctx Γ Ω`, where every value of `Ω` is valid. -/
+theorem Env.WellFormedAndLive.accessCoherent_hctx
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Value}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v source) :
-    BC.AccessCoherent D Δ.toBC (Γ.extend Ω.hidden []) source :=
-  (hwf.extend_hidden hX).accessCoherent_of_valid (fun h => hwf.allLive_read h) hacyc hr hs
-
-/-- `accessCoherent_of_valid` in `Env.wfCtx Γ Ω`, where every value of `Ω` is valid. -/
-theorem Env.WellFormedAndLive.accessCoherent_wfCtx
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {source : BC.Value}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v source) :
-    BC.AccessCoherent D Δ.toBC (Env.wfCtx Γ Ω) source :=
-  (hwf.wfCtx_self hX).accessCoherent_of_valid_le
-    (by rw [Env.wfCtx_idem]; exact BC.Ctx.Le.refl _) (fun h => hwf.allLive_read_wfCtx h)
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v source) :
+    BC.AccessCoherent D Δ.toBC (Env.hctx Γ Ω) source :=
+  (hwf.hctx_self hX).accessCoherent_of_valid_le
+    (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) (fun h => hwf.allLive_read_hctx h)
     hacyc hr hs
 
 end BorrowCheck.LLBCA

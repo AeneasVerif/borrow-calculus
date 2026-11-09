@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.RawRepresentationPaths
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

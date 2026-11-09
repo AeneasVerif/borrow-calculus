@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.DeclaredEntry
 import BorrowCheck.Tactics.Termination
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

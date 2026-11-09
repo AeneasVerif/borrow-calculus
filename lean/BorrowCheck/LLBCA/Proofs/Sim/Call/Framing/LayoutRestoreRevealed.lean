@@ -22,7 +22,7 @@ namespace BorrowCheck.LLBCA
     node other than a mutable borrow, along a path crossing no forgettability source, with a hard
     initial lifetime neither frozen nor in `X`, has a forgettable ancestor-or-self below the
     container, forgettable in `Ξ` (`Env.OuterRevealedCovered`, for `X` the hidden lifetimes and `Ξ`
-    the context `Env.wfCtx Γ Ω`). -/
+    the context `Env.hctx Γ Ω`). -/
 def Value.RevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx) (X : List Lifetime)
     (root : Value) : Prop :=
   ∀ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c u : Value),
@@ -37,13 +37,13 @@ def Value.RevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx) (
 theorem Env.OuterRevealedCovered.revealedCovered {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω) {x : String} {root : Value}
     (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) :
-    root.RevealedCovered D Δ Γ (Env.wfCtx Γ Ω) Ω.hidden :=
+    root.RevealedCovered D Δ Γ (Env.hctx Γ Ω) Ω.hidden :=
   fun Q₀ e R y c u => h x root Q₀ e R y c u hmem
 
 theorem Env.OuterRevealedCovered.of_revealedCovered {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (h : ∀ x root, (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
-      root.RevealedCovered D Δ Γ (Env.wfCtx Γ Ω) Ω.hidden) :
+      root.RevealedCovered D Δ Γ (Env.hctx Γ Ω) Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ Ω :=
   fun x root Q₀ e R y c u hmem => h x root hmem Q₀ e R y c u
 

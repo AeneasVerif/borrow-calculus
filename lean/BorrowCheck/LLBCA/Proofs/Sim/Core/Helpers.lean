@@ -140,7 +140,7 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
     premises separately preserve internal and cross-environment agreement. -/
 theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = []) (hhid : v0.hidden = [])
-    (hwt : Value.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ v0)
+    (hwt : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v0)
     (hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v0)
     (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
       ∃ π vis' lv', lv.lit = lv'.lit ∧ EnvRead Ω π (.lit (some (s, vis')) lv'))
@@ -149,8 +149,8 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
   have hΩ : (Env.consAnon v0 Ω).hidden = Ω.hidden := by
     rw [Env.hidden_consAnon, hhid, List.nil_append]
-  have hW : Env.wfCtx Γ (Env.consAnon v0 Ω) = Env.wfCtx Γ Ω :=
-    Env.wfCtx_consAnon_of_hidden_nil hhid
+  have hW : Env.hctx Γ (Env.consAnon v0 Ω) = Env.hctx Γ Ω :=
+    Env.hctx_consAnon_of_hidden_nil hhid
   have symbols : ∀ {π s vis lv}, EnvRead (Env.consAnon v0 Ω) π (.lit (some (s, vis)) lv) →
       ∃ ρ vis' lv', lv.lit = lv'.lit ∧ EnvRead Ω ρ (.lit (some (s, vis')) lv') := by
     rintro ⟨i, P⟩ s vis lv hr
@@ -164,8 +164,8 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
     cases i with
     | zero => exact hconditionals (consAnon_envRead_zero.mp hr)
     | succ i => exact ⟨⟨i, P⟩, v, τ_i_0, τ, consAnon_envRead_succ.mp hr⟩
-  have hpairs : (Env.consAnon v0 Ω).ReservedPairs D Δ (Env.wfCtx Γ Ω) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+  have hpairs : (Env.consAnon v0 Ω).ReservedPairs D Δ (Env.hctx Γ Ω) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π v ho hr
       obtain ⟨i, he, hi⟩ := consAnon_loanFree_read_succ hlf (Value.loans_ne_nil_of_owner ho) hr
       exact ⟨⟨i, π.projs⟩, hi⟩
@@ -276,7 +276,7 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
 
 theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = []) (hhid : v0.hidden = [])
-    (hwt : Value.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ v0)
+    (hwt : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v0)
     (hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v0)
     (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
       ∃ π, EnvRead Ω π (.lit (some (s, vis)) lv))
@@ -351,10 +351,10 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     Env.WellFormedAndLive D Δ Γ Ω := by
   have hΩ : Ω.hidden = (Env.consAnon v0 Ω).hidden := by
     rw [Env.hidden_consAnon, hhid, List.nil_append]
-  have hW : Env.wfCtx Γ Ω = Env.wfCtx Γ (Env.consAnon v0 Ω) :=
-    (Env.wfCtx_consAnon_of_hidden_nil hhid).symm
-  have hpairs : Ω.ReservedPairs D Δ (Env.wfCtx Γ (Env.consAnon v0 Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+  have hW : Env.hctx Γ Ω = Env.hctx Γ (Env.consAnon v0 Ω) :=
+    (Env.hctx_consAnon_of_hidden_nil hhid).symm
+  have hpairs : Ω.ReservedPairs D Δ (Env.hctx Γ (Env.consAnon v0 Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π v ho hr
       exact ⟨shiftPath π, consAnon_envRead_succ.mpr hr⟩
     · intro π v ho hr
@@ -557,11 +557,11 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
   have hΩ : (Env.consAnon (.box v) Ω).hidden = (Env.consAnon v Ω).hidden := by
     simp only [Env.hidden_consAnon, Value.hidden]
-  have hW : Env.wfCtx Γ (Env.consAnon (.box v) Ω) = Env.wfCtx Γ (Env.consAnon v Ω) :=
-    Env.wfCtx_congr (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
+  have hW : Env.hctx Γ (Env.consAnon (.box v) Ω) = Env.hctx Γ (Env.consAnon v Ω) :=
+    id (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
   have hpairs : (Env.consAnon (.box v) Ω).ReservedPairs D Δ
-      (Env.wfCtx Γ (Env.consAnon v Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+      (Env.hctx Γ (Env.consAnon v Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π w ho hr
       obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by
         intro c he
@@ -793,11 +793,11 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
   have hΩ : (Env.consAnon v Ω).hidden = (Env.consAnon (.box v) Ω).hidden := by
     simp only [Env.hidden_consAnon, Value.hidden]
-  have hW : Env.wfCtx Γ (Env.consAnon v Ω) = Env.wfCtx Γ (Env.consAnon (.box v) Ω) :=
-    Env.wfCtx_congr (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
+  have hW : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ (Env.consAnon (.box v) Ω) :=
+    id (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
   have hpairs : (Env.consAnon v Ω).ReservedPairs D Δ
-      (Env.wfCtx Γ (Env.consAnon (.box v) Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+      (Env.hctx Γ (Env.consAnon (.box v) Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π w ho hr
       exact ⟨boxShift π, boxShift_read_output hr⟩
     · intro π w ho hr
@@ -1008,16 +1008,16 @@ private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
 
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
-    (hwrapWf : (Value.var name v).WellFormed D Δ (Env.wfCtx Γ (Env.consAnon v Ω)) ∅)
+    (hwrapWf : (Value.var name v).WellFormed D Δ (Env.hctx Γ (Env.consAnon v Ω)) ∅)
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
   have hΩ : (Env.consAnon (.var name v) Ω).hidden = (Env.consAnon v Ω).hidden := by
     simp only [Env.hidden_consAnon, Value.hidden]
-  have hW : Env.wfCtx Γ (Env.consAnon (.var name v) Ω) = Env.wfCtx Γ (Env.consAnon v Ω) :=
-    Env.wfCtx_congr (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
+  have hW : Env.hctx Γ (Env.consAnon (.var name v) Ω) = Env.hctx Γ (Env.consAnon v Ω) :=
+    id (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
   have hpairs : (Env.consAnon (.var name v) Ω).ReservedPairs D Δ
-      (Env.wfCtx Γ (Env.consAnon v Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+      (Env.hctx Γ (Env.consAnon v Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π w ho hr
       obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by
         intro name c he

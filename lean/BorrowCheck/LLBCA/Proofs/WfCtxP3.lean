@@ -6,13 +6,15 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealPayload
+public import BorrowCheck.LLBCA.Proofs.Sim.Overwritable
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 
 /-!
-# More facts on the context `Env.wfCtx Γ Ω` (end phase, calls)
+# More facts on the context `Env.hctx Γ Ω` (end phase, calls)
 
-Proof-only companion of `BorrowCheck.LLBCA.Proofs.WfCtx`. Each lemma also holds of the hidden
-extension `Γ^Ω` (`Env.hctx`); its docstring names that twin. The proofs read the body
-`Γ ∪ {hidden(Ω), ∅}` through `Env.wfCtx_eq_extend`.
+Proof-only companion of `BorrowCheck.LLBCA.Proofs.WfCtx`.
 -/
 
 @[expose] public section
@@ -24,101 +26,186 @@ open BorrowCheck.BC (LftCtx)
 /-- **I6** for an environment with the same `Γ^Ω`: the context of a later environment of the
     same phase, over the context of the first, is the context of the first (twin:
     `Env.hctx_congr`-transport and `Env.hctx_idem`). -/
-theorem Env.wfCtx_wfCtx_of_hctx_eq (Γ : LftCtx) {Ω₀ Ω : Env}
-    (h : Env.hctx (Env.wfCtx Γ Ω₀) Ω = Env.hctx (Env.wfCtx Γ Ω₀) Ω₀) :
-    Env.wfCtx (Env.wfCtx Γ Ω₀) Ω = Env.wfCtx Γ Ω₀ :=
-  (Env.wfCtx_congr h).trans (Env.wfCtx_idem Γ Ω₀)
+theorem Env.hctx_hctx_of_hctx_eq (Γ : LftCtx) {Ω₀ Ω : Env}
+    (h : Env.hctx (Env.hctx Γ Ω₀) Ω = Env.hctx (Env.hctx Γ Ω₀) Ω₀) :
+    Env.hctx (Env.hctx Γ Ω₀) Ω = Env.hctx Γ Ω₀ :=
+  (id h).trans (Env.hctx_idem Γ Ω₀)
 
-/-- **I8** (same environment). `Env.wfCtx` is monotone in the context, when the hidden lifetimes
+/-- **I8** (same environment). `Env.hctx` is monotone in the context, when the hidden lifetimes
     are live in neither (twin: `Env.hctx_le` with `BC.Ctx.Le.extend_nil_mono` and the anchor pairs
     kept). -/
-theorem Env.wfCtx_le_mono {Γ Γ' : LftCtx} {Ω : Env} (h : BC.Ctx.Le Γ Γ')
+theorem Env.hctx_le_mono {Γ Γ' : LftCtx} {Ω : Env} (h : BC.Ctx.Le Γ Γ')
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) :
-    BC.Ctx.Le (Env.wfCtx Γ Ω) (Env.wfCtx Γ' Ω) := by
-  rw [Env.wfCtx_eq_extend, Env.wfCtx_eq_extend]
-  exact BC.Ctx.Le.extend_nil_mono h hX hX'
+    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) := by
+  exact Env.hctx_le (BC.Ctx.Le.extend_nil_mono h hX hX') fun _ _ hp _ => .inl hp
 
-/-- A context equal to its `Env.wfCtx` derives the constraints of the latter
+/-- A context equal to its `Env.hctx` derives the constraints of the latter
     (body-independent). -/
-theorem Env.wfCtx_le_of_eq {Γ : LftCtx} {Ω : Env} (h : Env.wfCtx Γ Ω = Γ) :
-    BC.Ctx.Le (Env.wfCtx Γ Ω) Γ := by
+theorem Env.hctx_le_of_eq {Γ : LftCtx} {Ω : Env} (h : Env.hctx Γ Ω = Γ) :
+    BC.Ctx.Le (Env.hctx Γ Ω) Γ := by
   rw [h]
   exact BC.Ctx.Le.refl _
 
-/-- A context equal to its `Env.wfCtx` has the hidden lifetimes live (body-independent). -/
-theorem Env.live_of_wfCtx_eq {Γ : LftCtx} {Ω : Env} (h : Env.wfCtx Γ Ω = Γ) {x : Lifetime}
+/-- A context equal to its `Env.hctx` has the hidden lifetimes live (body-independent). -/
+theorem Env.live_of_hctx_eq {Γ : LftCtx} {Ω : Env} (h : Env.hctx Γ Ω = Γ) {x : Lifetime}
     (hx : x ∈ Ω.hidden) : x ∈ Γ.live := by
-  have hl := (Env.wfCtx_live_iff Γ Ω x).2 (Or.inr hx)
+  have hl := (Env.hctx_live_mem_iff Γ Ω x).2 (Or.inr hx)
   rwa [h] at hl
 
 /-- `pinned_links` of a later environment of the phase, from `Env.PinnedLinksAt` in the context of the
     first (body-independent). -/
-theorem Env.PinnedLinksAt.toPinnedLinks_of_wfCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : Env.PinnedLinksAt D Δ (Env.wfCtx Γ Ω) Ω')
-    (hW : Env.wfCtx Γ Ω' = Env.wfCtx Γ Ω) : Env.PinnedLinks D Δ Γ Ω' := by
+theorem Env.PinnedLinksAt.toPinnedLinks_of_hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : Env.PinnedLinksAt D Δ (Env.hctx Γ Ω) Ω')
+    (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω) : Env.PinnedLinks D Δ Γ Ω' := by
   rw [← hW] at h
-  exact h.toPinnedLinks_wfCtx
+  exact h.toPinnedLinks_hctx
 
-/-- The hidden lifetimes of a binding of `Ω` are live in `Env.wfCtx Γ Ω` (twin: `Env.hctx_live`;
-    `Env.wfCtx` form of `EnvRead.hiddenLive`). -/
-theorem EnvRead.hiddenLive_wfCtx {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (Γ : LftCtx) : v.HiddenLive (Env.wfCtx Γ Ω) :=
-  fun η hη => (Env.wfCtx_live_iff Γ Ω η).2 (Or.inr (h.hidden_subset η hη))
+open Classical in
+/-- From a lifetime of `Γ^Ω`, being ordered below a visible member of `Α` in `Γ^Ω` is being a
+    lifetime of `Γ` ordered below a member of `Α` in `Γ`. -/
+theorem Env.hctx_killed_iff {Γ : LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {Alpha : Finset Lifetime} {x : Lifetime} (hx : x ∈ (Env.hctx Γ Ω).live) :
+    (∃ γ ∈ Alpha.filter (· ∉ Ω.hidden), BC.LftLe (Env.hctx Γ Ω) (some x) (some γ)) ↔
+      x ∈ Γ.live ∧ ∃ γ ∈ Alpha, BC.LftLe Γ (some x) (some γ) := by
+  constructor
+  · rintro ⟨γ, hγ, hle⟩
+    obtain ⟨hγA, hγh⟩ := Finset.mem_filter.mp hγ
+    rw [Env.hctx_live, Finset.mem_union, List.mem_toFinset] at hx
+    rcases hx with hx | hx
+    · rcases Env.hctx_lftLe_reflect hX hle x rfl hx with ⟨y, hy, hym⟩ | h
+      · cases hy
+        exact absurd hym hγh
+      · exact ⟨hx, γ, hγA, h⟩
+    · obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hX hle x rfl hx
+      cases hy
+      exact absurd hym hγh
+  · rintro ⟨hx, γ, hγ, hle⟩
+    exact ⟨γ, Finset.mem_filter.mpr ⟨hγ, fun hm => hX γ hm (hle.live hx)⟩,
+      Env.lftLe_hctx_of_live hle x rfl hx⟩
 
-/-- **I7 (equality form).** Killing the non-hidden lifetimes of `Α` in `Env.wfCtx Γ Ω` is the
-    context of `kill(Γ, Α)`, when the hidden lifetimes are not live in `Γ` and no frozen
-    lifetime of `Γ` dies (twin: `Env.hctx` — the anchor pairs end at hidden lifetimes, which no
-    kill reaches, and `frz` is unchanged because every frozen lifetime survives). -/
-theorem Env.wfCtx_killSet_filter {Γ : LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) : BC.NoOutliveFrozen Γ Alpha →
-    (Env.wfCtx Γ Ω).killSet (Alpha.filter (· ∉ Ω.hidden)) = Env.wfCtx (Γ.killSet Alpha) Ω :=
-  fun _ => by
-    rw [Env.wfCtx_eq_extend, Env.wfCtx_eq_extend,
-      BC.LftCtx.killSet_extend_nil hX (fun a ha => (Finset.mem_filter.mp ha).2),
-      BC.LftCtx.killSet_filter_not_mem hX]
+open Classical in
+/-- **I7 twin.** Killing the visible members of `Α` in `Γ^Ω` is `kill(Γ, Α)^Ω` when the hidden
+    lifetimes are not live in `Γ` and no frozen lifetime of `Γ` dies. -/
+theorem Env.hctx_killSet_filter {Γ : LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hfro : BC.NoOutliveFrozen Γ Alpha) :
+    (Env.hctx Γ Ω).killSet (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.killSet Alpha) Ω := by
+  have hK := fun {x} (hx : x ∈ (Env.hctx Γ Ω).live) => Env.hctx_killed_iff (Alpha := Alpha) hX hx
+  have hfroK : (Γ.killSet Alpha).frozen = Γ.frozen := by
+    ext a
+    exact ⟨fun h => (Finset.mem_filter.mp h).1,
+      fun h => Finset.mem_filter.mpr ⟨h, (Finset.mem_filter.mp (hfro a h)).2⟩⟩
+  have hhidK : ∀ x ∈ Ω.hidden, ¬ ∃ γ ∈ Alpha.filter (· ∉ Ω.hidden),
+      BC.LftLe (Env.hctx Γ Ω) (some x) (some γ) := fun x hx h =>
+    hX x hx ((hK (Finset.mem_union_right _ (List.mem_toFinset.mpr hx))).mp h).1
+  apply BC.LftCtx.ext
+  · ext x
+    change x ∈ (Env.hctx Γ Ω).live.filter _ ↔ x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live
+    rw [Finset.mem_filter, Env.hctx_live, Env.hctx_live, Finset.mem_union, Finset.mem_union,
+      List.mem_toFinset]
+    constructor
+    · rintro ⟨hx, hn⟩
+      rcases hx with hx | hx
+      · refine .inl (Finset.mem_filter.mpr ⟨hx, fun h => hn ?_⟩)
+        exact (hK (Finset.mem_union_left _ hx)).mpr ⟨hx, h⟩
+      · exact .inr hx
+    · rintro (hx | hx)
+      · obtain ⟨hx, hn⟩ := Finset.mem_filter.mp hx
+        exact ⟨.inl hx, fun h => hn ((hK (Finset.mem_union_left _ hx)).mp h).2⟩
+      · exact ⟨.inr hx, hhidK x hx⟩
+  · ext x
+    change x ∈ (Env.hctx Γ Ω).frozen.filter _ ↔ x ∈ (Env.hctx (Γ.killSet Alpha) Ω).frozen
+    rw [Finset.mem_filter, Env.hctx_frozen, Env.hctx_frozen, Env.frz, Env.frz, hfroK]
+    constructor
+    · exact fun h => h.1
+    · intro h
+      refine ⟨h, ?_⟩
+      rcases Finset.mem_union.mp h with h | h
+      · intro hk
+        have hl := Γ.frozenLive h
+        exact (Finset.mem_filter.mp (hfro x h)).2
+          ((hK (Finset.mem_union_left _ hl)).mp hk).2
+      · exact hhidK x (List.mem_toFinset.mp (Env.reach_subset_hidden Ω Γ.frozen h))
+  · ext c
+    change c ∈ (Env.hctx Γ Ω).constraints.filter _ ↔ c ∈ (Env.hctx (Γ.killSet Alpha) Ω).constraints
+    rw [Finset.mem_filter, Env.mem_hctx_constraints, Env.mem_hctx_constraints]
+    have hlv : c ∈ (Env.hctx Γ Ω).constraints →
+        c.shorter ∈ (Env.hctx Γ Ω).live ∧ c.longer ∈ (Env.hctx Γ Ω).live :=
+      fun h => (Env.hctx Γ Ω).liveValid c h
+    have hmem : c ∈ (Env.hctx Γ Ω).constraints ↔ c ∈ Γ.constraints ∨
+        ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) :=
+      Env.mem_hctx_constraints
+    constructor
+    · rintro ⟨hc, hn⟩
+      obtain ⟨hls, hll⟩ := hlv (hmem.mpr hc)
+      have hns : ¬ (c.shorter ∈ Γ.live ∧ ∃ γ ∈ Alpha, BC.LftLe Γ (some c.shorter) (some γ)) :=
+        fun h => hn (((hK hls).mpr h).elim fun γ ⟨hγ, h⟩ => ⟨γ, hγ, .inl h⟩)
+      have hnl : ¬ (c.longer ∈ Γ.live ∧ ∃ γ ∈ Alpha, BC.LftLe Γ (some c.longer) (some γ)) :=
+        fun h => hn (((hK hll).mpr h).elim fun γ ⟨hγ, h⟩ => ⟨γ, hγ, .inr h⟩)
+      rcases hc with hc | ⟨ha, hs⟩
+      · obtain ⟨hs, hl⟩ := Γ.liveValid c hc
+        refine .inl (Finset.mem_filter.mpr ⟨hc, ?_⟩)
+        rintro ⟨γ, hγ, h | h⟩
+        · exact hns ⟨hs, γ, hγ, h⟩
+        · exact hnl ⟨hl, γ, hγ, h⟩
+      · refine .inr ⟨ha, ?_⟩
+        rcases hs with hs | hs
+        · exact .inl (Finset.mem_filter.mpr ⟨hs, fun h => hns ⟨hs, h⟩⟩)
+        · exact .inr hs
+    · intro h
+      have hc' : c ∈ Γ.constraints ∨
+          ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) := by
+        rcases h with h | ⟨ha, hs⟩
+        · exact .inl (Finset.mem_filter.mp h).1
+        · exact .inr ⟨ha, hs.imp (fun h => (Finset.mem_filter.mp h).1) id⟩
+      refine ⟨hc', ?_⟩
+      obtain ⟨hls, hll⟩ := hlv (hmem.mpr hc')
+      rintro ⟨γ, hγ, hle | hle⟩
+      · obtain ⟨hs, γ', hγ', h'⟩ := (hK hls).mp ⟨γ, hγ, hle⟩
+        rcases h with h | ⟨-, hs' | hs'⟩
+        · exact (Finset.mem_filter.mp h).2 ⟨γ', hγ', .inl h'⟩
+        · exact (Finset.mem_filter.mp hs').2 ⟨γ', hγ', h'⟩
+        · exact hX _ hs' hs
+      · obtain ⟨hl, γ', hγ', h'⟩ := (hK hll).mp ⟨γ, hγ, hle⟩
+        rcases h with h | ⟨ha, -⟩
+        · exact (Finset.mem_filter.mp h).2 ⟨γ', hγ', .inr h'⟩
+        · exact hX _ (Env.mem_hidden_of_mem_anchors ha) hl
 
 /-- `noLifetimeFor` only reads the live lifetimes (twin: `Iff.rfl`). -/
-theorem Value.noLifetimeFor.hctx_iff_wfCtx {Γ : LftCtx} {Ω : Env} {v : Value} :
-    v.noLifetimeFor (Env.hctx Γ Ω) ↔ v.noLifetimeFor (Env.wfCtx Γ Ω) := by
-  rw [Env.wfCtx_eq_extend]
-  exact Value.noLifetimeFor.hctx_iff
+theorem Value.noLifetimeFor.hctx_iff_hctx {Γ : LftCtx} {Ω : Env} {v : Value} :
+    v.noLifetimeFor (Env.hctx Γ Ω) ↔ v.noLifetimeFor (Env.hctx Γ Ω) := by
+  rfl
 
-/-- The closing `jend`, its value-level transports read in `Env.wfCtx Γ Ω` (twin: the
+/-- The closing `jend`, its value-level transports read in `Env.hctx Γ Ω` (twin: the
     definition of `Env.EndLifetimes`). -/
-theorem Env.EndLifetimes.iff_wfCtx {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} :
+theorem Env.EndLifetimes.iff_hctx {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} :
     Env.EndLifetimes D Γ Ω Ω' ↔ Ω.frames = Ω'.frames ∧
       List.Forall₂ (fun p p' => p.1 = p'.1 ∧
-        Value.EndLifetimes D (Env.wfCtx Γ Ω) p.2 p'.2) Ω.bindings Ω'.bindings := by
-  rw [Env.wfCtx_eq_extend]
-  exact Env.EndLifetimes.iff_extend
+        Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2) Ω.bindings Ω'.bindings := by
+  exact Iff.rfl
 
 /-- `AnchorsDead` only reads the dead lifetimes (twin: `Iff.rfl`). -/
-theorem Value.AnchorsDead.hctx_iff_wfCtx {Γ : LftCtx} {Ω : Env} {v : Value} :
-    v.AnchorsDead (Env.hctx Γ Ω) ↔ v.AnchorsDead (Env.wfCtx Γ Ω) := by
-  rw [Env.wfCtx_eq_extend]
-  exact Value.AnchorsDead.hctx_iff
+theorem Value.AnchorsDead.hctx_iff_hctx {Γ : LftCtx} {Ω : Env} {v : Value} :
+    v.AnchorsDead (Env.hctx Γ Ω) ↔ v.AnchorsDead (Env.hctx Γ Ω) := by
+  rfl
 
-/-- The type-variable context stays well formed in `Env.wfCtx Γ Ω` (twin: `Γ^Ω` has more frozen
-    lifetimes and the constraints of `Γ`; the forgetting of a concretization, whose lifetimes are
-    frozen in `Γ`, transfers by `BC.Forgettable.keep` with `F = Γ.frozen`). -/
-theorem TyVarCtx.WellFormed.wfCtx_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (h : TyVarCtx.WellFormed D Δ Γ) :
-    TyVarCtx.WellFormed D Δ (Env.wfCtx Γ Ω) := by
-  rw [Env.wfCtx_eq_extend]
-  exact (TyVarCtx.WellFormed.extend_nil_iff hX).mpr h
-
-/-- `Env.HiddenWfEnd.reorgEnd_selfref` for runtime steps deciding deadness in
-    `Env.wfCtx (kill(Γ, Α)) Ω` (twin: its proof only reads the live lifetimes of the step context,
-    those of `kill(Γ, Α)^Ω`). -/
-theorem Env.HiddenWfEnd.reorgEnd_selfref_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- `Env.HiddenWfEnd.reorgEnd_selfref` for runtime steps deciding deadness in `kill(Γ, Α)^Ω`: its
+    proof only reads the live lifetimes of the step context. -/
+theorem Env.HiddenWfEnd.reorgEnd_selfref_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hstep : ReorgEnd D Δ (Env.wfCtx (Γ.killSet Alpha) Ω) Ω Ω')
+    (hstep : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω')
     (h : Env.HiddenWfEnd Γ Alpha Ω) :
     (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧ Env.HiddenWfEnd Γ Alpha Ω' := by
-  rw [Env.wfCtx_eq_extend] at hstep
-  exact Env.HiddenWfEnd.reorgEnd_selfref hstep h
+  induction hstep with
+  | refl => exact ⟨fun _ => Iff.rfl, h⟩
+  | @tail Ω₁ _ _ hlast ih =>
+      obtain ⟨hmem₁, h₁⟩ := ih
+      have hK : ∀ x, x ∈ (Env.hctx (Γ.killSet Alpha) Ω₁).live ↔
+          x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live := fun x => by
+        simp only [Env.hctx_live_iff, BC.LftCtx.extend_nil_congr (Γ.killSet Alpha) hmem₁]
+      obtain ⟨hmem₂, h₂⟩ := (DirectReorgEnd.hiddenEndStep hK hlast).hiddenWfEnd h₁
+      exact ⟨fun a => (hmem₂ a).trans (hmem₁ a), h₂⟩
 
-/-! ### BC endability across `Env.wfCtx`
+/-! ### BC endability across `Env.hctx`
 
 `BC.Value.Endable.extend_nil_of_not_mem`, `BC.Value.Endable.of_leExcept` and
 `BC.Ctx.LeExcept.extend_nil_self` are context-generic (moved here from `Preservation/PreserveHard`). -/
@@ -232,10 +319,12 @@ theorem BC.Value.Endable.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} 
         (ih₀ (fun x hx hm => hX x hx (by simp [BC.Value.lifetimes, hm])) hw'.2.1 (by lcv_close))
         (ih₁ (fun x hx hm => hX x hx (by simp [BC.Value.lifetimes, hm])) hw'.2.2 (by lcv_close))
 
-/-- BC endability moves to a context `Γ'` above `Γ` that kills no lifetime of the type except
-    those of `Z`. -/
-theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Z : Finset Lifetime} (h₁ : BC.Ctx.Le Γ Γ') (h₂ : BC.Ctx.LeExcept Z Γ' Γ) {τ : BC.Value}
+/-- BC endability moves to a context `Γ'` above `Γ` whose dead lifetimes, except those of `Z`, are
+    dead in `Γ`. -/
+theorem BC.Value.Endable.of_le_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Z : Finset Lifetime} (h₁ : BC.Ctx.Le Γ Γ')
+    (h₂ : ∀ {a : Option Lifetime}, BC.LftDead Γ' a → BC.LftAvoids Z a → BC.LftDead Γ a)
+    {τ : BC.Value}
     (h : τ.Endable D Δ Γ) : (∀ z ∈ Z, z ∉ τ.lifetimes) → τ.Endable D Δ Γ' := by
   induction h with
   | lit hv => exact fun _ => .lit hv
@@ -250,7 +339,7 @@ theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ'
       intro hz
       subst hv
       simp only [BC.Value.lifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.freeLifetimes_ofOpt] at hz
-      refine .mutBorrow rfl (fun hd' => (hd (h₂.lftDead hd'
+      refine .mutBorrow rfl (fun hd' => (hd (h₂ hd'
         fun z hzZ he => hz z hzZ (by simp [he]))).mono h₁)
         (ih fun z hzZ hm => hz z hzZ (by simp [hm]))
   | shrBorrow hv => exact fun _ => .shrBorrow hv
@@ -267,14 +356,14 @@ theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ'
       subst hv
       simp only [BC.Value.lifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.freeLifetimes_ofOpt] at hz
       refine .resBorrow rfl (ih fun z hzZ hm => hz z hzZ (by simp [hm]))
-        (fun hd' => (hd (h₂.lftDead hd' fun z hzZ he => hz z hzZ (by simp [he]))).mono h₁)
+        (fun hd' => (hd (h₂ hd' fun z hzZ he => hz z hzZ (by simp [he]))).mono h₁)
   | @resLoan v α β τ_p τ_c τ_f hv _ _ hd ihc ihf =>
       intro hz
       subst hv
       simp only [BC.Value.lifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.freeLifetimes_ofOpt] at hz
       refine .resLoan rfl (ihc fun z hzZ hm => hz z hzZ (by simp [hm]))
         (ihf fun z hzZ hm => hz z hzZ (by simp [hm]))
-        (fun hd' => (hd (h₂.lftDead hd' fun z hzZ he => hz z hzZ (by simp [he]))).mono h₁)
+        (fun hd' => (hd (h₂ hd' fun z hzZ he => hz z hzZ (by simp [he]))).mono h₁)
   | box hv _ ih =>
       intro hz
       subst hv
@@ -288,7 +377,7 @@ theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ'
   | @adt v T T_d αs τs hv hd hnp _ ih =>
       intro hz
       subst hv
-      refine .adt rfl hd (fun ⟨i, hi, hdi⟩ => hnp ⟨i, hi, h₂.lftDead hdi ?_⟩) fun j hj hf =>
+      refine .adt rfl hd (fun ⟨i, hi, hdi⟩ => hnp ⟨i, hi, h₂ hdi ?_⟩) fun j hj hf =>
         ih j hj hf fun z hzZ hm => hz z hzZ (by
           simp only [BC.Value.lifetimes, Finset.mem_union]
           exact Or.inr (BC.Values.lifetimes_subset_foldl (List.getElem_mem hj) hm))
@@ -312,6 +401,13 @@ theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ'
       exact .ifThenElse rfl (ih₀ fun z hzZ hm => hz z hzZ (by simp [BC.Value.lifetimes, hm]))
         (ih₁ fun z hzZ hm => hz z hzZ (by simp [BC.Value.lifetimes, hm]))
 
+/-- BC endability moves to a context `Γ'` above `Γ` that kills no lifetime of the type except
+    those of `Z`. -/
+theorem BC.Value.Endable.of_leExcept {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Z : Finset Lifetime} (h₁ : BC.Ctx.Le Γ Γ') (h₂ : BC.Ctx.LeExcept Z Γ' Γ) {τ : BC.Value}
+    (h : τ.Endable D Δ Γ) : (∀ z ∈ Z, z ∉ τ.lifetimes) → τ.Endable D Δ Γ' :=
+  BC.Value.Endable.of_le_dead h₁ (fun hd ha => h₂.lftDead hd ha) h
+
 /-- `Γ ∪ {X, ∅}` weakens `Γ` except on `X`. -/
 theorem BC.Ctx.LeExcept.extend_nil_self (K : BC.LftCtx) (X : List Lifetime) :
     BC.Ctx.LeExcept X.toFinset K (K.extend X []) :=
@@ -321,25 +417,69 @@ theorem BC.Ctx.LeExcept.extend_nil_self (K : BC.LftCtx) (X : List Lifetime) :
       · exact hn h
       · exact hx (List.mem_toFinset.mpr h)⟩
 
-/-- BC endability in `Γ` holds in `Env.wfCtx Γ Ω` for a type that does not mention a hidden lifetime
-    of `Ω` (twin: as `BC.Subtype.hctx_of_not_mem`, by `keep` with `F` the lifetimes of the type). -/
-theorem BC.Value.Endable.wfCtx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- BC endability in `Γ` holds in `Γ^Ω` for a type that does not mention a hidden lifetime of `Ω`:
+    it holds in `Γ ∪ {hidden(Ω), ∅}`, which `Γ^Ω` weakens with the same dead lifetimes. -/
+theorem BC.Value.Endable.hctx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hD : D.WellFormed) {τ : BC.Value} (h : τ.Endable D Δ.toBC Γ)
     (hX : ∀ x ∈ Ω.hidden, x ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
-    τ.Endable D Δ.toBC (Env.wfCtx Γ Ω) := by
-  rw [Env.wfCtx_eq_extend]
-  exact BC.Value.Endable.extend_nil_of_not_mem hD h hX hw hc
+    τ.Endable D Δ.toBC (Env.hctx Γ Ω) :=
+  BC.Value.Endable.of_le_dead (Z := ∅) (Env.extend_le_hctx Γ Ω)
+    (fun hd _ => BC.LftDead.hctx_iff.mp hd)
+    (BC.Value.Endable.extend_nil_of_not_mem hD h hX hw hc) (fun _ hz => absurd hz (by simp))
 
-/-- BC endability in `Env.wfCtx Γ Ω` holds in `Γ` for a type that does not mention a hidden
-    lifetime of `Ω` (twin: a constraint of `Γ^Ω` between lifetimes that are not hidden is derivable in
-    `Γ` (I10, `Env.hctx_lftLe_reflect`), and the dead lifetimes off `hidden(Ω)` agree; not yet proved). -/
-theorem BC.Value.Endable.of_wfCtx_of_not_mem {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {τ : BC.Value} (h : τ.Endable D Δ (Env.wfCtx Γ Ω))
-    (hX : ∀ x ∈ Ω.hidden, x ∉ τ.lifetimes) : τ.Endable D Δ Γ := by
-  rw [Env.wfCtx_eq_extend] at h
-  exact BC.Value.Endable.of_leExcept (BC.Ctx.Le.extend_nil _ _)
-    (BC.Ctx.LeExcept.extend_nil_self _ Ω.hidden) h
-    (fun z hz hm => hX z (List.mem_toFinset.mp hz) hm)
+/-! ### `var_frozen` readers (body-independent forms of the `.var` frozenness facts) -/
+
+/-- The End-phase `var_frozen`, read in the phase's well-formedness context (twin: `Env.hctx_frozen`;
+    `kill(Γ, Α)` keeps the frozen lifetimes, `Env.hctx` adds some). -/
+theorem Env.ReorgInvariant.varFrozen_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
+    Env.VarPayloadsFrozen (Env.hctx (Γ.killSet Alpha) Ω) Ω :=
+  hinv.varFrozen.mono (hinv.group.killSet_frozen.symm.subset.trans (Env.frozen_subset_hctx _ Ω))
+
+/-- `var_frozen` from its `EnvRead` form. -/
+theorem Env.VarPayloadsFrozen.of_envRead {Γ : LftCtx} {Ω : Env}
+    (h : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.Frozen Γ) :
+    Env.VarPayloadsFrozen Γ Ω := fun b hb _ _ _ hr => by
+  obtain ⟨i, hi⟩ := Env.envRead_of_mem_bindings hb hr
+  exact h hi
+
+/-- `var_frozen` in its `EnvRead` form. -/
+theorem Env.VarPayloadsFrozen.envRead {Γ : LftCtx} {Ω : Env} (hvf : Env.VarPayloadsFrozen Γ Ω)
+    {π : Path} {name : String} {payload : Value} (hr : EnvRead Ω π (.var name payload)) :
+    payload.Frozen Γ := by
+  cases hr with
+  | base hl hrd =>
+      obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
+      exact hvf _ hb hrd
+
+/-- `Γ^Ω` and `thaw(Γ)^Ω` have the same live lifetimes and constraints (the anchor constraints read only `Γ.live`). -/
+theorem Env.hctx_le_thaw (Γ : LftCtx) (Ω : Env) :
+    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ.thaw Ω) :=
+  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
+
+/-- The converse of `Env.hctx_le_thaw`. -/
+theorem Env.hctx_thaw_le (Γ : LftCtx) (Ω : Env) :
+    BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ Ω) :=
+  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
+
+/-- `BC.Access.extend_nil` in `Env.hctx Γ Ω`: an access in `Γ` whose source type avoids the hidden
+    lifetimes is an access in `Env.hctx Γ Ω` (twin: the same induction — an access reads only the
+    liveness of its lifetimes and the constraints of the context, and `Γ^Ω` keeps `Γ`'s constraints
+    and adds only the hidden lifetimes to its live set). Body-independent: `BC.Access.hctx`. -/
+theorem BC.Access.hctx_of {Γ : LftCtx} {Ω : Env} {σ τ : BC.Value}
+    {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (h : BC.Access Γ σ P k τ Pi) (hσ : ∀ x ∈ Ω.hidden, x ∉ σ.lifetimes)
+    (hk : ∀ β, k = .deref β → β ∉ Ω.hidden) :
+    BC.Access (Env.hctx Γ Ω) σ P k τ Pi :=
+  BC.Access.hctx hX h hσ hk
+
+/-- A lifetime dead in `Env.hctx Ξ Ω` is dead in `Ξ` (the live set only grows). -/
+theorem BC.LftDead.of_hctx {Ξ : LftCtx} {Ω : Env} {α : Option Lifetime}
+    (hd : BC.LftDead (Env.hctx Ξ Ω) α) : BC.LftDead Ξ α := by
+  cases hd with
+  | empty => exact .empty
+  | mem hn => exact .mem fun hl => hn ((Env.hctx_live_mem_iff _ _ _).2 (.inl hl))
 
 end BorrowCheck.LLBCA
 

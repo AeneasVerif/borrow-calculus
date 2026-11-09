@@ -486,7 +486,7 @@ theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.Lf
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hw := hs.read hr
   have howners : ∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none :=
-    (OperandPreservation.copy_runtime_guards hc).2
+    (OperandPreservation.copy_runtime_guards (Γ' := Γ') hc).2
   exact hs.cons_ownerFree (hc.weak_preserves_value hs.declsWf hw).1
     (fun h => (howners h).1) (fun h => (howners h).2)
 

@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 /-!
 # The kill-step carry across a fresh lifetime
 
@@ -27,13 +25,15 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hfreshH : (Γ.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfresh hαX
   have hfreshT : Γ.thaw.fresh α := ⟨hfresh.1, Finset.notMem_empty _, hfresh.2.2⟩
-  have hfreshTH : (Γ.thaw.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfreshT hαX
+  have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
+  have hfreshTH : (Env.hctx Γ.thaw Ω).fresh α := Env.hctx_fresh hfreshT hαX hanch
   have hthaw : (Γ.addLive α).thaw = Γ.thaw.addLive α := rfl
-  have hcomm := BC.LftCtx.addLive_extend_nil Γ.thaw α Ω.hidden
+  have hcomm : Env.hctx (Γ.thaw.addLive α) Ω = (Env.hctx Γ.thaw Ω).addLive α :=
+    Env.hctx_addLive hanch
   have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
     fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
-  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_⟩
+  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _⟩
   swap
   · -- the carried covers: `Env.OuterRevealedCovered.addLive` at the depth of the cover
     intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
@@ -41,7 +41,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
       h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
     obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
     obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
-    obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read hr'
+    obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read_hctx hr'
     have hnot' : α ∉ w.toBC.lifetimes :=
       hnot (toBC_allLive (hwf.weak hw.declsWf) (hw.allLive_read hr') rfl)
     refine ⟨R₁, R₂, w, hR, hw₁, Α.filter (· ≠ some α), inside, ?_⟩
@@ -56,7 +56,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
   have hlb := hw.allLive_read hb
-  obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read hb
+  obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
   have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
     BC.LftLiveOpt.ne_fresh hfreshH hlb.1
   have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →

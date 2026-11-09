@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -31,10 +29,8 @@ theorem call_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
-  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
-    intro q hq P name w hr
-    exact (var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr).mono
-              (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])
+  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ :=
+    hi.varFrozen
   obtain ⟨out, he, ho, -⟩ :=
     call_frozen_induction_step hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
@@ -52,10 +48,8 @@ theorem callPtr_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
-  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
-    intro q hq P name w hr
-    exact (var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr).mono
-              (by rw [Env.wfCtx_eq_extend, BC.LftCtx.extend_nil_frozen])
+  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ :=
+    hi.varFrozen
   have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
   simp only [statementWithSymbols, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=

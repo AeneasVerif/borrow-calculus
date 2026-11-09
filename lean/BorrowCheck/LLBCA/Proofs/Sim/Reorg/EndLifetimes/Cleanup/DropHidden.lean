@@ -1,8 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -209,6 +208,74 @@ theorem Values.hidden_dropDeadHidden :
 end
 
 mutual
+/-- The drop keeps the folded values: it only erases shared loans. -/
+theorem Value.folds_dropDeadHidden : ∀ (v : Value), v.dropDeadHidden.folds = v.folds
+  | .lit .. => rfl
+  | .fnPtr .. => rfl
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden c
+  | .resBorrow .. => rfl
+  | .activatedResLoan _ _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden c
+  | .activatedResBorrow _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden c
+  | .cyclicResLoan .. => rfl
+  | .cyclicResBorrow .. => rfl
+  | .var .. => rfl
+  | .tuple vs => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Values.folds_dropDeadHidden vs
+  | .mutLoan .. => rfl
+  | .mutBorrow _ _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden c
+  | .pinnedMutBorrow .. => rfl
+  | .deadMutBorrow .. => rfl
+  | .cyclicMutLoan .. => rfl
+  | .cyclicMutBorrow .. => rfl
+  | .virtualMutLoan _ _ w _ _ => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .fakeMutLoan _ w => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .shrLoan false _ none w => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .shrLoan false _ (some _) w => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .shrLoan true _ _ w => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .shrBorrow .. => rfl
+  | .deadShrBorrow .. => rfl
+  | .box w => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      rw [Values.folds_dropDeadHidden vs]
+  | .bot none _ => rfl
+  | .bot (some w) _ => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+  | .ifThenElse _ _ w _ _ => by
+      simp only [Value.dropDeadHidden, Value.folds]
+      exact Value.folds_dropDeadHidden w
+
+theorem Values.folds_dropDeadHidden :
+    ∀ (vs : List Value), Values.folds (Values.dropDeadHidden vs) = Values.folds vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.dropDeadHidden, Values.folds]
+      rw [Value.folds_dropDeadHidden v, Values.folds_dropDeadHidden vs]
+end
+
+mutual
 /-- The drop keeps the fold anchors hidden. -/
 theorem Value.anchorsHidden_dropDeadHidden :
     ∀ (v : Value), v.AnchorsHidden → v.dropDeadHidden.AnchorsHidden
@@ -257,6 +324,20 @@ theorem Env.hidden_dropDeadHidden (Ω : Env) : Ω.dropDeadHidden.hidden = Ω.hid
   | cons p ps ih =>
       simp only [List.map_cons, List.flatMap_cons]
       rw [Value.hidden_dropDeadHidden, ih]
+
+theorem Env.folds_dropDeadHidden (Ω : Env) : Ω.dropDeadHidden.folds = Ω.folds := by
+  unfold Env.folds
+  rw [Env.bindings_dropDeadHidden]
+  induction Ω.bindings with
+  | nil => rfl
+  | cons p ps ih =>
+      simp only [List.map_cons, List.flatMap_cons]
+      rw [Value.folds_dropDeadHidden, ih]
+
+/-- The drop keeps `Env.hctx Γ Ω` (it keeps the folded values, hence `Γ^Ω`). -/
+theorem Env.hctx_dropDeadHidden (Γ : BC.LftCtx) (Ω : Env) :
+    Env.hctx Γ Ω.dropDeadHidden = Env.hctx Γ Ω :=
+  id (Env.hctx_eq_of_folds (Env.folds_dropDeadHidden Ω))
 
 theorem Values.dropDeadHidden_getElem {vs : List Value} {i : Nat}
     (hi : i < vs.length) :
@@ -1314,16 +1395,16 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           unfold Env.lookup
           rw [hget]
           rfl) (Read.base rfl rfl)
-      have hal_v : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v :=
-        hwf.allLive_read hread
-      have hwt_v : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v true :=
+      have hal_v : Value.AllValidLifetimes (Env.hctx Γ Ω) v :=
+        hwf.allLive_read_hctx hread
+      have hwt_v : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v true :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
-      have hwt_out : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v.dropDeadHidden :=
+      have hwt_out : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v.dropDeadHidden :=
         Value.WellFormed.dropDeadHidden hwf.declsWf v hal_v hwt_v
-      have hborrow_v : v.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+      have hborrow_v : v.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω := by
         intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
         exact hwf.mbToMlH (hread.append hr)
-      have hshared_v : v.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+      have hshared_v : v.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω := by
         intro Q ℓ α₀ τ₀ α τ hr
         exact hwf.sbToSlH (hread.append hr)
       have hbindings_tail :
@@ -1378,6 +1459,28 @@ theorem Env.OuterFramesFrozen.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
   rw [Value.toBC_dropDeadHidden, Value.initLfts_dropDeadHidden]
   exact hfrozen x w hq
 
+/-- Dropping dead hidden shared loans keeps `outer_frozen` in `Γ^Ω` (the drop keeps the folds). -/
+theorem Env.OuterFrozen.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
+    (hfrozen : Env.OuterFrozen Γ Ω) : Env.OuterFrozen Γ Ω.dropDeadHidden := by
+  have h := hfrozen.stored.dropDeadHidden
+  intro x v hp
+  rw [Env.hctx_eq_of_folds (Env.folds_dropDeadHidden Ω)]
+  exact h x v hp
+
+/-- Dropping dead hidden shared loans keeps `outer_pinned`: same hidden lifetimes, initial
+    lifetimes and anchor pairs. -/
+theorem Env.OuterPinned.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
+    (hpinned : Env.OuterPinned Γ Ω) : Env.OuterPinned Γ Ω.dropDeadHidden := by
+  have hP : Env.prot Γ Ω.dropDeadHidden = Env.prot Γ Ω :=
+    Env.prot_congr_perm rfl fun q => by simp only [Env.anchors, Env.folds_dropDeadHidden]
+  intro x v hp
+  rw [Env.outFrames_bindings_dropDeadHidden] at hp
+  obtain ⟨⟨b, w⟩, hq, hpq⟩ := List.mem_map.mp hp
+  simp only [Prod.mk.injEq] at hpq
+  obtain ⟨rfl, rfl⟩ := hpq
+  simp only [Value.initLfts_dropDeadHidden, Env.hidden_dropDeadHidden, hP]
+  exact hpinned x w hq
+
 /-- **The closing step of `Reorg-EndLifetimes`.** One `Reorg-Subtype` that drops every hidden
     shared loan of the empty lifetime. It lands at the *strict* well-formedness mode and leaves
     the BC view untouched, which is what `Env.ReorgInvariant`'s pinned `Ω.toBC = Ω'_r` needs.
@@ -1387,15 +1490,15 @@ theorem Env.OuterFramesFrozen.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
-    (hdrop : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
+    (hdrop : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hhidden : Env.HiddenWf Γ Ω)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hfrozen : Env.OuterFrozen Γ Ω) (hpinned : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
-    (hac : Env.AnchorsContained Γ Ω) :
+    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariantPending D Δ Γ Ω' ∧
@@ -1406,8 +1509,9 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
-    hbindings.simInvariantPending_of_permissive hD hwf hdrop hclosed hacyc
-      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden hpl hfks horc hac,
+    hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc
+      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
+      hpinned.dropDeadHidden hpl hfks horc hac hvf,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

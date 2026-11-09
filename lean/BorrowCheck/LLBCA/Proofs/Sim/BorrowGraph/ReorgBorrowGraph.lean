@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.EnlargeRead
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -399,7 +398,7 @@ theorem EnvSubtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : EnvSubtype D Δ Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
   apply Env.borrowBound_bindings_iff.mpr
-  exact List.Forall₂.borrowBound h.forall₂ (fun hrel hvalue => hrel.2.borrowBound hvalue)
+  exact List.Forall₂.borrowBound h.forall₂_hctx (fun hrel hvalue => hrel.2.borrowBound hvalue)
     (Env.borrowBound_bindings_iff.mp hb)
 
 theorem Env.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}

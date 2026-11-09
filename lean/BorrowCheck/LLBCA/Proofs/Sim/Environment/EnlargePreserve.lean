@@ -1,5 +1,7 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
@@ -1049,7 +1051,7 @@ theorem Env.bindingsWf_of_enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad)
     (heq : Env.CyclicSetsEq Ω Ω') (hagree : Ω'.CyclicSetsAgree)
-    (hbind : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Env.wfCtx Γ Ω') ∅ ad) :
+    (hbind : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω') ∅ ad) :
     Env.WellFormed D Δ Γ Ω' ad := by
   have back : ∀ {π : Path} {w : Value}, EnvRead Ω' π w →
       ∃ v, EnvRead Ω π v ∧ w.eraseCyclicSets = v.eraseCyclicSets :=
@@ -1080,7 +1082,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       symbolicConditionalAgreement := ?symbolicConditionalAgreement
       conditionalAgreement := ?conditionalAgreement }
   case mlToMbH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨v, hv, he⟩ := back hr
     have hv' := Value.eq_mutLoan_of_eraseCyclicSets he.symm
@@ -1096,7 +1098,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       obtain ⟨u, rfl, -⟩ := Value.eq_pinnedMutBorrow_of_eraseCyclicSets hew
       exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, u, .inr ⟨τ_c, hw⟩, hrel⟩
   case mbToMlH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨v, hv, he⟩ := back hr
     simp only [Value.eraseCyclicSets] at he
@@ -1107,7 +1109,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hw'
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hw, hrel⟩
   case cmlToCmbH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨v, hv, he⟩ := back hr
     simp only [Value.eraseCyclicSets] at he
@@ -1123,7 +1125,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hA
     exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, u, hw, hty.of_eraseCyclicSets hu⟩
   case cmbToCmlH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨v, hv, he⟩ := back hr
     have he' := he
@@ -1139,7 +1141,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hA
     exact ⟨π_l, vis, α, τ_f, τs, hw, hty.of_eraseCyclicSets hu⟩
   case rlToRbH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨v, hv, he⟩ := back hr
     simp only [Value.eraseCyclicSets] at he
@@ -1150,7 +1152,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hw'
     exact ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hw, h₁, h₂⟩
   case rbToRlH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
     obtain ⟨v, hv, he⟩ := back hr
     have hv' := Value.eq_resBorrow_of_eraseCyclicSets he.symm
@@ -1161,7 +1163,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     obtain ⟨u, rfl, -⟩ := Value.eq_resLoan_of_eraseCyclicSets hew
     exact ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, u, hw, h₁, h₂⟩
   case crlToCrbH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨v, hv, he⟩ := back hr
     have he' := he
@@ -1177,7 +1179,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hA
     exact ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hw, hty.of_eraseCyclicSets hu, hsub⟩
   case crbToCrlH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨v, hv, he⟩ := back hr
     simp only [Value.eraseCyclicSets] at he
@@ -1193,7 +1195,7 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst hA
     exact ⟨π_l, vis, β_l, τ_f_l, τ_s_l, u, hw, hty.of_eraseCyclicSets hu, hsub⟩
   case sbToSlH =>
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
+    rw [(heq.hctx Γ)]
     intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨v, hv, he⟩ := back hr
     have hv' := Value.eq_shrBorrow_of_eraseCyclicSets he.symm
@@ -1231,17 +1233,31 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     exact hwf.conditionalAgreement hv hv'
 
 /-- **Growing stored cyclic sets with covered members preserves `Env.WellFormed`.** -/
+theorem Env.WellFormed.of_enlarge_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad)
+    (heq : Env.CyclicSetsEq Ω Ω') (hagree : Ω'.CyclicSetsAgree)
+    (hgrow : Env.CyclicSetsGrow Ω Ω')
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
+    Env.WellFormed D Δ Γ Ω' ad :=
+  hwf.of_cyclicSetsEq heq hagree (by
+    rw [(heq.hctx Γ)]
+    exact Env.bindingsWf_of_enlarge hwf.bindingsWf heq hgrow hcov)
+
+/-- An enlargement covered in `Γ ∪ {hidden(Ω), ∅}` is covered in `Env.hctx Γ Ω`. -/
+theorem Env.EnlargeCovered.toHctx {Γ : LftCtx} {Ω Ω' : Env}
+    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω' :=
+  hcov.mono (Env.extend_le_hctx Γ Ω) fun x =>
+    (BC.LftCtx.extend_nil_live Γ Ω.hidden x).trans (Env.hctx_live_mem_iff Γ Ω x).symm
+
+/-- `Env.WellFormed.of_enlarge_hctx` with the coverage in `Γ ∪ {hidden(Ω), ∅}`. -/
 theorem Env.WellFormed.of_enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad)
     (heq : Env.CyclicSetsEq Ω Ω') (hagree : Ω'.CyclicSetsAgree)
     (hgrow : Env.CyclicSetsGrow Ω Ω')
     (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
     Env.WellFormed D Δ Γ Ω' ad :=
-  hwf.of_cyclicSetsEq heq hagree (by
-    rw [Env.wfCtx_congr (heq.hctx Γ)]
-    exact Env.bindingsWf_of_enlarge hwf.bindingsWf heq hgrow
-      (hcov.mono (Env.extend_le_wfCtx Γ Ω) fun x =>
-        (BC.LftCtx.extend_nil_live Γ Ω.hidden x).trans (Env.wfCtx_live_iff Γ Ω x).symm))
+  hwf.of_enlarge_hctx heq hagree hgrow hcov.toHctx
 
 /-! ### Frozen lifetimes, closed cycles and droppability ignore stored sets -/
 
@@ -1736,10 +1752,10 @@ theorem EnlargeCyclicSets.allValidLifetimes {Γ : LftCtx} {Ω Ω' : Env}
 /-- `hidden_pinned` only depends on the environment up to the stored cyclic sets. -/
 theorem Env.HiddenPinned.of_cyclicSetsEq {Ω Ω' : Env} (h : Ω.HiddenPinned Γ)
     (heq : Env.CyclicSetsEq Ω Ω') : Ω'.HiddenPinned Γ := by
-  rw [Env.HiddenPinned.iff_pre] at h ⊢
   intro x v' hp
   obtain ⟨v, hv, he⟩ := heq.mem_bindings hp
-  rw [heq.hidden, ← Value.initLfts_eraseCyclicSets v', he, Value.initLfts_eraseCyclicSets]
+  rw [heq.hidden, ← Value.initLfts_eraseCyclicSets v', he, Value.initLfts_eraseCyclicSets,
+    Env.prot_congr rfl heq.hidden (by simp only [Env.anchors, heq.folds])]
   exact h x v hv
 
 /-- `pinned_links` only depends on the environment up to the stored cyclic sets. -/
@@ -1754,28 +1770,29 @@ theorem Env.PinnedLinks.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   obtain ⟨w, hw, hew⟩ := EnvRead.cyclicSetsEq hl heq
   simp only [Value.eraseCyclicSets] at hew
   rw [Value.eq_mutLoan_of_eraseCyclicSets hew.symm] at hw
-  rw [Env.wfCtx_congr (heq.hctx Γ)]
+  rw [(heq.hctx Γ)]
   exact ⟨π_l, vis, α_l, τ_f, τs, hw, hsub, hty.of_eraseCyclicSets hu.symm⟩
 
 /-- `frozen_kill_steps` only depends on the environment up to the stored cyclic sets. -/
 theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.FrozenKillSteps D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.FrozenKillSteps D Δ Γ Ω' := by
-  rw [Env.FrozenKillSteps.iff_pre] at h ⊢
+  have ha : Ω.anchors = Ω'.anchors := by simp only [Env.anchors, heq.folds]
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
-  rw [heq.hidden, ← heq.outsideCurFrame_iff] at hcond
-  have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ := by
-    refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads'
-      (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
+  rw [← Env.prot_congr rfl heq.hidden.symm ha, heq.hidden, ← heq.outsideCurFrame_iff] at hcond
+  have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀ := by
+    refine hfold.imp_right fun hn hi => hn ?_
+    obtain ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩ := hi
     obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq
     cases x with
     | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
         simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
         obtain ⟨rfl, rfl, rfl, rfl, rfl, -, rfl, rfl, rfl⟩ := hex
-        exact ⟨Q, e, S, τs, υs', hP, hx⟩
+        refine ⟨π_f, e, S, _, _, _, _, _, _, _, _, hpos, hprojs, hx, ?_⟩
+        rwa [← Env.chain_congr heq.hidden.symm ha α₀]
     | bot o τ =>
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
@@ -1803,7 +1820,7 @@ theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
     | _ => simp [Value.eraseCyclicSets] at hex
-  rw [Env.wfCtx_congr (heq.hctx Γ)]
+  rw [(heq.hctx Γ)]
   exact ⟨fun hα => (hn (hα.imp_right hnh)).of_eraseCyclicSets hu.symm,
     fun hα => (hs hα).of_eraseCyclicSets hu.symm⟩
 
@@ -1884,7 +1901,7 @@ theorem Env.OuterRevealedCovered.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx
         exact hfz)
   obtain ⟨w', hw', hwe⟩ := Read.cyclicSetsEq hw hce
   refine ⟨R₁, R₂, w', hR, hw', Α, inside, ?_⟩
-  rw [Env.wfCtx_congr (heq.hctx Γ), ← Value.toBC_eraseCyclicSets w', ← hwe,
+  rw [(heq.hctx Γ), ← Value.toBC_eraseCyclicSets w', ← hwe,
     Value.toBC_eraseCyclicSets]
   exact hf
 
@@ -1896,7 +1913,7 @@ theorem Env.OuterRevealedCovered.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx
 theorem EnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {ad : Bool} (h : EnlargeCyclicSets Γ Ω Ω')
     (hwf : Env.WellFormedAndLive D Δ Γ Ω ad)
-    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
     Env.WellFormedAndLive D Δ Γ Ω' ad := by
   have heq := h.cyclicSetsEq
   have hagree := (h.readsBack_agree hwf.cyclicSetsAgree
@@ -1904,17 +1921,33 @@ theorem EnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx} {Δ : TyV
     (fun h₁ h₂ h₃ h₄ => hwf.borrowUnique h₁ h₂ h₃ h₄)).2
   exact
     { toWellFormed :=
-        hwf.toWellFormed.of_enlarge heq hagree h.cyclicSetsGrow hcov
+        hwf.toWellFormed.of_enlarge_hctx heq hagree h.cyclicSetsGrow hcov
       allLive := h.allValidLifetimes hwf.allLive }
+
+/-- Erasing-equal cyclic sets keep `var_frozen`: a type-variable payload of `Ω'` agrees with
+    one of `Ω` up to the cyclic sets, which `Value.Frozen` does not read. -/
+theorem Env.VarPayloadsFrozen.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.VarPayloadsFrozen Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : Env.VarPayloadsFrozen Γ Ω' := by
+  intro p' hp' P name w hr
+  obtain ⟨v, hv, he⟩ := heq.mem_bindings hp'
+  obtain ⟨r₁, hr₁, hre⟩ := Read.cyclicSetsEq hr he
+  cases r₁ with
+  | var name' w₁ =>
+      simp only [Value.eraseCyclicSets, Value.var.injEq] at hre
+      obtain ⟨rfl, hwe⟩ := hre
+      exact (h _ hv hr₁).of_eraseCyclicSets hwe
+  | bot v τ => cases v <;> simp [Value.eraseCyclicSets] at hre
+  | _ => simp [Value.eraseCyclicSets] at hre
 
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
     `Ω` (`Env.EnlargeCovered`). -/
-theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
+  have hvf₀ := hinv.varFrozen
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω := hwf
@@ -1924,9 +1957,12 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
   have hclosed' : Env.ClosedCycles Ω := hclosed
   have hacyc' : Ω.BorrowDepAcyclic := hacyc
   have hhw' : Env.HiddenWf Γ Ω := hhw
-  refine ⟨⟨⟨?_, by
-      change Env.AnonDroppable D Δ (Env.wfCtx Γ Ω') Ω'
-      rw [Env.wfCtx_congr (heq.hctx Γ)]
+  refine ⟨Env.SimInvariant.PreFlip.toSimV (hvf := by
+      simpa [Env.consAnonList] using
+        (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hvf₀).of_cyclicSetsEq heq)
+    ⟨⟨?_, by
+      change Env.AnonDroppable D Δ (Env.hctx Γ Ω') Ω'
+      rw [(heq.hctx Γ)]
       exact hanon.of_cyclicSetsEq heq, (hfrozen.stored.of_cyclicSetsEq heq).toOuterFrozen
         (Env.hctx_frozen_le_of_eq (heq.hctx Γ))⟩,
     ?_, ?_,
@@ -1938,6 +1974,23 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
   case refine_3 =>
     exact Env.BorrowBound.acyclic_of_origin
       (Env.BorrowBound.enlargeCyclicSets h (Env.borrowBound_self Ω)) hacyc'
+
+/-- `EnlargeCyclicSets.preserves_simInvariant_hctx` with the coverage in
+    `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
+  h.preserves_simInvariant_hctx hinv hcov.toHctx
+
+/-- The direct-step form of `EnlargeCyclicSets.preserves_simInvariant_hctx`. -/
+theorem DirectEnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : DirectEnlargeCyclicSets Γ Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
+    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
+  (EnlargeCyclicSets.single h).preserves_simInvariant_hctx hinv hcov
 
 /-- The direct-step form of `EnlargeCyclicSets.preserves_simInvariant`. -/
 theorem DirectEnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -1953,7 +2006,7 @@ theorem DirectEnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx}
     (h : DirectEnlargeCyclicSets Γ Ω Ω') (hwf : Env.WellFormedAndLive D Δ Γ Ω ad)
     (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
     Env.WellFormedAndLive D Δ Γ Ω' ad :=
-  (EnlargeCyclicSets.single h).preserves_wellFormedAndLive hwf hcov
+  (EnlargeCyclicSets.single h).preserves_wellFormedAndLive hwf hcov.toHctx
 
 /-- A set of lifetimes valid in `Γ` is valid in `Γ^Ω`. -/
 private theorem liveOpt_extend {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet}
@@ -2050,6 +2103,47 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantH {D : BC.DeclCtx
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.reserved hl hb hsub (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ))
     hwl hwb).preserves_simInvariant hinv
+    ((DirectEnlargeCyclicSets.reserved_facts hl hb hsub hwl hwb).2 hcov)
+
+/-- `DirectEnlargeCyclicSets.mutable_preserves_simInvariantH` with the coverage in
+    `Env.hctx Γ Ω`. -/
+theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantW {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool}
+    {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ)
+    (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
+    (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
+      ∃ x ∈ Ω.alphaAt (Env.hctx Γ Ω) π_l, LftLe (Env.hctx Γ Ω) (some γ) x ∧
+        ¬ LftDead (Env.hctx Γ Ω) x) :
+    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
+  (DirectEnlargeCyclicSets.mutable hb hl hsub hvalid
+    hwb hwl).preserves_simInvariant_hctx hinv
+    ((DirectEnlargeCyclicSets.mutable_facts hb hl hsub hwb hwl).2 hcov)
+
+/-- `DirectEnlargeCyclicSets.reserved_preserves_simInvariantH` with the coverage in
+    `Env.hctx Γ Ω`. -/
+theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantW {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {vis : Bool}
+    {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
+    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ)
+    (hwl : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
+      ∃ x ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some β₀)
+          (Ω.alphaAt (Env.hctx Γ Ω) π_b),
+        LftLe (Env.hctx Γ Ω) (some γ) x ∧ ¬ LftDead (Env.hctx Γ Ω) x) :
+    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
+  (DirectEnlargeCyclicSets.reserved hl hb hsub hvalid
+    hwl hwb).preserves_simInvariant_hctx hinv
     ((DirectEnlargeCyclicSets.reserved_facts hl hb hsub hwl hwb).2 hcov)
 
 end BorrowCheck.LLBCA

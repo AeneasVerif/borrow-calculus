@@ -5,8 +5,6 @@ public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 import BorrowCheck.Tactics.Termination
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call

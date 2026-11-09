@@ -1785,30 +1785,20 @@ theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : V
 
 /-- Every value reached by a mutable place evaluation in a well-formed environment is
     itself well formed. -/
-theorem place_wellFormed_wfCtx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem place_wellFormed_hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path}
-    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Env.hctx Γ Ω) ∅)
     (hclosed : Env.ClosedCycles Ω)
     (h : Place Γ Ω p .mut v π) (hD : D.WellFormed := by assumption) :
-    v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true := by
+    v.WellFormed D Δ (Env.hctx Γ Ω) ∅ true := by
   cases h with
   | @base i₀ v₀ hfind hlook hpe =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf (b_mem, _) h_mem
       exact placeEval_mut_wellFormed hclosed
-        (hpe.changeCtx_of_ne_deref (Γ' := Env.wfCtx Γ Ω) (fun _ h => by cases h))
+        (hpe.changeCtx_of_ne_deref (Γ' := Env.hctx Γ Ω) (fun _ h => by cases h))
         rfl (EnvRead.base hlook (.base rfl rfl)) (Env.OutsideCycleContent.root Ω i₀)
         hroot.to_allowDead
-
-/-- `place_wellFormed_wfCtx` in `Γ ∪ {hidden(Ω), ∅}`. Read off the body of `Env.wfCtx`
-    (`Env.wfCtx_eq_extend`). -/
-theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {v : Value} {π : Path}
-    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅)
-    (hclosed : Env.ClosedCycles Ω)
-    (h : Place Γ Ω p .mut v π) (hD : D.WellFormed := by assumption) :
-    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true :=
-  Env.wfCtx_eq_extend Γ Ω ▸ place_wellFormed_wfCtx (Env.wfCtx_eq_extend Γ Ω ▸ hwf) hclosed h hD
 
 /-- Mutable operational provenance supplies the empty local index, including
     cyclic redirection through a well-formed retained current value. -/
@@ -1816,9 +1806,9 @@ theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hp : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ true ∧
+    v.WellFormed D Δ (Env.hctx Γ Ω) ∅ true ∧
       v.AllValidLifetimes (Γ.extend Ω.hidden []) :=
-  ⟨place_wellFormed_wfCtx hinv.bindingsWf hclosed hp hinv.declsWf,
+  ⟨place_wellFormed_hctx hinv.bindingsWf hclosed hp hinv.declsWf,
     hinv.allLive.read (place_envRead hp)⟩
 
 /-- **In LLBC^α, forgettability implies moveability.** -/

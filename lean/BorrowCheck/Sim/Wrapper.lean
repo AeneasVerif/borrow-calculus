@@ -73,6 +73,20 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     LLBCA.Env.SimInvariant D LLBCA.TyVarCtx.empty BC.LftCtx.empty [] wrapperLLBCAEnv := by
   have hh : wrapperLLBCAEnv.hidden = [] := by
     simp [wrapperLLBCAEnv, LLBCA.Env.hidden, LLBCA.Env.bindings, LLBCA.Value.hidden]
+  suffices hpre : LLBCA.Env.SimInvariant.PreFlip D LLBCA.TyVarCtx.empty BC.LftCtx.empty []
+      wrapperLLBCAEnv by
+    refine ⟨hpre.core, hpre.closedCycles, hpre.borrowDepAcyclic, hpre.hiddenWf, hpre.hiddenPinned,
+      hpre.pinnedLinks, hpre.frozenKillSteps, hpre.outerRevealedCovered, hpre.anchorsContained, ?_⟩
+    -- `var_frozen`: the wrapper environment holds no `.var` node.
+    intro b hb P name w hr
+    simp only [LLBCA.Env.consAnonList_nil, wrapperLLBCAEnv, LLBCA.Env.bindings,
+      List.filterMap_cons, List.filterMap_nil, List.mem_singleton] at hb
+    subst hb
+    cases P with
+    | nil => cases LLBCA.Read.det hr (.base rfl rfl)
+    | cons e P =>
+        obtain ⟨c, hc, -⟩ := LLBCA.Read.cons_iff.mp hr
+        cases e <;> simp [LLBCA.Value.childAt] at hc
   refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
     wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_,
     fun x v Q₀ e R y c u hp => by
@@ -181,7 +195,7 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
           single_curFrame_bindings hpre' hpost', BC.Env.substSymbols, BC.Env.lookupVar,
           LLBCA.Value.toBCWithSymbols] using hlook
       have hwfv := hinvA'.core.wellFormedAndLive.bindingsWf _ single_mem_bindings
-      have halv := LLBCA.Value.AllValidLifetimes.wfCtx_iff.mpr <|
+      have halv := LLBCA.Value.AllValidLifetimes.hctx_iff.mpr <|
         LLBCA.Value.AllValidLifetimes.hctx_iff.mp <|
         hinvA'.core.wellFormedAndLive.allLive _ single_mem_bindings
       have hreadv : LLBCA.EnvRead ⟨pre' ++ .binding (.named wrapperVar) v :: post'⟩

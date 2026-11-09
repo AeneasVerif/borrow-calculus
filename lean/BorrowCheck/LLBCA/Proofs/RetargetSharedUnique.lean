@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -524,24 +523,6 @@ private theorem SubtypeSteps.wellFormed_true (hD : D.WellFormed) {Δ : TyVarCtx}
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf hHL) (fun η hη => hHL η (h₀₁.hidden_subset η hη))
 
-/-- Well-formedness along a chain of subtyping steps.
-
-    The index is **existential on both sides**: `SubtypeSteps.step` quantifies
-    its own `Α` (a step under a visible shared loan lives at `insert β Α`, one
-    under a mutable borrow at `∅`), so no fixed index is preserved by a chain.
-    A fixed `∅` would be outright false: `Subtype-SharedLoan-Right` at
-    `Α = {some 'a}` relates `42` to `SL false ℓ (some 'a) 42`, which is not
-    well formed at `Α = ∅` while `42` is. -/
-theorem SubtypeSteps.wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {allowDead : Bool} {v v' : Value}
-    (h : SubtypeSteps D Δ Γ v v')
-    (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead) :
-    ∃ Α : BC.LftSet, v'.WellFormed D Δ Γ Α true :=
-  h.wellFormed_true hD (hwf.imp fun _ hw => hw.to_allowDead)
-    -- P8 debt (`.unthreaded`): the `placeEval` consumers (end transforms at `kill(Γ, Α)`) have no
-    -- `HiddenLive` for the evaluated place.
-    (Value.HiddenLive.unthreaded _ _)
-
 private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed)
@@ -559,18 +540,58 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
       exact ih₁₂ (h₀₁.wellFormed_true hD hwf hHL) (fun η hη => hHL η (h₀₁.hidden_subset η hη))
         (ih₀₁ hwf hHL hshared)
 
-/-- Shared-view preservation along a chain of subtyping steps. -/
-theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
+/-- Shared-view preservation along a chain of subtyping steps, for a value whose hidden lifetimes
+    are live in `Γ` (as for a value read in `Ω`, in `Env.hctx Γ Ω`). -/
+theorem SubtypeSteps.sharedSubtype_of_hiddenLive {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {allowDead : Bool}
     (hD : D.WellFormed)
     (h : SubtypeSteps D Δ Γ v v')
-    (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead)
+    (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead) (hHL : v.HiddenLive Γ)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ :=
-  h.sharedSubtype_true hD (hwf.imp fun _ hw => hw.to_allowDead)
-    -- P8 debt (`.unthreaded`): the `placeEval` consumers (end transforms at `kill(Γ, Α)`) have no
-    -- `HiddenLive` for the evaluated place.
-    (Value.HiddenLive.unthreaded _ _) hshared
+  h.sharedSubtype_true hD (hwf.imp fun _ hw => hw.to_allowDead) hHL hshared
+
+/-- Well-formedness along a chain of subtyping steps, for a value whose hidden lifetimes are live
+    in `Γ`.
+
+    The index is **existential on both sides**: `SubtypeSteps.step` quantifies
+    its own `Α` (a step under a visible shared loan lives at `insert β Α`, one
+    under a mutable borrow at `∅`), so no fixed index is preserved by a chain.
+    A fixed `∅` would be outright false: `Subtype-SharedLoan-Right` at
+    `Α = {some 'a}` relates `42` to `SL false ℓ (some 'a) 42`, which is not
+    well formed at `Α = ∅` while `42` is. -/
+theorem SubtypeSteps.wellFormed_of_hiddenLive (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {allowDead : Bool} {v v' : Value}
+    (h : SubtypeSteps D Δ Γ v v')
+    (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead) (hHL : v.HiddenLive Γ) :
+    ∃ Α : BC.LftSet, v'.WellFormed D Δ Γ Α true :=
+  h.wellFormed_true hD (hwf.imp fun _ hw => hw.to_allowDead) hHL
+
+/-- Lean-only: the result `out'` of a transported place evaluation keeps the well-formedness, the
+    live hidden lifetimes and the shared views of the original result `out` (in `Γ`). The
+    hidden lifetimes are an input as well as an output: subtyping preserves well-formedness only
+    for values whose hidden lifetimes are live (`Value.WellFormed.subtype`). -/
+def Value.PlaceKept (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (out out' : Value) : Prop :=
+  ∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true → out.HiddenLive Γ →
+    (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧ out'.HiddenLive Γ ∧
+    ∀ {τ : BC.Value}, SharedSubtypeVT D Δ Γ out τ → SharedSubtypeVT D Δ Γ out' τ
+
+theorem Value.PlaceKept.refl {Δ : TyVarCtx} {Γ : LftCtx} (v : Value) :
+    Value.PlaceKept D Δ Γ v v :=
+  fun hwf hHL => ⟨⟨_, hwf⟩, hHL, fun hview => hview⟩
+
+theorem Value.PlaceKept.trans {Δ : TyVarCtx} {Γ : LftCtx} {u v w : Value}
+    (h : Value.PlaceKept D Δ Γ u v) (h' : Value.PlaceKept D Δ Γ v w) :
+    Value.PlaceKept D Δ Γ u w := fun hwf hHL => by
+  obtain ⟨⟨_, hwf₁⟩, hHL₁, hs₁⟩ := h hwf hHL
+  obtain ⟨hwf₂, hHL₂, hs₂⟩ := h' hwf₁ hHL₁
+  exact ⟨hwf₂, hHL₂, fun hs => hs₂ (hs₁ hs)⟩
+
+/-- A chain of subtyping steps keeps place-evaluation results. -/
+theorem SubtypeSteps.placeKept (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+    (h : SubtypeSteps D Δ Γ v v') : Value.PlaceKept D Δ Γ v v' := fun hwf hHL =>
+  ⟨h.wellFormed_of_hiddenLive hD ⟨_, hwf⟩ hHL, fun η hη => hHL η (h.hidden_subset η hη),
+    fun hview => h.sharedSubtype_of_hiddenLive hD ⟨_, hwf⟩ hHL hview⟩
 
 theorem PlaceEval.rebase
     {Γ : LftCtx} {Ω : Env}

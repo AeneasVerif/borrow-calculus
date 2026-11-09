@@ -545,16 +545,16 @@ theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : 
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v_bind :=
         Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+      have hwell : v_bind.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ Ω.hidden :=
         hhw.not_mem_named (Env.named_mem_of_findVarPos hf_l hl_l)
       have hto := hto_eq
       subst hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.declsWf hclosed (Env.wfCtx_live_iff _ _) hacc rfl hnh v_bind
+        placeEval_toBC_mut hwf.declsWf hclosed (Env.hctx_live_mem_iff _ _) hacc rfl hnh v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
-          hwell (Value.AllValidLifetimes.wfCtx_iff.mpr hal) (hclosed.root hl_l) rfl
+          hwell (Value.AllValidLifetimes.hctx_iff.mpr hal) (hclosed.root hl_l) rfl
       refine ⟨v, i_l, .base hf_l hl_l (by simpa using (hpe.changeCtx_of_ne_deref
           (Γ' := Env.hctx Γ Ω) (fun _ h => by cases h))),
         hto_v, Value.AllValidLifetimes.read hal hread.toRead, ?_, ?_⟩
@@ -604,7 +604,7 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hal : Value.AllValidLifetimes (Γ.extend (Env.consAnonList held Ω).hidden []) v_bind :=
         Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList held Ω)) ∅ :=
+      have hwell : v_bind.WellFormed D Δ (Env.hctx Γ (Env.consAnonList held Ω)) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ (Env.consAnonList held Ω).hidden :=
@@ -612,9 +612,9 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hto := hto_eq
       subst hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.declsWf hclosed (Env.wfCtx_live_iff _ _) hacc rfl hnh v_bind
+        placeEval_toBC_mut hwf.declsWf hclosed (Env.hctx_live_mem_iff _ _) hacc rfl hnh v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
-          hwell (Value.AllValidLifetimes.wfCtx_iff.mpr hal) (hclosed.root hl_l) rfl
+          hwell (Value.AllValidLifetimes.hctx_iff.mpr hal) (hclosed.root hl_l) rfl
       have hpe' := hpe.changeCtx_of_ne_deref (Γ' := Env.hctx Γ Ω)
         (fun _ h => by cases h)
       refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe'),
@@ -698,7 +698,7 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v_bind :=
         Value.AllValidLifetimes.hctx_iff.mp <| hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+      have hwell : v_bind.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hnh : ∀ a ∈ v_bind.toBC.lifetimes, a ∉ Ω.hidden :=
         hhw.not_mem_named (Env.named_mem_of_findVarPos hf_l hl_l)

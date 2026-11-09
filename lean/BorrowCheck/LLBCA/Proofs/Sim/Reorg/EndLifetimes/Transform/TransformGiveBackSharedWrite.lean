@@ -180,6 +180,7 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
       (.var name source) (.var name target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by simp [Value.toBC, BC.Value.shape]
   sharedView := h.var_sharedView hD name htargetWf hsourceWf
   placeDeref := by
@@ -190,7 +191,7 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.var name target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.var_sharedView hD name htargetWf hsourceWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefBox hsource hP hinner => cases hsource
@@ -218,6 +219,7 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ (.box source) (.box target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     simpa [Value.toBC, BC.Value.shape] using
       congrArg BC.Shape.box h.shape
@@ -230,7 +232,7 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.box target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.box_sharedView hD hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefBox hsource hP hinner =>
@@ -353,6 +355,7 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
       (.fakeMutLoan α source) (.fakeMutLoan α target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     simp [Value.toBC, BC.Value.shape, h.shape]
   sharedView := h.fakeMutLoan_sharedView hD α hsourceWf htargetWf
@@ -364,7 +367,7 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan α target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.fakeMutLoan_sharedView hD α hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterFakeMutLoan hsource hinner =>
@@ -477,6 +480,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     simp [Value.toBC, BC.Value.shape]
   sharedView := h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c htargetWf
@@ -490,7 +494,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefBox hsource hP hinner => cases hsource
@@ -597,6 +601,7 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
       (.virtualMutLoan α₀ α target τ_f τs) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     simp [Value.toBC, BC.Value.shape]
   sharedView := h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf
@@ -608,7 +613,7 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.virtualMutLoan α₀ α target τ_f τs, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualMutLoan hsource hallow hinner =>
@@ -714,6 +719,7 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
       (.bot (some source) τ) (.bot (some target) τ) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     have hshape := h.shape
     simp [Value.toBC, BC.Value.shape] at hshape ⊢
@@ -726,7 +732,7 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.bot (some target) τ, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.bot_sharedView τ
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualBottom hsource hinner =>
@@ -855,6 +861,7 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by simpa [Value.toBC, BC.Value.shape] using h.shape
   sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf
   placeDeref := by
@@ -865,7 +872,7 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.mutBorrow ℓ α₀ α τ_p_0 τ_p target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefMutBorrow hsource hP hallow hinner =>
@@ -965,6 +972,7 @@ theorem Value.SharedTransform.pinnedMutBorrow {Δ : TyVarCtx}
       (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by simp only [Value.toBC]
   sharedView := h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
   placeDeref := by
@@ -976,7 +984,7 @@ theorem Value.SharedTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target, π, .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefPinnedMutBorrow hsource hP hallow hinner =>
@@ -1090,6 +1098,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
       (.shrLoan vis ℓ α source) (.shrLoan vis ℓ α target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := h.hiddenLive
   shape := by
     cases vis with
     | false => simpa only [Value.toBC] using h.shape
@@ -1103,7 +1112,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (h.hiddenLive) hHL,
             fun hview => h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hsource hk hinner =>
@@ -1267,6 +1276,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
   refine {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
+    hiddenLive := Values.hiddenLive_set hlookup h.hiddenLive
     shape := h.tuple_shape hlookup
     sharedView := h.tuple_sharedView hlookup hD hsourceWf htargetWf
     placeDeref := ?_
@@ -1278,7 +1288,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
   | base hP hout =>
       subst out
       exact ⟨.tuple (vs.set i target), π, .base hP rfl,
-        fun _ => ⟨⟨Α, htargetWf⟩,
+        fun _ hHL => ⟨⟨Α, htargetWf⟩, (Values.hiddenLive_set hlookup h.hiddenLive) hHL,
           fun hview =>
             h.tuple_sharedView hlookup hD hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
@@ -1307,7 +1317,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
             (fun heq => hji heq.symm)] using hcomponent
         exact ⟨out, π_out,
           .fieldTuple rfl htargetComponent rfl hinner,
-          fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+          Value.PlaceKept.refl _⟩
   | fieldAdt =>
       simp only [reduceCtorEq] at *
   | derefBox hsource hP hinner => cases hsource
@@ -1483,6 +1493,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
   refine {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
+    hiddenLive := fun hl => List.forall_mem_append.mpr ⟨(List.forall_mem_append.mp hl).1, Values.hiddenLive_set hlookup h.hiddenLive (List.forall_mem_append.mp hl).2⟩
     shape := Value.SharedTransform.adt_shape
     sharedView := h.adt_sharedView hlookup hD hsourceWf htargetWf
     placeDeref := ?_
@@ -1495,7 +1506,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
       subst out
       exact ⟨.adt T n? cons αs τs (vs.set i target) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool), π,
         .base hP rfl,
-        fun _ => ⟨⟨Α, htargetWf⟩,
+        fun _ hHL => ⟨⟨Α, htargetWf⟩, (fun hl => List.forall_mem_append.mpr ⟨(List.forall_mem_append.mp hl).1, Values.hiddenLive_set hlookup h.hiddenLive (List.forall_mem_append.mp hl).2⟩) hHL,
           fun hview =>
             h.adt_sharedView hlookup hD hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
@@ -1524,7 +1535,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
             (fun heq => hji heq.symm)] using hcomponent
         exact ⟨out, π_out,
           .fieldAdt rfl htargetComponent rfl hinner,
-          fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+          Value.PlaceKept.refl _⟩
   | fieldTuple =>
       simp only [reduceCtorEq] at *
   | derefBox hsource hP hinner => cases hsource
@@ -1653,6 +1664,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ (.tuple vs) (.tuple vs') := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := Values.hiddenLive_of_components hlen (fun i hi => (hcomponents i hi).hiddenLive)
   shape := Value.SharedTransform.tuples_shape hlen hcomponents
   sharedView :=
     Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf
@@ -1664,7 +1676,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.tuple vs', π, .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (Values.hiddenLive_of_components hlen (fun i hi => (hcomponents i hi).hiddenLive)) hHL,
             fun hview =>
               Value.SharedTransform.tuples_sharedView
                 hlen hcomponents hD hsourceWf htargetWf
@@ -1835,6 +1847,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ (.adt T n? cons αs τs vs ηs ζ φ) (.adt T n? cons αs τs vs' ηs ζ φ) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
+  hiddenLive := fun hl => List.forall_mem_append.mpr ⟨(List.forall_mem_append.mp hl).1, Values.hiddenLive_of_components hlen (fun i hi => (hcomponents i hi).hiddenLive) (List.forall_mem_append.mp hl).2⟩
   shape := Value.SharedTransform.adts_shape
   sharedView :=
     Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf
@@ -1846,7 +1859,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.adt T n? cons αs τs vs' ηs ζ φ, π, .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, (fun hl => List.forall_mem_append.mpr ⟨(List.forall_mem_append.mp hl).1, Values.hiddenLive_of_components hlen (fun i hi => (hcomponents i hi).hiddenLive) (List.forall_mem_append.mp hl).2⟩) hHL,
             fun hview =>
               Value.SharedTransform.adts_sharedView
                 hlen hcomponents hD hsourceWf htargetWf
@@ -1953,6 +1966,7 @@ theorem Value.SharedTransform.ifThenElse {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ (.ifThenElse s b source other₀ other) (.ifThenElse s b target other₀ other) := {
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
+  hiddenLive := h.hiddenLive
   shape := h.ifThenElse_shape s b other₀ other
   sharedView := h.ifThenElse_sharedView hD s b other₀ other hs ht
   placeDeref := by
@@ -1965,7 +1979,7 @@ theorem Value.SharedTransform.ifThenElse {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.ifThenElse s b target other₀ other, π, .base hP rfl,
-          fun hw => ⟨⟨Α, ht⟩, h.ifThenElse_sharedView hD s b other₀ other hs ht (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ hHL => ⟨⟨Α, ht⟩, (h.hiddenLive) hHL, h.ifThenElse_sharedView hD s b other₀ other hs ht (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefPinnedMutBorrow hv | derefShrBorrow hv

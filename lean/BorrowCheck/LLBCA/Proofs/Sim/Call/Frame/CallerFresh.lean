@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EntryFresh
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.RestoreFresh
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 /-!
 # The depth-0 carry of a callee body, at the caller's bindings
 
@@ -32,10 +30,10 @@ theorem Env.exists_pos_of_mem_outFrames {Ω : Env} {b : Binder × Value}
 /-- **The caller kill-steps at a named binding of the frames below**: the container kill-steps,
     for tracked lifetimes neither hidden nor frozen. -/
 theorem Env.CallerKillSteps.containerKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env} (h : Env.CallerKillSteps D Δ G F X Ω)
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env} (h : Env.CallerKillSteps D Δ G F Θ Ω)
     (hX' : ∀ a ∈ F, a ∉ Ω.hidden) (hfz : ∀ a ∈ F, a ∉ G.frozen)
     {x : String} {root : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) :
-    root.ContainerKillSteps D Δ (G.extend X []) F := by
+    root.ContainerKillSteps D Δ Θ F := by
   intro Q₀ e R y c ℓ α₀ α τ_p_0 τ_p w hvis hy hct hyc hr hF
   obtain ⟨i, hi, hget⟩ := Env.exists_pos_of_mem_outFrames hmem
   have hlook : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -97,7 +95,7 @@ theorem EvalOp.chain_avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
   ∀ F : Finset Lifetime, F ⊆ Γ.live → (∀ a ∈ F, Ω.AvoidsHard a) →
-    u.FreshCovered D Δ (Γ.extend Ω'.hidden []) F
+    u.FreshCovered D Δ (Env.hctx Γ Ω') F
 
 end BorrowCheck.LLBCA.Call
 

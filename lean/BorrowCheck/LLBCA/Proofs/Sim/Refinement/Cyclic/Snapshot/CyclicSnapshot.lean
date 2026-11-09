@@ -204,7 +204,8 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some φ →
-    s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+    s.WellFormed D Δ Γ A true → s.Exposed → s.HiddenLive Γ →
+    BC.Subtype D Δ.toBC Γ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true

@@ -1607,9 +1607,9 @@ private theorem owners_none_of_children {v : Value}
       obtain ⟨u, hg, hi⟩ := Read.cons_iff.mp hr
       exact hc hg hi
 
-private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') :
-    OperandSafety.Mutable D Δ Γ v' ∧
+    OperandSafety.Mutable D Δ Γ' v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
   induction h with
   | lit hv ht | literalValue hv ht | shrBorrow hv ht | fnPtr hv ht =>
@@ -1639,7 +1639,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         | var | deref | loan | cycle | bot | field => cases he
   | @tuple v v' vs vs' hv ht hlen hc ih =>
       subst ht
-      have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ u ∧
+      have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ' u ∧
           (∀ {P w}, Read u P w → w.loanId = none ∧ w.mutBorrowId = none) := by
         intro u hu
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -1654,7 +1654,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | var | deref | loan | cycle | bot | ifThenElse => cases he
   | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' φ φ' hv ht hlen hc _ _ _ _ _ _ _ ih =>
       subst ht
-      have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ u ∧
+      have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ' u ∧
           (∀ {P w}, Read u P w → w.loanId = none ∧ w.mutBorrowId = none) := by
         intro u hu
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -1690,14 +1690,14 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
   cases he
 
-theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γc : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
-    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
+    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γc v v')
     (hw : v.WeakWellFormed D Δ)
     (hΔc : Δ.TypesClosed := by types_closed) :
     Context D Δ Γ (Env.consAnon v' Ω) := by
   have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (by types_closed) (EnvLayout.read h.layout hr) hw).1
-  obtain ⟨hmutable, howners⟩ := copy_runtime_guards hc
+  obtain ⟨hmutable, howners⟩ := copy_runtime_guards (Γ' := Γ) hc
   have loanTail {ρ u ℓ} (hu : EnvRead (Env.consAnon v' Ω) ρ u)
       (hi : u.loanId = some ℓ) :
       ∃ σ, ρ = ⟨σ.pos + 1, σ.projs⟩ ∧ EnvRead Ω σ u := by

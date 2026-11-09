@@ -48,12 +48,12 @@ theorem held_moveable_write_acyclic
       have hl := List.IsPrefix.length_le hpre.2
       simp at hl
   have hmv := toBC_moveable hwf hwf.tyVarsWf.move hi.closedCycles hout hr hwv
-    (Value.AllValidLifetimes.wfCtx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp hal))
+    (Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp hal))
     (hi.hiddenWf.2.2.2 _ v hmem) ht hm
-    (fun η hη => (Env.wfCtx_live_iff _ _ η).2 (Or.inr (hr.hidden_subset η hη)))
+    (fun η hη => (Env.hctx_live_mem_iff _ _ η).2 (Or.inr (hr.hidden_subset η hη)))
   intro ℓ n hd
   exact Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hi.borrowDepAcyclic
-    (hmv.zeroLoans hwv (Value.AllValidLifetimes.wfCtx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp hal))
+    (hmv.zeroLoans hwv (Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp hal))
       (Env.ClosedCycles.head_consAnon hi.closedCycles)) hp hw hd
 
 end BorrowCheck.LLBCA.Call

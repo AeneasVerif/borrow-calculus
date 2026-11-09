@@ -448,6 +448,59 @@ theorem Env.InsideFoldedHiding.of_prefixReadsHeader {Ω Ω' : Env} {π π' : Pat
   obtain ⟨Q', e', S', αs', τs', υs', hprojs', hr'⟩ := hmap Q e S T n αs τs υs ηs ζ φ hprojs hr
   exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs', τs', υs', ηs, ζ, φ, rfl, hprojs', hr', hη⟩
 
+/-- The chain exemption is the exemption for `α₀` or for a lifetime of its anchor chain. -/
+theorem Env.InsideFoldedHidingChain.iff_exists {Ω : Env} {π : Path} {α₀ : Lifetime} :
+    Ω.InsideFoldedHidingChain π α₀ ↔
+      Ω.InsideFoldedHiding π α₀ ∨ ∃ η ∈ Env.chain Ω α₀, Ω.InsideFoldedHiding π η := by
+  constructor
+  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hm | ⟨η, hη, hc⟩⟩
+    · exact .inl ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hm⟩
+    · exact .inr ⟨η, hc, π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hη⟩
+  · rintro (⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hm⟩ |
+      ⟨η, hc, π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hη⟩)
+    · exact ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, .inl hm⟩
+    · exact ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, .inr ⟨η, hη, hc⟩⟩
+
+/-- **Transport of the chain exemption** from a transport of the plain exemption, for every
+    hidden lifetime, along a change that keeps the anchor chain of `α₀`. -/
+theorem Env.InsideFoldedHidingChain.transport {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
+    (hch : ∀ η ∈ Env.chain Ω α₀, η ∈ Env.chain Ω' α₀)
+    (hT : ∀ β, Ω.InsideFoldedHiding π β → Ω'.InsideFoldedHiding π' β)
+    (h : Ω.InsideFoldedHidingChain π α₀) : Ω'.InsideFoldedHidingChain π' α₀ :=
+  Env.InsideFoldedHidingChain.iff_exists.mpr
+    ((Env.InsideFoldedHidingChain.iff_exists.mp h).imp (hT α₀)
+      fun ⟨η, hc, hi⟩ => ⟨η, hch η hc, hT η hi⟩)
+
+/-- `Env.InsideFoldedHiding.of_prefixReadsHeader` for the chain exemption, along a change that keeps
+    the anchor chain of `α₀`. -/
+theorem Env.InsideFoldedHidingChain.of_prefixReadsHeader {Ω Ω' : Env} {π π' : Path}
+    {α₀ : Lifetime} (hch : ∀ η, η ∈ Env.chain Ω α₀ → η ∈ Env.chain Ω' α₀)
+    (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
+      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+      π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
+      ∃ Q' e' S' αs' τs' υs', π'.projs = Q' ++ e' :: S' ∧
+        EnvRead Ω' ⟨π'.pos, Q'⟩ (.adt T n false αs' τs' υs' ηs ζ φ))
+    (h : Ω.InsideFoldedHidingChain π α₀) : Ω'.InsideFoldedHidingChain π' α₀ := by
+  obtain ⟨⟨k, Q⟩, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hη⟩ := h
+  simp only at hpos
+  subst hpos
+  obtain ⟨Q', e', S', αs', τs', υs', hprojs', hr'⟩ := hmap Q e S T n αs τs υs ηs ζ φ hprojs hr
+  exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs', τs', υs', ηs, ζ, φ, rfl, hprojs', hr',
+    hη.imp_right fun ⟨η, hm, hc⟩ => ⟨η, hm, hch η hc⟩⟩
+
+/-- `Env.insideFoldedHiding_consAnon_succ` for the chain exemption, when the pushed value keeps the
+    anchor chain of `α₀`. -/
+theorem Env.insideFoldedHidingChain_consAnon_succ {v : Value} {Ω : Env} {k : Nat} {P : PathElems}
+    {α₀ : Lifetime} (hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀) :
+    (Env.consAnon v Ω).InsideFoldedHidingChain ⟨k + 1, P⟩ α₀ ↔
+      Ω.InsideFoldedHidingChain ⟨k, P⟩ α₀ := by
+  constructor
+  · exact Env.InsideFoldedHidingChain.of_prefixReadsHeader (fun η h => hC ▸ h)
+      fun Q e S _ _ _ _ _ _ _ _ hP hr => ⟨Q, e, S, _, _, _, hP, consAnon_envRead_succ.mp hr⟩
+  · exact Env.InsideFoldedHidingChain.of_prefixReadsHeader (fun η h => hC ▸ h)
+      fun Q e S _ _ _ _ _ _ _ _ hP hr => ⟨Q, e, S, _, _, _, hP, consAnon_envRead_succ.mpr hr⟩
+
 theorem Env.insideFoldedHiding_consAnon_succ {v : Value} {Ω : Env} {k : Nat} {P : PathElems}
     {α₀ : Lifetime} :
     (Env.consAnon v Ω).InsideFoldedHiding ⟨k + 1, P⟩ α₀ ↔ Ω.InsideFoldedHiding ⟨k, P⟩ α₀ := by

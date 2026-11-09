@@ -324,11 +324,10 @@ theorem Env.outFrames_rename (ρ : Lifetime → Lifetime) (Ω : Env) :
     reveal in a callee: Reorg-Unfold, and Eval-Match on a declaration with existential
     lifetimes). The positive `outer_frozen` only constrains the lifetimes BC sees in the named
     bindings of the outer frames and their initial lifetimes `init_lfts`. `hidden_wf` keeps the
-    hidden lifetimes out of the former, `hidden_pinned` out of the latter, so a renaming that
-    only moves hidden lifetimes fixes both. -/
+    hidden lifetimes out of the former; the latter are frozen, hence live, hence not hidden, so a
+    renaming that only moves hidden lifetimes fixes both. -/
 theorem Env.OuterFramesFrozen.reveal_selfref {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     {ρ : Lifetime → Lifetime} (h : Env.OuterFramesFrozen Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hpin : Env.HiddenPinned Γ Ω)
     (hρ : ∀ a, a ∉ Ω.hidden → ρ a = a) (hfrozen : Γ'.frozen = Γ.frozen)
     (hout : Ω'.outFrames = (Ω.rename ρ).outFrames) :
     Env.OuterFramesFrozen Γ' Ω' := by
@@ -352,9 +351,10 @@ theorem Env.OuterFramesFrozen.reveal_selfref {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     exact h0 (Finset.mem_union_left _ hy)
   · obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp ha
     have hyh : y ∉ Ω.hidden := fun hh => by
-      have hi : y ∈ Ω.hidden.toFinset ∩ v.initLfts :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hy⟩
-      rw [Env.HiddenPinned.iff_pre.mp hpin x v hmem] at hi
+      have hi : y ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh,
+          BC.LftCtx.live_sub_lifetimes _ _ (Γ.frozenLive (h0 (Finset.mem_union_right _ hy)))⟩
+      rw [hhw.2.1] at hi
       exact Finset.notMem_empty y hi
     rw [hρ y hyh]
     exact h0 (Finset.mem_union_right _ hy)

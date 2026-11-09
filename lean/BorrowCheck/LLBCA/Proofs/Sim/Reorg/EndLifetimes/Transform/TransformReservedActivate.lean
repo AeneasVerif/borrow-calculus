@@ -170,7 +170,7 @@ theorem Env.activateReserved_pinnedMutBorrow_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
     ∀ {π visible k a₀ a future suffix},
       EnvRead Ω₂ π (.mutLoan visible k a₀ a future suffix) →
@@ -270,7 +270,7 @@ theorem Env.activateReserved_mutLoan_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
     ∀ {π k b₀ b promise₀ promise value}, EnvRead Ω₂ π (.mutBorrow k b₀ b promise₀ promise value) →
       ∃ π' visible a₀ a future suffix, EnvRead Ω₂ π' (.mutLoan visible k a₀ a future suffix) ∧
@@ -474,7 +474,7 @@ theorem Env.activateReserved_cmb_target
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π visible k a future suffix Α_c}, EnvRead Ω₂ π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π' b promise₀ promise stored₀ stored value,
         EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) ∧
@@ -490,7 +490,7 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π k b promise₀ promise stored₀ stored value Α_c},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) →
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k Α_c a future suffix) ∧
@@ -670,10 +670,10 @@ theorem Env.activateReserved_reserved_target
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : Env.wfCtx Γ Ω = Γ) :
+    (hcl : Env.hctx Γ Ω = Γ) :
     Ω₂.ReservedPairs D Δ Γ := by
-  have hpairs := hwf.reservedPairs_wfCtx
-  rw [hcl] at hpairs
+  have hpairs := hwf.reservedPairs_hctx
+  simp only [hcl] at hpairs
   apply hpairs.transport_except (consumed := ℓ)
   · intro π value d hr hd
     obtain ⟨π₀, before, d₀, ho, hd₀, hrel, hn⟩ :=

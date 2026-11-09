@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
@@ -257,12 +258,13 @@ theorem Env.OuterCycleFree.of_cyclicSetsEq {Ω Ω' : Env} (h : Ω.OuterCycleFree
   rw [← Value.isCycleEntry_eraseCyclicSets, he, Value.isCycleEntry_eraseCyclicSets]
   exact h hr₀ ((heq.visiblePath_iff π).mpr hvis) ((heq.outsideCurFrame_iff π).mpr hout)
 
-private theorem frozen_not_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
+private theorem frozen_not_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) {old : Value} {α : Lifetime}
     (hmem : α ∈ old.initLfts) (hold : old.toBC.lifetimes ∪ old.initLfts ⊆ Γ.frozen)
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend X []) (some α)) : False :=
-  (BC.LftDead.of_extend_nil hd).not_live
-    (hgroup.frozen_live (hold (Finset.mem_union_right _ hmem)))
+    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a)
+    (hd : BC.LftDead Ξ (some α)) : False := by
+  cases hd with
+  | mem hn => exact hn (hΞ α (hgroup.frozen_live (hold (Finset.mem_union_right _ hmem))))
 
 private theorem not_cycleEntry {old : Value} (h : old.VisCycleFree) :
     old.isCycleEntry = false :=
@@ -279,10 +281,14 @@ set_option maxHeartbeats 800000 in
 /-- **One runtime step of `Reorg-EndLifetimes` keeps the framing pair** (`outer_frozen` and no
     cycle entry at a visible outer path). -/
 theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Alpha : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (h : DirectReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω')
-    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree) :
+    (h : DirectReorgEnd D Δ Ξ Ω Ω')
+    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
+    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+      first
+        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
+        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
     Env.OuterFramesFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
   cases h with
   | deadMutBorrow hr hw =>
@@ -340,12 +346,12 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | mutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
       exact hF₁.envWrite_cycleFree hC₁ ((hw₁.read_disjoint hdisj).mpr hl) hw₂ fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | virtualMutLoan hl hd hα hsrc hout hseq hw =>
       exact hF.envWrite_cycleFree hC hl hw fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | fakeMutLoan hr hd hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold hvcf => ⟨fun x hx => hold ?_, ?_⟩
       · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
@@ -365,7 +371,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         absurd (not_cycleEntry hvcf) (by simp [Value.isCycleEntry])
   | mutBorrowCyclic hb hl hd hα hwv hw =>
       exact hF.envWrite_cycleFree hC hb hw fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | pinnedMutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
@@ -374,7 +380,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
       exact hF₁.envWrite_cycleFree hC₁ ((hw₁.read_disjoint hdisj).mpr hl) hw₂ fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | pinnedMutBorrowCyclic hb hl hd hα hwv hw =>
       refine hF.envWrite_cycleFree hC hb hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
       · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
@@ -407,12 +413,12 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | resBorrowActivate hl hb hd hdisj hsrc hout hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₁ fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
       exact hF₁.envWrite_cycleFree hC₁ ((hw₁.read_disjoint hdisj).mpr hb) hw₂ fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | resBorrowCyclic hl hrv hd hvb hvb' hwv hβ hvis hvl hvl' hvl'' hw =>
       exact hF.envWrite_cycleFree hC hl hw fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
       P_src Α_b hl hb hdisj hsrc hout hseq hw₁ hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₁ fun _ _ hold _ =>
@@ -429,15 +435,15 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         absurd (not_cycleEntry hvcf) (by simp [Value.isCycleEntry])
   | cyclicResBorrowMutReturn hl hrv hd hwv hseq₁ hsrc hout hseq₂ hβ hv hw =>
       exact hF.envWrite_cycleFree hC hl hw fun _ _ hold _ =>
-        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hd).elim
+        (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | cyclicResBorrowKeep hr hd hl hw =>
       exact hF.envWrite_cycleFree hC hr hw fun _ _ _ hvcf =>
         absurd (not_cycleEntry hvcf) (by simp [Value.isCycleEntry])
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
       subst hα hβ
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · have h₁ := @endLft_eq_some ((Γ.killSet Alpha).extend X []) α x
-        have h₂ := @endLft_eq_some ((Γ.killSet Alpha).extend X []) β x
+      · have h₁ := @endLft_eq_some Ξ α x
+        have h₂ := @endLft_eq_some Ξ β x
         simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
@@ -466,8 +472,8 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · have h₁ := @endLft_eq_some ((Γ.killSet Alpha).extend X []) α x
-        have h₂ := @endLft_eq_some ((Γ.killSet Alpha).extend X []) β x
+      · have h₁ := @endLft_eq_some Ξ α x
+        have h₂ := @endLft_eq_some Ξ β x
         simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
@@ -480,14 +486,18 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 /-- `Env.OuterFramesFrozen.reorgEnd_exit`, together with the absence of cycle entries at visible
     outer paths. -/
 theorem Env.OuterFramesFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
-    (hsteps : ReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω') :
+    (hsteps : ReorgEnd D Δ Ξ Ω Ω')
+    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+      first
+        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
+        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
     Env.OuterFramesFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
   induction hsteps with
   | refl => exact ⟨h, hclosed.outerCycleFree⟩
-  | tail _ hstep ih => exact hstep.outerFramesFrozen hgroup ih.1 ih.2
+  | tail _ hstep ih => exact hstep.outerFramesFrozen hgroup ih.1 ih.2 hΞ
 
 /-- **The *outer frames are frozen* invariant at the exit of the runtime phase of
     `Reorg-EndLifetimes`.** It holds at phase entry together with `closed_cycles`; every runtime
@@ -495,12 +505,84 @@ theorem Env.OuterFramesFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyV
     (`DirectReorgEnd.outerFramesFrozen`). In between it may not hold for the intermediate
     environments of a step; it holds between steps. -/
 theorem Env.OuterFramesFrozen.reorgEnd_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
-    (hsteps : ReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω') :
+    (hsteps : ReorgEnd D Δ Ξ Ω Ω')
+    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+      first
+        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
+        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
     Env.OuterFramesFrozen Γ Ω' :=
-  (h.reorgEnd_exit_cycleFree hgroup hclosed hsteps).1
+  (h.reorgEnd_exit_cycleFree hgroup hclosed hsteps hΞ).1
+
+/-- The context whose live and frozen lifetimes are `F`, with no constraint: `outer_frozen`
+    against a fixed frozen set is the stored form in it. -/
+def Env.frozenCtx (F : Finset Lifetime) : BC.LftCtx :=
+  ⟨F, F, ∅, fun _ h => h, by simp⟩
+
+/-- `Env.frozenCtx F` outlives nothing it kills at `∅`. -/
+theorem Env.frozenCtx_noOutlive (F : Finset Lifetime) : BC.NoOutliveFrozen (Env.frozenCtx F) ∅ := by
+  intro a ha
+  show a ∈ ((Env.frozenCtx F).killSet ∅).live
+  simpa [BC.LftCtx.killSet, Env.frozenCtx] using ha
+
+theorem Env.frozenCtx_killSet_live {F : Finset Lifetime} {a : Lifetime}
+    (ha : BC.LftLive ((Env.frozenCtx F).killSet ∅) a) : a ∈ F := by
+  have h' : a ∈ ((Env.frozenCtx F).killSet ∅).live := ha
+  simpa [BC.LftCtx.killSet, Env.frozenCtx] using h'
+
+/-- **One runtime step keeps `outer_frozen` against any frozen set live in the step context**
+    (the stored lemma at `Env.frozenCtx Γf.frozen`). -/
+theorem DirectReorgEnd.outerFramesFrozen_of_live {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γf Ξ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Ξ Ω Ω')
+    (hF : Env.OuterFramesFrozen Γf Ω) (hC : Ω.OuterCycleFree)
+    (hlive : ∀ a ∈ Γf.frozen, BC.LftLive Ξ a) :
+    Env.OuterFramesFrozen Γf Ω' ∧ Ω'.OuterCycleFree :=
+  DirectReorgEnd.outerFramesFrozen (Γ := Env.frozenCtx Γf.frozen) (Alpha := ∅)
+    (Env.frozenCtx_noOutlive _) h hF hC fun a ha => hlive a (Env.frozenCtx_killSet_live ha)
+
+/-- **`outer_frozen` in `Γ^Ω` at the exit of the runtime phase of `Reorg-EndLifetimes`**, with the
+    absence of cycle entries at visible outer paths (the `Γ^Ω` form of
+    `Env.OuterFramesFrozen.reorgEnd_exit_cycleFree`). The frozen lifetimes of `Γ^Ω` are those of
+    `Γ`, which survive the kill (`no_outlive_frozen`), and `frz(Γ, Ω)`, whose lifetimes are hidden:
+    both stay live in the context of the steps, so no step ends them. The steps keep `Γ^Ω`
+    (`ReorgEnd.hctx_eq`), hence its frozen set. Body-independent: `outer_frozen` reads `Γ^Ω`
+    itself, not an alias. -/
+theorem Env.OuterFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (h : Env.OuterFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
+    (hsteps : ReorgEnd D Δ Ξ Ω Ω')
+    (hΞ : ∀ a, a ∈ (Γ.killSet Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
+      first
+        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 h) :
+    Env.OuterFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
+  set F := (Env.hctx Γ Ω).frozen
+  have hgroupF : BC.NoOutliveFrozen (Env.frozenCtx F) ∅ := Env.frozenCtx_noOutlive F
+  have hΞF : ∀ a, BC.LftLive ((Env.frozenCtx F).killSet ∅) a → BC.LftLive Ξ a := by
+    intro a ha
+    have haF : a ∈ F := Env.frozenCtx_killSet_live ha
+    rcases Finset.mem_union.mp (show a ∈ Γ.frozen ∪ Env.frz Γ Ω from haF) with hf | hf
+    · exact hΞ a (.inl (hgroup.frozen_live hf))
+    · exact hΞ a (.inr (List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω hf)))
+  obtain ⟨hF', hC'⟩ := Env.OuterFramesFrozen.reorgEnd_exit_cycleFree (Γ := Env.frozenCtx F)
+    hgroupF h hclosed hsteps hΞF
+  refine ⟨fun x v hm => ?_, hC'⟩
+  rw [ReorgEnd.hctx_eq hsteps]
+  exact hF' x v hm
+
+/-- `Env.OuterFrozen.reorgEnd_exit_cycleFree` without the cycle entries. -/
+theorem Env.OuterFrozen.reorgEnd_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (h : Env.OuterFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
+    (hsteps : ReorgEnd D Δ Ξ Ω Ω')
+    (hΞ : ∀ a, a ∈ (Γ.killSet Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
+      first
+        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 h) :
+    Env.OuterFrozen Γ Ω' :=
+  (h.reorgEnd_exit_cycleFree hgroup hclosed hsteps hΞ).1
 
 end BorrowCheck.LLBCA
 

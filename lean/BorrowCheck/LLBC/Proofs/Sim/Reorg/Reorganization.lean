@@ -8,8 +8,8 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1122,13 +1122,9 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨Ω_l, .refl rfl, enlarge_erase_identity he hEnv, htargetMemory⟩
 
 /-- Weak well-formedness does not see added live lifetimes. -/
-private theorem weak_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (X : List Lifetime) (h : Ω.WeakWellFormed D Δ Γ) : Ω.WeakWellFormed D Δ (Γ.extend X []) :=
-  h.recontextualize (TyVarCtx.WellFormed.extend_nil_iff_any.mpr h.tyVarsWf)
-
-private theorem weak_of_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {X : List Lifetime} (h : Ω.WeakWellFormed D Δ (Γ.extend X [])) : Ω.WeakWellFormed D Δ Γ :=
-  h.recontextualize (TyVarCtx.WellFormed.extend_nil_iff_any.mp h.tyVarsWf)
+private theorem weak_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Ω.WeakWellFormed D Δ Γ) : Ω.WeakWellFormed D Δ (Env.hctx Γ Ω) :=
+  h.recontextualize (TyVarCtx.WellFormed.hctx_of_any h.declsWf h.tyVarsWf)
 
 theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : ReorgEnd D Δ Γ Ω Ω')
@@ -1371,7 +1367,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨Ω_l, .refl rfl, hEnv.substLifetimes hm σ, hm.substLifetimes σ⟩
   | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
       obtain ⟨Λ, htarget, hrel, hmem⟩ :=
-        reorgEnd_transfer hcleanup hm hEnv (weak_extend_nil _ (hweak.killSet hgroup))
+        reorgEnd_transfer hcleanup hm hEnv (weak_hctx (hweak.killSet hgroup))
       have ha : Env.AnnotationsWf D Δ.toBC _ := fun hr => (hmem.atRead hr).annotations
       exact ⟨Λ, htarget, Env.EndLifetimes.toLLBC hmem.declsWf ha hmetadata hrel,
         Env.EndLifetimes.memory hmetadata hmem hno⟩
@@ -1697,8 +1693,9 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         Env.ClosedCycles.renameLifetimes σ hs.2⟩
   | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
       subst hΓ
-      have hend := hcleanup.weak_preservation (weak_extend_nil _ (hs.1.killSet hgroup))
-      exact ⟨hmetadata.weak_preservation (weak_of_extend_nil hend) hno hclosed,
+      have hend := hcleanup.weak_preservation (weak_hctx (hs.1.killSet hgroup))
+      exact ⟨hmetadata.weak_preservation (hend.recontextualize (hs.1.killSet hgroup).tyVarsWf)
+        hno hclosed,
         hmetadata.closedCycles hclosed⟩
   | enlargeCyclicSets he hΓ =>
       subst hΓ

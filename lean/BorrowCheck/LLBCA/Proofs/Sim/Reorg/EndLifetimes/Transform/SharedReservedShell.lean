@@ -22,6 +22,16 @@ def ReservedShell.wrap : ReservedShell → Value → Value
   | .activatedLoan α p c β f, v => .activatedResLoan α p c β f v
   | .activatedBorrow α p β f, v => .activatedResBorrow α p β f v
 
+theorem ReservedShell.hidden_wrap (s : ReservedShell) (v : Value) :
+    (s.wrap v).hidden = v.hidden := by
+  cases s <;> rfl
+
+theorem ReservedShell.hiddenLive_wrap {Γ : BC.LftCtx} (s : ReservedShell) {v w : Value}
+    (h : v.HiddenLive Γ → w.HiddenLive Γ) (hl : (s.wrap v).HiddenLive Γ) :
+    (s.wrap w).HiddenLive Γ := fun η hη => by
+  rw [s.hidden_wrap] at hη
+  exact h (fun η' h' => hl η' (by rw [s.hidden_wrap]; exact h')) η hη
+
 theorem ReservedShell.childAt_loan (s : ReservedShell) (v : Value) :
     (s.wrap v).childAt .loan = some v := by
   cases s with
@@ -187,6 +197,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
   shape := s.shape h
+  hiddenLive := s.hiddenLive_wrap h.hiddenLive
   sharedView := s.sharedView hD h hs ht
   placeDeref := by
     intro Ω π π_out P δ out hlive he
@@ -194,7 +205,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | base hp hv =>
         subst out
         exact ⟨s.wrap target, π, .base hp rfl,
-          fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ hHL => ⟨⟨Α, ht⟩, s.hiddenLive_wrap h.hiddenLive hHL, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv hk hi =>
         cases s with
         | loan =>

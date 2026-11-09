@@ -299,8 +299,8 @@ namespace Call
 /-- **Entry vacuity of the caller kill-steps**: no mutable borrow outside the current frame has
     an initial lifetime the outer frames avoid. -/
 theorem Env.CallerKillSteps.of_avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env}
-    (h : ∀ a ∈ F, Ω.outFrames.AvoidsHard a) : Env.CallerKillSteps D Δ G F X Ω := by
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env}
+    (h : ∀ a ∈ F, Ω.outFrames.AvoidsHard a) : Env.CallerKillSteps D Δ G F Θ Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr _ hout hF
   exact absurd rfl (((h α₀ hF).envRead_outside hr hout [] _ (.base rfl rfl)).2 ℓ α τ_p_0 τ_p w)
 

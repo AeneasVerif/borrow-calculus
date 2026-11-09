@@ -146,28 +146,6 @@ noncomputable def Env.hctx (Γ : BC.LftCtx) (Ω : Env) : BC.LftCtx where
       · exact Finset.mem_union_left _ hs
       · exact Finset.mem_union_right _ (List.mem_toFinset.mpr hs)
 
-/-- `Γ ∪ {hidden(Ω), ∅}`: the lifetime context in which the local well-formedness of `Ω`, its
-    links, `jsubenv`, `pinned_links`, `frozen_kill_steps` and the context of Reorg-EndLifetimes
-    are read: `Γ` in which the hidden lifetimes of `Ω` are live (`doc/Proofs/llbca.typ`,
-    § Self-referential values). Lean-only name: proofs use it through the lemmas of
-    `BorrowCheck.LLBCA.Proofs.WfCtx` (`Env.wfCtx_eq_extend` gives the body), hence it is
-    irreducible. -/
-@[typst "lwfctx" [true, true] false, irreducible]
-noncomputable def Env.wfCtx (Γ : BC.LftCtx) (Ω : Env) : BC.LftCtx := Γ.extend Ω.hidden []
-
-/-- The protected hidden lifetimes read by `hidden_pinned` and `frozen_kill_steps`: none of
-    `prot(Γ, Ω)`, i.e. empty, in the simulation invariant as stated (`doc/Proofs/llbca.typ`, § Self-referential values); `prot(Γ, Ω)`
-    (`Env.prot`) in the invariant over `Γ^Ω`. Lean-only name: proofs use it through its lemmas,
-    hence it is irreducible. -/
-@[typst "pprotw" [true, true] false, irreducible]
-noncomputable def Env.protW (Γ : BC.LftCtx) (Ω : Env) : Finset Lifetime := Env.prot Γ Ω ∩ ∅
-
-/-- The hidden lifetimes of the anchor chain of `α₀` read by `frozen_kill_steps`: none of
-    `chain_Ω(α₀)`, i.e. empty, in the simulation invariant as stated; `chain_Ω(α₀)` (`Env.chain`) in the invariant over `Γ^Ω`.
-    Lean-only name, irreducible as `Env.protW`. -/
-@[typst "pchainw" [true, true] false, irreducible]
-noncomputable def Env.chainW (Ω : Env) (α₀ : Lifetime) : Finset Lifetime := Env.chain Ω α₀ ∩ ∅
-
 /-- `anchors_acyclic(Ω)` (§5.7, LLBCα change L10): the relation `{(ζ, η) | (ζ ≤ η) ∈ anchors(Ω)}`
     has no cycle. -/
 @[typst "panchorsacyclic" [true] false]

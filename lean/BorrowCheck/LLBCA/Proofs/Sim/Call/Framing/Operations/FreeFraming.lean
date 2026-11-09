@@ -5,8 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -98,24 +96,26 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     BC.PathElems.cycle_not_mem_toLLBCA Pi
   obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
     access_toBC_mut_supported hwf hhw hclosed hacc
-  have hwf_box : v_box.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+  have hwf_box : v_box.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
     hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
+  have hal_boxW : v_box.AllValidLifetimes (Env.hctx Γ Ω) :=
+    Value.AllValidLifetimes.hctx_iff.mpr (by simpa only [Env.consAnonList_nil] using hal_box)
   obtain ⟨v, rfl, hto_v⟩ :=
     (toBC_box_inv hwf_box.fnPtrShaped hto_box).resolve_right
       (fun h => by
         rcases h with hm | hc | hs | hr
-        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inl hm)
-        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
-        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
-        · exact hr.not_plain hwf_box hal_box trivial)
-  have hwf_v : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ := hwf_box
+        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_boxW (.inl hm)
+        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_boxW (.inr (.inl hc))
+        · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_boxW (.inr (.inr hs))
+        · exact hr.not_plain hwf_box hal_boxW trivial)
+  have hwf_v : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ := hwf_box
   have hvis : ∀ a ∈ τ.lifetimes, a ∉ Ω.hidden := by
     have h := BC.EnvAccess.not_mem_hidden (held := []) hhw hacc
     intro a ha
     exact h a (by simpa only [BC.Value.lifetimes] using ha)
-  have hforget_v : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v :=
-    Forgettable.of_toBC_extend_nil hD hwf_v hal_box hvis hto_v hdrop
-      ((place_envRead hpl).hiddenLive Γ)
+  have hforget_v : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v :=
+    Forgettable.of_toBC_hctx hD hwf_v hal_box hvis hto_v hdrop
+      ((place_envRead hpl).hiddenLive_hctx Γ)
       ((place_envRead hpl).anchorsDead_of_hiddenWf hhw hnb)
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
@@ -132,13 +132,20 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     simpa only [Env.pushAnon, Env.consAnon] using hcons
   have hout := write_outFrames_current
     (mutable_place_current hwf.toWellFormed hclosed hpl) hwl
-  have hnvar := place_no_var hwf.toWellFormed hclosed hpl (by simp) (by simp)
+  have hnvar := place_no_var hwf.toWellFormed
+      (by simpa only [Env.consAnonList_nil] using hinv₀.varFrozen) hclosed hpl (by simp) (by simp)
   have hv : ∀ b ∈ (Ω₁.pushAnon v).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ :=
     consAnon_var_frozen
       (read_payloads_var_frozen hvars (place_envRead hpl) (by simp [varPayloads]))
       (write_var_frozen_no_var hvars hwl hnvar
         (empty_payloads_var_frozen (by simp [varPayloads])))
+  have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList [] (Ω₁.pushAnon v)) := by
+    have h₀ : Env.VarPayloadsFrozen Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv₀.varFrozen
+    have h₁ := (h₀.write hwl hnvar (by simp [Call.varPayloads])).consAnon (v := v)
+      fun w hw => h₀.read (place_envRead hpl) w (by simpa [Call.varPayloads] using hw)
+    simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using h₁
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
   have hself := Env.selfrefFields_free (place_envRead hpl) hwl
@@ -149,11 +156,19 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     have h := Env.mem_hidden_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden])
       (show v.hidden = (Value.box v).hidden from rfl) a
     simpa [Env.consAnonList, Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using h
+  have hH : Env.hctx Γ (Ω₁.pushAnon v) = Env.hctx Γ Ω := by
+    simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList_nil] using
+      Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
+        (by simp [Value.folds])
   refine ⟨Ω₁.pushAnon v,
-    .free rfl hpl hforget_v.hctx hcompat_v
-      (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
-    ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
-      Env.AnonDroppable.congr_hidden hhidPush
+    .free rfl hpl (hforget_v.mono (Env.hctx_le_hctx Γ Ω)
+      fun η _ hη => by
+        rw [Env.hctx_live, Finset.mem_union, List.mem_toFinset]
+        exact (Env.hctx_live_mem_iff Γ Ω η).mp hη)
+      hcompat_v
+      (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
+    Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
+      (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
         (hfrozen.stored.movePlaceWith (w := v) hpl hclosed hwl).toOuterFrozen
@@ -166,11 +181,12 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
           (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
           (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
       hself.1, hself.2.1, hself.2.2,
-      Env.OuterRevealedCovered.of_outFrames_hidden (Ω := Ω) hinv₀.outerRevealedCovered
+      Env.OuterRevealedCovered.of_outFrames_hctx (Ω := Ω) hinv₀.outerRevealedCovered
         (fun q hq => by
           change q ∈ (Ω₁.pushAnon v).outFrames.bindings at hq
           rwa [show (Ω₁.pushAnon v).outFrames = Ω₁.outFrames from rfl, hout] at hq)
-        (fun a => by simpa only [Env.consAnonList_nil] using hhidPush a),
+        (fun a => by simpa only [Env.consAnonList_nil] using hhidPush a)
+        (id (by simpa only [Env.consAnonList_nil] using hH)),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
         Env.AnchorsContained.writePush (w := v) (show Env.AnchorsContained Γ Ω from
           hinv₀.anchorsContained) (place_envRead hpl) hwl trivial (fun _ _ => trivial)

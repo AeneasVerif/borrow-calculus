@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExt
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # P6 for pinnable paths and visible-anchor collapses; the `Γ^Ω` transports of a substitution

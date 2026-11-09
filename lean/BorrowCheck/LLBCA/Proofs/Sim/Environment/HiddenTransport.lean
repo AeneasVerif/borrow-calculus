@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-! # Hidden lifetimes along reads, writes and moves
 

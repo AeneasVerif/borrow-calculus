@@ -6,14 +6,13 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # A reveal with its caller-frame transport
 
 `reveal_sim` (`Reorg/Step.lean`) together with the transport of the frames below the current
 one, which a reveal in a function body needs (`SourceResult`): the normalization renames them up
-to their layout annotations (`rename_outFrames_frameTransport`), policy P rewrites the matched
+to their layout annotations (`rename_caller_frameTransportOn`), policy P rewrites the matched
 binding only, and the plain unfold writes in the current frame. To be replaced by an export of
 `reveal_sim` (w3).
 -/
@@ -59,7 +58,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (∀ Γ₀ : BC.LftCtx, (∀ a ∈ Γ₀.frozen, a ∈ Γ.lifetimes) →
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω₁.outFrames ∧
+      FrameTransportOn Γ.frozen Ω.outFrames Ω₁.outFrames ∧
       ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.extend γs []) Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
@@ -114,7 +113,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     simp only [Function.comp_apply]
     rw [symbols_lifetimes_commute, substSymbols_perm_symm]
   -- policy P
-  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hvars₀⟩ :=
+  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hanc₀,
+    hvars₀⟩ :=
     reveal_prepare hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
@@ -131,17 +131,17 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   have hγh : ∀ a ∈ γs, a ∈ Ω₀.hidden := fun a ha =>
     (place_envRead hpl₀).hidden_subset a (by simp [Value.hidden, ha])
   have hsub := unfold_bcEnvSubtype hD hinv hinv₀ (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
-    hpl₀ hm₀ hu₀ hγh hw₁
+    hpl₀ hm₀ hu₀ hγh hH₁ hw₁
   have hcc₀ : Ω₀.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
     unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
   rotate_left
-  · refine (rename_outFrames_frameTransport hinv (fun a ha => hρΓ a (by
+  · refine (rename_caller_frameTransportOn hinv hinjρ (fun a ha => hρΓ a (by
       simp [BC.LftCtx.lifetimes, ha]))).trans ?_
     rw [write_outFrames_current hcur hw₁, hout₀]
-    exact FrameTransport.refl _
+    exact .refl _
   · /- the normalization is an injective renaming fixing `Γ`; policy P and the plain unfold
        keep the outer frames, without new hidden lifetimes -/
     intro L hL
@@ -156,10 +156,17 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       · refine (place_envRead hpl₀).hidden_subset a ?_
         simp only [Value.hidden, List.nil_append] at h ⊢
         exact List.mem_append_right _ h
-    refine (hk₁.trans (Env.KillCarry.of_outFrames_eq hout₀ hhid₀)).trans
+    /- the unfolded value has no fold anchor (`ζ = none`): the plain unfold keeps the anchor
+       pairs -/
+    have hanc₁ : (Ω₀.update i_l out).anchors.Perm Ω₀.anchors :=
+      EnvWrite.anchors_perm_of_anchorList_eq hw₁ (.base hl hrd) (by
+        simp [Value.anchorList, Value.folds, foldAnchors])
+    refine (hk₁.trans (Env.KillCarry.of_outFrames_eq hout₀ hhid₀ hanc₀)).trans
       (Env.KillCarry.of_outFrames_ctx (write_outFrames_current hcur hw₁)
-        (BC.Ctx.Le.thaw_extend_of_live
-          (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_))
+        (Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live
+          (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_)
+          fun _ _ h _ => .inl (hanc₁.mem_iff.mpr h))
+        fun _ hp => hanc₁.mem_iff.mpr hp)
     rcases hx with hx | hx
     · rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hx with h | h
       · exact .inl h

@@ -27,14 +27,15 @@ namespace BorrowCheck.LLBCA
 theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v v' : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (hhid : v'.hidden = v.hidden)
-    (hW : Env.wfCtx Γ (Ω.update i v') = Env.wfCtx Γ Ω)
+    (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
+    (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hinit : v'.initLfts ⊆ v.initLfts)
     (hvis : ∀ {P : PathElems}, v.VisibleAlong P → v'.VisibleAlong P)
     (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {c' : Value}, Read v' P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c') →
       ∃ c, Read v P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) ∧
-        ∀ τ, HasType D Δ (Env.wfCtx Γ Ω) ∅ c τ →
-          HasType D Δ (Env.wfCtx Γ Ω) ∅ c' τ)
+        ∀ τ, HasType D Δ (Env.hctx Γ Ω) ∅ c τ →
+          HasType D Δ (Env.hctx Γ Ω) ∅ c' τ)
     (hml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value}, Read v P (.mutLoan vis ℓ α₀ α τ_f τs) →
       ∃ τs', Read v' P (.mutLoan vis ℓ α₀ α τ_f τs'))
@@ -47,10 +48,10 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
             (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
             (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
             P = Q ++ .field k :: S ∧ Read v' Q (.adt T n false αs τs υs ηs ζ φ)) →
-          HasType D Δ (Env.wfCtx Γ Ω) ∅ c τ_p →
-          HasType D Δ (Env.wfCtx Γ Ω) ∅ c' τ_p) ∧
-        (α ≠ none → HasType D Δ ((Env.wfCtx Γ Ω).kill (some α₀)) ∅ c τ_p →
-          HasType D Δ ((Env.wfCtx Γ Ω).kill (some α₀)) ∅ c' τ_p))
+          HasType D Δ (Env.hctx Γ Ω) ∅ c τ_p →
+          HasType D Δ (Env.hctx Γ Ω) ∅ c' τ_p) ∧
+        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ c τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ c' τ_p))
     (hadt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader}
       {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool}, Read v P (.adt T n false αs τs cs ηs ζ φ) → ηs ≠ [] →
@@ -120,18 +121,23 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     intro π
     unfold Env.OutsideCurFrame
     rw [Env.curFrame_bindings_length_update]
-  have hifh : ∀ {π : Path} {α₀ : Lifetime}, Ω.InsideFoldedHiding π α₀ →
-      (Ω.update i v').InsideFoldedHiding π α₀ := by
+  have hifh : ∀ {π : Path} {α₀ : Lifetime}, Ω.InsideFoldedHidingChain π α₀ →
+      (Ω.update i v').InsideFoldedHidingChain π α₀ := by
     rintro π α₀ ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hα⟩
+    have hα' : α₀ ∈ ηs ∨ ∃ η ∈ ηs, η ∈ Env.chain (Ω.update i v') α₀ := by
+      rwa [Env.chain_congr_perm (fun a => by rw [hH]) hanc]
     rcases Classical.em (π_f.pos = i) with hfi | hfi
     · cases hr with
       | base hl hrd =>
           rw [hfi, hlook] at hl
           cases hl
-          obtain ⟨T', n', αs', τs', cs', ζ', φ', hrd'⟩ :=
-            hadt hrd (List.ne_nil_of_mem hα)
-          exact ⟨π_f, e, S, T', n', αs', τs', cs', ηs, ζ', φ', hpos, hprojs, hnew hfi hrd', hα⟩
-    · exact ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hfwd hr hfi, hα⟩
+          have hne : ηs ≠ [] := by
+            rcases hα with h | ⟨η, h, -⟩
+            · exact List.ne_nil_of_mem h
+            · exact List.ne_nil_of_mem h
+          obtain ⟨T', n', αs', τs', cs', ζ', φ', hrd'⟩ := hadt hrd hne
+          exact ⟨π_f, e, S, T', n', αs', τs', cs', ηs, ζ', φ', hpos, hprojs, hnew hfi hrd', hα'⟩
+    · exact ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hfwd hr hfi, hα'⟩
   have hinfB : ∀ {π : Path} {α₀ : Lifetime}, (Ω.update i v').InsideFoldedNotHiding π α₀ →
       Ω.InsideFoldedNotHiding π α₀ := by
     rintro π α₀ ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, ⟨x, u, hu, hvu⟩, hr, hη,
@@ -159,20 +165,21 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
           obtain ⟨τs', hrd'⟩ := hml hrd
           exact ⟨τs', hnew hpi hrd'⟩
     · exact ⟨τs, hfwd hr hpi⟩
-  refine ⟨Env.HiddenPinned.transport hp (fun a => by rw [hH]) ?_, ?_, ?_⟩
+  refine ⟨Env.HiddenPinned.transportProt hp (fun a => by rw [hH])
+    (fun p hp => (hanc p).mpr hp) ?_, ?_, ?_⟩
   · intro x u hm
     rw [hbind] at hm
     rcases List.mem_or_eq_of_mem_set hm with hm | he
-    · exact ⟨u, hm, Finset.Subset.refl _⟩
+    · exact ⟨u, hm, fun a ha => .inl ha⟩
     · simp only [Prod.mk.injEq] at he
       obtain ⟨hb, rfl⟩ := he
       subst hb
-      exact ⟨v, List.mem_of_getElem? hget, hinit⟩
+      exact ⟨v, List.mem_of_getElem? hget, fun a ha => .inl (hinit ha)⟩
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
-    rw [hW]
+    simp only [hW]
     have hcases : ∃ c, EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) ∧
-        ∀ τ, HasType D Δ (Env.wfCtx Γ Ω) ∅ c τ →
-          HasType D Δ (Env.wfCtx Γ Ω) ∅ v_c τ := by
+        ∀ τ, HasType D Δ (Env.hctx Γ Ω) ∅ c τ →
+          HasType D Δ (Env.hctx Γ Ω) ∅ v_c τ := by
       rcases hback hr with ⟨hpi, hrd⟩ | ⟨-, hr₀⟩
       · obtain ⟨c, hrc, he⟩ := hpmb hrd
         exact ⟨c, hold hpi hrc, he⟩
@@ -181,16 +188,17 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl₀, hs, ht⟩ := hl π_b ℓ α₀ _ τ_p_0 τ_p τ_c c hr₀
     obtain ⟨τs', hl'⟩ := hmlT hl₀
     exact ⟨π_l, vis, α_l, τ_f, τs', hl', hs, he _ ht⟩
-  · rw [Env.FrozenKillSteps.iff_pre] at hf ⊢
-    rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
-    rw [hW]
+  · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+    simp only [hW]
+    have hP : Env.prot Γ (Ω.update i v') = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc
     have hnv₀ : ¬ Ω.VisiblePath π_b := fun hv => hnv (hvisP hv)
-    have hcond₀ : α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen) := by
-      rw [hH] at hcond
+    have hcond₀ : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+        (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset) := by
+      simp only [hH, hP] at hcond
       rcases hcond with hα | ⟨ho, hfr⟩
       · exact .inl hα
       · exact .inr ⟨(hout π_b).mp ho, hfr⟩
-    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ :=
+    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀ :=
       hfold.imp_right fun hn hi => hn (hifh hi)
     rcases hback hr with ⟨hpi, hrd⟩ | ⟨-, hr₀⟩
     · have hnvis : ∀ x, b = .named x → ¬ v'.VisibleAlong π_b.projs := by
@@ -879,7 +887,8 @@ theorem Forgettable.spine_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γs Γ : B
 theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γs : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder} {v v' : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (hrel : LLBCA.InitialViews D Δ Γs v v')
-    (hW : Env.wfCtx Γ (Ω.update i v') = Env.wfCtx Γ Ω)
+    (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
+    (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
@@ -889,7 +898,7 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     unfold HasType at ht ⊢
     rw [hcc.toBC_eq]
     exact ht
-  refine Env.selfrefInvariants_update hget (LLBCA.InitialViews.hidden_eq hrel) hW
+  refine Env.selfrefInvariants_update hget (LLBCA.InitialViews.hidden_eq hrel) hW hanc
     (fun a ha => by rwa [LLBCA.InitialViews.initLfts_eq hrel] at ha)
     (fun hv => hrel.visibleAlong hv) ?_ ?_ ?_ ?_ ?_ h
   · intro P ℓ α₀ β_c τ_p_0 τ_p τ_c c' hr
@@ -927,15 +936,16 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hD : D.WellFormed) (hget : Ω.bindings[i]? = some (b, v))
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
-    (hhid : v'.hidden = v.hidden) (hW : Env.wfCtx Γ (Ω.update i v') = Env.wfCtx Γ Ω)
-    (hwf' : v'.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ false)
-    (hforget : b = .anon → Forgettable D Δ (Env.wfCtx Γ Ω) ∅ false v')
+    (hhid : v'.hidden = v.hidden) (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
+    (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+    (hwf' : v'.WellFormed D Δ (Env.hctx Γ Ω) ∅ false)
+    (hforget : b = .anon → Forgettable D Δ (Env.hctx Γ Ω) ∅ false v')
     (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
   have hspine' := CurrentViewSpine.of_write hspine hwrite
   have hsb := hspine.read_target
-  refine Env.selfrefInvariants_update hget hhid hW ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+  refine Env.selfrefInvariants_update hget hhid hW hanc ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
   · intro a ha
     rcases Finset.mem_union.mp (hwrite.initLfts_subset_new ha) with ha | ha
     · exact ha
@@ -972,7 +982,7 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           | anon =>
               have hsub := Forgettable.spine_mutBorrow (hforget rfl)
                 (fun hQ => ⟨_, _, hwf'.read_at hQ hD⟩) hspine' hr
-              have hle : BC.LftLe (Env.wfCtx Γ Ω) α' (some α₀') :=
+              have hle : BC.LftLe (Env.hctx Γ Ω) α' (some α₀') :=
                 (hwf'.read_at hr hD).1
               refine ⟨fun hα _ => ?_, fun _ _ => ?_⟩
               · rcases hα with hα | ⟨Q, k, S', T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrQ⟩
@@ -1261,23 +1271,24 @@ theorem CyclicRepr.visibleAlong_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : 
 theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γs Γw : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v v' : Value} {allowDead : Bool}
     (hD : D.WellFormed) (hget : Ω.bindings[i]? = some (b, v))
-    (hle : BC.Ctx.Le Γs (Env.wfCtx Γ Ω))
+    (hle : BC.Ctx.Le Γs (Env.hctx Γ Ω))
     (hrel : LLBCA.CyclicRepr D Δ Γs v v')
     (hob : CyclicRepr.OrdinaryBases D Δ Γs v v')
     (hwfv : v.WellFormed D Δ Γw ∅ allowDead)
-    (hhid : v'.hidden = v.hidden) (hW : Env.wfCtx Γ (Ω.update i v') = Env.wfCtx Γ Ω)
+    (hhid : v'.hidden = v.hidden) (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
+    (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hinit : v'.initLfts ⊆ v.initLfts)
     (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
   have hdec : ∀ {P : PathElems} {c c' : Value}, Read v P c → Read v' P c' →
       LLBCA.CyclicRepr D Δ Γs c c' →
-      BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ c'.toBC c.toBC := by
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ c'.toBC c.toBC := by
     intro P c c' hr hr' hcc
     exact (hcc.toBC_subtype (hob.subread hr hr') ((hwfv.read_at hr hD).weak hD)).mono hle
   have hderef : ∀ {x c : Value}, x.childAt .deref = some c → Read x [.deref] c :=
     fun hc => Read.cons_iff.mpr ⟨_, hc, .base rfl rfl⟩
-  refine Env.selfrefInvariants_update hget hhid hW hinit (fun hv => hrel.visibleAlong hv)
+  refine Env.selfrefInvariants_update hget hhid hW hanc hinit (fun hv => hrel.visibleAlong hv)
     ?_ ?_ ?_ ?_ ?_ h
   · intro P ℓ α₀ β_c τ_p_0 τ_p τ_c c' hr
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr

@@ -6,7 +6,6 @@ public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.BC.Proofs.EndCongr
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Basic facts on anchors, reachability and the hidden extension `Γ^Ω`

@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.EndingFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -13,6 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
+    (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
@@ -22,19 +21,20 @@ theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧
       (∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload) :=
-  h.var_payload_property hclosed hp hstable hstableErase
+  h.var_payload_property hvf hclosed hp hstable hstableErase
 
 theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env}
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hΓ : Γ₀.frozen ⊆ Γ.frozen)
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     ∀ b ∈ Ω'.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ :=
   binding_var_frozen_iff.mpr
-    (checked_cleanup_payload_property hclosed (binding_var_frozen_iff.mp hvars)
-      Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase h).2
+    (checked_cleanup_payload_property hclosed (Env.VarPayloadsFrozen.mono hvars hΓ)
+      (binding_var_frozen_iff.mp hvars) Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase h).2
 
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
@@ -46,81 +46,72 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' ∧
-      ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
-  have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
-    (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
-  rw [Env.wfCtx_eq_extend] at hbatch hibatch hsbatch hvbatch
-  have hctxB : (Γ.killSet Alpha).extend
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).hidden [] =
-      (Γ.killSet Alpha).extend Ω.hidden [] :=
-    BC.LftCtx.extend_nil_congr _ (Env.HiddenWfEnd.reorgEnd_selfref hbatch hinv.hiddenWf).1
+  have hK : ∀ Ω₁ : Env, Γ₀.frozen ⊆ (Env.hctx (Γ.killSet Alpha) Ω₁).frozen := fun Ω₁ =>
+    hf.trans (hinv.group.killSet_frozen.symm.subset.trans (Env.frozen_subset_hctx _ Ω₁))
+  have hctxB : Env.hctx (Γ.killSet Alpha)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) =
+      Env.hctx (Γ.killSet Alpha) Ω :=
+    id (ReorgEnd.hctx_eq hbatch)
   have hcBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) π
+      EnvRead (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) π
         (.var name payload) → payload.ClosedCycles :=
-    endHardShrBorrows_payload_property hwfΞ
+    endHardShrBorrows_payload_property
+      hinv.varFrozen_hctx
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
-    hibatch.runHard_checked (by rw [hctxB]; exact hsbatch)
-      (by rw [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
-  have hctxH : (Γ.killSet Alpha).extend Ω_h.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
-    (BC.LftCtx.extend_nil_congr _
-      (Env.HiddenWfEnd.reorgEnd_selfref hhard.toReorgEnd hibatch.hiddenWf).1).trans hctxB
-  rw [hctxB] at hhard hnohard
+    hibatch.runHard_checked (by simp only [hctxB]; exact hsbatch)
+      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
+  simp only [hctxB] at hhard hnohard
+  have hctxH : Env.hctx (Γ.killSet Alpha) Ω_h = Env.hctx (Γ.killSet Alpha) Ω :=
+    (id hhard.toReorgEnd.hctx_eq).trans hctxB
   rw [← hctxH] at hnohard
-  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
+  have hardProps := checked_cleanup_payload_property hcBatch
+    (Env.VarPayloadsFrozen.mono hvbatch (hK Ω)) (binding_var_frozen_iff.mp hvbatch)
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, -, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
-  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+  have simpleProps := checked_cleanup_payload_property hardProps.1
+    (Env.VarPayloadsFrozen.mono hvhard (hK _)) hardProps.2
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
-  have hhidE := SimpleReorgEnd.hidden_eq hsimple
+  have hhidE : Env.hctx (Γ.killSet Alpha) Ω_e = Env.hctx (Γ.killSet Alpha) Ω_h :=
+    id (hsimple.toReorgEnd (D := D) (Δ := Δ)).hctx_eq
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
-  have hctxC : (Γ.killSet Alpha).extend Ω_c.hidden [] =
-      (Γ.killSet Alpha).extend Ω_e.hidden [] :=
-    BC.LftCtx.extend_nil_congr _
-      (Env.HiddenWfEnd.reorgEnd_selfref hcyclic.toReorgEnd hie.hiddenWf).1
-  rw [Env.wfCtx_eq_extend] at hhc
-  rw [← hctxC] at hhc
-  have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
+  have hctxC : Env.hctx (Γ.killSet Alpha) Ω_c = Env.hctx (Γ.killSet Alpha) Ω_e :=
+    id hcyclic.toReorgEnd.hctx_eq
+  simp only [← hctxC] at hhc
+  have hvc := checked_cleanup_var_frozen simpleProps.1 hve (hK _) hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, -, -, hnf, hvf⟩ :=
     simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
-  have hsimpleE : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_h Ω_e := by
-    have h := hsimple.toReorgEnd (D := D) (Δ := Δ)
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hctxH] at h
-  have hcyclicE : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_e Ω_c := by
-    have h := hcyclic.toReorgEnd
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hhidE, hctxH] at h
-  have hsimpleE₂ : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_c Ω_f := by
-    have h := hsimple₂.toReorgEnd (D := D) (Δ := Δ)
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hctxC, hhidE, hctxH] at h
-  have hsteps : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω_f :=
+  have hsimpleE : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_h Ω_e := by
+    simpa only [hctxH] using hsimple.toReorgEnd (D := D) (Δ := Δ)
+  have hcyclicE : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_e Ω_c := by
+    simpa only [hhidE, hctxH] using hcyclic.toReorgEnd
+  have hsimpleE₂ : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_c Ω_f := by
+    simpa only [hctxC, hhidE, hctxH] using hsimple₂.toReorgEnd (D := D) (Δ := Δ)
+  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans (hsimpleE.trans (hcyclicE.trans hsimpleE₂)))
-  have hchecked : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω_f := by
+  have hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f := by
     have hsimpleC := hsimple.checked hihard hshard
     have hsimpleC₂ := hsimple₂.checked hic hsc
-    rw [Env.wfCtx_eq_extend] at hsimpleC hsimpleC₂
-    rw [hctxH] at hsimpleC
-    rw [hctxC, hhidE, hctxH] at hsimpleC₂
+    simp only [hctxH] at hsimpleC
+    simp only [hctxC, hhidE, hctxH] at hsimpleC₂
     have hcyclicC := hcyclic
-    rw [Env.wfCtx_eq_extend] at hcyclicC
-    rw [hhidE, hctxH] at hcyclicC
+    simp only [hhidE, hctxH] at hcyclicC
     exact hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
-  exact ⟨Ω_f, hsteps, hchecked, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf, hvf⟩
+  exact ⟨Ω_f, hsteps, hchecked, hif, fun p hp => Value.noLifetimeFor.hctx_iff_hctx.mpr
+    (Env.pendingCount_eq_zero_bindings.mp hnf p hp), hclosedf, hvf⟩
 
 /-- The real closing subtype drops dead hidden loans without losing original
 opaque provenance. Its literal functional target is retained in the proof. It re-establishes
@@ -129,13 +120,13 @@ performs. -/
 theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
-    (hd : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω) (hc : Ω.ClosedCycles)
+    (hd : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf Γ Ω)
-    (hf : Env.OuterFramesFrozen Γ Ω)
+    (hf : Env.OuterFrozen Γ Ω) (hp : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen Γ₀) (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
     (hac : Env.AnchorsContained Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
@@ -146,9 +137,9 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariantPending_of_permissive hw.declsWf hw hd hc hacyc
-      (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden hpl hfks horc
-      hac,
+    hretarget.simInvariantPending_of_permissiveV hw.declsWf hw hd hc hacyc
+      (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden
+      hp.dropDeadHidden hpl hfks horc hac (Env.VarPayloadsFrozen.mono hvars hΓ₀),
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Policy P's pins after the closing drop (`end_pins_aux`) keep the original opaque
@@ -158,11 +149,11 @@ theorem end_pins_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} 
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-      Ω₁.outFrames = Ω.outFrames ∧ Ω₁.hidden = Ω.hidden ∧
+      Ω₁.outFrames = Ω.outFrames ∧ Ω₁.hidden = Ω.hidden ∧ Ω₁.anchors.Perm Ω.anchors ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hvar⟩ := end_pins_aux _ Ω rfl hpend hpre
-  exact ⟨Ω₁, hr, hs, hto, hout, hhid,
+  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hanc, hvar⟩ := end_pins_aux _ Ω rfl hpend hpre
+  exact ⟨Ω₁, hr, hs, hto, hout, hhid, hanc,
     binding_var_frozen_iff.mpr fun hx => binding_var_frozen_iff.mp hvars (hvar hx)⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
@@ -187,19 +178,19 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω', hmetadata, hw', hd', hc', hhw', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
-  have hf' := (Env.OuterFramesFrozen.reorgEnd_exit hgroup
-      (by simpa only [Env.consAnonList_nil] using hinv.outerFrozenStored)
-      (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hsteps).endLifetimes
-    hif.group hnone hmetadata
-  have hdeadΞ : ∀ α, ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α →
-      BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α) :=
+  obtain ⟨hf', hp'⟩ := hinv.outerFrozenPinned_exit hgroup hsteps hnone hmetadata
+  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
+      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
     fun _ hα => BC.LftDead.mem hα
   obtain ⟨hdrop, hpend, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hp'
       (hif.pinnedLinks_endLifetimes hmetadata)
       (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
-        hmetadata) hv'
+        hmetadata) hv' (fun a ha => by
+          change a ∈ (Γ.killSet Alpha).frozen
+          rw [hgroup.killSet_frozen]
+          exact hf ha)
       ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosed hmetadata)
       (hif.anchorsContained_finish hmetadata)
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
@@ -216,7 +207,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hallEnd : BC.Endable D Δ.toBC (Γ.endLifetimes Alpha) Ω'.dropDeadHidden.toBC := by
     rw [hbc, hto]
     exact BC.Endable.endLifetimes hD hall hwfBC hend
-  obtain ⟨Ω₁, hpins, hsim, hto₁, -, -, hv₁⟩ :=
+  obtain ⟨Ω₁, hpins, hsim, hto₁, -, -, -, hv₁⟩ :=
     end_pins_framed hpend (hpend.endPinPremises hallEnd) hvout
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl

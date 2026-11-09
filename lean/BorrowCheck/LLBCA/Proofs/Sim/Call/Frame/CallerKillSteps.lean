@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementPinned
@@ -17,8 +18,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrozenKeeps
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicPreparation
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Kill-steps of the frames below a caller
@@ -35,65 +34,70 @@ back to the caller's invariant after the return. Proof-only.
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Proof-only: the kill-steps, typed in `Γ ∪ {X, ∅}`, of the mutable borrows of `Ω` outside its
-    current frame, at a position BC does not see, whose initial lifetime is in `F` and not frozen
-    in `Γ` (the clause of `frozen_kill_steps` for the borrows outside the current frame, with the
-    reference context `Γ` and hidden set `X` fixed). -/
+/-- Proof-only: the kill-steps, typed in the context `Ξ`, of the mutable borrows of `Ω` outside
+    its current frame, at a position BC does not see, whose initial lifetime is in `F` and not
+    frozen in `Γ` (the clause of `frozen_kill_steps` for the borrows outside the current frame,
+    with the reference context `Γ` and the typing context `Ξ` fixed; read from the invariant,
+    `Ξ = Env.hctx Γ Ω₀`). -/
 def Env.CallerKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (F : Finset Lifetime)
-    (X : List Lifetime) (Ω : Env) : Prop :=
+    (Ξ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     Ω.OutsideCurFrame π_b → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
-    ((α = none ∨ Ω.InsideFoldedNotHiding π_b α₀) → HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    ((α = none ∨ Ω.InsideFoldedNotHiding π_b α₀) → HasType D Δ Ξ ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)
 
 /-- Fewer hidden lifetimes in the typing context: they become dead. -/
 theorem Env.CallerKillSteps.mono_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {F : Finset Lifetime} {X Y : List Lifetime} {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) (hXY : ∀ a ∈ Y, a ∈ X) :
-    Env.CallerKillSteps D Δ Γ F Y Ω := by
+    (h : Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω) (hXY : ∀ a ∈ Y, a ∈ X) :
+    Env.CallerKillSteps D Δ Γ F (Γ.extend Y []) Ω := by
   have hle := BC.Ctx.Le.extend_nil_subset Γ hXY
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   exact ⟨fun hc => HasType.mono hle (h₁ hc), fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
 
 theorem Env.CallerKillSteps.mono_set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F G : Finset Lifetime} {X : List Lifetime} {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) (hGF : G ⊆ F) :
-    Env.CallerKillSteps D Δ Γ G X Ω :=
+    {F G : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) (hGF : G ⊆ F) :
+    Env.CallerKillSteps D Δ Γ G Θ Ω :=
   fun π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hG =>
     h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout (hGF hG)
 
 /-- A weaker typing context, and a tracked set whose borrows were tracked. -/
 theorem Env.CallerKillSteps.mono_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {F F' : Finset Lifetime} {X X' : List Lifetime} {Ω : Env}
-    (hle : BC.Ctx.Le (Γ.extend X []) (Γ'.extend X' []))
+    {F F' : Finset Lifetime} {Θ Θ' : BC.LftCtx} {Ω : Env}
+    (hle : BC.Ctx.Le Θ Θ')
     (hF : ∀ a ∈ F', a ∉ Γ'.frozen → a ∈ F ∧ a ∉ Γ.frozen)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ' F' X' Ω := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ' F' Θ' Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF' hfr hfold
   obtain ⟨hF₀, hfr₀⟩ := hF α₀ hF' hfr
   obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF₀ hfr₀ hfold
   exact ⟨fun hc => HasType.mono hle (h₁ hc), fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
 
 theorem Env.CallerKillSteps.union {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F G : Finset Lifetime} {X : List Lifetime} {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) (h' : Env.CallerKillSteps D Δ Γ G X Ω) :
-    Env.CallerKillSteps D Δ Γ (F ∪ G) X Ω := by
+    {F G : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) (h' : Env.CallerKillSteps D Δ Γ G Θ Ω) :
+    Env.CallerKillSteps D Δ Γ (F ∪ G) Θ Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hFG
   rcases Finset.mem_union.mp hFG with hF | hG
   · exact h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF
   · exact h' π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hG
 
 /-- `frozen_kill_steps` gives the kill-steps outside the current frame, in the context's own
-    frozen set. -/
+    frozen set, for tracked lifetimes that are not hidden (`frozen_kill_steps` exempts the
+    protected hidden ones and the anchor chains, LLBCα change L8). -/
 theorem Env.SimInvariant.callerKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (F : Finset Lifetime) :
-    Env.CallerKillSteps D Δ Γ F (Env.consAnonList held Ω).hidden (Env.consAnonList held Ω) :=
-  fun π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout _ hfr hfold =>
-    Env.FrozenKillSteps.iff_pre.mp h.frozenKillSteps.1 π_b ℓ α₀ α τ_p_0 τ_p w
-      ⟨hr, hnv, .inr ⟨hout, hfr⟩, hfold⟩
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (F : Finset Lifetime)
+    (hFh : ∀ a ∈ F, a ∉ (Env.consAnonList held Ω).hidden) :
+    Env.CallerKillSteps D Δ Γ F (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω) :=
+  fun π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold =>
+    h.frozenKillSteps.1 π_b ℓ α₀ α τ_p_0 τ_p w
+      ⟨hr, hnv, .inr ⟨hout, fun hm => (Finset.mem_union.mp hm).elim hfr
+          fun hh => hFh α₀ hF (List.mem_toFinset.mp hh)⟩,
+        hfold.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.of_not_hidden (hFh α₀ hF) hi)⟩
 
 /-! ### Shifting positions -/
 
@@ -166,10 +170,10 @@ private theorem shift_insideFoldedNotHiding {π : Path} (hπ : c ≤ π.pos) {α
 /-- **The kill-steps outside the current frame only depend on the bindings there**: they
     transport along a shift of the positions by `k` from the end of the current frame on. -/
 theorem Env.CallerKillSteps.shift_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime}
+    {F : Finset Lifetime} {Θ : BC.LftCtx}
     (hc₂ : Ω₂.curFrame.bindings.length = c)
     (hc₁ : Ω₁.curFrame.bindings.length = k + c) :
-    Env.CallerKillSteps D Δ Γ F X Ω₁ ↔ Env.CallerKillSteps D Δ Γ F X Ω₂ := by
+    Env.CallerKillSteps D Δ Γ F Θ Ω₁ ↔ Env.CallerKillSteps D Δ Γ F Θ Ω₂ := by
   constructor
   · intro h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
     have hπ : c ≤ π_b.pos := hc₂ ▸ hout
@@ -196,10 +200,10 @@ theorem Env.CallerKillSteps.shift_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 /-- The kill-steps outside the current frame descend to a shifted environment whose current
     frame starts later. -/
 theorem Env.CallerKillSteps.shift_down {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime}
+    {F : Finset Lifetime} {Θ : BC.LftCtx}
     (hc₂ : c ≤ Ω₂.curFrame.bindings.length)
     (hc₁ : Ω₁.curFrame.bindings.length ≤ k + Ω₂.curFrame.bindings.length)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω₁) : Env.CallerKillSteps D Δ Γ F X Ω₂ := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω₁) : Env.CallerKillSteps D Δ Γ F Θ Ω₂ := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   have hout' : Ω₂.curFrame.bindings.length ≤ π_b.pos := hout
   have hπ : c ≤ π_b.pos := le_trans hc₂ hout'
@@ -213,17 +217,17 @@ end Shift
 
 /-- The kill-steps outside the current frame descend to the outer frames. -/
 theorem Env.CallerKillSteps.outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω.outFrames := by
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω.outFrames := by
   refine Env.CallerKillSteps.shift_down (k := Ω.curFrame.bindings.length) (c := 0)
     (fun i _ => ?_) (Nat.zero_le _) (Nat.le_add_right _ _) h
   rw [Env.outFrames_bindings, Env.bindings_eq_curFrame_append Ω,
     List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
 
 theorem Env.CallerKillSteps.iterate_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime} (k : Nat) {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) :
-    Env.CallerKillSteps D Δ Γ F X (Env.outFrames^[k] Ω) := by
+    {Γ : BC.LftCtx} {F : Finset Lifetime} {Θ : BC.LftCtx} (k : Nat) {Ω : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) :
+    Env.CallerKillSteps D Δ Γ F Θ (Env.outFrames^[k] Ω) := by
   induction k generalizing Ω with
   | zero => exact h
   | succ k ih =>
@@ -280,9 +284,9 @@ theorem Env.consAnonList_curFrame_length (held : List Value) (Ω : Env) :
 /-- **The kill-steps of the frames below the caller after the pop**: those of the outer frames of
     the callee, at the positions shifted by the held values and the callee's frame. -/
 theorem Env.CallerKillSteps.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {held : List Value} {Ω : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω.outFrames) :
-    Env.CallerKillSteps D Δ Γ F X (Env.consAnonList held Ω.popFrame) := by
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω.outFrames) :
+    Env.CallerKillSteps D Δ Γ F Θ (Env.consAnonList held Ω.popFrame) := by
   refine (Env.CallerKillSteps.shift_iff (k := held.length + Ω.curFrame.bindings.length)
     (c := Ω.outFrames.curFrame.bindings.length) ?_ rfl ?_).mpr h
   · intro i _
@@ -297,11 +301,12 @@ theorem Env.CallerKillSteps.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- **The kill-steps of the frames below the caller at the call**: those the caller's
     `frozen_kill_steps` gives outside its current frame, behind its held values. -/
 theorem Env.SimInvariant.callerKillSteps_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (F : Finset Lifetime) :
-    Env.CallerKillSteps D Δ Γ F (Env.consAnonList held Ω).hidden Ω := by
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (F : Finset Lifetime)
+    (hFh : ∀ a ∈ F, a ∉ (Env.consAnonList held Ω).hidden) :
+    Env.CallerKillSteps D Δ Γ F (Env.hctx Γ (Env.consAnonList held Ω)) Ω := by
   refine (Env.CallerKillSteps.shift_iff (k := held.length) (c := Ω.curFrame.bindings.length)
     ?_ rfl (Env.consAnonList_curFrame_length held Ω)).mp
-    (Env.SimInvariant.callerKillSteps h F)
+    (Env.SimInvariant.callerKillSteps h F hFh)
   intro i _
   rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
   simp only [List.length_map, Nat.add_sub_cancel_left]
@@ -330,6 +335,34 @@ private theorem envSubtypeAux_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem EnvSubtype.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden :=
   envSubtypeAux_hidden _ Ω.elems Ω'.elems h
+
+private theorem envSubtypeAux_anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+    ∀ (Λ : Finset LoanId) (el el' : List EnvElem), EnvSubtypeAux D Δ Γ Λ el el' →
+      (Env.mk el').anchors = (Env.mk el).anchors
+  | _, [], [], _ => rfl
+  | Λ, .binding b v :: el, .binding b' v' :: el', h => by
+      obtain ⟨-, hs, ht⟩ := h
+      have ih := envSubtypeAux_anchors _ el el' ht
+      have e : ∀ Ω : Env, Ω.anchors = Ω.bindings.flatMap (fun p => p.2.anchorList) := fun Ω => by
+        simp only [Env.anchors, Env.folds, List.flatMap_assoc, Value.anchorList]
+      rw [e, e] at ih ⊢
+      simp only [Env.bindings_cons_binding, List.flatMap_cons] at ih ⊢
+      rw [Subtype.anchorList_eq hs, ih]
+  | Λ, .frame :: el, .frame :: el', h => by
+      have ih := envSubtypeAux_anchors Λ el el' h
+      simpa [Env.anchors, Env.folds, Env.bindings] using ih
+  | _, [], _ :: _, h => h.elim
+  | _, e :: _, [], h => by
+      cases e with
+      | binding => exact h.elim
+      | frame => exact h.elim
+  | _, .binding _ _ :: _, .frame :: _, h => h.elim
+  | _, .frame :: _, .binding _ _ :: _, h => h.elim
+
+/-- Environment subtyping keeps the anchor pairs. -/
+theorem EnvSubtype.anchors_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : EnvSubtype D Δ Γ Ω Ω') : Ω'.anchors = Ω.anchors :=
+  envSubtypeAux_anchors _ Ω.elems Ω'.elems h
 
 /-- The hidden lifetimes of a callee's entry frame are those of its arguments. -/
 theorem FunDecl.envCall_hidden_mem {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
@@ -372,12 +405,52 @@ theorem entry_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {f_d 
   · right
     simpa only [Env.bindings] using ha
 
+/-- Every argument is a binding of the callee's entry frame. -/
+theorem FunDecl.mem_envCall_bindings {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
+    {k : Nat} (hk : k < f_d.inputs.length) :
+    (BC.Binder.named f_d.inputs[k].1, υs k) ∈ (FunDecl.envCall f_d σ υs).bindings := by
+  simp only [FunDecl.envCall, Env.bindings, List.filterMap_append, List.mem_append,
+    List.filterMap_reverse, List.mem_reverse, List.filterMap_map, List.mem_filterMap,
+    List.filterMap_cons, List.filterMap_nil, List.mem_singleton, Function.comp_apply]
+  refine .inl (.inr ⟨(f_d.inputs[k], k), ?_, rfl⟩)
+  rw [List.mem_zipIdx_iff_getElem?]
+  simp [hk]
+
+/-- The folded values of the held arguments and of the caller's environment are folded values of
+    the callee's entry environment. -/
+theorem entry_folds_mem {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env} :
+    ∀ f ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).folds,
+      f ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).folds := by
+  intro f hf
+  have hb : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+      (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+    simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+  rw [Env.folds_consAnonList, List.mem_append] at hf
+  simp only [Env.folds, hb, List.flatMap_append, List.mem_append]
+  rcases hf with hf | hf
+  · obtain ⟨u, hu, hfu⟩ := List.mem_flatMap.mp hf
+    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hu)
+    exact .inl (List.mem_flatMap.mpr ⟨_, FunDecl.mem_envCall_bindings (σ := σ) (υs := values)
+      (List.mem_range.mp hk), hfu⟩)
+  · exact .inr hf
+
+/-- The anchor pairs of the held arguments and of the caller's environment are anchor pairs of the
+    callee's entry environment. -/
+theorem entry_anchors_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {f_d : BC.FunDecl}
+    {σ : BC.Subst} {values : Nat → Value} {Ω Ω_e : Env}
+    (hs : EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e) :
+    ∀ p ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).anchors,
+      p ∈ Ω_e.anchors := by
+  intro p hp
+  rw [EnvSubtype.anchors_eq hs]
+  exact Env.anchors_mem_of_folds entry_folds_mem p hp
+
 /-- The kill-steps outside the current frame only depend on its length and the next frames. -/
 theorem Env.CallerKillSteps.of_afterCurFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω₁ Ω₂ : Env}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω₁ Ω₂ : Env}
     (hl : Ω₁.curFrame.bindings.length = Ω₂.curFrame.bindings.length)
-    (ha : Ω₁.afterCurFrame = Ω₂.afterCurFrame) (h : Env.CallerKillSteps D Δ Γ F X Ω₂) :
-    Env.CallerKillSteps D Δ Γ F X Ω₁ := by
+    (ha : Ω₁.afterCurFrame = Ω₂.afterCurFrame) (h : Env.CallerKillSteps D Δ Γ F Θ Ω₂) :
+    Env.CallerKillSteps D Δ Γ F Θ Ω₁ := by
   refine (Env.CallerKillSteps.shift_iff (k := 0) (c := Ω₂.curFrame.bindings.length) ?_ rfl
     (by rw [hl]; omega)).mpr h
   intro i hi
@@ -387,8 +460,8 @@ theorem Env.CallerKillSteps.of_afterCurFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 /-- **The kill-steps outside the current frame only depend on the next frames**, whatever the
     length of the current frame. -/
 theorem Env.CallerKillSteps.congr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   have hb : ∀ (E : Env) (i : Nat), E.curFrame.bindings.length ≤ i →
       E.bindings[i]? = E.outFrames.bindings[i - E.curFrame.bindings.length]? := by
     intro E i hi
@@ -412,10 +485,10 @@ theorem Env.CallerKillSteps.congr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 
 /-- `Env.CallerKillSteps.congr_outFrames` at every depth. -/
 theorem Env.CallerKillSteps.iterate_congr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     (hout : Ω'.outFrames = Ω.outFrames) (k : Nat)
-    (h : Env.CallerKillSteps D Δ Γ F X (Env.outFrames^[k] Ω)) :
-    Env.CallerKillSteps D Δ Γ F X (Env.outFrames^[k] Ω') := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ (Env.outFrames^[k] Ω)) :
+    Env.CallerKillSteps D Δ Γ F Θ (Env.outFrames^[k] Ω') := by
   cases k with
   | zero => exact h.congr_outFrames hout
   | succ k =>
@@ -427,29 +500,23 @@ theorem Env.CallerKillSteps.iterate_congr_outFrames {D : BC.DeclCtx} {Δ : TyVar
 /-- A step keeping the outer frames and not adding hidden lifetimes keeps the kill-steps. -/
 theorem Env.CallerKillSteps.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env}
-    (h : Env.CallerKillSteps D Δ Γ F Ω.hidden Ω.outFrames) (hout : Ω'.outFrames = Ω.outFrames)
+    (h : Env.CallerKillSteps D Δ Γ F (Γ.extend Ω.hidden []) Ω.outFrames) (hout : Ω'.outFrames = Ω.outFrames)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) :
-    Env.CallerKillSteps D Δ Γ F Ω'.hidden Ω'.outFrames := by
+    Env.CallerKillSteps D Δ Γ F (Γ.extend Ω'.hidden []) Ω'.outFrames := by
   rw [hout]
   exact h.mono_hidden hhid
 
 /-- **Renamings and collapses.** A lifetime substitution compatible with the reference context
-    (`LftSubstCompat`: it identifies only equal lifetimes) and keeping the hidden lifetimes apart
-    keeps the kill-steps: the typing follows the substitution, a borrow tracked after it was
-    tracked before it in `G` (the preimage of `F`). -/
-theorem Env.CallerKillSteps.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F G : Finset Lifetime} {X : List Lifetime} {Ω : Env} (σ : Lifetime → Lifetime)
-    [hcΓ : LftSubstCompat σ Γ] (hsep : LftSubstSep σ X) (hG : ∀ a, σ a ∈ F → a ∈ G)
+    (`LftSubstCompat`: it identifies only equal lifetimes) and with the typing context `Θ` keeps
+    the kill-steps: the typing follows the substitution, a borrow tracked after it was tracked
+    before it in `G` (the preimage of `F`). -/
+theorem Env.CallerKillSteps.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Θ : BC.LftCtx}
+    {F G : Finset Lifetime} {Ω : Env} (σ : Lifetime → Lifetime)
+    [hcΓ : LftSubstCompat σ Γ] [hcΘ : LftSubstCompat σ Θ] (hG : ∀ a, σ a ∈ F → a ∈ G)
     (hfr : ∀ a, σ a ∉ (BC.LftCtx.substLifetimesTight σ Γ).frozen → a ∉ Γ.frozen)
-    (h : Env.CallerKillSteps D Δ Γ G X Ω) :
-    Env.CallerKillSteps D Δ (BC.LftCtx.substLifetimesTight σ Γ) F (X.map σ)
-      (Ω.substLifetimes σ) := by
-  have hc : LftSubstCompat σ (Γ.extend X []) :=
-    LftSubstCompat.extend_sep (fun c hc => absurd hc List.not_mem_nil) hsep
-  have hctx : BC.LftCtx.substLifetimesTight σ (Γ.extend X []) =
-      (BC.LftCtx.substLifetimesTight σ Γ).extend (X.map σ) [] :=
-    LftSubstCompat.tight_extend_sep (hc := hcΓ) (ηs := X) (C := [])
-      (fun c hc => absurd hc List.not_mem_nil) hsep
+    (h : Env.CallerKillSteps D Δ Γ G Θ Ω) :
+    Env.CallerKillSteps D Δ (BC.LftCtx.substLifetimesTight σ Γ) F
+      (BC.LftCtx.substLifetimesTight σ Θ) (Ω.substLifetimes σ) := by
   have hty : ∀ {Γ₀ : BC.LftCtx} [LftSubstCompat σ Γ₀] {v : Value} {τ : BC.Value},
       HasType D Δ Γ₀ ∅ v τ →
       HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ₀) ∅ (v.substLifetimes σ)
@@ -496,20 +563,19 @@ theorem Env.CallerKillSteps.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       cases α' with
       | none => rfl
       | some a => simp at h0
-    have h' := hty (Γ₀ := Γ.extend X []) (hn hα')
-    rwa [hctx] at h'
+    exact hty (Γ₀ := Θ) (hn hα')
   · have hα' : α' ≠ none := by
       intro h0
       subst h0
       exact hα rfl
-    have h' := hty (Γ₀ := (Γ.extend X []).kill (some α₀')) (hs hα')
-    rw [BC.LftCtx.substLifetimesTight_kill σ, hctx, Option.map_some] at h'
+    have h' := hty (Γ₀ := Θ.kill (some α₀')) (hs hα')
+    rw [BC.LftCtx.substLifetimesTight_kill σ, Option.map_some] at h'
     exact h'
 
 /-- **Transport** along a correspondence of the borrows outside the current frame keeping their
     initial lifetime, promise and the BC view of their content. -/
 theorem Env.CallerKillSteps.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
@@ -518,7 +584,7 @@ theorem Env.CallerKillSteps.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         ¬ Ω.VisiblePath π ∧ Ω.OutsideCurFrame π ∧
         (Ω.InsideFoldedHiding π α₀ → Ω'.InsideFoldedHiding π' α₀) ∧
         (Ω'.InsideFoldedNotHiding π' α₀ → Ω.InsideFoldedNotHiding π α₀))
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   have hty : ∀ {Γ₀ : BC.LftCtx} {v v₀ : Value} {τ : BC.Value}, v.toBC = v₀.toBC →
       HasType D Δ Γ₀ ∅ v₀ τ → HasType D Δ Γ₀ ∅ v τ := by
     intro Γ₀ v v₀ τ he ht
@@ -552,7 +618,7 @@ private theorem path_append_cons_eq (q : Path) (e : PathElem) (S : PathElems) :
     it as its only, visible child keeps the kill-steps, provided the path is visible or the
     wrapper keeps the BC view (a hidden shared loan). -/
 theorem Env.CallerKillSteps.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} {π : Path} {v_a nv : Value}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v_a nv : Value}
     {e₀ : PathElem}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
@@ -560,7 +626,7 @@ theorem Env.CallerKillSteps.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hcase : Ω.VisiblePath π ∨ nv.toBC = v_a.toBC)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   have hlen := hw.curFrame_bindings_length
   have hvisπ : Ω.VisiblePath π → Ω'.VisiblePath π := (hw.visiblePath_iff π
     (fun e S he => by
@@ -639,9 +705,9 @@ theorem Env.CallerKillSteps.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 /-- **Up to the sets of the cyclic values** (`Reorg-EnlargeCyclicSets`): the kill-steps are kept. -/
 theorem Env.CallerKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) (heq : Env.CyclicSetsEq Ω Ω') :
-    Env.CallerKillSteps D Δ Γ F X Ω' := by
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
+    Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
@@ -704,20 +770,20 @@ theorem Env.CyclicSetsEq.outFrames {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') 
 
 /-- `Reorg-EnlargeCyclicSets` keeps the kill-steps of the outer frames. -/
 theorem Env.CallerKillSteps.enlargeCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
-    (h : Env.CallerKillSteps D Δ Γ F X Ω.outFrames) (he : EnlargeCyclicSets Γ' Ω Ω') :
-    Env.CallerKillSteps D Δ Γ F X Ω'.outFrames :=
+    {Γ Γ' : BC.LftCtx} {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω.outFrames) (he : EnlargeCyclicSets Γ' Ω Ω') :
+    Env.CallerKillSteps D Δ Γ F Θ Ω'.outFrames :=
   h.of_cyclicSetsEq (Env.CyclicSetsEq.outFrames he.cyclicSetsEq)
 
 /-- **Symbolic expansion** (`Eval-Switch-Symbolic`, `Env.expandFn` on the whole environment):
     the kill-steps are kept, the typings following the expansion (`HasType.expandFn`) when every
     conditional guarded by `s` selects `c` and the read values are weakly well formed. -/
 theorem Env.CallerKillSteps.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env} (hD : D.WellFormed) {s : SymbolId}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed) {s : SymbolId}
     {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ)
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) :
-    Env.CallerKillSteps D Δ Γ F X (Ω.expandFn s c) := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) :
+    Env.CallerKillSteps D Δ Γ F Θ (Ω.expandFn s c) := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
   obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
@@ -798,7 +864,7 @@ theorem Env.CallerKillSteps.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (whose contents keep their typings in every weakening of `Γ ∪ {X, ∅}`) and the folded values
     not hiding a lifetime. -/
 theorem Env.CallerKillSteps.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} {R : Value → Value → Prop}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} {R : Value → Value → Prop}
     (hfr : Ω.frames = Ω'.frames)
     (hb : ∀ i : Nat, Option.Rel (fun p q : Binder × Value => p.1 = q.1 ∧ R p.2 q.2)
       Ω.bindings[i]? Ω'.bindings[i]?)
@@ -807,7 +873,7 @@ theorem Env.CallerKillSteps.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       {τ_p_0 τ_p : BC.Value} {c' : Value}, R v v' →
       Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') →
       ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧
-        ∀ (Γ' : BC.LftCtx) (τ : BC.Value), BC.Ctx.Le (Γ.extend X []) Γ' →
+        ∀ (Γ' : BC.LftCtx) (τ : BC.Value), BC.Ctx.Le Θ Γ' →
           HasType D Δ Γ' ∅ c τ → HasType D Δ Γ' ∅ c' τ)
     (hadt : ∀ {v v' : Value} {P : PathElems} {T : String} {n : Nat}
       {αs : Option AdtHeader} {τs : List BC.Value} {cs : List Value}
@@ -828,7 +894,7 @@ theorem Env.CallerKillSteps.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         Q ++ .field k :: S = Q' ++ .field k' :: S' ∧
         Read v Q' (.adt T' n' false αs' τs' υs' ηs' ζ' φ') ∧ v.VisibleAlongUpToFolded Q' ∧
           α₀ ∉ ηs' ∧ υs'[k']? = some υ' ∧ υ'.VisibleAlong S')
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   have hpair : ∀ {i : Nat} {q : Binder × Value}, Ω'.bindings[i]? = some q →
       ∃ v, Ω.bindings[i]? = some (q.1, v) ∧ R v q.2 := by
     intro i q hq
@@ -901,9 +967,9 @@ theorem Env.CallerKillSteps.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 /-- **Initial-view refinements** (`Env.InitialViews`, the shared preparation of a `match`): the
     BC views of the contents of the mutable borrows are kept. -/
 theorem Env.CallerKillSteps.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γs : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     (hfr : Ω.frames = Ω'.frames) (hrel : Env.InitialViews D Δ Γs Ω Ω')
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   refine h.pointwise (R := LLBCA.InitialViews D Δ Γs) hfr hrel
     (fun hR hv => hR.visibleAlong hv) ?_ ?_ ?_
   · intro v v' P ℓ α₀ α τ_p_0 τ_p c' hR hr
@@ -937,13 +1003,13 @@ theorem Env.CallerKillSteps.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ
     `Γ ∪ {X, ∅}` when it weakens `Γs`. Needs, for every binding, the ordinary bases of the
     representation change and the well-formedness of the old value. -/
 theorem Env.CallerKillSteps.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γs Γw : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} {allowDead : Bool}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hD : D.WellFormed) (hfr : Ω.frames = Ω'.frames) (hrel : Env.CyclicRepr D Δ Γs Ω Ω')
     (hob : ∀ {i : Nat} {b b' : Binder} {v v' : Value}, Ω.bindings[i]? = some (b, v) →
       Ω'.bindings[i]? = some (b', v') →
       CyclicRepr.OrdinaryBases D Δ Γs v v' ∧ v.WellFormed D Δ Γw ∅ allowDead)
-    (hle : BC.Ctx.Le Γs (Γ.extend X []))
-    (h : Env.CallerKillSteps D Δ Γ F X Ω) : Env.CallerKillSteps D Δ Γ F X Ω' := by
+    (hle : BC.Ctx.Le Γs Θ)
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
   have hb : ∀ i : Nat, Option.Rel (fun p q : Binder × Value => p.1 = q.1 ∧
       (LLBCA.CyclicRepr D Δ Γs p.2 q.2 ∧ CyclicRepr.OrdinaryBases D Δ Γs p.2 q.2 ∧
         p.2.WellFormed D Δ Γw ∅ allowDead)) Ω.bindings[i]? Ω'.bindings[i]? := by
@@ -1061,24 +1127,24 @@ theorem Env.bindingsRel_outFrames {R : Binder × Value → Binder × Value → P
 
 /-- `Env.CallerKillSteps.initialViews` on the outer frames of an initial-view refinement. -/
 theorem Env.CallerKillSteps.initialViews_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γs : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ Γs : BC.LftCtx} {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     (hfr : Ω.frames = Ω'.frames) (hrel : Env.InitialViews D Δ Γs Ω Ω')
-    (h : Env.CallerKillSteps D Δ Γ F X Ω.outFrames) :
-    Env.CallerKillSteps D Δ Γ F X Ω'.outFrames :=
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω.outFrames) :
+    Env.CallerKillSteps D Δ Γ F Θ Ω'.outFrames :=
   h.initialViews (Env.outFrames_frames_of_frames hfr) (Env.bindingsRel_outFrames hfr hrel)
 
 /-- `Env.CallerKillSteps.cyclicRepr` on the outer frames of a cyclic-representation
     refinement. -/
 theorem Env.CallerKillSteps.cyclicRepr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γs Γw : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ Γs Γw : BC.LftCtx} {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool}
     (hD : D.WellFormed) (hfr : Ω.frames = Ω'.frames) (hrel : Env.CyclicRepr D Δ Γs Ω Ω')
     (hob : ∀ {i : Nat} {b b' : Binder} {v v' : Value}, Ω.bindings[i]? = some (b, v) →
       Ω'.bindings[i]? = some (b', v') →
       CyclicRepr.OrdinaryBases D Δ Γs v v' ∧ v.WellFormed D Δ Γw ∅ allowDead)
-    (hle : BC.Ctx.Le Γs (Γ.extend X []))
-    (h : Env.CallerKillSteps D Δ Γ F X Ω.outFrames) :
-    Env.CallerKillSteps D Δ Γ F X Ω'.outFrames := by
+    (hle : BC.Ctx.Le Γs Θ)
+    (h : Env.CallerKillSteps D Δ Γ F Θ Ω.outFrames) :
+    Env.CallerKillSteps D Δ Γ F Θ Ω'.outFrames := by
   have hlen := Env.curFrame_bindings_length_of_frames hfr
   have hget : ∀ (E : Env) (i : Nat), E.outFrames.bindings[i]? =
       E.bindings[i + E.curFrame.bindings.length]? := by
@@ -1098,8 +1164,8 @@ theorem Env.CallerKillSteps.cyclicRepr_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx
 /-- The caller kill-steps in the context's own form give them in its thawed form, for the
     initial lifetimes it does not freeze. -/
 theorem Env.CallerKillSteps.thaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env} (h : Env.CallerKillSteps D Δ Γ F X Ω) :
-    Env.CallerKillSteps D Δ Γ.thaw (F \ Γ.frozen) X Ω :=
+    {F : Finset Lifetime} {X : List Lifetime} {Ω : Env} (h : Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω) :
+    Env.CallerKillSteps D Δ Γ.thaw (F \ Γ.frozen) (Γ.thaw.extend X []) Ω :=
   h.mono_ctx (BC.Ctx.Le.extend_thaw Γ X) fun _ ha _ => Finset.mem_sdiff.mp ha
 
 /-- Proof-only: **the caller kill-steps are carried from `Ω` in the context `Ξ` to `Ω'` in the
@@ -1111,19 +1177,198 @@ theorem Env.CallerKillSteps.thaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 def Env.KillStepsCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-    Env.CallerKillSteps D Δ Ξ.thaw F Ω.hidden (Env.outFrames^[k] Ω) →
-    Env.CallerKillSteps D Δ Ξ'.thaw F Ω'.hidden (Env.outFrames^[k] Ω')
+    Env.CallerKillSteps D Δ Ξ.thaw F (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) →
+    Env.CallerKillSteps D Δ Ξ'.thaw F (Env.hctx Ξ'.thaw Ω') (Env.outFrames^[k] Ω')
+
+/-- Proof-only: `Q_k^F(Ω)` (`reports/bc3-assess-frzcarry.md` §2): the initial lifetimes of the
+    named bindings of the frames below the current one of `Env.outFrames^[k] Ω` are in `F` or
+    reached from `F` along the anchor pairs of `Ω`. -/
+def Env.OuterFrz (F : Finset Lifetime) (k : Nat) (Ω : Env) : Prop :=
+  ∀ x v, (BC.Binder.named x, v) ∈ (Env.outFrames^[k + 1] Ω).bindings →
+    v.initLfts ⊆ F ∪ Ω.reach F
+
+/-- Proof-only: **the frozen hidden lifetimes of the frames below a caller are carried** from `Ω`
+    to `Ω'`, at every depth, for every set `F` of tracked lifetimes in `L`: the root of the anchor
+    chain of an outer initial lifetime stays in `F` (`reports/bc3-assess-frzcarry.md`). -/
+def Env.FrzCarry (L : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L → Env.OuterFrz F k Ω → Env.OuterFrz F k Ω'
+
+theorem Env.FrzCarry.refl (L : Finset Lifetime) (Ω : Env) : Env.FrzCarry L Ω Ω :=
+  fun _ _ _ h => h
+
+theorem Env.FrzCarry.trans {L : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} (h₁ : Env.FrzCarry L Ω Ω₁)
+    (h₂ : Env.FrzCarry L Ω₁ Ω₂) : Env.FrzCarry L Ω Ω₂ :=
+  fun k F hF h => h₂ k F hF (h₁ k F hF h)
+
+theorem Env.FrzCarry.mono {L L' : Finset Lifetime} {Ω Ω' : Env} (h : Env.FrzCarry L Ω Ω')
+    (hL : L' ⊆ L) : Env.FrzCarry L' Ω Ω' :=
+  fun k F hF => h k F (hF.trans hL)
+
+/-- **The frozen hidden lifetimes across a step whose outer named bindings come from the source's
+    with no more initial lifetimes, keeping the anchor pairs.** -/
+theorem Env.FrzCarry.of_anchors {L : Finset Lifetime} {Ω Ω' : Env}
+    (hout : ∀ k x v', (BC.Binder.named x, v') ∈ (Env.outFrames^[k + 1] Ω').bindings →
+      ∃ v, (BC.Binder.named x, v) ∈ (Env.outFrames^[k + 1] Ω).bindings ∧
+        v'.initLfts ⊆ v.initLfts)
+    (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.FrzCarry L Ω Ω' := by
+  intro k F _ h x v' hm
+  obtain ⟨v, hv, hsub⟩ := hout k x v' hm
+  exact hsub.trans ((h x v hv).trans
+    (Finset.union_subset_union subset_rfl (Env.reach_mono_of_anchors subset_rfl ha)))
+
+/-- `Env.FrzCarry.of_anchors` for a step keeping the outer frames. -/
+theorem Env.FrzCarry.of_outFrames_eq {L : Finset Lifetime} {Ω Ω' : Env}
+    (hout : Ω'.outFrames = Ω.outFrames) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    Env.FrzCarry L Ω Ω' :=
+  Env.FrzCarry.of_anchors (fun k x v hm => ⟨v, by
+    rw [Function.iterate_succ_apply] at hm ⊢
+    rwa [hout] at hm, subset_rfl⟩) ha
+
+private theorem Values.initLfts_set_mono :
+    ∀ {vs : List Value} {i : Nat} {old new : Value},
+      vs[i]? = some old → new.initLfts ⊆ old.initLfts →
+      Values.initLfts (vs.set i new) ⊆ Values.initLfts vs
+  | [], _, _, _, hget, _ => by simp at hget
+  | v :: vs, 0, old, new, hget, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+      subst hget
+      simp only [List.set_cons_zero, Values.initLfts]
+      exact Finset.union_subset_union h subset_rfl
+  | v :: vs, i + 1, old, new, hget, h => by
+      simp only [List.getElem?_cons_succ] at hget
+      simp only [List.set_cons_succ, Values.initLfts]
+      exact Finset.union_subset_union subset_rfl (Values.initLfts_set_mono hget h)
+
+/-- Replacing a subvalue by one with fewer initial lifetimes adds none to the complete value. -/
+theorem Write.initLfts_mono {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (h : new.initLfts ⊆ old.initLfts) : target.initLfts ⊆ source.initLfts := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact h
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.initLfts, subset_rfl]
+  | derefBox hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.initLfts] using ih (hread.after_child rfl) h
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.initLfts]
+      exact Finset.union_subset_union subset_rfl (ih (hread.after_child rfl) h)
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) h
+      cases res
+      · simp [Value.initLfts]
+      · simp only [Value.initLfts, if_true]
+        exact Finset.union_subset_union subset_rfl hb
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) h
+      simpa only [Value.initLfts] using Values.initLfts_set_mono hget hb
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) h
+      cases cons with
+      | false => simp only [Value.initLfts, subset_rfl]
+      | true => simpa only [Value.initLfts] using Values.initLfts_set_mono hget hb
+
+/-- **The frozen hidden lifetimes across a step transporting the outer frames exactly and keeping
+    the anchor pairs.** -/
+theorem Env.FrzCarry.of_frameTransport {L : Finset Lifetime} {Ω Ω' : Env}
+    (ht : FrameTransport Ω.outFrames Ω'.outFrames) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    Env.FrzCarry L Ω Ω' := by
+  refine Env.FrzCarry.of_anchors (fun k x v' hm => ?_) ha
+  have htk : FrameTransport (Env.outFrames^[k + 1] Ω) (Env.outFrames^[k + 1] Ω') := by
+    clear hm
+    induction k with
+    | zero => exact ht
+    | succ k ih =>
+        rw [Function.iterate_succ_apply' Env.outFrames (k + 1) Ω,
+          Function.iterate_succ_apply' Env.outFrames (k + 1) Ω']
+        exact ih.outFrames
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ NamedImage ps qs →
+      ∀ q ∈ qs, q.1 = .named x → ∃ p ∈ ps, p.1 = .named x ∧ q.2.initLfts = p.2.initLfts := by
+    intro ps qs hf
+    induction hf with
+    | nil => intro q hq; cases hq
+    | @cons p q ps qs hpq _ ih =>
+        intro q' hq' hn
+        rcases List.mem_cons.mp hq' with rfl | hq'
+        · refine ⟨p, List.mem_cons_self .., hpq.1.trans hn, (hpq.2 ?_).2⟩
+          rw [hpq.1, hn]
+          simp
+        · obtain ⟨p', hp', h'⟩ := ih q' hq' hn
+          exact ⟨p', List.mem_cons_of_mem _ hp', h'⟩
+  obtain ⟨⟨b, v⟩, hp, hb, hi⟩ := key htk.bindings _ hm rfl
+  change b = .named x at hb
+  subst hb
+  exact ⟨v, hp, hi.le⟩
+
+/-- A binding-wise relation of two environments of the same frame shape relates their outer
+    frames binding-wise, at every depth. -/
+theorem Env.iterate_outFrames_bindingsRel {R : Binder × Value → Binder × Value → Prop}
+    {Ω Ω' : Env} (hfr : Ω.frames = Ω'.frames)
+    (hb : ∀ i : Nat, Option.Rel R Ω.bindings[i]? Ω'.bindings[i]?) (k : Nat) :
+    (Env.outFrames^[k] Ω).frames = (Env.outFrames^[k] Ω').frames ∧
+      ∀ i : Nat, Option.Rel R (Env.outFrames^[k] Ω).bindings[i]?
+        (Env.outFrames^[k] Ω').bindings[i]? := by
+  induction k generalizing Ω Ω' with
+  | zero => exact ⟨hfr, hb⟩
+  | succ k ih =>
+      simp only [Function.iterate_succ_apply]
+      exact ih (Env.outFrames_frames_of_frames hfr) (Env.bindingsRel_outFrames hfr hb)
+
+/-- **The frozen hidden lifetimes across a binding-wise change of the same frame shape** keeping
+    the binders, adding no initial lifetime and keeping the anchor pairs. -/
+theorem Env.FrzCarry.of_bindings {L : Finset Lifetime} {Ω Ω' : Env}
+    (hfr : Ω.frames = Ω'.frames)
+    (hb : ∀ i : Nat, Option.Rel (fun p q : Binder × Value => p.1 = q.1 ∧ q.2.initLfts ⊆ p.2.initLfts)
+      Ω.bindings[i]? Ω'.bindings[i]?)
+    (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.FrzCarry L Ω Ω' := by
+  refine Env.FrzCarry.of_anchors (fun k x v' hm => ?_) ha
+  obtain ⟨-, hbk⟩ := Env.iterate_outFrames_bindingsRel hfr hb (k + 1)
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
+  have hr := hbk i
+  rw [hi] at hr
+  generalize hget : (Env.outFrames^[k + 1] Ω).bindings[i]? = o at hr
+  cases hr with
+  | some hpq =>
+      rename_i p
+      obtain ⟨b, v⟩ := p
+      obtain ⟨hb', hsub⟩ := hpq
+      change b = BC.Binder.named x at hb'
+      subst hb'
+      exact ⟨v, List.mem_of_getElem? hget, hsub⟩
 
 /-- Proof-only: **the obligations of the frames below a caller that a callee's invariant drops are
-    carried from `Ω` in `Ξ` to `Ω'` in `Ξ'`**: the caller kill-steps (`Env.KillStepsCarry`) and
-    the covers of `outer_revealed_covered` (`Env.RevealCarry`), for the tracked lifetimes `L`. -/
-def Env.KillCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
-    (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
-  Env.KillStepsCarry D Δ L Ξ Ω Ξ' Ω' ∧ Env.RevealCarry D Δ L Ξ Ω Ξ' Ω'
+    carried from `Ω` in `Ξ` to `Ω'` in `Ξ'`**: the caller kill-steps (`Env.KillStepsCarry`), the
+    covers of `outer_revealed_covered` (`Env.RevealCarry`) and the frozen hidden initial
+    lifetimes of `outer_frozen` (`Env.FrzCarry`), for the tracked lifetimes `L`. -/
+structure Env.KillCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
+    (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop where
+  steps : Env.KillStepsCarry D Δ L Ξ Ω Ξ' Ω'
+  reveal : Env.RevealCarry D Δ L Ξ Ω Ξ' Ω'
+  frz : Env.FrzCarry L Ω Ω'
 
 theorem Env.KillCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     (Ξ : BC.LftCtx) (Ω : Env) : Env.KillCarry D Δ L Ξ Ω Ξ Ω :=
-  ⟨fun _ _ _ h => h, Env.RevealCarry.refl Ξ Ω⟩
+  ⟨fun _ _ _ h => h, Env.RevealCarry.refl Ξ Ω, Env.FrzCarry.refl L Ω⟩
 
 theorem Env.KillCarry.of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Ω' = Ω) : Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
@@ -1133,50 +1378,54 @@ theorem Env.KillCarry.of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetim
 theorem Env.KillCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} (h₁ : Env.KillCarry D Δ L Ξ Ω Ξ₁ Ω₁)
     (h₂ : Env.KillCarry D Δ L Ξ₁ Ω₁ Ξ₂ Ω₂) : Env.KillCarry D Δ L Ξ Ω Ξ₂ Ω₂ :=
-  ⟨fun k F hF h => h₂.1 k F hF (h₁.1 k F hF h), h₁.2.trans h₂.2⟩
+  ⟨fun k F hF h => h₂.1 k F hF (h₁.1 k F hF h), h₁.2.trans h₂.2, h₁.frz.trans h₂.frz⟩
 
 /-- A carry for a larger set of kept lifetimes is one for a smaller set. -/
 theorem Env.KillCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.KillCarry D Δ L Ξ Ω Ξ' Ω') (hL : L' ⊆ L) :
     Env.KillCarry D Δ L' Ξ Ω Ξ' Ω' :=
-  ⟨fun k F hF => h.1 k F (hF.trans hL), h.2.mono hL⟩
-
-/-- **The carry across a step keeping the context and the outer frames** and not adding hidden
-    lifetimes (writes and retargetings in the current frame, `pushAnon`, loop entry). -/
-theorem Env.KillCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
-    {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_eq hout hhid⟩
-  cases k with
-  | zero => exact (h.congr_outFrames hout).mono_hidden hhid
-  | succ k =>
-      rw [Function.iterate_succ_apply, hout]
-      rw [Function.iterate_succ_apply] at h
-      exact h.mono_hidden hhid
+  ⟨fun k F hF => h.1 k F (hF.trans hL), h.2.mono hL, h.frz.mono hL⟩
 
 /-- **The carry across a change of context keeping the environment**, when the new context
     weakens the old one around the hidden lifetimes. -/
 theorem Env.KillCarry.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω : Env}
-    (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω.hidden [])) :
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω)) :
     Env.KillCarry D Δ L Ξ Ω Ξ' Ω :=
   ⟨fun _ _ _ h => h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩,
-    Env.RevealCarry.of_ctx hle⟩
+    Env.RevealCarry.of_ctx hle, Env.FrzCarry.refl L Ω⟩
 
 /-- **The carry across a step keeping the outer frames**, the new context weakening the old one
     around the hidden lifetimes. -/
 theorem Env.KillCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden [])) :
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω'))
+    (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
     Env.KillCarry D Δ L Ξ Ω Ξ' Ω' := by
-  refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_ctx hout hle⟩
+  refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_ctx hout hle,
+    Env.FrzCarry.of_outFrames_eq hout hanc⟩
   cases k with
   | zero => exact (h.congr_outFrames hout).mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
   | succ k =>
       rw [Function.iterate_succ_apply, hout]
       rw [Function.iterate_succ_apply] at h
       exact h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
+
+/-- **The carry across a step keeping the context and the outer frames**, not adding hidden
+    lifetimes and keeping the anchor pairs (writes and retargetings in the current frame,
+    `pushAnon`, loop entry; `Env.hctx_le_of_anchors`). -/
+theorem Env.KillCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    Env.KillCarry D Δ L Ξ Ω Ξ Ω' :=
+  Env.KillCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc) hanc
+
+/-- `Env.KillCarry.of_outFrames_eq` for a step keeping the folded values (up to membership). -/
+theorem Env.KillCarry.of_outFrames_folds {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
+    (hf : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds) : Env.KillCarry D Δ L Ξ Ω Ξ Ω' :=
+  Env.KillCarry.of_outFrames_eq hout (Env.hidden_mem_of_folds fun f h => (hf f).mp h)
+    (Env.anchors_mem_of_folds fun f h => (hf f).mpr h)
 
 /-- A context with the same constraints and no new live lifetime, the hidden lifetimes
     included, weakens the old one. -/
@@ -1195,7 +1444,37 @@ theorem BC.Ctx.Le.thaw_extend_of_live {Ξ Ξ' : BC.LftCtx} {X Y : List Lifetime}
 theorem Env.KillCarry.of_ctxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω : Env} (hle : BC.Ctx.Le Ξ Ξ') (hX : ∀ x ∈ Ω.hidden, x ∉ Ξ.live)
     (hX' : ∀ x ∈ Ω.hidden, x ∉ Ξ'.live) : Env.KillCarry D Δ L Ξ Ω Ξ' Ω :=
-  Env.KillCarry.of_ctx (BC.Ctx.Le.thaw_extend_mono hle (fun _ h => h) hX hX')
+  Env.KillCarry.of_ctx (Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hle (fun _ h => h) hX hX')
+    fun _ _ h _ => .inl h)
+
+/-- `Eval-Free` keeps the folded values: the freed content moves to an anonymous binding. -/
+theorem EvalStmt.free_folds {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
+    {n : Nat} {p : BC.Place} {r : BC.Result}
+    (h : EvalStmt D Δ Γ Ω n (.free p) (.state r Γ' Ω')) : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds := by
+  cases h with
+  | free hs hpl _ _ _ hw hΩ ho =>
+      injection ho with _ _ hΩ'
+      subst hΩ'
+      subst hΩ
+      intro f
+      have he : ∀ (E : Env) (u : Value), (E.pushAnon u).folds = u.folds ++ E.folds := by
+        intro E u
+        simp [Env.folds, Env.bindings_pushAnon]
+      rw [he]
+      cases hw with
+      | base hl hwr hΩ₁ =>
+          subst hΩ₁
+          cases place_envRead hpl with
+          | base hl' hrd =>
+              rw [hl] at hl'
+              cases hl'
+              have hp := Env.folds_swap_perm hl hrd hwr
+              simp only [Value.folds, List.nil_append] at hp
+              exact hp.mem_iff
+  | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | assignAbort hs
+  | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
+  | loopExit hs | callOutOfFuel hs | callBodyReturn hs | callBodyStop hs | callPtrOutOfFuel hs
+  | callPtrBodyReturn hs | callPtrBodyStop hs | switchSymbolic hs => cases hs
 
 /-- `Eval-Free` adds no hidden lifetime: the freed content moves to an anonymous binding. -/
 theorem EvalStmt.free_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
@@ -1269,19 +1548,24 @@ theorem Env.KillCarry.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Life
     {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
     Env.KillCarry D Δ L Ξ Ω Ξ (Ω.expandFn s c) := by
-  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_⟩ <;>
-    rw [Env.hidden_expandFn, Env.iterate_outFrames_expandFn] <;>
+  have hanc : (Ω.expandFn s c).anchors = Ω.anchors := by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
+  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, fun k F _ h x v hm => ?_⟩
+  rotate_right
+  · rw [Env.iterate_outFrames_expandFn, Env.expand_bindings] at hm
+    obtain ⟨⟨b, v₀⟩, hm₀, he⟩ := List.mem_map.mp hm
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [Value.initLfts_expandFn]
+    exact (h x v₀ hm₀).trans (Finset.union_subset_union subset_rfl
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [hanc]; exact hp))
+  all_goals
+    rw [(Env.hctx_eq_of_folds (Γ := Ξ.thaw) (Ω₁ := Ω.expandFn s c) (Ω₂ := Ω)
+      (by
+      simp only [Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn])),
+      Env.iterate_outFrames_expandFn]
     obtain ⟨hgk, hwkk⟩ := Env.iterate_outFrames_reads (D := D) (Δ := Δ) k hg hwk
-  · exact h.expandFn hD hgk hwkk
-  · exact h.expandFn hD hgk hwkk
-
-/-- The kill-steps of the step's own invariant (`frozen_kill_steps`, the disjunct outside the
-    current frame), at every depth, thawed: the borrows whose initial lifetime is not frozen. -/
-theorem Env.SimInvariant.callerKillSteps_thaw {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : Env.SimInvariant D Δ Γ [] Ω) (F : Finset Lifetime)
-    (k : Nat) :
-    Env.CallerKillSteps D Δ Γ.thaw (F \ Γ.frozen) Ω.hidden (Env.outFrames^[k] Ω) :=
-  ((Env.SimInvariant.callerKillSteps h F).iterate_outFrames k).thaw
+    exact h.expandFn hD hgk hwkk
 
 end BorrowCheck.LLBCA.Call
 

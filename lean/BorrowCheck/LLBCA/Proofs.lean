@@ -35,8 +35,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExt
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.EndAnchors
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverHctx
+public import BorrowCheck.LLBCA.Proofs.PinsPendingHctx
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

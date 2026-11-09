@@ -4,7 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -63,11 +62,11 @@ private theorem Env.ReorgInvariant.headSource
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hfacts : Env.PhaseOuterFacts D Δ Γ Alpha Ω)
     {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a))
-    (hnh : v.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
-      BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a)
+    (hd : BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some a))
+    (hnh : v.HardHeadLive (Env.hctx (Γ.killSet Alpha) Ω) →
+      BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) a)
     (hks : v.isKillShape = false) (hcf : v.ContentFreeHead) :
-    BCValueEndableSource D Δ (Γ.extend Ω.hidden []) (Γ.extend Ω.hidden [])
+    BCValueEndableSource D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω)
       (Alpha.filter (· ∉ Ω.hidden)) v.toBC := by
   rcases hinv.killCovered_or_source hfacts hr hd hnh with hk | hs | ⟨Αf, inside, Γf, hle, hf⟩
   · exact (hk.elim hks).elim
@@ -78,8 +77,8 @@ private theorem Env.ReorgInvariant.headSource
 private theorem Env.ReorgInvariant.endableSourceH
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {Γv : BC.LftCtx} {Α : BC.LftSet}
     {τ : BC.Value}
-    (hs : BCValueEndableSource D Δ (Γ.extend Ω.hidden []) Γv (Alpha.filter (· ∉ Ω.hidden)) τ) :
-    EndableSource D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α τ := by
+    (hs : BCValueEndableSource D Δ (Env.hctx Γ Ω) Γv (Alpha.filter (· ∉ Ω.hidden)) τ) :
+    EndableSource D Δ (Env.hctx (Γ.killSet Alpha) Ω) Α τ := by
   have h := EndableSource.of_source (Α := Α) hs
   rwa [hinv.killSet_hidden] at h
 
@@ -89,8 +88,8 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     (hfacts : Env.PhaseOuterFacts D Δ Γ Alpha Ω)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {v : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀)) :
-    BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v.toBC τ_p := by
+    (hd : BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α₀)) :
+    BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet Alpha) Ω) ∅ v.toBC τ_p := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf
   have hdb := hinv.deadBorrowH hfacts hr hd (fun h => h) (fun hk => by
     rcases hk with ⟨_, _, _, _, _, _, heq, hk, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨⟩, -⟩ |
@@ -109,8 +108,8 @@ private theorem Value.endableDying_of_read
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hfacts : Env.PhaseOuterFacts D Δ Γ Alpha Ω) :
     ∀ (v : Value) {Α : BC.LftSet}, (∃ π, EnvRead Ω π v) →
-      v.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α true →
-      v.EndableDying D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α
+      v.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω) Α true →
+      v.EndableDying D Δ (Env.hctx (Γ.killSet Alpha) Ω) Α
   | .lit _ _, _, _, _ => by simp only [Value.EndableDying]
   | .var _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
@@ -190,7 +189,7 @@ private theorem Value.endableDying_of_read
                 have hf' := (BC.Forgettable.mutBorrow_inv' hD hwbc.toL hwbc.closed hbc).2.mono hle
                 rw [← hinv.killSet_hidden] at hf'
                 exact hinv.endableSourceH
-                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+                  (BCValueEndableSource_of_forgettable (Γv := Env.hctx Γ Ω) hf')
             | true =>
                 simp only [Value.toBC, BC.Value.WellFormed.resBorrow_iff] at hwbc
                 have hmb := BC.Value.WellFormed.mutBorrow_iff.mpr
@@ -198,7 +197,7 @@ private theorem Value.endableDying_of_read
                 have hf' := (BC.Forgettable.mutBorrow_inv' hD hmb.toL hmb.closed hbc).2.mono hle
                 rw [← hinv.killSet_hidden] at hf'
                 exact hinv.endableSourceH
-                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+                  (BCValueEndableSource_of_forgettable (Γv := Env.hctx Γ Ω) hf')
         | _ => simp only [reduceCtorEq] at *
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -225,7 +224,7 @@ private theorem Value.endableDying_of_read
         cases heq
         exact .inl ⟨_, .refl rfl, .inr hf.change_alpha_inside⟩
       rotate_left
-      · have hs' := Forgettable.headSource_ofBC (Γv := Γ.extend Ω.hidden [])
+      · have hs' := Forgettable.headSource_ofBC (Γv := Env.hctx Γ Ω)
           (by rwa [← hinv.killSet_hidden] at hle) hfg trivial
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs'
@@ -256,7 +255,7 @@ private theorem Value.endableDying_of_read
               rw [← hinv.killSet_hidden] at hf'
               cases res <;> (try cases vis) <;>
                 exact hinv.endableSourceH
-                  (BCValueEndableSource_of_forgettable (Γv := Γ.extend Ω.hidden []) hf')
+                  (BCValueEndableSource_of_forgettable (Γv := Env.hctx Γ Ω) hf')
           | _ => simp only [reduceCtorEq] at *
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -321,8 +320,8 @@ private theorem Values.endableDying_of_read
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hfacts : Env.PhaseOuterFacts D Δ Γ Alpha Ω) :
     ∀ (vs : List Value) {Α : BC.LftSet}, (∀ w ∈ vs, ∃ π, EnvRead Ω π w) →
-      Values.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α vs true →
-      Values.EndableDying D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α vs
+      Values.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω) Α vs true →
+      Values.EndableDying D Δ (Env.hctx (Γ.killSet Alpha) Ω) Α vs
   | [], _, _, _ => by simp only [Values.EndableDying]
   | w :: tl, _, hr, hwf => by
       simp only [Values.EndableDying]
@@ -477,8 +476,10 @@ theorem Env.ReorgInvariant.endableDying {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hr : EnvRead Ω ⟨i, []⟩ p.2 :=
     .base (by simp only [Env.lookup, hi, Option.map_some]) (.base rfl rfl)
   exact (Value.endableDying_of_read hinv hfacts p.2 ⟨_, hr⟩
-    (hinv.wellFormed.bindingsWf p hp)).mono_live (Env.extend_le_hctx _ _)
-    (fun _ h => BC.LftDead.hctx_iff.mp h) (fun x h => (Env.hctx_live_iff _ _ x).mpr h)
+    (hinv.wellFormed.bindingsWf p hp)).mono_live (Env.hctx_le_hctx _ _)
+    (fun _ h => Iff.rfl.mpr h)
+    (fun x h => (Env.hctx_live_iff _ _ x).mpr
+      ((BC.LftCtx.extend_nil_live _ _ x).mpr ((Env.hctx_live_mem_iff _ _ x).mp h)))
     (subset_refl _)
 
 end BorrowCheck.LLBCA

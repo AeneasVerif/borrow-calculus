@@ -93,11 +93,11 @@ theorem TyVarCtx.WellFormed.extend_nil_iff_any {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact TyVarCtx.WellFormed.extend_nil_iff fun x hx => by
     simpa using (List.mem_filter.mp hx).2
 
-/-- Environment well-formedness only depends on `Env.wfCtx Γ Ω`, besides the type-variable
+/-- Environment well-formedness only depends on `Env.hctx Γ Ω`, besides the type-variable
     context. -/
-theorem Env.WellFormed.congr_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
+theorem Env.WellFormed.congr_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ₁ Ω allowDead)
-    (hext : Env.wfCtx Γ₁ Ω = Env.wfCtx Γ₂ Ω)
+    (hext : Env.hctx Γ₁ Ω = Env.hctx Γ₂ Ω)
     (hty : TyVarCtx.WellFormed D Δ Γ₂) : Env.WellFormed D Δ Γ₂ Ω allowDead where
   declsWf := h.declsWf
   tyVarsWf := hty
@@ -117,25 +117,17 @@ theorem Env.WellFormed.congr_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂
   symbolicConditionalAgreement := h.symbolicConditionalAgreement
   conditionalAgreement := h.conditionalAgreement
 
-/-- Environment well-formedness only depends on `Γ ∪ {hidden(Ω), ∅}`, besides the
-    type-variable context (through `Env.wfCtx_eq_extend`). -/
-theorem Env.WellFormed.congr_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : BC.LftCtx}
-    {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ₁ Ω allowDead)
-    (hext : Γ₁.extend Ω.hidden [] = Γ₂.extend Ω.hidden [])
-    (hty : TyVarCtx.WellFormed D Δ Γ₂) : Env.WellFormed D Δ Γ₂ Ω allowDead :=
-  h.congr_wfCtx (by rw [Env.wfCtx_eq_extend, Env.wfCtx_eq_extend, hext]) hty
-
 /-- With the hidden lifetimes of `Ω` unknown to `Γ`, environment well-formedness in `Γ` and in
     `Γ ∪ {hidden(Ω), ∅}` coincide. -/
 theorem Env.WellFormed.extend_hidden_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) :
     Env.WellFormed D Δ (Γ.extend Ω.hidden []) Ω allowDead ↔ Env.WellFormed D Δ Γ Ω allowDead := by
-  have hext := Env.wfCtx_extend_hidden Γ Ω
+  have hext := Env.hctx_extend_hidden Γ Ω
   constructor
   · intro h
-    exact h.congr_wfCtx hext ((TyVarCtx.WellFormed.extend_nil_iff hX).mp h.tyVarsWf)
+    exact h.congr_hctx hext ((TyVarCtx.WellFormed.extend_nil_iff hX).mp h.tyVarsWf)
   · intro h
-    exact h.congr_wfCtx hext.symm ((TyVarCtx.WellFormed.extend_nil_iff hX).mpr h.tyVarsWf)
+    exact h.congr_hctx hext.symm ((TyVarCtx.WellFormed.extend_nil_iff hX).mpr h.tyVarsWf)
 
 /-- Extending twice with the hidden lifetimes of `Ω` is extending once. -/
 theorem BC.LftCtx.extend_hidden_idem (Γ : BC.LftCtx) (Ω : Env) :
@@ -279,17 +271,6 @@ theorem BC.Subtype.hctx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_left _ hx))
     (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_right _ hx))
     hw₀ hc₀ hc₁ h
-
-/-- BC subtyping in `Γ` holds in `Env.wfCtx Γ Ω` when the types do not mention a hidden lifetime
-    of `Ω` (twin: `BC.Subtype.hctx_of_not_mem`). -/
-theorem BC.Subtype.wfCtx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
-    (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
-    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
-    (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
-    BorrowCheck.BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ τ₀ τ₁ := by
-  rw [Env.wfCtx_eq_extend]
-  exact BC.Subtype.extend_nil_of_not_mem hD h₀ h₁ hw₀ hc₀ hc₁ h
 
 /-- BC forgettability in `Γ` holds in `Γ ∪ {X, ∅}` when the type does not mention a lifetime of
     `X` (`Forgettable.keep`). -/

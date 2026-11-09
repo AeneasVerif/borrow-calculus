@@ -1,8 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -56,10 +55,8 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet}
     {allowDead : Bool} {Ξ Γv W : BC.LftCtx}
     {v : Value} {target : BC.Value}
-    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
-      BC.LftDead (Γ.killSet Alpha) (some α))
-    (hlive : ∀ α, BC.LftLive (Γ.killSet Alpha) α → BC.LftLive Ξ α)
-    (hW : BC.Ctx.Le W (Γ.killSet Alpha))
+    (hWΞ : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead W (some α))
+    (hdW : ∀ a, BC.LftDead W a → BC.LftDead (Γ.killSet Alpha) a)
     (hvalid : v.AllValidLifetimes Γv)
     (hwf : v.WellFormed D Δ W Α allowDead)
     (hend : v.toBC.EndLifetimes D (Γ.killSet Alpha) target) :
@@ -239,7 +236,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : ¬ BC.LftLive Ξ α₀
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=
-            .leDead (hdead α₀ fun h => hα₀ (hlive α₀ h)) (hW.lftLe hwf.1)
+            hdW _ ((hWΞ α₀ hα₀).leDead hwf.1)
           have hend' :
               BC.Value.EndLifetimes D (Γ.killSet Alpha)
                 (.shrBorrow α τ) target := by
@@ -310,10 +307,8 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
 
 private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool} {Ξ Γv W : BC.LftCtx}
-    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
-      BC.LftDead (Γ.killSet Alpha) (some α))
-    (hlive : ∀ α, BC.LftLive (Γ.killSet Alpha) α → BC.LftLive Ξ α)
-    (hW : BC.Ctx.Le W (Γ.killSet Alpha)) :
+    (hWΞ : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead W (some α))
+    (hdW : ∀ a, BC.LftDead W a → BC.LftDead (Γ.killSet Alpha) a) :
     ∀ (bl : List (Binder × Value)),
       (∀ p ∈ bl, p.2.AllValidLifetimes Γv) →
       (∀ p ∈ bl, p.2.WellFormed D Δ W ∅ allowDead) →
@@ -344,7 +339,7 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
           | cons hhead htail =>
               exact .cons
                 ⟨hhead.1,
-                  BC.Value.EndLifetimes.endHardShrBorrows_left hdead hlive hW
+                  BC.Value.EndLifetimes.endHardShrBorrows_left hWΞ hdW
                     (hvalid (.named x, value) (by simp))
                     (hbindingsWf (.named x, value) (by simp))
                     hhead.2⟩
@@ -359,20 +354,23 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {target : BC.Env}
-    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
+    (_hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
     (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) true)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
     BC.Env.EndLifetimes D (Γ.killSet Alpha)
-      (Ω.endHardShrBorrows (Env.wfCtx (Γ.killSet Alpha) Ω)).toBC target := by
+      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)).toBC target := by
   cases target with
   | mk targets =>
       unfold Env.toBC at hend ⊢
       rw [Env.curFrame_bindings_endHardShrBorrows]
-      exact bindingsToBC_endHardShrBorrows_endLifetimes (allowDead := true) hdead
-        (fun α h => (BC.LftCtx.extend_nil_live _ _ α).2 (Or.inl h))
-        (BC.Ctx.Le.extend_nil _ Ω.hidden)
+      exact bindingsToBC_endHardShrBorrows_endLifetimes (allowDead := true)
+        (fun _ h => .mem h)
+        (fun a h => by
+          cases h with
+          | mem hn => exact .mem fun hl => hn ((Env.hctx_live_mem_iff _ _ _).2 (.inl hl))
+          | empty => exact .empty)
         Ω.curFrame.bindings
         (fun p hp => hvalid p (Env.mem_bindings_of_mem_curFrame hp))
         (fun p hp => hwf.bindingsWf p (Env.mem_bindings_of_mem_curFrame hp))

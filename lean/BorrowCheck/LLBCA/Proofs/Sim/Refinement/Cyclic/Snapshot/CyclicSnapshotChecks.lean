@@ -421,13 +421,35 @@ theorem Value.cyclicSnapshot_hiddenChecks
   rw [v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook)]
   exact hwf.2.2.1 x v hmem
 
+/-- The type-variable payloads of a snapshot are frozen wherever the source's are: a payload
+    snapshot keeps it frozen (`Value.cyclicSnapshot_frozen`). The restatement, upstream, of
+    `Call.snapshot_var_frozen`. -/
+theorem Value.cyclicSnapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {bases : SnapTable} {hidden : Bool} {v : Value} {Α : BC.LftSet}
+    (hD : D.WellFormed) (hb : v.SnapshotBounds D Δ Γ Α bases)
+    (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α))
+    (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ₀) :
+    ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden Α) Q (.var name w) →
+      w.Frozen Γ₀ := by
+  intro Q name w hr
+  obtain ⟨old, hold, hshape⟩ := hrel.read_back hr
+  obtain ⟨payload, rfl, hpayload⟩ := hshape.invert_back
+  obtain ⟨out, hread, hstar⟩ := hold.cyclicSnapshot bases hidden Α
+  simp only [Value.cyclicSnapshot] at hstar
+  rw [Value.RealizedStar.inv_var hstar] at hread
+  have heq := hread.det hr
+  simp only [Value.var.injEq, true_and] at heq
+  rw [← heq]
+  have hpb := (hb.subread hold).subread (Read.var rfl rfl (.base rfl rfl))
+  exact payload.cyclicSnapshot_frozen bases _ _ (hpb.viewsFrozen hD) (hvars hold)
+
 /-- Local source bounds and same-binding partners produce a checked pass
     together with its complete invariant, using ordinary base lowering. -/
 theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hb : v.SnapshotBounds D Δ (Env.wfCtx Γ Ω) ∅ bases)
+    (hb : v.SnapshotBounds D Δ (Env.hctx Γ Ω) ∅ bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p_0 τ_p τ_c_0 τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
@@ -443,21 +465,24 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hv := hΩ.bindingsWf _ hmem
   have hr := v.cyclicSnapshot_repr false hΩ.declsWf hv hb
   have hw := v.cyclicSnapshot_wellFormed false hΩ.declsWf hv hb (fun h => nomatch h)
-  have hal := hΩ.allLive_read_wfCtx hroot
+  have hal := hΩ.allLive_read_hctx hroot
   have hsv := v.cyclicSnapshot_allValid false ∅ hal
     (Value.snapshot_lives_of_partners hΩ.declsWf (hv.weak hΩ.declsWf) hal hb hp)
   have hob := (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1
   obtain ⟨hanc, hnamed⟩ :=
     Value.cyclicSnapshot_hiddenChecks bases hinv hget
   have hanon : b = .anon →
-      Forgettable D Δ (Env.wfCtx Γ Ω) ∅ false (v.cyclicSnapshot bases false ∅) :=
-    fun hba => hr.forgettable_lower hΩ.declsWf hob hv hw hsv
+      Forgettable D Δ (Env.hctx Γ Ω) ∅ false (v.cyclicSnapshot bases false ∅) :=
+    fun hba => hr.forgettable_lower hΩ.declsWf hob hv hw hsv (hb.hiddenLive_cyclicSnapshot _ _)
       (hinv.core.anonDroppable hmem hba)
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases false ∅) := by
     refine ⟨b, v, hget, hw, hsv,
-      hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead_wfCtx hroot),
-      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead_wfCtx hroot), hanon, ?_,
-      Value.hidden_cyclicSnapshot_selfref bases ∅ v, hanc, hnamed⟩
+      hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead_hctx hroot),
+      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead_hctx hroot), hanon, ?_,
+      Value.hidden_cyclicSnapshot_selfref bases ∅ v, hanc, hnamed,
+      Value.cyclicSnapshot_var_frozen hΩ.declsWf hb hr fun hq =>
+        (show Env.VarPayloadsFrozen Γ Ω by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
+          _ hmem hq⟩
     intro _ hsrc
     have hclosed : Ω.ClosedCycles := by
       have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
@@ -481,7 +506,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hb : v.SnapshotBounds D Δ (Env.wfCtx Γ Ω) ∅ bases)
+    (hb : v.SnapshotBounds D Δ (Env.hctx Γ Ω) ∅ bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p_0 τ_p τ_c_0 τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
@@ -494,7 +519,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases)
+    (htable : Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases)
     (hlook : Ω.lookup i = some v) :
     DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by

@@ -7,8 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 /-! # `hidden_wf_end` across the runtime steps of `Reorg-EndLifetimes`

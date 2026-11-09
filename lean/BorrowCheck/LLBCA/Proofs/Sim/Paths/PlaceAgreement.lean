@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

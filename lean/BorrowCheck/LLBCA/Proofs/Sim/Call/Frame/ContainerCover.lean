@@ -195,7 +195,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.IsContentContainer.childAt_ne_bot {y c : 
 def Env.GiveBackCover (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : List Lifetime)
     (Ω₁ : Env) (π_w : Path) (v_w : Value) : Prop :=
   (∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-    Env.OuterRevealedCoveredAt D Δ Ξ X Ω₁ ∧
+    Env.OuterRevealedCoveredAt D Δ Ξ X (Ξ.extend X []) Ω₁ ∧
     ∀ x root, (BC.Binder.named x, root) ∈ Ω₁.outFrames.bindings → Read root π_w.projs v_w →
       ¬ root.VisibleAlong π_w.projs ∧
         ((∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ X) ∨ v_w.EscapedAt root π_w.projs)

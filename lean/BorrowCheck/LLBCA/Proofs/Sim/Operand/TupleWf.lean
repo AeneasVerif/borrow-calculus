@@ -332,12 +332,12 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     exact BC.LftCtx.extend_nil_congr Γ (fun a => by
       simp [Env.hidden_consAnon, Env.hidden_consAnonList, Value.hidden,
         Values.hidden_eq_flatMap, or_comm])
-  have hW : Env.wfCtx Γ (Env.consAnon (.tuple vs) Ω) =
-      Env.wfCtx Γ (Env.consAnonList vs.reverse Ω) :=
-    Env.wfCtx_congr (Env.hctx_consAnon_tuple Γ vs Ω)
+  have hW : Env.hctx Γ (Env.consAnon (.tuple vs) Ω) =
+      Env.hctx Γ (Env.consAnonList vs.reverse Ω) :=
+    id (Env.hctx_consAnon_tuple Γ vs Ω)
   have hpairs : (Env.consAnon (.tuple vs) Ω).ReservedPairs D Δ
-      (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) := by
-    apply hwf.toWellFormed.reservedPairs_wfCtx.relocate
+      (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) := by
+    apply hwf.toWellFormed.reservedPairs_hctx.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_tuple_to_stack' hr (by
         intro he
@@ -347,7 +347,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_stack_to_tuple hr
       exact ⟨π', hr'⟩
-  have hwt : Values.WellFormed D Δ (Env.wfCtx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
+  have hwt : Values.WellFormed D Δ (Env.hctx Γ (Env.consAnonList vs.reverse Ω)) ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((.anon : Binder), vs[i])

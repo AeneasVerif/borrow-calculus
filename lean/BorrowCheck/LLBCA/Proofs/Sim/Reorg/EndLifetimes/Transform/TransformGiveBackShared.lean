@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -15,6 +13,7 @@ structure Value.SharedTransform
   sourceWf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ Α true
   targetWf : ∃ Α : BC.LftSet, target.WellFormed D Δ Γ Α true
   shape : target.toBC.shape = source.toBC.shape
+  hiddenLive : source.HiddenLive Γ → target.HiddenLive Γ
   sharedView : ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
     BC.Ctx.Le Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
@@ -25,11 +24,7 @@ structure Value.SharedTransform
     PlaceEval Γ Ω π source P (.deref δ) out π_out →
     ∃ out' π',
       PlaceEval Γ Ω π target P (.deref δ) out' π' ∧
-      (∀ {Α : BC.LftSet}, out.WellFormed D Δ Γ Α true →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ)
+      Value.PlaceKept D Δ Γ out out'
 theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
@@ -39,6 +34,7 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
   sourceWf := ⟨Α, h.sourceWf⟩
   targetWf := ⟨Α, h.targetWf⟩
   shape := (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed).toShape
+  hiddenLive := h.hiddenLive
   sharedView := h.sharedView
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
@@ -52,11 +48,12 @@ theorem Value.SharedTransform.refl {Δ : TyVarCtx}
   sourceWf := ⟨Α, hwf⟩
   targetWf := ⟨Α, hwf⟩
   shape := rfl
+  hiddenLive := id
   sharedView := fun hΓ hview => hview
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     exact ⟨out, π_out, hpe,
-      fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+      Value.PlaceKept.refl _⟩
 }
 
 theorem Value.SharedTransform.trans {Δ : TyVarCtx}
@@ -67,6 +64,7 @@ theorem Value.SharedTransform.trans {Δ : TyVarCtx}
   sourceWf := h₀₁.sourceWf
   targetWf := h₁₂.targetWf
   shape := h₁₂.shape.trans h₀₁.shape
+  hiddenLive := fun hl => h₁₂.hiddenLive (h₀₁.hiddenLive hl)
   sharedView := fun hΓ hview =>
     h₁₂.sharedView hΓ (h₀₁.sharedView hΓ hview)
   placeDeref := by
@@ -75,10 +73,7 @@ theorem Value.SharedTransform.trans {Δ : TyVarCtx}
       h₀₁.placeDeref hlive hpe
     obtain ⟨out', π', hpe₂, hpres₂⟩ :=
       h₁₂.placeDeref hlive hpe₁
-    exact ⟨out', π', hpe₂, fun hwf => by
-      obtain ⟨⟨Α_mid, hwfMid⟩, hview₁⟩ := hpres₁ hwf
-      obtain ⟨hwfOut, hview₂⟩ := hpres₂ hwfMid
-      exact ⟨hwfOut, fun hview => hview₂ (hview₁ hview)⟩⟩
+    exact ⟨out', π', hpe₂, hpres₁.trans hpres₂⟩
 }
 
 theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
@@ -117,8 +112,9 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     exact (hcompat (hsourceWf.weak hD)).2.toShape.symm
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
-    targetWf := hsteps.wellFormed hD ⟨Α, hsourceWf⟩
+    targetWf := hsteps.wellFormed_of_hiddenLive hD ⟨Α, hsourceWf⟩ hHL
     shape := hshape
+    hiddenLive := fun hl η hη => hl η (hsteps.hidden_subset η hη)
     sharedView := by
       intro Δ τ hΓΔ hview
       exact hsteps.sharedSubtype_of_le hD hΓΔ
@@ -128,8 +124,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
         hsteps.placeEval_sameEnv hpe (Or.inr ⟨δ, rfl⟩) π
       exact ⟨out', π', hpe',
-        fun hwf => ⟨hstepsOut.wellFormed hD ⟨_, hwf⟩,
-          fun hview => hstepsOut.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩
+        hstepsOut.placeKept hD⟩
   }
 
 private theorem Value.returnBorrow_sharedView {Δ : TyVarCtx}
@@ -251,6 +246,7 @@ theorem Value.SharedTransform.returnBorrow {Δ : TyVarCtx}
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := hshape
+  hiddenLive := fun _ η hη => by simp [Value.hidden] at hη
   sharedView :=
     Value.returnBorrow_sharedView
       hD hfixed hb hshape hcore hsourceWf htargetWf
@@ -264,7 +260,7 @@ theorem Value.SharedTransform.returnBorrow {Δ : TyVarCtx}
         subst out
         exact ⟨.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c,
           π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun hwf hHL => ⟨⟨Α, htargetWf⟩, by intro η hη; simp [Value.hidden] at hη,
             fun hview =>
               Value.returnBorrow_sharedView
                 hD hfixed hb hshape hcore hsourceWf htargetWf
@@ -517,6 +513,10 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     cases vis_l with
     | true => exact ⟨Α, htargetWf⟩
     | false => exact ⟨Α, htargetWf⟩
+  hiddenLive := fun _ => by
+    cases vis_l with
+    | true => exact fun η hη => hcurHL η (hseq.subtypeSteps.hidden_subset η hη)
+    | false => exact fun η hη => hcurHL η (hseq.subtypeSteps.hidden_subset η hη)
   shape := by
     /- BC's shape function erases a mutable-loan wrapper, so this holds for a
        visible and for a hidden source loan alike, and whether
@@ -553,14 +553,17 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
         subst out
         refine ⟨if vis_l then Value.fakeMutLoan β target else target, π,
           .base hP rfl,
-          fun hwf => ⟨?_,
+          fun hwf hHL => ⟨?_, ?_,
             fun hview =>
               Value.returnMutLoan_sharedView
                 hD hcurrentWf hcurHL htargetWf hseq hto
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
-        cases vis_l with
-        | true => exact ⟨Α, htargetWf⟩
-        | false => exact ⟨Α, htargetWf⟩
+        · cases vis_l with
+          | true => exact ⟨Α, htargetWf⟩
+          | false => exact ⟨Α, htargetWf⟩
+        · cases vis_l with
+          | true => exact fun η hη => hcurHL η (hseq.subtypeSteps.hidden_subset η hη)
+          | false => exact fun η hη => hcurHL η (hseq.subtypeSteps.hidden_subset η hη)
     | derefBox hsource hP hinner => cases hsource
     | derefPinnedMutBorrow hsource => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
@@ -687,6 +690,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by simp [Value.toBC, BC.Value.shape]
+  hiddenLive := fun _ η hη => by simp [Value.hidden] at hη
   sharedView :=
     Value.killShrBorrow_sharedView
       hD hfixed hsourceWf htargetWf
@@ -699,7 +703,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.deadShrBorrow none τ₀ τ_b,
-          π, .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          π, .base hP rfl, fun hwf hHL => ⟨⟨Α, htargetWf⟩, by intro η hη; simp [Value.hidden] at hη,
             fun hview => Value.killShrBorrow_sharedView
               hD hfixed hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩

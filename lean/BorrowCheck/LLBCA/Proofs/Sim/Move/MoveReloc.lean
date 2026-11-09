@@ -1727,19 +1727,19 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               Γ.extend Ω.hidden [] :=
             BC.LftCtx.extend_nil_congr Γ
               (Env.mem_hidden_move hlook hreadV.toRead hwrite (by simp [Value.hidden]))
-          have hW : Env.wfCtx Γ (Env.consAnon v (Ω.update i out)) = Env.wfCtx Γ Ω :=
-            Env.wfCtx_congr (Env.hctx_move Γ hlook hreadV.toRead hwrite (by simp [Value.folds]))
-          have hwfOld : old.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hW : Env.hctx Γ (Env.consAnon v (Ω.update i out)) = Env.hctx Γ Ω :=
+            id (Env.hctx_move Γ hlook hreadV.toRead hwrite (by simp [Value.folds]))
+          have hwfOld : old.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.hctx_iff.mp <| hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfMoved : v.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hwfMoved : v.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfOut : out.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hwfOut : out.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by
                 rw [← hto] at hcompat
@@ -1790,7 +1790,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             · exact hwfMoved
             · -- `Value.WellFormed`'s trailing mode argument makes the motive
               -- no longer first-order inferable, so it is given explicitly.
-              exact update_forall (P := fun w => w.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+              exact update_forall (P := fun w => w.WellFormed D Δ (Env.hctx Γ Ω) ∅)
                 hget hwf.bindingsWf hwfOut entry hmem
           · rw [hW]
             intro π_l vis ℓ α_l₀ α_l τ_f τs hloan

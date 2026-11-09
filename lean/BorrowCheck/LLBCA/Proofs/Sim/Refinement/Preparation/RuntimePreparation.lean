@@ -15,7 +15,7 @@ theorem MatchPreparation.shared_image_bound_le
     {pre : Path} {v : Value} {τ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hΓ : BC.Ctx.Le (Env.wfCtx Γ Ω) Γr)
+    (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
     (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γr v.toBC τ) :
     ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γr w.toBC τ := by
   induction h generalizing v with
@@ -31,12 +31,12 @@ theorem MatchPreparation.shared_image_bound_le
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have hww := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
-      rw [h.refinement.wfCtx_eq hwf.declsWf] at hww
+      simp only [h.refinement.hctx_eq hwf.declsWf] at hww
       exact ⟨w, hr', ((hv.toBC_shared hwf.declsWf hvw hww).mono hΓ).transRule hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hΓ hr hs
-      exact ih₂ hi (by rw [h₁.refinement.wfCtx_eq hinv.core.wellFormedAndLive.declsWf]; exact hΓ)
+      exact ih₂ hi (by rw [h₁.refinement.hctx_eq hinv.core.wellFormedAndLive.declsWf]; exact hΓ)
         hr' hs'
 
 /-- Physical transparent entries only. Cyclic jumps deliberately have no
@@ -157,7 +157,7 @@ theorem MatchPreparation.rebuild_transparent
     (he : v.preparationChild = some (e, child))
     (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ child' σ) :
     ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w σ := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ c, v.preparationChild = some (e, c)) :
       ∃ c, w.preparationChild = some (e, c) := by
     obtain ⟨c, hc⟩ := hp
@@ -302,7 +302,7 @@ theorem MatchPreparation.rebuild_sharedTransparent
     (he : v.sharedPreparationChild = some (e, child))
     (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γr child' σ) :
     ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w σ := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ c, v.sharedPreparationChild = some (e, c)) :
       ∃ c, w.sharedPreparationChild = some (e, c) := by
     obtain ⟨c, hc⟩ := hp
@@ -324,7 +324,7 @@ theorem MatchPreparation.read_mutBorrow
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α promise₀ promise v)) :
     ∃ w, EnvRead Ω' π (.mutBorrow ℓ α₀ α promise₀ promise w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise₀ promise c) :
       ∃ c, w = .mutBorrow ℓ α₀ α promise₀ promise c := by
     obtain ⟨c, rfl⟩ := hp
@@ -346,7 +346,7 @@ theorem MatchPreparation.read_pinnedMutBorrow
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current v)) :
     ∃ w, EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c) :
       ∃ c, w = .pinnedMutBorrow ℓ α₀ β_c promise₀ promise current c := by
     obtain ⟨c, rfl⟩ := hp
@@ -463,13 +463,13 @@ theorem MatchPreparation.rebuild_tuple
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hΓ : BC.Ctx.Le (Env.wfCtx Γ Ω) Γr)
+    (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
     (hr : EnvRead Ω pre (.tuple values))
     (hs : SharedSubtypeVT D Δ Γr (.tuple values) (.tuple types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
     (hs' : SharedSubtypeVT D Δ Γr child new) :
     ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w (.tuple (types.set i new)) := by
-  have hinit {v w} (h : InitialViews D Δ Γ v w) (hp : ∃ vs, v = .tuple vs) :
+  have hinit {Γ' v w} (h : InitialViews D Δ Γ' v w) (hp : ∃ vs, v = .tuple vs) :
       ∃ ws, w = .tuple ws := by
     obtain ⟨vs, rfl⟩ := hp
     obtain ⟨ws, rfl, hvs⟩ := h.invert
@@ -552,13 +552,13 @@ theorem MatchPreparation.rebuild_cons
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hΓ : BC.Ctx.Le (Env.wfCtx Γ Ω) Γr)
+    (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
     (hr : EnvRead Ω pre (.adt T n cons αs τs values ηs ζ φ))
     (hs : SharedSubtypeVT D Δ Γr (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
     (hs' : SharedSubtypeVT D Δ Γr child new) :
     ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w (.cons T n σs (types.set i new)) := by
-  have hinit {v w} (h : InitialViews D Δ Γ v w)
+  have hinit {Γ' v w} (h : InitialViews D Δ Γ' v w)
       (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ ∧ v.FoldedHidden D) :
       ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ ∧ w.FoldedHidden D := by
     obtain ⟨q, as, vs, ηs, ζ, φ, rfl, hfh⟩ := hp
@@ -582,7 +582,7 @@ theorem MatchPreparation.rebuild_cons
         · cases hflip
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+  obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead_hctx hr
   obtain ⟨w, hroot, q, as, ws, ηs', ζ', φ', rfl, hfh⟩ :=
     h.read_property hinit hcyc hr ⟨cons, αs, values, ηs, ζ, φ, rfl, hw.foldedHidden⟩
   obtain ⟨w', hroot', hsold⟩ := h.shared_observation_le hinv hΓ hr hs

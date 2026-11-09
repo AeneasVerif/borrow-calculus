@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
@@ -125,7 +126,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty]
-    · rw [Env.wfCtx_of_hidden_nil hh]
+    · rw [Env.hctx_of_hidden_nil hh]
       intro p hp
       simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
         List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -171,7 +172,6 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
           simp [conditionalFixtureEnv, Env.bindings,
             conditionalFixtureHead, Value.AllValidLifetimes]
   have hpin : Env.HiddenPinned .empty (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
-    refine Env.HiddenPinned.iff_pre.mpr ?_
     intro x v hm
     cases wrapped <;>
       simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
@@ -184,6 +184,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
+    rcases conditionalFixture_read hr with h | h | h | h <;> cases h) ?_
   refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,
     fun x root Q₀ e R y c u hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem,

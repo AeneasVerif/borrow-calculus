@@ -21,8 +21,6 @@ public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
 public import BorrowCheck.LLBCA.Proofs.Anchors
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -184,13 +182,13 @@ theorem BC.Ctx.Le.extend_anchor {Γ Γ' : LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ')
 
 /-- `HiddenLive Γ v`: every hidden lifetime of `v` is live in `Γ`. A proof-side premise: it
     holds in every context extended by the hidden lifetimes of the environment `v` is read in
-    (`Γ ∪ {hidden(Ω), ∅}`), where no field context of a folded value revives a lifetime. -/
+    (`Γ^Ω`), where no field context of a folded value revives a lifetime. -/
 def Value.HiddenLive (Γ : LftCtx) (v : Value) : Prop := ∀ η ∈ v.hidden, η ∈ Γ.live
 
 /-- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §§1–3, 7). **False in general.** Supplies
     the premise `Value.HiddenLive Γ v` (every hidden lifetime of `v` live in `Γ`) at the call
     sites that do not thread it yet; each such site calls it explicitly. The premise holds in
-    `Γ ∪ {hidden(Ω), ∅}` for a value read in `Ω` (`EnvRead.hidden_subset`); the remaining
+    `Γ^Ω` for a value read in `Ω` (`EnvRead.hidden_subset`); the remaining
     callers are generic lemmas whose own callers have not been restated with it. -/
 theorem Value.HiddenLive.unthreaded (Γ : LftCtx) (v : Value) : v.HiddenLive Γ := sorry
 

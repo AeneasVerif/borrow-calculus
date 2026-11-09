@@ -6,7 +6,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverBC
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Basic facts on anchors, reachability and the hidden extension `Γ^Ω`
@@ -56,49 +55,7 @@ theorem Env.HiddenWf.revealFree {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf 
     · obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hs
       exact ⟨ζ, hζ, .tail hr (Env.anchorStep_iff.mpr hp)⟩
 
-/-! ### `Γ^Ω` of an already extended context -/
-
-/-- Extending first with the hidden lifetimes of `Ω` does not change `Γ^Ω`: the same live
-    lifetimes, frozen lifetimes and constraints. -/
-theorem Env.hctx_extend_hidden (Γ : BC.LftCtx) (Ω : Env) :
-    Env.hctx (Γ.extend Ω.hidden []) Ω = Env.hctx Γ Ω := by
-  have hlive : ∀ x, x ∈ (Γ.extend Ω.hidden []).live ∨ x ∈ Ω.hidden ↔ x ∈ Γ.live ∨ x ∈ Ω.hidden :=
-    fun x => by rw [BC.LftCtx.extend_nil_live]; tauto
-  apply BC.LftCtx.ext
-  · ext x
-    simp only [Env.hctx_live, Finset.mem_union, List.mem_toFinset]
-    exact hlive x
-  · rw [Env.hctx_frozen, Env.hctx_frozen, Env.frz, Env.frz, BC.LftCtx.extend_nil_frozen]
-  · ext c
-    simp only [Env.mem_hctx_constraints, BC.LftCtx.mem_extend_nil_constraints', hlive]
-
-/-- **`Γ^Ω` is idempotent** (`reports/bc3-stage6-classification.md`, F2): the hidden lifetimes are
-    already live, the anchor pairs already constraints, and `frz` is a closure. -/
-theorem Env.hctx_idem (Γ : BC.LftCtx) (Ω : Env) : Env.hctx (Env.hctx Γ Ω) Ω = Env.hctx Γ Ω := by
-  have hlive : ∀ x, x ∈ (Env.hctx Γ Ω).live ∨ x ∈ Ω.hidden ↔ x ∈ Γ.live ∨ x ∈ Ω.hidden :=
-    fun x => by
-      simp only [Env.hctx_live, Finset.mem_union, List.mem_toFinset]
-      tauto
-  apply BC.LftCtx.ext
-  · ext x
-    simp only [Env.hctx_live, Finset.mem_union, List.mem_toFinset]
-    tauto
-  · ext x
-    rw [Env.hctx_frozen, Env.hctx_frozen]
-    constructor
-    · intro hx
-      rcases Finset.mem_union.mp hx with hx | hx
-      · exact hx
-      · obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hx
-        rcases Finset.mem_union.mp hζ with hζ | hζ
-        · exact Finset.mem_union_right _ (Env.mem_reach.mpr ⟨ζ, hζ, hr⟩)
-        · obtain ⟨ζ₀, hζ₀, hr₀⟩ := Env.mem_reach.mp hζ
-          exact Finset.mem_union_right _ (Env.mem_reach.mpr ⟨ζ₀, hζ₀, hr₀.trans hr⟩)
-    · intro hx
-      exact Finset.mem_union_left _ hx
-  · ext c
-    simp only [Env.mem_hctx_constraints, hlive]
-    tauto
+/-! `Env.hctx_extend_hidden` and `Env.hctx_idem` are in `Proofs/WfCtx.lean`. -/
 
 end BorrowCheck.LLBCA
 

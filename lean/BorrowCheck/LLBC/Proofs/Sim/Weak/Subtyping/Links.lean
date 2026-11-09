@@ -4,8 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Subtyping.Basic
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Contexts
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -84,7 +83,7 @@ theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {Ω Ω' : Env} {i : Nat} {v : Value}
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω.lookup i = some v) :
     ∃ v' Λ, Ω'.lookup i = some v' ∧ Ω.loanSet ⊆ Λ ∧
-      Subtype D Δ (Γ.extend Ω.hidden []) ∅ Λ v v' :=
+      Subtype D Δ (Env.hctx Γ Ω) ∅ Λ v v' :=
   EnvSubtypeAux.lookup_source h hl
 
 theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

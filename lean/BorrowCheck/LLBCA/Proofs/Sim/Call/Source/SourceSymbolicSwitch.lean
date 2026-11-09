@@ -35,12 +35,13 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A guard absent from the saved frames is absent from the BC image of every
     named binding they are transported to. -/
-theorem FrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
-    (h : FrameTransport saved Ω) (hs : s ∉ saved.symbols) :
+theorem FrameTransportOn.toBC_symbols_not_mem {F : Finset Lifetime} {saved Ω : Env}
+    {s : SymbolId} (h : FrameTransportOn F saved Ω) (hs : s ∉ saved.symbols) :
     ∀ q ∈ Ω.bindings, q.1 ≠ .anon → s ∉ q.2.toBC.symbols := by
   have hsaved : ∀ p ∈ saved.bindings, s ∉ p.2.symbols :=
     fun p hp hm => hs (Env.symbols_of_mem hp hm)
-  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ NamedImage ps qs →
+  obtain ⟨ρ, -, hb⟩ := h.bindings
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ (NamedImageR ρ) ps qs →
       (∀ p ∈ ps, s ∉ p.2.symbols) → ∀ q ∈ qs, q.1 ≠ .anon → s ∉ q.2.toBC.symbols := by
     intro ps qs hf
     induction hf with
@@ -51,19 +52,21 @@ theorem FrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
         · rw [BC.Value.symbols_eq_of_skel (hpq.2 (hpq.1 ▸ hn)).1.skel]
           exact fun hm => hps p (List.mem_cons_self ..) (Value.toBC_symbols_subset p.2 hm)
         · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) q' hq' hn
-  exact key h.bindings hsaved
+  exact key hb hsaved
 
 /-- Expansion along a guard absent from the transported BC images keeps them,
     as long as every guard on it selects the expanded branch. -/
-theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
-    (h : FrameTransport Ω₀ Ω) (hs : ∀ p ∈ Ω₀.bindings, p.1 ≠ .anon → s ∉ p.2.toBC.symbols)
+theorem FrameTransportOn.expandFn {F : Finset Lifetime} {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
+    (h : FrameTransportOn F Ω₀ Ω)
+    (hs : ∀ p ∈ Ω₀.bindings, p.1 ≠ .anon → s ∉ p.2.toBC.symbols)
     (hg : ∀ p ∈ Ω.bindings, p.2.GuardsAgree s c) :
-    FrameTransport Ω₀ (Ω.expandFn s c) := by
-  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_⟩
+    FrameTransportOn F Ω₀ (Ω.expandFn s c) := by
+  obtain ⟨ρ, hρ, hb⟩ := h.bindings
+  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ρ, hρ, ?_⟩
   rw [Env.expand_bindings, List.forall₂_map_right_iff]
-  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ NamedImage ps qs →
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ (NamedImageR ρ) ps qs →
       (∀ p ∈ ps, p.1 ≠ .anon → s ∉ p.2.toBC.symbols) → (∀ q ∈ qs, q.2.GuardsAgree s c) →
-      List.Forall₂ (fun p q : Binder × Value => NamedImage p (q.1, q.2.expandFn s c))
+      List.Forall₂ (fun p q : Binder × Value => NamedImageR ρ p (q.1, q.2.expandFn s c))
           ps qs := by
     intro ps qs hf
     induction hf with
@@ -80,10 +83,10 @@ theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
               rw [BC.Value.symbols_eq_of_skel hsk.skel]
               exact hps p (List.mem_cons_self ..) hn)]
           exact hsk
-        · change (q.2.expandFn s c).initLfts = p.2.initLfts
+        · change (q.2.expandFn s c).initLfts = p.2.initLfts.image ρ
           rw [Value.initLfts_expandFn]
           exact (hpq.2 hn).2
-  exact key h.bindings hs hg
+  exact key hb hs hg
 
 /-- Instantiation commutes with expansion along a guard absent from every
     instantiated type variable. -/

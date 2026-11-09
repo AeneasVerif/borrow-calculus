@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Path
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

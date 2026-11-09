@@ -134,7 +134,7 @@ theorem not_notHiding {v c : Value} {Q R : PathElems} {α β : Option Lifetime}
 theorem refl (v : Value) : v.ArbContentsKept v := by
   intro Q' R α β τ_p τ_f c' w' s hQ _ hr hw
   exact .inl ⟨Q' ++ .loan :: R, w', hQ.append (Read.cons_iff.mpr ⟨c', rfl, hr⟩), invis hQ, hw,
-    id, fun h => absurd h Bool.false_ne_true⟩
+    fun _ h => h, fun h => absurd h Bool.false_ne_true⟩
 
 /-- A target with no activated reserved borrow. -/
 theorem of_noArb {v v' : Value}
@@ -171,7 +171,7 @@ theorem lift {v v' c c' : Value} {E E' : PathElem} (hc : v.childAt E = some c)
     (h : c.ArbContentsKept c') : Below v v' E' c' := by
   intro Q' R α β τ_p τ_f d' w' s hQ hR hr hw
   rcases h Q' R α β τ_p τ_f d' w' s hQ hR hr hw with hk | hv
-  · exact .inl (kept_lift hc hc' (fun hf => absurd hf (not_foldedHiding hnf))
+  · exact .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
       (fun h => absurd h Bool.false_ne_true) hk)
   · exact .inr (hinit hv)
 
@@ -179,9 +179,9 @@ theorem lift {v v' c c' : Value} {E E' : PathElem} (hc : v.childAt E = some c)
 theorem same {v v' c : Value} {E : PathElem} (hc : v.childAt E = some c)
     (hc' : v'.childAt E = some c) (hnf : NotFolded v) : Below v v' E c := by
   intro Q' R α β τ_p τ_f d' w' s hQ _ hr hw
-  exact .inl (kept_lift hc hc' (fun hf => absurd hf (not_foldedHiding hnf))
+  exact .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
     (fun h => absurd h Bool.false_ne_true)
-    ⟨Q' ++ .loan :: R, w', hQ.append (Read.cons_iff.mpr ⟨d', rfl, hr⟩), invis hQ, hw, id,
+    ⟨Q' ++ .loan :: R, w', hQ.append (Read.cons_iff.mpr ⟨d', rfl, hr⟩), invis hQ, hw, fun _ h => h,
       fun h => absurd h Bool.false_ne_true⟩)
 
 /-- The activated reserved borrows below a child the target wraps around a value the source
@@ -239,7 +239,7 @@ theorem arbSame {α β α' β' : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Va
     (Value.activatedResBorrow α τ_p β τ_f c).ArbContentsKept
       (.activatedResBorrow α' τ'_p β' τ'_f c) :=
   of_arb rfl (fun R w' _ _ hr hw => .inl ⟨.loan :: R, w', Read.cons_iff.mpr ⟨c, rfl, hr⟩,
-      invis_hidden rfl, hw, fun hH => by
+      invis_hidden rfl, hw, fun _ hH => by
         rcases (hiding_cons (v := .activatedResBorrow α τ_p β τ_f c) (e := .loan) rfl).mp hH
           with hf | hf
         · exact absurd hf (not_foldedHiding fun _ _ _ _ _ _ _ _ h => by cases h)

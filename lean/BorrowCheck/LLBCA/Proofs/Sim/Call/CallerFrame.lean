@@ -53,10 +53,23 @@ private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
   obtain ⟨u, hm, ht⟩ := h hm₁
   exact ⟨u, hm, ht.trans ht₁⟩
 
-/-- Proof-only: `u'` has the BC view up to its layout annotations and the initial lifetimes BC
-    sees of `u`, which is what a callee keeps of a named caller binding (`FrameTransport`). -/
-def NamedView (u u' : Value) : Prop :=
-  BC.Value.skel u'.toBC = BC.Value.skel u.toBC ∧ u'.initLfts = u.initLfts
+/-- Proof-only: `u'` has the BC view up to its layout annotations of `u`, and its initial
+    lifetimes BC sees up to a renaming moving only lifetimes outside `F`, which is what a callee
+    keeps of a named caller binding (`FrameTransportOn`). -/
+def NamedView (F : Finset Lifetime) (u u' : Value) : Prop :=
+  BC.Value.skel u'.toBC = BC.Value.skel u.toBC ∧
+    ∃ ρ : Lifetime → Lifetime, MovesOutside F ρ ∧ u'.initLfts = u.initLfts.image ρ
+
+/-- A lifetime of `F` that is not an initial lifetime of `u` is not one of `u'`. -/
+theorem NamedView.not_mem_initLfts {F : Finset Lifetime} {u u' : Value} (h : NamedView F u u')
+    {a : Lifetime} (haF : a ∈ F) (ha : a ∉ u.initLfts) : a ∉ u'.initLfts := by
+  obtain ⟨ρ, hρ, he⟩ := h.2
+  rw [he]
+  intro hm
+  obtain ⟨b, hb, hba⟩ := Finset.mem_image.mp hm
+  have hb' : ρ b = b := hρ.mem_of_image (hba ▸ haF)
+  rw [hb'] at hba
+  exact ha (hba ▸ hb)
 
 /-- Proof-only result of a call on the caller's current frame: every named
     binding after the call comes from a named binding before it, whose erased view the
@@ -64,26 +77,25 @@ def NamedView (u u' : Value) : Prop :=
     initial lifetimes the callee keeps (`NamedView`), possibly followed by the write, at a visible
     path, of a value satisfying `Pv` (the call's output, written at the destination); the binding
     before that write satisfies `Pb` in the final environment. -/
-def OutcomeCallerFrame (Pv : Value → Prop) (Pb : Env → Value → Prop) (Ω : Env)
-    (out : Outcome) : Prop :=
+def OutcomeCallerFrame (F : Finset Lifetime) (Pv : Value → Prop) (Pb : Env → Value → Prop)
+    (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
   | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
       ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-        ((NamedView u_m u' ∧ Pb Ω' u') ∨
-          ∃ u_c P v, NamedView u_m u_c ∧ Pb Ω' u_c ∧ Pv v ∧ u_c.VisibleAlong P ∧
+        ((NamedView F u_m u' ∧ Pb Ω' u') ∨
+          ∃ u_c P v, NamedView F u_m u_c ∧ Pb Ω' u_c ∧ Pv v ∧ u_c.VisibleAlong P ∧
             Write u_c P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
-    destination — well formed and valid in the caller's context extended with the
-    hidden lifetimes `X` of the environment holding it after the call
-    (`Γ ∪ {hidden(Ω), ∅}`), with the instantiated output type of `f` as BC view
-    under the symbol map `ν`. -/
+    destination — well formed in the caller's context for the environment `Ω` holding it after
+    the call (`Env.hctx Γ Ω`) and valid in `Γ ∪ {hidden(Ω), ∅}`, with the instantiated output
+    type of `f` as BC view under the symbol map `ν`. -/
 def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
     (v : Value) : Prop :=
-  (∃ X : List Lifetime,
-    v.WellFormed D Δ (Γ.extend X []) ∅ ∧ v.AllValidLifetimes (Γ.extend X [])) ∧
+  (∃ Ω : Env,
+    v.WellFormed D Δ (Env.hctx Γ Ω) ∅ ∧ v.AllValidLifetimes (Γ.extend Ω.hidden [])) ∧
     ∀ f_d, D.HasFunDecl f f_d →
       v.toBCWithSymbols ν =
         BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output
@@ -467,27 +479,29 @@ theorem CallerTransport.of_chain {Ωs : Nat → Env} {held : Nat → List Value}
     destination; the overwritten value is pushed as an anonymous binding. -/
 theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Pb : Env → Value → Prop}
     {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
-    (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
+    {F : Finset Lifetime}
+    (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransportOn F Ω_m Ω_r.outFrames)
     (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hvis : Ω_r.popFrame.VisiblePath π) (hv : Pv v)
     (hPb : ∀ {x : String} {u : Value}, (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
       Pb (Ω_dest.pushAnon v_dest) u)
     {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
     ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-      ((NamedView u_m u' ∧ Pb (Ω_dest.pushAnon v_dest) u') ∨
-        ∃ u_c P v, NamedView u_m u_c ∧ Pb (Ω_dest.pushAnon v_dest) u_c ∧ Pv v ∧
+      ((NamedView F u_m u' ∧ Pb (Ω_dest.pushAnon v_dest) u') ∨
+        ∃ u_c P v, NamedView F u_m u_c ∧ Pb (Ω_dest.pushAnon v_dest) u_c ∧ Pv v ∧
           u_c.VisibleAlong P ∧ Write u_c P v u') := by
   obtain ⟨u_c, hmid, hu⟩ := EnvWrite.named_mem_vis hw hvis (Env.pushAnon_named_mem.mp hmem)
+  obtain ⟨ρ, hρ, hcb⟩ := hcallee.bindings
   obtain ⟨⟨b, u_m⟩, hm, hb, hnamed⟩ := forall₂_mem_right
-    (related_curFrame hcallee.frames hcallee.bindings) (Env.popFrame_named_mem hmid)
+    (related_curFrame hcallee.frames hcb) (Env.popFrame_named_mem hmid)
   change b = .named x at hb
   subst hb
   obtain ⟨hto, hin⟩ := hnamed (by simp)
   obtain ⟨u, hu₀, ht⟩ := hargs hm
   refine ⟨u, hu₀, u_m, ht, ?_⟩
   rcases hu with rfl | ⟨P, hvP, hwr⟩
-  · exact Or.inl ⟨⟨hto.skel, hin⟩, hPb hmid⟩
-  · exact Or.inr ⟨u_c, P, v, ⟨hto.skel, hin⟩, hPb hmid, hv, hvP, hwr⟩
+  · exact Or.inl ⟨⟨hto.skel, ρ, hρ, hin⟩, hPb hmid⟩
+  · exact Or.inr ⟨u_c, P, v, ⟨hto.skel, ρ, hρ, hin⟩, hPb hmid, hv, hvP, hwr⟩
 
 end BorrowCheck.LLBCA.Call
 

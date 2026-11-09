@@ -375,14 +375,14 @@ def Env.ForgetRoute (Ω : Env) (π : Path) : Prop :=
         c.ForgetAlong P₂)
 
 /-- **Rows below a bottom, in forgettable contents and in anonymous bindings.** A mutable
-    borrow reached by forgettability keeps its kill-step in `Env.wfCtx Γ Ω`. -/
+    borrow reached by forgettability keeps its kill-step in `Env.hctx Γ Ω`. -/
 theorem Env.ForgetRoute.mutBorrow_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Value} {w : Value}
     (hwf : Ω.WellFormed D Δ Γ allowDead)
-    (hanon : Env.AnonDroppable D Δ (Env.wfCtx Γ Ω) Ω)
+    (hanon : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hroute : Ω.ForgetRoute π) (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    BC.Subtype D Δ.toBC ((Env.wfCtx Γ Ω).kill α) ∅ w.toBC τ_p := by
+    BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill α) ∅ w.toBC τ_p := by
   have hD := hwf.declsWf
   obtain ⟨b, root, hget, hroute⟩ := hroute
   have hl : Ω.lookup π.pos = some root := by
@@ -394,11 +394,11 @@ theorem Env.ForgetRoute.mutBorrow_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         cases hl'
         exact hrd
   have hlive : ∀ {P : PathElems} {x : Value}, Read root P x →
-      ∀ η ∈ x.hidden, η ∈ (Env.wfCtx Γ Ω).live := fun {P} {x} hx η hη =>
-    (Env.wfCtx_live_iff Γ Ω η).mpr
+      ∀ η ∈ x.hidden, η ∈ (Env.hctx Γ Ω).live := fun {P} {x} hx η hη =>
+    (Env.hctx_live_mem_iff Γ Ω η).mpr
       (Or.inr (EnvRead.hidden_subset (π := ⟨π.pos, P⟩) (.base hl hx) η hη))
   rcases hroute with ⟨rfl, hP⟩ | ⟨P₁, e, P₂, y, c, hP, hy, hc, hcP⟩
-  · obtain ⟨Α, hwr⟩ := hwf.wellFormed_read_wfCtx (π := ⟨π.pos, []⟩) (.base hl (.base rfl rfl))
+  · obtain ⟨Α, hwr⟩ := hwf.wellFormed_read_hctx (π := ⟨π.pos, []⟩) (.base hl (.base rfl rfl))
     exact Forgettable.forgetAlong_mutBorrow hD (hanon (List.mem_of_getElem? hget) rfl) hwr
       (hlive (.base rfl rfl)) hP hrd
   · rw [hP] at hrd
@@ -407,11 +407,11 @@ theorem Env.ForgetRoute.mutBorrow_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     obtain ⟨d, hd, hrd'⟩ := Read.cons_iff.mp hrest
     rw [Value.childAt_of_forgetSourceAt hc] at hd
     cases hd
-    obtain ⟨Α, hwy⟩ := hwf.wellFormed_read_wfCtx (π := ⟨π.pos, P₁⟩) (.base hl hy)
+    obtain ⟨Α, hwy⟩ := hwf.wellFormed_read_hctx (π := ⟨π.pos, P₁⟩) (.base hl hy)
     obtain ⟨Α', inside, hfc⟩ := hwy.forgetSource hc
     have hrc : Read root (P₁ ++ [e]) c :=
       Read.append hy (Read.cons_iff.mpr ⟨c, Value.childAt_of_forgetSourceAt hc, .base rfl rfl⟩)
-    obtain ⟨Α'', hwc⟩ := hwf.wellFormed_read_wfCtx (π := ⟨π.pos, P₁ ++ [e]⟩) (.base hl hrc)
+    obtain ⟨Α'', hwc⟩ := hwf.wellFormed_read_hctx (π := ⟨π.pos, P₁ ++ [e]⟩) (.base hl hrc)
     exact Forgettable.forgetAlong_mutBorrow hD hfc hwc (hlive hrc) hcP hrd'
 
 theorem Value.upToFoldedChildAt_of_forgetSourceAt {v c : Value} {e : PathElem}

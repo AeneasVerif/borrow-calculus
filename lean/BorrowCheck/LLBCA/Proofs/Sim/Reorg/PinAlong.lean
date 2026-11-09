@@ -125,6 +125,18 @@ theorem Value.PinAlong.bot_not_mem {v : Value} {P : PathElems} (hpa : v.PinAlong
       cases v with
       | _ => simp [Value.pinChildAt] at hc
 
+theorem Value.PinAlong.var_not_mem {v : Value} {P : PathElems} (hpa : v.PinAlong P) :
+    PathElem.var ∉ P := by
+  induction P generalizing v with
+  | nil => simp
+  | cons e P ih =>
+      obtain ⟨c, hc, hp⟩ := Value.pinAlong_cons.mp hpa
+      simp only [List.mem_cons, not_or]
+      refine ⟨fun he => ?_, ih hp⟩
+      subst he
+      cases v with
+      | _ => simp [Value.pinChildAt] at hc
+
 theorem Value.PinAlong.cycleFreePath {v : Value} {P : PathElems} (hpa : v.PinAlong P) :
     v.CycleFreePath P := by
   induction P generalizing v with

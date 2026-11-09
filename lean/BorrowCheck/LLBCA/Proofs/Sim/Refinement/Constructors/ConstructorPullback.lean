@@ -1204,7 +1204,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
     {αv : Option AdtHeader} {βs : List (Option Lifetime)}
     {τv υs targetFields : List BC.Value}
     {values : List Value} {initial : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.wfCtx Γ₀ Ω = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.hctx Γ₀ Ω = Γ)
     (hr : EnvRead Ω pre (.adt T c cons αv τv values ηs ζ φ))
     (hw : initial.WellFormed D Δ.toBC) (hicl : initial.Closed)
     (hmut : ∀ α v, initial ≠ .mutLoan α v)
@@ -1252,7 +1252,7 @@ set_option maxHeartbeats 600000 in
 theorem SharedSubtypeVT.constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {pre : Path}
     {v : Value} {initial base target : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.wfCtx Γ₀ Ω = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hΓ : Env.hctx Γ₀ Ω = Γ)
     (hr : EnvRead Ω pre v)
     (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
@@ -1273,7 +1273,7 @@ theorem SharedSubtypeVT.constructor_pullback
       exact hready hbase
     have hheadB := hctor.head_of_ne hchanged
     have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-    rw [hΓ] at hvw
+    simp only [hΓ] at hvw
     have hwbF : base.WellFormed D Δ.toBC := hbase.wf_fwd hD (hold.wellFormedWF hD hvw)
     have hlt := (hctor.initial_supportRec hD hwbF.toV).1 Γ hlb
     have hheadT :=
@@ -1283,11 +1283,11 @@ theorem SharedSubtypeVT.constructor_pullback
   · exact ⟨initial, .refl D initial, hold, hready⟩
   have hD := hwf.declsWf
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  rw [hΓ] at hvw
+  simp only [hΓ] at hvw
   have hwF : initial.WellFormed D Δ.toBC := hold.wellFormedWF hD hvw
   have hwtF : target.WellFormed D Δ.toBC := hnew.wellFormedWF hD hvw
-  have hvl := hwf.allLive_read_wfCtx hr
-  rw [hΓ] at hvl
+  have hvl := hwf.allLive_read_hctx hr
+  simp only [hΓ] at hvl
   have hicl : initial.Closed :=
     ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
   have hchanged : target ≠ base := by
@@ -1457,7 +1457,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | fnPtr he ht => cases ht
               | folded he hne hs =>
                   subst v
-                  obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+                  obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
                   obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
                   obtain ⟨a, p', c', b, f', hp, hrest⟩ :=
                     hs.resLoan_initial_projection hD (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
@@ -1514,7 +1514,7 @@ theorem SharedSubtypeVT.constructor_pullback
             | fnPtr he ht => cases ht
             | folded he hne hs =>
                 subst v
-                obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr
+                obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
                 obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
                 exact absurd hs.toShape (by simp [BC.Value.shape])
             | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht

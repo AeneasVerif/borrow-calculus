@@ -5,7 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementBranches
 public import BorrowCheck.BC.Proofs.EndRename
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-! # Evaluation along a layout equivalence
 

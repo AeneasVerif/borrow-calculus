@@ -4,7 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.LayoutBoundary
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -223,7 +222,7 @@ theorem store_held_result_namespace
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
-      Forgettable D Δ (Γ.extend (Env.consAnonList [v] Ω).hidden []) ∅ false old ∧
+      Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v] Ω)) ∅ false old ∧
       Compat D v old ∧ EnvWrite Ω π v Ω_w ∧ Ω.VisiblePath π ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧

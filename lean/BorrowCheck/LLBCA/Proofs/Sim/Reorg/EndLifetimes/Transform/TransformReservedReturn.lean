@@ -600,7 +600,7 @@ theorem Env.returnReserved_mutLoan_target
 
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.mutLoan visible k a₀ a future suffix) →
@@ -623,7 +623,7 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
 
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
       {promise₀ promise : BC.Value} {value : Value},
       EnvRead Ω' π (.mutBorrow k a₀ a promise₀ promise value) →
@@ -791,7 +791,7 @@ theorem Env.returnReserved_cmb_target
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π : Path} {Α_c : BC.LftSet} {visible : Bool} {k : LoanId} {a : Option Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.cyclicMutLoan visible k Α_c a future suffix) →
@@ -809,7 +809,7 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ) :
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
     ∀ {π : Path} {Α_c : BC.LftSet} {k : LoanId} {a : Option Lifetime}
       {promise₀ promise currentType₀ currentType : BC.Value} {value : Value},
       EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType value) →
@@ -930,10 +930,10 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcl : Env.wfCtx Γ Ω = Γ) :
+    (hcl : Env.hctx Γ Ω = Γ) :
     Env.ReservedPairs D Δ Γ Ω' := by
-  have hpairs := hwf.reservedPairs_wfCtx
-  rw [hcl] at hpairs
+  have hpairs := hwf.reservedPairs_hctx
+  simp only [hcl] at hpairs
   apply hpairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=

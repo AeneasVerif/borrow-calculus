@@ -5,7 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.BC.Proofs.SymbolsEnding
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Policy P's pins before a hide
@@ -397,7 +396,8 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
     have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
         (Ω.update π.pos out) := .base hl hwv rfl
     obtain ⟨hr₁, hinv₁, hto₁⟩ :=
-      hinv.pinDeadMutBorrow hget hrr (.of_visibleAlong hva) hsub hw (.inl hlt)
+      hinv.pinDeadMutBorrow hget hrr (.of_visibleAlong hva)
+        (hsub.mono (Env.extend_le_hctx _ _)) hw (.inl hlt)
     have hlt' := EnvWrite.deadMbCount_pin hget hrr hw
     obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hdvp⟩ :=
       ih _ (hn ▸ hlt') _ rfl hinv₁ (hto₁ ▸ hend)

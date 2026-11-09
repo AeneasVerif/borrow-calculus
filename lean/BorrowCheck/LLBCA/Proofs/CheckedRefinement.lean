@@ -10,7 +10,6 @@ public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -21,23 +20,25 @@ open BorrowCheck.BC (LftCtx)
 /-- Check one complete replacement against the source `Ω`. The root is strict;
     named payloads retain their stronger frozen check through `WellFormed`. As in the
     simulation invariant, the local checks, the links and the droppability of an anonymous
-    binding are stated in `Env.wfCtx Γ Ω`, and an outer-frame replacement keeps the
-    lifetimes BC sees, and the initial lifetimes, frozen whenever the replaced value had them
-    frozen (`outer_frozen`). The last three checks keep `hidden_wf`. -/
+    binding are stated in `Env.hctx Γ Ω`, and an outer-frame replacement keeps the
+    lifetimes BC sees, and the initial lifetimes, frozen in `Γ^Ω` whenever the replaced value had
+    them frozen there (`outer_frozen`). The next three checks keep `hidden_wf`; the last keeps
+    `var_frozen`: the type-variable payloads of `v'` are frozen in the stored `Γ`. -/
 @[typst "pcheckbinding" [true, true, true, true, true, true] false]
 def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (i : Nat) (v' : Value) : Prop :=
   ∃ b v, Ω.bindings[i]? = some (b, v) ∧
-    v'.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ false ∧
-    v'.AllValidLifetimes (Env.wfCtx Γ Ω) ∧
-    v'.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω ∧
-    v'.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω ∧
-    (b = .anon → Forgettable D Δ (Env.wfCtx Γ Ω) ∅ false v') ∧
+    v'.WellFormed D Δ (Env.hctx Γ Ω) ∅ false ∧
+    v'.AllValidLifetimes (Env.hctx Γ Ω) ∧
+    v'.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+    v'.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+    (b = .anon → Forgettable D Δ (Env.hctx Γ Ω) ∅ false v') ∧
     (Ω.curFrame.bindings.length ≤ i →
-      v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen →
-      v'.toBC.lifetimes ∪ v'.initLfts ⊆ Γ.frozen) ∧
+      v.toBC.lifetimes ∪ v.initLfts ⊆ (Env.hctx Γ Ω).frozen →
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ (Env.hctx Γ Ω).frozen) ∧
     v'.hidden = v.hidden ∧ v'.AnchorsHidden ∧
-    (∀ x, b = .named x → Ω.hidden.toFinset ∩ v'.toBC.lifetimes = ∅)
+    (∀ x, b = .named x → Ω.hidden.toFinset ∩ v'.toBC.lifetimes = ∅) ∧
+    (∀ {P : PathElems} {name : String} {w : Value}, Read v' P (.var name w) → w.Frozen Γ)
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/
@@ -64,7 +65,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       `outer_revealed_covered` (`reports/bc3-assess-orc-subtype.md` §2.1). -/
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      Subtype D Δ (Env.wfCtx Γ Ω) ∅ Ω.loanSet v v' →
+      Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       i < Ω.curFrame.bindings.length →
@@ -74,8 +75,8 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α : Option Lifetime},
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
-      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ'₀ τ →
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ'₀ τ₀ →
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ'₀ τ →
       Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
@@ -86,7 +87,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω.lookup i = some v →
       CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
       α ≠ none →
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ' →
       BC.SharedSubtype D Δ.toBC Γ τ' τ →
       Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v' →
       CheckBinding D Δ Γ Ω i v' →
@@ -94,10 +95,10 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectRefine D Δ Γ Ω Ω'
   | cyclic : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      CyclicRepr D Δ (Env.wfCtx Γ Ω) v v' →
+      CyclicRepr D Δ (Env.hctx Γ Ω) v v' →
       CheckBinding D Δ Γ Ω i v' →
-      CyclicPairs D Δ (Env.wfCtx Γ Ω) v' →
-      CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) v v' →
+      CyclicPairs D Δ (Env.hctx Γ Ω) v' →
+      CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v v' →
       v'.initLfts ⊆ v.initLfts →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'

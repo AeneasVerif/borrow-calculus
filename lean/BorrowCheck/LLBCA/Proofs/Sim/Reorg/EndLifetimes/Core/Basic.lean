@@ -7,8 +7,6 @@ public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 open scoped Classical

@@ -182,7 +182,7 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.wfCtx (Γ.killSet Alpha) Ω) Ω)
+      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -211,6 +211,6 @@ theorem reorganization_endLifetimes_frameTransport
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
-    (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
+    (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
 
 end BorrowCheck.LLBCA.Call

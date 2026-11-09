@@ -5,8 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RuntimeFramin
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OpaquePayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -18,7 +16,7 @@ def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
     (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
       Ω'.toBCWithSymbols σ' = Ω_r') ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-    FrameTransport Ω.outFrames Ω'.outFrames
+    FrameTransportOn Γ.frozen Ω.outFrames Ω'.outFrames
 
 theorem reorganization_subtype_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
@@ -37,7 +35,7 @@ theorem reorganization_subtype_frameTransport
     exact FrameTransport.refl _
   exact ⟨Ω.withCurFrame bs, Reorg.single (.subtype rfl hs hi.core.wellFormedAndLive.allLive),
     hi, ⟨id, Function.injective_id, (Env.toBCWithSymbols_id _).trans hb⟩,
-    envSubtype_preserves_var_frozen hs hvars, hf⟩
+    envSubtype_preserves_var_frozen hs hvars, hf.toOn _⟩
 
 theorem reorganization_equiv_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx} {Ω : Env}
@@ -46,7 +44,7 @@ theorem reorganization_equiv_frameTransport
     (hle : Γ.Le Γ') (hge : Γ'.Le Γ) :
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ' Ω.toBC :=
   ⟨Ω, Reorg.single (.equiv hle hge rfl), hinv.equiv hle hge,
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransportOn.refl _⟩
 
 theorem reorganization_freshLifetime_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
@@ -55,7 +53,7 @@ theorem reorganization_freshLifetime_frameTransport
     (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.addLive α) Ω.toBC :=
   ⟨Ω, Reorg.single (.freshLifetime hfresh rfl rfl), hinv.addLive hfresh hαX,
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransportOn.refl _⟩
 
 theorem reorganization_addConstraint_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
@@ -86,7 +84,7 @@ theorem reorganization_addConstraint_frameTransport
         exact ⟨τ, ht, hf.mono hfrozenCtx⟩)
       (hinv.hiddenWf.of_live (fun _ ha => ha))
   exact ⟨Ω, Reorg.single (.addConstraint hα hβ rfl rfl), hi,
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransportOn.refl _⟩
 
 theorem reorganization_rename_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
@@ -101,7 +99,7 @@ theorem reorganization_rename_frameTransport
   exact ⟨Ω.substLifetimes σ, Reorg.single (.substLifetimes hinj hfixed rfl rfl), hi,
     ⟨id, Function.injective_id, (Env.toBCWithSymbols_id _).trans hb⟩,
     rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hvars,
-    rename_caller_frameTransport hinv hfixed⟩
+    rename_caller_frameTransportOn hinv hinj hfixed⟩
 
 theorem reorganization_collapse_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
@@ -121,6 +119,7 @@ theorem reorganization_collapse_frameTransport
     Reorg.single (.collapseLifetimes hσ heq hn hfix hαH hβH rfl rfl), hi,
     ⟨id, Function.injective_id, (Env.toBCWithSymbols_id _).trans hb⟩,
     rename_env_var_frozen (fun γ hγ => hfixed γ (hf hγ)) hvars,
-    rename_caller_frameTransport hinv hfixed⟩
+    rename_outFrames_frameTransportOn hinv hfixed
+      (hinv.hidden_image_not_frozen_of_collapse hfix hαH)⟩
 
 end BorrowCheck.LLBCA.Call

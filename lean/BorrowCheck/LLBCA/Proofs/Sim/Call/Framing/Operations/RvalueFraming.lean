@@ -6,8 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 import all BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -30,19 +29,28 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid : (Env.consAnonList [Value.lit none lv'] Ω).hidden =
       (Env.consAnonList [Value.lit q lv] Ω).hidden := by
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
+  have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList [Value.lit none lv'] Ω) :=
+    h.varFrozen.of_consAnonList.consAnonList fun v hv w hw => by
+      simp only [List.mem_singleton] at hv
+      subst hv
+      simp [Call.varPayloads] at hw
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   have hself := Env.selfrefFields_replace_lit (lv' := lv') ⟨hpin, hlinks, hfks⟩
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using
       wf_tail_loanFree hw (by simp [Value.loans]) (by simp [Value.hidden])
-  refine ⟨⟨?_, by rw [Env.wfCtx_eq_extend, hhid]; exact hanon,
+  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ?_
+  have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
+      Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
+    id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
+  refine ⟨⟨?_, by simp only [hW]; exact hanon,
       (houter.stored.consAnonList (held' := [.lit none lv']) (fun _ hp => hp)).toOuterFrozen
         (Env.hctx_frozen_le_of_eq ((Env.hctx_consAnon_of_hidden_nil rfl).trans
           (Env.hctx_consAnon_of_hidden_nil rfl).symm))⟩,
       ?_,
     Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
       ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit, ?_, hself.1, hself.2.1, hself.2.2,
-    horc.consAnonList (held' := [.lit none lv']) (fun _ hp => hp) (fun a => by rw [hhid]),
+    horc.consAnonList (held' := [.lit none lv']) (fun _ hp => hp) (fun a => by rw [hhid]) hW,
     Env.AnchorsContained.consAnon_stack (vals := [.lit q lv])
       (show Env.AnchorsContained Γ (Env.consAnonList [Value.lit q lv].reverse Ω) from hac)
       (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
@@ -282,36 +290,42 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty ho' hinv hvars
       (fun _ h => by cases h)
   have hheld : Env.HeldPinned Γ [Value.box v] Ω' := by
-    rw [Env.HeldPinned.iff_pre] at hp ⊢
-    intro u hu a ha hm
+    have hh : (Env.consAnonList [Value.box v] Ω').hidden = (Env.consAnonList [v] Ω').hidden := by
+      simp only [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
+    have ha : (Env.consAnonList [Value.box v] Ω').anchors = (Env.consAnonList [v] Ω').anchors := by
+      simp only [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]
+    intro u hu a hau hm
     simp only [List.mem_singleton] at hu
     subst hu
-    refine hp v (List.mem_singleton_self _) a (by simpa only [Value.initLfts] using ha) ?_
-    change a ∈ (Env.consAnon (.box v) Ω').hidden at hm
-    change a ∈ (Env.consAnon v Ω').hidden
-    rw [Env.hidden_consAnon] at hm ⊢
-    simpa only [Value.hidden] using hm
+    rw [hh] at hm
+    rw [Env.prot_congr rfl hh ha]
+    exact hp v (List.mem_singleton_self _) a (by simpa only [Value.initLfts] using hau) hm
   obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   have hhw' : Env.HiddenWf Γ (Env.consAnon (.box v) Ω') :=
     Env.HiddenWf.consAnon_congr (v := v) (by simpa [Env.consAnonList] using hhw)
       (by simp only [Value.hidden]) id
   refine ⟨Ω', .box v, .new rfl he rfl,
-    ⟨⟨?_, hanon,
+    ⟨⟨?_, by
+      have hW : Env.hctx Γ (Env.consAnonList [v.box] Ω') = Env.hctx Γ (Env.consAnonList [v] Ω') :=
+        id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
+      simp only [hW]; exact @hanon,
       (houter.stored.consAnonList (held' := [.box v]) (fun _ hp => hp)).toOuterFrozen
         (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_congr Γ (by simp [Value.folds])))⟩,
       ?_, EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
         (wf_consAnon_box hw).toWellFormed, by simpa [Env.consAnonList] using hhw',
       hself.1, hself.2.1, hself.2.2,
       horcV.consAnonList (held' := [.box v]) (fun _ hp => hp)
-        (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]),
+        (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+        (id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))),
       Env.AnchorsContained.consAnon_stack (vals := [v])
         (show Env.AnchorsContained Γ (Env.consAnonList [v].reverse Ω') from hacV)
         (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
         (fun p ⟨u, hu, hpu⟩ => by
           rw [List.mem_singleton.mp hu] at hpu
           simpa [Value.anchorList, Value.folds] using hpu)
-        (fun _ h => h.1)⟩,
+        (fun _ h => h.1),
+      Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf⟩,
     hb, ?_, hout, ?_, hheld⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hw
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList
@@ -587,6 +601,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hw : Env.WellFormed D Δ Γ Ω :=
     hinv.core.wellFormedAndLive.toWellFormed
   have hc : Ω.ClosedCycles := hinv.closedCycles
+  have hvf : Env.VarPayloadsFrozen Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.varFrozen
   have hbc₀ := hbc
   cases hbc with
   | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
@@ -595,7 +611,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
-      obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hc hvars he
+      obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout, hv,
         EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h) (fun _ h => by cases h)
@@ -613,7 +629,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ :=
         rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
-      obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
+      obtain ⟨hout, hv⟩ := mut_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout, hv, hp⟩
   | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
@@ -622,7 +638,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
-      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
+      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h) (fun _ h => by cases h)
           (fun _ h => by cases h)⟩
@@ -633,7 +649,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
-      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
+      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h) (fun _ h => by cases h)
           (fun _ h => by cases h)⟩
@@ -644,7 +660,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
-      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
+      obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h) (fun _ h => by cases h)
           (fun _ h => by cases h)⟩

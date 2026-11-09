@@ -1888,15 +1888,15 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hget : Ω.bindings[i]? = some (b, root)) (hcur : Read root P cur)
     (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
     (hfresh : ℓ' ∉ Ω.loanSet)
-    (hwfOut : out.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+    (hwfOut : out.WellFormed D Δ (Env.hctx Γ Ω) ∅)
     (halOut : out.AllValidLifetimes (Γ.extend Ω.hidden [])) :
     Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by
     unfold Env.lookup
     rw [hget]
     rfl
-  have hW : Env.wfCtx Γ (Ω.update i out) = Env.wfCtx Γ Ω :=
-    Env.wfCtx_congr (EnvWrite.hctx_eq (π := ⟨i, P⟩) (.base hl hwrite rfl) (.base hl hcur)
+  have hW : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
+    id (EnvWrite.hctx_eq (π := ⟨i, P⟩) (.base hl hwrite rfl) (.base hl hcur)
       (by simp only [Value.folds]))
   have hhid : Γ.extend (Ω.update i out).hidden [] = Γ.extend Ω.hidden [] := by
     rw [EnvWrite.hidden_eq (π := ⟨i, P⟩) (.base hl hwrite rfl) (.base hl hcur)

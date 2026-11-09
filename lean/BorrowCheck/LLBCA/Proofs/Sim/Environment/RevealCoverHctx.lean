@@ -134,7 +134,7 @@ theorem Value.WellFormed.extend_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem Env.WellFormed.bindingsWf_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad :=
-  fun p hp => (hwf.bindingsWf p hp).wfCtx_hctx hwf.declsWf
+  fun p hp => (hwf.bindingsWf p hp).hctx_hctx hwf.declsWf
 
 /-- A hidden lifetime that ends no constraint of `Γ^Ω` is not frozen in `Γ^Ω`: it is not frozen
     in `Γ`, and a lifetime of `frz(Γ, Ω)` ends the anchor pair that reaches it. -/
@@ -230,25 +230,28 @@ theorem Env.OuterRevealedCovered.hidden_elsewhere_hctx {D : BC.DeclCtx} {Δ : Ty
     (havoid.2 c hyc) hHc hu (hyff.2 c hyc)
 
 
-/-! ### `Env.wfCtx` forms -/
+/-! ### `Env.hctx` forms -/
 
-/-- `Env.HiddenWf.unanch_of_dead` in `Env.wfCtx Γ Ω` (twin: `Env.HiddenWf.unanch_of_dead`): a
-    lifetime hidden by a fold whose anchor is dead ends no constraint of `Env.wfCtx Γ Ω`. -/
-theorem Env.HiddenWf.wfCtx_unanch_of_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+/-- `Env.HiddenWf.unanch_of_dead` in `Env.hctx Γ Ω` (twin: `Env.HiddenWf.unanch_of_dead`): a
+    lifetime hidden by a fold whose anchor is dead ends no constraint of `Env.hctx Γ Ω`. -/
+theorem Env.HiddenWf.hctx_unanch_of_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
     {ηs : List Lifetime} {ζ : Option Lifetime} (hf : (ηs, ζ) ∈ Ω.folds)
-    (hd : BC.LftDead (Env.wfCtx Γ Ω) ζ) {a : Lifetime} (ha : a ∈ ηs) :
-    ∀ c ∈ (Env.wfCtx Γ Ω).constraints, c.longer ≠ a := by
-  have _ := hd  -- the side condition of the `Env.hctx` twin
-  have hah : a ∈ Ω.hidden := by
-    rw [Env.hidden_eq_folds]
-    exact List.mem_flatMap.mpr ⟨_, hf, ha⟩
-  rw [Env.wfCtx_eq_extend]
-  intro c hc hca
-  exact hhw.not_live a hah (hca ▸ (Γ.liveValid c (BC.LftCtx.mem_extend_nil_constraints'.mp hc)).2)
+    (hd : BC.LftDead (Env.hctx Γ Ω) ζ) {a : Lifetime} (ha : a ∈ ηs) :
+    ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a := by
+  exact hhw.unanch_of_dead hf hd ha
 
-/-- **`hidden_elsewhere` in `Env.wfCtx Γ Ω`** (twin: `Env.OuterRevealedCovered.hidden_elsewhere_hctx`):
-    a hidden lifetime `a` that ends no constraint of `Env.wfCtx Γ Ω` is covered below the
-    container, in `Env.wfCtx Γ Ω`. -/
+/-- `Env.HiddenWf.revealFree` in `Env.hctx Γ Ω` (twin: `Env.HiddenWf.revealFree`): a hidden
+    lifetime that ends no constraint of `Env.hctx Γ Ω` heads its up-closure, an up-closed live set. -/
+theorem Env.HiddenWf.revealFree_hctx {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    {a : Lifetime} (ha : a ∈ Ω.hidden)
+    (hunanch : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a) :
+    (Env.hctx Γ Ω).RevealFree a (Ω.upClosure a) ∧ ∀ u ∈ Ω.upClosure a, u ∈ Ω.hidden := by
+  exact hhw.revealFree ha hunanch
+
+
+/-- **`hidden_elsewhere` in `Env.hctx Γ Ω`** (twin: `Env.OuterRevealedCovered.hidden_elsewhere_hctx`,
+    with the same proof): a hidden lifetime `a` that ends no constraint of `Env.hctx Γ Ω` is
+    covered below the container, in `Env.hctx Γ Ω`. -/
 theorem Env.OuterRevealedCovered.hidden_elsewhere_unanch {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hcc : Env.ClosedCycles Ω) {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem}
@@ -257,26 +260,54 @@ theorem Env.OuterRevealedCovered.hidden_elsewhere_unanch {D : BC.DeclCtx} {Δ : 
     (hvis : root.VisibleAlong Q₀) (hy : Read root Q₀ y) (hct : y.IsContentContainer)
     (hyc : y.childAt e = some c) (hu : Read c R u) (hfree : root.ForgetFreeAlong (Q₀ ++ e :: R))
     {a : Lifetime} (ha : a ∈ u.hardInitLfts) (hah : a ∈ Ω.hidden) (hroot : a ∉ root.hidden)
-    (hunanch : ∀ c ∈ (Env.wfCtx Γ Ω).constraints, c.longer ≠ a) :
+    (hunanch : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a) :
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Env.wfCtx Γ Ω) Α inside w.toBC := by
-  have _ := hunanch  -- the side condition of the `Env.hctx` twin
-  obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ := Env.OuterRevealedCovered.hidden_elsewhere hwf
-    hhw hcc hmem hvis hy hct hyc hu hfree ha hah hroot
-  exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono (Env.extend_le_wfCtx Γ Ω)⟩
+      ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α inside w.toBC := by
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨hfreeΞ, hU⟩ := hhw.revealFree_hctx hah hunanch
+  have hbind := Env.mem_bindings_of_mem_outFrames hmem
+  obtain ⟨p, hget⟩ := List.mem_iff_getElem?.mp hbind
+  have hrwf := hwf.toWellFormed.bindingsWf _ hbind
+  have hclean : Disjoint (Ω.upClosure a) y.toBC.lifetimes := Finset.disjoint_left.mpr
+    fun _ hu' h => by
+      have hm := Finset.mem_inter.mpr
+        ⟨List.mem_toFinset.mpr (hU _ hu'), Read.toBC_lifetimes_subset hy hvis h⟩
+      rw [hhw.2.2.1 x root hbind] at hm
+      exact Finset.notMem_empty _ hm
+  have hy₁ : Read y [e] c := Read.cons_iff.mpr ⟨c, hyc, .base rfl rfl⟩
+  have hyff := hfree.right_of_read hy
+  have hywf := hrwf.read_at hy
+  have hyah := (hhw.2.2.2 _ _ hbind).read_forgetFree (hfree.left_of_append) hy
+  have hyhid : a ∉ y.hidden := fun h => hroot (Read.hidden_subset hy a h)
+  have havoid := Value.foldsAvoidAlong_upClosure hhw.1 (e :: R)
+    (fun f hf => Env.mem_folds_of_mem_bindings hbind (Read.folds_subset hy f hf)) hyah hyff hyhid
+  have hHc : HeadCover D Δ.toBC (Env.hctx Γ Ω) (Ω.upClosure a) c.toBC := by
+    rcases Value.headCover_child hD hfreeΞ.toUpLive hywf hyah havoid.1 hyff.1 hyc (.clean hclean)
+      (HeadCover.unpacked_of_clean hclean) with h | ⟨n, rfl⟩
+    · exact h
+    · exact absurd hct (by simp [Value.IsContentContainer])
+  have hcwf := hywf.read_at hy₁
+  have hpath : Read root (Q₀ ++ e :: R) u := hy.append (Read.cons_iff.mpr ⟨c, hyc, hu⟩)
+  have hnu := Value.not_unpacked_of_hard hfreeΞ (hrwf.read_at hpath)
+    (Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp ((hwf.allLive _ hbind).read hpath))) ha
+    (Env.ClosedCycles.not_cyclicResBorrow_forgetFree hcc hget hpath hfree)
+  have hnf : ¬ u.Frozen (Env.hctx Γ Ω) := fun hf =>
+    Env.HiddenWf.not_frozen_hctx hhw hah hunanch (Value.hardInitLfts_frozen hf a ha)
+  exact Value.reveal_descend hD hfreeΞ.toUpLive hnu hnf R hcwf (hyah.child hyff.1 hyc)
+    (havoid.2 c hyc) hHc hu (hyff.2 c hyc)
 
 /-- **A step that keeps the outer frames and reveals only unanchored hidden lifetimes keeps
-    `outer_revealed_covered`** (`Env.wfCtx` form of
+    `outer_revealed_covered`** (`Env.hctx` form of
     `Env.OuterRevealedCovered.of_outFrames_reveal`): a dropped or revealed hidden lifetime ends no
-    constraint of `Env.wfCtx Γ Ω` (`hrev`), so `hidden_elsewhere_unanch` covers it in the source;
+    constraint of `Env.hctx Γ Ω` (`hrev`), so `hidden_elsewhere_unanch` covers it in the source;
     the covers move to the target context, a weakening. -/
-theorem Env.OuterRevealedCovered.of_outFrames_reveal_wfCtx {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Env.OuterRevealedCovered.of_outFrames_reveal_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hcc : Env.ClosedCycles Ω)
     (hout : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings)
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
-    (hrev : ∀ a ∈ Ω.hidden, a ∉ Ω'.hidden → ∀ c ∈ (Env.wfCtx Γ Ω).constraints, c.longer ≠ a)
-    (hle : BC.Ctx.Le (Env.wfCtx Γ Ω) (Env.wfCtx Γ' Ω')) :
+    (hrev : ∀ a ∈ Ω.hidden, a ∉ Ω'.hidden → ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a)
+    (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω')) :
     Env.OuterRevealedCovered D Δ Γ' Ω' := by
   intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
   have hmem₀ := hout _ hmem

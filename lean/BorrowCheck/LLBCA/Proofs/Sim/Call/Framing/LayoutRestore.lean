@@ -6,8 +6,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldSubtype
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 /-!
 # Restoring the caller views before a return
 
@@ -152,7 +150,7 @@ theorem ViewImage.layoutEquivalent {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC
 def KeptBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (q q' : Binder × Value) : Prop :=
   q'.1 = q.1 ∧ BindingRetargets D Δ Γ Ω q q' ∧
-    (∀ Λ, Subtype D Δ (Γ.extend Ω.hidden []) ∅ Λ q.2 q'.2) ∧
+    (∀ Λ, Subtype D Δ (Env.hctx Γ Ω) ∅ Λ q.2 q'.2) ∧
     q'.2.hidden = q.2.hidden ∧ q'.2.toBC.lifetimes = q.2.toBC.lifetimes ∧
     q'.2.initLfts = q.2.initLfts ∧ (q.2.AnchorsHidden → q'.2.AnchorsHidden) ∧
     (∀ {P name x}, Read q'.2 P (.var name x) → ∃ P', Read q.2 P' (.var name x)) ∧
@@ -161,9 +159,9 @@ def KeptBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
 /-- The facts the simulation invariant gives about a binding. -/
 private theorem binding_facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {q : Binder × Value} (hq : q ∈ Ω.bindings) :
-    q.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ ∧ q.2.AllValidLifetimes (Γ.extend Ω.hidden []) ∧
-      q.2.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω ∧
-      q.2.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+    q.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ∧ q.2.AllValidLifetimes (Env.hctx Γ Ω) ∧
+      q.2.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+      q.2.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   obtain ⟨i, hget⟩ := List.mem_iff_getElem?.mp hq
   have hread : EnvRead Ω ⟨i, []⟩ q.2 :=
@@ -171,14 +169,15 @@ private theorem binding_facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       unfold Env.lookup
       rw [hget]
       rfl) (Read.base rfl rfl)
-  exact ⟨hwf.bindingsWf q hq, Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive q hq),
-    hwf.mutBorrowLinkedH_of_envRead hread,
-    hwf.sharedBorrowLinkedH_of_envRead hread⟩
+  exact ⟨hwf.bindingsWf q hq,
+    Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive q hq)),
+    hwf.mutBorrowLinked_hctx_of_envRead hread,
+    hwf.sharedBorrowLinked_hctx_of_envRead hread⟩
 
-/-- The hidden lifetimes of a binding of `Ω` are live in `Γ ∪ {hidden(Ω), ∅}`. -/
+/-- The hidden lifetimes of a binding of `Ω` are live in `Env.hctx Γ Ω`. -/
 private theorem binding_hiddenLive {Ω : Env} {q : Binder × Value} (hq : q ∈ Ω.bindings)
-    (Γ : BC.LftCtx) : q.2.HiddenLive (Γ.extend Ω.hidden []) :=
-  fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2
+    (Γ : BC.LftCtx) : q.2.HiddenLive (Env.hctx Γ Ω) :=
+  fun η hη => (Env.hctx_live_mem_iff Γ Ω η).2
     (Or.inr (by rw [Env.hidden]; exact List.mem_flatMap.mpr ⟨q, hq, hη⟩))
 
 theorem KeptBinding.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -192,13 +191,14 @@ theorem KeptBinding.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
 /-- Proof-only: `q'` is the binding `q` of an outer frame, restored to the view of its saved
     binding `p`. -/
 def RestoredBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
-    (p q q' : Binder × Value) : Prop :=
-  KeptBinding D Δ Γ Ω q q' ∧ NamedImage p q' ∧ (q.1 ≠ .anon → q'.2.toBC = p.2.toBC)
+    (ρ : Lifetime → Lifetime) (p q q' : Binder × Value) : Prop :=
+  KeptBinding D Δ Γ Ω q q' ∧ NamedImageR ρ p q' ∧ (q.1 ≠ .anon → q'.2.toBC = p.2.toBC)
 
 theorem exists_restoredBinding {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    {p q : Binder × Value} (hq : q ∈ Ω.bindings) (hpq : NamedImage p q) :
-    ∃ q', RestoredBinding D Δ Γ Ω p q q' := by
+    {ρ : Lifetime → Lifetime} {p q : Binder × Value} (hq : q ∈ Ω.bindings)
+    (hpq : NamedImageR ρ p q) :
+    ∃ q', RestoredBinding D Δ Γ Ω ρ p q q' := by
   obtain ⟨hwt, hal, hmb, hsb⟩ := binding_facts hinv hq
   obtain ⟨b, v⟩ := q
   by_cases hb : b = .anon
@@ -231,10 +231,10 @@ private theorem kept_refl_of_elemRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 
 /-- Restoring the bindings of the first frame of a list of elements, keeping the next frames. -/
 private theorem exists_elems_cur {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) {ρ : Lifetime → Lifetime} :
     ∀ {S E : List EnvElem},
-      List.Forall₂ (ElemRel fun p q => NamedImage p q ∧ q ∈ Ω.bindings) S E →
-      ∃ E', List.Forall₂ (ElemRel NamedImage) S E' ∧
+      List.Forall₂ (ElemRel fun p q => NamedImageR ρ p q ∧ q ∈ Ω.bindings) S E →
+      ∃ E', List.Forall₂ (ElemRel (NamedImageR ρ)) S E' ∧
         List.Forall₂ (ElemRel (KeptBinding D Δ Γ Ω)) E E' ∧
         (Env.mk E').toBC = (Env.mk S).toBC ∧ (Env.mk E').afterCurFrame = (Env.mk E).afterCurFrame
   | _, _, .nil => ⟨[], .nil, .nil, rfl, rfl⟩
@@ -287,10 +287,10 @@ private theorem frames_frame_append (cur X : List EnvElem) :
     view of the caller. -/
 theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {saved Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hframe : FrameTransport saved Ω.outFrames) :
+    {F : Finset Lifetime} (hframe : FrameTransportOn F saved Ω.outFrames) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Ω'.curFrame = Ω.curFrame ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      FrameTransport saved Ω'.outFrames ∧ Ω'.outFrames.toBC = saved.toBC ∧
-      Ω'.hidden = Ω.hidden ∧
+      FrameTransportOn F saved Ω'.outFrames ∧ Ω'.outFrames.toBC = saved.toBC ∧
+      Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
       Ω'.outFrames.curFrame.bindings.length = Ω.outFrames.curFrame.bindings.length ∧
       Ω'.outFrames.afterCurFrame = Ω.outFrames.afterCurFrame ∧
       (∀ x r', (BC.Binder.named x, r') ∈ Ω'.outFrames.bindings →
@@ -304,12 +304,13 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       have hf := hframe.frames
       rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno] at hf
       simpa [Env.frames] using hf
-    refine ⟨Ω, Relation.ReflTransGen.refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl,
+    refine ⟨Ω, Relation.ReflTransGen.refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl, rfl,
       fun x r' hm => ⟨r', r', hm, rfl, .inl rfl⟩, fun h => h⟩
     rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno, show saved = ⟨[]⟩ from congrArg Env.mk hs]
-  · have hal : List.Forall₂ (ElemRel fun p q => NamedImage p q ∧ q ∈ Ω.bindings)
+  · obtain ⟨ρ, hρ, hb₀⟩ := hframe.bindings
+    have hal : List.Forall₂ (ElemRel fun p q => NamedImageR ρ p q ∧ q ∈ Ω.bindings)
         saved.elems Ω.outFrames.elems := by
-      refine elemRel_iff.mpr ⟨hframe.frames, (forall₂_mem_right hframe.bindings).imp ?_⟩
+      refine elemRel_iff.mpr ⟨hframe.frames, (forall₂_mem_right hb₀).imp ?_⟩
       intro p q hpq
       refine ⟨hpq.1, ?_⟩
       rw [Env.bindings_eq_curFrame_append, ← Env.outFrames_bindings]
@@ -374,7 +375,9 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       obtain ⟨w, hew, hr'⟩ := hk.2.2.2.2.2.2.2.2
       have hw := ((hinv.outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ Ω).revealedCovered
         hq').of_eraseTypes hew.symm
-      rw [Env.wfCtx_congr_hidden (Ω₁ := Ω') (Ω₂ := Ω) Γ (fun a => by rw [hhid]), hhid]
+      simp only [Env.hctx_congr (Γ := Γ) (Ω₁ := Ω') (Ω₂ := Ω) (fun a => by rw [hhid])
+        (fun p => by rw [RetargetedBindings.anchors_eq hbindings])]
+      rw [hhid]
       rcases hr' with hr' | hr'
       · change r' = w at hr'
         exact hr' ▸ hw
@@ -385,9 +388,10 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         hfrozen (by rw [hcur'])
         horc hbindings
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
-        hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid, ?_, ?_, ?_, ?_⟩
+        hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
+      RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩
     · rw [hout']
-      exact ⟨hfS, hbS⟩
+      exact ⟨hfS, ρ, hρ, hbS⟩
     · rw [hout']
       exact hto'
     · rw [hout']

@@ -6,8 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 /-!
 # `outer_revealed_covered` along the runtime steps of `Reorg-EndLifetimes`
@@ -29,11 +28,11 @@ namespace BorrowCheck.LLBCA
 
 /-- `outer_revealed_covered` (fixed exemption set) only reads the named outer bindings. -/
 theorem Env.OuterRevealedCoveredAt.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω Ω' : Env}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω)
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω)
     (hout : ∀ x r, (BC.Binder.named x, r) ∈ Ω'.outFrames.bindings →
       (BC.Binder.named x, r) ∈ Ω.outFrames.bindings) :
-    Env.OuterRevealedCoveredAt D Δ Γ X Ω' :=
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω' :=
   fun x root Q₀ e R y c u hmem => h x root Q₀ e R y c u (hout x root hmem)
 
 /-- A write into an anonymous outer binding keeps the named outer bindings. -/
@@ -56,14 +55,14 @@ theorem Env.mem_outFrames_update_anon {Ω : Env} {i : Nat} {root root' : Value}
     gets, at a visible path, the frozen lifetimes and the absence of cycle entries of the
     overwritten node (`outer_frozen`, `Env.OuterCycleFree`). -/
 theorem Env.OuterRevealedCoveredAt.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γk Γ : BC.LftCtx} {X : List Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.OuterRevealedCoveredAt D Δ Γk X Ω) (hF : Env.OuterFramesFrozen Γ Ω)
+    {Γk Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {n nv : Value}
+    (h : Env.OuterRevealedCoveredAt D Δ Γk X Θ Ω) (hF : Env.OuterFramesFrozen Γ Ω)
     (hC : Ω.OuterCycleFree) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hstep : ∀ root root', Ω.lookup π.pos = some root → Read root π.projs n →
       Write root π.projs nv root' → Ω' = Ω.update π.pos root' →
       (root.VisibleAlong π.projs → n.toBC.lifetimes ∪ n.initLfts ⊆ Γ.frozen ∧ n.VisCycleFree) →
-      Env.OuterRevealedCoveredAt D Δ Γk X (Ω.update π.pos root')) :
-    Env.OuterRevealedCoveredAt D Δ Γk X Ω' := by
+      Env.OuterRevealedCoveredAt D Δ Γk X Θ (Ω.update π.pos root')) :
+    Env.OuterRevealedCoveredAt D Δ Γk X Θ Ω' := by
   obtain ⟨hl, hwr, hΩ⟩ := hw
   obtain ⟨hl', hrd⟩ := hr
   rename_i root root' root₀
@@ -88,57 +87,140 @@ theorem Env.OuterRevealedCoveredAt.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
           (hrd.initLfts_subset hvis)).trans (hF x w hmem),
         hC.read (.base hl hrd) ⟨x, w, hg, hvis⟩ (by unfold Env.OutsideCurFrame; omega)⟩
 
+/-- A lifetime dead in a step context whose live set is `K ∪ X` is dead in `K ∪ {X, ∅}`. -/
+theorem BC.LftDead.of_live_iff {Ξ K : BC.LftCtx} {X : List Lifetime}
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ K.live ∨ a ∈ X) {α : Option Lifetime} (hd : BC.LftDead Ξ α) :
+    BC.LftDead (K.extend X []) α := by
+  cases hd with
+  | empty => exact .empty
+  | mem hn => exact .mem fun hl => hn ((hΞ _).2 ((BC.LftCtx.extend_nil_live _ _ _).1 hl))
+
+/-- A lifetime dead in a step context in which the hidden lifetimes are live is dead in
+    `Env.hctx Ξ Ω`. -/
+theorem BC.LftDead.hctx_of_hidden_live {Ξ K : BC.LftCtx} {X : List Lifetime} {Ω : Env}
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ K.live ∨ a ∈ X) (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
+    {α : Option Lifetime} (hd : BC.LftDead Ξ α) : BC.LftDead (Env.hctx Ξ Ω) α := by
+  cases hd with
+  | empty => exact .empty
+  | mem hn =>
+      refine .mem fun hl => hn ?_
+      rcases (Env.hctx_live_mem_iff _ _ _).1 hl with h | h
+      · exact h
+      · exact (hΞ _).2 (.inr ((hX _).1 h))
+
 /-- A dying lifetime of the phase is neither frozen nor exempt. -/
 theorem dying_not_frozen_hidden {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {a : Lifetime}
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend X []) (some a)) :
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha) {a : Lifetime}
+    (hd : BC.LftDead Ξ (some a))
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) :
     a ∉ (Γ.killSet Alpha).frozen ∧ a ∉ X := by
   refine ⟨fun ha => ?_, fun ha => ?_⟩
   · rw [hgroup.killSet_frozen] at ha
-    exact (BC.LftDead.of_extend_nil hd).not_live (hgroup.frozen_live ha)
-  · exact hd.not_live ((BC.LftCtx.extend_nil_live _ _ a).2 (Or.inr ha))
+    exact hd.not_live ((hΞ a).2 (.inl (hgroup.frozen_live ha)))
+  · exact hd.not_live ((hΞ a).2 (.inr ha))
 
 theorem BC.LftLe.empty_left {Γ : BC.LftCtx} (α : Option Lifetime) : BC.LftLe Γ none α :=
   .deadLe .empty
 
-theorem BC.LftLe.endLft_left {Γ : BC.LftCtx} (α : Option Lifetime) :
-    BC.LftLe Γ (Γ.endLft α) α := by
+theorem BC.LftLe.endLft_left {Γ Γ' : BC.LftCtx} (α : Option Lifetime) :
+    BC.LftLe Γ' (Γ.endLft α) α := by
   unfold BC.LftCtx.endLft
   split
   · exact .deadLe .empty
   · exact .refl rfl
 
-theorem BC.LftLe.endLft_right {Γ : BC.LftCtx} (α : Option Lifetime) :
-    BC.LftLe Γ α (Γ.endLft α) := by
+theorem BC.LftLe.endLft_right {Γ Γ' : BC.LftCtx}
+    (hd : ∀ {α}, BC.LftDead Γ α → BC.LftDead Γ' α) (α : Option Lifetime) :
+    BC.LftLe Γ' α (Γ.endLft α) := by
   unfold BC.LftCtx.endLft
   split
-  · exact .deadLe ‹_›
+  · exact .deadLe (hd ‹_›)
   · exact .refl rfl
 
 theorem frozen_not_dying {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {a : Lifetime} (ha : a ∈ Γ.frozen)
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend X []) (some a)) : False :=
-  (BC.LftDead.of_extend_nil hd).not_live (hgroup.frozen_live ha)
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha) {a : Lifetime} (ha : a ∈ Γ.frozen)
+    (hd : BC.LftDead Ξ (some a))
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) : False :=
+  hd.not_live ((hΞ a).2 (.inl (hgroup.frozen_live ha)))
 
 /-- At a visible outer path, a lifetime dead in the phase context is `∅`. -/
 theorem none_of_dying {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {α : Option Lifetime}
-    (hd : BC.LftDead ((Γ.killSet Alpha).extend X []) α)
-    (hfr : ∀ a, α = some a → a ∈ Γ.frozen) : α = none := by
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha) {α : Option Lifetime}
+    (hd : BC.LftDead Ξ α)
+    (hfr : ∀ a, α = some a → a ∈ Γ.frozen)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) : α = none := by
   cases α with
   | none => rfl
-  | some a => exact (frozen_not_dying hgroup (hfr a rfl) hd).elim
+  | some a => exact (frozen_not_dying (X := X) hgroup (hfr a rfl) hd hΞ).elim
 
 /-- At a visible outer path, `end` fixes a frozen lifetime. -/
 theorem endLft_of_frozen {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {α : Option Lifetime}
-    (hfr : ∀ a, α = some a → a ∈ Γ.frozen) :
-    ((Γ.killSet Alpha).extend X []).endLft α = α := by
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha) {α : Option Lifetime}
+    (hfr : ∀ a, α = some a → a ∈ Γ.frozen)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) :
+    Ξ.endLft α = α := by
+  apply BC.LftCtx.endLft_eq_self
+  cases α with
+  | none => trivial
+  | some a => exact (hΞ a).2 (.inl (hgroup.frozen_live (hfr a rfl)))
+
+/-- `frozen_not_dying` against a frozen set `Γf` whose lifetimes are frozen in `Γ` or exempt
+    (the frozen lifetimes of `Γ^Ω`: those of `Γ` and `frz(Γ, Ω) ⊆ hidden(Ω)`). -/
+theorem frozen_not_dying' {Γ Γf : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X) {a : Lifetime} (ha : a ∈ Γf.frozen)
+    (hd : BC.LftDead Ξ (some a))
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) : False := by
+  rcases hfl a ha with h | h
+  · exact hd.not_live ((hΞ a).2 (.inl (hgroup.frozen_live h)))
+  · exact hd.not_live ((hΞ a).2 (.inr h))
+
+/-- `none_of_dying` against a frozen set `Γf` (as `frozen_not_dying'`). -/
+theorem none_of_dying' {Γ Γf : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X) {α : Option Lifetime}
+    (hd : BC.LftDead Ξ α)
+    (hfr : ∀ a, α = some a → a ∈ Γf.frozen)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) : α = none := by
+  cases α with
+  | none => rfl
+  | some a => exact (frozen_not_dying' hgroup hfl (hfr a rfl) hd hΞ).elim
+
+/-- `endLft_of_frozen` against a frozen set `Γf` (as `frozen_not_dying'`). -/
+theorem endLft_of_frozen' {Γ Γf : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime}
+    {Ξ : BC.LftCtx} (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X) {α : Option Lifetime}
+    (hfr : ∀ a, α = some a → a ∈ Γf.frozen)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a) :
+    Ξ.endLft α = α := by
   apply BC.LftCtx.endLft_eq_self
   cases α with
   | none => trivial
   | some a =>
-      exact (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl (hgroup.frozen_live (hfr a rfl)))
+      rcases hfl a (hfr a rfl) with h | h
+      · exact (hΞ a).2 (.inl (hgroup.frozen_live h))
+      · exact (hΞ a).2 (.inr h)
 
 /-- A lifetime dead in the phase context stays dead once the hidden lifetimes are added again. -/
 theorem dead_extend_hidden {Γk : BC.LftCtx} {X : List Lifetime} {Ω : Env}
@@ -233,19 +315,19 @@ theorem hnew_of_qualified {Γ : BC.LftCtx} {X : List Lifetime} {root root' n nv 
   hnew_of_obligated hn (.inl ⟨a, ha, hq⟩)
 
 /-- The `LftLe` premise of a give-back's new loan lifetime. -/
-theorem lftLe_of_live_or_dead {Γ : BC.LftCtx} {α : Lifetime} {α' : Option Lifetime}
+theorem lftLe_of_live_or_dead {Γ Γ' : BC.LftCtx} {α : Lifetime} {α' : Option Lifetime}
     (h : (BC.LftLive Γ α ∧ α' = some α) ∨ (BC.LftDead Γ (some α) ∧ α' = none)) :
-    BC.LftLe Γ α' (some α) := by
+    BC.LftLe Γ' α' (some α) := by
   rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩
   · exact .refl rfl
   · exact BC.LftLe.empty_left _
 
 /-- A node swapped for itself. -/
 theorem Env.OuterRevealedCoveredAt.write_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n : Value} {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω)
+    {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n : Value} {P : PathElems}
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω)
     (hl : Ω.lookup i = some root) (hr : Read root P n) (hw : Write root P n root') :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   rw [Call.write_same (π := ⟨i, P⟩) (.base hl hr) (.base hl hw rfl)]
   exact h
 
@@ -255,16 +337,16 @@ theorem Env.OuterRevealedCoveredAt.write_self {D : BC.DeclCtx} {Δ : TyVarCtx} {
     identifier: no typed container lies at or above `P` along a visible path, and those below `P`
     keep their subtrees. -/
 theorem Env.OuterRevealedCoveredAt.swap_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value}
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value}
     {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω) (hl : Ω.lookup i = some root)
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root') (hPv : root.VisibleAlong P)
     (hnc : ¬ nv.IsContentContainer)
     (hchild : ∀ e, nv.childAt e = n.childAt e)
     (hvc : ∀ e, nv.visibleChildAt e = n.visibleChildAt e)
     (hfs : ∀ e, nv.forgetSourceAt e = n.forgetSourceAt e)
     (hid : nv.mutBorrowId = n.mutBorrowId) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb hob
   rcases Env.mem_outFrames_bindings_update Ω i root' _ hmem with hmem₀ | ⟨hr', w₀, hmem₀, hlw⟩
   · exact h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb hob
@@ -331,8 +413,8 @@ theorem Env.OuterRevealedCoveredAt.swap_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- A view-preserving swap, at any position. -/
 theorem Env.OuterRevealedCoveredAt.swap_same {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω)
+    {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω)
     (hl : Ω.lookup i = some root) (hr : Read root P n) (hw : Write root P nv root')
     (hchild : ∀ e, nv.childAt e = n.childAt e)
     (hvc : ∀ e, nv.visibleChildAt e = n.visibleChildAt e)
@@ -340,7 +422,7 @@ theorem Env.OuterRevealedCoveredAt.swap_same {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hhard : nv.hardInitLfts = n.hardInitLfts) (hnc : ¬ nv.IsContentContainer)
     (hto : nv.toBC = n.toBC) (hid : nv.mutBorrowId = n.mutBorrowId)
     (hkind : nv.escKind = n.escKind) (hmbn : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   by_cases hvis : root.VisibleAlong P
   · exact h.swap_visible hl hr hw hvis hnc hchild hvc hfs hid
   · exact h.swap_hard hl hr hw hid (.inr (.inl hkind)) (.inl hvis) hchild
@@ -349,16 +431,16 @@ theorem Env.OuterRevealedCoveredAt.swap_same {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 
 /-- A leaf swapped for a leaf whose BC view is below. -/
 theorem Env.OuterRevealedCoveredAt.swap_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω)
+    {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω)
     (hid : nv.mutBorrowId = n.mutBorrowId) (hkind : nv.escKind = none ∨ nv.escKind = n.escKind)
     (hl : Ω.lookup i = some root) (hr : Read root P n) (hw : Write root P nv root')
     (hn : ∀ e, n.childAt e = none) (hnv : ∀ e, nv.childAt e = none)
     (hfsn : ∀ e, n.forgetSourceAt e = none) (hnc : ¬ nv.IsContentContainer)
     (hhard : ∀ a ∈ nv.hardInitLfts, a ∈ n.hardInitLfts)
     (hmbn : nv.hardInitLfts.Nonempty → ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
-    (hsub : ∀ Α, BC.SubtypeM D Δ.toBC (Γ.extend X []) Α .regular nv.toBC n.toBC) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') :=
+    (hsub : ∀ Α, BC.SubtypeM D Δ.toBC Θ Α .regular nv.toBC n.toBC) :
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') :=
   h.swap_hard hl hr hw hid (hkind.imp_right .inl) (.inr ⟨hnc, hnv⟩) (fun e => by rw [hn, hnv]) (fun e _ => hfsn e)
     hhard hmbn hsub
 
@@ -367,15 +449,15 @@ theorem Env.OuterRevealedCoveredAt.swap_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     `outer_revealed_covered`: the covers lie strictly below the container, and `nv` shows no
     child, so no other typed container is affected. -/
 theorem Env.OuterRevealedCoveredAt.write_visibleContainer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value}
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value}
     {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω) (hl : Ω.lookup i = some root)
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root') (hid : nv.mutBorrowId = n.mutBorrowId)
     (hPv : root.VisibleAlong P)
     (hn : n.IsContentContainer) (hnv : nv.IsContentContainer)
     (hchild : ∀ e, nv.childAt e = n.childAt e)
     (hfs : ∀ e, nv.forgetSourceAt e = none → n.forgetSourceAt e = none) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb hq
   rcases Env.mem_outFrames_bindings_update Ω i root' _ hmem with hmem₀ | ⟨hr', w₀, hmem₀, hlw⟩
   · exact h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb hq
@@ -437,9 +519,9 @@ theorem Env.OuterRevealedCoveredAt.write_visibleContainer {D : BC.DeclCtx} {Δ :
     `Env.OuterRevealedCoveredAt.write_visibleContainer`, for a container `nv` holding the content
     `c₀` of `n` at `e₁` instead of `e₀`. -/
 theorem Env.OuterRevealedCoveredAt.write_visibleRelabel {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value}
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value}
     {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω) (hl : Ω.lookup i = some root)
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root') (hid : nv.mutBorrowId = n.mutBorrowId)
     (hPv : root.VisibleAlong P)
     (hn : n.IsContentContainer) (hnv : nv.IsContentContainer)
@@ -447,7 +529,7 @@ theorem Env.OuterRevealedCoveredAt.write_visibleRelabel {D : BC.DeclCtx} {Δ : T
     (hc1 : nv.childAt e₁ = some c₀)
     (hnvc : ∀ e d, nv.childAt e = some d → e = e₁ ∧ d = c₀)
     (hfs : nv.forgetSourceAt e₁ = none → n.forgetSourceAt e₀ = none) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb hq
   rcases Env.mem_outFrames_bindings_update Ω i root' _ hmem with hmem₀ | ⟨hr', w₀, hmem₀, hlw⟩
   · exact h x r' Q₀ e R y' c' u' hmem₀ hvis hy' hct hyc hu hfree hmb hq
@@ -509,13 +591,13 @@ theorem Env.OuterRevealedCoveredAt.write_visibleRelabel {D : BC.DeclCtx} {Δ : T
       (hq.imp_right (Value.EscapedAt.back_relabel hw hr hid hn0 hc1))
 /-- `ReorgEnd-SharedBorrow-Kill` on a shared borrow whose current lifetime is dead. -/
 theorem Env.OuterRevealedCoveredAt.shrBorrowKill {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} {π : Path}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω)
-    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω)
+    {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω) (hC : Ω.OuterCycleFree)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)) (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω')
-    (hdead : BC.LftDead ((Γ.killSet Alpha).extend X []) α) :
-    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω' :=
+    (hdead : BC.LftDead Θ α) :
+    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω' :=
   horc.envWrite hF hC hr hw fun _ _ hl hrd hwr _ _ =>
     horc.swap_leaf (by rfl) (by simp [Value.escKind]) hl hrd hwr (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
       (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
@@ -528,15 +610,24 @@ theorem Env.OuterRevealedCoveredAt.shrBorrowKill {D : BC.DeclCtx} {Δ : TyVarCtx
     the absence of visible outer cycle entries: each step is ReorgEnd-SharedBorrow-Kill on a shared
     borrow of the source, whose current lifetime is below its dead initial one. -/
 theorem ShrEnvEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ξ Θ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hsteps : ShrEnvEnd ((Γ.killSet Alpha).extend X []) Ω Ω')
-    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
+    (hsteps : ShrEnvEnd Ξ Ω Ω')
+    {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω) (hC : Ω.OuterCycleFree)
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω)
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω)
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
-      BC.LftLe ((Γ.killSet Alpha).extend X []) α (some α₀)) :
-    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω' ∧ Env.OuterFramesFrozen Γ Ω' ∧
+      BC.LftLe Ξ α (some α₀))
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a)
+    (hΘ : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Θ α := by
+      first
+        | exact fun h => h
+        | exact fun h => BC.LftDead.of_live_iff hΞ h)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X := by first | exact fun _ h => .inl h) :
+    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω' ∧ Env.OuterFramesFrozen Γf Ω' ∧
       Ω'.OuterCycleFree ∧ ∀ a, a ∈ Ω'.hidden ↔ a ∈ X := by
   induction hsteps with
   | refl => exact ⟨horc, hF, hC, hX⟩
@@ -545,9 +636,10 @@ theorem ShrEnvEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases hlast with
       | kill hr hd hw =>
           have hle := hsb _ _ _ _ _ _ (ShrEnvEnd.shrBorrow_read_back hprefix hr)
-          obtain ⟨hFc, hCc⟩ := DirectReorgEnd.outerFramesFrozen (D := D) (Δ := Δ) hgroup
-            (.shrBorrowKill hr hd hw) hFb hCb
-          exact ⟨ho.shrBorrowKill hFb hCb hr hw (hd.leDead hle), hFc, hCc,
+          obtain ⟨hFc, hCc⟩ := DirectReorgEnd.outerFramesFrozen_of_live (D := D) (Δ := Δ)
+            (.shrBorrowKill hr hd hw) hFb hCb fun a h => (hfl a h).elim
+              (fun h => (hΞ a).2 (.inl (hgroup.frozen_live h))) fun h => (hΞ a).2 (.inr h)
+          exact ⟨ho.shrBorrowKill hFb hCb hr hw (hΘ (hd.leDead hle)), hFc, hCc,
             fun a => (hw.hidden_mem_iff_of_eq hr rfl a).trans (hh a)⟩
 
 theorem Value.escKind_eraseCyclicSets (v : Value) : v.eraseCyclicSets.escKind = v.escKind := by
@@ -559,9 +651,9 @@ theorem Value.escKind_eraseCyclicSets (v : Value) : v.eraseCyclicSets.escKind = 
 /-- `outer_revealed_covered` (fixed exemption set) only depends on the environment up to the
     stored cyclic sets. -/
 theorem Env.OuterRevealedCoveredAt.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω Ω' : Env}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω) (heq : Env.CyclicSetsEq Ω Ω') :
-    Env.OuterRevealedCoveredAt D Δ Γ X Ω' := by
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω' := by
   intro x root' Q₀ e R y' c' u' hmem hvis hy' hct' hyc' hu' hfree hmb hob
   have hout : Env.CyclicSetsEq Ω.outFrames Ω'.outFrames := by
     unfold Env.CyclicSetsEq at heq ⊢
@@ -611,7 +703,7 @@ theorem Env.OuterRevealedCoveredAt.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarC
     borrow), so `outer_revealed_covered` gives its fixed-exemption form. -/
 theorem Env.OuterRevealedCovered.at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterRevealedCovered D Δ Γ Ω) (hcc : Ω.ClosedCycles) :
-    Env.OuterRevealedCoveredAt D Δ Γ Ω.hidden Ω := by
+    Env.OuterRevealedCoveredAt D Δ Γ Ω.hidden (Env.hctx Γ Ω) Ω := by
   intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb hob
   rcases hob with hq | hesc
   · exact h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb hq
@@ -837,16 +929,16 @@ theorem cml_toBC_le {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {vis : 
     so not escaped), then the borrow `n` becomes `nv` with the same content moved from `deref` to
     `cycle`. -/
 theorem Env.OuterRevealedCoveredAt.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Ω : Env} {i : Nat} {root root' n n₁ nv v_c v'_c : Value}
+    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n n₁ nv v_c v'_c : Value}
     {P π_l : PathElems} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime}
     {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Ω) (hl : Ω.lookup i = some root)
+    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root')
     (hP : ¬ root.VisibleAlong P ∨
       (n.IsContentContainer ∧ n₁.IsContentContainer ∧ nv.IsContentContainer))
     (hml : Read root (P ++ PathElem.deref :: π_l) (.mutLoan vis_l ℓ α₀ α_l τ_f τs))
     (hwv : Write v_c π_l (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs) v'_c)
-    (hα : BC.LftLe (Γ.extend X []) α'_l (some α_l))
+    (hα : BC.LftLe Θ α'_l (some α_l))
     (hn₁ : Write n [PathElem.deref] v'_c n₁) (hnc : n.childAt .deref = some v_c)
     (hid₁ : n₁.mutBorrowId = some ℓ) (hidn : nv.mutBorrowId = n₁.mutBorrowId)
     (hn₁0 : n₁.childAt .deref = some v'_c)
@@ -854,8 +946,8 @@ theorem Env.OuterRevealedCoveredAt.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx
     (hnv : ∀ e d, nv.childAt e = some d → e = .cycle ∧ d = v'_c)
     (hfs : n₁.forgetSourceAt .deref = none)
     (hhard : nv.hardInitLfts = ∅) (hkind : nv.escKind = none)
-    (hsub : ∀ Α, BC.SubtypeM D Δ.toBC (Γ.extend X []) Α .regular nv.toBC n₁.toBC) :
-    Env.OuterRevealedCoveredAt D Δ Γ X (Ω.update i root') := by
+    (hsub : ∀ Α, BC.SubtypeM D Δ.toBC Θ Α .regular nv.toBC n₁.toBC) :
+    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
   have hcv : Read n [PathElem.deref] v_c := Read.cons_iff.mpr ⟨v_c, hnc, .base rfl rfl⟩
   have hwA : Write n (PathElem.deref :: π_l) (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs) n₁ := by
     have := Write.append hcv hwv hn₁
@@ -896,19 +988,28 @@ set_option maxHeartbeats 800000 in
 /-- **One runtime step of `Reorg-EndLifetimes` keeps `outer_revealed_covered`** (with the
     exemption set of the phase entry). -/
 theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ξ Θ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hwf : Env.WellFormed D Δ ((Γ.killSet Alpha).extend X []) Ω true)
-    (h : DirectReorgEnd D Δ ((Γ.killSet Alpha).extend X []) Ω Ω')
-    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
+    (hwf : Env.WellFormed D Δ Ξ Ω true)
+    (h : DirectReorgEnd D Δ Ξ Ω Ω')
+    {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω) (hC : Ω.OuterCycleFree)
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω) :
-    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω' := by
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a)
+    (hΘ : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Θ α := by
+      first
+        | exact fun h => h
+        | exact fun h => BC.LftDead.of_live_iff hΞ h)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X := by first | exact fun _ h => .inl h) :
+    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω' := by
   have hperm : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => h.hidden_perm.mem_iff
   have hD : D.WellFormed := hwf.declsWf
   cases h with
   | deadMutBorrow hr hw =>
-    have hdead := BC.LftDead.of_extend_nil (Env.wellFormed_read_at hwf.bindingsWf hr).2.1
+    have hdead := hΘ <| BC.LftDead.of_hctx <| (Env.wellFormed_read_at hwf.bindingsWf hr).2.1
     exact horc.envWrite hF hC hr hw fun root root' hl hrd hwr _ _ =>
       horc.swap_leaf (by rfl) (by simp [Value.escKind]) hl hrd hwr (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
         (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
@@ -917,7 +1018,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
   | deadShrBorrow hr hw =>
-    have hdead := BC.LftDead.of_extend_nil (Env.wellFormed_read_at hwf.bindingsWf hr).1
+    have hdead := hΘ <| BC.LftDead.of_hctx <| (Env.wellFormed_read_at hwf.bindingsWf hr).1
     exact horc.envWrite hF hC hr hw fun root root' hl hrd hwr _ _ =>
       horc.swap_leaf (by rfl) (by simp [Value.escKind]) hl hrd hwr (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
         (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
@@ -932,10 +1033,10 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
         (by simp [Value.hardInitLfts]) (fun hne => by simp [Value.hardInitLfts] at hne)
         (fun Α => by
           simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe hdead) (.refl rfl))
+          exact .shrBorrow rfl rfl (.deadLe (hΘ hdead)) (.refl rfl))
   | shrBorrowKill hr hd hw =>
-    exact horc.shrBorrowKill hF hC hr hw (BC.LftDead.of_extend_nil (BC.LftDead.leDead
-      (dead_extend_hidden hX hd) (Env.wellFormed_read_at hwf.bindingsWf hr).1))
+    exact horc.shrBorrowKill hF hC hr hw (hΘ <| BC.LftDead.of_hctx <| (BC.LftDead.leDead
+      (BC.LftDead.hctx_of_hidden_live hΞ hX hd) (Env.wellFormed_read_at hwf.bindingsWf hr).1))
   | @shrLoan π vis ℓ α v hr hd hw =>
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
       cases vis with
@@ -947,7 +1048,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           by_cases hvis : root.VisibleAlong π.projs
           · obtain ⟨hfr, -⟩ := hvisF hvis
-            obtain rfl : α = none := none_of_dying hgroup hd fun a ha => hfr (by
+            obtain rfl : α = none := none_of_dying' (hΞ := hΞ) hgroup hfl hd fun a ha => hfr (by
               subst ha; simp [Value.toBC, BC.Value.lifetimes])
             exact horc.write_self hlk hrd hwr
           · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
@@ -959,36 +1060,36 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
       by_cases hvis : root.VisibleAlong π.projs
       · obtain ⟨hfr, -⟩ := hvisF hvis
-        obtain rfl : α = none := none_of_dying hgroup hd fun a ha => hfr (by
+        obtain rfl : α = none := none_of_dying' (hΞ := hΞ) hgroup hfl hd fun a ha => hfr (by
           subst ha; simp [Value.toBC, BC.Value.lifetimes])
         exact horc.write_self hlk hrd hwr
       · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
           (fun e _ => by cases e <;> rfl) (by simp [Value.hardInitLfts])
           (fun hne => by simp [Value.hardInitLfts] at hne) (fun Α => by
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+            exact .mutBorrow rfl rfl (.deadLe (hΘ hd)) (.refl rfl) (.refl rfl))
   | @mutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f v_src Ω₁ Α_l
       P_src hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
-    have hdead : BC.LftDead ((Γ.killSet Alpha).extend X []) α :=
-      BC.LftDead.of_extend_nil (BC.LftDead.leDead (dead_extend_hidden hX hd)
+    have hdead : BC.LftDead Θ α :=
+      hΘ <| BC.LftDead.of_hctx (BC.LftDead.leDead (BC.LftDead.hctx_of_hidden_live hΞ hX hd)
         (Env.wellFormed_read_at hwf.bindingsWf hb).1)
     have h₁ := horc.envWrite hF hC hb hw₁ fun root root' hlk hrd hwr _ hvisF =>
       horc.write_cover hlk hrd hwr
-        (fun hvis => frozen_not_dying hgroup
+        (fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd)
         (fun Α => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
         (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl (fun e => by cases e <;> rfl)))
     obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
-      (frozen_not_dying hgroup (hold (by simp [Value.initLfts])) hd).elim
+      (frozen_not_dying' (hΞ := hΞ) hgroup hfl (hold (by simp [Value.initLfts])) hd).elim
     exact h₁.envWrite hF₁ hC₁ ((hw₁.read_disjoint hdisj).mpr hl) hw₂
       fun root root' hlk hrd hwr _ hvisF => by
-        have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying hgroup
+        have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
         refine h₁.write_cover hlk hrd hwr hP (fun Α => ?_)
           (hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd))
+            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd))
         cases vis_l with
         | true =>
             simp only [Value.toBC, hseq.toBC_latest, if_true]
@@ -999,18 +1100,18 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan hl hd hα hsrc hout hseq hw =>
     exact horc.envWrite hF hC hl hw fun root root' hlk hrd hwr _ hvisF =>
       horc.write_cover hlk hrd hwr
-        (fun hvis => frozen_not_dying hgroup
+        (fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd)
         (fun Α => by
           simp only [Value.toBC, hseq.toBC_latest]
           exact .mutLoan rfl rfl (lftLe_of_live_or_dead hα) (.refl rfl))
         (hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne) (by simp [Value.hardInitLfts])
-          (dying_not_frozen_hidden hgroup hd))
+          (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd))
   | @fakeMutLoan π α v hr hd hw =>
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
       by_cases hvis : root.VisibleAlong π.projs
       · obtain ⟨hfr, -⟩ := hvisF hvis
-        obtain rfl : α = none := none_of_dying hgroup hd fun a ha => hfr (by
+        obtain rfl : α = none := none_of_dying' (hΞ := hΞ) hgroup hfl hd fun a ha => hfr (by
           subst ha; simp [Value.toBC, BC.Value.lifetimes])
         exact horc.write_self hlk hrd hwr
       · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
@@ -1019,7 +1120,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.toBC]
             exact .mutLoan rfl rfl (BC.LftLe.empty_left _) (.refl rfl))
   | @cyclicMutBorrowKeep π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hr hw =>
-    have hdead := BC.LftDead.of_extend_nil (Env.wellFormed_read_at hwf.bindingsWf hr).2.1
+    have hdead := hΘ <| BC.LftDead.of_hctx <| (Env.wellFormed_read_at hwf.bindingsWf hr).2.1
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr _ _ => by
       by_cases hvis : root.VisibleAlong π.projs
       · exact horc.write_visibleContainer hlk hrd hwr rfl hvis (by simp [Value.IsContentContainer])
@@ -1043,11 +1144,11 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
           | false => simp only [Value.toBC]; exact .refl rfl)
   | @mutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hb hl hd hα hwv
       hw =>
-    have hdead : BC.LftDead ((Γ.killSet Alpha).extend X []) α :=
-      BC.LftDead.of_extend_nil (BC.LftDead.leDead (dead_extend_hidden hX hd)
+    have hdead : BC.LftDead Θ α :=
+      hΘ <| BC.LftDead.of_hctx (BC.LftDead.leDead (BC.LftDead.hctx_of_hidden_live hΞ hX hd)
         (Env.wellFormed_read_at hwf.bindingsWf hb).1)
     exact horc.envWrite hF hC hb hw fun root root' hlk hrd hwr _ hvisF => by
-      have hP : ¬ root.VisibleAlong π_b.projs := fun hvis => frozen_not_dying hgroup
+      have hP : ¬ root.VisibleAlong π_b.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
         ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
       have hml : Read root (π_b.projs ++ PathElem.deref :: π_l)
           (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := by
@@ -1063,7 +1164,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
   | @pinnedMutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
-    have hβ := BC.LftDead.of_extend_nil
+    have hβ := hΘ <| BC.LftDead.of_hctx <|
       (Env.wellFormed_read_at hwf.bindingsWf hb).2.2.2.2.2.2
     have h₁ := horc.envWrite hF hC hb hw₁ fun root root' hlk hrd hwr _ _ => by
       by_cases hvis : root.VisibleAlong π_b.projs
@@ -1081,11 +1182,11 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
     exact h₁.envWrite hF₁ hC₁ ((hw₁.read_disjoint hdisj).mpr hl) hw₂
       fun root root' hlk hrd hwr _ hvisF => by
-        have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying hgroup
+        have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
         refine h₁.write_cover hlk hrd hwr hP (fun Α => ?_)
           (hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd))
+            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd))
         cases vis_l with
         | true =>
             simp only [Value.toBC, hseq.toBC_latest, if_true]
@@ -1103,10 +1204,10 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
           (fun e _ => by cases e <;> rfl) (by simp [Value.hardInitLfts])
           (fun hne => by simp [Value.hardInitLfts] at hne) (fun Α => by
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
+            exact .mutBorrow rfl rfl (.deadLe (hΘ hdead)) (.refl rfl) (.refl rfl))
   | @pinnedMutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hb hl hd
       hα hwv hw =>
-    have hβ := BC.LftDead.of_extend_nil
+    have hβ := hΘ <| BC.LftDead.of_hctx <|
       (Env.wellFormed_read_at hwf.bindingsWf hb).2.2.2.2.2.2
     exact horc.envWrite hF hC hb hw fun root root' hlk hrd hwr _ _ => by
       have hml : Read root (π_b.projs ++ PathElem.deref :: π_l)
@@ -1130,7 +1231,7 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl))
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hw₁ hsrc hout hseq hw₂ =>
-    have hdead := BC.LftDead.of_extend_nil (Env.wellFormed_read_at hwf.bindingsWf hb).2.1
+    have hdead := hΘ <| BC.LftDead.of_hctx <| (Env.wellFormed_read_at hwf.bindingsWf hb).2.1
     have h₁ := horc.envWrite hF hC hb hw₁ fun root root' hlk hrd hwr _ _ => by
       by_cases hvis : root.VisibleAlong π_b.projs
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
@@ -1195,24 +1296,24 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC]
               exact .resBorrow (α := some α) (α' := some α) (β := none) (β' := β)
                 (τ_p := latestFuture τ_p τs) (τ'_p := latestFuture τ_p τs) (τ_f := τ_f)
-                (τ'_f := τ_f) rfl (by cases β <;> rfl) (.refl rfl) (.deadLe hdead)
+                (τ'_f := τ_f) rfl (by cases β <;> rfl) (.refl rfl) (.deadLe (hΘ hdead))
                 (.refl rfl) (.refl rfl)
           | false =>
               simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
+              exact .mutBorrow rfl rfl (.deadLe (hΘ hdead)) (.refl rfl) (.refl rfl))
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
       hl hb hd hdisj hsrc hout hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
     subst hvb hvb' hβ hvis hvl hvl' hvl''
     have h₁ := horc.envWrite hF hC hl hw₁ fun root root' hlk hrd hwr _ hvisF => by
-      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying hgroup
+      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
         ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
       refine horc.write_cover hlk hrd hwr hP (fun Α => ?_) ?_
       · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.toBC] <;> exact .refl rfl
       · cases res_l with
         | true =>
             exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-              (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd)
+              (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd)
         | false =>
             refine hnew_of_hardWithin (fun _ _ _ _ _ _ hne => by cases hne) ?_
             cases vis <;> cases β_l <;>
@@ -1222,14 +1323,14 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
                   exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                     cases e <;> simp [Value.childAt] at hc
     obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₁ fun _ _ hold _ =>
-      (frozen_not_dying hgroup (hold (by simp [Value.initLfts])) hd).elim
+      (frozen_not_dying' (hΞ := hΞ) hgroup hfl (hold (by simp [Value.initLfts])) hd).elim
     exact h₁.envWrite hF₁ hC₁ ((hw₁.read_disjoint hdisj).mpr hb) hw₂
       fun root root' hlk hrd hwr _ hvisF => by
-        have hP : ¬ root.VisibleAlong π_b.projs := fun hvis => frozen_not_dying hgroup
+        have hP : ¬ root.VisibleAlong π_b.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
         refine h₁.write_cover hlk hrd hwr hP (fun Α => ?_)
           (hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd))
+            (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd))
         cases res_b <;> simp [Value.toBC, hseq.toBC_latest] <;> exact .refl rfl
   | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l
@@ -1237,14 +1338,14 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst hvb hvb' hβ hvis hvl hvl' hvl''
     have hc : v'_c.toBC = v_c.toBC := hwv.toBC_congr hrv (by cases res_b <;> simp [Value.toBC])
     exact horc.envWrite hF hC hl hw fun root root' hlk hrd hwr _ hvisF => by
-      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying hgroup
+      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
         ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
       refine horc.write_cover hlk hrd hwr hP (fun Α => ?_) ?_
       · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.toBC, hc] <;> exact .refl rfl
       · cases res_l with
         | true =>
             exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-              (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd)
+              (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd)
         | false =>
             refine hnew_of_hardWithin (fun _ _ _ _ _ _ hne => by cases hne) ?_
             have hcrl : ∀ vis'' β'', (Value.cyclicResLoan vis'' ℓ Α_c β₀ β'' τ_f_l τ_s_l v'_c).HardWithin
@@ -1290,11 +1391,11 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       v_c v'_c v_p v_f v'_f v_src P_src Α_l hl hrv hd hwv hseq₁ hsrc hout hseq₂ hβ hv hw =>
     subst hβ hv
     exact horc.envWrite hF hC hl hw fun root root' hlk hrd hwr _ hvisF => by
-      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying hgroup
+      have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => frozen_not_dying' (hΞ := hΞ) hgroup hfl
         ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
       refine horc.write_cover hlk hrd hwr hP (fun Α => ?_)
         (hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
-          (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden hgroup hd))
+          (by simp [Value.hardInitLfts]) (dying_not_frozen_hidden (hΞ := hΞ) hgroup hd))
       cases vis with
       | true =>
           simp only [Value.toBC, hseq₂.toBC_latest, if_true]
@@ -1310,22 +1411,22 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ _ _ _ _ _ hne => by cases hne)
         (fun Α => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
+          exact .mutBorrow rfl rfl (.deadLe (hΘ hdead)) (.refl rfl) (.refl rfl))
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
     subst hα hβ
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
       by_cases hvis : root.VisibleAlong π.projs
       · obtain ⟨hfr, -⟩ := hvisF hvis
-        rw [endLft_of_frozen (α := α) hgroup fun a ha => hfr (by
+        rw [endLft_of_frozen' (hΞ := hΞ) (α := α) hgroup hfl fun a ha => hfr (by
             subst ha; simp [Value.toBC, BC.Value.lifetimes]),
-          endLft_of_frozen (α := β) hgroup fun a ha => hfr (by
+          endLft_of_frozen' (hΞ := hΞ) (α := β) hgroup hfl fun a ha => hfr (by
             subst ha; simp [Value.toBC, BC.Value.lifetimes])] at hwr
         exact horc.write_self hlk hrd hwr
       · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
           (fun e _ => by cases e <;> rfl) (by simp [Value.hardInitLfts])
           (fun hne => by simp [Value.hardInitLfts] at hne) (fun Α => by
             simp only [Value.toBC]
-            exact .resBorrow rfl rfl (BC.LftLe.endLft_left _) (BC.LftLe.endLft_right _)
+            exact .resBorrow rfl rfl (BC.LftLe.endLft_left _) (BC.LftLe.endLft_right hΘ _)
               (.refl rfl) (.refl rfl))
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr hd _ hw =>
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
@@ -1338,30 +1439,30 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           by_cases hvis : root.VisibleAlong π.projs
           · obtain ⟨hfr, -⟩ := hvisF hvis
-            obtain rfl : α = none := none_of_dying hgroup hd fun a ha => hfr (by
+            obtain rfl : α = none := none_of_dying' (hΞ := hΞ) hgroup hfl hd fun a ha => hfr (by
               subst ha; simp [Value.toBC, BC.Value.lifetimes])
             exact horc.write_self hlk hrd hwr
           · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
               (fun e _ => by cases e <;> rfl) (fun a ha => ha)
               (fun _ _ _ _ _ _ _ hne => by cases hne) (fun Α => by
                 simp only [Value.toBC]
-                exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl)
+                exact .resLoan rfl rfl (.deadLe (hΘ hd)) (.refl rfl) (.refl rfl) (.refl rfl)
                   (.refl rfl))
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
     subst hα hβ
     exact horc.envWrite hF hC hr hw fun root root' hlk hrd hwr hΩ hvisF => by
       by_cases hvis : root.VisibleAlong π.projs
       · obtain ⟨hfr, -⟩ := hvisF hvis
-        rw [endLft_of_frozen (α := α) hgroup fun a ha => hfr (by
+        rw [endLft_of_frozen' (hΞ := hΞ) (α := α) hgroup hfl fun a ha => hfr (by
             subst ha; simp [Value.toBC, BC.Value.lifetimes]),
-          endLft_of_frozen (α := β) hgroup fun a ha => hfr (by
+          endLft_of_frozen' (hΞ := hΞ) (α := β) hgroup hfl fun a ha => hfr (by
             subst ha; simp [Value.toBC, BC.Value.lifetimes])] at hwr
         exact horc.write_self hlk hrd hwr
       · exact horc.swap_hard hlk hrd hwr rfl (by simp [Value.escKind]) (.inl hvis) (fun e => by cases e <;> rfl)
           (fun e _ => by cases e <;> rfl) (by simp [Value.hardInitLfts])
           (fun hne => by simp [Value.hardInitLfts] at hne) (fun Α => by
             simp only [Value.toBC]
-            exact .resLoan rfl rfl (BC.LftLe.endLft_right _) (BC.LftLe.endLft_left _)
+            exact .resLoan rfl rfl (BC.LftLe.endLft_right hΘ _) (BC.LftLe.endLft_left _)
               (.refl rfl) (.refl rfl) (.refl rfl))
   | enlargeCyclicSets he =>
     exact horc.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he)
@@ -1369,21 +1470,31 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- **A checked run of `Reorg-EndLifetimes` keeps `outer_revealed_covered`**, with `outer_frozen`,
     the absence of visible outer cycle entries and the hidden lifetimes. -/
 theorem ReorgEnd.Checked.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ξ Θ : BC.LftCtx} {Ω Ω' : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hsteps : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend X []) Ω Ω')
-    (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
+    (hsteps : ReorgEnd.Checked D Δ Ξ Ω Ω')
+    {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω) (hC : Ω.OuterCycleFree)
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω) :
-    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Ω' ∧ Env.OuterFramesFrozen Γ Ω' ∧
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω)
+    (hΞ : ∀ a, a ∈ Ξ.live ↔ a ∈ (Γ.killSet Alpha).live ∨ a ∈ X := by
+      first
+        | exact fun a => BC.LftCtx.extend_nil_live _ _ a
+        | exact fun a => Env.hctx_live_mem_iff _ _ a)
+    (hΘ : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Θ α := by
+      first
+        | exact fun h => h
+        | exact fun h => BC.LftDead.of_live_iff hΞ h)
+    (hfl : ∀ a ∈ Γf.frozen, a ∈ Γ.frozen ∨ a ∈ X := by first | exact fun _ h => .inl h) :
+    Env.OuterRevealedCoveredAt D Δ (Γ.killSet Alpha) X Θ Ω' ∧ Env.OuterFramesFrozen Γf Ω' ∧
       Ω'.OuterCycleFree ∧ ∀ a, a ∈ Ω'.hidden ↔ a ∈ X := by
   induction hsteps with
   | refl => exact ⟨horc, hF, hC, hX⟩
   | tail _ hlast ih =>
       obtain ⟨ho, hFb, hCb, hh⟩ := ih
       obtain ⟨hwfs, -, hstep, -⟩ := hlast
-      obtain ⟨hFc, hCc⟩ := hstep.outerFramesFrozen hgroup hFb hCb
-      exact ⟨hstep.outerRevealedCoveredAt hgroup hwfs hFb hCb hh ho, hFc, hCc,
+      obtain ⟨hFc, hCc⟩ := hstep.outerFramesFrozen_of_live hFb hCb fun a h => (hfl a h).elim
+        (fun h => (hΞ a).2 (.inl (hgroup.frozen_live h))) fun h => (hΞ a).2 (.inr h)
+      exact ⟨hstep.outerRevealedCoveredAt hgroup hwfs hFb hCb hh ho hΞ hΘ hfl, hFc, hCc,
         fun a => hstep.hidden_perm.mem_iff.trans (hh a)⟩
 
 end BorrowCheck.LLBCA

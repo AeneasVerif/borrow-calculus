@@ -3,8 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.OrdinaryBasesWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.VisibleSpinePreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -283,31 +282,32 @@ theorem EnvWrite.visible_currentRefine
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hinitial : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ₀ τ')
-    (hcurrent : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ' τ)
+    (hinitial : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
+    (hcurrent : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω')
+    (hvf : Env.VarPayloadsFrozen Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
-  have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+  have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
-  have halold := hwf.allLive_of_envRead hborrow
-  have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes (Env.wfCtx Γ Ω) :=
+  have halold := hwf.allLive_read_hctx hborrow
+  have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes (Env.hctx Γ Ω) :=
     ⟨halold.1, halold.2.1, halold.2.2.1,
-      BC.Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) hlive⟩
+      BC.Value.AllValidLifetimes.monoLive (fun _ ha => (Env.hctx_live_mem_iff _ _ _).2 (.inl ha)) hlive⟩
   have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
   have hsbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').SharedBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k β₀ σ₀ β σ hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
     exact hwf.sbToSlH hborrow
-  have hleaf : CyclicRepr D Δ (Env.wfCtx Γ Ω) (.shrBorrow ℓ α₀ τ₀ α τ)
+  have hleaf : CyclicRepr D Δ (Env.hctx Γ Ω) (.shrBorrow ℓ α₀ τ₀ α τ)
       (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, hcurrent⟩
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -320,11 +320,11 @@ theorem EnvWrite.visible_currentRefine
       have hs := hspine root hlook
       have hrel := CyclicRepr.of_write hs.read hleaf hw
       have hwout := hs.write_wellFormed hwf.declsWf hcurrent hwnew hw (hwf.bindingsWf _ hmem)
-      have halout := (hwf.allLive_of_envRead hroot).write hw halnew
-      have hmbout : out.MutBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hroot) hmbnew
-      have hsbout : out.SharedBorrowLinked D Δ (Env.wfCtx Γ Ω) Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hroot) hsbnew
+      have halout := (hwf.allLive_read_hctx hroot).write hw halnew
+      have hmbout : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
+        hw.mutBorrowLinked (hwf.mutBorrowLinked_hctx_of_envRead hroot) hmbnew
+      have hsbout : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
+        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hroot) hsbnew
       have hpairs := hs.write_cyclicPairs hrel hw
         (hwf.toWellFormed.cyclicPairs_of_closed hclosed hlook)
       have hrd : Read root π.projs (.shrBorrow ℓ α₀ τ₀ α τ) := by
@@ -333,12 +333,12 @@ theorem EnvWrite.visible_currentRefine
             obtain rfl := Option.some.inj (hl.symm.trans hlook)
             exact hr
       have hob := CyclicRepr.OrdinaryBases.of_write hrd hw
-        (CyclicRepr.OrdinaryBases.shrBorrow (D := D) (Δ := Δ) (Γ := Γ.extend Ω.hidden []))
+        (CyclicRepr.OrdinaryBases.shrBorrow (D := D) (Δ := Δ) (Γ := Env.hctx Γ Ω))
       have hinit : out.initLfts ⊆ root.initLfts := fun a ha => by
         rwa [hw.initLfts_congr hrd (by simp only [Value.initLfts])] at ha
       refine .step (.cyclic hlook hrel ?_ hpairs hob hinit
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
@@ -367,6 +367,11 @@ theorem EnvWrite.visible_currentRefine
               (h0 ▸ Finset.mem_inter.mpr ⟨hzh, hs.toBC_lifetimes_subset hzold⟩)
           · exact hhw.not_live z (List.mem_toFinset.mp hzh)
               (BC.Value.lifetimes_allLive hlive z hzl)
+      · intro P name w hr
+        have hm := Call.read_var_mem_payloads hr
+        rw [Write.varPayloads_eq_of_no_var hrd hw hs.toWriteRead.var_not_mem
+          (by simp only [Call.varPayloads])] at hm
+        exact hvf.read hroot w hm
 
 theorem EnvWrite.visible_current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -379,7 +384,7 @@ theorem EnvWrite.visible_current_constructor_refines
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hprepared : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ₀ τ')
+    (hprepared : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hex : T_d.ctorExists c = [])
@@ -388,8 +393,8 @@ theorem EnvWrite.visible_current_constructor_refines
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hal := hwf.allLive_of_envRead hborrow
-  obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
+  have hal := hwf.allLive_read_hctx hborrow
+  obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead_hctx hborrow
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   have hτ : τ.AllValidLifetimes Γ := by
@@ -405,7 +410,7 @@ theorem EnvWrite.visible_current_constructor_refines
       hhw.not_mem_named (List.mem_of_getElem? hget)
     have hsub := (hspine root hlook).toBC_lifetimes_subset
     refine hal.2.2.2.mono_on fun a ha hlive => ?_
-    refine ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hlive).resolve_right (hnh a (hsub ?_))
+    refine ((Env.hctx_live_mem_iff Γ Ω a).1 hlive).resolve_right (hnh a (hsub ?_))
     simp [Value.toBC, BC.Value.lifetimes, ha]
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
@@ -415,11 +420,13 @@ theorem EnvWrite.visible_current_constructor_refines
     hacc.write_constructor_refinement hD hT hc
       (by simpa only [List.length_map] using hlenα.symm) hex hwr hτ hborrowWf.2.2.2
   have hwτ' : BC.Value.WellFormed D Δ.toBC τ' := hprepared.wf_fwd hD hborrowWf.2.2.1
-  have hcurrentH : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ' τ :=
-    BC.SharedSubtype.extend_nil_of_valid hD hlive hτ hwτ'.toL
+  have hcurrentH : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ' τ :=
+    BC.SharedSubtype.hctx_hidden hD
+      (fun x hx hm => hhw.not_live x hx (BC.Value.lifetimes_allLive hlive x hm))
+      (fun x hx hm => hhw.not_live x hx (BC.Value.lifetimes_allLive hτ x hm)) hwτ'.toL
       (BC.Value.WellFormed.closed _ hwτ') (BC.Value.WellFormed.closed _ hborrowWf.2.2.2) hcurrent
   have href := hwrite.visible_currentRefine hwf hhw hinv.closedCycles hfind hborrow hspine
-    hprepared hcurrentH hlive
+    hprepared hcurrentH hlive (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨href, href.preserves hinv⟩
 
 /-- Install the original selected current write after supported preparation.
@@ -442,16 +449,15 @@ theorem MatchPreparation.finish_visible_constructor
     (hex : T_d.ctorExists c = [])
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC (Γ.extend Ω₁.hidden []) η τ')
-    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω₁) η τ')
+    (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧ selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c := by
-  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.visible_shared_spine hr hs
+  obtain ⟨η, hr₁, hs₁⟩ := h.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   cases hr'.det hr₁
   obtain ⟨selected, hwselected, hbc⟩ :=
-    hchosen η hbelow (hready.mono (BC.Ctx.Le.extend_nil Γ _))
+    hchosen η
   obtain ⟨Ω_l, hwfinal, houtputs⟩ := h.write_visible_image hr hs hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind

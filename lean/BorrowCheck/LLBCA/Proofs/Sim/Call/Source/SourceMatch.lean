@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -83,7 +82,7 @@ theorem source_match_folded
     obtain ⟨ρ, hread⟩ := hp.envRead
     have hwfl : Env.WellFormedAndLive D Δ Γ E := by
       simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
-    obtain ⟨Α, hwv⟩ := hwfl.wellFormed_of_envRead hread
+    obtain ⟨Α, hwv⟩ := hwfl.wellFormed_of_envRead_hctx hread
     obtain ⟨T_d', hd', -, -, -, -, hcons, hnc, -⟩ := hwv
     obtain rfl := hd.unique hd'
     cases cons with

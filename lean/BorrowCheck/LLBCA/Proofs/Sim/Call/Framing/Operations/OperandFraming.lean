@@ -7,8 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -52,7 +50,7 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.AnonPinnedStep (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
   obtain ⟨Ω', v, he, hi, hb, ht, hstep⟩ :=
     opMove_sim_held_of_namespace hinj hinv hacc hmv hwr
   have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
@@ -251,7 +249,7 @@ theorem operand_choices_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVarC
     OperandRealizationWithNamespace D Δ Γ ν (fun Ω =>
       (Ω.outFrames = saved ∧
         ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.AnonPinnedAbove N Ω) := by
+      Env.AnonPinnedAbove Γ N Ω) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hstep⟩ :=

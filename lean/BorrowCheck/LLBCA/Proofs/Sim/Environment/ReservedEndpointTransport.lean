@@ -3,7 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

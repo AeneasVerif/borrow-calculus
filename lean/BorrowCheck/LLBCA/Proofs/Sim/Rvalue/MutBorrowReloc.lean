@@ -1051,18 +1051,18 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           have hβX : ∀ a, some β = some a → a ∉ Ω.hidden := by
             rintro a ⟨⟩ hm
             exact hX _ hm hβ
-          have hwfOld : old.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hwfOld : old.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.hctx_iff.mp <| hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfCurrent : v_c.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hwfCurrent : v_c.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfOld.mutRead hreadV
           have halCurrent : v_c.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfLoan :
-              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ (Env.wfCtx Γ Ω) ∅ := by
+              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ (Env.hctx Γ Ω) ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
                deadness conjunct of `Value.WellFormed` is vacuous. -/
             exact ⟨BC.LftLe.refl rfl, by simp, by trivial, hwfτp, by simp⟩
@@ -1077,15 +1077,15 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             simpa only [Value.toBC, latestFuture,
               BC.Value.shape] using
               hcompat.toShape
-          have hwfOut : out.WellFormed D Δ (Env.wfCtx Γ Ω) ∅ :=
+          have hwfOut : out.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfOld.write_pres hwriteValue hreadV
               hwfLoan hshape hnoBot (hpath old hlook) hwf.declsWf
           have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.write halOld hwriteValue halLoan
           have hwfHead :
-              Value.WellFormed D Δ (Env.wfCtx Γ Ω) ∅
+              Value.WellFormed D Δ (Env.hctx Γ Ω) ∅
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
-            exact ⟨(Env.extend_le_wfCtx Γ Ω).lftLe (BC.LftLe.extend_nil hX hαβ hβX),
+            exact ⟨(Env.extend_le_hctx Γ Ω).lftLe (BC.LftLe.extend_nil hX hαβ hβX),
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
               .refl rfl, by simpa using hwfCurrent, hwfτp⟩
           have halHead :
@@ -1218,9 +1218,9 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             Env.consAnon
               (.mutBorrow ℓ α (some β) τ_p τ_p v_c)
               (Ω.update i out)
-          have hW : Env.wfCtx Γ (Env.consAnon (.mutBorrow ℓ α (some β) τ_p τ_p v_c)
-              (Ω.update i out)) = Env.wfCtx Γ Ω :=
-            Env.wfCtx_congr ((Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds])).trans
+          have hW : Env.hctx Γ (Env.consAnon (.mutBorrow ℓ α (some β) τ_p τ_p v_c)
+              (Ω.update i out)) = Env.hctx Γ Ω :=
+            id ((Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds])).trans
               (Env.hctx_move Γ hlook hreadV.toRead hwriteValue (by simp [Value.folds])))
           have hhid : Γ.extend (Env.consAnon (.mutBorrow ℓ α (some β) τ_p τ_p v_c)
               (Ω.update i out)).hidden [] = Γ.extend Ω.hidden [] :=
@@ -1268,7 +1268,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfHead
-            · exact update_forall (P := fun w => w.WellFormed D Δ (Env.wfCtx Γ Ω) ∅)
+            · exact update_forall (P := fun w => w.WellFormed D Δ (Env.hctx Γ Ω) ∅)
                 hget hwf.bindingsWf hwfOut entry hmem
           · rw [hW]
             intro π_l vis k α_l₀ α_l τ_f τs hloan

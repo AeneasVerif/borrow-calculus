@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -404,7 +403,7 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
-    (hendable : Env.EndableOrNoHard D Δ Γ (Γ.extend Ω.hidden []) Ω)
+    (hendable : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω) Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by

@@ -4,7 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSyntax
 public import Mathlib.Data.Fintype.Sum
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

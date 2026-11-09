@@ -4,9 +4,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.EndAnchors
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # `outer_revealed_covered` at the exit of `Reorg-EndLifetimes`
@@ -50,8 +50,8 @@ theorem Env.OuterRevealedCovered.of_relF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hroots : ∀ x r', (BC.Binder.named x, r') ∈ Ω'.outFrames.bindings →
       ∃ r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings ∧ Rel r r' ∧
         ∀ R w w', Read r R w → Read r' R w' → Rel w w' → ∀ Α inside,
-          BC.Forgettable D Δ.toBC (Γ.extend Ω.hidden []) Α inside w.toBC →
-          ∃ Α' inside', BC.Forgettable D Δ.toBC (Γ.extend Ω'.hidden []) Α' inside' w'.toBC) :
+          BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α inside w.toBC →
+          ∃ Α' inside', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω') Α' inside' w'.toBC) :
     Env.OuterRevealedCovered D Δ Γ Ω' := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct' hyc' hu' hfree hmb' ⟨a, ha, hfz, hh⟩
   obtain ⟨r, hmem₀, hrel, hcov⟩ := hroots x r' hmem
@@ -112,7 +112,9 @@ theorem Env.OuterRevealedCovered.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {
     Env.OuterRevealedCovered D Δ Γk Ω' := by
   have hD : D.WellFormed := hwf.declsWf
   have hhid : Ω'.hidden = Ω.hidden := Env.EndLifetimes.hidden_eq hend
-  refine h.of_relF (Rel := Value.EndLifetimes D (Γk.extend Ω.hidden []))
+  have hW : Env.hctx Γk Ω' = Env.hctx Γk Ω := id hend.hctx_eq
+  have hrel : Env.EndRel D (Env.hctx Γk Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  refine h.of_relF (Rel := Value.EndLifetimes D (Env.hctx Γk Ω))
     (fun a => by rw [hhid]) (fun hr hc => hr.childAt_right hc) (fun hr hc => hr.childAt hc)
     (fun {v v' e c'} hr hc => ?_) (fun hr hf => hr.forgetSourceAt_none_back hf)
     (fun hr => (hr.hardInitLfts_eq).le) (fun hr ℓ α₀ α τ_p_0 τ_p w hv => ?_)
@@ -125,17 +127,17 @@ theorem Env.OuterRevealedCovered.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {
   · rw [hr.hardInitLfts_eq, hv]
     rfl
   · intro x r' hmem
-    obtain ⟨⟨b, r⟩, hmem₀, hb, hrel⟩ := forall₂_exists_of_mem_right hend.endRel.outFrames.2 hmem
+    obtain ⟨⟨b, r⟩, hmem₀, hb, hrel⟩ := forall₂_exists_of_mem_right hrel.outFrames.2 hmem
     simp only at hb
     subst hb
     refine ⟨r, hmem₀, hrel, fun R w w' hw hw' hww Α inside hf => ?_⟩
     have hmemΩ := Env.mem_bindings_of_mem_outFrames hmem₀
     have hwfw := (hwf.bindingsWf _ hmemΩ).read hw
     obtain ⟨Αw, hwfw⟩ := hwfw
-    have hnw : w.noLifetimeFor (Γk.extend Ω.hidden []) := Value.noLifetimeFor_read
-      (Value.noLifetimeFor.hctx_iff.mp (hnone _ hmemΩ)) hw
-    refine ⟨Α.image ((Γk.extend Ω.hidden []).endLft), inside, ?_⟩
-    rw [hhid]
+    have hnw : w.noLifetimeFor (Env.hctx Γk Ω) := Value.noLifetimeFor_read
+      (Value.noLifetimeFor.hctx_iff_hctx.mp (hnone _ hmemΩ)) hw
+    refine ⟨Α.image ((Env.hctx Γk Ω).endLft), inside, ?_⟩
+    rw [hW]
     exact BC.Forgettable.endLifetimesCtx_image hD (BC.EndCtx.refl _) hf
       (hwfw.toBC.toWF hwfw.toBC_closed) (hww.toBC_clean hnw)
 
@@ -234,7 +236,7 @@ theorem Env.OuterRevealedCovered.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden := by
   intro x r' Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
   rw [Env.hidden_dropDeadHidden] at hh
-  rw [Env.wfCtx_eq_extend, Env.hidden_dropDeadHidden]
+  simp only [Env.hctx_dropDeadHidden]
   obtain ⟨j, hj, hgj⟩ := Env.mem_outFrames_bindings_iff.mp hmem
   have hget : ∃ r, Ω.bindings[j]? = some (BC.Binder.named x, r) ∧ r' = r.dropDeadHidden := by
     simp only [Env.bindings_dropDeadHidden, List.getElem?_map] at hgj

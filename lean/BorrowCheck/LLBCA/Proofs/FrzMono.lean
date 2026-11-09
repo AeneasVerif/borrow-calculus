@@ -67,10 +67,9 @@ theorem Env.frz_mono_of_anchors {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (hfr : Γ.fr
 
 /-- The protected lifetimes grow with the live lifetimes and along a change of the environment
     keeping every anchor pair (twin: `Env.reach_mono_of_anchors`; proved through `Env.prot`). -/
-theorem Env.protW_mono_of_anchors {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (hl : Γ.live ⊆ Γ'.live)
-    (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.protW Γ Ω ⊆ Env.protW Γ' Ω' := by
-  unfold Env.protW Env.prot
-  exact Finset.inter_subset_inter (Env.reach_mono_of_anchors hl ha) subset_rfl
+theorem Env.prot_mono_of_anchors {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (hl : Γ.live ⊆ Γ'.live)
+    (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.prot Γ Ω ⊆ Env.prot Γ' Ω' := by
+  exact Env.reach_mono_of_anchors hl ha
 
 /-- The frozen lifetimes of `Γ^Ω` grow with those of `Γ` and with `frz`. -/
 theorem Env.hctx_frozen_mono {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (hfr : Γ.frozen ⊆ Γ'.frozen)

@@ -141,6 +141,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := by
       have hb := h.subtypeBack
       cases vis with
@@ -194,7 +195,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun hwf hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.shrLoan_sharedView hD vis ℓ α
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>

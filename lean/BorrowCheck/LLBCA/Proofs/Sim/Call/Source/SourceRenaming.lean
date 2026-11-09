@@ -4,7 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -19,7 +18,7 @@ open private bindings_toBC_wellFormed bindings_toBC_closed bindings_toBC_allVali
     `reorganization_renameHiddenAway_sim`: Reorg-SubstLifetimes exchanges the hidden lifetimes
     of `X` with fresh ones, then Reorg-Subtype restores the layout annotations of the current
     frame. The exchange fixes the saved caller (neither side of it occurs there), hence the
-    named caller views (`rename_caller_frameTransport`). -/
+    named caller views (`rename_caller_frameTransportOn`). -/
 theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {saved Ω : Env} (X : Finset Lifetime)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -28,7 +27,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hX : ∀ x ∈ X, x ∉ saved.lifetimeSet) :
     ∃ Ω₂, Reorg D Δ Γ Ω Γ Ω₂ ∧ Env.SimInvariant D Δ Γ [] Ω₂ ∧ Ω₂.toBC = Ω.toBC ∧
       (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
+      FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
       ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω₂ := by
   classical
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
@@ -102,7 +101,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hi₂, hb₂, envSubtype_preserves_var_frozen hs
       (rename_env_var_frozen (fun a ha => hfrozen a (hf ha)) hvars), ?_, ?_, ?_⟩
   · rw [hout]
-    exact rename_caller_frameTransport hinv hfrozen
+    exact rename_caller_frameTransportOn hinv ρ.injective hfrozen
   rotate_left
   · /- the renaming is injective and fixes the frozen lifetimes; the retargeting is in the
        current frame and adds no hidden lifetime -/
@@ -110,7 +109,8 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
       fun a ha => hfrozen a (hL ha)
     rw [hΓ] at hk
-    exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH)
+    exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH fun q hq => by
+      rwa [RetargetedBindings.anchors_eq hr])
   · intro x hx hxH
     have hx₁ := hsubH x hxH
     rw [Env.hidden_substLifetimes] at hx₁
@@ -143,7 +143,7 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
     ∃ E₂, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂ ∧
       Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E₂ ∧ E₂.toBC = E.toBC ∧
       (∀ b ∈ E₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport E.outFrames E₂.outFrames ∧
+      FrameTransportOn (liftContext Γ Ξ σ.applyLft).frozen E.outFrames E₂.outFrames ∧
       σ.applyLft α ∉ E₂.hidden ∧ σ.applyLft β ∉ E₂.hidden ∧
       ∀ L : Finset Lifetime, L ⊆ (liftContext Γ Ξ σ.applyLft).frozen →
         Env.KillCarry D Δ L (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂ := by
@@ -182,7 +182,7 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
     frames, can precede a framed reorganization from `Ω₂`. -/
 theorem ReorgFrameResult.prefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
     {Ω Ω₂ : Env} {Ω_r' : BC.Env} (hr : Reorg D Δ Γ Ω Γ Ω₂)
-    (hf : FrameTransport Ω.outFrames Ω₂.outFrames)
+    (hf : FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames)
     (h : ReorgFrameResult D Δ Γ₀ Γ Ω₂ Γ' Ω_r') : ReorgFrameResult D Δ Γ₀ Γ Ω Γ' Ω_r' := by
   obtain ⟨Ω', hr', hi, himg, hv, hf'⟩ := h
   exact ⟨Ω', hr.trans hr', hi, himg, hv, hf.trans hf'⟩

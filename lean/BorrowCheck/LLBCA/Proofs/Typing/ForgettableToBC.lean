@@ -2,8 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

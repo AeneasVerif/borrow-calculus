@@ -476,10 +476,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   exact hb.not_live hβlive
 
 /-- A value read in a well-formed environment is a shared subtype of its BC view, in a context
-    `Γ'` that `Env.wfCtx Γ Ω` derives. -/
+    `Γ'` that `Env.hctx Γ Ω` derives. -/
 theorem Env.WellFormedAndLive.sharedSubtype_refl_le {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.wfCtx Γ Ω) Γ')
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ')
     (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
     SharedSubtypeVT D Δ Γ' v τ := by
   rw [← hto]
@@ -489,14 +489,6 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl_le {Δ : TyVarCtx} {Γ : LftCtx
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
       exact (hreadWf.shared_toBC hwf.declsWf).mono hcl
-
-/-- `Env.WellFormedAndLive.sharedSubtype_refl_le` in `Γ`, through `Env.wfCtx_le_self`. -/
-theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ρ : Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
-    SharedSubtypeVT D Δ Γ v τ :=
-  hwf.sharedSubtype_refl_le (Env.wfCtx_le_self Γ Ω) hread hto
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base
     future type. -/

@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.InitialSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.CyclicSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -88,7 +86,7 @@ theorem SupportedMatchPreparation.snapshot
     (hl : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
       SupportedMatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
-      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot hinv hl
   exact ⟨bases, ⟨hp, cyclic_snapshot_root_support hinv ht hl⟩, ht, hi⟩
@@ -98,7 +96,7 @@ theorem SupportedMatchPreparation.snapshot_all
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       SupportedMatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases ∧
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot_all hinv
   exact ⟨bases, ⟨hp, cyclic_snapshot_support hinv ht⟩, ht, hi⟩

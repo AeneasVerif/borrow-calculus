@@ -5,8 +5,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicBasePairs
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SupportedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -91,13 +89,13 @@ theorem EnvWrite.refine_cyclicBase_raw
         | base hlook' hread =>
             cases Option.some.inj (hlook.symm.trans hlook')
             exact hread
-      have hcfH : BC.SourceConstructorRefines D (Env.wfCtx Γ Ω) old new :=
-        hcf.mono_live (fun _ ha => BC.LftCtx.live_extend_nil ha)
-      have hrepr : CyclicRepr D Δ (Env.wfCtx Γ Ω) root target :=
+      have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
+        hcf.mono_live (fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
+      have hrepr : CyclicRepr D Δ (Env.hctx Γ Ω) root target :=
         hwrite.refine_cyclicBase_repr hread
           (hcfH.subtypeRec hwf.declsWf (hroot.read_at hread hwf.declsWf).2.2.2.2.2.2.1)
       have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcfH hroot
-        (fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2
+        (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).2
           (Or.inr (Env.mem_hidden_of_lookup hlook η hη)))
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
@@ -167,7 +165,7 @@ theorem EnvWrite.refine_cyclicBase
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ (Env.wfCtx Γ Ω) ∅ current new)
+      HasType D Δ (Env.hctx Γ Ω) ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Call.SupportedMatchPreparation D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -177,8 +175,8 @@ theorem EnvWrite.refine_cyclicBase
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  have hcfH : BC.SourceConstructorRefines D (Env.wfCtx Γ Ω) old new :=
-    hcf.mono_live (fun _ ha => BC.LftCtx.live_extend_nil ha)
+  have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
+    hcf.mono_live (fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
   obtain ⟨hnewwf, hback, hfrozen, hlive⟩ := cyclicResBorrow_refine_local hwf.declsWf hlocal hcfH
   have hall (Ξ : BC.LftCtx) {A : BC.LftSet}
       (h : (Value.cyclicResBorrow ℓ A b₀ β future₀ future old suffix).AllValidLifetimes Ξ) :
@@ -189,12 +187,12 @@ theorem EnvWrite.refine_cyclicBase
       (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).Frozen Ξ :=
     ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hfrozen Ξ h.2.2.2.2.1, h.2.2.2.2.2⟩
   have hmb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).MutBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k a₀ α p₀ p current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have hsb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).SharedBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k a₀ initial α current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
@@ -213,25 +211,59 @@ theorem EnvWrite.refine_cyclicBase
             cases Option.some.inj (hlook.symm.trans hlook')
             exact hr
       have hroot := hwf.bindingsWf _ hmem
-      have hrepr : CyclicRepr D Δ (Env.wfCtx Γ Ω) root target :=
+      have hrepr : CyclicRepr D Δ (Env.hctx Γ Ω) root target :=
         hwrite.refine_cyclicBase_repr hread
           (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
-      have hob : CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) root target :=
+      have hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) root target :=
         CyclicRepr.OrdinaryBases.of_write hread hwrite
           (CyclicRepr.OrdinaryBases.cyclicResBorrow
             (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1))
       have hinit : target.initLfts ⊆ root.initLfts := fun a ha => by
         rwa [hwrite.initLfts_congr hread (by simp only [Value.initLfts])] at ha
-      have hhid : ∀ η ∈ root.hidden, η ∈ (Env.wfCtx Γ Ω).live := fun η hη =>
-        (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
+      have hhid : ∀ η ∈ root.hidden, η ∈ (Env.hctx Γ Ω).live := fun η hη =>
+        (Env.hctx_live_mem_iff Γ Ω η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcfH hroot hhid
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
-      have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall _ (hwf.allLive_of_envRead hr))
+      have hal := (hwf.allLive_read_hctx hrootRead).write hwrite (hall _ (hwf.allLive_read_hctx hr))
+      have hpay : ∀ Γ₀ : BC.LftCtx, (∀ {Q name c}, Read root Q (.var name c) → c.Frozen Γ₀) →
+          ∀ {Q name c}, Read target Q (.var name c) → c.Frozen Γ₀ := by
+        intro Ξ hvars Q name w hvar
+        rcases hwrite.read_cases hvar with hdisj | hinside | habove
+        · exact hvars hdisj.2
+        · obtain ⟨S, hQ, hv⟩ := hinside
+          obtain ⟨hS, he⟩ := hv.cyclicResBorrow_eq
+          cases he
+        · obtain ⟨S, hP, hS, oldValue, hold, hw⟩ := habove
+          have hsourceVar : ∃ payload, oldValue = .var name payload := by
+            cases hw with
+            | base hp hout => exact (hS hp).elim
+            | var hv hp hout hi =>
+                cases hout
+                exact ⟨_, hv⟩
+            | ifThenElse hv hp ho hi =>
+                cases ho
+            | resLoan hv hp ho | cyclicResLoan hv hp ho | activatedResLoan hv hp ho
+            | activatedResBorrow hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
+            | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
+            | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho
+            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho => cases ho
+          obtain ⟨payload, rfl⟩ := hsourceVar
+          have hleaf : Read (.var name payload) S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
+            rw [hP] at hread
+            obtain ⟨mid, hm, htail⟩ := hread.split
+            cases hold.det hm
+            exact htail
+          have hpayloadFrozen : payload.Frozen Ξ := hvars hold
+          have hwholeFrozen : (Value.var name payload).Frozen Ξ := hpayloadFrozen
+          have hfrozen' := hwholeFrozen.write hleaf hw (hf Ξ)
+          exact hfrozen'
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
-          hwrite.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hrootRead) hsb, ?_, ?_,
-          ?_, hwrite.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem), ?_⟩
+          hwrite.mutBorrowLinked (hwf.mutBorrowLinked_hctx_of_envRead hrootRead) hmb,
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) hsb, ?_, ?_,
+          ?_, hwrite.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem), ?_,
+          hpay Γ fun hq => (show Env.VarPayloadsFrozen Γ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.varFrozen) _ hmem hq⟩
         · intro hAnon
           exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcfH hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
@@ -268,36 +300,7 @@ theorem EnvWrite.refine_cyclicBase
       · intro Ξ hvalid
         exact hvalid.write hwrite.eraseHidden.eraseCyclicSets
           (hall Ξ (hvalid.read hread.eraseHidden.eraseCyclicSets))
-      · intro Ξ hvars Q name w hvar
-        rcases hwrite.read_cases hvar with hdisj | hinside | habove
-        · exact hvars hdisj.2
-        · obtain ⟨S, hQ, hv⟩ := hinside
-          obtain ⟨hS, he⟩ := hv.cyclicResBorrow_eq
-          cases he
-        · obtain ⟨S, hP, hS, oldValue, hold, hw⟩ := habove
-          have hsourceVar : ∃ payload, oldValue = .var name payload := by
-            cases hw with
-            | base hp hout => exact (hS hp).elim
-            | var hv hp hout hi =>
-                cases hout
-                exact ⟨_, hv⟩
-            | ifThenElse hv hp ho hi =>
-                cases ho
-            | resLoan hv hp ho | cyclicResLoan hv hp ho | activatedResLoan hv hp ho
-            | activatedResBorrow hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-            | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
-            | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho
-            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho => cases ho
-          obtain ⟨payload, rfl⟩ := hsourceVar
-          have hleaf : Read (.var name payload) S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
-            rw [hP] at hread
-            obtain ⟨mid, hm, htail⟩ := hread.split
-            cases hold.det hm
-            exact htail
-          have hpayloadFrozen : payload.Frozen Ξ := hvars hold
-          have hwholeFrozen : (Value.var name payload).Frozen Ξ := hpayloadFrozen
-          have hfrozen' := hwholeFrozen.write hleaf hw (hf Ξ)
-          exact hfrozen'
+      · exact hpay
 
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
@@ -317,7 +320,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-  have hs : BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ current.toBC old := by
+  have hs : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ current.toBC old := by
     obtain ⟨ρ, vis', β', f', ts', c', hl', ht, hf⟩ := hwf.crbToCrlH hr
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
@@ -325,7 +328,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     exact ht
   have howner : ∀ {ρ vis' β' f' ts' c' Α_c},
       EnvRead Ω ρ (.cyclicResLoan vis' ℓ Α_c b₀ β' f' ts' c') →
-      HasType D Δ (Env.wfCtx Γ Ω) ∅ c' current.toBC := by
+      HasType D Δ (Env.hctx Γ Ω) ∅ c' current.toBC := by
     intro ρ vis' β' f' ts' c' A hl'
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
@@ -346,7 +349,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       BCValueAllFrozenDeep Ξ current.toBC :=
     (hparity.current_frozen_of_borrow_underVar hvars hl hr hvar).toBCDeep
   have hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
-      Read b.2 P (.var name payload) → payload.Frozen (Env.wfCtx Γ Ω) := by
+      Read b.2 P (.var name payload) → payload.Frozen (Env.hctx Γ Ω) := by
     intro b hb P name payload hread
     obtain ⟨τ, hτ, hc, ht, hf, hτwf, hforget⟩ := (hwf.bindingsWf b hb).read_at hread hwf.declsWf
     exact hf
@@ -363,12 +366,12 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     · intro hvar hf
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hnewFrozen Ξ hvars hvar, hf.2.2.2.2.2⟩
   have hmb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future current.toBC suffix).MutBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k a₀ α p₀ p child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have hsb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future current.toBC suffix).SharedBorrowLinked D Δ
-      (Env.wfCtx Γ Ω) Ω := by
+      (Env.hctx Γ Ω) Ω := by
     intro Q k a₀ initial α child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
@@ -411,24 +414,30 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hleaf.2.2.2.1, hleaf.2.2.2.2.1, hnewLive,
             hleaf.2.2.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
-      have hrepr : CyclicRepr D Δ (Env.wfCtx Γ Ω) root target :=
+      have hrepr : CyclicRepr D Δ (Env.hctx Γ Ω) root target :=
         hwrite.refine_cyclicBase_repr hread hs
-      have hob : CyclicRepr.OrdinaryBases D Δ (Env.wfCtx Γ Ω) root target :=
+      have hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) root target :=
         CyclicRepr.OrdinaryBases.of_write hread hwrite
           (CyclicRepr.OrdinaryBases.cyclicResBorrow hs)
       have hinit : target.initLfts ⊆ root.initLfts := fun a ha => by
         rwa [hwrite.initLfts_congr hread (by simp only [Value.initLfts])] at ha
-      have hhid : ∀ η ∈ root.hidden, η ∈ (Env.wfCtx Γ Ω).live := fun η hη =>
-        (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
+      have hhid : ∀ η ∈ root.hidden, η ∈ (Env.hctx Γ Ω).live := fun η hη =>
+        (Env.hctx_live_mem_iff Γ Ω η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
       have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
         (hcurrentW.weak hwf.declsWf).toBCWF (hnewFrozen _ hvars) hroot hhid
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
-      have hal := hall _ (hwf.allLive_of_envRead hrootRead)
+      have hal := hall _ (hwf.allLive_read_hctx hrootRead)
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
-          hwrite.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hrootRead) hsb, ?_, ?_,
-          ?_, hwrite.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem), ?_⟩
+          hwrite.mutBorrowLinked (hwf.mutBorrowLinked_hctx_of_envRead hrootRead) hmb,
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) hsb, ?_, ?_,
+          ?_, hwrite.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem), ?_,
+          fun hq => hpayloads Γ (show Env.VarPayloadsFrozen Γ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.varFrozen) (binder, target)
+            (by
+              rw [Env.bindings_update Ω π.pos target hget]
+              exact List.mem_of_getElem?
+                (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)) hq⟩
         · intro hAnon
           exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)

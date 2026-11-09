@@ -52,7 +52,7 @@ theorem EnvWrite.refine_cyclicBase_read
               rw [hpath] at hread
               cases hread.det hrroot
               exact (cyclicResBorrow_refine_local hwf.declsWf (hroot.read_at hrroot)
-                (hcf.mono_live fun _ ha => (Env.wfCtx_live_iff Γ Ω _).mpr (.inl ha))).2.1
+                (hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))).2.1
             · obtain ⟨S, hpath, hS, oldValue, hold, hwrite⟩ := habove
               cases hread.det hold
               have hleafRead : Read v S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
@@ -61,7 +61,7 @@ theorem EnvWrite.refine_cyclicBase_read
                 cases hread.det hm
                 exact hs
               exact hwrite.refine_cyclicBase_image hwf.declsWf hleafRead (hroot.read_at hread)
-                (hcf.mono_live fun _ ha => (Env.wfCtx_live_iff Γ Ω _).mpr (.inl ha))
+                (hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
           · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl rfl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
@@ -160,23 +160,23 @@ theorem EnvWrite.rebase_cyclicBase_pairs
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ new old)
+    (hs : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ new old)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ (Env.wfCtx Γ Ω) ∅ current new)
+      HasType D Δ (Env.hctx Γ Ω) ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
-    ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ (Env.wfCtx Γ Ω) binding.2 := by
+    ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ (Env.hctx Γ Ω) binding.2 := by
   have hrel := hw.rebase_cyclicBase_envRepr hr hs
   have hclosed' := hrel.closedCycles hclosed
   have hsourcePairs := hwf.toWellFormed
   have htargetPairs :
       (∀ {π_l vis k Α_c α f ts}, EnvRead Ω' π_l (.cyclicMutLoan vis k Α_c α f ts) →
-        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasType D Δ (Env.wfCtx Γ Ω) ∅ child f) ∧
+        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasType D Δ (Env.hctx Γ Ω) ∅ child f) ∧
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
-          HasType D Δ (Env.wfCtx Γ Ω) ∅ current p ∧
-            BC.Subtype D Δ.toBC (Env.wfCtx Γ Ω) ∅ f_b f) := by
+          HasType D Δ (Env.hctx Γ Ω) ∅ current p ∧
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f_b f) := by
     constructor
     · intro π_l vis k A α f ts hloan
       obtain ⟨oldLoan, hloan₀, hloanRel⟩ := hrel.read_back hloan
@@ -213,7 +213,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread
-      have htyped' : HasType D Δ (Env.wfCtx Γ Ω) ∅ current p' := by
+      have htyped' : HasType D Δ (Env.hctx Γ Ω) ∅ current p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
           exact .trans (hback ∅) htyped
@@ -264,11 +264,11 @@ theorem EnvWrite.refine_cyclicBase_pairs
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ (Env.wfCtx Γ Ω) ∅ current new)
+      HasType D Δ (Env.hctx Γ Ω) ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
-    ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ (Env.wfCtx Γ Ω) binding.2 := by
-  have hcfH : BC.SourceConstructorRefines D (Env.wfCtx Γ Ω) old new :=
-    hcf.mono_live fun _ ha => (Env.wfCtx_live_iff Γ Ω _).mpr (.inl ha)
+    ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ (Env.hctx Γ Ω) binding.2 := by
+  have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
+    hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha)
   exact hw.rebase_cyclicBase_pairs hwf hclosed hr
     (hcfH.subtypeRec hwf.declsWf
       (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).2.2.2.2.2.2.1)

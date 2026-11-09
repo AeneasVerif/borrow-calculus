@@ -64,11 +64,10 @@ open BorrowCheck.BC (LftCtx)
     `Value.WellFormed.change_alpha`, restated with `BC.AlphaRetarget`. -/
 theorem Value.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hHL : v.HiddenLive Γ) :
     v.WellFormed D Δ Γ Α' allowDead :=
-  -- P8 debt (`.unthreaded`): `Value.WellFormed.hideSubsumed` (snapshot realization) has no
-  -- `HiddenLive` for the payload.
-  h.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hΑ
+  h.change_alpha (hHL := hHL) hΑ
 
 /-- The list counterpart of `Value.WellFormed.retarget`. -/
 theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -126,14 +125,14 @@ theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
 theorem Value.WellFormed.hideSubsumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : (Value.shrLoan true ℓ α v).WellFormed D Δ Γ Α allowDead)
-    (hα : HiddenJustified Γ Α allowDead α) :
+    (hα : HiddenJustified Γ Α allowDead α) (hHL : v.HiddenLive Γ) :
     (Value.shrLoan false ℓ α v).WellFormed D Δ Γ Α allowDead := by
   refine ⟨fun _ => hα, ?_⟩
   have hv : v.WellFormed D Δ Γ (insert α Α) allowDead := by
     simpa only [Value.WellFormed, if_true] using h.2
   simpa only [if_false, Bool.false_eq_true] using
     hv.retarget (BC.AlphaRetarget.insert_covered (by
-      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered))
+      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered)) hHL
 
 /-- Revealing a hidden shared loan always preserves well-formedness: the payload's
     index grows from `Α` to `insert α Α`. -/
@@ -465,6 +464,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst he
       obtain ⟨γ, hγ, hle, hlive⟩ := hcov
       exact hsource.hideSubsumed (.of_live hγ hle hlive)
+        (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
   | derefBox hv hp hout hw ih | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsource (by simpa only [Value.alphaAt] using hcov) hHL rfl

@@ -1,8 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicObservation
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -92,16 +91,16 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v P k out π) :
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
       {τs τs' : List BC.Value} {vs : List Value} {ηs ζ φ},
       out = .adt T c cons αs τs vs ηs ζ φ →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d → T_d.ctorExists c = [] →
-      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-        SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
+        SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
@@ -120,11 +119,11 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      exact (hs.resLoan_not_adt (hΩ.allLive_of_envRead hr).2.2.1).elim
+      exact (hs.resLoan_not_adt (hΩ.allLive_read_hctx hr).2.2.1).elim
   | enterActivatedResLoan hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.activatedResLoan rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨f₁, c₁, hroot⟩ := hr.cyclicSnapshots_activatedResLoan tables
@@ -134,7 +133,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterActivatedResBorrow hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.activatedResBorrow rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨p₁, c₁, hroot⟩ := hr.cyclicSnapshots_activatedResBorrow tables
@@ -171,7 +170,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualBottom hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.bot rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_bot tables
@@ -181,7 +180,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualMutLoan hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨c₁, τs₁, hroot⟩ := hr.cyclicSnapshots_virtualMutLoan tables
@@ -191,7 +190,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterSharedLoan hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨vis₁, c₁, hroot, -⟩ := hr.cyclicSnapshots_shrLoan tables
@@ -201,7 +200,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterFakeMutLoan hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ηs ζ φ ho hn hr hT hex hs
       subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl))) hT hex hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_fakeMutLoan tables
@@ -250,12 +249,12 @@ theorem PlaceEval.snapshot_shared_constructor
     {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval (Env.wfCtx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
-    (hs : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+    (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-      SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) w
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w
         (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧

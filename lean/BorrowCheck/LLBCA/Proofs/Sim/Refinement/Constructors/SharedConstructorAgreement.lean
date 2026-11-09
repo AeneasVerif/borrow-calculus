@@ -267,8 +267,8 @@ theorem SharedSubtypeVT.cons_index_eq
     {π : Path} {v : Value} {T U : String} {c n : Nat}
     {τs σs fields fields' : List BC.Value}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (h : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.cons T c τs fields))
-    (h' : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω) v (.cons U n σs fields')) : c = n := by
+    (h : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.cons T c τs fields))
+    (h' : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.cons U n σs fields')) : c = n := by
   cases h with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases ht
@@ -294,21 +294,21 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | activatedResBorrowSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | resLoan hv ha hb hp hc hm hs =>
       subst v
-      have hl := (hΩ.allLive_read_wfCtx hr).2.2.1
+      have hl := (hΩ.allLive_read_hctx hr).2.2.1
       have hfalse : False :=
         SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
       exact hfalse.elim
   | cyclicResLoan hv hb hm hs =>
       subst v
-      have hl := (hΩ.allLive_read_wfCtx hr).1
+      have hl := (hΩ.allLive_read_hctx hr).1
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
   | resBorrow hv ha hb hm hf hs =>
       have hh := hs.toShape
@@ -317,26 +317,26 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | fakeMutLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | botEnter hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.bot rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | shrLoanLeft hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_read_wfCtx hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
       subst v
-      have hn : ¬ BC.LftDead (Env.wfCtx Γ Ω) _ :=
-        not_dead_of_live_le (hΩ.allLive_read_wfCtx hr).1 hle
+      have hn : ¬ BC.LftDead (Env.hctx Γ Ω) _ :=
+        not_dead_of_live_le (hΩ.allLive_read_hctx hr).1 hle
       exact (hn hs.mutLoan_cons_inv.1).elim
   | cyclicMutLoan hv hm hs =>
       subst v
@@ -354,7 +354,7 @@ theorem SharedSubtypeVT.cons_index_eq
       cases h' with
       | folded hv' hne' hs' =>
           cases hv'
-          obtain ⟨Α, T_d, -, -, hα, -⟩ := hΩ.wellFormed_of_envRead hr
+          obtain ⟨Α, T_d, -, -, hα, -⟩ := hΩ.wellFormed_of_envRead_hctx hr
           exact BC.SharedSubtype.common_source_cons_index hs hs' hΩ.declsWf
             (hα _ _ rfl).2.2.1.toV
       | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv

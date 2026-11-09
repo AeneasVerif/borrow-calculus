@@ -6,8 +6,6 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.BC.Proofs.EndableInv
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarPayloads
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

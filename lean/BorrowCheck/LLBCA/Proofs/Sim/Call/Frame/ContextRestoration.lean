@@ -6,8 +6,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 import BorrowCheck.Tactics.Termination
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -210,20 +208,20 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     cases hΓ.2 α hn with
     | mem hd => exact hd ha
   have hfresh' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live := fun x hx hl => hfresh x hx (hlive' x hl)
-  have hΓh := BC.Ctx.Le.extend_nil_mono hΓ hfresh hfresh'
-  have hΓ'h := BC.Ctx.Le.extend_nil_mono hΓ' hfresh' hfresh
-  have hliveh : ∀ α, BC.LftLive (Γ.extend Ω.hidden []) α →
-      BC.LftLive (Γ'.extend Ω.hidden []) α := by
+  have hΓh := Env.hctx_le_mono (Ω := Ω) hΓ hfresh hfresh'
+  have hΓ'h := Env.hctx_le_mono (Ω := Ω) hΓ' hfresh' hfresh
+  have hliveh : ∀ α, BC.LftLive (Env.hctx Γ Ω) α →
+      BC.LftLive (Env.hctx Γ' Ω) α := by
     intro α hl
-    rcases (BC.LftCtx.extend_nil_live Γ _ _).1 hl with hl | hl
-    · exact (BC.LftCtx.extend_nil_live Γ' _ _).2 (Or.inl (hlive α hl))
-    · exact (BC.LftCtx.extend_nil_live Γ' _ _).2 (Or.inr hl)
+    rcases (Env.hctx_live_mem_iff Γ _ _).1 hl with hl | hl
+    · exact (Env.hctx_live_mem_iff Γ' _ _).2 (Or.inl (hlive α hl))
+    · exact (Env.hctx_live_mem_iff Γ' _ _).2 (Or.inr hl)
   refine
     { declsWf := h.declsWf
       tyVarsWf := hty
       bindingsWf := fun p hp => value_wf_restore h.declsWf hΓh hΓ'h
-        (fun hr => (hvars p hp hr).mono (Env.frozen_subset_wfCtx Γ' Ω))
-        (fun hr η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+        (fun hr => (hvars p hp hr).mono (Env.frozen_subset_hctx Γ' Ω))
+        (fun hr η hη => (Env.hctx_live_mem_iff _ _ η).2
           (Or.inr (List.mem_flatMap.mpr ⟨p, hp, hr.hidden_subset η hη⟩)))
         (h.bindingsWf p hp)
       symbolicAgreement := h.symbolicAgreement
@@ -252,7 +250,9 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSlH := ?_
-      allLive := fun p hp => Value.AllValidLifetimes.hctx_iff.mpr <| Value.AllValidLifetimes.monoLive hliveh (Value.AllValidLifetimes.hctx_iff.mp <| h.allLive p hp) }
+      allLive := fun p hp => Value.AllValidLifetimes.hctx_iff.mpr <|
+        Value.AllValidLifetimes.hctx_iff.mp <| Value.AllValidLifetimes.monoLive hliveh <|
+          Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp <| h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel⟩ := h.mlToMbH hr
     exact ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel.mono hΓh⟩
@@ -282,9 +282,10 @@ private theorem held_le_curFrame (held : List Value) (Ω : Env) :
 
 /-- Proof-only: the part of `outer_revealed_covered` in the caller's context `Γ` that the callee's
     invariant does not carry, for the hard initial lifetimes frozen in the callee's context (`F`)
-    but not in `Γ`, with the hidden lifetimes `X` (the counterpart of `Env.CallerKillSteps`). -/
+    but not in `Γ`, with the hidden lifetimes `X`, typed in `G` (the counterpart of
+    `Env.CallerKillSteps`). -/
 def Env.CallerRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (F : Finset Lifetime) (X : List Lifetime) (Ω : Env) : Prop :=
+    (F : Finset Lifetime) (X : List Lifetime) (G : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (x : String) (root : Value) (Q₀ : PathElems) (e : PathElem) (R : PathElems)
     (y c u : Value),
     (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
@@ -293,7 +294,7 @@ def Env.CallerRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (∃ a ∈ u.hardInitLfts, a ∈ F ∧ a ∉ Γ.frozen ∧ a ∉ X) →
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
-      ∃ Α inside, BC.Forgettable D Δ.toBC (Γ.extend X []) Α inside w.toBC
+      ∃ Α inside, BC.Forgettable D Δ.toBC G Α inside w.toBC
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
@@ -305,16 +306,21 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFrozen Γ' (Env.consAnonList held Ω))
-    (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
+    (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.hctx Γ' (Env.consAnonList held Ω))
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
-      (Env.consAnonList held Ω))
+      (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
     intro α ha
     by_contra hn
     cases hΓ.2 α hn with
+    | mem hd => exact hd ha
+  have hlive : Γ.live ⊆ Γ'.live := by
+    intro α ha
+    by_contra hn
+    cases hΓ'.2 α hn with
     | mem hd => exact hd ha
   obtain ⟨hnd, hdisj, hnamed, hanchors⟩ := h.hiddenWf
   have hdisj' : (Env.consAnonList held Ω).hidden.toFinset ∩ Γ'.lifetimes = ∅ := by
@@ -326,16 +332,18 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       Finset.mem_inter.mpr ⟨hxh, hxΓ⟩
     rw [hdisj] at hmem
     exact Finset.notMem_empty x hmem
-  have hle := BC.Ctx.Le.extend_nil_mono hΓ h.hiddenWf.not_live
+  have hleX := BC.Ctx.Le.extend_nil_mono hΓ h.hiddenWf.not_live
+    fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
+  have hle := Env.hctx_le_mono hΓ h.hiddenWf.not_live
     fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
   refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hty hvars h.hiddenWf.not_live
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hle h.core.anonDroppable
-      (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+      (fun η hη => (Env.hctx_live_mem_iff _ _ η).2
         (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
-    Env.HiddenPinned.iff_pre.mpr (Env.HiddenPinned.iff_pre.mp h.hiddenPinned), ?_, ?_,
-    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hle fun _ _ h _ => .inl h)⟩
+    h.hiddenPinned.mono_live hlive, ?_, ?_,
+    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars⟩
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr
@@ -343,26 +351,38 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
   · /- The borrows outside the current frame whose initial lifetime is frozen in `Γ` (the
        callee's context) but not in `Γ'` (the caller's) keep the kill-steps carried across the
        call (`hkill`); the others keep those of `Γ`. -/
-    have hfks := Env.FrozenKillStepsHeld.iff_pre.mp h.frozenKillSteps
-    refine Env.FrozenKillStepsHeld.iff_pre.mpr ⟨?_, ?_⟩
+    have hfks := h.frozenKillSteps
+    have hP : Env.prot Γ' (Env.consAnonList held Ω) = Env.prot Γ (Env.consAnonList held Ω) :=
+      Env.prot_congr (Finset.Subset.antisymm (fun x hx => hlive' x hx) hlive) rfl rfl
+    refine ⟨?_, ?_⟩
     · intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase, hfold⟩
       by_cases hres_case : (Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∈ Γ.frozen ∧
           α₀ ∉ Γ'.frozen
       · obtain ⟨hout, hfrΓ, hfrΓ'⟩ := hres_case
-        exact hkill π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hfrΓ hfrΓ' hfold
-      · have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
-            ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen) := by
+        exact hkill π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hfrΓ hfrΓ'
+          (hfold.imp_right fun hn hi => hn hi.chain)
+      · have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \
+              Env.prot Γ (Env.consAnonList held Ω) ∨
+            ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧
+              α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω).hidden.toFinset) := by
           rcases hcase with hh | ⟨hout, hfr'⟩
-          · exact Or.inl hh
-          · exact Or.inr ⟨hout, fun hfr => hres_case ⟨hout, hfr, hfr'⟩⟩
+          · simp only [hP] at hh
+            exact Or.inl hh
+          · refine Or.inr ⟨hout, fun hm => ?_⟩
+            rcases Finset.mem_union.mp hm with hfr | hh
+            · exact hres_case ⟨hout, hfr, fun h' => hfr' (Finset.mem_union_left _ h')⟩
+            · exact hfr' (Finset.mem_union_right _ hh)
         obtain ⟨h₁, h₂⟩ := hfks.1 π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase', hfold⟩
         exact ⟨fun hc => HasType.mono hle (h₁ hc),
           fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
     · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcase hfold hheld
-      have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
-          ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen) := by
+      have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \
+            Env.prot Γ (Env.consAnonList held Ω) ∨
+          ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧
+            α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω).hidden.toFinset) := by
         rcases hcase with hh | ⟨hout, -⟩
-        · exact Or.inl hh
+        · simp only [hP] at hh
+          exact Or.inl hh
         · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hpos, -, hlt, -⟩ := hheld
           have hle₀ := held_le_curFrame held Ω
           unfold Env.OutsideCurFrame at hout
@@ -372,7 +392,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
        (`hrev`); the others by `outer_revealed_covered` in `Γ`. -/
     intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfz, hh⟩
     by_cases hfr : a ∈ Γ.frozen
-    · exact hrev x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfr, hfz, hh⟩
+    · obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
+        hrev x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hfr, hfz, hh⟩
+      exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩
     · obtain ⟨R₁, R₂, w, hR, hw, Α, inside, hf⟩ :=
         h.outerRevealedCovered x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb
           ⟨a, ha, hfr, hh⟩
@@ -420,10 +442,10 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFrozen Γ (Env.consAnonList held Ω))
-    (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
+    (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen (Env.hctx Γ (Env.consAnonList held Ω))
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
-      (Env.consAnonList held Ω))
+      (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon

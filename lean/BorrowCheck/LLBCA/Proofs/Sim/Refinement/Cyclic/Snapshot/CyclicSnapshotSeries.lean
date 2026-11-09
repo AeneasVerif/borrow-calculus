@@ -2,8 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotRead
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -32,7 +30,7 @@ inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | cons : ∀ {Ω : Env} {tables : List SnapTable}
       {bases : SnapTable} {tail : List SnapTable},
       tables = bases :: tail →
-      Ω.SnapshotTable D Δ (Env.wfCtx Γ Ω) bases →
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases →
       (Ω.cyclicSnapshot bases).SnapshotTables D Δ Γ tail →
       Ω.SnapshotTables D Δ Γ tables
 
@@ -279,7 +277,7 @@ theorem Env.SnapshotTables.ctx
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {tables : List SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables) :
-    ∀ bases ∈ tables, ∃ X : List Lifetime, bases.ctx = Γ.extend X [] := by
+    ∀ bases ∈ tables, ∃ Ω₀ : Env, bases.ctx = Env.hctx Γ Ω₀ := by
   induction h with
   | nil heq =>
       subst heq
@@ -297,7 +295,7 @@ theorem Env.SnapshotTables.snoc
     {Ω : Env} {tables : List SnapTable} {bases : SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables)
     (hb : (Ω.cyclicSnapshots tables).SnapshotTable D Δ
-      (Γ.extend (Ω.cyclicSnapshots tables).hidden []) bases) :
+      (Env.hctx Γ (Ω.cyclicSnapshots tables)) bases) :
     Ω.SnapshotTables D Δ Γ (tables ++ [bases]) := by
   induction h with
   | nil heq =>

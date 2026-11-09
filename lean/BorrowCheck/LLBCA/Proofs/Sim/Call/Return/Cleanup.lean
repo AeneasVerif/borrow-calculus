@@ -163,7 +163,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
     (∀ p ∈ Ω_r.curFrame.bindings,
-      Forgettable D Δ (Env.wfCtx Γ_b (Env.consAnonList held Ω_r)) ∅ false p.2) ∧
+      Forgettable D Δ (Env.hctx Γ_b (Env.consAnonList held Ω_r)) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b held Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
@@ -177,7 +177,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
     rw [hpostNames]
     exact hnd
   have hw : ∀ p ∈ Ω_r.bindings,
-      p.2.WellFormed D Δ (Env.wfCtx Γ_b (Env.consAnonList held Ω_r)) ∅ := by
+      p.2.WellFormed D Δ (Env.hctx Γ_b (Env.consAnonList held Ω_r)) ∅ := by
     intro p hp
     exact hinv.core.wellFormedAndLive.bindingsWf p (mem_consAnonList_of_mem hp)
   have hl : ∀ x ∈ Ω_r.toBC.bindings.map Prod.fst,
@@ -199,10 +199,10 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
     fun p hp => Value.AllValidLifetimes.hctx_iff.mp <|
       hinv.core.wellFormedAndLive.allLive p (mem_consAnonList_of_mem hp)
   have hd : ∀ p ∈ Ω_r.curFrame.bindings,
-      Forgettable D Δ (Env.wfCtx Γ_b (Env.consAnonList held Ω_r)) ∅ false p.2 :=
+      Forgettable D Δ (Env.hctx Γ_b (Env.consAnonList held Ω_r)) ∅ false p.2 :=
     current_droppable_of_binding_bottoms (Ω := Ω_r) hinv.core.wellFormedAndLive.declsWf hw
       hval hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
-      (fun p hp η hη => (Env.wfCtx_live_iff _ _ η).2
+      (fun p hp η hη => (Env.hctx_live_mem_iff _ _ η).2
         (Or.inr (List.mem_flatMap.mpr ⟨p, mem_consAnonList_of_mem hp, hη⟩)))
       (fun p hp => (hinv.hiddenWf.2.2.2 p.1 p.2 (mem_consAnonList_of_mem hp)).anchorsDead)
   have hinv' := popFrame_invariant_held hinv hd
@@ -224,7 +224,7 @@ theorem return_frame_cleanup {f_d : BC.FunDecl}
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
-    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ (Env.wfCtx Γ_b Ω_r) ∅ false p.2) ∧
+    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ (Env.hctx Γ_b Ω_r) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b [] Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧

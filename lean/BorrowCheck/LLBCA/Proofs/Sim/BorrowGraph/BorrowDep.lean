@@ -23,7 +23,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import Mathlib.Data.Finset.Card
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

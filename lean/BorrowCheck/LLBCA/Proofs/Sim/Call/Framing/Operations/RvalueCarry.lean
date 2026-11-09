@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 /-!
 # The kill-step carry across an rvalue
 
@@ -23,13 +21,13 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Li
     {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {v_a : Value} {ℓ : LoanId} {β : Option Lifetime}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π (.shrLoan false ℓ β v_a) Ω') :
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  have hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden := fun a ha => by
-    rcases EnvWrite.hidden_mem hw a ha with h | h
-    · exact h
-    · exact EnvRead.hidden_subset hr a h
-  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_⟩
+  have hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
+    id (EnvWrite.hctx_eq hw hr (by simp only [Value.folds]))
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_,
+    Env.FrzCarry.of_write hr hw (by simp [Value.initLfts])
+      (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _))⟩
   swap
-  · have hle := BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid
+  · have hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') := hW ▸ BC.Ctx.Le.refl _
     rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
     · rw [heq]
       exact hk.mono hle (Finset.Subset.refl _)
@@ -42,7 +40,8 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Li
           simp only [Value.childAt, Option.some.injEq] at hc
           exact ⟨rfl, hc.symm⟩
       | _ => simp [Value.childAt] at hc
-  have hk' := hk.mono_hidden (Y := Ω'.hidden) hhid
+  have hk' := hk
+  rw [← hW] at hk'
   rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
   · rw [heq]
     exact hk'
@@ -139,12 +138,90 @@ theorem EvalRv.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       intro a ha
       simpa only [Env.hidden_consAnon, Value.hidden, List.nil_append] using ha
 
+/-- **An rvalue keeps the folded values**: moved and borrowed values stay in the environment or
+    in the result, and the literal operands of the arithmetic have none. -/
+theorem EvalRv.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (h : EvalRv D Δ Γ Ω rv v Ω') : ∀ f ∈ Ω.folds, f ∈ (Env.consAnon v Ω').folds := by
+  have hlit : ∀ {E E' : Env} {q : Option (SymbolId × Bool)} {lv : Literal} {o : BC.Operand}
+      {q' : Option (SymbolId × Bool)} {lv' : Literal},
+      EvalOp D Δ Γ E o (.lit q lv) E' → ∀ f ∈ E.folds, f ∈ (Env.consAnon (.lit q' lv') E').folds := by
+    intro E E' q lv o q' lv' ho f hf
+    have h' := EvalOp.folds_mem ho f hf
+    simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using h'
+  have hlit₂ : ∀ {E E₁ E' : Env} {q₀ q₁ : Option (SymbolId × Bool)} {l₀ l₁ : Literal}
+      {o₁ o₂ : BC.Operand} {q' : Option (SymbolId × Bool)} {lv' : Literal},
+      EvalOp D Δ Γ E o₁ (.lit q₀ l₀) E₁ → EvalOp D Δ Γ E₁ o₂ (.lit q₁ l₁) E' →
+      ∀ f ∈ E.folds, f ∈ (Env.consAnon (.lit q' lv') E').folds := by
+    intro E E₁ E' q₀ q₁ l₀ l₁ o₁ o₂ q' lv' ho₁ ho₂ f hf
+    have h₁ := hlit (q' := q') (lv' := lv') ho₁ f hf
+    simp only [Env.folds_consAnon, Value.folds, List.nil_append] at h₁
+    exact hlit ho₂ f h₁
+  have hwrite : ∀ {E E' : Env} {π : Path} {old new : Value} {u : Value},
+      EnvWrite E π new E' → EnvRead E π old → (∀ f ∈ old.folds, f ∈ new.folds ∨ f ∈ u.folds) →
+      ∀ f ∈ E.folds, f ∈ (Env.consAnon u E').folds := by
+    intro E E' π old new u hwr hrd hold f hf
+    rw [Env.folds_consAnon, List.mem_append]
+    rcases EnvWrite.folds_mem hwr hrd f hf with h | h
+    · exact .inr h
+    · rcases hold f h with h | h
+      · exact .inr (EnvWrite.new_folds_mem hwr f h)
+      · exact .inl h
+  cases h with
+  | op _ ho => exact EvalOp.folds_mem ho
+  | mutBorrow _ hp _ _ _ _ _ hwr hv =>
+      subst hv
+      exact hwrite hwr (place_envRead hp) fun f h => .inr (by simpa only [Value.folds] using h)
+  | shrBorrowFresh _ hp _ _ _ _ _ hwr hv =>
+      subst hv
+      exact hwrite hwr (place_noShrDeref_envRead hc hp) fun f h => .inl (by
+        simpa only [Value.folds] using h)
+  | shrBorrowBorrow _ hen hp hl _ _ hpe _ _ _ hwr hv =>
+      subst hv
+      intro f hf
+      rw [← (EnlargeCyclicSets.cyclicSetsEq hen).folds] at hf
+      exact hwrite hwr (hpe.read_at_output (envRead_enterSharedLoan hl)) (fun f h => .inl (by
+        simpa only [Value.folds] using h)) f hf
+  | shrBorrowLoan _ hen hp _ _ hpe _ _ _ hwr hv =>
+      subst hv
+      intro f hf
+      rw [← (EnlargeCyclicSets.cyclicSetsEq hen).folds] at hf
+      have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
+      exact hwrite hwr
+        (hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp)))
+        (fun f h => .inl (by simpa only [Value.folds] using h)) f hf
+  | resBorrow _ hp _ _ _ _ _ _ _ _ hwr hv =>
+      subst hv
+      exact hwrite hwr (place_envRead hp) fun f h => .inl (by simpa only [Value.folds] using h)
+  | boolNot _ ho _ hv => subst hv; exact hlit ho
+  | binOpArith _ ho₁ _ ho₂ _ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | binOpCmp _ ho₁ _ ho₂ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | binOpBoolCmp _ ho₁ _ ho₂ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | intNot _ ho _ hv => subst hv; exact hlit ho
+  | intNeg _ ho _ _ hv => subst hv; exact hlit ho
+  | binOpBit _ ho₁ _ ho₂ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | binOpBoolBit _ ho₁ _ ho₂ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | binOpShift _ ho₁ _ ho₂ _ hv => subst hv; exact hlit₂ ho₁ ho₂
+  | intCast _ ho _ hv => subst hv; exact hlit ho
+  | boolCast _ ho _ hv => subst hv; exact hlit ho
+  | new _ ho hv =>
+      subst hv
+      intro f hf
+      simpa only [Env.folds_consAnon, Value.folds] using EvalOp.folds_mem ho f hf
+  | fnPtr =>
+      rename_i hv hΩ
+      subst hv hΩ
+      intro f hf
+      rw [Env.folds_consAnon]
+      exact List.mem_append_right _ hf
+
 /-- The carry of an rvalue keeping the outer frames. -/
 theorem EvalRv.killCarry_of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω rv v Ω') (hout : Ω'.outFrames = Ω.outFrames) :
     ∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ (Env.consAnon v Ω') :=
   fun _ _ => Env.KillCarry.of_outFrames_eq hout (EvalRv.hidden_mem hw hc h)
+    (Env.anchors_mem_of_folds (EvalRv.folds_mem hw hc h))
 
 /-- **The carry of a shared borrow**: the fresh loan is written in the current frame, a reborrow
     wraps the reached value in a hidden shared loan, in any frame. -/
@@ -158,15 +235,16 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
       have hout := write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite
       exact Env.KillCarry.of_outFrames_eq hout hhid
+        (Env.anchors_mem_of_folds (EvalRv.folds_mem hw hc (.shrBorrowFresh he hp hl hge hsub hav hf
+          hwrite hv)))
   | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
       subst hv
       have hk₁ : Env.KillCarry D Δ L Ξ Ω Ξ _ :=
         Env.KillCarry.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)
       have hk₂ : Env.KillCarry D Δ L Ξ _ Ξ _ :=
         Env.KillCarry.hiddenWrap (hpe.read_at_output (envRead_enterSharedLoan hl)) hwrite
-      refine (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_eq rfl ?_)
-      intro a ha
-      simpa only [Env.hidden_consAnon, Value.hidden, List.nil_append] using ha
+      exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by
+        simp only [Env.folds_consAnon, Value.folds, List.nil_append])
   | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
       subst hv
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
@@ -175,9 +253,8 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hk₂ : Env.KillCarry D Δ L Ξ _ Ξ _ :=
         Env.KillCarry.hiddenWrap
           (hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))) hwrite
-      refine (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_eq rfl ?_)
-      intro a ha
-      simpa only [Env.hidden_consAnon, Value.hidden, List.nil_append] using ha
+      exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by
+        simp only [Env.folds_consAnon, Value.folds, List.nil_append])
   | op he | resBorrow he | mutBorrow he | boolNot he | binOpArith he | binOpCmp he
   | binOpBoolCmp he | intNot he | intNeg he | binOpBit he | binOpBoolBit he | binOpShift he
   | intCast he | boolCast he | new he | fnPtr he => cases he

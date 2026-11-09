@@ -4,8 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.NamedClea
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndCarry
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -19,83 +17,93 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hsim : Env.SimInvariant D Δ Γ [] Ω)
-    (houter : Env.OuterFramesFrozen Γ Ω)
+    (houter : Env.OuterFrozen Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' ∧
-      ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L, Env.KillCarry D Δ L (Γ.killSet Alpha) Ω (Γ.killSet Alpha) Ω' := by
-  have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
-  have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
-    (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
-  rw [Env.wfCtx_eq_extend] at hbatch hibatch hsbatch hvbatch
-  have hctxB : (Γ.killSet Alpha).extend
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).hidden [] =
-      (Γ.killSet Alpha).extend Ω.hidden [] :=
-    BC.LftCtx.extend_nil_congr _ (Env.HiddenWfEnd.reorgEnd_selfref hbatch hinv.hiddenWf).1
+  /- `outer_frozen` in `Γ^Ω`, as the stored form against the fixed frozen set of `Γ^Ω`
+     (`Env.frozenCtx`): `Γ`'s frozen lifetimes survive the kill, the others are hidden. -/
+  have hfl : ∀ a ∈ (Env.hctx Γ Ω).frozen, a ∈ Γ.frozen ∨ a ∈ Ω.hidden := fun a ha =>
+    (Finset.mem_union.mp (show a ∈ Γ.frozen ∪ Env.frz Γ Ω from ha)).imp id
+      fun h => List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω h)
+  have hFz : Env.OuterFramesFrozen (Env.frozenCtx (Env.hctx Γ Ω).frozen) Ω := houter.stored
+  have hlive : ∀ a, BC.LftLive ((Env.frozenCtx (Env.hctx Γ Ω).frozen).killSet ∅) a →
+      BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) a := fun a ha =>
+    (Env.hctx_live_mem_iff _ _ a).2 ((hfl a (Env.frozenCtx_killSet_live ha)).imp (hinv.group a) id)
+  have hK : ∀ Ω₁ : Env, Γ₀.frozen ⊆ (Env.hctx (Γ.killSet Alpha) Ω₁).frozen := fun Ω₁ =>
+    hf.trans (hinv.group.killSet_frozen.symm.subset.trans (Env.frozen_subset_hctx _ Ω₁))
+  have hctxB : Env.hctx (Γ.killSet Alpha)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) =
+      Env.hctx (Γ.killSet Alpha) Ω :=
+    id (ReorgEnd.hctx_eq hbatch)
   have hcBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) π
+      EnvRead (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) π
         (.var name payload) → payload.ClosedCycles :=
-    endHardShrBorrows_payload_property hwfΞ
+    endHardShrBorrows_payload_property
+      hinv.varFrozen_hctx
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   have hbatchFrame : FrameTransport Ω.outFrames
-      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames :=
-    FrameTransport.endHardShrBorrows_outFrames hinv.group houter
+      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)).outFrames :=
+    FrameTransport.endHardShrBorrows_outFrames (Env.frozenCtx_noOutlive _) hFz hlive
   obtain ⟨hFbatch, hCbatch⟩ :=
-    ReorgEnd.outerFramesFrozen_cycleFree hinv.group hbatch houter hclosed.outerCycleFree
+    ReorgEnd.outerFramesFrozen_cycleFree (Env.frozenCtx_noOutlive _) hbatch hFz
+      hclosed.outerCycleFree hlive
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
-    hibatch.runHard_checked (by rw [hctxB]; exact hsbatch)
-      (by rw [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
-  have hctxH : (Γ.killSet Alpha).extend Ω_h.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
-    (BC.LftCtx.extend_nil_congr _
-      (Env.HiddenWfEnd.reorgEnd_selfref hhard.toReorgEnd hibatch.hiddenWf).1).trans hctxB
-  rw [hctxB] at hhard hnohard
+    hibatch.runHard_checked (by simp only [hctxB]; exact hsbatch)
+      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
+  simp only [hctxB] at hhard hnohard
+  have hctxH : Env.hctx (Γ.killSet Alpha) Ω_h = Env.hctx (Γ.killSet Alpha) Ω :=
+    (id hhard.toReorgEnd.hctx_eq).trans hctxB
   rw [← hctxH] at hnohard
-  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
+  have hardProps := checked_cleanup_payload_property hcBatch
+    (Env.VarPayloadsFrozen.mono hvbatch (hK Ω)) (binding_var_frozen_iff.mp hvbatch)
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, -, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
-  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+  have simpleProps := checked_cleanup_payload_property hardProps.1
+    (Env.VarPayloadsFrozen.mono hvhard (hK _)) hardProps.2
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
-  have hhidE := SimpleReorgEnd.hidden_eq hsimple
+  have hhidE : Env.hctx (Γ.killSet Alpha) Ω_e = Env.hctx (Γ.killSet Alpha) Ω_h :=
+    id (hsimple.toReorgEnd (D := D) (Δ := Δ)).hctx_eq
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosedc⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
-  have hctxC : (Γ.killSet Alpha).extend Ω_c.hidden [] =
-      (Γ.killSet Alpha).extend Ω_e.hidden [] :=
-    BC.LftCtx.extend_nil_congr _
-      (Env.HiddenWfEnd.reorgEnd_selfref hcyclic.toReorgEnd hie.hiddenWf).1
-  rw [Env.wfCtx_eq_extend] at hhc
-  rw [← hctxC] at hhc
-  have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
+  have hctxC : Env.hctx (Γ.killSet Alpha) Ω_c = Env.hctx (Γ.killSet Alpha) Ω_e :=
+    id hcyclic.toReorgEnd.hctx_eq
+  simp only [← hctxC] at hhc
+  have hvc := checked_cleanup_var_frozen simpleProps.1 hve (hK _) hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, -, -, hnf, hvf⟩ :=
     simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosedc hsimple₂
-  have hsimpleC : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_h Ω_e := by
+  have hsimpleC : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_h Ω_e := by
     have h := hsimple.checked hihard hshard
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hctxH] at h
-  have hcyclicC : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_e Ω_c := by
+    simp only [hctxH] at h
+    exact h
+  have hcyclicC : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_e Ω_c := by
     have h := hcyclic
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hhidE, hctxH] at h
-  have hsimpleC₂ : ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_c Ω_f := by
+    simp only [hhidE, hctxH] at h
+    exact h
+  have hsimpleC₂ : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_c Ω_f := by
     have h := hsimple₂.checked hic hsc
-    rw [Env.wfCtx_eq_extend] at h
-    rwa [hctxC, hhidE, hctxH] at h
+    simp only [hctxC, hhidE, hctxH] at h
+    exact h
   have hchecked := hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
-  have hframe := (ReorgEnd.Checked.namedOuterFrame hinv.group hchecked hFbatch hCbatch).1
-  refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
-    hvf, hbatchFrame.trans hframe, fun L => ?_⟩
+  have hframe := (ReorgEnd.Checked.namedOuterFrame (Env.frozenCtx_noOutlive _) hchecked hFbatch
+    hCbatch hlive).1
+  refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif,
+    fun p hp => Value.noLifetimeFor.hctx_iff_hctx.mpr (Env.pendingCount_eq_zero_bindings.mp hnf p hp),
+    hclosedf, hvf, hbatchFrame.trans hframe, fun L => ?_⟩
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
-      BC.LftLe ((Γ.killSet Alpha).extend Ω.hidden []) α (some α₀) := fun _ _ _ _ _ _ hr =>
+      BC.LftLe (Env.hctx (Γ.killSet Alpha) Ω) α (some α₀) := fun _ _ _ _ _ _ hr =>
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
   obtain ⟨hkb, hhb⟩ := Env.KillCarry.shrEnvEnd (D := D) (Δ := Δ) (L := L)
     (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω) hsb
@@ -105,9 +113,13 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have h0 : Env.OuterRevealedCovered D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hsim.outerRevealedCovered
   obtain ⟨horcB, -, -, -⟩ := ShrEnvEnd.outerRevealedCoveredAt hinv.group
-    (Env.endHardShrBorrows_shr (fun _ h => .mem h) Ω) houter hclosed.outerCycleFree
-    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed) hsb
-  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked hif hinv.group
-    hFbatch hCbatch horcB)
+    (Env.endHardShrBorrows_shr (fun _ h => .mem h) Ω) houter.stored hclosed.outerCycleFree
+    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed) hsb (hfl := hfl)
+  exact hkb.trans (Env.KillCarry.reorgEndChecked
+    (by simpa only [hctxB] using hchecked) hif hinv.group hFbatch
+    (fun a ha => (hfl a ha).imp id (hhb a).mpr) hCbatch
+    (by simpa only [hctxB] using horcB.congrX hhb))
 
 end BorrowCheck.LLBCA.Call
+
+end

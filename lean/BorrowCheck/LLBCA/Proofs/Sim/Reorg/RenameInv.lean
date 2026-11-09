@@ -9,7 +9,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 /-!
 # Reveals through Reorg-SubstLifetimes (P3)

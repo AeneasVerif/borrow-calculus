@@ -630,7 +630,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
           obtain ⟨Q₀, β₀, β, σ_p, w_c, hread₀, htrace₀⟩ :=
             hsub.mutBorrowOrigin hinner
           obtain ⟨Q', γ, τ'_p, w'_c, hread', htrace', hge, hpromise, hsteps⟩ :=
-            (hsub.mutBorrowTargets hD hroot (fun η hη => (Env.wfCtx_live_iff Γ Ω η).2
+            (hsub.mutBorrowTargets hD hroot (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).2
                 (Or.inr (List.mem_flatMap.mpr ⟨b, List.mem_of_getElem? hget, hη⟩)))).read hread₀
           have hanchor : EnvRead Ω' π (.mutBorrow id α₀ α τ_p_0 τ_p inner) :=
             .base hlook hinner

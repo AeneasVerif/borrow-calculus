@@ -839,8 +839,6 @@
 #let pchain(o, a) = $#box[#raw("chain")]_(#o) (#a)$
 #let panchorsacyclic(o) = $#box[#raw("anchors_acyclic")$(#o)$]$
 #let lhext(g, o) = $#g^(#o)$
-/// The context of the local well-formedness of Ω (Lean `Env.wfCtx`): Γ ∪ {hidden(Ω), ∅}
-#let lwfctx(g, o) = lextend(g, phidden(o), nil)
 /// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
 #let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
 /// Fold anchors in container contents dead with the container: anchors_contained(Γ, v)
@@ -849,12 +847,13 @@
 #let phiddenwfend(g, a, o) = $#box[#raw("hidden_wf_end")$(#g, #a, #o)$]$
 /// Initial lifetimes of the borrows and loans that BC sees: init_lfts(v)
 #let pinitlfts(v) = $#box[#raw("init_lfts")$(#v)$]$
-/// No initial lifetime that BC sees is hidden: hidden_pinned(Ω)
-#let phiddenpinned(o) = $#box[#raw("hidden_pinned")$(#o)$]$
+/// The hidden initial lifetimes that BC sees are protected: hidden_pinned(Γ, Ω)
+#let phiddenpinned(g, o) = $#box[#raw("hidden_pinned")$(#g, #o)$]$
 /// Links of the pinned mutable borrows: pinned_links(𝒟, Δ, Γ, Ω)
 #let ppinnedlinks(d, dl, g, o) = $#box[#raw("pinned_links")$(#d, #dl, #g, #o)$]$
 /// Kill-steps of the borrows in contents that BC cannot update: frozen_kill_steps(𝒟, Δ, Γ, Ω)
 #let pfrozenkillsteps(d, dl, g, o) = $#box[#raw("frozen_kill_steps")$(#d, #dl, #g, #o)$]$
+#let pvarfrozen(g, o) = $#box[#raw("var_frozen")$(#g, #o)$]$
 /// Hard initial lifetimes of a node: hard_lfts(v)
 #let phardlfts(v) = $#box[#raw("hard_lfts")$(#v)$]$
 /// Forgettable covers of the revealed lifetimes in outer contents: outer_revealed_covered(𝒟, Δ, Γ, Ω)

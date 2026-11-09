@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ValidityIntersection
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -112,44 +110,120 @@ theorem rename_frameTransport {σ : Lifetime → Lifetime} {Ω : Env}
             (fun q hq => hi q (List.mem_cons_of_mem _ hq)))
   exact key Ω.bindings ht hinit
 
-/-- The frames below the current one across a renaming fixing the frozen lifetimes, such as the
-    normalization of a reveal (`reveal_normalize`): the BC views of their named bindings only
-    mention frozen lifetimes outside their layout annotations, and so do their initial lifetimes
-    (`outer_frozen`), so the renaming keeps them up to a renaming of their layout annotations. -/
-theorem rename_outFrames_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- A renaming that fixes the lifetimes of the BC view (outside its layout annotations) of every
+    named binding transports the environment up to a renaming `ρ` of the initial lifetimes that
+    agrees with it on them and only moves lifetimes outside `F`. -/
+theorem rename_frameTransportOn {σ ρ : Lifetime → Lifetime} {Ω : Env} {F : Finset Lifetime}
+    (hρ : MovesOutside F ρ)
+    (ht : ∀ p ∈ Ω.bindings, p.1 ≠ .anon → ∀ a ∈ p.2.toBC.lifetimes, σ a = a)
+    (hi : ∀ p ∈ Ω.bindings, p.1 ≠ .anon → ∀ a ∈ p.2.initLfts, σ a = ρ a) :
+    FrameTransportOn F Ω (Ω.substLifetimes σ) := by
+  refine ⟨(rename_frames σ Ω).symm, ρ, hρ, ?_⟩
+  rw [rename_bindings]
+  have key : ∀ bs : List (Binder × Value),
+      (∀ p ∈ bs, p.1 ≠ .anon → ∀ a ∈ p.2.toBC.lifetimes, σ a = a) →
+      (∀ p ∈ bs, p.1 ≠ .anon → ∀ a ∈ p.2.initLfts, σ a = ρ a) →
+      List.Forall₂ (NamedImageR ρ) bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
+    intro bs
+    induction bs with
+    | nil => intro _ _; exact .nil
+    | cons p ps ih =>
+        intro ht hi
+        exact .cons ⟨rfl, fun hn => ⟨⟨σ, ht p List.mem_cons_self hn,
+            Value.toBC_renameLifetimes σ _⟩, by
+              rw [Value.initLfts_substLifetimes σ p.2]
+              exact Finset.image_congr fun a ha => hi p List.mem_cons_self hn a ha⟩⟩
+          (ih (fun q hq => ht q (List.mem_cons_of_mem _ hq))
+            (fun q hq => hi q (List.mem_cons_of_mem _ hq)))
+  exact key Ω.bindings ht hi
+
+/-- **The frames below the current one across a renaming fixing the frozen lifetimes, in `Γ^Ω`**
+    (`reports/bc3-assess-subst-shrink.md` Q4): the BC views of the outer named bindings only mention
+    frozen lifetimes of `Γ` outside their layout annotations (`outer_frozen`, and `hidden_wf` keeps
+    the frozen hidden lifetimes out of them), so the renaming keeps them up to their layout
+    annotations; their initial lifetimes are frozen, fixed, or hidden, renamed outside the frozen
+    lifetimes (`hσH`). -/
+theorem rename_outFrames_frameTransportOn {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
-    FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames := by
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) (hσH : ∀ a ∈ Ω.hidden, σ a ∉ Γ.frozen) :
+    FrameTransportOn Γ.frozen Ω.outFrames (Ω.substLifetimes σ).outFrames := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hHΓ : ∀ a ∈ Ω.hidden, a ∉ Γ.frozen := fun a ha hf => by
+    have hm : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha,
+        BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive hf)⟩
+    rw [hhw.2.1] at hm
+    exact Finset.notMem_empty a hm
   rw [rename_outFrames]
-  have hF : ∀ {x : String} {v : Value}, (.named x, v) ∈ Ω.outFrames.bindings →
-      v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen := by
-    intro x v hp
-    have h := hinv.outerFrozenStored x v
-    simp only [Env.consAnonList_nil] at h
-    exact h hp
-  refine rename_frameTransport ?_ ?_
-  · intro p hp hn a ha
-    obtain ⟨b, v⟩ := p
-    cases b with
-    | anon => exact absurd rfl hn
-    | named x => exact hfixed a (hF hp (Finset.mem_union_left _ ha))
-  · intro p hp hn
-    obtain ⟨b, v⟩ := p
+  have hout : ∀ {x : String} {v : Value}, (.named x, v) ∈ Ω.outFrames.bindings →
+      v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen ∪ Env.frz Γ Ω := fun hp =>
+    hinv.core.outerFrozen _ _ (by simpa only [Env.consAnonList_nil] using hp)
+  refine rename_frameTransportOn (ρ := fun a => if a ∈ Ω.hidden then σ a else a)
+    (fun a hne => ?_) (fun p hp hn a ha => ?_) (fun p hp hn a ha => ?_)
+  · by_cases hh : a ∈ Ω.hidden
+    · simp only [hh, if_true] at hne ⊢
+      exact ⟨hHΓ a hh, hσH a hh⟩
+    · simp only [hh, if_false] at hne
+      exact absurd rfl hne
+  · obtain ⟨b, v⟩ := p
     cases b with
     | anon => exact absurd rfl hn
     | named x =>
-        change (v.substLifetimes σ).initLfts = v.initLfts
-        rw [Value.initLfts_substLifetimes]
-        conv_rhs => rw [← Finset.image_id (s := v.initLfts)]
-        exact Finset.image_congr fun a ha => hfixed a (hF hp (Finset.mem_union_right _ ha))
+        rcases Finset.mem_union.mp (hout hp (Finset.mem_union_left _ ha)) with h | h
+        · exact hfixed a h
+        · have h' : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes :=
+            Finset.mem_inter.mpr ⟨Env.frz_subset_hidden Γ _ h, ha⟩
+          rw [hhw.2.2.1 x v (Env.mem_bindings_of_mem_outFrames hp)] at h'
+          simp at h'
+  · obtain ⟨b, v⟩ := p
+    cases b with
+    | anon => exact absurd rfl hn
+    | named x =>
+        by_cases hh : a ∈ Ω.hidden
+        · simp only [hh, if_true]
+        · simp only [hh, if_false]
+          rcases Finset.mem_union.mp (hout hp (Finset.mem_union_right _ ha)) with h | h
+          · exact hfixed a h
+          · exact absurd (List.mem_toFinset.mp (Env.frz_subset_hidden Γ _ h)) hh
 
-/-- `rename_outFrames_frameTransport`, after any accumulated caller transport. -/
-theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+/-- The hidden lifetimes are not frozen (`hidden_wf`). -/
+theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.hidden_not_frozen {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) {a : Lifetime}
+    (ha : a ∈ Ω.hidden) :
+    a ∉ Γ.frozen := fun hf => by
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hm : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+    Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha,
+      BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive hf)⟩
+  rw [hhw.2.1] at hm
+  exact Finset.notMem_empty a hm
+
+/-- An injective renaming fixing the frozen lifetimes sends the hidden lifetimes outside them. -/
+theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.hidden_image_not_frozen_of_injective
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hinj : Function.Injective σ)
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
-    FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames :=
-  rename_outFrames_frameTransport hinv hfixed
+    ∀ a ∈ Ω.hidden, σ a ∉ Γ.frozen := fun _ ha hf =>
+  hinv.hidden_not_frozen ha (hinj (hfixed _ hf).symm ▸ hf)
+
+/-- A collapse of `α`, not hidden, fixes the hidden lifetimes, which are not frozen. -/
+theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.hidden_image_not_frozen_of_collapse
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    {α : Lifetime} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hfix : ∀ γ ≠ α, σ γ = γ)
+    (hαH : α ∉ Ω.hidden) :
+    ∀ a ∈ Ω.hidden, σ a ∉ Γ.frozen := fun a ha => by
+  rw [hfix a fun he => hαH (he ▸ ha)]
+  exact hinv.hidden_not_frozen ha
+
+/-- `rename_outFrames_frameTransportOn` for an injective renaming fixing the frozen lifetimes. -/
+theorem rename_caller_frameTransportOn {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hinj : Function.Injective σ)
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
+    FrameTransportOn Γ.frozen Ω.outFrames (Ω.substLifetimes σ).outFrames :=
+  rename_outFrames_frameTransportOn hinv hfixed
+    (hinv.hidden_image_not_frozen_of_injective hinj hfixed)
 
 end BorrowCheck.LLBCA.Call

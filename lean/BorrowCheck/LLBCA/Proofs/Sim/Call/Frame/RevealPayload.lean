@@ -2,8 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 /-!
 # The return carry of `outer_revealed_covered`
@@ -64,7 +63,6 @@ theorem BC.Ctx.Le.thaw_extend_mono {Γ Γ' : BC.LftCtx} {X Y : List Lifetime}
     BC.Ctx.Le (Γ.thaw.extend X []) (Γ'.thaw.extend Y []) :=
   (BC.Ctx.Le.extend_nil_subset Γ.thaw hYX).trans
     (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.thaw h) hY hY')
-
 
 /-- Proof-only: the covers, typed in `G`, of the nodes of the frames below the current one of `Ω`
     with a hard initial lifetime in `F` (the clauses of `outer_revealed_covered` for the tracked
@@ -128,7 +126,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.OuterRevealedCovered.revealPayload {D : BC.
     {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
     (hF : ∀ a ∈ F, a ∉ Γ.frozen ∧ a ∉ Ω.hidden) :
-    Env.RevealPayload D Δ (Γ.extend Ω.hidden []) F Ω := by
+    Env.RevealPayload D Δ (Env.hctx Γ Ω) F Ω := by
   intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, haF⟩
   exact h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ⟨a, ha, hF a haF⟩
 
@@ -142,8 +140,8 @@ theorem _root_.BorrowCheck.LLBCA.Env.OuterRevealedCovered.revealPayload {D : BC.
 def Env.RevealCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
-    Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
-    Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k] Ω')
+    Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
+    Env.RevealPayload D Δ (Env.hctx Ξ'.thaw Ω') F (Env.outFrames^[k] Ω')
 
 theorem Env.RevealCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     (Ξ : BC.LftCtx) (Ω : Env) : Env.RevealCarry D Δ L Ξ Ω Ξ Ω :=
@@ -163,7 +161,7 @@ theorem Env.RevealCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lif
     around the hidden lifetimes. -/
 theorem Env.RevealCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden [])) :
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω')) :
     Env.RevealCarry D Δ L Ξ Ω Ξ' Ω' := by
   intro k F _ h
   cases k with
@@ -176,26 +174,45 @@ theorem Env.RevealCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : F
 /-- **The carry across a change of context keeping the environment.** -/
 theorem Env.RevealCarry.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω : Env}
-    (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω.hidden [])) :
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω)) :
     Env.RevealCarry D Δ L Ξ Ω Ξ' Ω :=
   fun _ _ _ h => h.mono hle (Finset.Subset.refl _)
 
-/-- **The carry across a step keeping the context and the outer frames** and not adding hidden
-    lifetimes. -/
+/-- An anchor pair of an environment is an anchor pair of every environment with at least its
+    folded values. -/
+theorem Env.anchors_mem_of_folds {Ω Ω' : Env} (h : ∀ f ∈ Ω.folds, f ∈ Ω'.folds) :
+    ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors := by
+  intro p hp
+  simp only [Env.anchors, List.mem_flatMap] at hp ⊢
+  obtain ⟨f, hf, hp⟩ := hp
+  exact ⟨f, h f hf, hp⟩
+
+/-- A hidden lifetime of an environment is one of every environment with at least its folded
+    values. -/
+theorem Env.hidden_mem_of_folds {Ω Ω' : Env} (h : ∀ f ∈ Ω.folds, f ∈ Ω'.folds) :
+    ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := by
+  intro a ha
+  rw [Env.hidden_eq_folds, List.mem_flatMap] at ha ⊢
+  obtain ⟨f, hf, ha⟩ := ha
+  exact ⟨f, h f hf, ha⟩
+
+/-- **The carry across a step keeping the context and the outer frames**, not adding hidden
+    lifetimes and keeping the anchor pairs (`Env.hctx_le_of_anchors`). -/
 theorem Env.RevealCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) : Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-  Env.RevealCarry.of_outFrames_ctx hout (BC.Ctx.Le.extend_nil_subset Ξ.thaw hhid)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
+  Env.RevealCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc)
 
 /-- **The carry across a write keeping the hidden lifetimes**, given the step on the frames at
     the depth of the write. -/
 theorem Env.RevealCarry.of_iterate {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
-    (hle : BC.Ctx.Le (Ξ.thaw.extend Ω.hidden []) (Ξ'.thaw.extend Ω'.hidden []))
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω'))
     (hstep : ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
       Env.outFrames^[k] Ω' ≠ Env.outFrames^[k] Ω →
-      Env.RevealPayload D Δ (Ξ.thaw.extend Ω.hidden []) F (Env.outFrames^[k] Ω) →
-      Env.RevealPayload D Δ (Ξ'.thaw.extend Ω'.hidden []) F (Env.outFrames^[k] Ω')) :
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Env.hctx Ξ'.thaw Ω') F (Env.outFrames^[k] Ω')) :
     Env.RevealCarry D Δ L Ξ Ω Ξ' Ω' := by
   intro k F hF h
   by_cases heq : Env.outFrames^[k] Ω' = Env.outFrames^[k] Ω

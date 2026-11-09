@@ -875,7 +875,7 @@ def Value.InsideFoldedHidingAlong (v : Value) (P : PathElems) (α₀ : Lifetime)
 def Value.KeptBorrowAt (v v' : Value) (P' : PathElems) (s : MutBorrowSig) (nh : Bool) : Prop :=
   ∃ P w, Read v P (.mutBorrow s.ℓ s.α₀ s.α s.τ_p_0 s.τ_p w) ∧ ¬ v.VisibleAlong P ∧
     w.toBC = s.τ_c ∧
-    (v.InsideFoldedHidingAlong P s.α₀ → v'.InsideFoldedHidingAlong P' s.α₀) ∧
+    (∀ a, v.InsideFoldedHidingAlong P a → v'.InsideFoldedHidingAlong P' a) ∧
     (nh = true → v'.InsideFoldedNotHidingAlong P' s.α₀ → v.InsideFoldedNotHidingAlong P s.α₀)
 
 /-- A mutable borrow of signature `s` at a position BC sees in a content carrying a hiding
@@ -1151,21 +1151,21 @@ theorem invis_child {v c : Value} {e : PathElem} {P : PathElems}
 theorem kept_refl {v : Value} {P : PathElems} {s : MutBorrowSig} {w : Value}
     (hr : Read v P (.mutBorrow s.ℓ s.α₀ s.α s.τ_p_0 s.τ_p w)) (hw : w.toBC = s.τ_c)
     (hn : ¬ v.VisibleAlong P) : v.KeptBorrowAt v P s true :=
-  ⟨P, w, hr, hn, hw, id, fun _ h => h⟩
+  ⟨P, w, hr, hn, hw, fun _ h => h, fun _ h => h⟩
 
 /-- A kept borrow below matching children. -/
 theorem kept_lift {v v' c c' : Value} {E E' : PathElem} {R : PathElems} {s : MutBorrowSig}
     {nh nh' : Bool} (hc : v.childAt E = some c) (hc' : v'.childAt E' = some c')
-    (hH : FoldedHiding v s.α₀ → v'.InsideFoldedHidingAlong (E' :: R) s.α₀)
+    (hH : ∀ a, FoldedHiding v a → v'.InsideFoldedHidingAlong (E' :: R) a)
     (hNH : nh' = true → v'.InsideFoldedNotHidingAlong (E' :: R) s.α₀ →
       nh = true ∧ v.upToFoldedChildAt E = some c ∧ c'.InsideFoldedNotHidingAlong R s.α₀)
     (h : c.KeptBorrowAt c' R s nh) : v.KeptBorrowAt v' (E' :: R) s nh' := by
   obtain ⟨P, w, hr, hn, hw, hhid, hnh⟩ := h
-  refine ⟨E :: P, w, Read.cons_iff.mpr ⟨c, hc, hr⟩, invis_cons hc hn, hw, fun hH' => ?_,
+  refine ⟨E :: P, w, Read.cons_iff.mpr ⟨c, hc, hr⟩, invis_cons hc hn, hw, fun a hH' => ?_,
     fun h₁ h₂ => ?_⟩
   · rcases (hiding_cons hc).mp hH' with hf | hf
-    · exact hH hf
-    · exact (hiding_cons hc').mpr (.inr (hhid hf))
+    · exact hH a hf
+    · exact (hiding_cons hc').mpr (.inr (hhid a hf))
   · obtain ⟨h₃, hup, h₄⟩ := hNH h₁ h₂
     exact (notHiding_cons hc).mpr (.inr ⟨hup, hnh h₃ h₄⟩)
 
@@ -1175,11 +1175,11 @@ theorem kept_unwrap {v c v' : Value} {E : PathElem} {P' : PathElems} {s : MutBor
     (hNH : nh' = true → nh = true ∧ v.upToFoldedChildAt E = some c)
     (h : c.KeptBorrowAt v' P' s nh) : v.KeptBorrowAt v' P' s nh' := by
   obtain ⟨P, w, hr, hn, hw, hhid, hnh⟩ := h
-  refine ⟨E :: P, w, Read.cons_iff.mpr ⟨c, hc, hr⟩, invis_cons hc hn, hw, fun hH' => ?_,
+  refine ⟨E :: P, w, Read.cons_iff.mpr ⟨c, hc, hr⟩, invis_cons hc hn, hw, fun a hH' => ?_,
     fun h₁ h₂ => ?_⟩
   · rcases (hiding_cons hc).mp hH' with hf | hf
     · exact absurd hf (not_foldedHiding hnf)
-    · exact hhid hf
+    · exact hhid a hf
   · obtain ⟨h₃, hup⟩ := hNH h₁
     exact (notHiding_cons hc).mpr (.inr ⟨hup, hnh h₃ h₂⟩)
 
@@ -1188,7 +1188,7 @@ theorem kept_wrap {v v' c' : Value} {E' : PathElem} {R : PathElems} {s : MutBorr
     {nh : Bool} (hc' : v'.childAt E' = some c') (hnf' : NotFolded v')
     (h : v.KeptBorrowAt c' R s nh) : v.KeptBorrowAt v' (E' :: R) s nh := by
   obtain ⟨P, w, hr, hn, hw, hhid, hnh⟩ := h
-  refine ⟨P, w, hr, hn, hw, fun hH' => (hiding_cons hc').mpr (.inr (hhid hH')),
+  refine ⟨P, w, hr, hn, hw, fun a hH' => (hiding_cons hc').mpr (.inr (hhid a hH')),
     fun h₁ h₂ => hnh h₁ (notHiding_of_notFolded hc' hnf' h₂).2⟩
 
 theorem evidence_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v' c' : Value}
@@ -1287,7 +1287,7 @@ theorem hidden_in_kept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' c
       w.toBC = s.τ_c
   · obtain ⟨P, w, hrP, hvP, hwP⟩ := hsrc
     refine ⟨true, .inl ⟨E :: P, w, Read.cons_iff.mpr ⟨c, hc, hrP⟩, invis_hidden hn, hwP,
-      fun hH => ?_, fun _ h => absurd h hNH⟩⟩
+      fun _ hH => ?_, fun _ h => absurd h hNH⟩⟩
     rcases (hiding_cons hc).mp hH with hf | hf
     · exact absurd hf (not_foldedHiding hnf)
     · exact absurd hf (not_hiding_of_visible hvP)
@@ -1307,7 +1307,7 @@ theorem hidden_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' c c'
     rw [hup'] at this
     cases this
   obtain ⟨nh, h | h⟩ := ih R s w' hr hw hn
-  · exact ⟨true, .inl (kept_lift hc hc' (fun hf => absurd hf (not_foldedHiding hnf))
+  · exact ⟨true, .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
       (fun _ h => absurd h hNH) h)⟩
   · exact ⟨true, .inr (evidence_lift (fun _ h => absurd h hNH) h)⟩
 
@@ -1323,9 +1323,9 @@ theorem visible_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' c c
   intro R s w' hr hw hn
   obtain ⟨nh, h | h⟩ := ih R s w' hr hw (invis_child hvis' hn)
   · rcases hup with hup | -
-    · exact ⟨nh, .inl (kept_lift hc hc' (fun hf => absurd hf (not_foldedHiding hnf))
+    · exact ⟨nh, .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
         (fun h₁ h₂ => ⟨h₁, hup, (notHiding_of_notFolded hc' hnf' h₂).2⟩) h)⟩
-    · exact ⟨false, .inl (kept_lift hc hc' (fun hf => absurd hf (not_foldedHiding hnf))
+    · exact ⟨false, .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
         (fun h₁ => absurd h₁ Bool.false_ne_true) h)⟩
   · exact ⟨nh, .inr (evidence_lift (fun h₁ h₂ => ⟨h₁, (notHiding_of_notFolded hc' hnf' h₂).2⟩)
       h)⟩
@@ -1363,7 +1363,7 @@ theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v₀ v₁ v₂ 
   · obtain ⟨P₁, w₁, hr₁, hn₁, hw₁, hh₁, hnh₁⟩ := h
     obtain ⟨nh₁, h' | h'⟩ := h₁ P₁ s w₁ hr₁ hw₁ hn₁
     · obtain ⟨P₀, w₀, hr₀, hn₀, hw₀, hh₀, hnh₀⟩ := h'
-      refine ⟨nh₁ && nh₂, .inl ⟨P₀, w₀, hr₀, hn₀, hw₀, fun h => hh₁ (hh₀ h), fun hb h => ?_⟩⟩
+      refine ⟨nh₁ && nh₂, .inl ⟨P₀, w₀, hr₀, hn₀, hw₀, fun a h => hh₁ a (hh₀ a h), fun hb h => ?_⟩⟩
       rw [Bool.and_eq_true] at hb
       exact hnh₀ hb.1 (hnh₁ hb.2 h)
     · refine ⟨nh₁ && nh₂, .inr (evidence_mono (fun hb h => ?_) h')⟩
@@ -1379,7 +1379,7 @@ theorem same_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' c : 
     (hup : v'.upToFoldedChildAt E = some c → v.upToFoldedChildAt E = some c) :
     v.InvisibleKeptAt D Δ Γ v' := by
   refine dispatch hch fun R s w' hr hw _ => ⟨true, .inl ⟨E :: R, w', Read.cons_iff.mpr ⟨c, hc, hr⟩,
-    invis_hidden hn, hw, fun hH => ?_, fun _ h => ?_⟩⟩
+    invis_hidden hn, hw, fun _ hH => ?_, fun _ h => ?_⟩⟩
   · rcases (hiding_cons hc).mp hH with hf | hf
     · exact absurd hf (not_foldedHiding hnf)
     · exact (hiding_cons hc').mpr (.inr hf)
@@ -1452,7 +1452,7 @@ theorem adt_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {T : String} 
                 exact ⟨false, .inr ⟨vs'[k], R, w', hev rfl k hk', hsc k hk hk' (hclk k hk), hvis, hrd, hw,
                   fun h => absurd h Bool.false_ne_true⟩⟩
           · obtain ⟨nh, h | h⟩ := ih k hk hk' (hclk k hk) R s w' hrd hw hvis
-            · refine ⟨nh, .inl (kept_lift hc hc' (fun hf => ?_) (fun h₁ h₂ => ?_) h)⟩
+            · refine ⟨nh, .inl (kept_lift hc hc' (fun _ hf => ?_) (fun h₁ h₂ => ?_) h)⟩
               · obtain ⟨Tau, n', αs, τs₀, υs, ηs', ζ₀, φ₀, heq, hmem⟩ := hf
                 cases heq
                 obtain ⟨-, rfl⟩ := hη (List.ne_nil_of_mem hmem)

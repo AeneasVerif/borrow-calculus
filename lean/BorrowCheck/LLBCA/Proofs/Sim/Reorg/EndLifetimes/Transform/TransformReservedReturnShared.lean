@@ -91,6 +91,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨∅, hn⟩
     shape := by simp only [Value.toBC, BC.Value.shape]
+    hiddenLive := fun _ η hη => by simp [Value.hidden] at hη
     sharedView := fun hΓ hs => hs.cut_crb_view hw hd rfl hΓ
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
@@ -99,7 +100,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨∅, hn⟩, fun hs => hs.cut_crb_view hw hd rfl (.refl Γ)⟩⟩
+        fun _ _ => ⟨⟨∅, hn⟩, by intro η hη; simp [Value.hidden] at hη, fun hs => hs.cut_crb_view hw hd rfl (.refl Γ)⟩⟩
   | cyclicResBorrow hv hQ hcap hl hi =>
       cases hv
       rcases hcap with hm | hi | hn | ⟨γ, he, hle⟩
@@ -190,17 +191,23 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     (hw : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current).WellFormed D Δ Γ Α true)
     (hwReturned : returned.WellFormed D Δ Γ Α true)
     (hto : returned.toBC = latestFuture f ts)
-    (hviews : ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ returned σ) :
+    (hviews : ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ returned σ)
+    (hHLr : returned.HiddenLive Γ) :
     Value.SharedTransform D Δ Γ (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current)
       (if vis then .fakeMutLoan β'_l returned else returned) := by
   have hwNew : (if vis then Value.fakeMutLoan β'_l returned else returned).WellFormed D Δ Γ Α true := by
     cases vis with
     | false => exact hwReturned
     | true => exact hwReturned
+  have hHLNew : (if vis then Value.fakeMutLoan β'_l returned else returned).HiddenLive Γ := by
+    cases vis with
+    | false => exact hHLr
+    | true => exact hHLr
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hwNew⟩
     shape := ?_
+    hiddenLive := fun _ => hHLNew
     sharedView := fun hΓ hs => hs.return_crl_view hD hw hwReturned hto hviews rfl hΓ
     placeDeref := ?_ }
   · cases vis with
@@ -212,7 +219,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     | base hQ ho =>
         cases ho
         exact ⟨_, π, .base hQ rfl,
-          fun _ => ⟨⟨Α, hwNew⟩,
+          fun _ _ => ⟨⟨Α, hwNew⟩, hHLNew,
             fun hs => hs.return_crl_view hD hw hwReturned hto hviews rfl (.refl Γ)⟩⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
   | derefPinnedMutBorrow hv
@@ -327,7 +334,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
   {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut returned : Value} {P : PathElems}
-  (hwf : Env.WellFormed D Δ Γ Ω true) (hcl : Env.wfCtx Γ Ω = Γ)
+  (hwf : Env.WellFormed D Δ Γ Ω true) (hcl : Env.hctx Γ Ω = Γ)
   (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
   (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
   (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut)
@@ -348,7 +355,7 @@ private theorem return_sharedLoan_target
       BC.LftLe Γ a b ∧ Value.SharedTransform D Δ Γ inner inner' := by
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
     have h := hwf.bindingsWf
-    rwa [hcl] at h
+    simpa only [hcl] using h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -363,7 +370,7 @@ private theorem return_sharedLoan_target
     exact ⟨π', visible', b, inner', hr', hle,
       hcutShared.trans (hsteps.toSharedTransform hwf.declsWf hwi fun η hη => by
         rcases hcut.hidden_subset η (hcutRead.hidden_subset η hη) with h | h
-        · exact Env.live_of_wfCtx_eq hcl ((hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))).hidden_subset η h)
+        · exact Env.live_of_hctx_eq hcl ((hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))).hidden_subset η h)
         · simp [Value.hidden] at h)⟩
   · obtain ⟨inner', hr', hs⟩ := hwrite.sharedLoanTarget_outside hwf.declsWf hbw hloan
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
@@ -378,7 +385,7 @@ private theorem return_cmb_target
       Value.SharedTransform D Δ Γ inner inner' := by
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
     have h := hwf.bindingsWf
-    rwa [hcl] at h
+    simpa only [hcl] using h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -405,7 +412,7 @@ private theorem return_crl_target (hdead : BC.LftDead Γ (some β₀))
       Value.SharedTransform D Δ Γ inner inner' := by
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
     have h := hwf.bindingsWf
-    rwa [hcl] at h
+    simpa only [hcl] using h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -442,19 +449,19 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {f : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ Γ Α true)
     (ht : HasType D Δ Γ Α source f) (hdecl : subtypeSequence D Δ Γ Α f ts)
-    (h : subtypedValSequence D Δ Γ Α Λ source (f :: ts) target) :
+    (h : subtypedValSequence D Δ Γ Α Λ source (f :: ts) target) (hHL : source.HiddenLive Γ) :
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ target σ := by
   intro σ hσ
   have hs := BC.Subtype.trans ht (hdecl.mem_subtype hσ)
   have hv := SharedSubtypeVT.trans hD hw
     (hw.shared_toBC hD) (hs.toSharedRec)
-  exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
+  exact h.subtypeSteps.sharedSubtype_of_hiddenLive hD ⟨Α, hw⟩ hHL hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current cut v_p v_f : Value} {P : PathElems}
-    (hwf : Env.WellFormed D Δ Γ Ω true) (hcl : Env.wfCtx Γ Ω = Γ)
+    (hwf : Env.WellFormed D Δ Γ Ω true) (hcl : Env.hctx Γ Ω = Γ)
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut)
@@ -476,19 +483,21 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hD := hwf.declsWf
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
     have h := hwf.bindingsWf
-    rwa [hcl] at h
+    simpa only [hcl] using h
   have hwLoan := Env.wellFormed_read_at hbw hloan hwf.declsWf
   have hwBorrow := hwLoan.2.2.2.1.read_at hborrow
   have hlocalCut := Value.SharedTransform.cut_cyclicResBorrow hwBorrow hdead
   have hcutHL : cut.HiddenLive Γ := fun η hη => by
     rcases hcut.hidden_subset η hη with h | h
-    · exact Env.live_of_wfCtx_eq hcl (hloan.hidden_subset η h)
+    · exact Env.live_of_hctx_eq hcl (hloan.hidden_subset η h)
     · simp [Value.hidden] at h
   have hwP := sequence_return_wf hD hwCut hseqP hcutHL
+  have hpHL : v_p.HiddenLive Γ := fun η hη => hcutHL η (by rwa [hseqP.hidden_eq] at hη)
   have hviews : ∀ σ ∈ f_l :: ts_l, SharedSubtypeVT D Δ Γ v_f σ :=
     sequence_return_views hD hwP.of_empty_alpha
-      (htypeF.mono_alpha (Finset.empty_subset _)) hwLoan.2.2.1 hseqF
+      (htypeF.mono_alpha (Finset.empty_subset _)) hwLoan.2.2.1 hseqF hpHL
   have hlocalRoot := Value.SharedTransform.return_cyclicResLoan (β'_l := β'_l) hD hwLoan hwF htoF hviews
+    (fun η hη => hpHL η (by rwa [hseqF.hidden_eq] at hη))
   have hlinksP := subtypedValSequence.links hD hwCut hseqP hcutHL
   have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF
     (fun η hη => hcutHL η (by rwa [hseqP.hidden_eq] at hη))
@@ -497,7 +506,7 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   exact Env.sbToSl_of_live_targets
     (return_sharedLoan_target hwf hcl hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot)
     (Env.cyclicResBorrow_return_sharedBorrow_origin hloan hcut hlinksP hlinksF hwrite)
-    hwf (Env.wfCtx_le_of_eq hcl) (fun hs _ => hnosb hs) hr
+    hwf (Env.hctx_le_of_eq hcl) (fun hs _ => hnosb hs) hr
 
 end BorrowCheck.LLBCA
 

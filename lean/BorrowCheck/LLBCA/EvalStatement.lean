@@ -23,7 +23,6 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 

@@ -3,8 +3,6 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
-
 @[expose] public section
 
 /-! # Enlarging the cyclic sets a `.deref β` walk jumps through
@@ -79,15 +77,16 @@ theorem Env.SimInvariant.cyclicSet_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {Α_c : BC.LftSet} (hread : EnvRead Ω π v)
     (hv : (∃ vis ℓ α τ_f τ_s, v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s) ∨
       ∃ ℓ β₀ β_b τ_b_0 τ_b τ_p τ_s, v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s) :
-    ∀ γ ∈ Α_c, BC.LftLiveOpt (Γ.extend Ω.hidden []) γ := by
+    ∀ γ ∈ Α_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ := by
   have hal := hinv.wellFormedAndLive.allLive
   unfold Env.AllValidLifetimes at hal
   simp only [Value.AllValidLifetimes.hctx_iff] at hal
-  have hvv : v.AllValidLifetimes (Γ.extend Ω.hidden []) := by
+  have hvv : v.AllValidLifetimes (Env.hctx Γ Ω) := by
     cases hread with
     | base hlook hinner =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        exact Value.AllValidLifetimes.read (hal (b, _) hmem) hinner
+        exact Value.AllValidLifetimes.read (Value.AllValidLifetimes.hctx_iff.mpr (hal (b, _) hmem))
+          hinner
   rcases hv with ⟨vis, ℓ, α, τ_f, τ_s, rfl⟩ | ⟨ℓ, β₀, β_b, τ_b_0, τ_b, τ_p, τ_s, rfl⟩
   · exact hvv.2.1
   · exact hvv.2.2.1
@@ -102,12 +101,12 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hcov : ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π_l,
-      BC.LftLe (Γ.extend Ω.hidden []) (some β) x ∧ ¬ BC.LftDead (Γ.extend Ω.hidden []) x) :
+    (hcov : ∃ x ∈ Ω.alphaAt (Env.hctx Γ Ω) π_l,
+      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
-  have hvalid := insert_live (BC.LftCtx.live_extend_nil hβ)
+  have hvalid := insert_live (BC.LftLive.hctx hβ)
     (hinv.cyclicSet_live hl (.inl ⟨_, _, _, _, _, rfl⟩))
   have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwb⟩ := hb.write_exists
@@ -115,10 +114,10 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
   have hl₁ := hwb.enlargeMut_loan_read hb hl
   obtain ⟨Ω', hwl⟩ := hl₁.write_exists
     (new := .cyclicMutLoan vis ℓ (insert (some β) Α_c) α τ_f τ_s)
-  obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.mutable_preserves_simInvariantH
+  obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.mutable_preserves_simInvariantW
     hb hl hsub hvalid hwb hwl hinv (insert_cover hcov)
   have hd := DirectEnlargeCyclicSets.mutable hb hl hsub
-    (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ)) hwb hwl
+    hvalid hwb hwl
   obtain ⟨x, hx, hxe⟩ := hb.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hxe.symm
   have hA := hinv'.wellFormedAndLive.toWellFormed.cyclicSetsAgree.1 hwl.read_written hx
@@ -136,13 +135,13 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hcov : ∃ x ∈ BC.LftSet.filterLe (Γ.extend Ω.hidden []) (some β₀)
-        (Ω.alphaAt (Γ.extend Ω.hidden []) π_b),
-      BC.LftLe (Γ.extend Ω.hidden []) (some β) x ∧ ¬ BC.LftDead (Γ.extend Ω.hidden []) x) :
+    (hcov : ∃ x ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some β₀)
+        (Ω.alphaAt (Env.hctx Γ Ω) π_b),
+      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
-  have hvalid := insert_live (BC.LftCtx.live_extend_nil hβ)
+  have hvalid := insert_live (BC.LftLive.hctx hβ)
     (hinv.cyclicSet_live hb (.inr ⟨_, _, _, _, _, _, _, rfl⟩))
   have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwl⟩ := hl.write_exists
@@ -150,10 +149,10 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
   have hb₁ := hwl.enlargeRes_borrow_read hl hb
   obtain ⟨Ω', hwb⟩ := hb₁.write_exists
     (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
-  obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariantH
+  obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariantW
     hl hb hsub hvalid hwl hwb hinv (insert_cover hcov)
   have hd := DirectEnlargeCyclicSets.reserved hl hb hsub
-    (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ)) hwl hwb
+    hvalid hwl hwb
   obtain ⟨x, hx, hxe⟩ := hl.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hxe.symm
   have hA := hinv'.wellFormedAndLive.toWellFormed.cyclicSetsAgree.2 hx hwb.read_written
@@ -168,7 +167,7 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     enlargement `Γ ⊢ Ω_i ≈_cyclic Ω_f` preserving the simulation invariant, at
     the end of which the walk's output position is a site. -/
 theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx} {Ω : Env}
-    {β : Lifetime} (hβ : BC.LftLive Γ β) (hΓp : Γp = Γ.extend Ω.hidden []) {π π' : Path}
+    {β : Lifetime} (hβ : BC.LftLive Γ β) (hΓp : Γp = Env.hctx Γ Ω) {π π' : Path}
     {v w : Value} {P : Projs}
     {k : Capa} (h : PlaceEval Γp Ω π v P k w π') (hk : k = .deref β) :
     ∀ {Ω_i : Env} {v₁ : Value}, Env.CyclicSetsEq Ω Ω_i →
@@ -177,9 +176,9 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       ∃ Ω_f w₁, EnlargeCyclicSets Γ Ω_i Ω_f ∧ Env.SimInvariant D Δ Γ [] Ω_f ∧
         Env.CyclicSetsEq Ω Ω_f ∧ HiddenWrapSite Γp Ω_f β π' w₁ ∧
         w.eraseCyclicSets = w₁.eraseCyclicSets := by
-  have hβp : BC.LftLive Γp β := hΓp ▸ BC.LftCtx.live_extend_nil hβ
-  have hΓi : ∀ {Ω_i : Env}, Env.CyclicSetsEq Ω Ω_i → Γ.extend Ω_i.hidden [] = Γp :=
-    fun hΩ => by rw [hΩ.hidden, hΓp]
+  have hβp : BC.LftLive Γp β := hΓp ▸ BC.LftLive.hctx hβ
+  have hΓi : ∀ {Ω_i : Env}, Env.CyclicSetsEq Ω Ω_i → Env.hctx Γ Ω_i = Γp :=
+    fun hΩ => by rw [hΩ.hctx Γ, hΓp]
   induction h with
   | base hP hv =>
       intro Ω_i v₁ hΩ hinv he hs
@@ -241,7 +240,7 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       obtain ⟨x, hx, hxe⟩ := hsl.cyclicSetsEq hΩ
       obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets hxe.symm
       obtain ⟨πl', vis', βl', vl', hsl', hα₀l, -⟩ :=
-        hwf.sharedBorrowLinkedH_of_envRead hs.envRead (Read.base rfl rfl)
+        hwf.sharedBorrowLinked_hctx_of_envRead hs.envRead (Read.base rfl rfl)
       have hπ := hwf.toWellFormed.slUnique hx hsl'
       rw [hπ] at hsl'
       have hdet := EnvRead.det hx hsl'
@@ -249,9 +248,9 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       subst hβl
       rw [hΓi hΩ] at hα₀l
       have hsite := hiddenWrapSite_enterLoan_read hwf
-        (by rw [Env.wfCtx_eq_extend, hΓi hΩ]; exact hβp) hx
-        (by rw [Env.wfCtx_eq_extend, hΓi hΩ]; exact BC.LftLe.trans hle hα₀l)
-      rw [Env.wfCtx_eq_extend, hΓi hΩ] at hsite
+        (by rw [hΓi hΩ]; exact hβp) hx
+        (by rw [hΓi hΩ]; exact BC.LftLe.trans hle hα₀l)
+      rw [hΓi hΩ] at hsite
       exact ih rfl hΩ hinv hu.symm hsite
   | enterSharedLoan hsrc hk' _ ih =>
       intro Ω_i v₁ hΩ hinv he hs

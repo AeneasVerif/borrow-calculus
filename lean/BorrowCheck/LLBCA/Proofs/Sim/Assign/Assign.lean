@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
@@ -13,8 +14,6 @@ public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -268,6 +267,10 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
   have hr : EnvRead Ω₁ ⟨i_l, P⟩ v_dest := .base hlook hread.toRead
   have hH : ∀ a, a ∈ (Env.consAnon v_dest Ω').hidden ↔ a ∈ (Env.consAnon v_rv Ω₁).hidden :=
     Env.mem_hidden_swap hlook hread.toRead hwrite
+  have hA : ∀ p, p ∈ (Env.consAnon v_dest Ω').anchors ↔ p ∈ (Env.consAnon v_rv Ω₁).anchors :=
+    fun p => by
+      rw [Env.anchors_consAnon, Env.anchors_consAnon, List.mem_append, List.mem_append, or_comm,
+        ← List.mem_append, (hw.anchors_perm hr).mem_iff, List.mem_append, or_comm]
   have hnoext : ∀ (e : PathElem) (S : PathElems),
       (Path.mk i_l P) ≠ (Path.mk i_l P) ++ (e :: S) := by
     intro e S he
@@ -296,8 +299,14 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
   have hnew : ∀ {S : PathElems} {r : Value}, Read v_rv S r →
       EnvRead (Env.consAnon v_dest Ω') ⟨i_l + 1, P ++ S⟩ r := fun hS =>
     consAnon_envRead_succ.mpr ((EnvWrite.read_append hw).mpr hS)
-  refine ⟨Env.HiddenPinned.transport' hp (fun a => hH a) ?_,
-    Env.selfrefLinks_transport (Env.wfCtx_congr_hidden Γ hH) ?_ ?_ ?_ ⟨hl, hf⟩⟩
+  have hPeq : Env.prot Γ (Env.consAnon v_dest Ω') = Env.prot Γ (Env.consAnon v_rv Ω₁) :=
+    Env.prot_congr_perm rfl hA
+  have hch := fun α₀ => Env.chain_mono (fun x hx => (hH x).mpr hx) (fun p hp => (hA p).mpr hp) α₀
+  refine ⟨Env.HiddenPinned.transportProt hp (fun a => hH a) (fun p hp => (hA p).mpr hp) ?_,
+    Env.selfrefLinks_transport (id (Env.hctx_eq_of_folds_mem fun f => by
+      rw [Env.folds_consAnon, Env.folds_consAnon]
+      exact (Env.folds_swap_perm hlook hread.toRead hwrite).mem_iff)) ?_ ?_ hPeq.symm.subset ?_
+      ⟨hl, hf⟩⟩
   · intro x u hm
     rw [Env.bindings_consAnon] at hm
     rcases List.mem_cons.mp hm with he | hm
@@ -317,7 +326,7 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
           List.mem_cons_of_mem _ (List.mem_of_getElem? hget), fun a ha => ?_⟩
         rcases Finset.mem_union.mp (hwrite.initLfts_subset_new ha) with ha | ha
         · exact Or.inl ha
-        · exact Or.inr (Env.HeldPinned.iff_pre.mp hheld v_rv (List.mem_singleton_self _) a ha)
+        · exact Or.inr (hheld v_rv (List.mem_singleton_self _) a ha)
   · intro π' ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr'
     obtain ⟨k, Q⟩ := π'
     cases k with
@@ -361,7 +370,8 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
             exact h1 ⟨rfl, by simp⟩
           · exact ⟨⟨k + 1, Q⟩, consAnon_envRead_succ.mpr
               ((EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hq₁)⟩
-  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv hcond
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv hcond hnp
+    rw [hPeq] at hnp
     obtain ⟨k, Q⟩ := π'
     cases k with
     | zero =>
@@ -372,10 +382,11 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
           · exact absurd hout Env.not_outsideCurFrame_consAnon_zero
         have hrQ : EnvRead (Env.consAnon v_rv Ω₁) ⟨i_l + 1, P ++ Q⟩
             (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hrPre.append hread
-        obtain ⟨hnv₀, hcond₀⟩ := Env.frozenKillPremise_of_hidden (Γ := Γ) hp hrQ hα
+        obtain ⟨hnv₀, hcond₀⟩ := Env.frozenKillPremise_of_unprotected (Γ := Γ) hp hrQ hα hnp
         refine ⟨⟨i_l + 1, P ++ Q⟩, hrQ, hnv₀, hcond₀, fun hi => ?_,
           fun hi => absurd hi Env.not_insideFoldedNotHiding_consAnon_zero,
           fun hi => absurd hi Env.not_insideFoldedNotHidingHeld_zero⟩
+        refine Env.InsideFoldedHidingChain.transport (hch _) (fun _ hi => ?_) hi
         have h0 := Env.InsideFoldedHiding.of_visible_append
           (Ω' := Env.consAnon v_dest Ω') (π' := ⟨0, []⟩) (P := Q) hvisPre hrPre
           (fun Q r hQ => consAnon_envRead_zero.mpr (by simpa using hQ)) hi
@@ -393,9 +404,10 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
               exact List.prefix_append _ _⟩
           refine ⟨⟨k + 1, Q⟩, consAnon_envRead_succ.mpr hr₀,
             fun hvis₀ => hnv (hv.mpr (Env.visiblePath_consAnon_succ.mp hvis₀)), ?_,
-            fun hi => Env.insideFoldedHiding_consAnon_succ.mpr
-              (Env.InsideFoldedHiding.write_disjoint hw hvis hd
-                (Env.insideFoldedHiding_consAnon_succ.mp hi)),
+            Env.InsideFoldedHidingChain.transport (hch _) fun _ hi =>
+              Env.insideFoldedHiding_consAnon_succ.mpr
+                (Env.InsideFoldedHiding.write_disjoint hw hvis hd
+                  (Env.insideFoldedHiding_consAnon_succ.mp hi)),
             fun hi => Or.inl (Env.insideFoldedNotHiding_consAnon_succ.mpr
               ((hw.insideFoldedNotHiding_iff _ hqext).mp
                 (Env.insideFoldedNotHiding_consAnon_succ.mp hi))),
@@ -416,7 +428,8 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
           refine ⟨⟨0, S⟩, consAnon_envRead_zero.mpr hS, Env.not_visiblePath_consAnon_zero,
             Or.inl hα, fun hi => ?_, fun hi => Or.inr ?_,
             fun hi => absurd hi Env.not_insideFoldedNotHidingHeld_zero⟩
-          · obtain ⟨π_f, e, S', Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hmem⟩ := hi
+          · refine Env.InsideFoldedHidingChain.transport (hch _) (fun _ hi => ?_) hi
+            obtain ⟨π_f, e, S', Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hmem⟩ := hi
             obtain ⟨fp, fP⟩ := π_f
             simp only at hpos hprojs
             subst hpos
@@ -520,6 +533,7 @@ theorem assign_sim_realization_of_namespace
         assign_destination_of_namespace hinj hinv₁ hto_rv hacc hdrop hcompat hwr
       have hto_rv₀ : v_rv.toBC = v_rv.toBC := rfl
       have hcore₁ := hinv₁.core
+      have hvf₁ := hinv₁.varFrozen
       have hclosed₁ :
           Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
       obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
@@ -554,7 +568,7 @@ theorem assign_sim_realization_of_namespace
           -- well formed at the *ambient* index `∅`, not merely at some index;
           -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
           have hwf_dest : v_dest.WellFormed D Δ
-              (Γ.extend (Env.consAnonList [v_rv] Ω₁).hidden []) ∅ := by
+              (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ := by
             obtain ⟨p, hget, hvalue⟩ :=
               Option.map_eq_some_iff.mp hlook_dest
             have hrootWf := hwf₁.bindingsWf p (by
@@ -565,12 +579,12 @@ theorem assign_sim_realization_of_namespace
             exact hrootWf.mutRead hread_dest
           have hvis_dest := BC.EnvAccess.not_mem_hidden hinv₁.hiddenWf hacc
           have hforget_dest :
-              Forgettable D Δ (Γ.extend (Env.consAnonList [v_rv] Ω₁).hidden []) ∅ false v_dest :=
-            Forgettable.of_toBC_extend_nil hD hwf_dest (hwf₁.allLive_read hreadHeld)
-              hvis_dest hto_dest hdrop (hreadHeld.hiddenLive Γ)
+              Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ false v_dest :=
+            Forgettable.of_toBC_hctx hD hwf_dest (hwf₁.allLive_read hreadHeld)
+              hvis_dest hto_dest hdrop (hreadHeld.hiddenLive_hctx Γ)
               (hreadHeld.anchorsDead_of_hiddenWf hinv₁.hiddenWf
                 (BC.PathElems.bot_not_mem_toLLBCA Pi))
-          have hover_dest := hinv₁.overwritable_held_place
+          have hover_dest := hinv₁.overwritable_held_place_hctx
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by
             simpa only [Compat, hto_dest] using hcompat
@@ -678,12 +692,21 @@ theorem assign_sim_realization_of_namespace
                     (Ω₁.update i_l out_new).pushAnon v_dest,
                     EvalStmt.assign hs hrv_l
                       (.base hfind hlook_dest hpe)
-                      (Forgettable.hctx (Ω := Env.consAnon v_rv Ω₁) hforget_dest)
+                      (hforget_dest.mono (Env.hctx_le_hctx _ _) fun η _ hη =>
+                        (Env.hctx_live_iff _ _ η).mpr
+                          ((BC.LftCtx.extend_nil_live _ _ η).mpr ((Env.hctx_live_mem_iff _ _ η).mp hη)))
                       hover_dest hcompat_l
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_, ν, hinj, hmem⟩, hmem, hPOut⟩
                   have hhidSwap := Env.mem_hidden_swap hlook_dest hread_dest.toRead hwrite_new
+                  have hW : Env.hctx Γ ((Ω₁.update i_l out_new).pushAnon v_dest) =
+                      Env.hctx Γ (Env.consAnon v_rv Ω₁) :=
+                    id (Env.hctx_eq_of_folds_mem fun f => by
+                      have hp := (Env.folds_swap_perm hlook_dest hread_dest.toRead
+                        hwrite_new).mem_iff (a := f)
+                      rw [Env.folds_consAnon]
+                      simpa only [Env.folds, Env.bindings_pushAnon, List.flatMap_cons] using hp)
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     (Place.base hfind hlook_dest hpe).closedCycles hclosed₁.tail_consAnon
                   have hclosedRv : Value.ClosedCycles v_rv :=
@@ -716,20 +739,27 @@ theorem assign_sim_realization_of_namespace
                         hcons.2 hreadBorrow.pushAnon_to_consAnon
                       exact ⟨π_l, vis, β_l, f, fs, c,
                         hloan.consAnon_to_pushAnon, hpre⟩
+                  refine Env.SimInvariant.PreFlip.toSimV (hvf := by
+                    have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
+                    have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)
+                      (BC.PathElems.var_not_mem_toLLBCA _) hvf₁.top
+                    refine Env.VarPayloadsFrozen.of_payloads fun p hp w hw => ?_
+                    simp only [Env.consAnonList, Env.bindings_pushAnon, List.mem_cons] at hp
+                    rcases hp with rfl | hp
+                    · exact hvf₀.read (.base hlook_dest hread_dest.toRead) w hw
+                    · exact hvw.payload hp hw) ?_
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
-                    Env.AnonDroppable.congr_hidden (fun a => by
-                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
-                          a ∈ (Env.consAnon v_rv Ω₁).hidden
-                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
-                      (Env.AnonDroppable.pushAnon
+                    fun hm hb => by
+                      rw [Env.consAnonList_nil, hW]
+                      exact (Env.AnonDroppable.pushAnon
                         (hanon₁.write_place
                           (.base hfind hlook_dest hpe)
                           hclosed₁.tail_consAnon
                           (EnvWrite.base hlook_new
                             hwrite_new rfl))
-                        hforget_dest),
+                        hforget_dest) hm hb,
                     (hfrozen₁.of_outFrames (fun q hq => by
                         change q ∈ (Ω₁.update i_l out_new).outFrames.bindings at hq
                         rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
@@ -768,7 +798,7 @@ theorem assign_sim_realization_of_namespace
                     (Env.selfrefFields_assign hlook_dest hread_dest hwrite_new hvisDest hcurDest
                       hheld₁
                       ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.2,
-                    hinv₁.outerRevealedCovered.of_outFrames_hidden (fun q hq => by
+                    hinv₁.outerRevealedCovered.of_outFrames_hctx (fun q hq => by
                         change q ∈ (Ω₁.update i_l out_new).outFrames.bindings at hq
                         rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
                           hclosed₁.tail_consAnon (EnvWrite.base hlook_new hwrite_new rfl)] at hq
@@ -776,7 +806,7 @@ theorem assign_sim_realization_of_namespace
                       (fun a => by
                         change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
                           a ∈ (Env.consAnon v_rv Ω₁).hidden
-                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]),
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]) hW,
                     Env.AnchorsContained.assign hinv₁.anchorsContained hinv₁.hiddenWf hlook_dest
                       hread_dest.toRead hwrite_new⟩
 

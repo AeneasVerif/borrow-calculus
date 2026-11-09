@@ -58,12 +58,12 @@ theorem Env.InitialViews.findVarPos_eq
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 
 theorem Env.InitialViews.place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k v π) :
-    ∃ w, Place Γ Ω' p k w π ∧ LLBCA.InitialViews D Δ Γ v w := by
+    (hp : Place Γp Ω p k v π) :
+    ∃ w, Place Γp Ω' p k w π ∧ LLBCA.InitialViews D Δ Γ v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
@@ -74,13 +74,13 @@ theorem Env.InitialViews.place
 /-- Initial preparation preserves the actual constructor, header, and endpoint
     path of the original match witness; only nested initial views may differ. -/
 theorem Env.InitialViews.place_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
+    (hp : Place Γp Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ ws, Place Γp Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ Γ vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert

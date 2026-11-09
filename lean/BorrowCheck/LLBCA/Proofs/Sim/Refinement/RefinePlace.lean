@@ -8,8 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedAccessPr
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.VisibleCurrentConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
-
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -29,8 +28,8 @@ theorem Env.HiddenWf.visibleSpine_access {Γ : LftCtx} {Ω : Env}
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α σ))
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α σ))
     (hacc : BC.Access Γ σ Q .immut τ Pi) :
-    BC.Access (Env.wfCtx Γ Ω) σ Q .immut τ Pi := by
-  refine BC.Access.extend_nil hhw.not_live hacc ?_ (fun _ h => by cases h)
+    BC.Access (Env.hctx Γ Ω) σ Q .immut τ Pi := by
+  refine BC.Access.hctx_of hhw.not_live hacc ?_ (fun _ h => by cases h)
   intro y hy hm
   cases hr with
   | base hlook hread =>
@@ -71,40 +70,41 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
     have hhw : Env.HiddenWf Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-    have hwfH := hwf.extend_hidden hhw.not_live
+    have hwfH := hwf.hctx_self hhw.not_live
     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
-    have hal := hwf.allLive_read hread
-    have hστ : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω) τ₀ σ := hlocal.2.1
+    have hal := hwf.allLive_read_hctx hread
+    have hστ : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ σ := hlocal.2.1
     /- The wrapper uses the initial lifetime only in proof views. The actual
        SB, its current lifetime, and the original inner Access/Write stay fixed. -/
-    have hacc_w : BC.Access (Env.wfCtx Γ Ω) (.shrBorrow (some α₀) σ) (.deref :: Q)
+    have hacc_w : BC.Access (Env.hctx Γ Ω) (.shrBorrow (some α₀) σ) (.deref :: Q)
         .immut (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl)
         (hhw.visibleSpine_access hfind hspine hread hacc_b)
-    have hview_w : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω)
+    have hview_w : SharedSubtypeVT D Δ (Env.hctx Γ Ω)
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hστ
-    have hal_w : BC.Value.AllValidLifetimes (Env.wfCtx Γ Ω) (.shrBorrow (some α₀) σ) :=
+    have hal_w : BC.Value.AllValidLifetimes (Env.hctx Γ Ω) (.shrBorrow (some α₀) σ) :=
       (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.2.2⟩)
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
-      placeEval_shared_subtype_of_valid hwfH (fun h => hwf.allLive_read h)
+      placeEval_shared_subtype_hctx hwf
         hinv.borrowDepAcyclic hacc_w (.immut rfl rfl) _ hview_w π_b π_b hal_w hread
     obtain ⟨c', cons', αs', τs', vs', π'', ηs', ζ', φ', hc, hpe', -⟩ :=
-      hpe.normalize_adt_aux Ω.loanSet.card hwfH (fun h => hwf.allLive_read h)
+      hpe.normalize_adt_aux_hctx Ω.loanSet.card hwf (BC.Ctx.Le.refl _)
+        (fun h => hwf.allLive_read_hctx h)
         hinv.borrowDepAcyclic
         (Finset.empty_subset _) (by simp) hT (Or.inl rfl)
         hread hview hlv Env.ZeroReach.empty
     obtain ⟨heq, -⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
-    have hview_i : SharedSubtypeVT D Δ (Env.wfCtx Γ Ω)
+    have hview_i : SharedSubtypeVT D Δ (Env.hctx Γ Ω)
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
     have hal_i :
-        BC.Value.AllValidLifetimes (Env.wfCtx Γ Ω) (.shrBorrow (some α₀) τ₀) :=
+        BC.Value.AllValidLifetimes (Env.hctx Γ Ω) (.shrBorrow (some α₀) τ₀) :=
       (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.1⟩)
     have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hlocal.2.2.1.toV, BC.LftVar.LC_ofOpt [] (some α₀)⟩
-    have hbelow : BC.SharedSubtype D Δ.toBC (Env.wfCtx Γ Ω)
+    have hbelow : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω)
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
       .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hστ
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
@@ -113,7 +113,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, -, hη, -, -, -⟩ :=
       shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
         hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hex hpe' hwrite_w
-    obtain ⟨τ₁, hr₁, -, -⟩ := hprep.visible_shared_spine hread hspine
+    obtain ⟨τ₁, hr₁, -⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
@@ -122,11 +122,11 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hreadyH := hwhole.shrBorrow_components.2
-    rw [← hprep.refinement.wfCtx_eq hwf₁.declsWf] at hreadyH
+    rw [← hprep.refinement.hctx_eq hwf₁.declsWf] at hreadyH
     apply hprep.finish_visible_constructor hinv hfind hread hspine
       hacc_b hD hT hc hex hwr_b ⟨τ₁, hr₁, hreadyH⟩
-    intro initial hbelow hready
-    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
+    intro initial
+    obtain ⟨selected, hbc, hw⟩ := hcont initial
     exact ⟨selected, hw, hbc⟩
 
 end BorrowCheck.LLBCA

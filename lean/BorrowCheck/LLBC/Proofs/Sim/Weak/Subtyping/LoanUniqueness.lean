@@ -153,7 +153,7 @@ private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : Loan
 
 theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
-    Env.ReservedRecordsRel D Δ (Γ.extend Ω.hidden []) Ω Ω' := by
+    Env.ReservedRecordsRel D Δ (Env.hctx Γ Ω) Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
   | none =>

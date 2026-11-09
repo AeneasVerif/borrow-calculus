@@ -49,7 +49,7 @@ mutual
 theorem Value.source_constructor_reflection
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.hctx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -59,9 +59,9 @@ theorem Value.source_constructor_reflection
   have hctx := htable.ctx
   subst hctx
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  rw [hΓ] at hw
-  have hv := hwf.allLive_read_wfCtx hr
-  rw [hΓ] at hv
+  simp only [hΓ] at hw
+  have hv := hwf.allLive_read_hctx hr
+  simp only [hΓ] at hv
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
   obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hΓ hacyc hr
     (toBC_allLive (hw.weak hwf.declsWf) hv rfl) hl hlc himage hcf
@@ -75,7 +75,7 @@ decreasing_by
 private theorem source_constructor_reflection_exact
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.wfCtx Γ Ω = Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Env.hctx Γ Ω = Γ)
     (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ v.toBC η) :
@@ -84,10 +84,10 @@ private theorem source_constructor_reflection_exact
   subst hctx
   have hD := hwf.declsWf
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  rw [hΓ] at hw
+  simp only [hΓ] at hw
   have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hw
-  have hv := hwf.allLive_read_wfCtx hr
-  rw [hΓ] at hv
+  have hv := hwf.allLive_read_hctx hr
+  simp only [hΓ] at hv
   have hb := hwf.toWellFormed.snapshot_bounds_read (by rw [hΓ]; exact htable)
     hr (by rw [hΓ]; exact hv) hwf.allLive
   rw [hΓ] at hb

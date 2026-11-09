@@ -4,7 +4,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.Tactics.Termination
 
-attribute [local semireducible] BorrowCheck.LLBCA.Env.wfCtx
 
 @[expose] public section
 
@@ -291,7 +290,7 @@ theorem envSubtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hs : EnvSubtype D Δ Ξ Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
-  have hp := hs.forall₂
+  have hp := hs.forall₂_hctx
   generalize Ω.bindings = bs at hp hf
   generalize Ω'.bindings = bs' at hp ⊢
   induction hp with
