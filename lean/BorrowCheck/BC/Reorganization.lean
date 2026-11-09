@@ -251,7 +251,7 @@ noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
 
 /-- `endable(𝒟, Δ, Γ, τ)`: recursive endability of a BC type in the supplied
     target context (`doc/BC/12-reorganization.typ`, *Definition (endable)*).
-    To end a set of lifetimes `Α`, callers supply `Γ.killSet Α`.
+    To end a set of lifetimes `Α`, callers supply `Γ.kill Α`.
     Mutable-borrow current types are always traversed; their give-back
     obligations are checked when the borrow is dead. An ADT with a dead direct
     lifetime argument must be forgettable outside an indirection; otherwise
@@ -362,13 +362,6 @@ inductive Ty.Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop w
       Endable D Δ Γ τ₀ →
       Endable D Δ Γ τ₁ →
       Endable D Δ Γ v
-
-/-- `endable(𝒟, Δ, Γ, τs)`: endability lifted pointwise to lists of types
-    (`doc/BC/12-reorganization.typ`). -/
-abbrev Tys.Endable
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (τs : List Ty) : Prop :=
-  ∀ τ ∈ τs, τ.Endable D Δ Γ
 
 /-- `endable(𝒟, Δ, Γ, Ω) ::= ∀ (x, τ) ∈ Ω, endable(𝒟, Δ, Γ, τ)`: endability
     lifted pointwise to environments (`doc/BC/12-reorganization.typ`). -/

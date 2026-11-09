@@ -645,11 +645,10 @@ theorem borrowChecks_of_wp' {D : DeclCtx} {f_d : FunDecl} (hwf : f_d.WellFormed 
     f_d.BorrowChecks D hwf :=
   h
 
-theorem declCtx_borrowChecks_of {D : DeclCtx}
+theorem declCtx_borrowChecks_of {D : DeclCtx} (hD : D.WellFormed)
     (h : ∀ f_d ∈ D.funs, ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
-    D.BorrowChecks := by
-  intro f f_d hf hwf
-  exact h f_d (List.mem_of_find?_eq_some hf) hwf
+    D.BorrowChecks :=
+  ⟨hD, fun _ f_d hf => h f_d (List.mem_of_find?_eq_some hf) _⟩
 
 end BorrowCheck.BC.Tactics
 

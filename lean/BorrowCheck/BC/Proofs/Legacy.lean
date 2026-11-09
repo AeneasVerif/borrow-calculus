@@ -20,6 +20,7 @@ module
 
 public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.BC.StrongReorganization
+public import BorrowCheck.BC.Proofs.Declarations
 
 @[expose] public section
 

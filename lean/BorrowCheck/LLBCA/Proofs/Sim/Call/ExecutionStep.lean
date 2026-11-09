@@ -463,7 +463,8 @@ theorem call_frozen_induction_step
           have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
             rw [hf_e]
             exact FrameTransport.refl _
-          obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk f f_d hdecl hwf
+          have hbchk_f : f_d.BorrowChecks D hwf := hbchk.2 f f_d hdecl
+          obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk_f
           have hprepared := htransport.entry ν Ω_e protectedSymbols
           have himported : sourceCallerSymbolicIds f_d σ (Ωls ops.length) ⊆
               sourceEntryImportedSymbolicIds f_d σ (Ωls ops.length) Ω_e protectedSymbols := by

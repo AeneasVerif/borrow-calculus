@@ -49,8 +49,9 @@ crate StorageDead begin
   }
 end
 
-example (ext : StorageDead.Externals) (h : ext.BorrowChecks) :
+example (ext : StorageDead.Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
     (StorageDead.decls ext).BorrowChecks := by
+  have hD : (StorageDead.decls ext).WellFormed := by bc_wf h_wf
   bc_borrow_checks h
   · bc_run
   · bc_run

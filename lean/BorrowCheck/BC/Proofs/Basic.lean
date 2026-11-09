@@ -15,6 +15,27 @@ public import BorrowCheck.BC.Proofs.StrongEndLegacy
 
 namespace BorrowCheck.BC
 
+/-! ### Lifetimes of constraints
+
+Moved from the definition layer (`BC/Lifetime.lean`), where no definition uses
+it (the borrow-checking tactics do). -/
+
+/-- `lifetimes(C)`: the lifetimes occurring in stored constraints. -/
+@[typst "plfts" [true] false]
+def LftConstraint.lifetimes (C : Finset LftConstraint) : Finset Lifetime :=
+  C.image LftConstraint.shorter ∪ C.image LftConstraint.longer
+
+/-! ### Endability of lists of types
+
+Moved from the definition layer (`BC/Reorganization.lean`), where no definition
+uses it. -/
+
+/-- `endable(𝒟, Δ, Γ, τs)`: endability lifted pointwise to lists of types. -/
+abbrev Tys.Endable
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (τs : List Ty) : Prop :=
+  ∀ τ ∈ τs, τ.Endable D Δ Γ
+
 /-! ### Finite sets of lifetime constraints
 
 Moved unchanged from the definition layer (`BC/Lifetime.lean`), where no

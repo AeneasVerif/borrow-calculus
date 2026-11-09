@@ -4,10 +4,23 @@
 module
 
 public import BorrowCheck.BC.Declarations
+public import BorrowCheck.BC.Substitution
 
 @[expose] public section
 
 namespace BorrowCheck.BC
+
+/-- The empty declaration context. -/
+def DeclCtx.empty : DeclCtx := ⟨[], []⟩
+
+/-- The field types of a constructor are as many as its fields: lets `grind`
+    discharge the index bounds of `T_d.fieldTypes n αs τs` in proofs and
+    tactics. -/
+@[grind =]
+theorem TypeDecl.length_fieldTypes (T_d : TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List Ty) :
+    (T_d.fieldTypes n αs τs).length = (T_d.ctor n).fields.length := by
+  simp [TypeDecl.fieldTypes, Constructor.types]
 
 /-- The field types of an explicitly built constructor. -/
 @[simp] theorem Constructor.types_mk (name : Option String)

@@ -80,7 +80,8 @@ theorem borrowChecks_bar' (ext : Externals) :
   bc_clean
   bc_run                        -- storage_dead(_2), storage_dead(x); @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_foo' ext, borrowChecks_bar' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_foo' ext, borrowChecks_bar' ext
 
 end BorrowCheck.Tests.Nll.Polonius.NllProblemCase3Issue54663

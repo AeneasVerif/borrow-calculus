@@ -15,10 +15,9 @@ namespace BorrowCheck.BC
 /-- A BC environment: a list of (variable name, type) pairs. BC bindings are always named;
     there are no anonymous bindings in the Borrow Calculus.
 
-    Where the reference writes `Ω[x]` and `Ω[x := τ]`, addressing a binding by
-    *name*, this mechanization addresses it by *position*: `Env.pos`
-    resolves a variable to the index of its binding, and `Env.lookup` /
-    `Env.update` act at that index. -/
+    As in the reference, a binding is addressed by its *position*: `pos(Ω, x)`
+    (`Env.pos`) resolves a variable to the index of its binding, and `Ω[i]`
+    (`Env.lookup`) / `Ω[i ← τ]` (`Env.update`) act at that index. -/
 structure Env where
   bindings : List (String × Ty)
   deriving Inhabited

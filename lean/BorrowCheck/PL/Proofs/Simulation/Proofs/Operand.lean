@@ -441,7 +441,7 @@ theorem EvalOp.simV
       subst hop hv hΩ
       intro m Hv Ω_p hvi _
       obtain ⟨φ, hφ, hvi'⟩ := hvi.pushLit _
-      exact ⟨_, φ, .lit rfl rfl, hφ, hvi'⟩
+      exact ⟨_, φ, .literal rfl rfl, hφ, hvi'⟩
   | @tuple Ω₀ Ω₀' op' v' ops vs hop hv hops ih =>
       subst hop hv
       intro m Hv Ω_p hvi hx
@@ -451,7 +451,8 @@ theorem EvalOp.simV
       obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi'⟩ := ih hvi hx
       obtain ⟨φ, hφ, hvi''⟩ := VInv.merge hvi' (hl.trans hvs.symm) (hφl.trans hvs.symm) hfr hnd
         (.inl ⟨rfl, rfl⟩) trivial
-      exact ⟨.tuple vs_l, φ, .tuple rfl rfl hl.symm (fun i hi => hev i hi (by omega)), hφ, hvi''⟩
+      exact ⟨.tuple vs_l, φ, .tuple rfl rfl rfl hl.symm (fun i hi => hev i hi (by omega)), hφ,
+        hvi''⟩
   | @cons Ω₀ Ω₀' op' v' T n T_d τs τ_f ops vs hop hdecl hn hτs hops hτf hlen hcomp hv ih =>
       subst hop hv hτf
       intro m Hv Ω_p hvi hx
@@ -477,7 +478,7 @@ theorem EvalOp.simV
       have hfl : vs.length = (T_d.ctor n).types.length := by
         simpa [BC.TypeDecl.fieldTypes] using hlen
       have htypes := BC.Constructor.length_types (T_d.ctor n)
-      exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hτs.symm hl.symm (by omega)
+      exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hτs.symm rfl hl.symm (by omega)
         (fun i hi => hev i hi (by omega)) rfl
         (fun k hk => by
           simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types] using hcomp' k (by omega))

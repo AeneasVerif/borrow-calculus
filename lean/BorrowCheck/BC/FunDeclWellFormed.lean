@@ -216,7 +216,8 @@ def FunDecl.env (f_d : FunDecl) : Env :=
         [(outVar, Ty.bot f_d.output)] }
 
 /-- `𝒟 ⊢ f_d ✓`: the well-formed function declaration `f_d` *borrow-checks*
-    under `𝒟`. Its well-formedness supplies the signature context's validity.
+    under `𝒟`. The argument `hwf` is a Lean-only artefact: it supplies the
+    validity proof of the signature context `Γ(f_d)` (`FunDecl.lftCtx`).
 
     Its body is evaluated in the contexts induced by its signature, and every
     outcome must be a proper return: every input and every local has
@@ -238,12 +239,20 @@ def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl)
           Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
         Γ'.Le (f_d.lftCtx hwf.validLftCtx)
 
-/-- `⊢ 𝒟`: every function declaration of `𝒟` borrow-checks. The quantification
-    over `hwf` is a Lean-only artefact: `𝒟 ⊢ f_d` is only stated for
-    well-formed declarations, whose well-formedness supplies its contexts. -/
+/-- In a well-formed declaration context, every function declaration found by
+    lookup is well formed: supplies the argument `hwf` of `FunDecl.BorrowChecks`
+    in `DeclCtx.BorrowChecks`. -/
+theorem DeclCtx.WellFormed.funDecl {D : DeclCtx} (hD : D.WellFormed)
+    {f : String} {f_d : FunDecl} (h : D.HasFunDecl f f_d) : f_d.WellFormed D :=
+  hD.2.1 f_d (List.mem_of_find?_eq_some h)
+
+/-- `⊢ 𝒟`: `𝒟` is well formed and every function declaration of `𝒟`
+    borrow-checks. The well-formedness of `𝒟` is bound as `hD`: it supplies the
+    well-formedness of each function declaration (`DeclCtx.WellFormed.funDecl`). -/
 @[typst "jdeclsborrowcheck" [true] false]
 def DeclCtx.BorrowChecks (D : DeclCtx) : Prop :=
-  ∀ f f_d, D.HasFunDecl f f_d → ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf
+  ∃ hD : D.WellFormed,
+    ∀ f f_d (hf : D.HasFunDecl f f_d), f_d.BorrowChecks D (hD.funDecl hf)
 
 end BorrowCheck.BC
 

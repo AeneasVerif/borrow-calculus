@@ -27,12 +27,6 @@ theorem DeclCtx.WellFormed.typeDecl {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (h : D.HasTypeDecl T T_d) : T_d.WellFormed D :=
   hD.1 T_d h.mem
 
-/-- In a well-formed declaration context, every function declaration found by
-    lookup is well formed. -/
-theorem DeclCtx.WellFormed.funDecl {D : DeclCtx} (hD : D.WellFormed)
-    {f : String} {f_d : FunDecl} (h : D.HasFunDecl f f_d) : f_d.WellFormed D :=
-  hD.2.1 f_d h.mem
-
 /-- `TypeDecl.WellFormedCtors`, read on the fields of a constructor. -/
 theorem TypeDecl.WellFormedCtors.mem {D : DeclCtx} {T_d : TypeDecl}
     (h : T_d.WellFormedCtors D) {C : Constructor} (hC : C ∈ T_d.constructors)

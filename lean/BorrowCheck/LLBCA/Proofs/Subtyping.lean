@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.Proofs.Declarations
 
 @[expose] public section
 

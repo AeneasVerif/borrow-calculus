@@ -78,12 +78,12 @@ theorem _root_.BorrowCheck.PL.HeapRead.append {π : Path} {w u : Value} {Q : Pat
 
 theorem _root_.BorrowCheck.PL.HeapRead.fieldTuple {π : Path} {vs : List Value} {i : Nat} (hi : i < vs.length)
     (h : HeapRead H π (.tuple vs)) : HeapRead H (π ++ [PathElem.field i]) vs[i] :=
-  h.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.empty rfl rfl))
+  h.append (.fieldTuple rfl hi rfl (.empty rfl rfl))
 
 theorem _root_.BorrowCheck.PL.HeapRead.fieldAdt {π : Path} {T : String} {c : Nat} {τs : List BC.Ty}
     {vs : List Value} {i : Nat} (hi : i < vs.length) (h : HeapRead H π (.adt T c τs vs)) :
     HeapRead H (π ++ [PathElem.field i]) vs[i] :=
-  h.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.empty rfl rfl))
+  h.append (.fieldAdt rfl hi rfl (.empty rfl rfl))
 
 /-! ## Loan identifiers of an environment -/
 

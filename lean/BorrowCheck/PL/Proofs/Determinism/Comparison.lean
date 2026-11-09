@@ -49,10 +49,7 @@ theorem Read.deterministic {v : Value} {Pi : PathElems} {w : Value}
           injection hfield with hidx
           subst hQ
           subst hidx
-          rw [Value.tuple.inj hv'] at hi
-          rw [hi] at hi'
-          have hvi := Option.some.inj hi'
-          subst hvi
+          obtain rfl := Value.tuple.inj hv'
           exact ih w' hrec'
       | fieldAdt hv' hi' hPi' => rw [hv] at hv'; exact absurd hv' (by simp)
   | fieldAdt hv hi hPi hrec ih =>
@@ -68,10 +65,7 @@ theorem Read.deterministic {v : Value} {Pi : PathElems} {w : Value}
           subst hQ
           subst hidx
           injection hv' with _ _ _ hvs
-          rw [hvs] at hi
-          rw [hi] at hi'
-          have hvi := Option.some.inj hi'
-          subst hvi
+          subst hvs
           exact ih w' hrec'
 
 theorem HeapRead.deterministic {H : Heap} {π : Path} {w w' : Value}
@@ -117,11 +111,8 @@ theorem Write.deterministic {D : BC.DeclCtx} {v : Value} {Pi : PathElems}
           subst hQ
           subst hidx
           have hvs := Value.tuple.inj hv₂
-          rw [hvs] at hi
-          rw [hi] at hi₂
-          have hvi := Option.some.inj hi₂
-          subst hvi
-          rw [hv', hv'₂, hvs, ih _ hrec₂]
+          subst hvs
+          rw [hv', hv'₂, ih _ hrec₂]
       | fieldAdt hv₂ hi₂ hPi₂ => rw [hv] at hv₂; exact absurd hv₂ (by simp)
   | fieldAdt hv hi hPi hrec hv' ih =>
       intro v'' h'
@@ -139,11 +130,8 @@ theorem Write.deterministic {D : BC.DeclCtx} {v : Value} {Pi : PathElems}
           subst hT
           subst hn
           subst hτs
-          rw [hvs] at hi
-          rw [hi] at hi₂
-          have hvi := Option.some.inj hi₂
-          subst hvi
-          rw [hv', hv'₂, hvs, ih _ hrec₂]
+          subst hvs
+          rw [hv', hv'₂, ih _ hrec₂]
 
 theorem HeapWrite.deterministic {D : BC.DeclCtx} {H : Heap} {π : Path}
     {w : Value} {H' H'' : Heap} (h : HeapWrite D H π w H')
@@ -216,10 +204,7 @@ theorem PlaceEval.deterministic {D : BC.DeclCtx} {S : State} {π : Path}
           injection hfield with hidx
           subst hQ
           subst hidx
-          rw [Value.tuple.inj hv₂] at hi
-          rw [hi] at hi₂
-          have hvi := Option.some.inj hi₂
-          subst hvi
+          obtain rfl := Value.tuple.inj hv₂
           exact ih w₂ π₂ hrec₂
       | fieldAdt hv₂ hi₂ hP₂ => rw [hv] at hv₂; exact absurd hv₂ (by simp)
   | fieldAdt hv hi hP hrec ih =>
@@ -236,19 +221,20 @@ theorem PlaceEval.deterministic {D : BC.DeclCtx} {S : State} {π : Path}
           subst hQ
           subst hidx
           injection hv₂ with _ _ _ hvs
-          rw [hvs] at hi
-          rw [hi] at hi₂
-          have hvi := Option.some.inj hi₂
-          subst hvi
+          subst hvs
           exact ih w₂ π₂ hrec₂
 
 theorem Place.deterministic {D : BC.DeclCtx} {S : State} {p : BC.Place}
     {w w₂ : Value} {π π₂ : Path} (h : Place D S p w π) (h' : Place D S p w₂ π₂) :
     w = w₂ ∧ π = π₂ := by
   cases h with
-  | base hlookup hread heval =>
+  | base hp hlookup hread heval =>
       cases h' with
-      | base hlookup' hread' heval' =>
+      | base hp' hlookup' hread' heval' =>
+          rw [hp] at hp'
+          injection hp' with hx hP
+          subst hx
+          subst hP
           rw [hlookup] at hlookup'
           have hid := Option.some.inj hlookup'
           subst hid
@@ -261,16 +247,16 @@ theorem Place.deterministic {D : BC.DeclCtx} {S : State} {p : BC.Place}
 theorem EvalOp.deterministic {D : BC.DeclCtx} {S : State} {op : BC.Operand}
     {v : Value} (h : EvalOp D S op v) : ∀ v', EvalOp D S op v' → v = v' := by
   induction h with
-  | lit hop hv =>
+  | literal hop hv =>
       intro v' h'
       cases h' with
-      | lit hop' hv' => rw [hop] at hop'; injection hop' with hlv; rw [hv, hv', hlv]
+      | literal hop' hv' => rw [hop] at hop'; injection hop' with hlv; rw [hv, hv', hlv]
       | move hop' | copy hop' | tuple hop' | cons hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
   | move hop hplace =>
       intro v' h'
       cases h' with
-      | lit hop' | copy hop' | tuple hop' | cons hop' =>
+      | literal hop' | copy hop' | tuple hop' | cons hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
       | move hop' hplace' =>
           rw [hop] at hop'
@@ -280,19 +266,19 @@ theorem EvalOp.deterministic {D : BC.DeclCtx} {S : State} {op : BC.Operand}
   | copy hop hplace =>
       intro v' h'
       cases h' with
-      | lit hop' | move hop' | tuple hop' | cons hop' =>
+      | literal hop' | move hop' | tuple hop' | cons hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
       | copy hop' hplace' =>
           rw [hop] at hop'
           injection hop' with hp
           subst hp
           exact (Place.deterministic hplace hplace').1
-  | tuple hop hv hlen hall ih =>
+  | tuple hop hv hm hlen hall ih =>
       intro v' h'
       cases h' with
-      | lit hop' | move hop' | copy hop' | cons hop' =>
+      | literal hop' | move hop' | copy hop' | cons hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
-      | tuple hop' hv' hlen' hall' =>
+      | tuple hop' hv' hm' hlen' hall' =>
           rw [hop] at hop'
           injection hop' with hops
           subst hops
@@ -300,12 +286,12 @@ theorem EvalOp.deterministic {D : BC.DeclCtx} {S : State} {op : BC.Operand}
           refine congrArg _ (List.ext_getElem (by omega) ?_)
           intro i h₁ h₂
           exact ih i (by omega) _ (hall' i (by omega))
-  | cons hop hdecl hn hτs hops hfields hall hσ hcompat hv ih =>
+  | cons hop hdecl hn hτs hm hops hfields hall hσ hcompat hv ih =>
       intro v' h'
       cases h' with
-      | lit hop' | move hop' | copy hop' | tuple hop' =>
+      | literal hop' | move hop' | copy hop' | tuple hop' =>
           rw [hop] at hop'; exact absurd hop' (by simp)
-      | cons hop' hdecl' hn' hτs' hops' hfields' hall' hσ' hcompat' hv' =>
+      | cons hop' hdecl' hn' hτs' hm' hops' hfields' hall' hσ' hcompat' hv' =>
           rw [hop] at hop'
           injection hop' with hT hn₂ hτs₂ hops₂
           subst hT
@@ -425,7 +411,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
           refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
           · rw [Value.rename_one, hv, hv', hτ, hτ']
           · rw [State.rename_one, hS₁, hS₁']
-  | @new S₁₀ rv op v v_op id_block π τ τ_op hrv hop hfresh hπ hlayout hτ hS₁ hv =>
+  | @new op v_op id_block π τ τ_op hrv hop hfresh hπ hlayout hτ hS₁ hv =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
@@ -433,7 +419,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
       | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
-      | @new S₁₁ rv' op' v'' v_op' id_block' π' τ' τ_op' hrv' hop' hfresh' hπ'
+      | @new op' v_op' id_block' π' τ' τ_op' hrv' hop' hfresh' hπ'
           hlayout' hτ' hS₁' hv' =>
           rw [hrv] at hrv'
           injection hrv' with hop₂
@@ -958,10 +944,10 @@ theorem CallInit.comparable {D : BC.DeclCtx} {S : State} {f : String}
     b' = b ∧ ∃ σ : BlockRenaming,
       (∀ id_block ∈ S.heap.dom, σ id_block = id_block) ∧ S_e' = S_e.rename σ := by
   cases h with
-  | init hdecl hinputs hlocals hαs hτs hops hlen hall hσ hcompat hvars halloc
+  | init hdecl hinputs hlocals hαs hτs hm hops hlen hall hσ hcompat hvars halloc
       hb =>
       cases h' with
-      | init hdecl' hinputs' hlocals' hαs' hτs' hops' hlen' hall' hσ' hcompat'
+      | init hdecl' hinputs' hlocals' hαs' hτs' hm' hops' hlen' hall' hσ' hcompat'
           hvars' halloc' hb' =>
           unfold BC.DeclCtx.HasFunDecl at hdecl hdecl'
           rw [hdecl] at hdecl'

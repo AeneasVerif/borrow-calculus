@@ -66,7 +66,8 @@ theorem borrowChecks_impl_Drop_for_Wrap__drop' (ext : Externals) :
     bc_clean
     bc_run                      -- storage_dead(_4, _3, _2, self); @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_impl_Drop_for_Wrap__drop' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_impl_Drop_for_Wrap__drop' ext
 
 end BorrowCheck.Tests.Nll.MaybeInitializedDropUninitialized

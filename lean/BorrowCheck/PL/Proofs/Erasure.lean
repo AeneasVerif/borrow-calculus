@@ -143,13 +143,13 @@ theorem PlaceEval.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId}
   | fieldTuple hv hi hP hrec ih =>
       intro hπ hvids
       subst hv
-      have hvi : _ := fun hm => hvids (Values.ids_of_getElem? hi hm)
+      have hvi : _ := fun hm => hvids (Values.ids_subset_of_mem (List.getElem_mem hi) hm)
       obtain ⟨hrec', hπ', hw⟩ := ih hπ hvi
       exact ⟨.fieldTuple rfl hi hP hrec', hπ', hw⟩
   | fieldAdt hv hi hP hrec ih =>
       intro hπ hvids
       subst hv
-      have hvi : _ := fun hm => hvids (Values.ids_of_getElem? hi hm)
+      have hvi : _ := fun hm => hvids (Values.ids_subset_of_mem (List.getElem_mem hi) hm)
       obtain ⟨hrec', hπ', hw⟩ := ih hπ hvi
       exact ⟨.fieldAdt rfl hi hP hrec', hπ', hw⟩
 
@@ -158,8 +158,8 @@ theorem Place.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Bloc
     (hf : EnvElem.frame ∈ S.env) (h : Place D (S.attach b₀ blk₀ x) p w π) :
     Place D S p w π ∧ π.id_block ≠ b₀ ∧ b₀ ∉ w.ids := by
   cases h with
-  | base hlookup hread heval =>
-      rename_i id_block v
+  | base hp hlookup hread heval =>
+      rename_i y P id_block v
       rw [State.attach_env, Env.lookup_append_of_frame _ _ hf] at hlookup
       have hid : id_block ≠ b₀ := by
         intro he
@@ -167,7 +167,7 @@ theorem Place.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Bloc
         exact hd.noBinding _ (Env.mem_of_lookup hlookup)
       obtain ⟨hread', hv⟩ := StateRead.erase hd hid hread
       obtain ⟨heval', hπ, hw⟩ := PlaceEval.erase hd heval hid hv
-      exact ⟨.base hlookup hread' heval', hπ, hw⟩
+      exact ⟨.base hp hlookup hread' heval', hπ, hw⟩
 
 /-! #### Operands -/
 
@@ -177,10 +177,10 @@ theorem EvalOp.erase_aux {D : BC.DeclCtx} {B : State} {b₀ : BlockId}
     ∀ S : State, B = S.attach b₀ blk₀ x → Detached b₀ S →
       EnvElem.frame ∈ S.env → EvalOp D S op v ∧ b₀ ∉ v.ids := by
   induction h with
-  | lit hop hv =>
+  | literal hop hv =>
       intro S _ _ _
       subst hv
-      exact ⟨.lit hop rfl, by simp⟩
+      exact ⟨.literal hop rfl, by simp⟩
   | move hop hplace =>
       intro S hB hd hf
       subst hB
@@ -191,19 +191,19 @@ theorem EvalOp.erase_aux {D : BC.DeclCtx} {B : State} {b₀ : BlockId}
       subst hB
       obtain ⟨hplace', -, hw⟩ := Place.erase hd hf hplace
       exact ⟨.copy hop hplace', hw⟩
-  | tuple hop hv hlen hall ih =>
+  | tuple hop hv hm hlen hall ih =>
       intro S hB hd hf
       subst hv
-      refine ⟨.tuple hop rfl hlen (fun i hi => (ih i hi S hB hd hf).1), ?_⟩
+      refine ⟨.tuple hop rfl hm hlen (fun i hi => (ih i hi S hB hd hf).1), ?_⟩
       intro hm
       rw [Value.ids_tuple] at hm
       obtain ⟨u, hu, hmu⟩ := Values.mem_ids_iff.mp hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
       exact (ih i (by omega) S hB hd hf).2 hmu
-  | cons hop hdecl hn hτs hops hfields hall hσ hcompat hv ih =>
+  | cons hop hdecl hn hτs hm hops hfields hall hσ hcompat hv ih =>
       intro S hB hd hf
       subst hv
-      refine ⟨.cons hop hdecl hn hτs hops hfields
+      refine ⟨.cons hop hdecl hn hτs hm hops hfields
         (fun k hk => (ih k hk S hB hd hf).1) hσ hcompat rfl, ?_⟩
       intro hm
       rw [Value.ids_adt] at hm
@@ -460,9 +460,9 @@ theorem CallInit.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : B
     ∃ S_e, CallInit D S f αs τs ops S_e b ∧ B_e = S_e.attach b₀ blk₀ x ∧
       Detached b₀ S_e ∧ EnvElem.frame ∈ S_e.env := by
   cases h with
-  | init hdecl hinputs hlocals hαs hτs hops hlen hall hσ hcompat hvars halloc hb =>
-      rename_i f_d inputs locals vs σ vars
-      have hall' := fun k (hk : k < ops.length) => EvalOp.erase_aux (hall k hk) S rfl hd hf
+  | init hdecl hinputs hlocals hαs hτs hm hops hlen hall hσ hcompat hvars halloc hb =>
+      rename_i f_d inputs locals m vs σ vars
+      have hall' := fun k (hk : k < m) => EvalOp.erase_aux (hall k hk) S rfl hd hf
       have hv : ∀ p ∈ vars.reverse, b₀ ∉ p.2.ids := by
         intro q hq
         rw [List.mem_reverse, hvars] at hq
@@ -479,7 +479,7 @@ theorem CallInit.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : B
             rw [← hrq]
             simp
       obtain ⟨S_e, halloc', hB_e, hd_e, hf_e⟩ := AllocFrame.erase halloc hd hv
-      exact ⟨S_e, .init hdecl hinputs hlocals hαs hτs hops hlen
+      exact ⟨S_e, .init hdecl hinputs hlocals hαs hτs hm hops hlen
         (fun k hk => (hall' k hk).1) hσ hcompat hvars halloc' hb, hB_e, hd_e, hf_e⟩
 
 theorem CallInit.env {D : BC.DeclCtx} {S : State} {f : String}
@@ -487,7 +487,7 @@ theorem CallInit.env {D : BC.DeclCtx} {S : State} {f : String}
     {S_e : State} {b : BC.Block} (h : CallInit D S f αs τs ops S_e b) :
     ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧ S_e.env = bs ++ .frame :: S.env := by
   cases h with
-  | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact Sim.AllocFrame.env halloc
+  | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact Sim.AllocFrame.env halloc
 
 /-! #### Outcomes -/
 

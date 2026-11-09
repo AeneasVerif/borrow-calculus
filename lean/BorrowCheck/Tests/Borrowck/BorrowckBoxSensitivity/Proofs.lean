@@ -816,7 +816,8 @@ theorem borrowChecks_use_imm' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_copy_after_move' ext, borrowChecks_move_after_move' ext, borrowChecks_borrow_after_move' ext, borrowChecks_move_after_borrow' ext, borrowChecks_copy_after_mut_borrow' ext, borrowChecks_move_after_mut_borrow' ext, borrowChecks_borrow_after_mut_borrow' ext, borrowChecks_mut_borrow_after_borrow' ext, borrowChecks_copy_after_move_nested' ext, borrowChecks_move_after_move_nested' ext, borrowChecks_borrow_after_move_nested' ext, borrowChecks_move_after_borrow_nested' ext, borrowChecks_copy_after_mut_borrow_nested' ext, borrowChecks_move_after_mut_borrow_nested' ext, borrowChecks_borrow_after_mut_borrow_nested' ext, borrowChecks_mut_borrow_after_borrow_nested' ext, borrowChecks_main' ext, borrowChecks_use_mut' ext, borrowChecks_use_imm' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_copy_after_move' ext, borrowChecks_move_after_move' ext, borrowChecks_borrow_after_move' ext, borrowChecks_move_after_borrow' ext, borrowChecks_copy_after_mut_borrow' ext, borrowChecks_move_after_mut_borrow' ext, borrowChecks_borrow_after_mut_borrow' ext, borrowChecks_mut_borrow_after_borrow' ext, borrowChecks_copy_after_move_nested' ext, borrowChecks_move_after_move_nested' ext, borrowChecks_borrow_after_move_nested' ext, borrowChecks_move_after_borrow_nested' ext, borrowChecks_copy_after_mut_borrow_nested' ext, borrowChecks_move_after_mut_borrow_nested' ext, borrowChecks_borrow_after_mut_borrow_nested' ext, borrowChecks_mut_borrow_after_borrow_nested' ext, borrowChecks_main' ext, borrowChecks_use_mut' ext, borrowChecks_use_imm' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity

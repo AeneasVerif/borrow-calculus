@@ -147,7 +147,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_field_copy_after_field_borrow' ext, borrowChecks_fu_field_copy_after_field_borrow' ext, borrowChecks_field_deref_after_field_borrow' ext, borrowChecks_field_move_after_field_borrow' ext, borrowChecks_fu_field_move_after_field_borrow' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_field_copy_after_field_borrow' ext, borrowChecks_fu_field_copy_after_field_borrow' ext, borrowChecks_field_deref_after_field_borrow' ext, borrowChecks_field_move_after_field_borrow' ext, borrowChecks_fu_field_move_after_field_borrow' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass

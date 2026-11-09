@@ -139,7 +139,7 @@ theorem PlaceEval.simLoc {Ω_l : Env} {S : State} (hinv : EnvInv D Ω)
       have hrd : LLBC.Read (.tuple vs) [.field f] v_f := .fieldTuple rfl hf rfl (.base rfl rfl)
       obtain ⟨w_l, π', hpl, hw, hlc⟩ := ih hall (hread₀.append hrd)
         (.field hloc₀ hread₀ (.inl ⟨vs, rfl, hf'⟩) rfl rfl)
-      exact ⟨w_l, π', PlaceEval.fieldTuple rfl (List.getElem?_eq_getElem hfl) rfl hpl, hw, hlc⟩
+      exact ⟨w_l, π', PlaceEval.fieldTuple rfl hfl rfl hpl, hw, hlc⟩
   | @fieldAdt π_r π'_r v w v_f T c τs vs f P Q k hv hf hP _ ih =>
       subst hv hP
       obtain ⟨vs_l, hl, hlen, _⟩ := (hrel 1).adt_inv
@@ -160,7 +160,7 @@ theorem PlaceEval.simLoc {Ω_l : Env} {S : State} (hinv : EnvInv D Ω)
       have hrd : LLBC.Read (.adt T c τs vs) [.field f] v_f := .fieldAdt rfl hf rfl (.base rfl rfl)
       obtain ⟨w_l, π', hpl, hw, hlc⟩ := ih hall (hread₀.append hrd)
         (.field hloc₀ hread₀ (.inr ⟨T, c, τs, vs, rfl, hf'⟩) rfl rfl)
-      exact ⟨w_l, π', PlaceEval.fieldAdt rfl (List.getElem?_eq_getElem hfl) rfl hpl, hw, hlc⟩
+      exact ⟨w_l, π', PlaceEval.fieldAdt rfl hfl rfl hpl, hw, hlc⟩
 
 
 theorem EnvRel.lookupVar_matched {H : Heap} {m : Nat} {Ω_l : Env} {Ω_r : LLBC.Env}
@@ -221,7 +221,7 @@ theorem Place.simLoc {S : State} (hinv : EnvInv D Ω)
       cases hlk'
       obtain ⟨w_l, π, hpl, hw, hlc⟩ := PlaceEval.simLoc hinv heval hall (.base hlook (.base rfl rfl))
         (.binder hm rfl rfl)
-      exact ⟨w_l, π, PL.Place.base hlk hread hpl, hw, hlc⟩
+      exact ⟨w_l, π, PL.Place.base rfl hlk hread hpl, hw, hlc⟩
 
 end BorrowCheck.PL.Sim
 

@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.Sim.Wrapper
-public import BorrowCheck.Sim.Extract
+public import BorrowCheck.Sim.Program
 public import BorrowCheck.PL.Proofs.Fuel
 public import BorrowCheck.PL.Proofs.Determinism
 
@@ -19,10 +19,11 @@ reaches, from some fuel on, a unique outcome, which is an abort or a `u32`
 value.
 
 The proof relates the program to the call `x := f(v)` from a one-binding
-environment (`Sim/WrapperDefs.lean`), for which the statement simulations
-BC → LLBCα → LLBC → PL give a PL evaluation at every fuel
-(`Sim/Wrapper.lean`). Erasing the outer binding turns that evaluation into a
-program evaluation (`Sim/Extract.lean`). Fuel monotonicity
+environment (`Sim/WrapperDefs.lean`), for which the statement simulation
+BC → LLBCα gives an LLBCα evaluation at every fuel (`Sim/Wrapper.lean`). The
+LLBCα run of the callee body is simulated by LLBC and PL runs of the body of `f`
+itself, and erasing the outer binding turns them into a program evaluation
+(`Sim/Program.lean`). Fuel monotonicity
 (`PL/Proofs/Fuel.lean`) and determinism (`PL/Proofs/Determinism.lean`) make
 its outcome unique from some fuel on. -/
 
@@ -39,8 +40,7 @@ theorem program_does_not_go_wrong {D : BC.DeclCtx} {f : String} {f_d : BC.FunDec
       ∃ n o_p, (o_p = .abort ∨ ∃ v', o_p = .value v') ∧
         ∀ n' ≥ n, ∀ o'_p, PL.EvalProgram D n' f v o'_p → o'_p = o_p) := by
   refine ⟨fun n => ?_, ?_⟩
-  · obtain ⟨o_l, he, ho⟩ := wrapper_pl_eval hD hbchk hf hlft hty hin hout v (n + 1)
-    exact program_of_wrapper hf hlft hty hin hout he ho
+  · exact program_eval hD hbchk hf hlft hty hin hout v n
   · by_cases hloop : ∀ n o_p, PL.EvalProgram D n f v o_p → o_p = .outOfFuel
     · exact Or.inl hloop
     · right

@@ -134,8 +134,8 @@ theorem Ty.Expand.erase_eq {s : SymbolicId} {b : Bool} {τ τ' : Ty}
       have h₀ := hcomp _ _ _ hf₀ hclose₀ ih
       simp only [Ty.expandFn, Ty.eraseLayout, Ty.eraseAllLfts, Ty.fnPtr.injEq,
         List.map_map, true_and, h₀.1, h₀.2, and_true]
-      refine ⟨List.ext_getElem (by simp [hlen']) fun i h₁ h₂ => ?_,
-        List.ext_getElem (by simp [hlen']) fun i h₁ h₂ => ?_⟩
+      refine ⟨List.ext_getElem (by simp [hlen]) fun i h₁ h₂ => ?_,
+        List.ext_getElem (by simp [hlen]) fun i h₁ h₂ => ?_⟩
       · simpa using (hk i (by simpa using h₂)).1
       · simpa using (hk i (by simpa using h₂)).2
   | ifThenElseTrue h hb _ ih =>
@@ -343,7 +343,7 @@ theorem Ty.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc'
       have hop : ∀ X : Ty, X.ClosedIn [n] → (X.open (βs.map some)).Closed :=
         fun X hX => Ty.LC_openBody (by simpa using hβ) hX
-      refine .fnPtr rfl rfl hβ hβ hlen'.symm hC hC (fun k hk => ?_) ?_
+      refine .fnPtr rfl rfl hβ hβ hlen.symm hC hC (fun k hk => ?_) ?_
       · have hk' : k < τs.length := by omega
         have hok := hop _ (hc'.2.1 _ (List.getElem_mem hk'))
         rw [hclose k hk', Ty.openBody_closeBody βs ((hexs k hk').closed hok)]

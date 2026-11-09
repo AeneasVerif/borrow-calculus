@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- loop, with the invariant (1) of the document, the direction of the
   -- constraint corrected: 'd ≤ 'a; l ↦ &'d mut List<T>, hd, tl ↦ ⊥.
   -- From the entry, 'd is created and l : &'a mut List<T> becomes

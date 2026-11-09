@@ -24,6 +24,12 @@ $
       alpha in Gamma.#kw("live") and beta in Gamma.#kw("live").
 $
 
+*Membership and frozen lifetimes:*
+$
+  alpha in Gamma &::= alpha in Gamma.#kw("live") \
+  Gamma tack.r #lfrozen($alpha$) &::= alpha in Gamma.#kw("frozen")
+$
+
 *Lifetime constraint judgement:* $Gamma tack.r alpha^? <= beta^?$, $Gamma tack.r alpha^? >= beta^?$, and $Gamma tack.r alpha^? = beta^?$.
 These judgements are defined about _optional_ lifetimes: we note $emptyset$ the
 empty lifetime (which is a dead lifetime), $alpha$ for a non-empty lifetime, and $alpha^?$ for

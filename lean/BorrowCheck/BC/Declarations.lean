@@ -238,9 +238,6 @@ structure DeclCtx where
   types : List TypeDecl
   funs : List FunDecl
 
-/-- The empty declaration context. -/
-def DeclCtx.empty : DeclCtx := ⟨[], []⟩
-
 /-- `𝒟[T] = T_d`: `T` is declared in `𝒟` with the declaration `T_d`.
 
     The lookup is *partial*, exactly like `DeclCtx.HasFunDecl`: a default

@@ -97,6 +97,19 @@ example : Call.decls.BorrowChecks := by
   · bc_run
   · bc_run
 
+/- One lemma per function (`bc_function`), and the well-formedness of the
+   declarations given to `bc_borrow_checks`. -/
+theorem Call.wellFormed : Call.decls.WellFormed := by bc_wf
+
+theorem Call.borrowChecks_main :
+    ∀ hwf : Call.Fn.main.WellFormed Call.decls, Call.Fn.main.BorrowChecks Call.decls hwf := by
+  bc_function
+  bc_run
+
+example : Call.decls.BorrowChecks := by
+  bc_borrow_checks using Call.wellFormed, Call.borrowChecks_main
+  bc_run
+
 /-! ### Conditionals and loops -/
 
 crate Ctrl begin

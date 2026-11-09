@@ -142,10 +142,6 @@
     ${#lpart, #helpers.dat(decl, "typeVars", $j$) |-> #math.attach(ts, br: $j$)}$
   }
 }
-// `BC.Subst.orId σ`: `σ`, leaving unchanged the lifetimes it maps to `∅`. The
-// reference of LLBC and PL writes the instantiation `σ` of the callee and leaves
-// the lifetimes the callee does not bind implicit.
-#let substorid(s) = s
 // `BC.Subst.ofRenaming ρ θ`: the substitution `σ` with `σ(α) = ρ(α)` and
 // `σ(a) = θ(a)` (the total renaming `σ` of `Eval-Call-Body-*` in LLBCα).
 #let substofrenaming(r, t) = ${alpha |-> #r (alpha), a |-> #t (a)}$

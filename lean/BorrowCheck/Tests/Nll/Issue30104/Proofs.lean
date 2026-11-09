@@ -115,7 +115,8 @@ theorem borrowChecks_deref_mut' (ext : Externals) :
   bc_step with '_s0 '_s0        -- _0 = &mut *_2
   bc_run                        -- storage_dead(_3, _2, self); @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_box_two_field' ext, borrowChecks_box_destructure' ext, borrowChecks_smart_two_field' ext, borrowChecks_smart_destructure' ext, borrowChecks_main' ext, borrowChecks_deref' ext, borrowChecks_deref_mut' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_box_two_field' ext, borrowChecks_box_destructure' ext, borrowChecks_smart_two_field' ext, borrowChecks_smart_destructure' ext, borrowChecks_main' ext, borrowChecks_deref' ext, borrowChecks_deref_mut' ext
 
 end BorrowCheck.Tests.Nll.Issue30104

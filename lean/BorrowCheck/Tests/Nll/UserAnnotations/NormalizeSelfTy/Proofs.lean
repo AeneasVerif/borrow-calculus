@@ -45,7 +45,8 @@ theorem borrowChecks_m' (ext : Externals) :
   · bc_run                      -- Ok: storage_dead _1; @out = Ok(move _0); return
   · bc_run                      -- Panic: storage_dead _1; @out = Panic; return
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_m' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_m' ext
 
 end BorrowCheck.Tests.Nll.UserAnnotations.NormalizeSelfTy

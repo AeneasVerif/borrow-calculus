@@ -375,11 +375,6 @@ def LftVarConstraint.mapFree (g : Option Lifetime → Option Lifetime)
     (C : List LftVarConstraint) : List LftVarConstraint :=
   C.map (fun γ => ⟨LftVar.mapFree g γ.shorter, LftVar.mapFree g γ.longer⟩)
 
-/-- `lifetimes(C)`: the lifetimes occurring in stored constraints. -/
-@[typst "plfts" [true] false]
-def LftConstraint.lifetimes (C : Finset LftConstraint) : Finset Lifetime :=
-  C.image LftConstraint.shorter ∪ C.image LftConstraint.longer
-
 /-- `lifetimes(Γ) ::= Γ.live ∪ Γ.frozen` (`doc/BC/04-lifetimes.typ`,
     § Bound lifetimes). -/
 @[typst "plfts" [true] false]

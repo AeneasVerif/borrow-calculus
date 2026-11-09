@@ -21,7 +21,7 @@ namespace BorrowCheck.BC
 @[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
 inductive EvalRv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (rv : Rvalue) :
     Ty → Env → Prop where
-  /-- An operand is an rvalue (Lean-only).
+  /-- Rv-Op (Lean-only): an operand is an rvalue.
 
       The reference uses one and the same judgement for operands and rvalues, so
       it states no rule here. This mechanization keeps the two judgements

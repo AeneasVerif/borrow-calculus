@@ -184,7 +184,7 @@ theorem PlaceEval.sim {S : State} (hinv : EnvInv D Ω)
             rw [hvf] at this
             exact this
       obtain ⟨w_l, π', hpl, hw⟩ := ih hall
-      exact ⟨w_l, π', PlaceEval.fieldTuple rfl (List.getElem?_eq_getElem hfl) rfl hpl, hw⟩
+      exact ⟨w_l, π', PlaceEval.fieldTuple rfl hfl rfl hpl, hw⟩
   | @fieldAdt π_r π'_r v w v_f T c τs vs f P Q k hv hf hP _ ih =>
       subst hv hP
       obtain ⟨vs_l, hl, hlen, _⟩ := (hrel 1).adt_inv
@@ -203,7 +203,7 @@ theorem PlaceEval.sim {S : State} (hinv : EnvInv D Ω)
             rw [hvf] at this
             exact this
       obtain ⟨w_l, π', hpl, hw⟩ := ih hall
-      exact ⟨w_l, π', PlaceEval.fieldAdt rfl (List.getElem?_eq_getElem hfl) rfl hpl, hw⟩
+      exact ⟨w_l, π', PlaceEval.fieldAdt rfl hfl rfl hpl, hw⟩
 
 /-- The root of a named variable is related at every depth. -/
 theorem EnvRel.lookupVar_all {S : State} (hrel : ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
@@ -236,7 +236,7 @@ theorem Place.sim {S : State} (hinv : EnvInv D Ω)
   | base hpos hlook heval =>
       obtain ⟨id_block, v_l, hlk, hread, hall⟩ := EnvRel.lookupVar_all hrel hpos hlook
       obtain ⟨w_l, π, hpl, hw⟩ := PlaceEval.sim hinv heval hall
-      exact ⟨w_l, π, PL.Place.base hlk hread hpl, hw⟩
+      exact ⟨w_l, π, PL.Place.base rfl hlk hread hpl, hw⟩
 
 end BorrowCheck.PL.Sim
 

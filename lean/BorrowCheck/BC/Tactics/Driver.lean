@@ -5,11 +5,9 @@
   (`BorrowCheck.BC.Proofs.Tactics.WP`): the block `b` is evaluated from the
   lifetime context `Γ` and the environment `Ω`, and its outcomes must satisfy `Q`.
 
-  - `bc_borrow_checks`: reduce `𝒟.BorrowChecks` to one `WPBlock` goal per
-    function; `bc_borrow_checks h`, with `h : X.Externals.BorrowChecks ext`, for
-    a crate with external declarations; `bc_borrow_checks h using f₁, …` with
-    one theorem `fᵢ : ∀ hwf, f_d.BorrowChecks 𝒟 hwf` per function, each proved
-    from `bc_function` (which reduces it to the `WPBlock` goal of `f_d`).
+  - `bc_borrow_checks`, `bc_function` (`BorrowCheck.BC.Tactics.WellFormed`):
+    reduce `𝒟.BorrowChecks` (resp. the borrow-checking of one function) to one
+    `WPBlock` goal per function.
   - `bc_step`, `bc_step with 'α 'β`: evaluate the next statement. The lifetimes
     are those chosen by the borrow rules (loan lifetime `α`, then borrow lifetime
     `β`): a mutable or shared borrow needs `β ≤ α` (one lifetime for both
@@ -1605,41 +1603,5 @@ def closeWithOneOf (g : MVarId) (hs : List Expr) : MetaM Bool := do
       return true
     s.restore
   return false
-
-/-- `bc_borrow_checks`, `bc_borrow_checks h`, `bc_borrow_checks h using f₁, …`:
-    reduce `𝒟.BorrowChecks` to one block-evaluation goal per function, in the
-    order of the declarations. With `h : X.Externals.BorrowChecks ext`, the
-    external functions are closed by `h`; with `using f₁, …`, the functions
-    are closed by the lemmas `fᵢ : ∀ hwf, f_d.BorrowChecks 𝒟 hwf` (one theorem
-    per function, proved with `bc_function`). -/
-syntax (name := bcBorrowChecks) "bc_borrow_checks" (ppSpace colGt term)?
-  (&" using" term,+)? : tactic
-
-elab_rules : tactic
-  | `(tactic| bc_borrow_checks $[$h]? $[using $fs,*]?) => do
-  let mut hs ← match h with
-    | some h => conjuncts (← elabTerm h none)
-    | none => pure []
-  for f in (fs.map (·.getElems)).getD #[] do
-    hs := hs ++ [← elabTerm f none]
-  let [g] ← runOn (← getMainGoal) (← `(tactic| apply declCtx_borrowChecks_of))
-    | throwError "bc_borrow_checks: unexpected goals"
-  let mut out := #[]
-  for g in ← splitMem g do
-    if ← closeWithOneOf g hs then continue
-    out := out ++ (← runOn g (← `(tactic|
-      (intro hwf
-       refine borrowChecks_of_wp' hwf (by bc_decide) ?_)))).toArray
-  setGoals out.toList
-
-/-- `bc_function`: reduce `∀ hwf, f_d.BorrowChecks 𝒟 hwf` (the borrow-checking
-    of one function, stated as a theorem of its own) to its block-evaluation
-    goal. -/
-elab "bc_function" : tactic => do
-  let rest := (← getUnsolvedGoals).tail
-  let gs ← runOn (← getMainGoal) (← `(tactic|
-    (intro hwf
-     refine borrowChecks_of_wp' hwf (by bc_decide) ?_)))
-  setGoals (gs ++ rest)
 
 end BorrowCheck.BC.Tactics

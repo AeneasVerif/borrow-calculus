@@ -245,7 +245,7 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
           S_e.env = bs ++ .frame :: S.env := by
         cases hinit' with
-        | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
+        | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
@@ -275,7 +275,7 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
           S_e.env = bs ++ .frame :: S.env := by
         cases hinit' with
-        | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
+        | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=

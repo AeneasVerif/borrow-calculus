@@ -22,16 +22,16 @@ theorem Read.rename (σ : BlockRenaming) {v : Value} {Pi : PathElems} {w : Value
     (h : Read v Pi w) : Read (v.rename σ) Pi (w.rename σ) := by
   induction h with
   | empty hPi hw => exact Read.empty hPi (by rw [hw])
-  | @fieldTuple v w v_i vs i Pi Q hv hi hPi hrec ih =>
+  | @fieldTuple v w vs i Pi Q hv hi hPi hrec ih =>
       subst hv
       refine Read.fieldTuple (vs := vs.map (Value.rename σ)) (i := i)
-        (Value.rename_tuple σ vs) ?_ hPi ih
-      rw [List.getElem?_map, hi, Option.map_some]
-  | @fieldAdt v w v_i T n i τs vs Pi Q hv hi hPi hrec ih =>
+        (Value.rename_tuple σ vs) (by simpa using hi) hPi ?_
+      simpa using ih
+  | @fieldAdt v w T n i τs vs Pi Q hv hi hPi hrec ih =>
       subst hv
       refine Read.fieldAdt (vs := vs.map (Value.rename σ)) (i := i)
-        (Value.rename_adt σ T n τs vs) ?_ hPi ih
-      rw [List.getElem?_map, hi, Option.map_some]
+        (Value.rename_adt σ T n τs vs) (by simpa using hi) hPi ?_
+      simpa using ih
 
 theorem HeapRead.rename (σ : BlockRenaming) {H : Heap} {π : Path} {w : Value}
     (h : HeapRead H π w) :
@@ -54,19 +54,19 @@ theorem Write.rename (σ : BlockRenaming) {D : BC.DeclCtx} {v : Value}
     Write D (v.rename σ) Pi (w.rename σ) (v'.rename σ) := by
   induction h with
   | empty hPi hv' => exact Write.empty hPi (by rw [hv'])
-  | @fieldTuple v w v' v_i v'_i vs i Pi Q hv hi hPi hrec hv' ih =>
+  | @fieldTuple v w v' v'_i vs i Pi Q hv hi hPi hrec hv' ih =>
       subst hv
       subst hv'
       refine Write.fieldTuple (vs := vs.map (Value.rename σ)) (i := i)
-        (v'_i := v'_i.rename σ) (Value.rename_tuple σ vs) ?_ hPi ih ?_
-      · rw [List.getElem?_map, hi, Option.map_some]
+        (v'_i := v'_i.rename σ) (Value.rename_tuple σ vs) (by simpa using hi) hPi ?_ ?_
+      · simpa using ih
       · rw [Value.rename_tuple, List.map_set]
-  | @fieldAdt v w v' v_i v'_i T n i τs vs Pi Q hv hi hPi hrec hv' ih =>
+  | @fieldAdt v w v' v'_i T n i τs vs Pi Q hv hi hPi hrec hv' ih =>
       subst hv
       subst hv'
       refine Write.fieldAdt (vs := vs.map (Value.rename σ)) (i := i)
-        (v'_i := v'_i.rename σ) (Value.rename_adt σ T n τs vs) ?_ hPi ih ?_
-      · rw [List.getElem?_map, hi, Option.map_some]
+        (v'_i := v'_i.rename σ) (Value.rename_adt σ T n τs vs) (by simpa using hi) hPi ?_ ?_
+      · simpa using ih
       · rw [Value.rename_adt, List.map_set]
 
 theorem HeapWrite.rename (σ : BlockRenaming) {D : BC.DeclCtx} {H : Heap}
@@ -100,27 +100,25 @@ theorem PlaceEval.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       exact PlaceEval.deref (π_b := π_b.rename σ) (v_b := v_b.rename σ)
         (τ := τ) (τ' := τ') (Value.rename_ptr σ π_b τ) hP
         (StateRead.rename σ hread) hptr (Value.compatible_rename hcompat) ih
-  | @fieldTuple π π' v w v_i vs i P Q hv hi hP hrec ih =>
+  | @fieldTuple π π' v w vs i P Q hv hi hP hrec ih =>
       subst hv
       refine PlaceEval.fieldTuple (vs := vs.map (Value.rename σ)) (i := i)
-        (v_i := v_i.rename σ) (Value.rename_tuple σ vs) ?_ hP ?_
-      · rw [List.getElem?_map, hi, Option.map_some]
-      · rw [← Path.rename_append]
-        exact ih
-  | @fieldAdt π π' v w v_i T n i τs vs P Q hv hi hP hrec ih =>
+        (Value.rename_tuple σ vs) (by simpa using hi) hP ?_
+      rw [List.getElem_map, ← Path.rename_append]
+      exact ih
+  | @fieldAdt π π' v w T n i τs vs P Q hv hi hP hrec ih =>
       subst hv
       refine PlaceEval.fieldAdt (vs := vs.map (Value.rename σ)) (i := i)
-        (v_i := v_i.rename σ) (Value.rename_adt σ T n τs vs) ?_ hP ?_
-      · rw [List.getElem?_map, hi, Option.map_some]
-      · rw [← Path.rename_append]
-        exact ih
+        (Value.rename_adt σ T n τs vs) (by simpa using hi) hP ?_
+      rw [List.getElem_map, ← Path.rename_append]
+      exact ih
 
 theorem Place.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
     {p : BC.Place} {w : Value} {π : Path} (h : Place D S p w π) :
     Place D (S.rename σ) p (w.rename σ) (π.rename σ) := by
   cases h with
-  | @base id_block v hlookup hread heval =>
-      refine Place.base (id_block := σ id_block) (v := v.rename σ) ?_ ?_ ?_
+  | @base x P id_block v hp hlookup hread heval =>
+      refine Place.base (id_block := σ id_block) (v := v.rename σ) hp ?_ ?_ ?_
       · rw [State.rename_env, Env.lookup_rename, hlookup, Option.map_some]
       · have := StateRead.rename σ hread
         rwa [Path.rename_mk] at this
@@ -133,21 +131,21 @@ theorem EvalOp.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
     {op : BC.Operand} {v : Value} (h : EvalOp D S op v) :
     EvalOp D (S.rename σ) op (v.rename σ) := by
   induction h with
-  | lit hop hv => exact EvalOp.lit hop (by rw [hv, Value.rename_lit])
+  | literal hop hv => exact EvalOp.literal hop (by rw [hv, Value.rename_lit])
   | move hop hplace => exact EvalOp.move hop (Place.rename σ hplace)
   | copy hop hplace => exact EvalOp.copy hop (Place.rename σ hplace)
-  | @tuple op v ops vs hop hv hlen hall ih =>
+  | @tuple op v m ops vs hop hv hm hlen hall ih =>
       subst hv
       refine EvalOp.tuple (ops := ops) (vs := vs.map (Value.rename σ)) hop
-        (Value.rename_tuple σ vs) (by rw [List.length_map]; exact hlen) ?_
+        (Value.rename_tuple σ vs) hm (by rw [List.length_map]; exact hlen) ?_
       intro i hi
       rw [List.getElem_map]
       exact ih i hi
-  | @cons op v T n T_d τs σ' ops vs hop hdecl hn hτs hops hfields
+  | @cons op v T n m T_d τs σ' ops vs hop hdecl hn hτs hm hops hfields
       hall hσ hcompat hv ih =>
       subst hv
       refine EvalOp.cons (T_d := T_d) (ops := ops)
-        (vs := vs.map (Value.rename σ)) hop hdecl hn hτs
+        (vs := vs.map (Value.rename σ)) hop hdecl hn hτs hm
         (by rw [List.length_map]; exact hops)
         (by rw [List.length_map]; exact hfields) ?_ hσ ?_
         (Value.rename_adt σ T n τs vs)
@@ -166,25 +164,25 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
   cases h with
   | operand hrv hop hS' =>
       exact EvalRv.operand hrv (EvalOp.rename σ hop) (by rw [hS'])
-  | @mutBorrow S' rv p v v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
+  | @mutBorrow p v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
       subst hv
       exact EvalRv.mutBorrow (v_p := v_p.rename σ) (π := π.rename σ) (τ := τ)
         (τ_p := τ_p) hrv (Place.rename σ hplace)
         (Value.hasLayout_rename hlayout) hτ (Value.rename_ptr σ π τ)
         (by rw [hS'])
-  | @resBorrow S' rv p v v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
+  | @resBorrow p v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
       subst hv
       exact EvalRv.resBorrow (v_p := v_p.rename σ) (π := π.rename σ) (τ := τ)
         (τ_p := τ_p) hrv (Place.rename σ hplace)
         (Value.hasLayout_rename hlayout) hτ (Value.rename_ptr σ π τ)
         (by rw [hS'])
-  | @shrBorrow S' rv p v v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
+  | @shrBorrow p v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
       subst hv
       exact EvalRv.shrBorrow (v_p := v_p.rename σ) (π := π.rename σ) (τ := τ)
         (τ_p := τ_p) hrv (Place.rename σ hplace)
         (Value.hasLayout_rename hlayout) hτ (Value.rename_ptr σ π τ)
         (by rw [hS'])
-  | @new S' rv op v v_op id_block π τ τ_op hrv hop hfresh hπ hlayout hτ
+  | @new op v_op id_block π τ τ_op hrv hop hfresh hπ hlayout hτ
       hS' hv =>
       subst hπ
       subst hv
@@ -322,19 +320,18 @@ theorem CallInit.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
     (h : CallInit D S f αs τs ops S_e b) :
     CallInit D (S.rename σ) f αs τs ops (S_e.rename σ) b := by
   cases h with
-  | @init S_e f f_d inputs locals αs τs ops vs σ_t vars b hdecl hinputs
-      hlocals hαs hτs hops hlen hall hσ hcompat hvars halloc hb =>
+  | @init f_d inputs locals m vs σ_t vars hdecl hinputs
+      hlocals hαs hτs hm hops hlen hall hσ hcompat hvars halloc hb =>
       refine CallInit.init (f_d := f_d) (inputs := inputs) (locals := locals)
         (vs := vs.map (Value.rename σ)) (σ := σ_t)
         (vars := vars.map (fun q => (q.1, q.2.rename σ)))
-        hdecl hinputs hlocals hαs hτs
+        hdecl hinputs hlocals hαs hτs hm
         (by rw [List.length_map]; exact hops)
         (by rw [List.length_map]; exact hlen) ?_ hσ ?_ ?_ ?_ hb
       · intro k hk
         rw [List.getElem_map]
         exact EvalOp.rename σ (hall k hk)
       · intro k hk
-        rw [List.length_map] at hk
         rw [List.getElem_map]
         exact Value.compatible_rename (hcompat k hk)
       · rw [hvars]

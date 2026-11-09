@@ -580,8 +580,9 @@ it: rerun the script); its header has the GitHub permalink and the Rust source.
 A crate with external declarations (std items, the intrinsics `drop_glue` and
 `checked_⊙_τ`) takes their unknown parts `ext : X.Externals`, assumed well formed and
 borrow-checking: `Proofs.lean` proves `wellFormed'` (`bc_wf h`, `h :
-ext.WellFormed`) and `borrowChecks'` (`bc_borrow_checks h`, `h :
-ext.BorrowChecks`); the script writes
+ext.WellFormed`) and `borrowChecks'` (from `h_wf : ext.WellFormed` and `h :
+ext.BorrowChecks`, using `wellFormed' ext h_wf` for the well-formedness of the
+crate: `ext.BorrowChecks` assumes nothing about the other declarations); the script writes
 `Proofs.lean` only when it does not exist, so the proofs survive a rerun.
 
 ## Present theorem examples and counterexamples inline

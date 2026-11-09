@@ -23,10 +23,8 @@ inductive PathElem where
 abbrev PathElems := List PathElem
 
 /-- An environment path `π = (i, Π)`: a binding *position* together with a list of
-    projections.
-
-    The reference writes a variable where this field stores a position, matching
-    the by-position addressing of `Env.lookup` / `Env.update`. -/
+    projections, matching the by-position addressing of `Ω[i]` (`Env.lookup`) and
+    `Ω[i ← τ]` (`Env.update`). -/
 structure Path where
   pos : Nat
   projs : PathElems

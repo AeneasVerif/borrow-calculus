@@ -33,12 +33,11 @@ def Outcome.lift : Outcome → Option Outcome
 
 /-- `σ = {f_d.lifetimes[i] ↦ α_i, f_d.typeVars[j] ↦ τ_j}`: the instantiation of
     the callee (`BC.FunDecl.substParams`). The lifetimes that `f_d` does not
-    bind are unchanged (`BC.Subst.orId`), as are the type variables it does not
-    bind. -/
+    bind are mapped to `∅`; the type variables it does not bind are unchanged. -/
 @[typst "llbcCallSubst" [true, true, true] false]
 def FunDecl.callSubst (f_d : BC.FunDecl) (αs : List BC.Lifetime)
     (τs : List BC.Ty) : BC.Subst :=
-  (f_d.substParams (αs.map some) τs).orId
+  f_d.substParams (αs.map some) τs
 
 /-- Initial callee bindings, in reverse declaration order. Call-Init supplies
     the argument-count premise, so the zip includes every declared input. -/

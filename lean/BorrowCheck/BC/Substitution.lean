@@ -12,11 +12,11 @@
   (`doc/BC/12-reorganization.typ`).
 
   A substitution maps a free lifetime to an *optional* lifetime: the
-  instantiation of a declaration maps the lifetimes the declaration does not
-  bind to `∅` (`Subst.ofParams`). The function calls of LLBC and PL leave those
-  lifetimes unchanged (`Subst.orId`), and `Eval-Call-Body-*` in LLBCα use a
-  total renaming of the lifetimes (`Subst.ofRenaming`), which is what lets them
-  rename the *inner* lifetimes of the callee's body.
+  instantiation of a declaration (`Subst.ofParams`, used by BC, LLBC and PL)
+  maps the lifetimes the declaration does not bind to `∅` and leaves the type
+  variables it does not bind unchanged. `Eval-Call-Body-*` in LLBCα use a total
+  renaming of the lifetimes (`Subst.ofRenaming`), which is what lets them rename
+  the *inner* lifetimes of the callee's body.
 -/
 module
 
@@ -57,10 +57,8 @@ def Subst.ofParams (lifetimes : List Lifetime) (typeVars : List String)
     | none => .var a
 
 /-- `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j}`: the instantiation of
-    the binders of the type declaration `T_d` (`Subst.ofParams`). A lifetime that
-    `T_d` does not bind is mapped to `∅` (this shouldn't happen for well-formed
-    types, but this modelling choice allows proving some important theorems
-    without requiring any well-formedness assumptions). -/
+    the binders of the type declaration `T_d` (`Subst.ofParams`). The lifetimes
+    that `T_d` does not bind are mapped to `∅`. -/
 @[typst "dsubstparams" [true, true, true] false]
 def TypeDecl.substParams (T_d : TypeDecl) (αs : List (Option Lifetime))
     (τs : List Ty) : Subst :=
@@ -76,16 +74,6 @@ def FunDecl.substParams (f_d : FunDecl) (αs : List (Option Lifetime))
     (τs : List Ty) : Subst :=
   Subst.ofParams f_d.lifetimes f_d.typeVars αs τs
 
-/-- `σ` completed by the identity on the lifetimes it maps to `∅`. The function
-    calls of LLBC and PL instantiate the callee with
-    `(f_d.substParams αs τs).orId`: as the instantiation
-    `σ = {f_d.lifetimes[i] ↦ α_i, f_d.typeVars[j] ↦ τ_j}` of their reference,
-    and leaving the lifetimes `f_d` does not bind unchanged. -/
-@[typst "substorid" [true] false]
-def Subst.orId (σ : Subst) : Subst where
-  lftVars α := some ((σ.lftVars α).getD α)
-  tyVars := σ.tyVars
-
 /-- The substitution of the lifetime renaming `ρ` and of the type
     instantiation `θ`: `σ(α) = ρ(α)` and `σ(a) = θ(a)`. The rules
     `Eval-Call-Body-*` and `Eval-CallPtr-Body-*` of LLBCα instantiate the callee
@@ -99,8 +87,8 @@ def Subst.ofRenaming (ρ : Lifetime → Lifetime) (θ : String → Ty) : Subst w
 
 /-- `σ(α)` at a position of the syntax that has no `∅` (the lifetime arguments
     of a call, of a function-pointer creation): a lifetime that `σ` maps to `∅`
-    is left unchanged. The substitutions applied to statements (`Subst.orId`,
-    `Subst.ofRenaming`) map no lifetime to `∅`, so this case does not occur. -/
+    is left unchanged (e.g. an inner lifetime of a callee's body under the
+    instantiation `f_d.substParams (αs.map some) τs`). -/
 @[typst "tsubst" [true, true] false]
 def Subst.renameLft (σ : Subst) (α : Lifetime) : Lifetime := (σ.lftVars α).getD α
 
@@ -239,17 +227,6 @@ def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Ty) : List Ty :=
   let σ := T_d.substParams αs τs
   (T_d.ctor n).types.map (Ty.subst σ)
-
-/-- The field types of a constructor are as many as its fields: lets `grind`
-    discharge the index bounds of `T_d.fieldTypes n αs τs` (in proofs and
-    tactics: the definitions that index field types state their bounds
-    explicitly, and `WellFormed-Cons` uses the substitution `σ` of the
-    reference, `doc/BC/13-well-formed.typ`). -/
-@[grind =]
-theorem TypeDecl.length_fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Ty) :
-    (T_d.fieldTypes n αs τs).length = (T_d.ctor n).fields.length := by
-  simp [TypeDecl.fieldTypes, Constructor.types]
 
 /-- The lifetime arguments `[∅, …, ∅]` instantiating every lifetime parameter of `T_d`
     with `∅`: the instantiation used to compare the fields of a constructor

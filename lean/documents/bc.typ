@@ -56,6 +56,11 @@
       $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jlftle($Gamma$, $beta^?$, $gamma^?$)$,
       $#jlftle($Gamma$, $alpha^?$, $gamma^?$)$,
     ) $,
+    $ #nrule(
+      name: [Lft-Eq],
+      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jlftle($Gamma$, $beta^?$, $alpha^?$)$,
+      $#jlftEq($Gamma$, $alpha^?$, $beta^?$)$,
+    ) $,
   )
 ],
   caption: [Lifetime constraint rules],
@@ -78,11 +83,6 @@
       name: [Lft-Empty-Dead],
       $$,
       $#jlftdead($Gamma$, $emptyset$)$,
-    ) $,
-    $ #nrule(
-      name: [Lft-Eq],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jlftle($Gamma$, $beta^?$, $alpha^?$)$,
-      $#jlftEq($Gamma$, $alpha^?$, $beta^?$)$,
     ) $,
     $ #nrule(
       name: [Lft-Dead-Le],
@@ -6603,12 +6603,12 @@
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
-      $"vs"_(i) = v_(i) quad #jreadty($v_(i)$, $Q$, $w$)$,
+      $i < "vs".#kw("length") quad #jreadty($"vs"_(i)$, $Q$, $w$)$,
       $#jreadty($#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldAdt],
-      $"vs"_(i) = v_(i) quad #jreadty($v_(i)$, $Q$, $w$)$,
+      $i < "vs".#kw("length") quad #jreadty($"vs"_(i)$, $Q$, $w$)$,
       $#jreadty($(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($i$) :: Q$, $w$)$,
     ) $,
   )
@@ -6636,14 +6636,14 @@
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],
-      $"vs"_(i) = v_(i) quad #plWrite($D$, $v_(i)$, $Q$, $w$, $v'_(i)$)$,
+      $i < "vs".#kw("length") quad #plWrite($D$, $"vs"_(i)$, $Q$, $w$, $v'_(i)$)$,
       $#plWrite($D$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$, $#ttuple($#kw("set")\("vs", i, v'_(i)\)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Write-FieldAdt],
-      $"vs"_(i) = v_(i) quad #plWrite($D$, $v_(i)$, $Q$, $w$, $v'_(i)$)$,
+      $i < "vs".#kw("length") quad #plWrite($D$, $"vs"_(i)$, $Q$, $w$, $v'_(i)$)$,
       $#plWrite($D$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($i$) :: Q$, $w$, $#plAdt($T$, $n$, $tau s$, $#kw("set")\("vs", i, v'_(i)\)$)$)$,
     ) $)
 ],
@@ -6682,8 +6682,8 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Place-Base],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plLookup($S."env"$, $p."var"$) = "id"_("block") quad #jenvread($S$, $#tpath($"id"_("block")$, $#nil$)$, $v$)$, $#plPlaceVal($D$, $S$, $#tpath($"id"_("block")$, $#nil$)$, $v$, $p."projs"$, $w$, $π$)$),
-      $#plPlace($D$, $S$, $p$, $w$, $π$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plLookup($S."env"$, $x$) = "id"_("block") quad #jenvread($S$, $#tpath($"id"_("block")$, $#nil$)$, $v$)$, $#plPlaceVal($D$, $S$, $#tpath($"id"_("block")$, $#nil$)$, $v$, $P$, $w$, $π$)$),
+      $#plPlace($D$, $S$, $#tpath($x$, $P$)$, $w$, $π$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
@@ -6697,14 +6697,14 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $i < "vs".#kw("length")$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $"vs"_(i)$, $Q$, $w$, $π'$)$),
       $#plPlaceVal($D$, $S$, $π$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$, $π'$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Field-Adt],
-      $"vs"_(i) = v_(i) quad #plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$,
+      $i < "vs".#kw("length") quad #plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $"vs"_(i)$, $Q$, $w$, $π'$)$,
       $#plPlaceVal($D$, $S$, $π$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pconsfield($T$, $n$, $i$) :: Q$, $w$, $π'$)$,
     ) $)
 ],
@@ -6792,6 +6792,11 @@
       $#plPlace($D$, $S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
       $#plEvalRv($D$, $S$, $#erbrw($p$)$, $#plPtr($π$, $#tmutb($emptyset$, $tau_(p)$, $tau_(p)$)$)$, $S$)$,
     ) $,
+    $ #nrule(
+      name: [Rv-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad kappa s.#kw("length") = f_(d)."lifetimes".#kw("length")$, $tau s.#kw("length") = f_(d)."typeVars".#kw("length")$),
+      $#plEvalRv($D$, $S$, $#efnptr($f$, $n$, $kappa s$, $tau s$)$, $#vfnptr($f$, $tau s$)$, $S$)$,
+    ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
@@ -6870,11 +6875,6 @@
       name: [Rv-BoolCast],
       $#plEvalOp($D$, $S$, $"op"$, $#avlit($#lvbool($b$)$)$)$,
       $#plEvalRv($D$, $S$, $#ecast($"op"$, $tau_("int")$)$, $#avlit($#lvcastbool($tau_("int")$, $b$)$)$, $S$)$,
-    ) $,
-    $ #nrule(
-      name: [Rv-FnPtr],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad kappa s.#kw("length") = f_(d)."lifetimes".#kw("length")$, $tau s.#kw("length") = f_(d)."typeVars".#kw("length")$),
-      $#plEvalRv($D$, $S$, $#efnptr($f$, $n$, $kappa s$, $tau s$)$, $#vfnptr($f$, $tau s$)$, $S$)$,
     ) $,
   )
 ],
@@ -6985,7 +6985,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Call-Body-Stop],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o in {#oabort, #ooutoffuel}$),
       $#plEvalStmt($D$, $S$, $n' + 1$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $o$)$,
     ) $,
     $ #nrule(
@@ -7000,7 +7000,7 @@
     ) $,
     $ #nrule(
       name: [Eval-CallPtr-Body-Stop],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"$, $#vfnptr($f$, $tau s$)$) quad #dlookupeq($D$, $f$, $f_(d)$)$, $#plCallInit($D$, $S$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"$, $#vfnptr($f$, $tau s$)$) quad #dlookupeq($D$, $f$, $f_(d)$)$, $#plCallInit($D$, $S$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o in {#oabort, #ooutoffuel}$),
       $#plEvalStmt($D$, $S$, $n' + 1$, $#ecallptr($p$, $"op"$, $alpha s$, $"ops"$)$, $o$)$,
     ) $,
   )
@@ -7089,7 +7089,7 @@
 [
   #align(center, text(size: 8pt, $ #nrule(
       name: [Call-Init],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."inputs" = "inputs" quad f_(d)."locals" = "locals" quad alpha s.#kw("length") = f_(d)."lifetimes".#kw("length")$, $tau s.#kw("length") = f_(d)."typeVars".#kw("length") quad "ops".#kw("length") = "vs".#kw("length") quad "vs".#kw("length") = "inputs".#kw("length")$, $forall k < "ops".#kw("length"), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$) quad sigma = #substorid($#dsubstparams($f_(d)$, $alpha s$, $tau s$)$)$, $forall k < "vs".#kw("length"), #jcompat($D$, $"vs"_(k)$, $#tsubst($sigma$, $"inputs"_(k)."snd"$)$)$, $"vars" = ((#xout, #vbot($#tsubst($sigma$, $f_(d)."output"$)$)) :: #kw("map")\((p |-> (p."fst"."fst", p."snd")), #kw("zip")\("inputs", "vs"\)\)) plus.double #kw("map")\((p |-> (p."fst", #vbot($#tsubst($sigma$, $p."snd"$)$))), "locals"\)$, $#plAllocFrame($S$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = #tsubst($sigma$, $f_(d)."body"$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."inputs" = "inputs" quad f_(d)."locals" = "locals" quad alpha s.#kw("length") = f_(d)."lifetimes".#kw("length")$, $tau s.#kw("length") = f_(d)."typeVars".#kw("length") quad m = "ops".#kw("length") quad "ops".#kw("length") = "vs".#kw("length") quad "vs".#kw("length") = "inputs".#kw("length")$, $forall k < m, #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$) quad sigma = #dsubstparams($f_(d)$, $alpha s$, $tau s$) quad forall k < m, #jcompat($D$, $"vs"_(k)$, $#tsubst($sigma$, $"inputs"_(k)."snd"$)$)$, $"vars" = ((#xout, #vbot($#tsubst($sigma$, $f_(d)."output"$)$)) :: #kw("map")\((p |-> (p."fst"."fst", p."snd")), #kw("zip")\("inputs", "vs"\)\)) plus.double #kw("map")\((p |-> (p."fst", #vbot($#tsubst($sigma$, $p."snd"$)$))), "locals"\)$, $#plAllocFrame($S$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = #tsubst($sigma$, $f_(d)."body"$)$),
       $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$)$,
     ) $))
 ],
@@ -7124,7 +7124,7 @@
     ) $,
     $ #nrule(
       name: [Eval-Program-Stop],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n$, $b$, $o$)$, $o = #oabort or o = #ooutoffuel$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n$, $b$, $o$)$, $o in {#oabort, #ooutoffuel}$),
       $#plEvalProgram($D$, $n$, $f$, $v$, $#plProgramOutcome($o$)$)$,
     ) $,
   )

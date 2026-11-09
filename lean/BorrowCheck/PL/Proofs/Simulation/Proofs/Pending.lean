@@ -299,7 +299,7 @@ theorem Rel.fields {n : Nat} {π : Path} {v_l : Value} {w x : LLBC.Value} (Xl : 
               have h' := hrel i hil
               rw [show vs[i]'(hlen ▸ hil) = v_f from hvf] at h'
               obtain ⟨x_l, hx, hxr⟩ := ih h' hr'
-              refine ⟨x_l, .fieldTuple rfl (List.getElem?_eq_getElem hil) rfl hx, ?_⟩
+              refine ⟨x_l, .fieldTuple rfl hil rfl hx, ?_⟩
               rw [PPath.append_assoc] at hxr
               exact hxr
           | adt T c τs vs =>
@@ -312,7 +312,7 @@ theorem Rel.fields {n : Nat} {π : Path} {v_l : Value} {w x : LLBC.Value} (Xl : 
               have h' := hrel i hil
               rw [show vs[i]'(hlen ▸ hil) = v_f from hvf] at h'
               obtain ⟨x_l, hx, hxr⟩ := ih h' hr'
-              refine ⟨x_l, .fieldAdt rfl (List.getElem?_eq_getElem hil) rfl hx, ?_⟩
+              refine ⟨x_l, .fieldAdt rfl hil rfl hx, ?_⟩
               rw [PPath.append_assoc] at hxr
               exact hxr
           | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot | fnPtr =>

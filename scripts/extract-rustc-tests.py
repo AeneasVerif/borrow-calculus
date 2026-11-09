@@ -196,7 +196,7 @@ def proofs_file(module, has_ext, funs):
         D, ext, h, app = "decls", "", "", ""
     lemma = lambda f: "borrowChecks_" + f.strip("«»") + "'"
     hwf = "(h : ext.WellFormed) " if has_ext else ""
-    hbc = "(h : ext.BorrowChecks) " if has_ext else ""
+    hbc = "(h_wf : ext.WellFormed) (h : ext.BorrowChecks) " if has_ext else ""
     out = ["-- the proofs grow with the size of the crate",
            "set_option maxHeartbeats 4000000 in",
            f"theorem wellFormed' {ext}{hwf}: {D}.WellFormed := by",
@@ -208,8 +208,11 @@ def proofs_file(module, has_ext, funs):
                 "  bc_function",
                 f"  -- TODO(rustc-tests): prove that `{f.strip('«»')}` borrow-checks",
                 "  sorry", ""]
-    using = " using " + ", ".join(lemma(f) + app for f in funs) if funs else ""
-    out += [f"theorem borrowChecks' {ext}{hbc}: {D}.BorrowChecks := by",
+    # the well-formedness of the declarations: `wellFormed'`
+    using = ["wellFormed' ext h_wf" if has_ext else "wellFormed'"] + [lemma(f) + app for f in funs]
+    using = " using " + ", ".join(using)
+    sep = ":\n    " if has_ext else ": "
+    out += [f"theorem borrowChecks' {ext}{hbc}{sep}{D}.BorrowChecks := by",
             f"  bc_borrow_checks{h}{using}"]
     body = "\n".join(out)
     # the names of the items under a path (`impl_Index_for_Test__index`)
@@ -259,8 +262,9 @@ def borrow_checks_file(module, rel, has_ext, proved):
         thms = """theorem wellFormed (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFormed :=
   wellFormed' ext h
 
-theorem borrowChecks (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks :=
-  borrowChecks' ext h
+theorem borrowChecks (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks :=
+  borrowChecks' ext h_wf h
 """
     else:
         thms = """theorem wellFormed : decls.WellFormed := wellFormed'

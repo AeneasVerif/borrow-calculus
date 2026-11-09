@@ -63,7 +63,8 @@ theorem borrowChecks_issue_112087' (ext : Externals) :
     bc_collapse '_y 'a
     bc_run                      -- StorageDead(_7, b, opt); @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_issue_112087' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_issue_112087' ext
 
 end BorrowCheck.Tests.Nll.Polonius.NllProblemCase3Issue112087

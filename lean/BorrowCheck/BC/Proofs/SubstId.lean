@@ -12,11 +12,11 @@ namespace BorrowCheck.BC
 
 The substitution `⟨some, var⟩` renames no lifetime and instantiates no type
 variable: it leaves every type, operand, rvalue, statement and block unchanged.
-It is the substitution of a call to a function without lifetime or type
-parameters (`Subst.ofParams_nil`). -/
+The substitution of a call to a function without lifetime or type parameters
+maps every lifetime to `∅` (`Subst.ofParams_nil`). -/
 
-theorem Subst.ofParams_nil : (Subst.ofParams [] [] [] []).orId = ⟨some, Ty.var⟩ := by
-  simp only [Subst.orId, Subst.ofParams, List.findIdx?_nil, Option.getD_none]
+theorem Subst.ofParams_nil : Subst.ofParams [] [] [] [] = ⟨fun _ => none, Ty.var⟩ := by
+  simp only [Subst.ofParams, List.findIdx?_nil]
 
 @[simp] theorem LftVar.subst_some_var (α : Option LftVar) :
     LftVar.subst ⟨some, Ty.var⟩ α = α := by

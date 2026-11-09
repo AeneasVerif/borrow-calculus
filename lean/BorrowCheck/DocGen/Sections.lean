@@ -25,10 +25,12 @@ namespace BorrowCheck.DocGen
 open BorrowCheck Lean
 
 /- The reference presents the lifetime constraints in two figures: the rules of
-   `Γ ⊢ α? ≤ β?`, then the direct deadness cases (`BC.LftDead`) together with
-   Lft-Dead-Le. The deadness rules are merged into the figure of `BC.LftLe`,
-   before Lft-Dead-Le, and start the second figure. -/
-attribute [rules_ext LftLe "Lft" 3] BC.LftDead
+   `Γ ⊢ α? ≤ β?` (Lft-Refl, Lft-Assum, Lft-Trans, Lft-Eq), then the direct
+   deadness cases (`BC.LftDead`) together with Lft-Dead-Le. Lft-Eq
+   (`BC.lftEqRule`, `BC/Proofs/Basic.lean`, an import, hence merged first) is
+   inserted after Lft-Trans; the deadness rules are merged after Lft-Eq, before
+   Lft-Dead-Le, and start the second figure. -/
+attribute [rules_ext LftLe "Lft" 4] BC.LftDead
 attribute [docFigure "Direct deadness cases and lifetime comparison"] BC.LftDead.dead
 
 /- `LLBCA.accumulatedLoanSet Λ vs i`: the loan set of step `i` of

@@ -20,6 +20,7 @@ module
 
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.Tactics.RestrictRec
+public import BorrowCheck.BC.Proofs.Declarations
 
 @[expose] public section
 

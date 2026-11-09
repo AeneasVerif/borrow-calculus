@@ -159,8 +159,8 @@ inductive Ty.Expand (s : SymbolicId) (b : Bool) : Ty → Ty → Prop where
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C τs' τ'₀ →
       Fresh n βs τ.lifetimes →
-      (hlen : τs.length = τs''.length) →
-      (hlen' : τs.length = τs'.length) →
+      (hlen : τs.length = τs'.length) →
+      (hlen' : τs'.length = τs''.length) →
       (∀ k (hk : k < τs.length), Expand s b (τs[k].open (βs.map some)) τs''[k]) →
       (∀ k (hk : k < τs.length), τs'[k] = τs''[k].close βs) →
       Expand s b (τ₀.open (βs.map some)) τ''₀ →
