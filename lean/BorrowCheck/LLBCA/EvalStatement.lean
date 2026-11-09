@@ -22,7 +22,7 @@ public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
-public import BorrowCheck.BC.EvalPlace
+public import BorrowCheck.BC.Place
 public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section

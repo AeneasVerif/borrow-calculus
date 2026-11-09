@@ -13,7 +13,7 @@ import BorrowCheck.BC.ValidLifetimes
 import BorrowCheck.BC.Compatibility
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.BC.Path
-import BorrowCheck.BC.EvalPlace
+import BorrowCheck.BC.Place
 import BorrowCheck.BC.Copy
 import BorrowCheck.BC.Moveable
 import BorrowCheck.BC.EvalOperand

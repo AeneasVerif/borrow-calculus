@@ -5,7 +5,7 @@ public import BorrowCheck.BC.Path
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Rvalue
 public import BorrowCheck.DocGen.Attr
-public import BorrowCheck.BC.EvalPlace
+public import BorrowCheck.BC.Place
 
 @[expose] public section
 

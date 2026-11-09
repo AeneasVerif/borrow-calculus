@@ -1,5 +1,5 @@
 /-
-  BorrowCheck.BC.EvalPlace — Place evaluation
+  BorrowCheck.BC.Place — Place evaluation
 
   See `doc/BC/09-place.typ`.
 -/

@@ -6,7 +6,7 @@
 module
 
 public import BorrowCheck.BC.Subtyping
-public import BorrowCheck.BC.EvalPlace
+public import BorrowCheck.BC.Place
 public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.DocGen.Attr
 

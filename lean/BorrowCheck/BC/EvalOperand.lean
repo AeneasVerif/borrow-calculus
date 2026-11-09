@@ -5,7 +5,7 @@
 -/
 module
 
-public import BorrowCheck.BC.EvalPlace
+public import BorrowCheck.BC.Place
 public import BorrowCheck.BC.Moveable
 public import BorrowCheck.BC.Copy
 public import BorrowCheck.BC.WellFormed
