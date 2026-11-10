@@ -76,7 +76,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
   suffices hpre : LLBCA.Env.SimInvariant.PreFlip D LLBCA.TyVarCtx.empty BC.LftCtx.empty []
       wrapperLLBCAEnv by
     refine ⟨hpre.core, hpre.closedCycles, hpre.borrowDepAcyclic, hpre.hiddenWf, hpre.hiddenPinned,
-      hpre.pinnedLinks, hpre.frozenKillSteps, hpre.outerRevealedCovered, hpre.anchorsContained, ?_⟩
+      hpre.pinnedLinks, hpre.frozenKillSteps, hpre.outerRevealedCovered, hpre.anchorsContained, ?_,
+      hpre.hiddenPinned2, hpre.anchorsAcyclic, LLBCA.Env.FrozenKillSteps2W.intro⟩
     -- `var_frozen`: the wrapper environment holds no `.var` node.
     intro b hb P name w hr
     simp only [LLBCA.Env.consAnonList_nil, wrapperLLBCAEnv, LLBCA.Env.bindings,
@@ -96,7 +97,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       simp only [LLBCA.Env.consAnonList_nil, wrapperLLBCAEnv, LLBCA.Env.bindings,
         List.filterMap_cons, List.filterMap_nil, List.mem_singleton, Prod.mk.injEq] at hm
       obtain ⟨-, rfl⟩ := hm
-      trivial⟩
+      trivial, LLBCA.Env.HiddenPinned2W.of_hidden_nil (by simpa [LLBCA.Env.consAnonList] using hh),
+      LLBCA.Env.AnchorsAcyclicW.of_hidden_nil (by simpa [LLBCA.Env.consAnonList] using hh), LLBCA.Env.FrozenKillSteps2W.intro⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm

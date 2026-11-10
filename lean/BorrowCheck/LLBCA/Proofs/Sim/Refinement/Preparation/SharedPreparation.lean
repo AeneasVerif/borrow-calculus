@@ -70,7 +70,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     RawRefine D Δ Γ Ω Ω' := by
   cases h with
-  | physical hlook hsub hcheck hwrite =>
+  | physical hlook hsub _ hcheck hwrite =>
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .subtype (EnvSubtype.update_lookup_hctx hlook hsub)
@@ -209,7 +209,7 @@ theorem Env.InitialViews.write
 theorem DirectRefine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
   cases h with
-  | physical hlook _ hcheck hw =>
+  | physical hlook _ _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact hcheck.hidden_eq hlook
   | initial hlook _ _ _ _ hcheck hw =>
@@ -236,7 +236,7 @@ theorem DirectRefine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
     Env.hctx Γ Ω' = Env.hctx Γ Ω := by
   cases h with
-  | physical hlook hsub hcheck hw =>
+  | physical hlook hsub _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact hcheck.hctx_eq hlook fun p => by rw [Subtype.anchorList_eq hsub]
   | initial hlook hread _ _ hwrite hcheck hw =>

@@ -1496,9 +1496,10 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     (hhidden : Env.HiddenWf Γ Ω)
     (hfrozen : Env.OuterFrozen Γ Ω) (hpinned : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
-    (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
+    (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
-    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω) :
+    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (haa : Env.AnchorsAcyclic Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariantPending D Δ Γ Ω' ∧
@@ -1511,7 +1512,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
-      hpinned.dropDeadHidden hpl hfks horc hac hvf,
+      hpinned.dropDeadHidden hpl hfks horc hac hvf haa,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

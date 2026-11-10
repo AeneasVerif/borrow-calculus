@@ -159,7 +159,8 @@ theorem arguments_sim_framed_namespace
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) ∧
-      (∀ k ≤ ops.length, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k)) := by
+      (∀ k ≤ ops.length, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -172,7 +173,8 @@ theorem arguments_sim_framed_namespace
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < i, (υs k).toBCWithSymbols ν = υr k) ∧
-      (∀ k ≤ i, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k)) := by
+      (∀ k ≤ i, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) := by
     intro i hi
     induction i with
     | zero =>
@@ -188,17 +190,17 @@ theorem arguments_sim_framed_namespace
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          intro v hv
-          simp at hv
+          exact ⟨fun v hv => by simp at hv, fun v hv => by simp at hv⟩
     | succ i ih =>
         obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes, hheldS⟩ := ih (by omega)
         obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
-        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv, hheld_next⟩ :=
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv, hheld_next,
+            hheld2_next⟩ :=
           operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
-            (hheldS i (by omega))
+            (hheldS i (by omega)).1 (hheldS i (by omega)).2
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -243,7 +245,7 @@ theorem arguments_sim_framed_namespace
           · have hk' : k = i + 1 := by omega
             subst k
             simp only [Ωs', if_pos rfl, hlast]
-            exact hheld_next
+            exact ⟨hheld_next, hheld2_next⟩
   exact build ops.length (by omega)
 
 /-- The BC image of an environment satisfying the invariant has valid lifetimes. -/

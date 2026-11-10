@@ -17,15 +17,29 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- **The carry across a hidden shared-loan wrap** (`Rv-SharedBorrow-Borrow`,
     `Rv-SharedBorrow-Loan`), in any frame. -/
-theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {v_a : Value} {ℓ : LoanId} {β : Option Lifetime}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π (.shrLoan false ℓ β v_a) Ω') :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
     id (EnvWrite.hctx_eq hw hr (by simp only [Value.folds]))
   refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_,
     Env.FrzCarry.of_write hr hw (by simp [Value.initLfts])
-      (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _))⟩
+      (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _)),
+    .ofReal fun k Z F _ _ hk => ?_⟩
+  rotate_right
+  · -- the outer-view kill-steps: the wrap keeps the borrows and their BC views
+    have hk' := hk
+    rw [← hW] at hk'
+    rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
+    · rw [heq]
+      exact hk'
+    · refine hk'.wrap (e₀ := .loan) hr' hw' ?_ rfl (fun h => by cases h)
+        (.inr (by simp [Value.toBC]))
+      intro e c
+      cases e with
+      | loan => simp [Value.childAt, eq_comm]
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt]
   swap
   · have hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') := hW ▸ BC.Ctx.Le.refl _
     rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
@@ -219,8 +233,8 @@ theorem EvalRv.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
 theorem EvalRv.killCarry_of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω rv v Ω') (hout : Ω'.outFrames = Ω.outFrames) :
-    ∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ (Env.consAnon v Ω') :=
-  fun _ _ => Env.KillCarry.of_outFrames_eq hout (EvalRv.hidden_mem hw hc h)
+    ∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω') :=
+  fun _ _ _ => Env.KillCarry.of_outFrames_eq hout (EvalRv.hidden_mem hw hc h)
     (Env.anchors_mem_of_folds (EvalRv.folds_mem hw hc h))
 
 /-- **The carry of a shared borrow**: the fresh loan is written in the current frame, a reborrow
@@ -228,8 +242,8 @@ theorem EvalRv.killCarry_of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω (.shrBorrow p) v Ω') :
-    ∀ L Ξ, Env.KillCarry D Δ L Ξ Ω Ξ (Env.consAnon v Ω') := by
-  intro L Ξ
+    ∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω') := by
+  intro L Φ Ξ
   have hhid := EvalRv.hidden_mem hw hc h
   cases h with
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
@@ -239,18 +253,18 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           hwrite hv)))
   | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
       subst hv
-      have hk₁ : Env.KillCarry D Δ L Ξ Ω Ξ _ :=
+      have hk₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ _ :=
         Env.KillCarry.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)
-      have hk₂ : Env.KillCarry D Δ L Ξ _ Ξ _ :=
+      have hk₂ : Env.KillCarry D Δ L Φ Ξ _ Ξ _ :=
         Env.KillCarry.hiddenWrap (hpe.read_at_output (envRead_enterSharedLoan hl)) hwrite
       exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by
         simp only [Env.folds_consAnon, Value.folds, List.nil_append])
   | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
       subst hv
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
-      have hk₁ : Env.KillCarry D Δ L Ξ Ω Ξ _ :=
+      have hk₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ _ :=
         Env.KillCarry.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)
-      have hk₂ : Env.KillCarry D Δ L Ξ _ Ξ _ :=
+      have hk₂ : Env.KillCarry D Δ L Φ Ξ _ Ξ _ :=
         Env.KillCarry.hiddenWrap
           (hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))) hwrite
       exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by

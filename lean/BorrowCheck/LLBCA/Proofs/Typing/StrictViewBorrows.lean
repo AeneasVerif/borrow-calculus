@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
   strict source) moves no mutable borrow: every mutable borrow of the strict view is a mutable
   borrow of the source with the same loan, initial and current lifetimes, promises, and the same
   BC view of its content, at a position of the same visibility. This is the `Value.strictify`
-  half of the "invisible positions untouched" fact of `RetargetedBindings.pinFacts_selfref`
+  half of the "invisible positions untouched" fact behind `RetargetedBindings.residualKillSteps`
   (`reports/bc3-r10w1-frames.md`, Round 12).
 -/
 

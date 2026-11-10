@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Cleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 
 @[expose] public section
 
@@ -160,8 +162,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (fun a ha ht => hhw.not_live a ha (BC.Value.lifetimes_allLive hvalid a ht))
       hwt.toBC hc₀ ((BorrowCheck.BC.Subtype.closed_iff hwf.declsWf (htoEq ▸ hsub)).mp hc₀)
       (htoEq ▸ hsub)
-  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
-    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsubH (Ω := Ω) rfl
+  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hresk⟩ :=
+    BorrowCheck.LLBCA.BC.Subtype.retargetValueRes hsubH (Ω := Ω) rfl
       (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_of_envRead hread)) hwt
       (hwf.mutBorrowLinked_hctx_of_envRead hread)
       (hwf.sharedBorrowLinked_hctx_of_envRead hread) hread.loanSet_subset
@@ -174,12 +176,12 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
     hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
-  have hinv' := hb.simInvariant_of_sim hwf.declsWf hinv hhid' hval hhw'
+  have hinv' := hb.simInvariant_of_sim_res hwf.declsWf hinv hhid' hval hhw'
     (fun x v' hp => ⟨v', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp, subset_rfl⟩)
     (Env.curFrame_bindings_length_update Ω i out)
     (Env.OuterRevealedCovered.envWrite_of_lt_hctx (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
       (.base hlook (.base rfl rfl) rfl) hi (fun a => by
-        simp only [hb.hidden_eq]) hb.hctx_eq)
+        simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk)
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -221,7 +223,8 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
     (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) ∧
-    Env.HeldPinned Γ [out] (Ω.update i (.bot none τ)) := by
+    Env.HeldPinned Γ [out] (Ω.update i (.bot none τ)) ∧
+    Env.HeldPinned2 Γ [out] (Ω.update i (.bot none τ)) := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
@@ -263,7 +266,19 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   have hheld : Env.HeldPinned Γ [out] (Ω.update i (.bot none τ)) :=
     Env.heldPinned_moveOut hr hwr hvis rfl hinv.hiddenPinned
-  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_, hheld⟩
+  have hheld2 : Env.HeldPinned2 Γ [out] (Ω.update i (.bot none τ)) := by
+    intro u hu
+    simp only [List.mem_singleton] at hu
+    subst hu
+    have hh : ∀ a, a ∈ (Env.consAnon u (Ω.update i (.bot none τ))).hidden ↔ a ∈ Ω.hidden :=
+      fun a => Env.mem_hidden_move hlook (.base rfl rfl) (.base rfl rfl)
+        (by simp only [Value.hidden]) a
+    exact Env.pinned2In_moveOut
+      (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2.real) hr hvis
+      (fun _ _ hb => UnfoldedClean.of_wellFormed hw.declsWf
+        (hw.bindingsWf _ (List.mem_of_getElem? hb))) hh
+      (Env.anchors_movePlace hr hwr rfl)
+  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_, hheld, hheld2⟩
   · have hhw : Env.HiddenWf Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
     have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by
@@ -296,7 +311,23 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.mem_hidden_movePlace hr hwr rfl rfl)
         (id (Env.hctx_movePlace Γ hr hwr rfl)),
       Env.AnchorsContained.moveOut (show Env.AnchorsContained Γ Ω from hinv.anchorsContained)
-        hr hwr trivial (fun _ => trivial) (Env.mem_hidden_movePlace hr hwr rfl rfl)⟩
+        hr hwr trivial (fun _ => trivial) (Env.mem_hidden_movePlace hr hwr rfl rfl),
+      (show Env.HiddenPinned2W Γ Ω by simpa only [Env.consAnonList_nil] using
+        hinv.hiddenPinned2).of_named
+        (fun x root hm => by
+          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq,
+            reduceCtorEq, false_and, false_or] at hm
+          exact Env.named_of_update (fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot) hm)
+        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
+        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mpr ha)
+        (fun p hp => (Env.anchors_movePlace hr hwr rfl p).mpr hp) subset_rfl,
+      (show Env.AnchorsAcyclicW Ω by simpa only [Env.consAnonList_nil] using
+        hinv.anchorsAcyclic).of_anchors fun p hp => (Env.anchors_movePlace hr hwr rfl p).mp hp,
+      Env.FrozenKillSteps2W.ofReal (by
+        simpa only [Env.consAnonList, List.length_singleton, Nat.zero_add] using
+          (show Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω by
+            simpa only [Env.consAnonList_nil, List.length_nil] using hinv.fks2).move hr hwr hvis
+            (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned))⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr
       (Value.ClosedCycles.bot (by simp))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu

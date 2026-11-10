@@ -28,7 +28,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω₂, Reorg D Δ Γ Ω Γ Ω₂ ∧ Env.SimInvariant D Δ Γ [] Ω₂ ∧ Ω₂.toBC = Ω.toBC ∧
       (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
-      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω₂ := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω₂ := by
   classical
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -106,8 +106,8 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · /- the renaming is injective and fixes the frozen lifetimes; the retargeting is in the
        current frame and adds no hidden lifetime -/
     intro L hL
-    have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
-      fun a ha => hfrozen a (hL ha)
+    have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := fun _ => Γ₀.frozen) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
+      fun k a ha => hfrozen a (hL k ha)
     rw [hΓ] at hk
     exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH fun q hq => by
       rwa [RetargetedBindings.anchors_eq hr])
@@ -145,8 +145,8 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
       (∀ b ∈ E₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn (liftContext Γ Ξ σ.applyLft).frozen E.outFrames E₂.outFrames ∧
       σ.applyLft α ∉ E₂.hidden ∧ σ.applyLft β ∉ E₂.hidden ∧
-      ∀ L : Finset Lifetime, L ⊆ (liftContext Γ Ξ σ.applyLft).frozen →
-        Env.KillCarry D Δ L (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂ := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
+        Env.KillCarry D Δ L (fun _ => Γ₀.frozen) (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂ := by
   classical
   let X : Finset Lifetime :=
     if β ∈ f_d.lifetimes then {σ.applyLft α} else {σ.applyLft α, σ.applyLft β}

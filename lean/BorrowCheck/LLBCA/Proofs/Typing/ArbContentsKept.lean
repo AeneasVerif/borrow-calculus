@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.InvisibleBorrows
   retargeting come from the source: kept from a position of the source BC does not see, or with
   an initial lifetime of the source (`Subtype-ActivatedReservedBorrow-Right` wraps a value BC
   saw).
-  This is item (B) of `RetargetedBindings.pinFacts_selfref` (`reports/bc3-r15w3-retarget.md`,
+  This is item (B) of `RetargetedBindings.residualKillSteps` (`reports/bc3-r15w3-retarget.md`,
   Round 16b; `reports/bc3-r17w3-region.md`).
 -/
 

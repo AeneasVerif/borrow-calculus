@@ -3,6 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMB
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBTransfer
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 public import BorrowCheck.BC.Proofs.SymbolsEnding
@@ -128,7 +131,7 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hrr
     have hp : Ω.HiddenPinned Γ := hinv.hiddenPinned
     have hnv := (Env.frozenKillPremise_of_unprotected (Γ := Γ) hp hr hα₀ hnp).1
-    have hfks : Env.FrozenKillSteps D Δ Γ Ω := hinv.frozenKillSteps.1
+    have hfks : Env.FrozenKillStepsV1 D Δ Γ Ω := hinv.frozenKillSteps.1
     have hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=
       (hfks π ℓ α₀ none τ_p_0 τ_p v_c
         ⟨hr, hnv, .inl (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hα₀, hnp⟩), .inl rfl⟩).1
@@ -994,22 +997,27 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
           fold_hide_pins hinjective hh (hinv.equiv hh.le_base hh.base_le) (hend hHe)
         have heq : DirectReorg D Δ Γ Ω (hideBase Γ γss.flatten) Ω :=
           .equiv hh.le_base hh.base_le rfl
-        /- TODO(selfref): Reorg-Forget-MutableBorrow hiding `H ≠ ∅`, after the pins (`Ω₁`,
-           `hdvp`, in `hideBase(Γ, H)`). Available: `FoldValue.of_bcFold` (BC Fold-Cons as LLBCα
-           Fold-Value at the anchor `ζ = β`, fields typed in `kill(Γ, β)`), `Env.ForgetRoute`
-           and `FoldEvidence.lean` for `frozen_kill_steps` below the new bottom. Missing: (1)
-           BC's folds with `γ⃗_k = []` (LLBCα Reorg-Forget-MutableBorrow folds only constructors
-           with existential lifetimes, `reports/bc3-w1-r1.md`) realized as LLBCα subtyping of
-           the borrow's current in `kill(Γ, β)`, which no LLBCα reorganization performs below a
-           live borrow; (2) the transfer of the fold paths (`fold_path`, reads and writes in the
-           content, as `fold_transfer` does at a place); (3) the move of `sim_inv` to
-           `kill(Γ, H)` (as `fold_hide_sim`), with `frozen_kill_steps` for the borrows of the
-           bottom's folded values, whose anchor is `β` (anchor design under study,
-           `reports/bc3-anchor-order.md`); (4) `anchors_contained` of the new bottom's MB
-           (`Env.SimInvariant.anchorsContained`): the anchor `β` of its folded content values is
-           dead in `kill(Γ, β₀)` (`Γ ⊢ β ≤ β₀`, MB well-formedness), and BC's fold paths are
-           borrow-free (`FoldPath` of the BC step), so no nested container gets the anchor. -/
-        sorry
+        -- LLBCα Reorg-Forget-MutableBorrow (`reorganization_forget_hide_core`), then a BC
+        -- Reorg-Subtype of the new bottom's annotation to BC's namespace
+        have hσ₁ : Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ := by
+          simp only [Env.toBCWithSymbols, hto₁]
+        obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω₁.symbols
+        have hη₁ : Ω₁.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+          (Ω₁.toBCWithSymbols_congr_of_symbols hη).trans hσ₁
+        rw [← hη₁] at hacc hwrite hend
+        subst hH hΓ
+        obtain ⟨Ω₂, hr₂, hinv₂, hsub₂⟩ := reorganization_forget_hide_core η hh hinv₁ hdvp hacc
+          hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hsteps hnd hβ hdisj (hend hHe) hkill hforg hwrite
+          hvalid
+        have hall₂ : BC.Env.AllValidLifetimes (Γ.killSet γss.flatten.toFinset)
+            (Ω_r'.substSymbols η.symm) := by
+          intro q hq
+          obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+          exact (allValidLifetimes_substSymbols η.symm _ q'.2).mpr (hvalid q' hq')
+        obtain ⟨Ω₃, hr₃, hinv₃, hto₃⟩ := reorganization_subtype_sim hinv₂ hsub₂ hall₂ hD
+        exact ⟨Ω₃, Relation.ReflTransGen.head (b := (hideBase Γ γss.flatten, Ω)) heq
+          (hr₁.trans (hr₂.trans hr₃)), hinv₃, η, η.injective,
+          (congrArg (BC.Env.substSymbols η) hto₃).trans (env_substSymbols_perm_symm ..)⟩
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ
       exact freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite

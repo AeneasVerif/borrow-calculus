@@ -274,7 +274,8 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       varFrozen := hinv.varFrozen.two_writes hloan hwLoan hwBorrow
         (fun hm => hnoVar ((hinv.cyclicResPairsUnderVar hloan hborrow).mp hm)) hnoVar
         (by simp only [Call.varPayloads])
-        (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hsequence) },
+        (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hsequence)
+      anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic },
     (by rw [hctx₂]; exact hn₂), hhard, hcount, hmass,
     (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written,
     hwBorrow.read_written, hto⟩

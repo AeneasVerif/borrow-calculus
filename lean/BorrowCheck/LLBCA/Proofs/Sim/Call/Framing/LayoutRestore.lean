@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreRevealed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldSubtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 
 /-!
 # Restoring the caller views before a return
@@ -155,6 +156,47 @@ def KeptBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     q'.2.initLfts = q.2.initLfts ∧ (q.2.AnchorsHidden → q'.2.AnchorsHidden) ∧
     (∀ {P name x}, Read q'.2 P (.var name x) → ∃ P', Read q.2 P' (.var name x)) ∧
     ∃ w : Value, w.eraseTypes = q.2.eraseTypes ∧ (q'.2 = w ∨ q'.2 = w.strictView)
+
+mutual
+/-- Erasing the stored types keeps the unreserved reserved loans. -/
+theorem Value.resFalseLoans_eraseTypes : ∀ v : Value, v.eraseTypes.resFalseLoans = v.resFalseLoans
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow ..
+  | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow .. | .activatedResLoan ..
+  | .bot none _ | .fnPtr .. => by
+      simp only [Value.eraseTypes, Value.resFalseLoans]
+  | .mutBorrow _ _ _ _ _ c | .fakeMutLoan _ c | .shrLoan _ _ _ c | .box c
+  | .virtualMutLoan _ _ c _ _ | .cyclicResLoan _ _ _ _ _ _ _ c | .bot (some c) _
+  | .ifThenElse _ _ c _ _ => by
+      simp only [Value.eraseTypes, Value.resFalseLoans, Value.resFalseLoans_eraseTypes c]
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.eraseTypes, Value.resFalseLoans, Value.resFalseLoans_eraseTypes c]
+  | .tuple vs => by
+      simp only [Value.eraseTypes, Value.resFalseLoans, Values.resFalseLoans_eraseTypes vs]
+  | .adt _ _ cons _ _ vs _ _ _ => by
+      cases cons with
+      | false => simp only [Value.eraseTypes, Value.resFalseLoans]
+      | true => simp only [Value.eraseTypes, Value.resFalseLoans, Values.resFalseLoans_eraseTypes vs]
+
+theorem Values.resFalseLoans_eraseTypes :
+    ∀ vs : List Value, Values.resFalseLoans (Values.eraseTypes vs) = Values.resFalseLoans vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.resFalseLoans, Value.resFalseLoans_eraseTypes v,
+        Values.resFalseLoans_eraseTypes vs]
+end
+
+/-- A kept binding keeps its unreserved reserved loans: the same erasure, possibly cleaned up to
+    its strict view (`Value.resKept_strictView`). -/
+theorem KeptBinding.resKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {q q' : Binder × Value} (h : KeptBinding D Δ Γ Ω q q') : q.2.ResKept q'.2 := by
+  obtain ⟨w, hw, hq⟩ := h.2.2.2.2.2.2.2.2
+  have hk : q.2.ResKept w := fun r hr => by
+    rw [← Value.resFalseLoans_eraseTypes w, hw, Value.resFalseLoans_eraseTypes]
+    exact hr
+  rcases hq with hq | hq
+  · rw [hq]; exact hk
+  · rw [hq]; exact hk.trans w.resKept_strictView
 
 /-- The facts the simulation invariant gives about a binding. -/
 private theorem binding_facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -384,9 +426,9 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       · change r' = w.strictView at hr'
         exact hr' ▸ hw.strictView
     have hinv' : Env.SimInvariant D Δ Γ [] Ω' :=
-      RetargetedBindings.simInvariant_of_sim_hiddenEq hD hinv (fun a => by rw [hhid]) hhidden'
+      RetargetedBindings.simInvariant_of_sim_hiddenEq_res hD hinv (fun a => by rw [hhid]) hhidden'
         hfrozen (by rw [hcur'])
-        horc hbindings
+        horc hbindings (hkept.imp fun _ _ h => h.resKept)
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
         hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩

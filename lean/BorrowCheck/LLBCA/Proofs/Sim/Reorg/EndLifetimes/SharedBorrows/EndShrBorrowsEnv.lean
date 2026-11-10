@@ -1901,7 +1901,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         Value.endHardShrBorrows_subtypeBack (Ξ := Env.hctx (Γ.killSet Alpha) Ω)
           (fun _ hα => .mem hα) hwf_vc
       exact ⟨π_l, vis, α_l, τ_f, τs, hloan.endHardShrBorrows, hpf,
-        BC.Subtype.trans hresult htype⟩⟩
+        BC.Subtype.trans hresult htype⟩,
+    (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω).anchorsAcyclicW
+      hinv.anchorsAcyclic⟩
 end BorrowCheck.LLBCA
 
 end

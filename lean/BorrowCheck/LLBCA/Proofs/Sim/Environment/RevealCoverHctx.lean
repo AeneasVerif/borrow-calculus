@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExt
 public import BorrowCheck.LLBCA.Proofs.WfCtxP1
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 
 /-!
 # `hidden_elsewhere` in `Γ^Ω` (`reports/bc3-hcs-design-v16.md` §5.11)
@@ -25,43 +26,6 @@ by a fold whose anchor is dead in `Γ^Ω` ends no constraint of `Γ^Ω` (§5.11,
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (HeadCover Cover)
-
-theorem Values.mem_folds_of_getElem {f : List Lifetime × Option Lifetime} :
-    ∀ {vs : List Value} {k : Nat} (hk : k < vs.length), f ∈ vs[k].folds →
-      f ∈ Values.folds vs
-  | _ :: _, 0, _, h => by
-      simp only [Values.folds, List.mem_append]
-      exact Or.inl h
-  | _ :: _, k + 1, hk, h => by
-      simp only [Values.folds, List.mem_append]
-      exact Or.inr (Values.mem_folds_of_getElem (by simpa using hk) h)
-
-/-- A read value carries no fold that its source does not. -/
-theorem Read.folds_subset {w r : Value} {P : PathElems} (h : Read w P r) :
-    ∀ f ∈ r.folds, f ∈ w.folds := by
-  induction h with
-  | base _ hv =>
-      subst hv
-      exact fun _ h => h
-  | fieldTuple hv hl _ _ ih =>
-      subst hv
-      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
-      intro f hf
-      simp only [Value.folds]
-      exact Values.mem_folds_of_getElem hi (hget ▸ ih f hf)
-  | fieldAdt hv hl _ _ ih =>
-      subst hv
-      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
-      intro f hf
-      simp only [Value.folds]
-      exact List.mem_cons_of_mem _ (Values.mem_folds_of_getElem hi (hget ▸ ih f hf))
-  | var hv _ _ ih | derefBox hv _ _ ih | derefMutBorrow hv _ _ ih | pinnedMutBorrow hv _ _ ih
-  | cyclicMutBorrow hv _ _ ih | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | bot hv _ _ ih
-  | shrLoan hv _ _ ih | activatedResBorrow hv _ _ ih | resLoan hv _ _ ih
-  | activatedResLoan hv _ _ ih | cyclicResLoan hv _ _ ih | ifThenElse hv _ _ ih =>
-      subst hv
-      intro f hf
-      simpa only [Value.folds] using ih f hf
 
 /-- The folds of a binding are folds of the environment. -/
 theorem Env.mem_folds_of_mem_bindings {Ω : Env} {p : Binder × Value} (hp : p ∈ Ω.bindings)

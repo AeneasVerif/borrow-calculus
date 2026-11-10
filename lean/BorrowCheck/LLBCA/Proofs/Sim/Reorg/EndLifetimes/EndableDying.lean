@@ -9,12 +9,9 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
 namespace BorrowCheck.LLBCA
 
-open private BCValueEndableSource BCValueChildSources BCValueEndableSource_childSources
-  Value.EndableEvidence
-  Env.ReorgInvariant.pending_resLoan_current
+open private Env.ReorgInvariant.pending_resLoan_current
   Env.ReorgInvariant.pending_resBorrow_return Env.ReorgInvariant.pending_cyclicResBorrow_return
-  Env.ReorgInvariant.killSet_hidden
-  Env.ReorgInvariant.deadBorrowH BCValueDeadBorrow Env.ReorgInvariant.killCovered_or_source
+  Env.ReorgInvariant.deadBorrowH Env.ReorgInvariant.killCovered_or_source
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
 /-- The index of a subtyping towards an endable type can be emptied: every

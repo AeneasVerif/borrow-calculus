@@ -171,7 +171,7 @@ theorem _root_.BorrowCheck.LLBCA.DirectRefine.anchors_iff {D : BC.DeclCtx} {Δ :
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
     ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := by
   cases h with
-  | physical hlook hsub hcheck hw =>
+  | physical hlook hsub _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact Env.anchors_update_iff hlook fun p => by rw [Subtype.anchorList_eq hsub]
   | initial hlook hread _ _ hwrite hcheck hw =>
@@ -196,7 +196,7 @@ theorem _root_.BorrowCheck.LLBCA.Refine.anchors_iff {D : BC.DeclCtx} {Δ : TyVar
   | step hd _ ih => exact fun p => (ih p).trans (hd.anchors_iff hD p)
 
 /-- **The carry across a rewrite of one root**, given the step on the frames at its depth. -/
-theorem Env.RevealCarry.of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {i : Nat} {v v' : Value} (hlook : Ω.lookup i = some v)
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hstep : ∀ (F : Finset Lifetime) (E : Env) (j : Nat), E.lookup j = some v →
@@ -220,7 +220,7 @@ theorem Env.RevealCarry.of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lif
     exact hstep F _ _ (hl''.symm.trans hl' ▸ hl'') hk
 
 /-- **The carry across a step of a checked refinement.** -/
-theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.RevealCarry D Δ L Γ Ω Γ Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -228,7 +228,7 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
     id (Env.hctx_congr (fun x => by rw [h.hidden_eq]) (h.anchors_iff hwf.declsWf))
   cases h with
-  | physical hlook hsub hc hw hcur =>
+  | physical hlook hsub _ hc hw hcur =>
       have hΩ := hw.root_eq hlook
       subst hΩ
       exact Env.RevealCarry.of_outFrames_eq (update_outFrames_current _ _ _ hcur)
@@ -262,7 +262,7 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
           (Env.hctx_le_thaw Γ Ω) (Env.hctx_thaw_le Γ Ω)
 
 /-- **The carry across a checked refinement.** -/
-theorem Env.RevealCarry.refine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.refine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.RevealCarry D Δ L Γ Ω Γ Ω' := by
   revert hinv

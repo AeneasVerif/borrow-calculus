@@ -74,7 +74,7 @@ theorem DirectRefine.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
       Ω.bindings Ω'.bindings := by
   cases h with
-  | physical hlook _ hcheck hw =>
+  | physical hlook _ _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact CheckBinding.forall₂_hidden hcheck
   | initial hlook _ _ _ _ hcheck hw =>
@@ -191,7 +191,8 @@ theorem reorganization_endLifetimes_frameTransport_of
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
 
 theorem reorganization_endLifetimes_frameTransport
@@ -209,7 +210,8 @@ theorem reorganization_endLifetimes_frameTransport
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
 

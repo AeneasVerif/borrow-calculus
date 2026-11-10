@@ -50,14 +50,15 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
-  obtain ⟨Ω', v, he, hi, hb, ht, hstep⟩ :=
-    opMove_sim_held_of_namespace hinj hinv hacc hmv hwr
+      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') ∧
+      Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+  obtain ⟨Ω', v, he, hi, hb, ht, hstep, hstep2⟩ :=
+    opMove_sim_held2_of_namespace hinj hinv hacc hmv hwr
   have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
     hinv.closedCycles he
   exact ⟨Ω', v, he, hi, hb, ht,
     by simpa only [outFrames_consAnonList] using hout,
-    move_operand_var_frozen hvars he, hstep⟩
+    move_operand_var_frozen hvars he, hstep, hstep2⟩
 
 theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
@@ -249,37 +250,40 @@ theorem operand_choices_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVarC
     OperandRealizationWithNamespace D Δ Γ ν (fun Ω =>
       (Ω.outFrames = saved ∧
         ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.AnonPinnedAbove Γ N Ω) := by
+      Env.AnonPinnedAbove Γ N Ω ∧ Env.AnonPinned2Above Γ N Ω) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
-    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hstep⟩ :=
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hstep, hstep2⟩ :=
       opMove_sim_held_framed_of_namespace hinj hinv hP.1.2 hacc hm hw
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
-    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, hstep _ hP.2⟩
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, hstep _ hP.2.1, hstep2 _ hP.2.2⟩
   · intro held Ω p τ τ' π hinv hP hacc hc
     obtain ⟨v, he, hi, ht, hv⟩ :=
       opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hP.1.2 hacc hc
     exact ⟨Ω, v, he, hi, rfl, ht, ⟨hP.1.1, hv⟩,
-      opCopy_anonPinnedStep_of_namespace hinj he hinv.hiddenWf hacc hc ht _ hP.2⟩
+      opCopy_anonPinnedStep_of_namespace hinj he hinv.hiddenWf hacc hc ht _ hP.2.1,
+      EvalOp.copy_anonPinned2Step he _ hP.2.2⟩
   · intro held Ω lv hinv hP
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
       opLit_sim_held_framed_of_namespace (lv := lv) ν hinv hP.1.2
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
-    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2⟩
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2.1,
+      EvalOp.lit_anonPinned2Step he _ hP.2.2⟩
   · intro held Ω lv hinv hP
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
       opLiteralValue_sim_held_framed_of_namespace (lv := lv) ν hinv hP.1.2
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
-    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2⟩
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2.1,
+      EvalOp.lit_anonPinned2Step he _ hP.2.2⟩
   · intro Ω vals hP
     exact ⟨⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1.1,
-      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, hP.2.pack_tuple⟩
+      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, ⟨hP.2.1.pack_tuple, hP.2.2.pack_tuple⟩⟩
   · intro Ω vals T n αs τargs hP
     exact ⟨⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1.1,
-      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, hP.2.pack_cons⟩
+      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, ⟨hP.2.1.pack_cons, hP.2.2.pack_cons⟩⟩
 
 /-- `operand_sim_held_framed_of_namespace`, also giving the held-value fact of the result. -/
 theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -294,7 +298,7 @@ theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVar
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hp : Env.HeldPinned Γ held Ω) :
+    (hp : Env.HeldPinned Γ held Ω) (hp2 : Env.HeldPinned2 Γ held Ω) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
@@ -302,20 +306,21 @@ theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVar
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.HeldPinned Γ (v :: held) Ω' := by
+      Env.HeldPinned Γ (v :: held) Ω' ∧ Env.HeldPinned2 Γ (v :: held) Ω' := by
   rw [operandWithSymbols_eq_self] at hbc
   obtain ⟨Ω', v, he, hi, hb, ht, ⟨hout, hv⟩, hP⟩ :=
     operand_sim_held_realization_of_namespace
       (operand_choices_framed_pinned_of_namespace Ω.outFrames Ω.bindings.length hinj hf hcs hty)
       hbc hinv rfl ⟨⟨outFrames_consAnonList held Ω, hvars⟩,
-        Env.AnonPinnedAbove.of_heldPinned hp⟩
+        Env.AnonPinnedAbove.of_heldPinned hp, Env.AnonPinned2Above.of_heldPinned2 hp2⟩
   have hlen : Ω'.bindings.length = Ω.bindings.length := by
     have h := EvalOp.bindings_length he
     simp only [Env.bindings_consAnonList, List.length_append] at h
     omega
   rw [← hlen] at hP
   exact ⟨Ω', v, he, hi, hb, ht,
-    (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv, hP.heldPinned⟩
+    (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv, hP.1.heldPinned,
+    hP.2.heldPinned2⟩
 
 /-- Select all primitive witnesses needed by the actual arbitrary-operand
 recursion. Its additional predicate records the literal complete caller tail,

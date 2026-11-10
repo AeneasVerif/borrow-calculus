@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 
 @[expose] public section
 
@@ -180,7 +181,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
-  have hfks : Env.FrozenKillSteps .empty .empty .empty
+  have hfks : Env.FrozenKillStepsV1 .empty .empty .empty
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
@@ -197,7 +198,15 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       rcases hm' with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
       · cases wrapped <;> simp [conditionalFixtureHead, Value.AnchorsContained]
       · trivial
-      · trivial⟩
+      · trivial,
+    Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
+      rcases conditionalFixture_read hr with h | h | h | h <;> cases h),
+    Env.AnchorsAcyclicW.ofReal (Env.AnchorsAcyclic.of_hidden_nil (by
+      cases wrapped <;>
+        simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
+          Env.bindings, Value.hidden])),
+    Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.of_noMutBorrow fun hr => by
+      rcases conditionalFixture_read hr with h | h | h | h <;> cases h)⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
@@ -30,6 +31,8 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarPayloads
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 
 @[expose] public section
 
@@ -734,6 +737,242 @@ theorem Env.selfrefFields_consAnon_stack {Δ : TyVarCtx} {Γ : LftCtx}
           rw [hadd]
           exact hv
 
+
+/-- `Env.selfrefFields_consAnon_stack` for the held v2 body. -/
+theorem Env.FrozenKillStepsHeld2.consAnon_stack {Δ : TyVarCtx} {Γ : LftCtx}
+    {held vals : List Value} {cur : Env} {w : Value}
+    (hw : w = .tuple vals ∨ ∃ T n τs, w = .adt T n true none τs vals [] none false)
+    (h : Env.FrozenKillStepsHeld2 D Δ Γ (vals.reverse ++ held).length
+      (Env.consAnonList (vals.reverse ++ held) cur)) :
+    Env.FrozenKillStepsHeld2 D Δ Γ (w :: held).length (Env.consAnonList (w :: held) cur) := by
+  set Ω₀ := Env.consAnonList held cur
+  have hpre : Env.consAnonList (vals.reverse ++ held) cur = Env.consAnonList vals.reverse Ω₀ :=
+    consAnonList_append _ _ _
+  rw [hpre] at h
+  change Env.FrozenKillStepsHeld2 D Δ Γ (held.length + 1) (Env.consAnon w Ω₀)
+  -- the reads of the collapsed value and of the stack correspond along `TupleStackCorr`
+  obtain ⟨hback, hfwd, hwH⟩ :
+      (∀ {σt : Path} {r : Value}, EnvRead (Env.consAnon w Ω₀) σt r → r ≠ w →
+        ∃ σs, TupleStackCorr vals.length σt σs ∧
+          EnvRead (Env.consAnonList vals.reverse Ω₀) σs r) ∧
+      (∀ {σs : Path} {r : Value}, EnvRead (Env.consAnonList vals.reverse Ω₀) σs r →
+        ∃ σt, TupleStackCorr vals.length σt σs ∧ EnvRead (Env.consAnon w Ω₀) σt r) ∧
+      w.hidden = Values.hidden vals := by
+    rcases hw with rfl | ⟨T, n, τs, rfl⟩
+    · exact ⟨fun hr hne => envRead_tuple_to_stack' hr hne, fun hr => envRead_stack_to_tuple hr,
+        rfl⟩
+    · exact ⟨fun hr hne => envRead_cons_to_stack' hr hne, fun hr => envRead_stack_to_cons hr,
+        by simp [Value.hidden]⟩
+  have hcorr : ∀ {σt σs : Path}, TupleStackCorr vals.length σt σs →
+      ((Env.consAnon w Ω₀).VisiblePath σt ↔
+        (Env.consAnonList vals.reverse Ω₀).VisiblePath σs) ∧
+      ((Env.consAnon w Ω₀).OutsideCurFrame σt ↔
+        (Env.consAnonList vals.reverse Ω₀).OutsideCurFrame σs) := by
+    intro σt σs hc
+    rcases hc with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+    · have hlt : vals.length - 1 - i < vals.reverse.length := by
+        rw [List.length_reverse]
+        omega
+      exact ⟨iff_of_false Env.not_visiblePath_consAnon_zero
+          (Env.not_visiblePath_consAnonList_lt hlt),
+        iff_of_false Env.not_outsideCurFrame_consAnon_zero
+          (Env.not_outsideCurFrame_consAnonList_lt hlt)⟩
+    · have hl : k + vals.length = k + vals.reverse.length := by rw [List.length_reverse]
+      rw [hl, Env.visiblePath_consAnon_succ, Env.visiblePath_consAnonList_add,
+        Env.outsideCurFrame_consAnon_succ, Env.outsideCurFrame_consAnonList_add]
+      exact ⟨Iff.rfl, Iff.rfl⟩
+  have hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+      {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ w := by
+    intro ℓ α₀ α τ_p_0 τ_p u he
+    rcases hw with hw | ⟨T, n, τs, hw⟩
+    · rw [hw] at he
+      cases he
+    · rw [hw] at he
+      cases he
+  have hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ≠ w := by
+    intro ℓ α₀ β_c τ_p_0 τ_p τ_c u he
+    rcases hw with hw | ⟨T, n, τs, hw⟩
+    · rw [hw] at he
+      cases he
+    · rw [hw] at he
+      cases he
+  have hH : ∀ a, a ∈ (Env.consAnon w Ω₀).hidden ↔
+      a ∈ (Env.consAnonList vals.reverse Ω₀).hidden := by
+    intro a
+    simp only [Env.hidden_consAnon, Env.hidden_consAnonList, hwH, Values.hidden_eq_flatMap,
+      List.mem_append, List.mem_flatMap, List.mem_reverse]
+  have hW : Env.hctx Γ (Env.consAnon w Ω₀) = Env.hctx Γ (Env.consAnonList vals.reverse Ω₀) := by
+    rcases hw with rfl | ⟨T, n, τs, rfl⟩
+    · exact id (Env.hctx_consAnon_tuple Γ vals Ω₀)
+    · exact id (Env.hctx_consAnon_adt_nil Γ T n true none τs vals none false Ω₀)
+  have hA : ∀ p ∈ (Env.consAnonList vals.reverse Ω₀).anchors, p ∈ (Env.consAnon w Ω₀).anchors := by
+    intro p hp
+    rcases hw with rfl | ⟨T, n, τs, rfl⟩
+    · simpa [Env.anchors, Env.folds_consAnon, Env.folds_consAnonList, Value.folds,
+        Values.mem_folds] using hp
+    · simpa [Env.anchors, Env.folds_consAnon, Env.folds_consAnonList, Value.folds,
+        Values.mem_folds, foldAnchors] using hp
+  have hch := fun α₀ => Env.chain_mono (fun x hx => (hH x).mpr hx) hA α₀
+  have hHf : ∀ a, a ∈ (Env.consAnon w Ω₀).hidden.toFinset ↔
+      a ∈ (Env.consAnonList vals.reverse Ω₀).hidden.toFinset := fun a => by
+    simp only [List.mem_toFinset, hH]
+  have hP := Env.prot_mono_of_anchors (Γ := Γ) subset_rfl hA
+  have hsubj : ∀ {π' σs : Path} {α₀ : Lifetime}, TupleStackCorr vals.length π' σs →
+      Env.FksSubject Γ (Env.consAnon w Ω₀) π' α₀ →
+      Env.FksSubject Γ (Env.consAnonList vals.reverse Ω₀) σs α₀ := by
+    intro π' σs α₀ hc hcond
+    obtain ⟨-, ho⟩ := hcorr hc
+    rcases hcond with hc' | ⟨hout, hn⟩
+    · obtain ⟨h1, h2⟩ := Finset.mem_sdiff.mp hc'
+      exact .inl (Finset.mem_sdiff.mpr ⟨(hHf _).mp h1, fun hp => h2 (hP hp)⟩)
+    · refine .inr ⟨ho.mp hout, fun hm => hn ?_⟩
+      rcases Finset.mem_union.mp hm with hm | hm
+      · exact Finset.mem_union_left _ hm
+      · exact Finset.mem_union_right _ ((hHf _).mpr hm)
+  have hrev : ∀ {π' σs : Path}, TupleStackCorr vals.length π' σs →
+      ((Env.consAnon w Ω₀).RevealablePath π' ∨
+        Env.RevealablePathHeld (held.length + 1) (Env.consAnon w Ω₀) π') →
+      ((Env.consAnonList vals.reverse Ω₀).RevealablePath σs ∨
+        Env.RevealablePathHeld (vals.reverse ++ held).length
+          (Env.consAnonList vals.reverse Ω₀) σs) := by
+    intro π' σs hc hl
+    rcases hc with ⟨i, R, hlti, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+    · rcases hl with hl | hl
+      · exact absurd hl Env.not_revealablePath_consAnon_zero
+      · obtain ⟨hR, hnV⟩ := Env.revealablePathHeld_consAnon_zero.mp hl
+        obtain ⟨c, hc, hcR⟩ := Value.revealableAlong_cons.mp hR
+        have hci : vals[i]? = some c := by
+          rcases hw with rfl | ⟨T', n', τs', rfl⟩ <;>
+            simpa [Value.revealableChildAt, Value.upToFoldedChildAt] using hc
+        have hcV : ¬ c.VisibleAlong R := fun hv => hnV (Value.visibleAlong_cons.mpr ⟨c, by
+          rcases hw with rfl | ⟨T', n', τs', rfl⟩ <;> simpa [Value.visibleChildAt] using hci, hv⟩)
+        have hlt : vals.length - 1 - i < vals.reverse.length := by
+          rw [List.length_reverse]
+          omega
+        refine .inr ⟨c, by simp; omega, ?_, hcR, hcV⟩
+        change (Env.consAnonList vals.reverse Ω₀).bindings[vals.length - 1 - i]? = _
+        rw [Env.bindings_consAnonList, List.getElem?_append_left (by simpa using hlt),
+          List.getElem?_map, List.getElem?_reverse (by simpa using hlt)]
+        have hidx : vals.length - 1 - (vals.length - 1 - i) = i := by omega
+        rw [hidx, hci]
+        rfl
+    · have hadd := Env.consAnonList_bindings_getElem?_add (held := vals.reverse) (Ω := Ω₀) (i := k)
+      rw [List.length_reverse] at hadd
+      rcases hl with hl | hl
+      · refine .inl ?_
+        obtain ⟨x, v, hv, hR⟩ := Env.revealablePath_consAnon_succ.mp hl
+        exact ⟨x, v, by change (Env.consAnonList vals.reverse Ω₀).bindings[k + vals.length]? = _
+                        rw [hadd]; exact hv, hR⟩
+      · refine .inr ?_
+        obtain ⟨v, hlt, hv, hR, hnV⟩ := Env.revealablePathHeld_consAnon_succ.mp hl
+        refine ⟨v, ?_, ?_, hR, hnV⟩
+        · change k + vals.length < (vals.reverse ++ held).length
+          change k < held.length at hlt
+          simp
+          omega
+        · change (Env.consAnonList vals.reverse Ω₀).bindings[k + vals.length]? = _
+          rw [hadd]
+          exact hv
+  refine h.transport' hW ?_ ?_
+  · intro π' ℓ α₀ α τ_p_0 τ_p w' hr hnv hcond
+    obtain ⟨σs, hc, hs⟩ := hback hr hnmb
+    obtain ⟨hv, ho⟩ := hcorr hc
+    refine ⟨σs, w', hs, rfl, fun hvis => hnv (hv.mpr hvis), hsubj hc hcond, ?_, ?_⟩
+    · refine Env.InsideFoldedHidingChain.transport (hch _) (fun _ => ?_)
+      refine Env.InsideFoldedHiding.of_prefixReads
+        (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_)
+      obtain ⟨σt', hc', hrt⟩ := hfwd hrQ
+      refine ⟨σt'.projs, e, S, ?_, ?_⟩
+      · rcases hc with ⟨i, R, hi, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+        · rcases hc' with ⟨i', R', hi', rfl, he⟩ | ⟨k', R', rfl, he⟩
+          · simp only [Path.mk.injEq] at he
+            obtain ⟨hpos, rfl⟩ := he
+            have hii : i' = i := by omega
+            subst hii
+            change PathElem.field i' :: R = PathElem.field i' :: (Q ++ e :: S)
+            change R = Q ++ e :: S at hP
+            rw [hP]
+          · simp only [Path.mk.injEq] at he
+            omega
+        · rcases hc' with ⟨i', R', hi', rfl, he⟩ | ⟨k', R', rfl, he⟩
+          · simp only [Path.mk.injEq] at he
+            omega
+          · simp only [Path.mk.injEq] at he
+            obtain ⟨-, rfl⟩ := he
+            exact hP
+      · have hpos : σt'.pos = π'.pos := by
+          rcases hc with ⟨i, R, hi, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+          · rcases hc' with ⟨i', R', hi', rfl, he⟩ | ⟨k', R', rfl, he⟩
+            · rfl
+            · simp only [Path.mk.injEq] at he
+              omega
+          · rcases hc' with ⟨i', R', hi', rfl, he⟩ | ⟨k', R', rfl, he⟩
+            · simp only [Path.mk.injEq] at he
+              omega
+            · simp only [Path.mk.injEq] at he
+              change k' + 1 = k + 1
+              omega
+        rw [← hpos]
+        exact hrt
+    · have hifnh : (Env.consAnon w Ω₀).InsideFoldedNotHiding π' α₀ →
+          (Env.consAnonList vals.reverse Ω₀).InsideFoldedNotHiding σs α₀ := by
+        intro hih
+        obtain ⟨x, v, hb, hal⟩ := Env.insideFoldedNotHiding_iff_along.mp hih
+        refine Env.insideFoldedNotHiding_iff_along.mpr ⟨x, v, ?_, ?_⟩
+        · rcases hc with ⟨i, R, -, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+          · simp [Env.bindings_consAnon] at hb
+          · change (Env.consAnonList vals.reverse Ω₀).bindings[k + vals.length]? = _
+            have hadd := Env.consAnonList_bindings_getElem?_add (held := vals.reverse) (Ω := Ω₀)
+              (i := k)
+            rw [List.length_reverse] at hadd
+            rw [hadd]
+            simpa [Env.bindings_consAnon] using hb
+        · rcases hc with ⟨i, R, -, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+          · simp [Env.bindings_consAnon] at hb
+          · exact hal
+      have hifnhh : (Env.consAnon w Ω₀).InsideFoldedNotHidingHeld (held.length + 1) π' α₀ →
+          (Env.consAnonList vals.reverse Ω₀).InsideFoldedNotHidingHeld
+            (vals.reverse ++ held).length σs α₀ := by
+        intro hih
+        rcases hc with ⟨i, R, hlti, rfl, rfl⟩ | ⟨k, R, rfl, rfl⟩
+        · obtain ⟨-, hal⟩ := Env.insideFoldedNotHidingHeld_consAnon_zero'.mp hih
+          obtain ⟨c, hc, hcal⟩ := hal.of_cons (fun T n αs τs υs ηs ζ φ he => by
+            rcases hw with rfl | ⟨T', n', τs', rfl⟩ <;> cases he)
+          have hci : vals[i]? = some c := by
+            rcases hw with rfl | ⟨T', n', τs', rfl⟩ <;> simpa [Value.upToFoldedChildAt] using hc
+          have hlt : vals.length - 1 - i < vals.reverse.length := by
+            rw [List.length_reverse]
+            omega
+          refine Env.insideFoldedNotHidingHeld_iff_along.mpr ⟨by simp; omega, c, ?_, hcal⟩
+          change (Env.consAnonList vals.reverse Ω₀).bindings[vals.length - 1 - i]? = _
+          rw [Env.bindings_consAnonList, List.getElem?_append_left (by simpa using hlt),
+            List.getElem?_map, List.getElem?_reverse (by simpa using hlt)]
+          have hidx : vals.length - 1 - (vals.length - 1 - i) = i := by omega
+          rw [hidx, hci]
+          rfl
+        · obtain ⟨hlt, v, hv, hal⟩ :=
+            Env.insideFoldedNotHidingHeld_iff_along.mp (Env.insideFoldedNotHidingHeld_consAnon_succ.mp hih)
+          refine Env.insideFoldedNotHidingHeld_iff_along.mpr ⟨?_, v, ?_, hal⟩
+          · change k + vals.length < (vals.reverse ++ held).length
+            change k < held.length at hlt
+            simp
+            omega
+          · change (Env.consAnonList vals.reverse Ω₀).bindings[k + vals.length]? = _
+            have hadd := Env.consAnonList_bindings_getElem?_add (held := vals.reverse) (Ω := Ω₀) (i := k)
+            rw [List.length_reverse] at hadd
+            rw [hadd]
+            exact hv
+      rintro (hl | hl | ⟨hh, hl⟩)
+      · exact .inl (hifnh hl)
+      · exact .inr (.inl (hifnhh hl))
+      · exact .inr (.inr ⟨(hHf _).mp hh, hrev hc hl⟩)
+  · intro π' ℓ α₀ α τ_p_0 τ_p w' hr hnv ho hh
+    obtain ⟨σs, hc, hs⟩ := hback hr hnmb
+    obtain ⟨hv, hoc⟩ := hcorr hc
+    exact ⟨σs, w', hs, rfl, fun hvis => hnv (hv.mpr hvis), hoc.mp ho,
+      fun hm => hh ((hHf _).mpr hm)⟩
+
 theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val} (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω) :
@@ -744,6 +983,9 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = lv.toType := by
   have hvfS := hinv.varFrozen
+  have hp2S := hinv.hiddenPinned2
+  have haaS := hinv.anchorsAcyclic
+  have hf2S := hinv.fks2
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨false, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.lit rfl rfl rfl
@@ -764,7 +1006,10 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
         rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
             Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
           Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]),
-    hac.consAnon rfl trivial⟩
+    hac.consAnon rfl trivial, hp2S.consAnonList_cons rfl,
+    haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden rfl),
+    Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow rfl
+      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl)⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
   · exact Env.ClosedCycles.consAnon (w := .lit none ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
@@ -787,6 +1032,9 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = .lit (.val lv) := by
   have hvfS := hinv.varFrozen
+  have hp2S := hinv.hiddenPinned2
+  have haaS := hinv.anchorsAcyclic
+  have hf2S := hinv.fks2
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨true, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.literalValue rfl rfl rfl
@@ -810,7 +1058,10 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
         rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
             Env.consAnon (.lit none ⟨true, lv⟩) (Env.consAnonList held Ω) from rfl,
           Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]),
-    hac.consAnon rfl trivial⟩
+    hac.consAnon rfl trivial, hp2S.consAnonList_cons rfl,
+    haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden rfl),
+    Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow rfl
+      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl)⟩
 
 theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val}
@@ -820,7 +1071,7 @@ theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value
     BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
     opLiteralValue_sim_held_of_namespace (lv := lv) id hinv
 
-theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
@@ -833,7 +1084,8 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
         (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
-      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') ∧
+      Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
@@ -851,6 +1103,9 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hwr₀.substSymbols ν
     exact hw.det hwr
   have hvfS := hinv.varFrozen
+  have hp2S := hinv.hiddenPinned2
+  have haaS := hinv.anchorsAcyclic
+  have hf2S := hinv.fks2
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
@@ -919,8 +1174,18 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
     exact hN.push hkept.1 hkept.2 (fun a ha => (hhidMoveIff a).mp ha)
       (fun p hp => (Env.anchors_movePlace (place_envRead hpl) hwl rfl p).mpr hp)
       (Env.heldPinned_moveOut (place_envRead hpl) hwl hvisπ rfl hpin)
+  have hstep2 :
+      Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+    obtain ⟨xr, ur, hgetr, -⟩ := id hvisπ
+    have hkept := hwl.anon_kept (fun w hw => by rw [hgetr] at hw; cases hw)
+    intro N hN
+    exact hN.push hkept.1 hkept.2 hhidMoveIff (Env.anchors_movePlace (place_envRead hpl) hwl rfl)
+      (Env.pinned2In_moveOut hp2S.real (place_envRead hpl) hvisπ
+        (fun _ _ hb => UnfoldedClean.of_wellFormed hwf.declsWf
+          (hwf.bindingsWf _ (List.mem_of_getElem? hb)))
+        hhidMoveIff (Env.anchors_movePlace (place_envRead hpl) hwl rfl))
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep⟩
+    EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep, hstep2⟩
   · refine Env.SimInvariant.PreFlip.toSimV (hvf := (hvfS.write hwl (BC.PathElems.var_not_mem_toLLBCA _) (by simp [Call.varPayloads])).consAnon (fun w hw => hvfS.read (place_envRead hpl) w hw)) ⟨⟨wf_move_relocate hwf rfl hcompat.symm hwτ hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
@@ -944,13 +1209,37 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
           rw [show Env.consAnonList (v :: held) Ω' = Env.consAnon v (Env.consAnonList held Ω')
               from rfl, (Env.hctx_movePlace Γ (place_envRead hpl) hwl rfl)]),
       Env.AnchorsContained.moveOut hac (place_envRead hpl) hwl trivial (fun _ => trivial)
-        hhidMoveIff⟩
+        hhidMoveIff,
+      hp2S.writePush hwl
+        (Read.no_mutBorrow_of_leaf (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ h => by cases h))
+        hhidMoveIff (Env.anchors_movePlace (place_envRead hpl) hwl rfl),
+      haaS.of_subset fun p hp => (Env.anchors_movePlace (place_envRead hpl) hwl rfl p).mp hp,
+      Env.FrozenKillSteps2W.ofReal (hf2S.move (place_envRead hpl) hwl hvisπ hpin)⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwl
       (Value.ClosedCycles.bot (by simp))
   · change Ω'.toBC.substSymbols ν = Ω_r'
     have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
       simpa using hto_env
     rw [hto_env₀, henvBack]
+
+
+/-- `opMove_sim_held2_of_namespace` without clause 2 (P33) of the held values. -/
+theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} {p : BC.Place} {τ : BC.Value}
+    {π : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π)
+    (hmv : τ.isMoveable D Δ.toBC)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ) Ω_r') :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.move p) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+  obtain ⟨Ω', v, he, hi, hb, ht, hs, -⟩ := opMove_sim_held2_of_namespace hinj hinv hacc hmv hwr
+  exact ⟨Ω', v, he, hi, hb, ht, hs⟩
 
 theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
@@ -1450,6 +1739,39 @@ theorem EvalOp.lit_anonPinnedStep {Δ : TyVarCtx} {Γ : LftCtx} {held : List Val
         simp only [List.mem_singleton] at hu
         subst hu
         simp [Value.initLfts] at ha)
+  | move hop | copy hop | tuple hop | cons hop => cases hop
+
+/-- A value without mutable or cyclic borrow (a copy, a literal) carries no mutable borrow. -/
+theorem Value.NoMutOrCyclicBorrow.noMB {v : Value} (h : v.NoMutOrCyclicBorrow) :
+    ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+  fun _ ℓ _ _ _ _ w hr => h (ℓ := ℓ) (w_c := w) hr (by simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow])
+
+/-- `Op-Copy` keeps clause 2 (P33) of the held prefix: a copy holds no mutable borrow. -/
+theorem EvalOp.copy_anonPinned2Step {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    (he : EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) v (Env.consAnonList held Ω')) :
+    Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+  cases he with
+  | copy _ _ hcopy hE =>
+      intro N hN
+      change Env.AnonPinned2Above Γ N (Env.consAnon v (Env.consAnonList held Ω'))
+      rw [hE]
+      exact hN.push_same hcopy.hidden_nil (.of_noMB (Value.NoMutOrCyclicBorrow.noMB hcopy.noMutOrCyclicBorrow))
+  | move hop | lit hop | literalValue hop | tuple hop | cons hop => cases hop
+
+/-- Literals hold no mutable borrow. -/
+theorem EvalOp.lit_anonPinned2Step {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
+    (he : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v (Env.consAnonList held Ω')) :
+    Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+  cases he with
+  | lit _ hv hE | literalValue _ hv hE =>
+      subst hv
+      intro N hN
+      change Env.AnonPinned2Above Γ N (Env.consAnon _ (Env.consAnonList held Ω'))
+      rw [hE]
+      exact hN.push_same rfl (.of_noMB (Value.NoMutOrCyclicBorrow.noMB Value.NoMutOrCyclicBorrow.lit))
   | move hop | copy hop | tuple hop | cons hop => cases hop
 
 /-- Pushing copies keeps the hidden lifetimes of the environment. -/
@@ -3920,6 +4242,9 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hcp : BC.Copy D Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
   have hvfS := hinv.varFrozen
+  have hp2S := hinv.hiddenPinned2
+  have haaS := hinv.anchorsAcyclic
+  have hf2S := hinv.fks2
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
@@ -3955,7 +4280,11 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
       (by
         rw [show Env.consAnonList (target :: held) Ω = Env.consAnon target (Env.consAnonList held Ω)
             from rfl, Env.hctx_consAnon_of_hidden_nil hcopy.hidden_nil]),
-    hac.consAnon hcopy.hidden_nil (hcopy.anchorsContained _)⟩
+    hac.consAnon hcopy.hidden_nil (hcopy.anchorsContained _),
+    hp2S.consAnonList_cons hcopy.hidden_nil,
+    haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden hcopy.hidden_nil),
+    Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow hcopy.hidden_nil
+      fun hr => hcopy.noMutOrCyclicBorrow hr rfl)⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles
 
@@ -4176,6 +4505,9 @@ theorem operand_sim_held_realization_of_namespace
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
       have hvfF := hinvFinal.varFrozen
+      have hp2F := hinvFinal.hiddenPinned2
+      have haaF := hinvFinal.anchorsAcyclic
+      have hf2F := hinvFinal.fks2
       obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
         hfks, horc, hac⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
@@ -4237,7 +4569,16 @@ theorem operand_sim_held_realization_of_namespace
               rw [← consAnonList_append]; exact hp.mem_iff)
             (fun p ⟨u, hu, hp⟩ => by
               rw [Value.anchorList_tuple]; exact List.mem_flatMap.mpr ⟨u, hu, hp⟩)
-            fun _ h => h⟩
+            fun _ h => h,
+          Env.HiddenPinned2W.consAnonList_swap (A := vals.reverse ++ held) hp2F
+            (fun a => hp.mem_iff) (fun q => by
+              simp only [Env.anchors_consAnonList, List.flatMap_cons, Value.anchorList_tuple,
+                List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse]),
+          haaF.of_subset fun q hq => by
+            simp only [Env.anchors_consAnonList, List.flatMap_cons, Value.anchorList_tuple,
+              List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse] at hq ⊢
+            tauto,
+          Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.consAnon_stack (.inl rfl) hf2F)⟩
         · simpa [Env.consAnonList] using hwfTuple
         · exact hclosedTuple
         · exact Env.BorrowDepAcyclic.tuple_of_stack
@@ -4407,6 +4748,9 @@ theorem operand_sim_held_realization_of_namespace
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
       have hvfF := hinvFinal.varFrozen
+      have hp2F := hinvFinal.hiddenPinned2
+      have haaF := hinvFinal.anchorsAcyclic
+      have hf2F := hinvFinal.fks2
       obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
         hfks, horc, hac⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
@@ -4502,7 +4846,17 @@ theorem operand_sim_held_realization_of_namespace
               rw [← consAnonList_append]; exact hp.mem_iff)
             (fun p ⟨u, hu, hp⟩ => by
               rw [Value.anchorList_cons]; exact List.mem_flatMap.mpr ⟨u, hu, hp⟩)
-            fun _ h => h⟩
+            fun _ h => h,
+          Env.HiddenPinned2W.consAnonList_swap (A := vals.reverse ++ held) hp2F
+            (fun a => hp.mem_iff) (fun q => by
+              simp only [Env.anchors_consAnonList, List.flatMap_cons, Value.anchorList_cons,
+                List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse]),
+          haaF.of_subset fun q hq => by
+            simp only [Env.anchors_consAnonList, List.flatMap_cons, Value.anchorList_cons,
+              List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse] at hq ⊢
+            tauto,
+          Env.FrozenKillSteps2W.ofReal
+            (Env.FrozenKillStepsHeld2.consAnon_stack (.inr ⟨_, _, _, rfl⟩) hf2F)⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt
         · exact Env.BorrowDepAcyclic.cons_of_stack
@@ -4591,6 +4945,41 @@ theorem Env.AnonPinnedAbove.pack_cons {N : Nat} {Ω : Env} {vals : List Value} {
         rfl
       rw [e]; exact List.mem_flatMap.mpr ⟨u, hu, hp⟩)
 
+/-- Packing held values into a tuple keeps clause 2 (P33). -/
+theorem Env.AnonPinned2Above.pack_tuple {N : Nat} {Ω : Env} {vals : List Value}
+    (h : Env.AnonPinned2Above Γ N (Env.consAnonList vals.reverse Ω)) :
+    Env.AnonPinned2Above Γ N (Env.consAnon (.tuple vals) Ω) :=
+  h.pack (fun _ _ _ _ _ _ h => by cases h)
+    (fun e c hc => by
+      cases e <;> simp [Value.childAt] at hc
+      exact List.mem_of_getElem? hc)
+    (fun a => (Env.hidden_consAnon_stack_perm (Ω := Ω) (w := .tuple vals) (vs := vals)
+      rfl).mem_iff)
+    (fun q => by
+      simp only [Env.anchors_consAnon, Env.anchors_consAnonList, Value.anchorList_tuple,
+        List.mem_append, List.mem_flatMap, List.mem_reverse])
+
+/-- Packing held values into a constructor application keeps clause 2 (P33). -/
+theorem Env.AnonPinned2Above.pack_cons {N : Nat} {Ω : Env} {vals : List Value} {T : String}
+    {n : Nat} {αs : Option AdtHeader} {τargs : List BC.Value}
+    (h : Env.AnonPinned2Above Γ N (Env.consAnonList vals.reverse Ω)) :
+    Env.AnonPinned2Above Γ N (Env.consAnon (.adt T n true αs τargs vals [] none false) Ω) :=
+  h.pack (fun _ _ _ _ _ _ h => by cases h)
+    (fun e c hc => by
+      cases e <;> simp [Value.childAt] at hc
+      exact List.mem_of_getElem? hc)
+    (fun a => (Env.hidden_consAnon_stack_perm (Ω := Ω)
+      (w := .adt T n true αs τargs vals [] none false) (vs := vals)
+      (by simp [Value.hidden])).mem_iff)
+    (fun q => by
+      have e : (Value.adt T n true αs τargs vals [] none false).anchorList =
+          vals.flatMap Value.anchorList := by
+        simp [Value.anchorList, Value.folds, Values.folds_eq_flatMap, List.flatMap_assoc,
+          foldAnchors]
+        rfl
+      simp only [Env.anchors_consAnon, Env.anchors_consAnonList, e,
+        List.mem_append, List.mem_flatMap, List.mem_reverse])
+
 /-- The copy branch of the held-prefix realization: the base view of the copied place. -/
 theorem opCopy_anonPinnedStep_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω Ω' : Env} {p : BC.Place} {v : Value} {τ τ' : BC.Value} {π : BC.Path}
@@ -4652,6 +5041,59 @@ theorem operand_sim_held_pinned_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r
   refine ⟨Ω', v, he, hi, hb, ht, ?_⟩
   rw [← hlen] at hP
   exact hP.heldPinned
+
+/-- `operand_sim_held_pinned_of_namespace`, also keeping clause 2 (P33, `Env.HeldPinned2`) of the
+    held values: moved values from L7.2 of the source, copies and literals without mutable
+    borrow, packing field by field. -/
+theorem operand_sim_held_pinned2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') {held : List Value} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ held Ω) (hΩ : Ω.toBCWithSymbols ν = Ω_r)
+    (hp : Env.HeldPinned Γ held Ω) (hp2 : Env.HeldPinned2 Γ held Ω) :
+    ∃ Ω' v, EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Env.HeldPinned Γ (v :: held) Ω' ∧ Env.HeldPinned2 Γ (v :: held) Ω' := by
+  have hchoices : OperandRealizationWithNamespace D Δ Γ ν
+      (fun E => Env.AnonPinnedAbove Γ Ω.bindings.length E ∧
+        Env.AnonPinned2Above Γ Ω.bindings.length E) := by
+    constructor
+    · intro held' Ω'' p τ π Ω_r' hinv' hP hacc hm hw
+      obtain ⟨Ω₂, v, he, hi, hb, ht, hstep, hstep2⟩ :=
+        opMove_sim_held2_of_namespace hinj hinv' hacc hm hw
+      exact ⟨Ω₂, v, he, hi, hb, ht, hstep _ hP.1, hstep2 _ hP.2⟩
+    · intro held' Ω'' p τ τ' π hinv' hP hacc hc
+      obtain ⟨Ω₂, v, he, hi, hb, ht⟩ := opCopy_sim_held_of_namespace hinj hinv' hacc hc
+      exact ⟨Ω₂, v, he, hi, hb, ht,
+        opCopy_anonPinnedStep_of_namespace hinj he hinv'.hiddenWf hacc hc ht _ hP.1,
+        EvalOp.copy_anonPinned2Step he _ hP.2⟩
+    · intro held' Ω'' lv hinv' hP
+      obtain ⟨Ω₂, v, he, hi, hb, ht⟩ := opLit_sim_held_of_namespace (lv := lv) ν hinv'
+      exact ⟨Ω₂, v, he, hi, hb, ht, EvalOp.lit_anonPinnedStep he _ hP.1,
+        EvalOp.lit_anonPinned2Step he _ hP.2⟩
+    · intro held' Ω'' lv hinv' hP
+      obtain ⟨Ω₂, v, he, hi, hb, ht⟩ := opLiteralValue_sim_held_of_namespace (lv := lv) ν hinv'
+      exact ⟨Ω₂, v, he, hi, hb, ht, EvalOp.lit_anonPinnedStep he _ hP.1,
+        EvalOp.lit_anonPinned2Step he _ hP.2⟩
+    · intro Ω₀ vals hP
+      exact ⟨hP.1.pack_tuple, hP.2.pack_tuple⟩
+    · intro Ω₀ vals T n αs τargs hP
+      exact ⟨hP.1.pack_cons, hP.2.pack_cons⟩
+  obtain ⟨Ω', v, he, hi, hb, ht, hP⟩ :=
+    operand_sim_held_realization_of_namespace hchoices hbc hinv hΩ
+      ⟨Env.AnonPinnedAbove.of_heldPinned hp, Env.AnonPinned2Above.of_heldPinned2 hp2⟩
+  have hlen : Ω'.bindings.length = Ω.bindings.length := by
+    have h := EvalOp.bindings_length he
+    simp only [Env.bindings_consAnonList, List.length_append] at h
+    omega
+  refine ⟨Ω', v, he, hi, hb, ht, ?_, ?_⟩
+  · have h1 := hP.1
+    rw [← hlen] at h1
+    exact h1.heldPinned
+  · have h2 := hP.2
+    rw [← hlen] at h2
+    exact h2.heldPinned2
 
 theorem operand_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)

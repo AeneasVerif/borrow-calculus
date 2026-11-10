@@ -124,11 +124,11 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf Γ Ω)
     (hf : Env.OuterFrozen Γ Ω) (hp : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
-    (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden)
+    (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω.dropDeadHidden)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
-    (hac : Env.AnchorsContained Γ Ω) :
+    (hac : Env.AnchorsContained Γ Ω) (haa : Env.AnchorsAcyclicW Ω) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
       Env.SimInvariantPending D Δ Γ Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC ∧
@@ -137,9 +137,9 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariantPending_of_permissiveV hw.declsWf hw hd hc hacyc
+    hretarget.simInvariantPending_of_permissiveV2 hw.declsWf hw hd hc hacyc
       (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden
-      hp.dropDeadHidden hpl hfks horc hac (Env.VarPayloadsFrozen.mono hvars hΓ₀),
+      hp.dropDeadHidden hpl hfks horc hac (Env.VarPayloadsFrozen.mono hvars hΓ₀) haa.real,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Policy P's pins after the closing drop (`end_pins_aux`) keep the original opaque
@@ -182,17 +182,17 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
       BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
     fun _ hα => BC.LftDead.mem hα
-  obtain ⟨hdrop, hpend, hbc, hvout⟩ :=
-    dropDeadHidden_framed hw' hd' hc'
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, -⟩ :=
+    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hp'
       (hif.pinnedLinks_endLifetimes hmetadata)
-      (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
-        hmetadata) hv' (fun a ha => by
-          change a ∈ (Γ.killSet Alpha).frozen
-          rw [hgroup.killSet_frozen]
-          exact hf ha)
       ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosed hmetadata)
       (hif.anchorsContained_finish hmetadata)
+      (Env.VarPayloadsFrozen.mono hv' (fun a ha => by
+          change a ∈ (Γ.killSet Alpha).frozen
+          rw [hgroup.killSet_frozen]
+          exact hf ha))
+  have hvout := hvw Γ₀ hv'
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp
@@ -204,7 +204,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     | named x =>
         simp only [Option.some.injEq] at he
         exact he ▸ hv
-  have hallEnd : BC.Endable D Δ.toBC (Γ.endLifetimes Alpha) Ω'.dropDeadHidden.toBC := by
+  have hallEnd : BC.Endable D Δ.toBC (Γ.endLifetimes Alpha) Ω_w.toBC := by
     rw [hbc, hto]
     exact BC.Endable.endLifetimes hD hall hwfBC hend
   obtain ⟨Ω₁, hpins, hsim, hto₁, -, -, -, hv₁⟩ :=

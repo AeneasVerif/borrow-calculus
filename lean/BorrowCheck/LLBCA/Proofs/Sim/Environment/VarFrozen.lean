@@ -206,7 +206,8 @@ theorem Env.SimInvariant.PreFlip.toSimV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
-    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, hvf⟩
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, hvf, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2⟩
 
 end BorrowCheck.LLBCA
 

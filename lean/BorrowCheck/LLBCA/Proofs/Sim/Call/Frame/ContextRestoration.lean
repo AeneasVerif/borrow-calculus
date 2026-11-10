@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -310,6 +311,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
       (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hkillV : Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ (Env.consAnonList held Ω).hidden ∧
+        a ∈ Γ.frozen ∧ α₀ ∈ Γ.frozen ∧ (a ∉ Γ'.frozen ∨ α₀ ∉ Γ'.frozen))
+      (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
@@ -343,7 +347,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
     h.hiddenPinned.mono_live hlive, ?_, ?_,
-    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars⟩
+    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars,
+    h.hiddenPinned2.of_named (fun _ _ hi => .inl hi) (fun _ ha => ha) (fun _ ha => ha)
+      (fun _ hp => hp) hlive, h.anchorsAcyclic, Env.FrozenKillSteps2W.ofReal ?_⟩
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr
@@ -399,6 +405,46 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
         h.outerRevealedCovered x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb
           ⟨a, ha, hfr, hh⟩
       exact ⟨R₁, R₂, w, hR, hw, Α, inside, hf.mono hle⟩
+  · /- FKS v2 (design v17.1 lemma 27): a subject of `Γ'` whose initial lifetime is frozen in `Γ`
+       (the callee's context) but not in `Γ'` takes the carried kill-steps (`hkill`); an
+       outer-view subject of `Γ'` that is none of `Γ` has both lifetimes frozen in `Γ` and takes
+       the carried outer-view kill-steps (`hkillV`, G-10); the others are subjects of `Γ`. -/
+    have hS := h.fks2
+    have hP : Env.prot Γ' (Env.consAnonList held Ω) = Env.prot Γ (Env.consAnonList held Ω) :=
+      Env.prot_congr (Finset.Subset.antisymm (fun x hx => hlive' x hx) hlive) rfl rfl
+    refine Env.FrozenKillStepsHeld2.of_parts ?_ ?_
+    · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hcase hfold
+      by_cases hres_case : (Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∈ Γ.frozen ∧
+          α₀ ∉ Γ'.frozen
+      · obtain ⟨hout, hfrΓ, hfrΓ'⟩ := hres_case
+        obtain ⟨h₁, h₂⟩ := hkill π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hfrΓ hfrΓ'
+          (hfold.imp_right fun hn hi => hn hi.chain)
+        refine ⟨fun hl => h₁ ?_, h₂⟩
+        rcases hl with hl | hl | hl | ⟨hh, -⟩
+        · exact .inl hl
+        · exact .inr hl
+        · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hpos, -, hlt, -⟩ := hl
+          have hle₀ := held_le_curFrame held Ω
+          unfold Env.OutsideCurFrame at hout
+          omega
+        · exact absurd (Γ.frozenLive hfrΓ) (h.hiddenWf.not_live α₀ (List.mem_toFinset.mp hh))
+      · have hcase' : Env.FksSubject Γ (Env.consAnonList held Ω) π_b α₀ := by
+          rcases hcase with hh | ⟨hout, hfr'⟩
+          · exact .inl (hP ▸ hh)
+          · refine .inr ⟨hout, fun hm => ?_⟩
+            rcases Finset.mem_union.mp hm with hfr | hh
+            · exact hres_case ⟨hout, hfr, fun h' => hfr' (Finset.mem_union_left _ h')⟩
+            · exact hfr' (Finset.mem_union_right _ hh)
+        obtain ⟨h₁, h₂⟩ := hS.main π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hcase' hfold
+        exact ⟨fun hc => HasType.mono hle (h₁ hc),
+          fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
+    · rintro π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hfr⟩
+      by_cases hold : a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen
+      · exact HasType.mono (hle.kill (some a))
+          (hS.outer π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hold⟩)
+      · simp only [not_or, not_not] at hold
+        exact hkillV π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout
+          ⟨fun hm => hh (List.mem_toFinset.mpr hm), hold.1, hold.2, hfr⟩
 
 /-- Original caller well-formedness supplies frozen provenance for every
 opaque payload, including payloads inside a held argument. -/
@@ -446,10 +492,13 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hkillV : Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ (Env.consAnonList held Ω).hidden ∧
+        a ∈ Γ_b.frozen ∧ α₀ ∈ Γ_b.frozen ∧ (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen))
+      (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hkill hrev h
+  exact simInvariant_restore_held hc hc' hty hvars houter hkill hrev hkillV h
 
 end BorrowCheck.LLBCA.Call
 

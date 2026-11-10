@@ -21,7 +21,7 @@ def OutcomeFrame (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ �
   | .state _ Ξ' Ω' =>
       FrameTransportOn L Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      Env.KillCarry D Δ L Ξ Ω Ξ' Ω'
+      Env.KillCarry D Δ (fun _ => L) (fun _ => Γ₀.frozen) Ξ Ω Ξ' Ω'
 
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
@@ -95,7 +95,7 @@ theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.Lf
 theorem OutcomeFrame.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Ξ₁ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : Env.KillCarry D Δ L Ξs Ω Ξ₁ Ω') :
+    (hk : Env.KillCarry D Δ (fun _ => L) (fun _ => Γ₀.frozen) Ξs Ω Ξ₁ Ω') :
     OutcomeFrame D Δ L Γ₀ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
@@ -106,7 +106,7 @@ theorem OutcomeFrame.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifeti
 theorem OutcomeFrame.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Ξ₁ Ω' out) (hf : FrameTransportOn L Ω.outFrames Ω'.outFrames)
-    (hk : Env.KillCarry D Δ L Ξs Ω Ξ₁ Ω') :
+    (hk : Env.KillCarry D Δ (fun _ => L) (fun _ => Γ₀.frozen) Ξs Ω Ξ₁ Ω') :
     OutcomeFrame D Δ L Γ₀ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
@@ -120,7 +120,7 @@ theorem OutcomeFrame.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifeti
   cases out with
   | outOfFuel => trivial
   | abort => trivial
-  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono hΓ⟩
+  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono fun _ => hΓ⟩
 
 /-- A transport whose renaming moves only lifetimes outside the frozen lifetimes of a callee
     context moves only lifetimes outside the caller's live ones. -/
@@ -134,7 +134,7 @@ theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : 
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransportOn Γ.live Ω.outFrames Ω'.outFrames)
-    (hk : Env.KillCarry D Δ Γ.live Ξs Ω Ξ₁ Ω') :
+    (hk : Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) Ξs Ω Ξ₁ Ω') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prependOn hf hk⟩
@@ -145,7 +145,7 @@ theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : Env.KillCarry D Δ Γ.live Ξs Ω Ξ₁ Ω') :
+    (hk : Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) Ξs Ω Ξ₁ Ω') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prepend hf hk⟩
@@ -154,7 +154,7 @@ theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC
 theorem OutcomeFrame.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Ξ₁ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → Env.KillCarry D Δ L Ξs Ω Ξ Ω'') :
+    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → Env.KillCarry D Δ (fun _ => L) (fun _ => Γ₀.frozen) Ξs Ω Ξ Ω'') :
     OutcomeFrame D Δ L Γ₀ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
@@ -166,7 +166,7 @@ theorem SourceResult.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs Ξ�
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → Env.KillCarry D Δ Γ.live Ξs Ω Ξ Ω'') :
+    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) Ξs Ω Ξ Ω'') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prepend' hf hk⟩

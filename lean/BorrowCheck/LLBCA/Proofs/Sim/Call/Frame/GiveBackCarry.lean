@@ -10,7 +10,7 @@ The moving `ReorgEnd` steps (the give-backs, the cyclic conversions, the reserve
 returns) may write into the frames of the callers. Each write lowers the BC view of the written
 node, so the carried kill-steps survive it everywhere but at the mutable borrows of the moved
 content, below the written path (`Env.CallerKillSteps.write_le_below`). Those are re-typed from the
-state reached by the step (`Env.CallerKillStepsBelow.of_state`): a mutable borrow at a position BC
+state reached by the step (`Env.CallerKillStepsBelowP.of_state`): a mutable borrow at a position BC
 does not see lies in a forgettable context, which gives its kill-step, unless it lies below a typed
 container or a var payload (`Env.killStep_or_container`). Proof-only.
 -/
@@ -210,7 +210,7 @@ theorem EnvWrite.iterate_outFrames {Ω Ω' : Env} {π : Path} {old new : Value}
 
 /-- **The frozen hidden lifetimes across a write adding no initial lifetime and keeping the anchor
     pairs.** -/
-theorem Env.FrzCarry.of_write {L : Finset Lifetime} {Ω Ω' : Env} {π : Path} {old new : Value}
+theorem Env.FrzCarry.of_write {L : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hnew : new.initLfts ⊆ old.initLfts)
     (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.FrzCarry L Ω Ω' := by
   intro k F _ h x v' hm
@@ -469,9 +469,13 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
 
 /-- Proof-only: the clauses of `Env.CallerKillSteps` below `π` at the mutable borrows that lie below
     a typed container (an anchored value, or one visible up to folded values) or a var payload: the
-    residual of `Env.CallerKillStepsBelow.of_state`. -/
+    residual of `Env.CallerKillStepsBelowP.of_state`. The live form may instead be pending (`Pd`):
+    G3 item 7's F2 route (`reports/bc3-assess-g3-item7.md` §2.1), where a borrow given back into a
+    frame below the current one by an End phase gets its live form only from the post-phase
+    outer-frame P7d′ (the pending predicate is open: `reports/bc3-refute-outercov.md` §6). With
+    `Pd = fun _ => False` it is the plain clause. -/
 def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (F : Finset Lifetime) (X : List Lifetime) (E : Env) (π : Path) : Prop :=
+    (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (E : Env) (π : Path) : Prop :=
   ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
     EnvRead E (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath (π ++ S) →
@@ -482,8 +486,31 @@ def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     y.childAt e = some c → Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     π_y.pos = (π ++ S).pos → (π ++ S).projs = π_y.projs ++ e :: R →
     (α = none ∨ ¬ E.InsideFoldedHiding (π ++ S) α₀) →
-    ((α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) → HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
+    ((α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) →
+        HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
     (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- Proof-only: `Env.CallerKillStepsBelow` with the live form possibly pending (`Pd`), as in
+    `Env.CallerContainerBelow`. -/
+def Env.CallerKillStepsBelowP (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (Ω : Env) (π : Path) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
+    Ω.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
+    (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀) →
+    ((α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀) →
+        HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
+    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+
+/-- With nothing pending, the clauses are the plain ones. -/
+theorem Env.CallerKillStepsBelowP.plain {Γ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Ω : Env} {π : Path}
+    (h : Env.CallerKillStepsBelowP D Δ Γ F X (fun _ => False) Ω π) :
+    Env.CallerKillStepsBelow D Δ Γ F X Ω π :=
+  fun S ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold =>
+    have h' := h S ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
+    ⟨fun hc => (h'.1 hc).resolve_right id, h'.2⟩
 
 /-- **The clauses below a written path, from the state reached**: the state is well formed in
     a context `K` weaker than the carry's (`hle`); the kill-step at the current lifetime
@@ -491,14 +518,15 @@ def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     the live form when the current lifetime is `∅`; a borrow inside a folded value not hiding its
     initial lifetime, and any borrow below a typed container or a var payload, are
     `Env.CallerContainerBelow`. -/
-theorem Env.CallerKillStepsBelow.of_state {Γ : BC.LftCtx} {F : Finset Lifetime}
-    {X : List Lifetime} {K : BC.LftCtx} {E : Env} {π : Path} {ad : Bool} {Γv : BC.LftCtx}
+theorem Env.CallerKillStepsBelowP.of_state {Γ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Pd : Path → Prop} {K : BC.LftCtx} {E : Env} {π : Path} {ad : Bool}
+    {Γv : BC.LftCtx}
     (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
     (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ K.live) (hanon : Env.AnonDroppable D Δ K E)
     (hle : BC.Ctx.Le K (Γ.extend X []))
-    (hres : Env.CallerContainerBelow D Δ Γ F X E π) :
-    Env.CallerKillStepsBelow D Δ Γ F X E π := by
+    (hres : Env.CallerContainerBelow D Δ Γ F X Pd E π) :
+    Env.CallerKillStepsBelowP D Δ Γ F X Pd E π := by
   intro S ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   have hres' := fun π_y y e c R h₁ h₂ h₃ h₄ h₅ h₆ =>
     hres S ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hout hF hfr h₁ h₂ h₃ h₄ h₅ h₆ hfold
@@ -513,7 +541,7 @@ theorem Env.CallerKillStepsBelow.of_state {Γ : BC.LftCtx} {F : Finset Lifetime}
           exact (hwfb _ (List.mem_of_getElem? hget)).read hrd hD
     refine ⟨fun ha => ?_, fun _ => HasType.mono (hle.kill (some α₀)) (HasType.kill_le hk hv.1)⟩
     rcases ha with rfl | hi
-    · exact HasType.mono hle hk
+    · exact .inl (HasType.mono hle hk)
     · obtain ⟨⟨fp, Q⟩, k, S₀, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrf, -, hυ, -⟩ := id hi
       have hr' : EnvRead E ⟨fp, Q ++ PathElem.field k :: S₀⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
         obtain ⟨wp, Wp⟩ := π
@@ -543,7 +571,7 @@ theorem Env.mem_hidden_of_mem_iterate_outFrames {Ω : Env} {a : Lifetime} (k : N
   exact List.mem_flatMap.mpr ⟨p, Env.mem_bindings_of_mem_iterate_outFrames k hp, ha'⟩
 
 /-- Proof-only: the facts of a state of the cleanup run that re-type the moved content
-    (`Env.CallerKillStepsBelow.of_state`): its bindings are well formed in `K`, with valid
+    (`Env.CallerKillStepsBelowP.of_state`): its bindings are well formed in `K`, with valid
     lifetimes, its anonymous bindings droppable in `K`, and its fold anchors outside bottoms dead
     in `K` (`hidden_wf_end`). -/
 def Env.CleanupFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (Ω : Env) : Prop :=
@@ -559,19 +587,27 @@ theorem Env.CleanupFacts.congr_hidden {K : BC.LftCtx} {X Y : List Lifetime} {Ω 
 
 /-- **The clauses below a written path in the frames at depth `k` of a cleanup state**, in the
     thawed context of the run, up to `Env.CallerContainerBelow`. -/
-theorem Env.CallerKillStepsBelow.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime}
-    {X : List Lifetime} {Ω : Env} (k : Nat) {π : Path} (hD : D.WellFormed)
+theorem Env.CallerKillStepsBelowP.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Pd : Path → Prop} {Ω : Env} (k : Nat) {π : Path} (hD : D.WellFormed)
     (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω) (hX : ∀ a ∈ Ω.hidden, a ∈ X)
-    (hres : Env.CallerContainerBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω) π) :
-    Env.CallerKillStepsBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω) π := by
+    (hres : Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω) π) :
+    Env.CallerKillStepsBelowP D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω) π := by
   obtain ⟨hwfb, hanon, -, Γv, hval⟩ := hf
-  exact Env.CallerKillStepsBelow.of_state hD
+  exact Env.CallerKillStepsBelowP.of_state hD
     (fun p hp => hwfb p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
     (fun p hp => hval p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
     (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
       (Or.inr (hX η (Env.mem_hidden_of_mem_iterate_outFrames k hη))))
     (fun hp hb => hanon (Env.mem_bindings_of_mem_iterate_outFrames k hp) hb)
     (BC.Ctx.Le.extend_thaw Ξ X) hres
+
+/-- `Env.CallerKillStepsBelowP.of_facts` with nothing pending. -/
+theorem Env.CallerKillStepsBelow.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Ω : Env} (k : Nat) {π : Path} (hD : D.WellFormed)
+    (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω) (hX : ∀ a ∈ Ω.hidden, a ∈ X)
+    (hres : Env.CallerContainerBelow D Δ Ξ.thaw F X (fun _ => False) (Env.outFrames^[k] Ω) π) :
+    Env.CallerKillStepsBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω) π :=
+  (Env.CallerKillStepsBelowP.of_facts k hD hf hX hres).plain
 
 /-! ### The run form of the carried kill-steps
 
@@ -623,20 +659,20 @@ theorem Env.lftDead_run {Ξ : BC.LftCtx} {Ω : Env} {α : Option Lifetime}
 /-- Proof-only: the clauses below the projections of `π` in the frames below the current one,
     at every depth, in the state `Ω'` a step from `Ω` reaches, for the tracked sets of the carry
     from `Ω`. -/
-def Env.KillCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
-    (Ω Ω' : Env) (π : Path) : Prop :=
-  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
+def Env.KillCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
+    (Ξ : BC.LftCtx) (Ω Ω' : Env) (π : Path) : Prop :=
+  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L k \ Φ k →
     Env.CallerKillSteps D Δ Ξ.thaw F (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) →
     ∀ π' : Path, π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       Env.CallerKillStepsBelow D Δ (Env.hctx Ξ Ω).thaw F Ω.hidden (Env.outFrames^[k] Ω') π'
 
 /-- **The carry across a step made of one lowering write**, given the clauses below it, the run
     context `Env.hctx Ξ` being kept. -/
-theorem Env.KillStepsCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.KillStepsCarry.one_write {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π) :
-    Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk => by
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π) :
+    Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k F hF hk => by
   have hin' := hin k F hF hk
   exact Env.KillStepsOutside.ofRun hK
     (Env.CallerKillSteps.iterate_write k hr hw (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
@@ -644,14 +680,14 @@ theorem Env.KillStepsCarry.one_write {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
 
 /-- **The carry across a step made of two lowering writes**, the first one writing no mutable
     borrow, given the clauses below the second one. -/
-theorem Env.KillStepsCarry.two_writes {L : Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+theorem Env.KillStepsCarry.two_writes {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
     {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value} (hr₀ : EnvRead Ω π₀ old₀)
     (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hsub₀ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₀.toBC old₀.toBC)
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Ξ Ω Ω' π₁) :
-    Env.KillStepsCarry D Δ L Ξ Ω Ξ Ω' := fun k F hF hk => by
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π₁) :
+    Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k F hF hk => by
   have hin' := hin k F hF hk
   have h₁ := Env.CallerKillSteps.iterate_write k hr₀ hw₀
     (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω))

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -453,6 +454,62 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       rw [← Env.consAnonList_bindings_getElem?_held hlt]
       rw [hpos] at hb ⊢
       exact hb
+  /- FKS v2 (design v17.1 lemma 27): the pop keeps every position and value; a subject borrow of
+     the popped environment is one of the source at the same path. -/
+  have hsubj : ∀ {π : Path} {α₀ : Lifetime},
+      Env.FksSubject Γ (Env.consAnonList held Ω.popFrame) π α₀ →
+      Env.FksSubject Γ (Env.consAnonList held Ω) π α₀ := by
+    intro π α₀ hc
+    unfold Env.FksSubject at hc ⊢
+    rw [hP, hhid] at hc
+    rcases hc with hh | ⟨ho, hf⟩
+    · exact Or.inl hh
+    · refine Or.inr ⟨?_, hf⟩
+      rw [consAnonList_popFrame] at ho
+      exact (curFrame_length_le_popFrame _).trans ho
+  have hnvO : ∀ {π : Path}, (Env.consAnonList held Ω.popFrame).OutsideCurFrame π →
+      ¬ (Env.consAnonList held Ω.popFrame).VisiblePath π →
+      ¬ (Env.consAnonList held Ω).VisiblePath π := by
+    intro π ho hnv hvis
+    rw [consAnonList_popFrame] at hnv ho
+    obtain ⟨x, v, hget, hvv⟩ := hvis
+    exact hnv ⟨x, v, popFrame_getElem?_outside ((curFrame_length_le_popFrame _).trans ho)
+      hget, hvv⟩
+  have hfks2 : Env.FrozenKillStepsHeld2 D Δ Γ held.length (Env.consAnonList held Ω.popFrame) := by
+    refine h.fks2.transport' hW ?_ ?_
+    · intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
+      have hr₀ := (read_of_values_eq hv).mp hr
+      have hc₀ := hsubj hc
+      refine ⟨π, w, hr₀, rfl, ?_, hc₀, fun hi => ?_, fun hl => ?_⟩
+      · intro hvis
+        rcases hc with hh | ⟨ho, -⟩
+        · rw [hP, hhid] at hh
+          obtain ⟨hh, hnp⟩ := Finset.mem_sdiff.mp hh
+          exact hnp (Env.HiddenPinned.mem_prot_of_visible h.hiddenPinned hr₀ hvis
+            (List.mem_toFinset.mp hh))
+        · exact hnvO ho hnv hvis
+      · exact Env.InsideFoldedHidingChain.of_prefixReads
+          (fun Q e S _ _ _ _ _ _ _ _ hP' hrQ => ⟨Q, e, S, hP', (read_of_values_eq hv).mpr hrQ⟩)
+          (fun η hη => by simpa only [Env.chain_congr hhid (anchors_of_values_eq hv)] using hη) hi
+      · rcases hl with hl | hl | ⟨hh, hl | hl⟩
+        · exact .inl (Env.InsideFoldedNotHiding.of_reads
+            (fun hρ => (read_of_values_eq hv).mp hρ) (fun ⟨x, v, hget, hvv⟩ =>
+              ⟨x, v, popFrame_named_getElem? (consAnonList_popFrame held Ω ▸ hget), hvv⟩) hl)
+        · obtain ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hQ, hlt, hb, hvf, hrf, hη,
+            hυ, hvυ⟩ := hl
+          refine .inr (.inl ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hQ, hlt, ?_, hvf,
+            (read_of_values_eq hv).mp hrf, hη, hυ, hvυ⟩)
+          rw [← Env.consAnonList_bindings_getElem?_held hlt]
+          exact hb
+        · refine .inr (.inr ⟨by rw [← hhid]; exact hh, .inl ?_⟩)
+          obtain ⟨x, v, hget, hrv⟩ := hl
+          exact ⟨x, v, popFrame_named_getElem? (consAnonList_popFrame held Ω ▸ hget), hrv⟩
+        · refine .inr (.inr ⟨by rw [← hhid]; exact hh, .inr ?_⟩)
+          exact hl.of_bindings fun i hi => Env.consAnonList_bindings_getElem?_held hi
+    · intro π ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh
+      refine ⟨π, w, (read_of_values_eq hv).mp hr, rfl, hnvO ho hnv, ?_, by rwa [← hhid]⟩
+      rw [consAnonList_popFrame] at ho
+      exact (curFrame_length_le_popFrame _).trans ho
   have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω.popFrame) :=
     h.varFrozen.of_payloads_eq (by
       have := congrArg (List.map Call.varPayloads) hv
@@ -471,7 +528,11 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       (id (Env.hctx_congr (fun _ => by rw [hhid])
         (fun _ => by rw [anchors_of_values_eq hv]))),
     h.anchorsContained.of_subset (fun a => by rw [hhid])
-      (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals⟩
+      (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals,
+      h.hiddenPinned2.of_named (fun x v hm => .inl (hnamed x v hm)) (fun a ha => by rwa [hhid] at ha)
+        (fun a ha => by rwa [hhid]) (fun p hp => by rwa [anchors_of_values_eq hv]) subset_rfl,
+      h.anchorsAcyclic.of_anchors fun p hp => by rwa [anchors_of_values_eq hv] at hp,
+      Env.FrozenKillSteps2W.ofReal hfks2⟩
   exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
     (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
       (fun _ => by rw [anchors_of_values_eq hv])))

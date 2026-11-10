@@ -47,10 +47,14 @@ structure Env.SimInvariantPending (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   hiddenWf : Env.HiddenWf Γ Ω
   hiddenPinnedPending : Ω.HiddenPinnedPending Γ
   pinnedLinks : Env.PinnedLinks D Δ Γ Ω
-  frozenKillSteps : Env.FrozenKillSteps D Δ Γ Ω
+  frozenKillSteps : Env.FrozenKillStepsV1 D Δ Γ Ω
   outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ Ω
   anchorsContained : Env.AnchorsContained Γ Ω
   varFrozen : Env.VarPayloadsFrozen Γ Ω
+  /-- `anchors_acyclic(Ω)` (L10), behind the stage-7 alias until S7d. -/
+  anchorsAcyclic : Env.AnchorsAcyclicW Ω
+  /-- `frozen_kill_steps`, v2, behind the FKS v2 alias until the flip. -/
+  frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ 0 Ω
 
 /-- `hidden_pinned` leaves no pin pending. -/
 theorem Env.HiddenPinned.pending {Ω : Env} (hp : Ω.HiddenPinned Γ) :
@@ -106,7 +110,8 @@ theorem Env.HiddenPinnedPending.hiddenPinnedW {Ω : Env} (hp : Ω.HiddenPinnedPe
 theorem Env.SimInvariant.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω) : Env.SimInvariantPending D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, Env.HiddenPinned.pending h.hiddenPinned,
-    h.pinnedLinks, h.frozenKillSteps.1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen⟩
+    h.pinnedLinks, h.frozenKillSteps.1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen,
+    h.anchorsAcyclic, h.frozenKillSteps2⟩
 
 /-- `sim_inv` once `hidden_pinned` holds again. -/
 theorem Env.SimInvariantPending.toSimInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -114,7 +119,15 @@ theorem Env.SimInvariantPending.toSimInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} 
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
-    h.varFrozen⟩
+    h.varFrozen, Env.HiddenPinned2W.intro, h.anchorsAcyclic, h.frozenKillSteps2⟩
+
+/-- `sim_inv` once `hidden_pinned` holds again, with L7.2 supplied on its real body. -/
+theorem Env.SimInvariantPending.toSimInvariant2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
+    (hp2 : Env.HiddenPinned2 Γ Ω) : Env.SimInvariant D Δ Γ [] Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
+    Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
+    h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/

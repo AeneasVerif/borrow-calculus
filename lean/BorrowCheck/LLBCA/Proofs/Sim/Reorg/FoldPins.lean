@@ -335,19 +335,20 @@ theorem Env.endable_toBC_of_withSymbols {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 /-- **Policy P's pins**, by induction on the number of dead mutable borrows: while a visible
     dead mutable borrow of the current frame has its initial lifetime in `γ⃗`, pin it. -/
 theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
-    (hh : HideCtx Γ γs) :
+    (hh : HideCtx Γ γs) (A : Lifetime → Prop) :
     ∀ (n : Nat) (Ω : Env), Ω.deadMbCount = n →
       Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Endable D Δ.toBC Γ Ω.toBC →
       ∃ Ω₁, Reorg D Δ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ ∧
         Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-        Env.DeadVisiblePinned γs Ω₁ := by
+        Env.DeadVisiblePinnedP A Ω₁ ∧ Ω₁.hidden = Ω.hidden ∧
+        ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro Ω hn hinv hend
-  by_cases hdone : Env.DeadVisiblePinned γs Ω
-  · exact ⟨Ω, .refl, hinv, rfl, hdone⟩
-  · simp only [Env.DeadVisiblePinned, not_forall, not_not] at hdone
+  by_cases hdone : Env.DeadVisiblePinnedP A Ω
+  · exact ⟨Ω, .refl, hinv, rfl, hdone, rfl, fun _ => Iff.rfl⟩
+  · simp only [Env.DeadVisiblePinnedP, not_forall, not_not] at hdone
     obtain ⟨π, ℓ, α₀, τ_p_0, τ_p, v_c, hr, hvis, hcur, hγ⟩ := hdone
     obtain ⟨x, root, hget, hva⟩ := hvis
     have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -399,8 +400,12 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       hinv.pinDeadMutBorrow hget hrr (.of_visibleAlong hva)
         (hsub.mono (Env.extend_le_hctx _ _)) hw (.inl hlt)
     have hlt' := EnvWrite.deadMbCount_pin hget hrr hw
-    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hdvp⟩ :=
+    have hhid₁ : (Ω.update π.pos out).hidden = Ω.hidden :=
+      EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
+    have hanc₁ := hw.anchors_iff_of_folds hr (by simp [Value.folds])
+    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hdvp, hhid₂, hanc₂⟩ :=
       ih _ (hn ▸ hlt') _ rfl hinv₁ (hto₁ ▸ hend)
-    exact ⟨Ω₁, hr₁.trans hr₂, hinv₂, hto₂.trans hto₁, hdvp⟩
+    exact ⟨Ω₁, hr₁.trans hr₂, hinv₂, hto₂.trans hto₁, hdvp, hhid₂.trans hhid₁,
+      fun p => (hanc₂ p).trans (hanc₁ p)⟩
 
 end BorrowCheck.LLBCA

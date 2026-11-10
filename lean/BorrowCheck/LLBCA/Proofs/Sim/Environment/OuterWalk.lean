@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.CyclicRevealed
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
 
 /-!
 # The outer-frame P7d′ walk (`reports/bc3-hcs-design-v16.md` §6.7)
@@ -47,13 +48,26 @@ def Value.activatedContent : Value → Option Value
   | .activatedResLoan _ _ _ _ _ v => some v
   | _ => none
 
+/-- Proof-only: the content a fake mutable loan or a shared loan wraps, at `loan`, outside any
+    forgettability source: the content FML-Dead-Left / SL-Dead-Left unwrap. -/
+def Value.plainWrapped : Value → Option Value
+  | .fakeMutLoan _ v => some v
+  | .shrLoan _ _ _ v => some v
+  | _ => none
+
 /-- Proof-only: `v'` has the children positions and the forgettability sources of `v`, the
-    children at forgettability sources are kept, and no hard initial lifetime is added. -/
+    children at forgettability sources are kept, and no hard initial lifetime is added. It also
+    keeps the constructor, the fold header and the node's own initial lifetimes
+    (`reports/bc3-g3-refute.md`, w1 Round 26, (H1)): a retargeting step creates no typed
+    container, moves no folded value's hidden lifetimes and keeps a borrow's `α₀`. -/
 structure Value.WalkShape (v v' : Value) : Prop where
   child : ∀ e, (v.childAt e).isSome = (v'.childAt e).isSome
   source : ∀ e, v.forgetSourceAt e = none ↔ v'.forgetSourceAt e = none
   keep : ∀ e c, v.forgetSourceAt e ≠ none → v.childAt e = some c → v'.childAt e = some c
   hard : v'.hardInitLfts ⊆ v.hardInitLfts
+  ctor : v'.ctorIdx = v.ctorIdx
+  fold : v'.foldInfo.map (fun i => (i.1, i.2.1)) = v.foldInfo.map (fun i => (i.1, i.2.1))
+  init : v'.ownInitLfts = v.ownInitLfts
 
 /-- Proof-only: `v'` is `v` rewritten along paths ending at forgettability sources (§6.7): every
     node is unchanged (`same`), or is a new forgettability-source node with no hard initial
@@ -61,7 +75,10 @@ structure Value.WalkShape (v v' : Value) : Prop where
     shape and has its children outside forgettability sources rewritten in turn (`node`), or is
     a fresh visible shared loan wrapping a rewritten node (`wrapSL`, Subtype-SharedLoan-Right
     materialization), or is an activated reserved borrow or loan opened into its rewritten
-    content (`open`). `Type`-valued, so that a walk is a witness to recurse on. -/
+    content (`open`). The wrappers and unwrappers of an inner subtyping (w1 Round 33) are
+    `wrapBot` (Subtype-Bot), `wrapFML` (FML-Right), and `unwrap` (FML-Dead-Left / SL-Dead-Left), each
+    carrying the inner walk, so that walks compose along `transRule`. `Type`-valued, so that a
+    walk is a witness to recurse on. -/
 inductive Value.WalkTree : Value → Value → Type
   | same (v : Value) : Value.WalkTree v v
   | stop {v v' : Value} : v'.IsForgetSourceNode → v'.hardInitLfts ⊆ v.hardInitLfts →
@@ -73,6 +90,12 @@ inductive Value.WalkTree : Value → Value → Type
   | wrapSL {v w' : Value} (ℓ : LoanId) (α : Option Lifetime) : Value.WalkTree v w' →
       Value.WalkTree v (.shrLoan true ℓ α w')
   | «open» {v c c' : Value} : v.activatedContent = some c → Value.WalkTree c c' →
+      Value.WalkTree v c'
+  | wrapBot {v w' : Value} (τ : BC.Value) : Value.WalkTree v w' →
+      Value.WalkTree v (.bot (some w') τ)
+  | wrapFML {v w' : Value} (α : Option Lifetime) : Value.WalkTree v w' →
+      Value.WalkTree v (.fakeMutLoan α w')
+  | unwrap {v c c' : Value} : v.plainWrapped = some c → Value.WalkTree c c' →
       Value.WalkTree v c'
 
 /-- The pre-state positions a walk crosses or reaches: the nodes at which it uses `node`,
@@ -93,6 +116,18 @@ inductive Value.WalkTree.Crossed : {v v' : Value} → Value.WalkTree v v' → Pa
       Crossed (.open h t) []
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTree c c'}
       {P : PathElems} : Crossed t P → Crossed (.open h t) (.loan :: P)
+  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} {P : PathElems} :
+      Crossed t P → Crossed (.wrapBot τ t) P
+  | wrapBotSelf {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} :
+      Crossed (.wrapBot τ t) []
+  | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTree v w'} {P : PathElems} :
+      Crossed t P → Crossed (.wrapFML α t) P
+  | wrapFMLSelf {v w' : Value} {α : Option Lifetime} {t : Value.WalkTree v w'} :
+      Crossed (.wrapFML α t) []
+  | unwrapSelf {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTree c c'} :
+      Crossed (.unwrap h t) []
+  | unwrap {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTree c c'}
+      {P : PathElems} : Crossed t P → Crossed (.unwrap h t) (.loan :: P)
 
 /-- A post-state path `P'` that reaches, through the walk, an unchanged subtree, and the
     pre-state path `P` it comes from. -/
@@ -107,10 +142,20 @@ inductive Value.WalkTree.Unchanged : {v v' : Value} → Value.WalkTree v v' → 
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.wrapSL ℓ α t) (.loan :: P') P
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTree c c'}
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.open h t) P' (.loan :: P)
+  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} {P' P : PathElems} :
+      Unchanged t P' P → Unchanged (.wrapBot τ t) (.bot :: P') P
+  | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTree v w'} {P' P : PathElems} :
+      Unchanged t P' P → Unchanged (.wrapFML α t) (.loan :: P') P
+  | unwrap {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTree c c'}
+      {P' P : PathElems} : Unchanged t P' P → Unchanged (.unwrap h t) P' (.loan :: P)
 
 theorem Value.activatedContent_childAt {v c : Value} (h : v.activatedContent = some c) :
     v.childAt .loan = some c ∧ v.forgetSourceAt .loan = none := by
   cases v <;> simp_all [Value.activatedContent, Value.childAt, Value.forgetSourceAt]
+
+theorem Value.plainWrapped_childAt {v c : Value} (h : v.plainWrapped = some c) :
+    v.childAt .loan = some c ∧ v.forgetSourceAt .loan = none := by
+  cases v <;> simp_all [Value.plainWrapped, Value.childAt, Value.forgetSourceAt]
 
 /-- An unchanged post-state node is read, in the pre-state, at the pre-state path. -/
 theorem Value.WalkTree.Unchanged.read {v v' : Value} {t : Value.WalkTree v v'}
@@ -129,6 +174,13 @@ theorem Value.WalkTree.Unchanged.read {v v' : Value} {t : Value.WalkTree v v'}
       exact ih hr'
   | @«open» _ c _ h _ _ _ _ ih =>
       exact Read.cons_iff.mpr ⟨c, (Value.activatedContent_childAt h).1, ih hr⟩
+  | wrapBot _ ih | wrapFML _ ih =>
+      obtain ⟨d, hd, hr'⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hd
+      subst hd
+      exact ih hr'
+  | @unwrap _ c _ h _ _ _ _ ih =>
+      exact Read.cons_iff.mpr ⟨c, (Value.plainWrapped_childAt h).1, ih hr⟩
 
 /-- An unchanged post-state path crosses no more forgettability sources than its pre-state
     path. -/
@@ -144,6 +196,13 @@ theorem Value.WalkTree.Unchanged.forgetFree {v v' : Value} {t : Value.WalkTree v
   | wrapSL _ ih => exact ih (hff.2 _ rfl)
   | @«open» _ c _ h _ _ _ _ ih =>
       obtain ⟨hc, hs⟩ := Value.activatedContent_childAt h
+      refine ⟨hs, fun d hd => ?_⟩
+      obtain rfl : d = c := Option.some.inj (hd.symm.trans hc)
+      exact ih hff
+  | wrapBot _ _ => exact absurd hff.1 (by simp [Value.forgetSourceAt])
+  | wrapFML _ ih => exact ih (hff.2 _ rfl)
+  | @unwrap _ c _ h _ _ _ _ ih =>
+      obtain ⟨hc, hs⟩ := Value.plainWrapped_childAt h
       refine ⟨hs, fun d hd => ?_⟩
       obtain rfl : d = c := Option.some.inj (hd.symm.trans hc)
       exact ih hff
@@ -268,7 +327,7 @@ theorem Value.WalkTree.Crossed.eq_resLoan_of_hard {v v' : Value} {t : Value.Walk
       v = .resLoan true ℓ α₀ α τ_p c vis β₀ β τ_f τs := by
   generalize hQ : e :: P = Q at hcr
   induction hcr with
-  | stop | node | wrapSLSelf | openSelf => cases hQ
+  | stop | node | wrapSLSelf | openSelf | wrapBotSelf | wrapFMLSelf | unwrapSelf => cases hQ
   | @child _ _ _ _ _ c _ hs hc _ _ _ =>
       cases hQ
       obtain ⟨he, ℓ, α₀, α, τ_p, vis, β₀, β, τ_f, τs, hx⟩ :=
@@ -277,6 +336,9 @@ theorem Value.WalkTree.Crossed.eq_resLoan_of_hard {v v' : Value} {t : Value.Walk
   | wrapSL _ ih => exact ih ha hQ
   | @«open» v _ _ h _ _ _ _ =>
       cases v <;> simp_all [Value.activatedContent, Value.hardInitLfts]
+  | wrapBot _ ih | wrapFML _ ih => exact ih ha hQ
+  | @unwrap v _ _ h _ _ _ _ =>
+      cases v <;> simp_all [Value.plainWrapped, Value.hardInitLfts]
 
 /-- A cover of a node on a forget-free path that is not frozen descends one step: either it lies
     strictly below the node `x` at the head of the path, or `x` itself is the cover and its child
@@ -333,6 +395,19 @@ theorem Value.WalkTree.cover {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
       exact ⟨.loan :: Q₁, Q₂, w, by rw [hQ]; rfl, Read.cons_iff.mpr ⟨_, rfl, hw⟩, hf⟩
   | @«open» x c _ h _ _ _ _ ih =>
       obtain ⟨hc, hs⟩ := Value.activatedContent_childAt h
+      obtain ⟨d, hd, hr'⟩ := Read.cons_iff.mp hr
+      obtain rfl : c = d := Option.some.inj (hc.symm.trans hd)
+      obtain ⟨Α', hwf'⟩ := hwf.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+      exact ih hwf' (hah.child hs hc) (hff.2 c hc) hr'
+        (Value.cover_step hD hwf hah hs hc hr' hnf hcov)
+  | wrapBot _ ih =>
+      obtain ⟨Q₁, Q₂, w, hQ, hw, hf⟩ := ih hwf hah hff hr hcov
+      exact ⟨.bot :: Q₁, Q₂, w, by rw [hQ]; rfl, Read.cons_iff.mpr ⟨_, rfl, hw⟩, hf⟩
+  | wrapFML _ ih =>
+      obtain ⟨Q₁, Q₂, w, hQ, hw, hf⟩ := ih hwf hah hff hr hcov
+      exact ⟨.loan :: Q₁, Q₂, w, by rw [hQ]; rfl, Read.cons_iff.mpr ⟨_, rfl, hw⟩, hf⟩
+  | @unwrap x c _ h _ _ _ _ ih =>
+      obtain ⟨hc, hs⟩ := Value.plainWrapped_childAt h
       obtain ⟨d, hd, hr'⟩ := Read.cons_iff.mp hr
       obtain rfl : c = d := Option.some.inj (hc.symm.trans hd)
       obtain ⟨Α', hwf'⟩ := hwf.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
@@ -403,6 +478,38 @@ theorem Value.WalkTree.classify {v v' : Value} (t : Value.WalkTree v v') :
       rcases ih hr hff with ⟨P, hU⟩ | ⟨Q, x, hcr, hx, hffQ, hsub⟩
       · exact .inl ⟨.loan :: P, .open hU⟩
       · refine .inr ⟨.loan :: Q, x, .open hcr, Read.cons_iff.mpr ⟨c, hc, hx⟩,
+          ⟨hs, fun d hd => ?_⟩, hsub⟩
+        obtain rfl : c = d := Option.some.inj (hc.symm.trans hd)
+        exact hffQ
+  | @wrapBot v w' τ t ih =>
+      intro P' u' hr hff
+      cases P' with
+      | nil =>
+          obtain rfl : u' = .bot (some w') τ := Read.det hr (.base rfl rfl)
+          exact .inr ⟨[], v, .wrapBotSelf, .base rfl rfl, trivial, by simp [Value.hardInitLfts]⟩
+      | cons e Q' =>
+          obtain ⟨c', hc', -⟩ := Read.cons_iff.mp hr
+          cases e <;> simp only [Value.childAt, reduceCtorEq] at hc'
+          exact absurd hff.1 (by simp [Value.forgetSourceAt])
+  | @wrapFML v w' α t ih =>
+      intro P' u' hr hff
+      cases P' with
+      | nil =>
+          obtain rfl : u' = .fakeMutLoan α w' := Read.det hr (.base rfl rfl)
+          exact .inr ⟨[], v, .wrapFMLSelf, .base rfl rfl, trivial, by simp [Value.hardInitLfts]⟩
+      | cons e Q' =>
+          obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+          cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc'
+          subst hc'
+          rcases ih hr' (hff.2 _ rfl) with ⟨P, hU⟩ | ⟨Q, x, hcr, hx, hffQ, hsub⟩
+          · exact .inl ⟨P, .wrapFML hU⟩
+          · exact .inr ⟨Q, x, .wrapFML hcr, hx, hffQ, hsub⟩
+  | @unwrap v c c' h t ih =>
+      intro P' u' hr hff
+      obtain ⟨hc, hs⟩ := Value.plainWrapped_childAt h
+      rcases ih hr hff with ⟨P, hU⟩ | ⟨Q, x, hcr, hx, hffQ, hsub⟩
+      · exact .inl ⟨.loan :: P, .unwrap hU⟩
+      · refine .inr ⟨.loan :: Q, x, .unwrap hcr, Read.cons_iff.mpr ⟨c, hc, hx⟩,
           ⟨hs, fun d hd => ?_⟩, hsub⟩
         obtain rfl : c = d := Option.some.inj (hc.symm.trans hd)
         exact hffQ

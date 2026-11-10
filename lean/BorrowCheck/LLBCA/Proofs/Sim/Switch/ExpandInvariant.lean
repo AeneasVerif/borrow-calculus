@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 
@@ -2396,6 +2397,58 @@ theorem Value.VisibleAlong.of_expandFn {s : SymbolId} {c : Bool} {v y : Value} {
         subst hww
         exact Value.visibleAlong_cons.mpr ⟨w', hw', ih hr hvc⟩
 
+theorem Value.revealableChildAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem)
+    (hv : ∀ b' w τ_i_0 τ, v ≠ .ifThenElse s b' w τ_i_0 τ) :
+    (v.expandFn s b).revealableChildAt e = (v.revealableChildAt e).map (Value.expandFn s b) := by
+  by_cases ha : ∃ a b₁ c d u, v = .activatedResBorrow a b₁ c d u
+  · obtain ⟨a, b₁, c, d, u, rfl⟩ := ha
+    cases e <;> simp [Value.expandFn, Value.revealableChildAt, Value.upToFoldedChildAt]
+  · have ha₀ : ∀ a b₁ c d u, v ≠ .activatedResBorrow a b₁ c d u :=
+      fun a b₁ c d u h => ha ⟨a, b₁, c, d, u, h⟩
+    have ha' : ∀ a b₁ c d u, v.expandFn s b ≠ .activatedResBorrow a b₁ c d u := by
+      intro a b₁ c d u h
+      cases v with
+      | ifThenElse s' b' w τ0 τ =>
+          by_cases hs : s = s'
+          · subst hs
+            exact hv _ _ _ _ rfl
+          · simp [Value.expandFn, hs] at h
+      | activatedResBorrow => exact ha₀ _ _ _ _ _ rfl
+      | bot o τ => cases o <;> simp [Value.expandFn] at h
+      | _ => simp [Value.expandFn] at h
+    rw [Value.revealableChildAt_of_ne ha', Value.revealableChildAt_of_ne ha₀,
+      Value.upToFoldedChildAt_expand s b v e hv]
+
+/-- Revealability along the translation of a path, after simplification, is revealability along
+    the path. -/
+theorem Value.RevealableAlong.of_expandFn {s : SymbolId} {c : Bool} {v y : Value}
+    {P : PathElems} (h : Read v P y)
+    (hv : (v.expandFn s c).RevealableAlong (Value.trProjs s v P)) : v.RevealableAlong P := by
+  induction P generalizing v with
+  | nil => exact Value.revealableAlong_nil _
+  | cons e P ih =>
+      obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard] at hv
+            simp only [Value.expandFn, ↓reduceIte] at hv
+            exact Value.revealableAlong_cons.mpr ⟨u, rfl, ih hr hv⟩
+        | _ => simp [Value.childAt] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw] at hv
+        obtain ⟨c', hc', hvc⟩ := Value.revealableAlong_cons.mp hv
+        rw [Value.revealableChildAt_expand s c v e hne] at hc'
+        obtain ⟨w', hw', rfl⟩ := Option.map_eq_some_iff.mp hc'
+        have hww : w' = w :=
+          Option.some.inj ((Value.childAt_of_revealableChildAt hw').symm.trans hw)
+        subst hww
+        exact Value.revealableAlong_cons.mpr ⟨w', hw', ih hr hvc⟩
+
 /-- A folded ancestor without hidden lifetimes along the translation of a path, after
     simplification, is the simplification of one along the path. -/
 theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathElems} :
@@ -2505,9 +2558,9 @@ theorem Env.outsideCurFrame_expandFn {s : SymbolId} {c : Bool} {Ω : Env} {π : 
 theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftCtx} {Ω : Env}
     (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolId} {c : Bool}
     (hg : Ω.GuardsAgree s c) (hof : Env.OuterFramesFrozen K Ω)
-    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     Env.OuterFramesFrozen K (Ω.expandFn s c) ∧ Env.HiddenPinned Γ (Ω.expandFn s c) ∧
-      Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillSteps D Δ Γ (Ω.expandFn s c) := by
+      Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillStepsV1 D Δ Γ (Ω.expandFn s c) := by
   obtain ⟨hp, hl, hf⟩ := h
   have hA : ∀ p, p ∈ (Ω.expandFn s c).anchors ↔ p ∈ Ω.anchors := fun p => by
     simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
@@ -2628,6 +2681,91 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : LftC
     rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
     exact ⟨fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hn (hα.imp_right hnh)),
       fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hs hα)⟩
+
+/-- `Env.selfrefFields_expandFn` for the held v2 body: the v2 deltas (R) and (O) over the v1 body
+    (`Env.FrozenKillStepsHeld2.of_v1_zero`). -/
+theorem Env.FrozenKillStepsHeld2.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.expandFn s c))
+    (H : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) :
+    Env.FrozenKillStepsHeld2 D Δ Γ 0 (Ω.expandFn s c) := by
+  have hA : ∀ p, p ∈ (Ω.expandFn s c).anchors ↔ p ∈ Ω.anchors := fun p => by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
+  have hD := hwal.declsWf
+  have hH := Env.hidden_expandFn s c Ω
+  refine .of_v1_zero hfks (fun π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hcond hfold hrev => ?_)
+    (fun π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, ho, hh, hfr⟩ => ?_)
+  · obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+    rw [Env.prot_congr_perm rfl hA, hH] at hcond
+    have hfold₀ : ¬ Ω.InsideFoldedHidingChain π' α₀ := by
+      refine fun hi => hfold (Env.InsideFoldedHidingChain.of_prefixReadsHeader
+        (fun η h => by
+          rwa [Env.chain_congr_perm (fun x => by rw [hH]) hA α₀])
+        (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
+      have htr := Env.trPath_append (s := s) hrQ (e :: S)
+      have hπ' : π' = (⟨π'.pos, Q⟩ : Path) ++ (e :: S) := by
+        obtain ⟨k, P⟩ := π'
+        change P = Q ++ e :: S at hP
+        subst hP
+        rfl
+      rw [← hπ'] at htr
+      have hne : ∀ b w τ_i_0 τ, Value.adt T n false αs τs υs ηs ζ φ ≠ .ifThenElse s b w τ_i_0 τ :=
+        fun _ _ _ _ h => by cases h
+      have hcons : ∃ R, Value.trProjs s (.adt T n false αs τs υs ηs ζ φ) (e :: S) = e :: R := by
+        cases hc : (Value.adt T n false αs τs υs ηs ζ φ).childAt e with
+        | none =>
+            refine ⟨S, ?_⟩
+            simp only [Value.trProjs, hc, Value.isGuard_false hne, Bool.false_and,
+              Bool.false_eq_true, ↓reduceIte]
+        | some w => exact ⟨_, Value.trProjs_cons_of_ne hne hc⟩
+      obtain ⟨R, hR⟩ := hcons
+      refine ⟨(Env.trPath s Ω ⟨π'.pos, Q⟩).projs, e, R,
+        (αs.map fun (αs, θ₀) => (αs, θ₀.expandFn s c)), τs.map (BC.Value.expandFn s c),
+        υs.map (Value.expandFn s c), ?_, ?_⟩
+      · rw [htr, hR]
+        rfl
+      · have h₁ := EnvRead.expandFn (s := s) (c := c) hrQ
+        simp only [Value.expandFn, Bool.false_eq_true, ↓reduceIte] at h₁
+        exact h₁
+    have hrev₀ : Ω.RevealablePath π' := by
+      obtain ⟨x, u, hu, hR⟩ := hrev
+      cases hry with
+      | @base root hl hread =>
+          obtain ⟨⟨b, r⟩, hbr, hlr⟩ := Option.map_eq_some_iff.mp hl
+          change r = root at hlr
+          subst hlr
+          have hbr' : Ω.bindings[π'.pos]? = some (b, r) := hbr
+          change (Ω.expandFn s c).bindings[π'.pos]? = _ at hu
+          rw [Env.expand_bindings, List.getElem?_map, hbr', Option.map_some,
+            Option.some.injEq, Prod.mk.injEq] at hu
+          obtain ⟨rfl, rfl⟩ := hu
+          have h₀ : (Env.trPath s Ω π').projs = Value.trProjs s r π'.projs := by
+            simp only [Env.trPath, hl]
+          rw [h₀] at hR
+          exact ⟨x, r, hbr', Value.RevealableAlong.of_expandFn hread hR⟩
+    have hh₀ : α₀ ∈ Ω.hidden.toFinset := (Finset.mem_sdiff.mp hcond).1
+    have ht := (H.main π' ℓ α₀ α τ_p₀_0 τ_p₀ v₀ hry
+      (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) (.inl hcond) (.inr hfold₀)).1
+      (.inr (.inr (.inr ⟨hh₀, .inl hrev₀⟩)))
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+    obtain ⟨p', P'⟩ := π'
+    have hgv : v₀.GuardsAgree s c :=
+      hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+    rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
+    exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
+  · obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+    rw [hH] at hh
+    have ht := H.outer π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ ⟨hry,
+      fun hv => hnv (Env.VisiblePath.expandFn hry hv), Env.outsideCurFrame_expandFn.mp ho,
+      hh, hfr⟩
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+    obtain ⟨p', P'⟩ := π'
+    have hgv : v₀.GuardsAgree s c :=
+      hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+    rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
+    exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
 
 theorem Value.isContentContainer_of_expandFn {s : SymbolId} {c : Bool} {y : Value}
     (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ)
@@ -2762,6 +2900,78 @@ theorem Env.VarPayloadsFrozen.expandFn {Γ : LftCtx} {Ω : Env} (s : SymbolId) (
   | bot v τ => cases v <;> simp [Value.expandFn] at hx
   | _ => simp [Value.expandFn] at hx
 
+/-- A value that blocks pinning still blocks it after simplification. -/
+theorem Value.PinBlocks.expandFn {H : Lifetime → Prop} {s : SymbolId} {c : Bool} {y : Value}
+    (hy : y.PinBlocks H) : (y.expandFn s c).PinBlocks H := by
+  cases y with
+  | bot v τ => cases v <;> simp [Value.expandFn, Value.PinBlocks]
+  | resLoan res => cases res <;> simp_all [Value.expandFn, Value.PinBlocks, Value.ownHidden,
+      Value.foldInfo]
+  | ifThenElse => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hy
+  | _ => simp_all [Value.expandFn, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+
+/-- Pinnable paths of a simplified value come from pinnable paths of the original. -/
+theorem Value.PinnableAlong.of_expandFn {H : Lifetime → Prop} {s : SymbolId} {c : Bool}
+    {v : Value} {P : PathElems}
+    (h : (v.expandFn s c).PinnableAlong H (Value.trProjs s v P)) : v.PinnableAlong H P := by
+  intro P₁ e P₂ w hP hr hblk
+  subst hP
+  by_cases hg : ∃ b w' τ_i_0 τ, w = .ifThenElse s b w' τ_i_0 τ
+  · obtain ⟨b, w', τ_i_0, τ, rfl⟩ := hg
+    simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hblk
+  · have hng : ∀ b w' τ_i_0 τ, w ≠ .ifThenElse s b w' τ_i_0 τ := fun b w' τ_i_0 τ he =>
+      hg ⟨b, w', τ_i_0, τ, he⟩
+    rw [Value.trProjs_append hr] at h
+    obtain ⟨rest, htr⟩ : ∃ rest, Value.trProjs s w (e :: P₂) = e :: rest := by
+      cases hc : w.childAt e <;> simp [Value.trProjs, hc, Value.isGuard_false hng]
+    rw [htr] at h
+    exact h _ e _ _ rfl hr.expandFn hblk.expandFn
+
+/-- Pinnable paths of the simplified environment come from pinnable paths of the original. -/
+theorem Env.PinnablePath.of_expandFn {s : SymbolId} {c : Bool} {Ω : Env} {α₀ : Lifetime}
+    {π : Path} (h : (Ω.expandFn s c).PinnablePath α₀ (Env.trPath s Ω π)) :
+    Ω.PinnablePath α₀ π := by
+  obtain ⟨x, root', hb', hp⟩ := h
+  rw [Env.trPath_pos, Env.expand_bindings, List.getElem?_map] at hb'
+  obtain ⟨⟨b, root⟩, hroot, he⟩ := Option.map_eq_some_iff.mp hb'
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hroot]
+  have hc : (Ω.expandFn s c).chain α₀ = Ω.chain α₀ :=
+    Env.chain_congr (Env.hidden_expandFn s c Ω)
+      (by simp [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map,
+        Value.folds_expandFn]) α₀
+  refine ⟨x, root, hroot, Value.PinnableAlong.of_expandFn (s := s) (c := c) ?_⟩
+  have hpr : (Env.trPath s Ω π).projs = Value.trProjs s root π.projs := by
+    simp only [Env.trPath, hl]
+  rw [hpr, hc] at hp
+  exact hp
+
+/-- **L7.2 across simplification**: borrows of the simplified environment come from borrows of
+    the original with the same loan and initial lifetime; the hidden lifetimes and anchor pairs
+    are unchanged. -/
+theorem Env.HiddenPinned2.expandFn {Γ : BC.LftCtx} {Ω : Env} (s : SymbolId) (c : Bool)
+    (h : Env.HiddenPinned2 Γ Ω) : Env.HiddenPinned2 Γ (Ω.expandFn s c) := by
+  intro π ℓ α₀ α τ_p_0 τ_p w hr hpin hα₀
+  obtain ⟨π', y, hr', hx, hng, rfl⟩ := EnvRead.of_expand hr
+  have hP : Env.prot Γ Ω = Env.prot Γ (Ω.expandFn s c) :=
+    Env.prot_congr rfl (Env.hidden_expandFn s c Ω).symm
+      (by simp [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map,
+        Value.folds_expandFn])
+  rw [← hP]
+  rw [Env.hidden_expandFn] at hα₀
+  cases y with
+  | mutBorrow ℓ' α₀' α' τ₀' τ' w' =>
+      simp only [Value.expandFn, Value.mutBorrow.injEq] at hx
+      obtain ⟨rfl, rfl, -, -, -, -⟩ := hx
+      exact h π' ℓ α₀ α' τ₀' τ' w' hr' hpin.of_expandFn hα₀
+  | ifThenElse s' b' w' τ₀ τ =>
+      by_cases hs : s' = s
+      · subst hs; exact (hng b' w' τ₀ τ rfl).elim
+      · simp [Value.expandFn, Ne.symm hs] at hx
+  | bot v τ => cases v <;> simp [Value.expandFn] at hx
+  | _ => simp [Value.expandFn] at hx
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -2777,7 +2987,15 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   refine Env.SimInvariant.PreFlip.toSimV (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
-    ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    Env.HiddenPinned2W.ofReal (by
+      simpa [Env.consAnonList] using
+        (show Env.HiddenPinned2 Γ Ω by
+          simpa [Env.consAnonList] using hinv.hiddenPinned2.real).expandFn s c),
+    hinv.anchorsAcyclic.of_folds_subset fun f hf => by
+      simpa [Env.consAnonList_nil, Env.folds, Env.expand_bindings, List.flatMap_map,
+        Value.folds_expandFn] using hf,
+    Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.expandFn hwal hg hfks hinv.fks2)⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillStepsV
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealEndOrc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCover
@@ -200,30 +201,128 @@ def Env.GiveBackCover (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : Lis
       ¬ root.VisibleAlong π_w.projs ∧
         ((∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ X) ∨ v_w.EscapedAt root π_w.projs)
 
-/-- **The clauses below the moving site of a give-back, from the cover of its receiving loan**
-    (`reports/bc3-assess-container-fks.md` §Q5). The moving step writes `new` (below `v_w` in
-    BC) at the place `π_w` of the loan `v_w` of `Ω₁`, reaching `Ω'`. A tracked mutable borrow of
-    the written content, in the frames at depth `k`, has its kill-step at its current lifetime:
-    - in an anonymous binding, from its droppability;
-    - below a forgettability source above the loan, from the source's local WF;
-    - otherwise the loan lies below a typed container at a visible path. For a PMB/CMB/folded
-      container, `outer_revealed_covered` (`horc`) gives a cover of the loan with a forgettable
-      BC view; the written cover is below it (`Write.subtype_back_le`), hence forgettable
-      (Forgettable-Subtype), and so is the cover itself (`transportForgettableBackward`).
-    From a forgettable context, `Forgettable.killStep_or_blocked` gives the kill-step, through the
-    PMB/CMB contents and the unanchored folds on the way; the killed form follows by
-    `HasType.kill_le`, and the live form when the current lifetime is `∅`. -/
-private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Finset Lifetime}
-    {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
+/-- Proof-only: every mutable borrow of `v` lies below a forgettability source of `v` (the
+    written value of ReorgEnd-ReservedBorrow-Cyclic: its content is below a cyclic reserved
+    loan). -/
+def _root_.BorrowCheck.LLBCA.Value.MutBorrowsSourced (v : Value) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value), Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ v.ForgetFreeAlong S
+
+/-- A node other than a mutable borrow whose children have their mutable borrows below
+    forgettability sources has its own below forgettability sources. -/
+theorem _root_.BorrowCheck.LLBCA.Value.MutBorrowsSourced.of_children {v : Value}
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hch : ∀ e d, v.childAt e = some d → d.MutBorrowsSourced) : v.MutBorrowsSourced := by
+  intro S ℓ α₀ α τ_p_0 τ_p w hr hff
+  cases S with
+  | nil => exact hmb ℓ α₀ α τ_p_0 τ_p w (Read.det hr (.base rfl rfl)).symm
+  | cons e S =>
+      obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hr
+      exact hch e d hd S ℓ α₀ α τ_p_0 τ_p w hdS (hff.2 d hd)
+
+/-- The mutable borrows of a forgettability source's content lie below it. -/
+theorem _root_.BorrowCheck.LLBCA.Value.MutBorrowsSourced.of_sources {v : Value}
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hsrc : ∀ e d, v.childAt e = some d → v.forgetSourceAt e ≠ none) : v.MutBorrowsSourced := by
+  intro S ℓ α₀ α τ_p_0 τ_p w hr hff
+  cases S with
+  | nil => exact hmb ℓ α₀ α τ_p_0 τ_p w (Read.det hr (.base rfl rfl)).symm
+  | cons e S =>
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hr
+      exact hsrc e d hd hff.1
+
+/-- Proof-only: **the kind of a moving step of the cleanup run** writing `new` at `π_w` over the
+    node `v_w` of `Ω₁`: a give-back into a loan covered by `outer_revealed_covered`, or a write
+    whose mutable borrows lie below forgettability sources of the written value. The other moving
+    steps (MB-Keep, the cyclic conversions) carry the clauses below their site from the source's
+    (`EndCarry.lean`, `CyclicConvert.lean`). -/
+def Env.MovingWrite (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : List Lifetime)
+    (Ω₁ : Env) (π_w : Path) (v_w new : Value) : Prop :=
+  Env.GiveBackCover D Δ Ξ X Ω₁ π_w v_w ∨ new.MutBorrowsSourced
+
+/-- Proof-only (`reports/bc3-hcs-design-v17.md` R5.2 (b)): every type-variable payload of `Ω`,
+    anywhere, is frozen in the caller frozen set `Φ k` of every depth `k`. -/
+def Env.VarFrozenAt (Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ (k : Nat) (b : Binder × Value), b ∈ Ω.bindings → ∀ {P : PathElems} {name : String} {w : Value},
+    Read b.2 P (.var name w) → w.Frozen (Env.frozenCtx (Φ k))
+
+/-- `var_frozen` in a context `Γ₀` gives `Env.VarFrozenAt` at the constant family `Γ₀.frozen`. -/
+theorem Env.VarFrozenAt.of_const {Γ₀ : BC.LftCtx} {Ω : Env}
+    (h : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    Env.VarFrozenAt (fun _ => Γ₀.frozen) Ω :=
+  fun _ b hb _ _ _ hr => Value.Frozen.mono (Γ := Γ₀) (fun _ ha => ha) (h b hb hr)
+
+/-- **A mutable borrow below a var payload is not tracked**: both its initial and its current
+    lifetime are in the caller frozen set of every depth. -/
+theorem Env.VarFrozenAt.mutBorrow_frozen {Φ : Nat → Finset Lifetime} {Ω : Env}
+    (h : Env.VarFrozenAt Φ Ω) (k : Nat) {b : Binder × Value} (hb : b ∈ Ω.bindings)
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} (hr : Read b.2 P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hm : PathElem.var ∈ P) :
+    α₀ ∈ Φ k ∧ ∀ a, α = some a → a ∈ Φ k := by
+  obtain ⟨Q, R, name, payload, hQ, hR, -⟩ := hr.var_ancestor hm
+  have hf := (h k b hb hQ).read hR
+  simp only [Value.Frozen] at hf
+  refine ⟨hf.1, fun a ha => ?_⟩
+  subst ha
+  exact hf.2.1
+
+/-- Proof-only: the killed form the cover route of `Env.CallerContainerBelow.of_write_core` leaves
+    open, for a borrow of a live current lifetime below the moving site (`π'` at depth `k`, in the
+    binding `root` before and `root'` after): below a var payload or an anchored ADT value from its
+    forgettable context, or when the loan given back into lies below a var payload. Only the
+    borrows tracked against the caller frozen set `Φk` of depth `k` ask it
+    (`reports/bc3-hcs-design-v17.md` R5.2 (c)): one of their initial and current lifetimes is not
+    in `Φk`. -/
+def Env.ContainerKillResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : List Lifetime)
+    (Φk : Finset Lifetime) (k : Nat) (Ω₁ Ω' : Env) (π' : Path) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w root root' : Value),
+    (Env.outFrames^[k] Ω₁).lookup π'.pos = some root →
+    (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
+    Read root' (π'.projs ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α ≠ none →
+    (α₀ ∉ Φk ∨ ∃ a, α = some a ∧ a ∉ Φk) →
+    ((∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
+        π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
+        Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+        ((∃ name, y = .var name d) ∨
+          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)) ∨
+      (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
+        π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
+        ∃ name, y = .var name c)) →
+    HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p
+
+/-- Proof-only: the live form below the moving site, or a pending `Pd`, for the borrows that ask
+    it (`Env.CallerContainerBelow`'s clause 1). The plain instance (`Pd = fun _ => False`) is the
+    one used. -/
+def Env.ContainerLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (F : Finset Lifetime)
+    (X : List Lifetime) (Pd : Path → Prop) (E : Env) (π : Path) : Prop :=
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead E (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath (π ++ S) →
+    E.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Ξ.thaw.frozen →
+    (α = none ∨ ¬ E.InsideFoldedHiding (π ++ S) α₀) →
+    (α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) →
+    HasType D Δ (Ξ.thaw.extend X []) ∅ w τ_p ∨ Pd (π ++ S)
+
+/-- **The killed form at the current lifetime below the site of a write**, in the state it
+    reaches, at depth `k`: the cover route of `Env.CallerContainerBelow.of_write_core`, up to its
+    residual `Env.ContainerKillResidual`. It holds for every live mutable borrow there, whatever
+    its initial lifetime: it is also the outer-view kill-step of FKS v2 (O3). -/
+theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path}
+    {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
-    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs) :
-    Env.CallerContainerBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω') π' := by
+    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
+    {Φk : Finset Lifetime} (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
+    (hkill : Env.ContainerKillResidual D Δ Ξ X Φk k Ω₁ Ω' π')
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} (hx : EnvRead (Env.outFrames^[k] Ω') (π' ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hout : (Env.outFrames^[k] Ω').OutsideCurFrame (π' ++ S)) (hα : α ≠ none)
+    (htr : α₀ ∉ Φk ∨ ∃ a, α = some a ∧ a ∉ Φk) :
+    HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := by
   obtain ⟨hwfb, hanon, hancb, Γv, hval⟩ := hf
-  have hle : BC.Ctx.Le (Ξ.extend X []) (Ξ.thaw.extend X []) := BC.Ctx.Le.extend_thaw Ξ X
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
-  intro S ℓ α₀ α τ_p_0 τ_p w _ _ _ _ _ hx _ hout _ _ _ _ _ _ _ _ hfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, (Env.outFrames^[k] Ω₁).lookup π'.pos = some root ∧
       Read root π'.projs v_w := by
     cases hr' with
@@ -255,7 +354,6 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
   have hanc' := hancb _ hmem'
   have hlive' : ∀ η ∈ root'.hidden, η ∈ (Ξ.extend X []).live := fun η hη =>
     (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hX η (List.mem_flatMap.mpr ⟨_, hmem', hη⟩)))
-  have hvMB := hwf'.read_at hrr hD
   /- From a forgettable node on the path, the kill-step at the current lifetime, or the borrow
      lies below a var payload or an anchored ADT value. -/
   have hfrom : ∀ {A B : PathElems} {t : Value} {Α : BC.LftSet} {inside : Bool},
@@ -281,8 +379,7 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
           ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)) ∨
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
         π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
-        ∃ name, y = .var name c) ∨
-      ¬ Env.GiveBackCover D Δ Ξ X Ω₁ π_w v_w := by
+        ∃ name, y = .var name c) := by
     cases b with
     | anon =>
         have h₀ := hfrom (A := []) rfl (.base rfl rfl) (hanon hmem' rfl) hrr
@@ -309,10 +406,22 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
       obtain ⟨m, hm, hmB⟩ := Read.split (hAB ▸ hrr)
       obtain rfl := Read.det hm hA
       exact (hfrom hAB hA hfs hmB).imp_right Or.inl
-    by_cases hgb : Env.GiveBackCover D Δ Ξ X Ω₁ π_w v_w
+    rcases hcase with hgb | hsrc
     swap
-    · -- a moving step other than a covered give-back
-      exact .inr (.inr (.inr hgb))
+    · -- the written value's mutable borrows lie below its forgettability sources
+      have hnew : Read root' π'.projs new := hwr.readback
+      obtain ⟨m, hm, hmS⟩ := Read.split hrr
+      obtain rfl := Read.det hm hnew
+      rcases Read.forgetFree_cover hmS with hff | ⟨Q₁, e₁, R₁, z, s, hP, hz, hzs, -⟩
+      · exact absurd hff (hsrc S ℓ α₀ α τ_p_0 τ_p w hmS)
+      have hrz : Read root' (π'.projs ++ Q₁) z := hnew.append hz
+      obtain ⟨Α', inside, hfs⟩ := (hwf'.read_at hrz hD).forgetSource hzs
+      have hA : Read root' ((π'.projs ++ Q₁) ++ [e₁]) s :=
+        hrz.append (Read.cons_iff.mpr ⟨s, Value.childAt_of_forgetSourceAt hzs, .base rfl rfl⟩)
+      have hAB : ((π'.projs ++ Q₁) ++ [e₁]) ++ R₁ = π'.projs ++ S := by rw [hP]; simp
+      obtain ⟨m', hm', hmB⟩ := Read.split (hAB ▸ hrr)
+      obtain rfl := Read.det hm' hA
+      exact (hfrom hAB hA hfs hmB).imp_right Or.inl
     obtain ⟨hn, horc, hob⟩ := hgb
     obtain ⟨hnvis, hdy⟩ := hob x root hm₁ (hq ▸ hrd)
     rcases Read.visibleAlong_cover' hrd with hvis | ⟨Q, e, R0, y, c₀, hP, hQv, hQ, hyc, hyv, hR0⟩
@@ -323,8 +432,8 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
     by_cases hcc : y.IsContentContainer
     swap
     · -- the loan lies below a var payload
-      exact .inr (.inr (.inl ⟨Q, e, R0, y, c₀, hP, hQ, hyc,
-        (Value.forgetFree_visibleBlocked hyc hyv hffy.1).resolve_right hcc⟩))
+      exact .inr (.inr ⟨Q, e, R0, y, c₀, hP, hQ, hyc,
+        (Value.forgetFree_visibleBlocked hyc hyv hffy.1).resolve_right hcc⟩)
     -- the loan lies below a PMB/CMB/folded container: its cover
     have hdy' : (∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ X) ∨
         v_w.EscapedAt root (Q ++ e :: R0) := by
@@ -363,52 +472,156 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
     obtain ⟨m', hm', hmB⟩ := Read.split (hAB ▸ hrr)
     obtain rfl := Read.det hm' hrw'
     exact (hfrom hAB hrw' hft hmB).imp_right Or.inl
-  /- TODO(selfref): Q5/Q6 and MB-Keep (`reports/bc3-assess-container-fks.md` §Q5), the one fact
-     the cover route leaves open in the cleanup run, for a tracked mutable borrow
-     `MB(ℓ, α₀, α, τ_p₀, τ_p, w)` written by a moving step at a position BC does not see, in a frame
-     below the current one: its kill-step at its current lifetime, `kill(Ξ ∪ {X, ∅}, α) ⊢ w : τ_p`,
-     when (1) the step is not a give-back into a loan covered by `outer_revealed_covered`
-     (`Env.GiveBackCover`: the cyclic conversions MB/PMB/RB-Cyclic, and the kept borrow of
-     MB-Keep), or the loan given back into lies below a var payload (outside ORC's containers), and
-     no forgettability source lies above the written site;
-     or (2) from its forgettable context it lies below a var payload or an anchored ADT value
-     (`Forgettable.killStep_or_blocked` stops there: the payload's frozen typing, CE-A1's
-     `Γ.kill ζ`); and (3) the live form `Ξ ∪ {X, ∅} ⊢ w : τ_p` for a live current lifetime inside a
-     folded value not hiding `α₀` (forgettability gives only the killed form). It cannot come from
-     the container's local WF: a stored BC borrow type need not satisfy `π_c ≤ π_p` (CE-CF1). -/
-  have hres : ((∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
-        π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
-        Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-        ((∃ name, y = .var name d) ∨
-          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)) ∨
-      (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
-        π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
-        ∃ name, y = .var name c) ∨
-      ¬ Env.GiveBackCover D Δ Ξ X Ω₁ π_w v_w →
-      HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p) ∧
-      (α ≠ none → (Env.outFrames^[k] Ω').InsideFoldedNotHiding (π' ++ S) α₀ →
-        HasType D Δ (Ξ.extend X []) ∅ w τ_p) := by
-    sorry
-  have hk : HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := hcore.elim id hres.1
-  refine ⟨fun ha => ?_, fun _ => HasType.mono (hle.kill (some α₀)) (HasType.kill_le hk hvMB.1)⟩
-  cases α with
-  | none => exact HasType.mono hle hk
-  | some a =>
-      rcases ha with ha | hi
-      · cases ha
-      · exact HasType.mono hle (hres.2 (by simp) hi)
+  have hl' : (Env.outFrames^[k] Ω').lookup π'.pos = some root' := by simp [Env.lookup, hget']
+  exact hcore.elim id (hkill S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr)
 
-/-- **The clauses below the site of a moving step**, in the state it reaches, at depth `k`, for a
-    give-back from the cover of its receiving loan (`Env.GiveBackCover`), up to the residual of
-    `Env.CallerContainerBelow.of_write_core`. -/
+/-- **The clauses below the moving site of a give-back, from the cover of its receiving loan**
+    (`reports/bc3-assess-container-fks.md` §Q5). The moving step writes `new` (below `v_w` in
+    BC) at the place `π_w` of the loan `v_w` of `Ω₁`, reaching `Ω'`. A tracked mutable borrow of
+    the written content, in the frames at depth `k`, has its kill-step at its current lifetime:
+    - in an anonymous binding, from its droppability;
+    - below a forgettability source above the loan, from the source's local WF;
+    - otherwise the loan lies below a typed container at a visible path. For a PMB/CMB/folded
+      container, `outer_revealed_covered` (`horc`) gives a cover of the loan with a forgettable
+      BC view; the written cover is below it (`Write.subtype_back_le`), hence forgettable
+      (Forgettable-Subtype), and so is the cover itself (`transportForgettableBackward`).
+    From a forgettable context, `Forgettable.killStep_or_blocked` gives the kill-step, through the
+    PMB/CMB contents and the unanchored folds on the way; the killed form follows by
+    `HasType.kill_le`, and the live form when the current lifetime is `∅`. -/
+private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Pd : Path → Prop} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value}
+    (k : Nat) {π' : Path}
+    (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
+    (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
+    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
+    {Φk : Finset Lifetime} (hdisj : Disjoint F Φk)
+    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
+    (hkill : Env.ContainerKillResidual D Δ Ξ X Φk k Ω₁ Ω' π')
+    (hlive : Env.ContainerLive D Δ Ξ F X Pd (Env.outFrames^[k] Ω') π') :
+    Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω') π' := by
+  have hle : BC.Ctx.Le (Ξ.extend X []) (Ξ.thaw.extend X []) := BC.Ctx.Le.extend_thaw Ξ X
+  intro S ℓ α₀ α τ_p_0 τ_p w _ _ _ _ _ hx hnv hout hF hfr _ _ _ _ _ _ hfold
+  have hk : α ≠ none → HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := fun hα =>
+    Env.killAtView_of_write k hD hf hX hr hw hsub hp hq hcase hkill hx hout hα
+      (.inl (Finset.disjoint_left.mp hdisj hF))
+  have hvMB := Env.wellFormed_read_at
+    (fun p hp => hf.1 p (Env.mem_bindings_of_mem_iterate_outFrames k hp)) hx hD
+  exact ⟨fun ha => hlive S ℓ α₀ α τ_p_0 τ_p w hx hnv hout hF hfr hfold ha,
+    fun hα => HasType.mono (hle.kill (some α₀)) (HasType.kill_le (hk hα) hvMB.1)⟩
+
+/-- TODO(selfref): G-7 (anchored) and MB-Keep/OWRAP (live)
+    (`reports/bc3-hcs-design-v17.md` R5.2 (c); `reports/bc3-assess-container-fks.md` §Q5): the
+    facts the cover route leaves open in the cleanup run for a tracked mutable borrow
+    `MB(ℓ, α₀, α, τ_p₀, τ_p, w)` written by a moving step at a position BC does not see, in a
+    frame below the current one, once the var-payload cases are excluded
+    (`Env.CallerContainerBelow.residual_plain`).
+    - **The killed form**, `kill(Ξ ∪ {X, ∅}, α) ⊢ w : τ_p` for a live `α`, below an anchored ADT
+      value from its forgettable context (G-7: `Forgettable.killStep_or_blocked` stops there,
+      CE-A1's `Γ.kill ζ`; the anchored fold lies below a `⊥` whose BC forgettability is in
+      `Γ ∪ {β ≤ H}`). It cannot come from the container's local WF: a stored BC borrow type need
+      not satisfy `π_c ≤ π_p` (CE-CF1).
+    - **The plain live form** (`Env.ContainerLive` with nothing pending), `Ξ ∪ {X, ∅} ⊢ w : τ_p`,
+      for a dead current lifetime (the kept borrow of MB-Keep: the C2-widened O1) or inside a
+      folded value not hiding `α₀` (OWRAP, live-view folded; depth wraps need `Cross(E)`, R5.3). -/
+theorem Env.CallerContainerBelow.residual_open {Ξ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
+    (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
+    (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
+    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
+    {Φk : Finset Lifetime} (hdisj : Disjoint F Φk) :
+    (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (w root root' : Value),
+      (Env.outFrames^[k] Ω₁).lookup π'.pos = some root →
+      (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
+      Read root' (π'.projs ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α ≠ none →
+      (α₀ ∉ Φk ∨ ∃ a, α = some a ∧ a ∉ Φk) →
+      (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
+          π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
+          Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) →
+      HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p) ∧
+      Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π' := by
+  sorry
+
+/-- **The residual of the cover route, for the tracked borrows** (`reports/bc3-hcs-design-v17.md`
+    R5.2 (c)). A mutable borrow below a var payload has its initial and current lifetimes in every
+    caller frozen set (`Env.VarFrozenAt`), so it is not tracked: the var cases are vacuous, both
+    for a borrow read below a var payload and for a loan given back into below one (the moved
+    content then lies below the same payload). The anchored case and the live form are
+    `Env.CallerContainerBelow.residual_open`. -/
+theorem Env.CallerContainerBelow.residual_plain {Ξ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
+    (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
+    (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
+    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
+    {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k)) :
+    Env.ContainerKillResidual D Δ Ξ X (Φ k) k Ω₁ Ω' π' ∧
+      Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π' := by
+  obtain ⟨hopen, hlive⟩ := Env.CallerContainerBelow.residual_open (F := F) k hD hf hX hr hw hsub
+    hp hq hdisj
+  refine ⟨fun S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr hcase => ?_, hlive⟩
+  have hnv : PathElem.var ∉ π'.projs ++ S := fun hm => by
+    obtain ⟨⟨b, r⟩, hget, hrb⟩ := Option.map_eq_some_iff.mp hl'
+    change r = root' at hrb
+    subst hrb
+    have hb : (b, r) ∈ Ω'.bindings :=
+      Env.mem_bindings_of_mem_iterate_outFrames k (List.mem_of_getElem? hget)
+    obtain ⟨h₀, h₁⟩ := hvf.mutBorrow_frozen k hb hrr hm
+    rcases htr with h | ⟨a, rfl, h⟩
+    · exact h h₀
+    · exact h (h₁ a rfl)
+  have hvarElem : ∀ {e : PathElem} {name : String} {c d : Value},
+      (Value.var name c).childAt e = some d → e = .var := fun {e} _ _ _ h => by
+    cases e with
+    | var => rfl
+    | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  rcases hcase with ⟨Q, e, R, y, d, hQ, hy, hc, hd, hvar | hadt⟩ | ⟨Q, e, R, y, c, hQ, -, hc, hvar⟩
+  · obtain ⟨name, rfl⟩ := hvar
+    obtain rfl := hvarElem hc
+    exact absurd (by rw [hQ]; simp) hnv
+  · exact hopen S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr ⟨Q, e, R, y, d, hQ, hy, hc, hd, hadt⟩
+  · obtain ⟨name, rfl⟩ := hvar
+    obtain rfl := hvarElem hc
+    exact absurd (by rw [hQ]; simp) hnv
+
+/-- **The clauses below the site of a moving step** (`Env.MovingWrite`), in the state it reaches,
+    at depth `k`, up to the residual of
+    `Env.CallerContainerBelow.of_write_core`, for tracked initial lifetimes `F` outside the caller
+    frozen set `Φ k`. -/
 theorem Env.CallerContainerBelow.of_write {Ξ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
-    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs) :
-    Env.CallerContainerBelow D Δ Ξ.thaw F X (Env.outFrames^[k] Ω') π' :=
-  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq
+    (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
+    {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k))
+    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new) :
+    Env.CallerContainerBelow D Δ Ξ.thaw F X (fun _ => False) (Env.outFrames^[k] Ω') π' :=
+  have h := Env.CallerContainerBelow.residual_plain (F := F) k hD hf hX hr hw hsub hp hq hvf hdisj
+  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq hdisj hcase h.1 h.2
+
+/-- **The outer-view clauses below the site of a step's last write** (FKS v2, O3), in the state
+    it reaches, at every depth, for the pairs tracked against the caller frozen sets `Φ`: the
+    killed form at the current lifetime (`Env.killAtView_of_write`), up to
+    `Env.ContainerKillResidual` (`Env.CallerContainerBelow.residual_plain`). -/
+theorem Env.KillCarryBelowV.of_write {Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {π_w : Path} {v_w new : Value} (hD : D.WellFormed)
+    (hf : Env.CleanupFacts D Δ ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω')
+    (hX : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC ((Env.hctx Ξ Ω).extend Ω.hidden []) Α new.toBC v_w.toBC)
+    (hoff : ∀ k, Env.outOffset k Ω₁ = Env.outOffset k Ω) (hvf : Env.VarFrozenAt Φ Ω')
+    (hcase : Env.MovingWrite D Δ (Env.hctx Ξ Ω) Ω.hidden Ω₁ π_w v_w new) :
+    Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π_w := by
+  intro k π' hp hq S ℓ α₀ a τ_p_0 τ_p w hx _ hout htr
+  have hp' : π'.pos + Env.outOffset k Ω₁ = π_w.pos := by rw [hoff]; exact hp
+  have h := (Env.CallerContainerBelow.residual_plain (F := ∅) k hD hf hX hr hw hsub hp' hq hvf
+    (Finset.disjoint_empty_left _)).1
+  exact HasType.mono ((BC.Ctx.Le.extend_thaw _ _).kill (some a))
+    (Env.killAtView_of_write k hD hf hX hr hw hsub hp' hq hcase h hx hout (by simp)
+      (htr.imp_right fun h => ⟨a, rfl, h⟩))
 
 end BorrowCheck.LLBCA.Call
 

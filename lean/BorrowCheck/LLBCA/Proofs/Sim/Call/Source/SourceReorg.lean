@@ -128,7 +128,8 @@ theorem callee_reorg_realization
         refine ⟨⟨C, hbc.trans hbc', hbC,
           E_f, ν_f, hrt.trans hrt', hi_f, hn_f, ha_f, hbf, hv_f,
           hf_i.trans (hf_f.mono fun x hx => (Reorg.keepsFrozen hrt).1 x hx),
-          fun L hL => (hk_i L hL).trans (hk_f L fun _ ha => (Reorg.keepsFrozen hrt).1 _ (hL ha))⟩,
+          fun L hL => (hk_i L hL).trans (hk_f L fun k _ ha => (Reorg.keepsFrozen hrt).1 _
+              (hL k ha))⟩,
           ?_, LLBCA.Call.directReorg_wellFormed_full hD hstep hw_i⟩
         intro α hα
         rw [directReorg_frozen_eq hstep]

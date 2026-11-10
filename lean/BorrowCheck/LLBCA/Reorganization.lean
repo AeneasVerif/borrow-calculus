@@ -128,6 +128,27 @@ def Value.FoldPath : Value → PathElems → Prop
 def Env.VisiblePathUpToFolded (Ω : Env) (π : Path) : Prop :=
   ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlongUpToFolded π.projs
 
+/-- `v.RevealableAlong Π`: as `Value.VisibleAlongUpToFolded`, except that `Π` may also enter the
+    content of an activated reserved borrow (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Value.RevealableAlong : Value → PathElems → Prop
+  | _, [] => True
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi => v.RevealableAlong Pi
+  | .fakeMutLoan _ v, .loan :: Pi => v.RevealableAlong Pi
+  | .shrLoan _ _ _ v, .loan :: Pi => v.RevealableAlong Pi
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.RevealableAlong Pi
+  | .box v, .deref :: Pi => v.RevealableAlong Pi
+  | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.RevealableAlong Pi
+  | .activatedResBorrow _ _ _ _ v, .loan :: Pi => v.RevealableAlong Pi
+  | _, _ :: _ => False
+
+/-- `π` is *revealable* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Env.RevealablePath (Ω : Env) (π : Path) : Prop :=
+  ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.RevealableAlong π.projs
+
 /-- `π` lies inside a folded value of `Ω` hiding `α₀`: a strict prefix of `π` reads a folded
     ADT value whose hidden lifetimes contain `α₀` (`doc/Proofs/llbca.typ`, § Self-referential
     values, *Frozen kill-steps*). -/

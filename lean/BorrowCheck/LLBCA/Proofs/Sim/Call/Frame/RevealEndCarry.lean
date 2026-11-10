@@ -754,9 +754,9 @@ theorem Value.resCyclic_loan_hardInFree {res_l vis : Bool} {ℓ : LoanId} {Α_c 
 /-- Proof-only: the tracked nodes at or below the projections of `π` in the frames below the
     current one, at every depth, in the state `Ω'` a step from `Ω` reaches, for the tracked sets
     of the carry from `Ω` (the counterpart of `Env.KillCarryBelow`). -/
-def Env.RevealCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Ξ : BC.LftCtx)
+def Env.RevealCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finset Lifetime) (Ξ : BC.LftCtx)
     (Ω Ω' : Env) (π : Path) : Prop :=
-  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L →
+  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L k →
     Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
     ∀ π' : Path, π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       ∀ root', (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
@@ -765,11 +765,11 @@ def Env.RevealCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) 
 
 /-- **The carry across a write keeping the hidden lifetimes**, given the step on the frames at
     the depth of the write, in the context of the source. -/
-theorem Env.RevealCarry.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {old new : Value} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π new Ω')
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
-    (hstep : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), F ⊆ L →
+    (hstep : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), F ⊆ L k →
       π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       EnvRead (Env.outFrames^[k] Ω) π' old →
       EnvWrite (Env.outFrames^[k] Ω) π' new (Env.outFrames^[k] Ω') →
@@ -802,7 +802,7 @@ theorem Env.RevealPayload.envWrite_below {D : BC.DeclCtx} {Δ : TyVarCtx} {G : B
         hmb hob hPZ)
 
 /-- **The carry across a step made of one lowering write**, given the tracked nodes below it. -/
-theorem Env.RevealCarry.one_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.one_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
@@ -814,7 +814,7 @@ theorem Env.RevealCarry.one_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset L
 
 /-- **The carry across a step made of two lowering writes**, the first one keeping the carried
     covers (`hstep₀`), given the tracked nodes below the second one. -/
-theorem Env.RevealCarry.two_writes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.two_writes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env} {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value}
     (hr₀ : EnvRead Ω π₀ old₀) (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hstep₀ : ∀ (F : Finset Lifetime) (E E' : Env) (π' : Path), EnvRead E π' old₀ →
@@ -840,7 +840,7 @@ theorem Env.RevealCarry.two_writes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
     exact hp
 
 /-- **The carry across a step made of two writes**, each given on the frames at its depth. -/
-theorem Env.RevealCarry.two_writes_step {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.RevealCarry.two_writes_step {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env} {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value}
     (hr₀ : EnvRead Ω π₀ old₀) (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hstep₀ : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π₀.projs →

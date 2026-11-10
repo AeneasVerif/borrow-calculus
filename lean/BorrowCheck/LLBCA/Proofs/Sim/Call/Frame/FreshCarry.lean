@@ -17,10 +17,10 @@ lifetime as the step's own `frozen_kill_steps` do (`BC.Subtype.addLive`). Proof-
 namespace BorrowCheck.LLBCA.Call
 
 /-- **The carry across Reorg-FreshLifetime.** -/
-theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden) :
-    Env.KillCarry D Δ L Γ Ω (Γ.addLive α) Ω := by
+    Env.KillCarry D Δ L Φ Γ Ω (Γ.addLive α) Ω := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hfreshH : (Γ.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfresh hαX
@@ -33,7 +33,21 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
   have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
     fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
-  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _⟩
+  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _,
+    .ofReal fun k Z F _ _ h => ?_⟩
+  rotate_right
+  · -- the outer-view kill-steps: `BC.Subtype.addLive`, the current lifetime not being `α`
+    intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+    have ht := h π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+    obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
+    have hlb := hw.allLive_read hb
+    obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
+    have ha : (some a : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.2.1
+    rw [hthaw, hcomm, BC.LftCtx.addLive_kill hfreshTH ha]
+    exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+      (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+      (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+      (hwb.2.2.2.2.closed _) ht
   swap
   · -- the carried covers: `Env.OuterRevealedCovered.addLive` at the depth of the cover
     intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
@@ -73,12 +87,12 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
 /-- **The carry across a growth of the context** `Γ ≤ Γ'` (the context of a loop): the new live
     lifetimes are fresh, hence added one by one (`Env.KillCarry.addLive`), and `Γ'` then weakens
     the grown context. -/
-theorem Env.KillCarry.of_lftCtxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.KillCarry.of_lftCtxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Γ Γ' : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hle : Γ.Le Γ')
-    (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) : Env.KillCarry D Δ L Γ Ω Γ' Ω := by
+    (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) : Env.KillCarry D Δ L Φ Γ Ω Γ' Ω := by
   classical
   suffices h : ∀ (N : List Lifetime) (Γ₁ : BC.LftCtx), Env.SimInvariant D Δ Γ₁ [] Ω →
-      Γ₁.Le Γ' → (∀ x ∈ Γ'.live, x ∈ Γ₁.live ∨ x ∈ N) → Env.KillCarry D Δ L Γ₁ Ω Γ' Ω from
+      Γ₁.Le Γ' → (∀ x ∈ Γ'.live, x ∈ Γ₁.live ∨ x ∈ N) → Env.KillCarry D Δ L Φ Γ₁ Ω Γ' Ω from
     h (Γ'.live \ Γ.live).toList Γ hinv hle fun x hx => by
       by_cases h : x ∈ Γ.live
       · exact .inl h

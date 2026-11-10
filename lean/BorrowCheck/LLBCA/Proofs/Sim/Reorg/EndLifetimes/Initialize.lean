@@ -41,7 +41,7 @@ private theorem bindingsToBC_mem_named
     BC sees the current frame only, and so does `endable(D, Δ, Γ, Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), so the two match binding for
     binding. -/
-private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
+theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -301,7 +301,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)) fun _ _ h _ => .inl h
       intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
       obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hlinks _ _ _ _ _ _ _ _ hr
-      exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hle, ht.mono hle⟩, hinv.varFrozen⟩
+      exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hle, ht.mono hle⟩, hinv.varFrozen,
+      by simpa [Env.consAnonList] using hinv.anchorsAcyclic⟩
 
 /-- The phase-start endability in `kill(Γ, Α)`, from BC's `endable(kill(Γ, Α), Ω)`. -/
 theorem Env.SimInvariant.endableOrNoHard_of_toBC {Δ : TyVarCtx}

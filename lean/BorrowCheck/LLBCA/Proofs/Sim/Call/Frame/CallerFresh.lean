@@ -94,7 +94,7 @@ theorem EvalOp.chain_avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     no hard head of `Ω` carries. -/
 def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
-  ∀ F : Finset Lifetime, F ⊆ Γ.live → (∀ a ∈ F, Ω.AvoidsHard a) →
+  ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen → (∀ a ∈ F, Ω.AvoidsHard a) →
     u.FreshCovered D Δ (Env.hctx Γ Ω') F
 
 end BorrowCheck.LLBCA.Call

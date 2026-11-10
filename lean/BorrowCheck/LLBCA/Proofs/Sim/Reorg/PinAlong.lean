@@ -29,6 +29,8 @@ def Value.pinChildAt : Value → PathElem → Option Value
   | .box v, .deref => some v
   | .adt _ _ _ _ _ vs _ _ _, .field i => vs[i]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
+  | .activatedResBorrow _ _ _ _ v, .loan => some v
+  | .activatedResLoan _ _ _ _ _ v, .loan => some v
   | _, _ => none
 
 /-- `P` goes from `v` through `pinChildAt` children only. -/
@@ -39,7 +41,7 @@ def Value.PinAlong : Value → PathElems → Prop
 /-- The heads of the nodes `pinChildAt` goes through. -/
 def Value.pinSpineHead : Value → Bool
   | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt ..
-  | .ifThenElse .. => true
+  | .ifThenElse .. | .activatedResBorrow .. | .activatedResLoan .. => true
   | .resLoan res .. => res
   | _ => false
 
@@ -55,12 +57,16 @@ theorem Value.pinChildAt_childAt {v c : Value} {e : PathElem} (h : v.pinChildAt 
   next => exact h
   next => exact h
   next => exact h
+  next => exact h
+  next => exact h
   next => cases h
 
 theorem Value.pinSpineHead_of_pinChildAt {v c : Value} {e : PathElem}
     (h : v.pinChildAt e = some c) : v.pinSpineHead = true := by
   unfold Value.pinChildAt at h
   split at h
+  next => rfl
+  next => rfl
   next => rfl
   next => rfl
   next => rfl
@@ -154,6 +160,8 @@ theorem Value.PinAlong.cycleFreePath {v : Value} {P : PathElems} (hpa : v.PinAlo
         next => trivial
         next => trivial
         next => trivial
+        next => trivial
+        next => trivial
         next => cases hc
       · rw [Value.pinChildAt_childAt hc] at hc'
         cases hc'
@@ -184,6 +192,34 @@ theorem Value.PinAlong.of_visibleAlong {v : Value} {P : PathElems} (h : v.Visibl
   | cons e P ih =>
       obtain ⟨c, hc, hp⟩ := Value.visibleAlong_cons.mp h
       exact Value.pinAlong_cons.mpr ⟨c, Value.visibleChildAt_pinChildAt hc, ih hp⟩
+
+/-- **A pinnable path is a pin path** (`reports/bc3-hcs-design-v17.md` §3.1, R3.6), outside
+    variable payloads: every node a pinnable path goes through is not a pinning blocker, and the
+    non-blockers with children are exactly the nodes `pinChildAt` goes through. -/
+theorem Value.PinnableAlong.pinAlong {H : Lifetime → Prop} :
+    ∀ {P : PathElems} {v r : Value}, Read v P r → v.PinnableAlong H P → PathElem.var ∉ P →
+      v.PinAlong P := by
+  intro P
+  induction P with
+  | nil => intro _ _ _ _ _; trivial
+  | cons e P ih =>
+      intro v r hr hpa hvar
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      have hnb : ¬ v.PinBlocks H := hpa [] e P v (by simp) (.base rfl rfl)
+      have hpa' : c.PinnableAlong H P := fun P₁ e₁ P₂ u hP hu =>
+        hpa (e :: P₁) e₁ P₂ u (by simp [hP]) (Read.cons_iff.mpr ⟨c, hc, hu⟩)
+      have hvar' : PathElem.var ∉ P := fun h => hvar (List.mem_cons_of_mem _ h)
+      refine Value.pinAlong_cons.mpr ⟨c, ?_, ih hcr hpa' hvar'⟩
+      have hev : e ≠ .var := fun h => hvar (h ▸ List.mem_cons_self ..)
+      cases v with
+      | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+          exact (hnb (by simp [Value.PinBlocks])).elim
+      | resLoan res =>
+          cases res with
+          | false => exact (hnb (by simp [Value.PinBlocks])).elim
+          | true => cases e <;> simp_all [Value.childAt, Value.pinChildAt]
+      | var => cases e <;> simp_all [Value.childAt]
+      | _ => cases e <;> simp_all [Value.childAt, Value.pinChildAt]
 
 theorem Write.pinSpineHead_eq {v w new : Value} {P : PathElems}
     (h : Write v P new w) (hne : P ≠ []) :
@@ -731,11 +767,30 @@ theorem Value.WellFormed.write_pinAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst h
       exact hnode Α ad hwf
   | var hv hP _ _ _ | cyclicMutBorrow hv hP _ _ _ | pinnedMutBorrow hv hP _ _ _
-  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | activatedResBorrow hv hP _ _ _
-  | activatedResLoan hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
+  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
       intro Α ad _ _ hpa
       subst hv hP
       exact (hpa.not_none rfl).elim
+  | activatedResBorrow hv hP hout hinner ih =>
+      intro Α ad hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨h1, hcw, hty⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨h1, ih hto hnode hcw hr' hp', ?_⟩
+      unfold HasType at hty ⊢
+      rw [hc]
+      exact hty
+  | activatedResLoan hv hP hout hinner ih =>
+      intro Α ad hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨h0, h1, hcw, hty⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨h0, h1, ih hto hnode hcw hr' hp', ?_⟩
+      unfold HasType at hty ⊢
+      rw [hc]
+      exact hty
   | derefBox hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih =>
       intro Α ad hwf hread hpa
       subst hv hP hout
@@ -843,11 +898,30 @@ theorem Value.WellFormed.write_pinAlong_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       subst h
       exact hnode hwf
   | var hv hP _ _ _ | cyclicMutBorrow hv hP _ _ _ | pinnedMutBorrow hv hP _ _ _
-  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | activatedResBorrow hv hP _ _ _
-  | activatedResLoan hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
+  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
       intro Α ad _ _ _ hpa
       subst hv hP
       exact (hpa.not_none rfl).elim
+  | activatedResBorrow hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨h1, hcw, hty⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨h1, ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp', ?_⟩
+      unfold HasType at hty ⊢
+      rw [hc]
+      exact hty
+  | activatedResLoan hv hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread rfl
+      obtain ⟨h0, h1, hcw, hty⟩ := hwf
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨h0, h1, ih hto (by simpa only [Value.alphaAt] using hnode) hcw hr' hp', ?_⟩
+      unfold HasType at hty ⊢
+      rw [hc]
+      exact hty
   | derefBox hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih =>
       intro Α ad hnode hwf hread hpa
       subst hv hP hout

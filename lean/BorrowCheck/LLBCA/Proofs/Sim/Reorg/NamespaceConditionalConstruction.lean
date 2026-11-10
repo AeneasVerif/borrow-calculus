@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.NestedReadRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 
 @[expose] public section
 
@@ -910,7 +911,23 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.AnchorsContained.envWrite (Ω' := Ω') (show Env.AnchorsContained Γ Ω from hinv.anchorsContained) hw hr
       (fun a => by rw [hhid]) (List.Subperm.refl _)
       ((hr.anchorsContained (show Env.AnchorsContained Γ Ω from
-        hinv.anchorsContained)) : v.AnchorsContained _) (fun _ h => h)⟩
+        hinv.anchorsContained)) : v.AnchorsContained _) (fun _ h => h),
+        Env.HiddenPinned2W.ofReal (show Env.HiddenPinned2 Γ Ω' from
+          (show Env.HiddenPinned2 Γ Ω from hinv.hiddenPinned2.real).wrap
+          (E := .ifThenElse) hr hw (fun e d h => by cases e <;> simp_all [Value.childAt])
+          (by simp [Value.childAt]) (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
+          (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))),
+        Env.AnchorsAcyclicW.ofReal (show Env.AnchorsAcyclic Ω' from
+          (show Env.AnchorsAcyclic Ω from hinv.anchorsAcyclic.real).of_subset fun q hq =>
+            (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
+          Env.FrozenKillSteps2W.ofReal
+            ((show Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω from hinv.fks2).wrap
+              (e₀ := .ifThenElse) hr hw (fun e c => by
+                cases e with
+                | ifThenElse => simp [Value.childAt, eq_comm]
+                | _ => simp [Value.childAt]) rfl (fun he => by cases he) rfl
+              (Or.inl (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles)
+                hm hu hn)))⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω

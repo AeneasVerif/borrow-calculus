@@ -58,7 +58,7 @@ theorem fields_hidden_of_declared {Γ : BC.LftCtx} {X : List Lifetime} (hD : D.W
     lifetime hidden by another folded value in the fields' BC views. The folded value is in the
     current frame (`hcur`: a reveal goes through a mutable place). The premise `hin`
     (`frozen_kill_steps` at and below the folded value after the fit) is the one the retargeting
-    of the fields must provide (`RetargetedBindings.pinFacts_selfref`, w3). -/
+    of the fields must provide (`RetargetedBindings.residualKillSteps`). -/
 theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {π : Path} {x : String} {root out : Value}
@@ -72,6 +72,8 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hsub : Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) Ω.loanSet
       (.adt T n false (some (αs, θ₀)) τs υs ηs none φ) (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ))
+    (hkept : (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).ForgetKept D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ))
     (hnv : Value.AllValidLifetimes (Env.hctx Γ Ω)
       (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ))
     (hnode : ∀ Α ad,
@@ -81,12 +83,14 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hcur : π.pos < Ω.curFrame.bindings.length)
     (hT : D.HasTypeDecl T T_d)
     (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (hfit : ∀ υ ∈ υs', υ.toBC ∈ T_d.fieldTypes n αs τs (ηs.map some)) :
+    (hfit : ∀ υ ∈ υs', υ.toBC ∈ T_d.fieldTypes n αs τs (ηs.map some))
+    (hres : (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).ResKept
+      (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ)) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC ∧
       ∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ (Ω.update π.pos out).hidden → a ∈ ηs := by
   obtain ⟨hr, hinv', hto⟩ :=
-    hinv.subtypeInsideFolded hget hwr hpa hw hsub hnv hnode hin hcur
+    hinv.subtypeInsideFolded hget hwr hpa hw hsub hkept hnv hnode hin hcur hres
   have hcons : Env.consAnonList [] (Ω.update π.pos out) = Ω.update π.pos out := by
     simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ (Ω.update π.pos out) := hcons ▸ hinv'.hiddenWf

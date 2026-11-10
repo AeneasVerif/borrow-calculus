@@ -29,7 +29,7 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.Lft
     Ω'.toBCWithSymbols ν' = Ω_r' ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
     FrameTransportOn Γ.frozen Ω.outFrames Ω'.outFrames ∧
-    ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ' Ω'
+    ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ' Ω'
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolId → SymbolId}
     (hν : Function.Injective ν) (S : Finset SymbolId) :
@@ -213,7 +213,8 @@ theorem runtime_lifetime_framed
     (hsim : Env.SimInvariant D Δ (Γ.substLifetimes ρ) [] (E.substLifetimes ρ))
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α) (hρH : ∀ a ∈ E.hidden, ρ a ∉ Γ.frozen)
     (hstep : DirectReorg D Δ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ))
-    (hk : ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
+    (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+        → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.substLifetimes ρ)
       ((E.toBCWithSymbols ν).substLifetimes ρ) ν S := by
   have hb : (E.substLifetimes ρ).toBCWithSymbols ν = (E.toBCWithSymbols ν).substLifetimes ρ := by

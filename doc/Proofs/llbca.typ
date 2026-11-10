@@ -5378,7 +5378,7 @@ optional values, and environments.
   ) <fig-llbca-refinement>
 ]
 
-In the proofs' checked refinement $#jcheckedrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$, a subtyping step $v <: v'$ rewrites only a binding $i$ of the current frame: $i < |#ebindings($#ecurframe($Omega$)$)|$; every step keeps the type-variable payloads of the rewritten binding $v'$ frozen in $Gamma$: $forall pi thin a thin w. thin #jreadty($v'$, $pi$, $#avvar($a$, $w$)$) arrow.r.double #pvaluefrozen($Gamma$, $w$)$.
+In the proofs' checked refinement $#jcheckedrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$, a subtyping step $v <: v'$ rewrites only a binding $i$ of the current frame: $i < |#ebindings($#ecurframe($Omega$)$)|$; every step keeps the type-variable payloads of the rewritten binding $v'$ frozen in $Gamma$: $forall pi thin a thin w. thin #jreadty($v'$, $pi$, $#avvar($a$, $w$)$) arrow.r.double #pvaluefrozen($Gamma$, $w$)$; and the step keeps unreserved every reserved loan of $v$ with $#kw("res") = #kw("false")$: its loan is the loan of a reserved loan of $v'$ with $#kw("res") = #kw("false")$.
 
 = Statement evaluation <sec-llbca-statements>
 

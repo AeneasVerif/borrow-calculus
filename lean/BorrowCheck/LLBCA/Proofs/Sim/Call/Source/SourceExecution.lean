@@ -46,7 +46,7 @@ private theorem source_loop_entry
     ∃ E' ν', EnvSubtype D Δ Γ E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport E.outFrames E'.outFrames ∧ ∀ L, Env.KillCarry D Δ L Γ E Γf E' := by
+      FrameTransport E.outFrames E'.outFrames ∧ ∀ L Φ, Env.KillCarry D Δ L Φ Γ E Γf E' := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hsub
   have hs₀ := envSubtype_renameSymbols η.symm hi.core.wellFormedAndLive.declsWf
@@ -59,7 +59,7 @@ private theorem source_loop_entry
     simp only [Env.consAnonList_nil] at h
     exact h x (by rwa [EnvSubtype.hidden_eq hs])
   refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_,
-    fun _ => (Env.KillCarry.of_lftCtxLe hi hle hX').trans
+    fun _ _ => (Env.KillCarry.of_lftCtxLe hi hle hX').trans
       (Env.KillCarry.of_outFrames_eq hout (fun a ha => by rwa [EnvSubtype.hidden_eq hs] at ha)
         fun q hq => by rwa [EnvSubtype.anchors_eq hs])⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
@@ -180,7 +180,7 @@ private theorem source_statement_step
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame D Δ Γ.live Γ₀ (liftContext Γ Ξ σ.applyLft) E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') :=
-        ⟨hout.toOn _, hv', hk _ _⟩
+        ⟨hout.toOn _, hv', hk _ _ _⟩
       exact sourceNoPrefix ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
@@ -403,7 +403,7 @@ private theorem source_statement_step
             · exact BC.PartialMap.getElem?_map_of_getElem? hget_false
           have hwalE : Env.WellFormedAndLive D Δ (liftContext Γ Ξ σ.applyLft) E := by
             simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-          have hkexp : Env.KillCarry D Δ Γ.live (liftContext Γ Ξ σ.applyLft) E
+          have hkexp : Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) (liftContext Γ Ξ σ.applyLft) E
               (liftContext Γ Ξ σ.applyLft) (E.expandFn s_r c) :=
             Env.KillCarry.expandFn hD hagreeE fun hr => by
               obtain ⟨_, hwv⟩ := hwalE.toWellFormed.wellFormed_read_hctx hr
@@ -600,7 +600,7 @@ private theorem source_statement_step
                 (fun h => absurd h hγne) (fun _ => hw₁') (.refl rfl) hebody
             rw [hΓc] at hfinal
             exact ⟨Ω₀, out, hr₀, fun h => (h p branches rfl).elim, hst,
-              hfinal.prependOn hframes.of_lift (hk₁ _ hL)⟩
+              hfinal.prependOn hframes.of_lift (hk₁ _ _ fun _ => hL)⟩
           obtain rfl := hηs hexc
           have hγ : γs c = [] := List.eq_nil_of_length_eq_zero (by
             have h := (hfresh c b hget).1
@@ -652,7 +652,7 @@ private theorem source_statement_step
             · simp only [BC.Statement.subst, substCtorBranches_eq_map]
             · exact BC.PartialMap.getElem?_map_of_getElem? hget
           exact sourceNoPrefix ⟨out, hst,
-            hfinal.prepend hf' (hk' _ hL)⟩
+            hfinal.prepend hf' (hk' _ fun _ => hL)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -707,7 +707,7 @@ private theorem source_statement_step
                   have hfinal := SourceResult.recheck himported hroot (hresult₀.lift hlift)
                   refine sourceNoPrefix ⟨out', .loopExit ?_ rfl hleActual hentry
                     hi₁.core.wellFormedAndLive.allLive hebody hlift,
-                    hfinal.prepend hf₁ (hk₁ _)⟩
+                    hfinal.prepend hf₁ (hk₁ _ _)⟩
                   simp only [BC.Statement.subst]
               | none =>
                   cases out with
@@ -760,7 +760,7 @@ private theorem source_statement_step
                                   refine sourceNoPrefix ⟨out', .loopContinue ?_ rfl hleActual
                                     hentry hi₁.core.wellFormedAndLive.allLive hebody heloop,
                                     hfinal.prependOn ((hf₁.toOn _).trans hframe.1)
-                                      ((hk₁ _).trans hframe.2.2)⟩
+                                      ((hk₁ _ _).trans hframe.2.2)⟩
                                   simp only [BC.Statement.subst]
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
           | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
@@ -857,9 +857,9 @@ private theorem source_pending_realization
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧
       BC.Env.LayoutEquivalent D (E'.toBCWithSymbols ν') Ω_t ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport E.outFrames E'.outFrames ∧ ∀ L, Env.KillCarry D Δ L Γ E Γ E' := by
+      FrameTransport E.outFrames E'.outFrames ∧ ∀ L Φ, Env.KillCarry D Δ L Φ Γ E Γ E' := by
   rcases h with h | ⟨Ω_m, hsub, hvalid, -, hl⟩
-  · exact ⟨E, ν, .refl, hi, hν, fun _ _ => rfl, h, hv, .refl _, fun _ => .refl _ _⟩
+  · exact ⟨E, ν, .refl, hi, hν, fun _ _ => rfl, h, hv, .refl _, fun _ _ => .refl _ _⟩
   · obtain ⟨E', ν', hs, hi', hν', ha, hb, hv', hf, hk⟩ :=
       source_loop_entry S hi hν hv ⟨fun _ h => h, fun _ h => h, fun _ _ h => h⟩ hsub
         (hvalid (Env.SimInvariant.image_allValid hi ν))
@@ -904,7 +904,7 @@ private theorem source_block_step
         (liftContext Γ Ξ σ.applyLft) E Out out by
     obtain ⟨out, he, hresult⟩ := hcore
     exact ⟨out, evalBlock_prepend_reorg hpre he,
-      hresult.prepend hfpre (hkpre _)⟩
+      hresult.prepend hfpre (hkpre _ _)⟩
   clear hinv₀ hb₀ hv₀ hsaved₀ hagree' hagree hinj
   cases b with
   | nil =>
@@ -920,7 +920,7 @@ private theorem source_block_step
           rw [← hb'] at hresult
           exact ⟨_, .empty rfl hr rfl,
             (source_state_result hρ hinj' hagree' hp' hi' hresult hv'
-              (Set.mem_singleton _) hs' hw').prependOn hf'.of_lift (hk' _ hL)⟩
+              (Set.mem_singleton _) hs' hw').prependOn hf'.of_lift (hk' _ fun _ => hL)⟩
       | seq he => cases he
   | cons s tail =>
       subst protectedSymbols
@@ -994,13 +994,13 @@ private theorem source_block_step
                 have hfixed := SourceResult.recheck himported hroot hfinal
                 refine ⟨out', .seqContinue ?_ (hr.trans hr₂) hehead hetail,
                   hfixed.prependOn (hf₁.of_lift.trans hframe.1)
-                    ((hk₁ _ hL).trans hframe.2.2)⟩
+                    ((hk₁ _ fun _ => hL).trans hframe.2.2)⟩
                 simp only [BC.Block.subst]
           · have hfinal := SourceResult.recheck himported hroot
               (SourceResult.sequence_exit hresult₀ hunit hexit)
             refine ⟨out, .seqExit (b_tail := BC.Block.subst σ tail) ?_ (hr.trans hr₂) hehead
               hunit,
-              hfinal.prependOn hf₁.of_lift (hk₁ _ hL)⟩
+              hfinal.prependOn hf₁.of_lift (hk₁ _ fun _ => hL)⟩
             simp only [BC.Block.subst]
 
 private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}

@@ -25,6 +25,13 @@ def Env.DeadVisiblePinned (γs : List Lifetime) (Ω : Env) : Prop :=
     EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
     ¬ Ω.OutsideCurFrame π → α₀ ∉ γs
 
+/-- Every visible dead mutable borrow of the current frame whose initial lifetime satisfies `A` is
+    pinned (`Env.DeadVisiblePinned` for `A = (· ∈ γ⃗)`). -/
+def Env.DeadVisiblePinnedP (A : Lifetime → Prop) (Ω : Env) : Prop :=
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+    EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
+    ¬ Ω.OutsideCurFrame π → ¬ A α₀
+
 /-- The initial lifetimes a node contributes to `init_lfts` itself (not through its children). -/
 def Value.ownInitLfts : Value → Finset Lifetime
   | .mutBorrow _ α₀ _ _ _ _ => {α₀}

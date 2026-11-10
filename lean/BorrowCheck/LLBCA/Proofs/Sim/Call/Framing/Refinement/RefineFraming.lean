@@ -23,9 +23,9 @@ theorem physical_view_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   simp only [BC.Value.WellFormedL] at hwfBC
@@ -47,11 +47,13 @@ theorem physical_view_frameTransport
   have hlft : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
     rw [htow, hto, coeLft_eq_map]
     exact BC.Value.cons_fieldTypes_lifetimes_subset
-  have hi :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hlft
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+  have hkept := Value.ForgetKept.of_foldsKept (ad := false) hwfΩ.declsWf hfk hback hwf
+    (hwfw.to_allowDead hwfΩ.declsWf) halw (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
+  have hi :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
     (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   have hnoVar : PathElem.var ∉ π.projs := by
@@ -109,7 +111,7 @@ theorem finish_constructor_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
   obtain ⟨η, hr₁, hs₁⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
@@ -183,7 +185,7 @@ theorem refinePlace_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω Γ Ω_l := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
   rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hex hinv hvars hphysical
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,

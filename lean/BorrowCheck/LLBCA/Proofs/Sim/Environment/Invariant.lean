@@ -15,6 +15,8 @@ public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Proofs.Anchors
+public import BorrowCheck.LLBCA.HiddenCtx
+public import BorrowCheck.LLBCA.Proofs.Stage7
 public import BorrowCheck.LLBCA.Proofs.WfCtx
 public import BorrowCheck.LLBCA.Proofs.ProtW
 public import BorrowCheck.LLBCA.Proofs.FrzMono
@@ -31,6 +33,7 @@ public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
+public import BorrowCheck.LLBCA.Proofs.FksV1
 
 @[expose] public section
 
@@ -1040,7 +1043,7 @@ def Env.InsideFoldedNotHidingHeld (h : Nat) (Ω : Env) (π : Path) (α₀ : Life
     `frozen_kill_steps` (`Env.frozenKillStepsHeld_zero`). -/
 def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
     (Ω : Env) : Prop :=
-  Env.FrozenKillSteps D Δ Γ Ω ∧
+  Env.FrozenKillStepsV1 D Δ Γ Ω ∧
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -1050,11 +1053,120 @@ def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : 
     Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
 
 theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
-    Env.FrozenKillStepsHeld D Δ Γ 0 Ω ↔ Env.FrozenKillSteps D Δ Γ Ω := by
+    Env.FrozenKillStepsHeld D Δ Γ 0 Ω ↔ Env.FrozenKillStepsV1 D Δ Γ Ω := by
   refine ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
   intro π_b ℓ α₀ α τ_p_0 τ_p w _ _ _ hi
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hlt, _⟩ := hi
   exact absurd hlt (Nat.not_lt_zero _)
+
+/-! ### FKS v2 (`reports/bc3-spec-fks-v2.md`), proof layer until the flip
+
+The v2 body of `frozen_kill_steps` (§1.1): the live form also for a live borrow with a hidden
+initial lifetime at a revealable path (`Env.RevealablePath`), and a second conjunct, the
+kill-step at the current lifetime of a borrow outside the current frame whose initial lifetime
+is not hidden and whose current lifetime or initial lifetime is not frozen. It is carried by
+`sim_inv` behind the `True`-bodied alias `Env.FrozenKillSteps2W` until the flip
+(`flipkit/bodiesF.diff`). -/
+
+/-- `frozen_kill_steps`, v2 body (proof layer; `Env.FrozenKillStepsV1` at the flip). -/
+def Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
+        (α₀ ∈ Ω.hidden.toFinset ∧ Ω.RevealablePath π_b) →
+      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
+
+/-- A revealable position, not visible, of one of the `h` held anonymous bindings on top of the
+    environment (the held form of `Env.RevealablePath`, Lean-only as
+    `Env.InsideFoldedNotHidingHeld`). -/
+def Env.RevealablePathHeld (h : Nat) (Ω : Env) (π : Path) : Prop :=
+  ∃ v, π.pos < h ∧ Ω.bindings[π.pos]? = some (BC.Binder.anon, v) ∧ v.RevealableAlong π.projs ∧
+    ¬ v.VisibleAlong π.projs
+
+/-- `Env.FrozenKillStepsHeld` for the v2 body: the live-form clause of the held bindings also at
+    their revealable positions, for a hidden initial lifetime. -/
+def Env.FrozenKillStepsHeld2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
+    (Ω : Env) : Prop :=
+  Env.FrozenKillStepsV2 D Δ Γ Ω ∧
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) →
+    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    (Ω.InsideFoldedNotHidingHeld h π_b α₀ ∨
+      (α₀ ∈ Ω.hidden.toFinset ∧ Env.RevealablePathHeld h Ω π_b)) →
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- The v2 body implies the v1 body. -/
+theorem Env.FrozenKillStepsV2.v1 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.FrozenKillStepsV2 D Δ Γ Ω) : Env.FrozenKillStepsV1 D Δ Γ Ω := by
+  intro π_b ℓ α₀ α τ_p_0 τ_p w hp
+  obtain ⟨h₁, h₂⟩ := h.1 π_b ℓ α₀ α τ_p_0 τ_p w hp
+  exact ⟨fun hc => h₁ (hc.imp_right .inl), h₂⟩
+
+/-- The held v2 form implies the held v1 form. -/
+theorem Env.FrozenKillStepsHeld2.v1 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} (H : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillStepsHeld D Δ Γ h Ω :=
+  ⟨H.1.v1, fun π ℓ α₀ α τ0 τp w hr hc hx hi => H.2 π ℓ α₀ α τ0 τp w hr hc hx (.inl hi)⟩
+
+/-- The v1 body and the two v2 deltas give the v2 body: (R), the live form of a hidden-class
+    borrow at a revealable path, and (O), the outer-view conjunct. -/
+theorem Env.FrozenKillStepsV2.of_v1 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.FrozenKillStepsV1 D Δ Γ Ω)
+    (hR : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w : Value),
+      EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+      α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+      Ω.RevealablePath π_b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p)
+    (hO : ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+      Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p) :
+    Env.FrozenKillStepsV2 D Δ Γ Ω := by
+  refine ⟨?_, hO⟩
+  rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hc, hx⟩
+  obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hc, hx⟩
+  refine ⟨fun hl => ?_, h₂⟩
+  rcases hl with hl | hl | ⟨hh, hrv⟩
+  · exact h₁ (.inl hl)
+  · exact h₁ (.inr hl)
+  · rcases hx with rfl | hx
+    · exact h₁ (.inl rfl)
+    rcases hc with hc | ⟨-, hf⟩
+    · exact hR π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hc hx hrv
+    · exact absurd (Finset.mem_union_right _ hh) hf
+
+/-- FKS v2 alias of `Env.FrozenKillStepsHeld2`, `True`-bodied until the flip
+    (`flipkit/bodiesF.diff`). -/
+@[irreducible] def Env.FrozenKillSteps2W (_D : BC.DeclCtx) (_Δ : TyVarCtx) (_Γ : LftCtx)
+    (_h : Nat) (_Ω : Env) : Prop := True
+
+/-- `Env.FrozenKillSteps2W` under its `True` body (deleted at the flip). -/
+theorem Env.FrozenKillSteps2W.intro {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} : Env.FrozenKillSteps2W D Δ Γ h Ω := by
+  unfold Env.FrozenKillSteps2W; trivial
+
+/-- Producers state FKS v2 on its real body (`Env.FrozenKillStepsHeld2`); the flip makes this
+    `id`. -/
+theorem Env.FrozenKillSteps2W.ofReal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} (_H : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillSteps2W D Δ Γ h Ω :=
+  Env.FrozenKillSteps2W.intro
+
+/-- Bridge (FKS v2): consumers read FKS v2 on its real body. False under the `True` body; the flip
+    makes it `id`. -/
+theorem Env.FrozenKillSteps2W.real {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} (_H : Env.FrozenKillSteps2W D Δ Γ h Ω) : Env.FrozenKillStepsHeld2 D Δ Γ h Ω := by
+  sorry
 
 /-- The child of a value at a path element that local well-formedness declares forgettable:
     the content of a bottom, of a cyclic reserved loan, of a virtual mutable loan, and of a
@@ -1154,6 +1266,14 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `var_frozen(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen type-variable
       payloads*), in the stored `Γ`. -/
   varFrozen : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)
+  /-- `hidden_pinned(Γ, Ω)`, conjunct 2 (L7.2): unpinned mutable borrows at positions pinnable
+      for a hidden initial lifetime have it protected. Behind the stage-7 alias until S7d. -/
+  hiddenPinned2 : Env.HiddenPinned2W Γ (Env.consAnonList held Ω)
+  /-- `anchors_acyclic(Ω)` (L10). Behind the stage-7 alias until S7d. -/
+  anchorsAcyclic : Env.AnchorsAcyclicW (Env.consAnonList held Ω)
+  /-- `frozen_kill_steps`, v2 (`reports/bc3-spec-fks-v2.md`), held form. Behind the FKS v2 alias
+      until the flip. -/
+  frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ held.length (Env.consAnonList held Ω)
 
 /-- `var_frozen` only reads the frozen lifetimes of the context. -/
 theorem Env.VarPayloadsFrozen.mono {Γ Γ' : LftCtx} {Ω : Env} (h : Env.VarPayloadsFrozen Γ Ω)
@@ -1178,6 +1298,9 @@ structure Env.SimInvariant.PreFlip (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx
   frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
   outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω)
   anchorsContained : Env.AnchorsContained Γ (Env.consAnonList held Ω)
+  hiddenPinned2 : Env.HiddenPinned2W Γ (Env.consAnonList held Ω)
+  anchorsAcyclic : Env.AnchorsAcyclicW (Env.consAnonList held Ω)
+  frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ held.length (Env.consAnonList held Ω)
 
 /-- `outer_revealed_covered` only reads the named bindings of the outer frames: it survives a step
     that keeps them, does not unfreeze nor unhide a lifetime, and weakens `Env.hctx Γ Ω`. -/
@@ -1802,6 +1925,8 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `var_frozen(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen type-variable
       payloads*), in the context `Γ` the phase starts from. -/
   varFrozen : Env.VarPayloadsFrozen Γ Ω
+  /-- `anchors_acyclic(Ω)` (L10). Behind the stage-7 alias until S7d. -/
+  anchorsAcyclic : Env.AnchorsAcyclicW Ω
 
 /-- **Constructor of `Env.ReorgInvariant` without `var_frozen`**, which each producer supplies by
     its preservation (`Env.ReorgInvariant.PreFlip.toReorgV`). -/
@@ -1819,6 +1944,7 @@ structure Env.ReorgInvariant.PreFlip (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftC
   borrowDepAcyclic : Ω.BorrowDepAcyclic
   hiddenWf : Env.HiddenWfEnd Γ Alpha Ω
   pinnedLinks : Env.PinnedLinks D Δ (Γ.killSet Alpha) Ω
+  anchorsAcyclic : Env.AnchorsAcyclicW Ω
 
 /-- Every pinned mutable borrow has its mutable loan (`Env.PinnedLoans`). -/
 theorem Env.ReorgInvariant.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -8,7 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 public import BorrowCheck.LLBCA.Proofs.WfCtxP2
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 
 @[expose] public section
 
@@ -305,7 +307,17 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
       (by simp [Value.anchorList, Value.folds])
       trivial
-      (fun _ _ => trivial)⟩
+      (fun _ _ => trivial),
+    Env.HiddenPinned2W.ofReal (hinv.hiddenPinned2.real.write hw
+      (Read.no_mutBorrow_of_leaf (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ h => by cases h))
+      (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))),
+    Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
+    Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf hr hw
+      ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩ (fun e => by cases e with | _ => rfl)
+      (fun he => by cases he) rfl)⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -989,7 +1001,20 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
               rw [Env.consAnonList_nil, Env.consAnonList_nil,
                 hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
             (by simp [Value.anchorList, Value.folds])
-            trivial (fun _ _ => trivial)⟩⟩
+            trivial (fun _ _ => trivial),
+          Env.HiddenPinned2W.ofReal (hinv.hiddenPinned2.real.write hew
+            (Read.no_mutBorrow_of_leaf (fun e => by cases e <;> rfl)
+              (fun _ _ _ _ _ _ h => by cases h))
+            (fun a => by
+              rw [Env.consAnonList_nil, Env.consAnonList_nil,
+                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
+            (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]))),
+          Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
+            (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]) q).mp
+              hq),
+          Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf (.base hl hread) hew
+            (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | _ => rfl)
+            (fun he => by cases he) rfl)⟩⟩
       rotate_left 5
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
@@ -1572,14 +1597,20 @@ private theorem namespaceRegression_invariant :
       (Env.consAnonList [] namespaceRegressionEnv) := by
     intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  have hfks : Env.FrozenKillSteps .empty .empty .empty
+  have hfks : Env.FrozenKillStepsV1 .empty .empty .empty
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
   refine Env.SimInvariant.PreFlip.toSimV (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
       rcases namespaceRegression_read hr with h | h | h | h <;> cases h)
     ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
-    ?_⟩
+    ?_,
+    Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
+      rcases namespaceRegression_read hr with h | h | h | h <;> cases h),
+    Env.AnchorsAcyclicW.ofReal (Env.AnchorsAcyclic.of_hidden_nil (by
+      simp [namespaceRegressionEnv, Env.consAnonList, Env.hidden, Env.bindings, Value.hidden])),
+    Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.of_noMutBorrow fun hr => by
+      rcases namespaceRegression_read hr with h | h | h | h <;> cases h)⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,

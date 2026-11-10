@@ -9,6 +9,7 @@ module
 public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
 
 @[expose] public section
@@ -62,10 +63,12 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   /-- A subtyping of a binding of the current frame only: at an outer binding, Subtype-Adt could
       raise a field of a folded value above every forgettable view, breaking
-      `outer_revealed_covered` (`reports/bc3-assess-orc-subtype.md` §2.1). -/
+      `outer_revealed_covered` (`reports/bc3-assess-orc-subtype.md` §2.1). The subtyping keeps
+      every unreserved reserved loan unreserved (`Value.ResKept`). -/
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
       Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v v' →
+      v.ResKept v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       i < Ω.curFrame.bindings.length →

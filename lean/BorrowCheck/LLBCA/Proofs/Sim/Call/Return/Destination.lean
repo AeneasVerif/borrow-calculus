@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.HeldRestoreAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -13,6 +14,14 @@ namespace BorrowCheck.LLBCA.Call
 open private Env.HiddenWf.assign Env.mem_hidden_swap Env.hidden_pushAnon
   from BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 
+/-- `Env.HiddenPinned2.assign` at the alias. -/
+private theorem Env.HiddenPinned2W.assign_held {Γ : BC.LftCtx} {Ω₁ : Env} {i : Nat}
+    {root out v_rv v_dest : Value} {P : PathElems}
+    (h : Env.HiddenPinned2W Γ (Env.consAnon v_rv Ω₁)) (hheld : Env.HeldPinned2 Γ [v_rv] Ω₁)
+    (hl : Ω₁.lookup i = some root) (hr : Read root P v_dest) (hw : Write root P v_rv out) :
+    Env.HiddenPinned2W Γ (Env.consAnon v_dest (Ω₁.update i out)) :=
+  .ofReal (Env.HiddenPinned2.assign h.real hheld hl hr hw)
+
 /-- Store the already-selected held result at the actual caller destination.
 No rvalue evaluation or reorganization is inserted into this runtime step. -/
 theorem store_held_result
@@ -20,6 +29,7 @@ theorem store_held_result
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned Γ [v] Ω)
+    (hheld2 : Env.HeldPinned2 Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
@@ -181,7 +191,28 @@ theorem store_held_result
                       rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
                     (id hhctx),
                   Env.AnchorsContained.assign hinv.anchorsContained hinv.hiddenWf hlook
-                    hread.toRead hwrite_new⟩
+                    hread.toRead hwrite_new,
+                  by simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon, List.length_nil] using
+                    Env.HiddenPinned2W.assign_held
+                      (show Env.HiddenPinned2W Γ (Env.consAnon v Ω) from hinv.hiddenPinned2)
+                      hheld2 hlook hread.toRead hwrite_new,
+                  hinv.anchorsAcyclic.of_anchors (Env.anchors_mem_of_folds fun f hf => by
+                    have hp := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                    have e₁ : (Env.consAnonList [] ((Ω.update i_l new).pushAnon
+                        old)).folds = old.folds ++ (Ω.update i_l new).folds := by
+                      simp [Env.folds]
+                    have e₂ : (Env.consAnonList [v] Ω).folds = v.folds ++ Ω.folds :=
+                      Env.folds_consAnon v Ω
+                    rw [e₁] at hf
+                    rw [e₂]
+                    exact hp.mem_iff.mp hf),
+                  Env.FrozenKillSteps2W.ofReal (by
+                    simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon, List.length_nil] using
+                      Env.FrozenKillStepsHeld2.assign hlook hread hwrite_new
+                        (Env.visiblePath_of_mutable hfind hmut hup
+                          (BC.PathElems.bot_not_mem_toLLBCA Pi))
+                        (Env.lt_curFrame_length_of_findVarPos hfind) hinv.hiddenPinned
+                        hinv.fks2)⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),

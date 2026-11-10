@@ -593,7 +593,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         (by rw [BC.LftCtx.killSet_empty]; exact hlinks) hwf₂.borrowUnique
         (by rw [BC.LftCtx.killSet_empty]; exact hinv.pinnedLinks.at_hctx)
       rw [BC.LftCtx.killSet_empty, ← hctx] at h
-      exact h.toPinnedLinks_hctx⟩,
+      exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes, decided in

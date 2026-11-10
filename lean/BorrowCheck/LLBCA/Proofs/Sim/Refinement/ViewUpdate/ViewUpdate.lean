@@ -1367,7 +1367,8 @@ def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     w.WellFormed D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) ∧
     w.MutLoanLinked D Δ (Env.hctx Γ Ω) ∧ w.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
     w.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
-    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c
+    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c ∧
+    v.FoldsKept D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) w ∧ v.ResKept w
 
 private theorem coeLfts_inj {as bs : List (Option Lifetime)}
     (h : (do let a ← as; pure (BC.LftVar.ofOpt a) : List (Option BC.LftVar)) =
@@ -1445,11 +1446,11 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           | none => rfl
           | some β => exact absurd rfl ((hlenη rfl).2.2 (by simp))
         subst hζ
-        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb⟩ :=
+        obtain ⟨w', ⟨hsub, hto, hal', hwf', hml, hmb, hsb⟩, hfk, hrk⟩ :=
           Value.retargetFoldedAdt hD hΩ (BC.Ctx.Le.refl _) hT hr hwf hal (hr.hiddenLive_hctx _)
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto
         exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.map_some, Option.getD_some],
-          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc⟩
+          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk⟩
     case mutLoanHidden =>
         intros
         rename_i hv hτ
@@ -1586,7 +1587,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Value.WellFormedL.cons_iff.mp hwfBC).2.1
@@ -1606,11 +1607,14 @@ theorem PhysicalViewUpdatePlaceResult.refines
   have hlft : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
     rw [htow, hto, coeLft_eq_map]
     exact BC.Value.cons_fieldTypes_lifetimes_subset
-  have hinv' :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hlft
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+  have hD : D.WellFormed := hwfΩ.declsWf
+  have hkept := Value.ForgetKept.of_foldsKept hD hfk hback hwf hwfw.to_allowDead halw
+    (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
+  have hinv' :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
     (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩

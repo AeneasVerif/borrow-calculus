@@ -20,7 +20,7 @@ private theorem PreparedReorgFrameResult.prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
     {E E₂ : Env} {E_r : BC.Env} {ν : SymbolId → SymbolId} {S : Finset SymbolId}
     (hr : Reorg D Δ Γ E Γ E₂) (hf : FrameTransportOn Γ.frozen E.outFrames E₂.outFrames)
-    (hk : ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ E Γ E₂)
+    (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ E Γ E₂)
     (h : PreparedReorgFrameResult D Δ Γ₀ Γ E₂ Γ' E_r ν S) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν S := by
   obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf', hk'⟩ := h
@@ -110,7 +110,8 @@ theorem runtimeSource_lifetime_step
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       ((E.toBCWithSymbols ν).substLifetimes ρ'))
-    (hk : ∀ L, L ⊆ (liftContext Γ Ξ σ.applyLft).frozen → Env.KillCarry D Δ L
+    (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen)
+        → Env.KillCarry D Δ L (fun _ => Γ₀.frozen)
       (liftContext Γ Ξ σ.applyLft) E ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       (E.substLifetimes ρ')) :
     ∃ Ω_a',
@@ -208,7 +209,7 @@ theorem runtime_unfold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     runtime_subtype_framed S hinv₁ η.injective (hvars Γ₀ hΓ₀ hv) hsub hall
   rw [BC.LftCtx.extend_nil_frozen] at hf' hk'
   exact ⟨E', ν', (hr₀.tail hun).trans hr', hi', hn', fun s hs => (ha' s hs).trans (hagree s hs),
-    hb', hv', hframes.trans hf', fun L hL => (hk₁ L hL).trans (hk' L hL)⟩
+    hb', hv', hframes.trans hf', fun L hL => (hk₁ L _ hL).trans (hk' L hL)⟩
 
 theorem callee_runtime_direct
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
@@ -653,7 +654,7 @@ theorem callee_runtime_direct
           (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
           (hi.hidden_image_not_frozen_of_injective hinj' hfixLift)
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
-          fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun a ha => hfixLift a (hL ha)
+          fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun k a ha => hfixLift a (hL k ha)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'

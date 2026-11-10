@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -54,6 +55,84 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hbox := BC.Value.WellFormedL.box_iff.mpr hτw
   simpa only [BC.Value.substSymbols] using
     hcompat.trans (hbox.compat_substSymbols (BC.Value.ClosedIn.toLCv hτc) ρ)
+
+/-- FKS v2 across the unboxing of the anonymous value on top of the stack, with no held value
+    (twin of `Env.selfrefFields_consAnon_unbox`): the paths into the content lose their `deref`;
+    the top binding is anonymous and not held, so it asks no live form. -/
+theorem Env.FrozenKillStepsHeld2.consAnon_unbox_zero {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {v : Value}
+    (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 (Env.consAnon (.box v) Ω)) :
+    Env.FrozenKillStepsHeld2 D Δ Γ 0 (Env.consAnon v Ω) := by
+  have hH : ∀ a, a ∈ (Env.consAnon v Ω).hidden ↔ a ∈ (Env.consAnon (.box v) Ω).hidden := by
+    intro a
+    simp only [Env.hidden_consAnon, Value.hidden]
+  have hHf : ∀ a, a ∈ (Env.consAnon v Ω).hidden.toFinset ↔
+      a ∈ (Env.consAnon (.box v) Ω).hidden.toFinset := fun a => by
+    simp only [List.mem_toFinset, hH]
+  have hW : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ (Env.consAnon (.box v) Ω) :=
+    id (Env.hctx_eq_of_folds (by simp only [Env.folds_consAnon, Value.folds]))
+  have hbox : ∀ {S : PathElems} {r : Value},
+      Read v S r ↔ Read (.box v) (PathElem.deref :: S) r := fun {S r} => by
+    rw [Read.cons_iff]
+    simp [Value.childAt]
+  have hA : ∀ p ∈ (Env.consAnon (.box v) Ω).anchors, p ∈ (Env.consAnon v Ω).anchors :=
+    fun p hp => by simpa only [Env.anchors_consAnon, Value.anchorList, Value.folds] using hp
+  have hA' : ∀ p ∈ (Env.consAnon v Ω).anchors, p ∈ (Env.consAnon (.box v) Ω).anchors :=
+    fun p hp => by simpa only [Env.anchors_consAnon, Value.anchorList, Value.folds] using hp
+  have hP : Env.prot Γ (Env.consAnon v Ω) = Env.prot Γ (Env.consAnon (.box v) Ω) :=
+    Env.prot_congr rfl (by simp only [Env.hidden_consAnon, Value.hidden])
+      (by simp only [Env.anchors_consAnon, Value.anchorList, Value.folds])
+  have hch := fun α₀ => Env.chain_mono (fun x hx => (hH x).mpr hx) hA α₀
+  have hsubj : ∀ {π : Path} {α₀ : Lifetime}, Env.FksSubject Γ (Env.consAnon v Ω) π α₀ →
+      Env.FksSubject Γ (Env.consAnon (.box v) Ω) π α₀ := fun hc => by
+    unfold Env.FksSubject at hc ⊢
+    rw [← hP]
+    simp only [Finset.mem_sdiff, Finset.mem_union, hHf] at hc ⊢
+    exact hc
+  refine hf.transport' hW ?_ ?_
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv hcond
+    obtain ⟨k, P⟩ := π'
+    cases k with
+    | zero =>
+        refine ⟨⟨0, PathElem.deref :: P⟩,
+          w, consAnon_envRead_zero.mpr (hbox.mp (consAnon_envRead_zero.mp hr)), rfl,
+          Env.not_visiblePath_consAnon_zero, hsubj hcond,
+          Env.InsideFoldedHidingChain.transport (hch _) fun _ => Env.insideFoldedHiding_consAnon_unbox,
+          fun hl => ?_⟩
+        exfalso
+        rcases hl with hl | hl | ⟨-, hl | hl⟩
+        · exact Env.not_insideFoldedNotHiding_consAnon_zero hl
+        · exact absurd (Env.insideFoldedNotHidingHeld_consAnon_zero'.mp hl).1 (Nat.lt_irrefl 0)
+        · exact Env.not_revealablePath_consAnon_zero hl
+        · obtain ⟨_, hlt, -⟩ := hl
+          exact Nat.not_lt_zero _ hlt
+    | succ k =>
+        refine ⟨⟨k + 1, P⟩, w, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), rfl,
+          by rwa [Env.visiblePath_consAnon_succ] at hnv ⊢, ?_, fun hi => ?_, fun hl => ?_⟩
+        · unfold Env.FksSubject at hcond ⊢
+          rw [Env.outsideCurFrame_consAnon_succ] at hcond ⊢
+          rw [← hP]
+          simp only [Finset.mem_sdiff, Finset.mem_union, hHf] at hcond ⊢
+          exact hcond
+        · exact Env.InsideFoldedHidingChain.transport (hch _) (fun _ hi =>
+            Env.insideFoldedHiding_consAnon_succ.mpr (Env.insideFoldedHiding_consAnon_succ.mp hi)) hi
+        · rcases hl with hl | hl | ⟨hh, hl | hl⟩
+          · exact .inl (Env.insideFoldedNotHiding_consAnon_succ.mpr
+              (Env.insideFoldedNotHiding_consAnon_succ.mp hl))
+          · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hpos, -, hlt, -⟩ := hl
+            exact absurd hlt (Nat.not_lt_zero _)
+          · exact .inr (.inr ⟨(hHf _).mp hh, .inl (Env.revealablePath_consAnon_succ.mpr
+              (Env.revealablePath_consAnon_succ.mp hl))⟩)
+          · obtain ⟨_, hlt, -⟩ := hl
+            exact absurd hlt (Nat.not_lt_zero _)
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv hout hh
+    obtain ⟨k, P⟩ := π'
+    cases k with
+    | zero => exact absurd hout Env.not_outsideCurFrame_consAnon_zero
+    | succ k =>
+        exact ⟨⟨k + 1, P⟩, w, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), rfl,
+          by rwa [Env.visiblePath_consAnon_succ] at hnv ⊢,
+          by rwa [Env.outsideCurFrame_consAnon_succ] at hout ⊢, fun hm => hh ((hHf _).mpr hm)⟩
 
 /-- Moving the content of a box out to the stack and leaving a bottom preserves the
     self-referential invariants. -/
@@ -151,6 +230,14 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hself := Env.selfrefFields_free (place_envRead hpl) hwl
     (Env.visiblePath_of_mutable (Place.findVarPos_of_closed hpl hclosed) hmut hup hnb)
     ⟨hpin, hlinks, hfks⟩
+  have hf2 : Env.FrozenKillStepsHeld2 D Δ Γ 0 (Env.consAnonList [] (Ω₁.pushAnon v)) := by
+    have h0 : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω := by
+      simpa only [Env.consAnonList_nil, List.length_nil] using hinv₀.frozenKillSteps2.real
+    have h1 := (h0.moveOut (place_envRead hpl) hwl
+      (Env.visiblePath_of_mutable (Place.findVarPos_of_closed hpl hclosed) hmut hup hnb)
+      (fun e => by cases e <;> rfl) (fun h => by cases h) rfl
+      (by simpa only [Env.consAnonList_nil] using hpin)).mono_held (Nat.zero_le _)
+    simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using Env.FrozenKillStepsHeld2.consAnon_unbox_zero h1
   have hhidPush : ∀ a, a ∈ (Ω₁.pushAnon v).hidden ↔ a ∈ Ω.hidden := by
     intro a
     have h := Env.mem_hidden_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden])
@@ -160,6 +247,15 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList_nil] using
       Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
         (by simp [Value.folds])
+  have hanc7 : ∀ p, p ∈ (Env.consAnonList [] (Ω₁.pushAnon v)).anchors ↔ p ∈ Ω.anchors := by
+    intro p
+    have e : (Env.consAnonList [] (Ω₁.pushAnon v)).anchors =
+        (Env.consAnon (.box v) Ω₁).anchors := by
+      change (Env.consAnon v Ω₁).anchors = _
+      rw [Env.anchors_consAnon, Env.anchors_consAnon]
+      simp [Value.anchorList, Value.folds]
+    rw [e]
+    exact Env.anchors_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden]) p
   refine ⟨Ω₁.pushAnon v,
     .free rfl hpl (hforget_v.mono (Env.hctx_le_hctx Γ Ω)
       fun η _ hη => by
@@ -193,7 +289,20 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
           ((place_envRead hpl).anchorsContained (show Env.AnchorsContained Γ Ω from
             hinv₀.anchorsContained)) (fun a => by
               simpa [Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using
-                hhidPush a) (List.sublist_append_right _ _).subperm⟩,
+                hhidPush a) (List.sublist_append_right _ _).subperm,
+                (show Env.HiddenPinned2W Γ Ω by simpa only [Env.consAnonList_nil] using
+                  hinv₀.hiddenPinned2).write_noMB hwl
+                  (fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
+                  (fun x root hm => by
+                    simp only [Env.consAnonList_nil, Env.bindings_pushAnon, List.mem_cons,
+                      Prod.mk.injEq, reduceCtorEq, false_and, false_or] at hm
+                    exact hm)
+                  (fun a ha => (hhidPush a).mp (by simpa only [Env.consAnonList_nil] using ha))
+                  (fun a ha => by simpa only [Env.consAnonList_nil] using (hhidPush a).mpr ha)
+                  (fun p hp => (hanc7 p).mpr hp),
+      (show Env.AnchorsAcyclicW Ω by simpa only [Env.consAnonList_nil] using
+        hinv₀.anchorsAcyclic).of_anchors fun p hp => (hanc7 p).mp hp,
+      Env.FrozenKillSteps2W.ofReal hf2⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

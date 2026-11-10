@@ -5,10 +5,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.WfCtxP1
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 
 @[expose] public section
 
@@ -1774,9 +1776,9 @@ theorem Env.PinnedLinks.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   exact ⟨π_l, vis, α_l, τ_f, τs, hw, hsub, hty.of_eraseCyclicSets hu.symm⟩
 
 /-- `frozen_kill_steps` only depends on the environment up to the stored cyclic sets. -/
-theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : Env.FrozenKillSteps D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
-    Env.FrozenKillSteps D Δ Γ Ω' := by
+theorem Env.FrozenKillStepsV1.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : Env.FrozenKillStepsV1 D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
+    Env.FrozenKillStepsV1 D Δ Γ Ω' := by
   have ha : Ω.anchors = Ω'.anchors := by simp only [Env.anchors, heq.folds]
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
@@ -1824,11 +1826,117 @@ theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   exact ⟨fun hα => (hn (hα.imp_right hnh)).of_eraseCyclicSets hu.symm,
     fun hα => (hs hα).of_eraseCyclicSets hu.symm⟩
 
-/-- `Env.FrozenKillSteps.of_cyclicSetsEq` without held values. -/
+/-- `Env.FrozenKillStepsV1.of_cyclicSetsEq` without held values. -/
 theorem Env.FrozenKillStepsHeld.of_cyclicSetsEq_nil {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : Env.FrozenKillStepsHeld D Δ Γ 0 Ω)
     (heq : Env.CyclicSetsEq Ω Ω') : Env.FrozenKillStepsHeld D Δ Γ 0 Ω' :=
   Env.frozenKillStepsHeld_zero.mpr ((Env.frozenKillStepsHeld_zero.mp h).of_cyclicSetsEq heq)
+
+theorem Value.revealableChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
+    v.eraseCyclicSets.revealableChildAt e = (v.revealableChildAt e).map Value.eraseCyclicSets := by
+  cases v with
+  | activatedResBorrow =>
+      cases e <;> simp [Value.eraseCyclicSets, Value.revealableChildAt, Value.upToFoldedChildAt]
+  | bot o =>
+      cases o with
+      | none => simp [Value.eraseCyclicSets, Value.revealableChildAt, Value.upToFoldedChildAt]
+      | some => simp [Value.eraseCyclicSets, Value.revealableChildAt, Value.upToFoldedChildAt]
+  | _ =>
+      simp only [Value.revealableChildAt]
+      exact Value.upToFoldedChildAt_eraseCyclicSets _ e
+
+theorem Value.revealableAlong_eraseCyclicSets (v : Value) (P : PathElems) :
+    v.eraseCyclicSets.RevealableAlong P ↔ v.RevealableAlong P := by
+  induction P generalizing v with
+  | nil => simp [Value.revealableAlong_nil]
+  | cons e P ih =>
+      simp only [Value.revealableAlong_cons, Value.revealableChildAt_eraseCyclicSets,
+        Option.map_eq_some_iff]
+      constructor
+      · rintro ⟨c, ⟨u, hu, rfl⟩, hv⟩
+        exact ⟨u, hu, (ih u).mp hv⟩
+      · rintro ⟨u, hu, hv⟩
+        exact ⟨u.eraseCyclicSets, ⟨u, hu, rfl⟩, (ih u).mpr hv⟩
+
+theorem Env.CyclicSetsEq.revealablePath_iff {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
+    (π : Path) : Ω.RevealablePath π ↔ Ω'.RevealablePath π := by
+  have hb := congrArg (fun Ω₀ : Env => Ω₀.bindings[π.pos]?) heq
+  simp only [Env.eraseCyclicSets_bindings, List.getElem?_map] at hb
+  have dir : ∀ {Ω₁ Ω₂ : Env},
+      Ω₁.bindings[π.pos]?.map (fun p => (p.1, p.2.eraseCyclicSets)) =
+        Ω₂.bindings[π.pos]?.map (fun p => (p.1, p.2.eraseCyclicSets)) →
+      Ω₁.RevealablePath π → Ω₂.RevealablePath π := by
+    intro Ω₁ Ω₂ he ⟨x, v, hv, hvis⟩
+    rw [hv] at he
+    obtain ⟨⟨b, u⟩, hu, hbu⟩ := Option.map_eq_some_iff.mp he.symm
+    simp only [Prod.mk.injEq] at hbu
+    obtain ⟨rfl, hvu⟩ := hbu
+    refine ⟨x, u, hu, ?_⟩
+    rw [← Value.revealableAlong_eraseCyclicSets, hvu, Value.revealableAlong_eraseCyclicSets]
+    exact hvis
+  exact ⟨dir hb, dir hb.symm⟩
+
+/-- The held v2 body without held values only depends on the environment up to the stored
+    cyclic sets (twin of `Env.FrozenKillStepsHeld.of_cyclicSetsEq_nil`). -/
+theorem Env.FrozenKillStepsHeld2.of_cyclicSetsEq_nil {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω)
+    (heq : Env.CyclicSetsEq Ω Ω') : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
+  have ha : Ω.anchors = Ω'.anchors := by simp only [Env.anchors, heq.folds]
+  have hbc : ∀ {u w : Value}, u.eraseCyclicSets = w.eraseCyclicSets → w.toBC = u.toBC :=
+    fun hu => by rw [← Value.toBC_eraseCyclicSets, ← hu, Value.toBC_eraseCyclicSets]
+  refine h.transport' (heq.hctx Γ) ?_ ?_
+  · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hcond
+    obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
+    refine ⟨π_b, u, hv, hbc hu, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis), ?_, ?_, ?_⟩
+    · unfold Env.FksSubject at hcond ⊢
+      rwa [← Env.prot_congr rfl heq.hidden.symm ha, heq.hidden, ← heq.outsideCurFrame_iff]
+        at hcond
+    · intro hi
+      obtain ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩ := hi
+      obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq
+      cases x with
+      | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
+          simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, -, rfl, rfl, rfl⟩ := hex
+          refine ⟨π_f, e, S, _, _, _, _, _, _, _, _, hpos, hprojs, hx, ?_⟩
+          rwa [← Env.chain_congr heq.hidden.symm ha α₀]
+      | bot o τ =>
+          cases o with
+          | none => simp [Value.eraseCyclicSets] at hex
+          | some u₀ => simp [Value.eraseCyclicSets] at hex
+      | _ => simp [Value.eraseCyclicSets] at hex
+    · rintro (hl | hl | ⟨hh, hl | hl⟩)
+      · left
+        obtain ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrQ, hη, hυ, hvυ⟩ := hl
+        obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq.symm
+        cases x with
+        | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
+            simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
+            obtain ⟨rfl, rfl, rfl, rfl, rfl, hυs, rfl, rfl, rfl⟩ := hex
+            rw [Values.eraseCyclicSets_eq_map, Values.eraseCyclicSets_eq_map] at hυs
+            have hk := congrArg (fun l => l[k]?) hυs
+            simp only [List.getElem?_map, hυ, Option.map_some] at hk
+            obtain ⟨υ', hυ', he'⟩ := Option.map_eq_some_iff.mp hk.symm
+            refine ⟨ρ, k, S, T, n, αs, τs, υs', ηs, ζ, φ, υ', hpos, hQ,
+              (heq.visiblePathUpToFolded_iff ρ).mpr hvf, hx, hη, hυ', ?_⟩
+            rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
+            exact hvυ
+        | bot o τ =>
+            cases o with
+            | none => simp [Value.eraseCyclicSets] at hex
+            | some u₀ => simp [Value.eraseCyclicSets] at hex
+        | _ => simp [Value.eraseCyclicSets] at hex
+      · exact absurd hl Env.not_insideFoldedNotHidingHeld_zero
+      · exact .inr (.inr ⟨by rwa [heq.hidden] at hh, .inl ((heq.revealablePath_iff π_b).mpr hl)⟩)
+      · exact absurd hl Env.not_revealablePathHeld_zero
+  · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh
+    obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
+    exact ⟨π_b, u, hv, hbc hu, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis),
+      (heq.outsideCurFrame_iff π_b).mpr ho, by rwa [heq.hidden] at hh⟩
 
 theorem Value.hardInitLfts_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.hardInitLfts = v.hardInitLfts := by
@@ -1939,6 +2047,47 @@ theorem Env.VarPayloadsFrozen.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
   | bot v τ => cases v <;> simp [Value.eraseCyclicSets] at hre
   | _ => simp [Value.eraseCyclicSets] at hre
 
+/-- Pinning blockers do not read the stored cyclic sets. -/
+theorem Value.pinBlocks_eraseCyclicSets {H : Lifetime → Prop} (v : Value) :
+    v.eraseCyclicSets.PinBlocks H ↔ v.PinBlocks H := by
+  cases v with
+  | bot v τ => cases v <;> simp [Value.eraseCyclicSets, Value.PinBlocks]
+  | resLoan res => cases res <;> simp [Value.eraseCyclicSets, Value.PinBlocks, Value.ownHidden,
+      Value.foldInfo]
+  | _ => simp [Value.eraseCyclicSets, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+
+/-- Pinnable paths transport back along `Env.CyclicSetsEq`. -/
+theorem Env.CyclicSetsEq.pinnablePath {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
+    {α₀ : Lifetime} {π : Path} (h : Ω'.PinnablePath α₀ π) : Ω.PinnablePath α₀ π := by
+  obtain ⟨x, root', hb', hp⟩ := h
+  have hb := congrArg (fun E => E.bindings[π.pos]?) heq
+  simp only [Env.eraseCyclicSets_bindings, List.getElem?_map, hb', Option.map_some] at hb
+  obtain ⟨⟨b, root⟩, hroot, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, he⟩ := he
+  have hc : Ω.chain α₀ = Ω'.chain α₀ :=
+    Env.chain_congr heq.hidden.symm (by simp only [Env.anchors, heq.folds]) α₀
+  refine ⟨x, root, hroot, fun P₁ e P₂ w hP hr hblk => ?_⟩
+  obtain ⟨w', hr', hwe⟩ := hr.cyclicSetsEq he
+  apply hp P₁ e P₂ w' hP hr'
+  rw [← Value.pinBlocks_eraseCyclicSets, ← hwe, Value.pinBlocks_eraseCyclicSets, ← hc]
+  exact hblk
+
+/-- **L7.2 along `Env.CyclicSetsEq`**: the borrows, pinnable paths, hidden lifetimes and anchor
+    pairs agree. -/
+theorem Env.HiddenPinned2.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.HiddenPinned2 Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : Env.HiddenPinned2 Γ Ω' := by
+  refine h.transport (fun π ℓ α₀ α τ_p_0 τ_p w hr hpin _ => ?_)
+    (fun a ha => by rwa [heq.hidden] at ha)
+    (le_of_eq (Env.prot_congr rfl heq.hidden.symm (by simp only [Env.anchors, heq.folds])))
+  obtain ⟨v, hr₀, he⟩ := hr.cyclicSetsEq heq.symm
+  cases v <;> simp only [Value.eraseCyclicSets, reduceCtorEq] at he
+  case mutBorrow ℓ' α₀' α' τ₀' τ' w' =>
+    simp only [Value.mutBorrow.injEq] at he
+    obtain ⟨rfl, rfl, -, rfl, -, -⟩ := he
+    exact ⟨π, α', τ', w', hr₀, heq.pinnablePath hpin⟩
+  case bot v τ => cases v <;> simp [Value.eraseCyclicSets] at he
+
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
     `Ω` (`Env.EnlargeCovered`). -/
@@ -1948,6 +2097,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hvf₀ := hinv.varFrozen
+  have haa := hinv.anchorsAcyclic
+  have hp2 := hinv.hiddenPinned2
+  have hf2 : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω := hinv.fks2
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω := hwf
@@ -1968,7 +2120,11 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     ?_, ?_,
     hhw'.of_cyclicSetsEq heq, hpin.of_cyclicSetsEq heq, hlinks.of_cyclicSetsEq heq,
     hfks.of_cyclicSetsEq_nil heq, horc.of_cyclicSetsEq heq,
-    Env.AnchorsContained.of_cyclicSetsEq (Ω := Ω) hac heq⟩, heq.toBC.symm⟩
+    Env.AnchorsContained.of_cyclicSetsEq (Ω := Ω) hac heq,
+    Env.HiddenPinned2W.ofReal (hp2.real.of_cyclicSetsEq heq),
+    haa.of_anchors_eq (by simp only [Env.consAnonList_nil, Env.anchors, heq.folds]),
+    Env.FrozenKillSteps2W.ofReal (hf2.of_cyclicSetsEq_nil heq)⟩,
+    heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree
   case refine_3 =>

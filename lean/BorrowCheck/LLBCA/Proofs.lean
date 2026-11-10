@@ -3,6 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
 public import BorrowCheck.LLBCA.Proofs.Linkage
+public import BorrowCheck.LLBCA.Proofs.Typing.PGuard
+public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
@@ -31,11 +34,15 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExt
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.EndAnchors
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.EndableSource
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverHctx
 public import BorrowCheck.LLBCA.Proofs.PinsPendingHctx
+public import BorrowCheck.LLBCA.Proofs.Stage7
 
 
 @[expose] public section

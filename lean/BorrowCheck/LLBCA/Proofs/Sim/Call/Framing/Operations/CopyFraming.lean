@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -150,6 +151,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  have hp2₀ := hinv.hiddenPinned2
+  have hacy₀ := hinv.anchorsAcyclic
+  have hf2₀ := hinv.frozenKillSteps2.real
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -158,6 +162,14 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hhw.not_live hvars hr
       hal hrel halτ hcopy
+  have hanc7 : ∀ p, p ∈ (Env.consAnonList (out :: held) Ω).anchors ↔
+      p ∈ (Env.consAnonList held Ω).anchors := fun p => by
+    rw [show Env.consAnonList (out :: held) Ω = Env.consAnon out (Env.consAnonList held Ω)
+      from rfl, Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hcopied.hidden_nil,
+      List.nil_append]
+  have hhid7 : ∀ a, a ∈ (Env.consAnonList (out :: held) Ω).hidden ↔
+      a ∈ (Env.consAnonList held Ω).hidden := fun a => by
+    simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil, List.nil_append]
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω :=
     ⟨⟨by simpa [Env.consAnonList] using hout,
       by
@@ -181,7 +193,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
             from rfl]
           simp only [Env.hctx_consAnon_of_hidden_nil hcopied.hidden_nil]),
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
-      Env.VarPayloadsFrozen.mono houtVars hf⟩
+      Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
+      Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩
   have hcopiedH : Copy D Δ (Env.hctx Γ (Env.consAnonList held Ω)) v out :=
     copy_mono (Env.hctx_le_hctx Γ _)
       (fun x hx => (Env.hctx_live_iff Γ _ x).mpr

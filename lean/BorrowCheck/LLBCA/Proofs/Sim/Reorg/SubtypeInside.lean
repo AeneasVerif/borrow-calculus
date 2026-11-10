@@ -31,7 +31,7 @@ variable {D : BC.DeclCtx}
     (`reports/bc3-assess-orc-subtype.md` §2.1); each caller supplies it
     (`Env.SimInvariant.subtypeAt`: current frame; `Env.SimInvariant.lowerLive`:
     `BC.Forgettable.lowerCur`). -/
-theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.SimInvariant.subtypeNamed_of {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} {x : String} {old out : Value}
     (hget : Ω.bindings[i]? = some (.named x, old))
@@ -41,8 +41,10 @@ theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
-    (hfks : Env.FrozenKillSteps D Δ Γ (Ω.update i out))
-    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) :
+    (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update i out))
+    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out))
+    (hp2 : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
+      (Ω.update i out).HiddenPinned2 Γ) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -103,8 +105,31 @@ theorem Env.SimInvariant.subtypeNamed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     Env.SimInvariant.PreFlip.toSimV (hvf := hinv.varFrozen.update hl
       fun w hw => (Call.subtype_varPayloads hsub) ▸ hw) ⟨hcore, hcc, hacyc, hhw3, hhp, hpl, Env.frozenKillStepsHeld_zero.mpr hfks, horc,
       Env.AnchorsContained.update hinv.anchorsContained hl (fun a => by rw [hheq])
-        (fun p hp => by rw [hsub.anchorList_eq]; exact hp) hsub.anchors.2⟩,
+        (fun p hp => by rw [hsub.anchorList_eq]; exact hp) hsub.anchors.2,
+        Env.HiddenPinned2W.ofReal (hp2 hbindings),
+        hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq, Env.FrozenKillSteps2W.intro⟩,
     Env.toBC_update_of_toBC hl hto⟩
+
+/-- `Env.SimInvariant.subtypeNamed` for a subtyping that keeps the unreserved loans
+    (`RetargetedBindings.hiddenPinned2_res`, no `sorry`). -/
+theorem Env.SimInvariant.subtypeNamed_res {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    {i : Nat} {x : String} {old out : Value}
+    (hget : Ω.bindings[i]? = some (.named x, old))
+    (hsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet old out)
+    (halOut : Value.AllValidLifetimes (Env.hctx Γ Ω) out)
+    (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
+    (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
+    (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update i out))
+    (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) (hres : old.ResKept out) :
+    Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
+      (Ω.update i out).toBC = Ω.toBC :=
+  hinv.subtypeNamed_of hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hfks horc
+    fun hb => hb.hiddenPinned2_res hinv (by
+      rw [Env.bindings_update Ω i out hget]
+      exact BindingsResKept.set hget hres)
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly
     empty) of `Ω`. -/
@@ -122,15 +147,15 @@ def Env.FrozenKillStepsBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
 /-- **`frozen_kill_steps` across a write that keeps the BC view of the written node**: outside
     the written node the clauses are those of the source (an ancestor mutable borrow keeps the
     BC view of its content); at and below it they are given. -/
-theorem Env.FrozenKillSteps.write_sameView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hfks : Env.FrozenKillSteps D Δ Γ Ω) {π : Path} {root old new out : Value}
+theorem Env.FrozenKillStepsV1.write_sameView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω) {π : Path} {root old new out : Value}
     (hl : Ω.lookup π.pos = some root) (hold : Read root π.projs old)
     (hw : Write root π.projs new out) (hto : new.toBC = old.toBC)
     (hhid : (Ω.update π.pos out).hidden = Ω.hidden)
     (hW : Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω)
     (ha : ∀ p, p ∈ (Ω.update π.pos out).anchors ↔ p ∈ Ω.anchors)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π) :
-    Env.FrozenKillSteps D Δ Γ (Ω.update π.pos out) := by
+    Env.FrozenKillStepsV1 D Δ Γ (Ω.update π.pos out) := by
   have hP : Env.prot Γ (Ω.update π.pos out) = Env.prot Γ Ω := Env.prot_congr_perm rfl ha
   have hch : ∀ a₀, ∀ η ∈ Env.chain Ω a₀, η ∈ Env.chain (Ω.update π.pos out) a₀ :=
     fun a₀ η hη => by
@@ -213,13 +238,14 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Write root π.projs new out)
     (hsub : Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) Ω.loanSet old new)
+    (hkept : old.ForgetKept D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) new)
     (hnv : Value.AllValidLifetimes (Env.hctx Γ Ω) new)
     (hto : new.toBC = old.toBC)
     (hnode : ∀ Α ad, old.WellFormed D Δ (Env.hctx Γ Ω) Α ad →
       new.WellFormed D Δ (Env.hctx Γ Ω) Α ad)
     (hinit : new.initLfts ⊆ root.initLfts)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
-    (hcur : π.pos < Ω.curFrame.bindings.length) :
+    (hcur : π.pos < Ω.curFrame.bindings.length) (hres : old.ResKept new) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -230,7 +256,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hrval : root.AllValidLifetimes (Env.hctx Γ Ω) :=
     Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive _ hmem₀))
   have hrsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet root out :=
-    hwr.subtype_write hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub
+    hwr.subtype_write hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub hkept
       (fun _ _ => by rw [hto]; exact .refl rfl) hrval
       (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr
         ((BC.LftCtx.extend_nil_live Γ Ω.hidden η).mp (Env.hiddenLive_of_lookup hl Γ η hη)))
@@ -254,9 +280,12 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (by simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered :
       Env.OuterRevealedCovered D Δ Γ Ω).envWrite_of_lt_hctx (.base hl hw rfl) hcur
       (fun a => by rw [hheq]) hW
-  exact hinv.subtypeNamed hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto
+  exact hinv.subtypeNamed_res hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto
     hrinit (hinv.frozenKillSteps.1.write_sameView hl hwr.toRead hw hto hheq hW
       (Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq])) hin) horc
+    (hw.resKept_of fun r hr => by
+      obtain rfl := Read.det hr hwr.toRead
+      exact hres)
 
 /-- **Reorg-Subtype inside a folded value keeps `sim_inv`** (policy P before Reorg-Unfold, the
     Eval-Match reveals and the exposure G1, `reports/bc3-r10w2-unfold.md` Checkpoint 3). The
@@ -277,20 +306,23 @@ theorem Env.SimInvariant.subtypeInsideFolded {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hsub : Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) Ω.loanSet
       (.adt T n false αs τs υs ηs ζ φ) (.adt T n false αs τs υs' ηs ζ φ))
+    (hkept : (Value.adt T n false αs τs υs ηs ζ φ).ForgetKept D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) (.adt T n false αs τs υs' ηs ζ φ))
     (hnv : Value.AllValidLifetimes (Env.hctx Γ Ω) (.adt T n false αs τs υs' ηs ζ φ))
     (hnode : ∀ Α ad,
       (Value.adt T n false αs τs υs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω) Α ad →
       (Value.adt T n false αs τs υs' ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω) Α ad)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
-    (hcur : π.pos < Ω.curFrame.bindings.length) :
+    (hcur : π.pos < Ω.curFrame.bindings.length)
+    (hres : (Value.adt T n false αs τs υs ηs ζ φ).ResKept (.adt T n false αs τs υs' ηs ζ φ)) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC :=
-  hinv.subtypeAt hget hwr hpa hw hsub hnv
+  hinv.subtypeAt hget hwr hpa hw hsub hkept hnv
     (by
       cases αs with
       | none => simp only [Value.toBC]
       | some a => obtain ⟨a, θ₀⟩ := a; simp only [Value.toBC]) hnode
-    (by simp [Value.initLfts]) hin hcur
+    (by simp [Value.initLfts]) hin hcur hres
 
 end BorrowCheck.LLBCA
 

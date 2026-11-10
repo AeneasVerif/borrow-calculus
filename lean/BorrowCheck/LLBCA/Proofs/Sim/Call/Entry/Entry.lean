@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryRoots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 
 @[expose] public section
 
@@ -48,7 +49,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
     (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ)
-    (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
+    (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω)
+    (hheld2 : Env.HeldPinned2 Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -166,7 +168,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.OuterFrozen Γ.freeze (Env.consAnonList [] target) ∧
       (Env.consAnonList [] target).HiddenPinned Γ ∧
       Env.PinnedLinks D Δ Γ.freeze (Env.consAnonList [] target) ∧
-      Env.FrozenKillSteps D Δ Γ.freeze (Env.consAnonList [] target) := by
+      Env.FrozenKillStepsV1 D Δ Γ.freeze (Env.consAnonList [] target) ∧
+      Env.FrozenKillStepsHeld2 D Δ Γ.freeze 0 (Env.consAnonList [] target) := by
     /- Call entry turns the caller frame into an outer frame and the held arguments into named
        parameters. The arguments carry no hidden initial lifetime (`hheld`); the views and
        initial lifetimes of the named caller bindings are live in `Γ` (`hidden_wf`,
@@ -249,7 +252,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rcases (BC.LftCtx.extend_nil_live _ _ a).mp hl with h | h
       · exact h
       · exact absurd h hn
-    refine ⟨?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · change Env.OuterFrozen Γ.freeze target
       intro x v hm
       have hm' : (BC.Binder.named x, v) ∈ Ω.bindings := by
@@ -306,7 +309,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [hWT]
       exact ⟨rootPath (entryRoot locals.length args.length) π_l, vis, α_l, τ_f, τs, hfwd hl,
         BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
-    · change Env.FrozenKillSteps D Δ Γ.freeze target
+    · change Env.FrozenKillStepsV1 D Δ Γ.freeze target
       have hP : Env.prot Γ.freeze target = Env.prot Γ source :=
         Env.prot_congr rfl hhidT hanchT
       have hIFHCfwd : ∀ (π₀ : Path) (α₀ : Lifetime), source.InsideFoldedHidingChain π₀ α₀ →
@@ -338,6 +341,71 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · exact HasType.mono hle (hn (Or.inr h))
         · exact HasType.mono hle
             (hinv.frozenKillSteps.2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀ (Or.inl hα) hfold' h)
+    · /- FKS v2 (design v17.1 lemmas 25, 26): the subjects of the target are hidden unprotected
+         ones of the source (an outer subject would have a non-hidden, hence live, hence frozen
+         initial lifetime), with the live-form premise of a parameter that of a held argument;
+         no outer borrow is a subject of conjunct 2 (N1): its initial lifetime is frozen unless
+         hidden, and so is its current one, a hidden current lifetime having a hidden initial
+         one above it (`Env.hctx_lftLe_hidden`). -/
+      rw [Env.consAnonList_nil]
+      have hS2 : Env.FrozenKillStepsHeld2 D Δ Γ args.length source := hinv.frozenKillSteps2.real
+      have hM : Env.FksMain D Δ Γ.freeze args.length source :=
+        hS2.main.mono hle (fun _ h => h) (fun _ h => Finset.mem_union_right _ h)
+      have hPT : Env.prot Γ.freeze target = Env.prot Γ.freeze source :=
+        Env.prot_congr rfl hhidT hanchT
+      have hIFHCfwd : ∀ (π₀ : Path) (α₀ : Lifetime), source.InsideFoldedHidingChain π₀ α₀ →
+          target.InsideFoldedHidingChain (rootPath (entryRoot locals.length args.length) π₀)
+            α₀ := by
+        rintro π₀ α₀ ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hmem⟩
+        refine ⟨rootPath (entryRoot locals.length args.length) π_f, e, S, T, n, αs, τs, υs, ηs,
+          ζ, φ, by simp [rootPath, hpos], hprojs, hfwd hr, ?_⟩
+        rwa [Env.chain_congr hhidT hanchT]
+      /- an initial lifetime that is not hidden is frozen -/
+      have hfz : ∀ {π₀ : Path} {ℓ α₀ α τ_p_0 τ_p w},
+          EnvRead source π₀ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ source.hidden →
+          α₀ ∈ Γ.freeze.frozen := fun hr₀ hn =>
+        Finset.mem_union_left _ (hliveΓ _ (hsourceWF.allLive_read hr₀).1 hn)
+      refine Env.FrozenKillStepsHeld2.of_parts (hM.transport' hWT ?_) ?_
+      · intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
+        obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+        have hsub : Env.FksSubject Γ.freeze source π₀ α₀ := by
+          rcases hc with h | ⟨-, hfr⟩
+          · rw [hhidT, hPT] at h
+            exact .inl h
+          · exfalso
+            by_cases hn : α₀ ∈ source.hidden
+            · exact hfr (Finset.mem_union_right _ (by rw [hhidT]; exact List.mem_toFinset.mpr hn))
+            · exact hfr (Finset.mem_union_left _ (hfz hr₀ hn))
+        refine ⟨π₀, w, hr₀, rfl, fun hv => hnv (hvisMap _ hv), hsub, hIFHCfwd _ _, fun hl => ?_⟩
+        rcases hl with hl | hl | ⟨hh, hl | hl⟩
+        · rcases hINFNHback _ _ hl with h | h
+          · exact .inl h
+          · exact .inr (.inl h)
+        · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, -, -, hlt, -⟩ := hl
+          exact absurd hlt (Nat.not_lt_zero _)
+        · refine .inr (.inr ⟨by rw [← hhidT]; exact hh, ?_⟩)
+          obtain ⟨x, v, hget, hrev⟩ := hl
+          rcases hbinderBack _ _ _ hget with hs | ⟨hi, hs⟩
+          · exact .inl ⟨x, v, hs, hrev⟩
+          · exact .inr ⟨v, hi, hs, hrev, fun hvis => hnv ⟨x, v, hget, hvis⟩⟩
+        · obtain ⟨_, hlt, -⟩ := hl
+          exact absurd hlt (Nat.not_lt_zero _)
+      · rintro π ℓ α₀ a τ_p_0 τ_p w ⟨hr, -, -, hh, hfr⟩
+        exfalso
+        obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+        have hn : α₀ ∉ source.hidden := fun hm =>
+          hh (by rw [hhidT]; exact List.mem_toFinset.mpr hm)
+        have ha : a ∈ Γ.freeze.frozen := by
+          by_cases hah : a ∈ source.hidden
+          · obtain ⟨Α, hv⟩ := hsourceWF.toWellFormed.readValue_hctx hr₀
+            obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden (Γ := Γ.freeze) hhidS.not_live
+              (by simpa only [Env.hctx_idem] using hv.1) a rfl hah
+            cases hy
+            exact absurd hym hn
+          · exact Finset.mem_union_left _ (hliveΓ _ (hsourceWF.allLive_read hr₀).2.1 hah)
+        rcases hfr with h | h
+        · exact h ha
+        · exact h (hfz hr₀ hn)
   -- the callee frame adds bottoms only; the context is frozen, with the same dead lifetimes
   have hacT : Env.AnchorsContained Γ.freeze (Env.consAnonList [] target) := by
     have hle : BC.Ctx.Le (Env.hctx Γ source) (Env.hctx Γ.freeze source) :=
@@ -387,13 +455,46 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · obtain ⟨q, -, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
       simp [Call.varPayloads] at hw
     · simp [out, Call.varPayloads] at hw
+  /- L7.2 (design v16 §5.2): a named binding of the callee frame is a parameter, holding a held
+     argument (P33, `hheld2`), or a local or the output, holding a bottom; the caller's named
+     bindings are those of the source. -/
+  have hhp2 : Env.HiddenPinned2W Γ.freeze target := by
+    have hbind : target.bindings = (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+      simp [target, Env.pushCallFrame, Env.bindings, List.filterMap_append]
+    have hcall : (FunDecl.envCall f_d σ values).bindings.map Prod.snd = locals ++ (args ++ [out]) := by
+      have h := htarget
+      rw [hbind, List.map_append] at h
+      have h' : (FunDecl.envCall f_d σ values).bindings.map Prod.snd ++ Ω.bindings.map Prod.snd =
+          (locals ++ (args ++ [out])) ++ Ω.bindings.map Prod.snd := by
+        rw [h]; simp
+      exact List.append_cancel_right h'
+    refine (show Env.HiddenPinned2W Γ (Env.consAnonList args Ω) from hinv.hiddenPinned2).of_held
+      hheld2 (fun x root hm => ?_) (fun a ha => by rw [hhidT] at ha; exact ha)
+      (fun a ha => by rw [hhidT]; exact ha) (fun p hp => by rw [hanchT]; exact hp)
+      (fun _ h => h)
+    rw [hbind] at hm
+    rcases List.mem_append.mp hm with hm | hm
+    · have hr : root ∈ locals ++ (args ++ [out]) := by
+        rw [← hcall]; exact List.mem_map.mpr ⟨_, hm, rfl⟩
+      simp only [List.mem_append, List.mem_singleton] at hr
+      rcases hr with hr | hr | rfl
+      · obtain ⟨τ, rfl⟩ := hlocalBottom root hr
+        exact .inr (.inr fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
+      · exact .inr (.inl hr)
+      · exact .inr (.inr fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
+    · exact .inl (by
+        simp only [Env.bindings_consAnonList, List.mem_append]
+        exact .inr hm)
   refine Env.SimInvariant.PreFlip.toSimV (hvf := hvfT) ?_
   refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_,
     hsel.2.1.mono_live (fun _ h => h), hsel.2.2.1,
-    Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2,
+    Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2.1,
     by simpa only [Env.consAnonList_nil] using
       Env.OuterRevealedCovered.of_live_frozen htLive
-        (fun a ha => Finset.mem_union_left _ ha), hacT⟩
+        (fun a ha => Finset.mem_union_left _ ha), hacT,
+        (by rw [Env.consAnonList_nil]; exact hhp2), (show Env.AnchorsAcyclicW source from hinv.anchorsAcyclic).of_anchors
+          fun p hp => by rwa [Env.consAnonList_nil, hanchT] at hp,
+        Env.FrozenKillSteps2W.ofReal hsel.2.2.2.2⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · show Env.AnonDroppable D Δ (Env.hctx Γ.freeze (Env.consAnonList [] target)) _

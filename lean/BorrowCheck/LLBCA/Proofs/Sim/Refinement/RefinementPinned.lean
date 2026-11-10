@@ -70,9 +70,9 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         Q ++ .field k :: S = Q' ++ .field k' :: S' ∧
         Read v Q' (.adt T' n' false αs' τs' υs' ηs' ζ' φ') ∧ v.VisibleAlongUpToFolded Q' ∧
           α₀ ∉ ηs' ∧ υs'[k']? = some υ' ∧ υ'.VisibleAlong S')
-    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
-      Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
+      Env.FrozenKillStepsV1 D Δ Γ (Ω.update i v') := by
   obtain ⟨hp, hl, hf⟩ := h
   have hH : (Ω.update i v').hidden = Ω.hidden := Env.hidden_update_eq hget hhid
   have hlook : Ω.lookup i = some v := by
@@ -889,9 +889,9 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hget : Ω.bindings[i]? = some (b, v)) (hrel : LLBCA.InitialViews D Δ Γs v v')
     (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
-    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
-      Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
+      Env.FrozenKillStepsV1 D Δ Γ (Ω.update i v') := by
   have hty : ∀ {Γ' : BC.LftCtx} {c c' : Value} {τ : BC.Value}, LLBCA.InitialViews D Δ Γs c c' →
       HasType D Δ Γ' ∅ c τ → HasType D Δ Γ' ∅ c' τ := by
     intro Γ' c c' τ hcc ht
@@ -940,9 +940,9 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hwf' : v'.WellFormed D Δ (Env.hctx Γ Ω) ∅ false)
     (hforget : b = .anon → Forgettable D Δ (Env.hctx Γ Ω) ∅ false v')
-    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
-      Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
+      Env.FrozenKillStepsV1 D Δ Γ (Ω.update i v') := by
   have hspine' := CurrentViewSpine.of_write hspine hwrite
   have hsb := hspine.read_target
   refine Env.selfrefInvariants_update hget hhid hW hanc ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
@@ -1278,9 +1278,9 @@ theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ
     (hhid : v'.hidden = v.hidden) (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hinit : v'.initLfts ⊆ v.initLfts)
-    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
-      Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
+      Env.FrozenKillStepsV1 D Δ Γ (Ω.update i v') := by
   have hdec : ∀ {P : PathElems} {c c' : Value}, Read v P c → Read v' P c' →
       LLBCA.CyclicRepr D Δ Γs c c' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ c'.toBC c.toBC := by

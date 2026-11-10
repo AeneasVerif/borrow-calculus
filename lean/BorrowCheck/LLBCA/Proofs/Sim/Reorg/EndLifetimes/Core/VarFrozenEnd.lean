@@ -23,7 +23,7 @@ theorem Env.ReorgInvariant.PreFlip.toReorgV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (h : Env.ReorgInvariant.PreFlip D Δ Γ Alpha Ω'_r Ω) (hvf : Env.VarPayloadsFrozen Γ Ω) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
   ⟨h.group, h.endable, h.allValid, h.bcEnd, h.wellFormed, h.anonDroppable, h.cyclicResPairsUnderVar,
-    h.borrowDepAcyclic, h.hiddenWf, h.pinnedLinks, hvf⟩
+    h.borrowDepAcyclic, h.hiddenWf, h.pinnedLinks, hvf, h.anchorsAcyclic⟩
 
 /-- A write outside the variable payloads that keeps the written value's payloads keeps
     `var_frozen` (the `var_frozen` twin of `Env.CyclicResPairsUnderVar.envWrite_no_var`). -/

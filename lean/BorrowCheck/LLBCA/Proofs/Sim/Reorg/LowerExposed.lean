@@ -522,6 +522,19 @@ theorem Value.WellFormed.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.We
     · rw [List.getElem_set_ne (Ne.symm hjk)]
       exact hhas hcons j (by simpa using hj) hj'
 
+/-- A lowering path crosses no mutable borrow or reserved loan. -/
+theorem Value.LowerAlong.plainAlong {v : Value} {S : PathElems} (h : v.LowerAlong S) :
+    v.PlainAlong S := by
+  induction S generalizing v with
+  | nil => trivial
+  | cons e S ih =>
+      cases v <;> cases e <;> simp only [Value.LowerAlong, Value.PlainAlong] at h ⊢
+      all_goals first
+        | exact ih h
+        | (obtain ⟨w, hw, hw'⟩ := h; exact ⟨w, hw, ih hw'⟩)
+        | (rename_i c _ _ _ _ _ _ _; cases c <;> simp only [Value.LowerAlong] at h
+           obtain ⟨w, hw, hw'⟩ := h; exact ⟨w, hw, ih hw'⟩)
+
 /-- A read along a pin path is a read along a writable path. -/
 theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong P)
     (hr : Read v P r) : WriteRead v P r := by
@@ -546,6 +559,8 @@ theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong
       next => cases hc; exact .derefBox rfl rfl hw
       next => exact .fieldAdt rfl hc rfl hw
       next => cases hc; exact .ifThenElse rfl rfl hw
+      next => cases hc; exact .activatedResBorrow rfl rfl hw
+      next => cases hc; exact .activatedResLoan rfl rfl hw
       next => cases hc
 
 /-! ### The kill-steps of the lowered environment -/
@@ -555,8 +570,8 @@ theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong
     unchanged, with the same visibility and folded ancestors (the lowered borrow keeps its
     children and its kind), except a strict ancestor borrow, whose content keeps its BC view
     (`hanc`: the lowering happens inside a folded value below it). -/
-theorem Env.FrozenKillSteps.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hfks : Env.FrozenKillSteps D Δ Γ Ω) {π : Path} {root : Value}
+theorem Env.FrozenKillStepsV1.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω) {π : Path} {root : Value}
     {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (hl : Ω.lookup π.pos = some root)
     (hm : Read root π.projs (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
@@ -567,7 +582,7 @@ theorem Env.FrozenKillSteps.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       (p₀ p : BC.Value) (w₀ w : Value), π.projs = R ++ .deref :: S →
       Read root R (.mutBorrow ℓ' a₀ a p₀ p w₀) →
       Write w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC) :
-    Env.FrozenKillSteps D Δ Γ Ω' := by
+    Env.FrozenKillStepsV1 D Δ Γ Ω' := by
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := .base hl hm
   have hrnew : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := hw.read_written
   have hc : ∀ e, (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).childAt e =
@@ -724,7 +739,7 @@ theorem Env.FrozenKillSteps.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hA := hw.anchors_iff_of_folds hr (by simp [Value.folds])
   have hPeq : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
   have hch := fun a₀ => Env.chain_mono (fun x hx => hhid ▸ hx) (fun p hp => (hA p).mpr hp) a₀
-  unfold Env.FrozenKillSteps
+  unfold Env.FrozenKillStepsV1
   rw [hE, hPeq, hhid]
   rintro π_b ℓ' a₀ a p₀ p w ⟨hx, hnv, hcond, hfold⟩
   have hcond₀ : a₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
@@ -934,8 +949,23 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
   have hpaQ : root.PinAlong Q := Value.PinAlong.prefix (hπ ▸ hpa)
   have hwr : WriteRead root Q (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ) :=
     hpaQ.writeRead hF
+  have hkept : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).ForgetKept D Δ Γe
+      (Value.alphaAt Γe ∅ root Q) (.adt T n false (some (αs, θ₀)) τs (υs.set k υ') ηs ζ φ) := by
+    have hwrm := hpa.writeRead hm
+    rw [hπ] at hwrm
+    obtain ⟨F₁, hF₁, hFS⟩ := WriteRead.split hwrm
+    obtain rfl := Read.det hF₁.toRead hF
+    refine hFS.forgetKept hwF' ?_ (Or.inl ⟨υ, hk, hlS.plainAlong⟩) (hFwf.weak hD)
+      (fun η hη => Env.hiddenLive_of_lookup_hctx hl Γ η (hF.hidden_subset η hη))
+    intro Γe' Αe inside hle _ _ _ hf
+    cases hf with
+    | mutBorrow hs _ hi =>
+        injection hs with h1 h2 h3 h4 h5 h6
+        subst h1 h2 h3 h4 h5 h6
+        exact .mutBorrow rfl (BC.Subtype.mono hle hlive) hi.change_alpha_inside
+    | _ => simp_all only [reduceCtorEq]
   have hrsub : Subtype D Δ Γe ∅ Ω.loanSet root out :=
-    hwr.subtype_write hD hnv hwQ hrwf hrvalid hsubF
+    hwr.subtype_write hD hnv hwQ hrwf hrvalid hsubF hkept
       (fun _ _ => by rw [hto']; exact .refl rfl) hrval
       (Env.hiddenLive_of_lookup_hctx hl Γ)
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
@@ -955,8 +985,8 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     .base hl hwfull rfl
   have hhid : (Ω.update π.pos out).hidden = Ω.hidden :=
     EnvWrite.hidden_eq hew (.base hl hm) (by simp only [Value.hidden])
-  have hfks : Env.FrozenKillSteps D Δ Γ (Ω.update π.pos out) := by
-    refine Env.FrozenKillSteps.lowerAt hinv.frozenKillSteps.1 hl hm hpa hew hlive ?_
+  have hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update π.pos out) := by
+    refine Env.FrozenKillStepsV1.lowerAt hinv.frozenKillSteps.1 hl hm hpa hew hlive ?_
     intro R S' ℓ' a₀ a p₀ p w₀ w hRS hrR hw₀
     rw [hπ] at hRS
     rcases List.append_eq_append_iff.mp hRS with ⟨a', hRa, hrest⟩ | ⟨c', hQc, hc'⟩
@@ -1046,7 +1076,10 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
         rw [hFwrite R c' x x' hQc hx hwx]
         exact hf
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
-    hinv.subtypeNamed hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks horc
+    hinv.subtypeNamed_res hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks horc
+      (hwfull.resKept fun r hr => by
+        obtain rfl := Read.det hr hm
+        exact List.Perm.refl _)
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/
@@ -1169,11 +1202,12 @@ theorem Write.pinAlong {v nv out : Value} {P : PathElems} (hw : Write v P nv out
   induction hw with
   | base hp => subst hp; trivial
   | var hv hp | pinnedMutBorrow hv hp | cyclicMutBorrow hv hp | virtualMutLoan hv hp
-  | bot hv hp | activatedResBorrow hv hp | activatedResLoan hv hp | cyclicResLoan hv hp =>
+  | bot hv hp | cyclicResLoan hv hp =>
       subst hv hp
       exact (hpa.not_none rfl).elim
   | derefBox hv hp hout _ ih | derefMutBorrow hv hp hout _ ih | fakeMutLoan hv hp hout _ ih
-  | shrLoan hv hp hout _ ih | ifThenElse hv hp hout _ ih =>
+  | shrLoan hv hp hout _ ih | ifThenElse hv hp hout _ ih | activatedResBorrow hv hp hout _ ih
+  | activatedResLoan hv hp hout _ ih =>
       subst hv hp hout
       obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
       simp only [Value.pinChildAt, Option.some.injEq] at hc
@@ -1265,8 +1299,7 @@ theorem Value.alphaAt_not_mem {Γ : BC.LftCtx} {g : Lifetime} (hu : Γ.Unconstra
     Lean-only filter: the initial lifetime is in no anchor pair of `Ω`, so it is unconstrained
     in `Env.hctx Γ Ω` (`Env.hctx_unconstrained_of_anchorFree`); under `Γ^Ω` an anchored one
     may be the target of `ζ ≤ α₀` (`reports/bc3-assess-lowerexposed.md`, CE-LE1). The borrows
-    filtered out join the `pinFacts_selfref` residual; L7 conjunct 2 (stage 8) makes the
-    exposure-time lowering empty. -/
+    filtered out are protected at exposure by K1 (`RetargetedBindings.exposed_prot`, L7.2). -/
 def Env.LowerableLiveAt (Ω : Env) (π : Path) : Prop :=
   ∃ (x : String) (root : Value) (Q S : PathElems) (k : Nat) (T : String) (n : Nat)
     (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (υs : List Value)

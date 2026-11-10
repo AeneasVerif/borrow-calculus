@@ -707,6 +707,79 @@ theorem ReorgEnd.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ : BC.LftCtx} {�
   | tail _ hlast ih =>
       exact (DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hlast).hctx_eq.trans ih
 
+/-- `anchors_acyclic` (L10) is antitone in the anchor pairs: a sub-relation of an acyclic
+    relation is acyclic. -/
+theorem Env.AnchorsAcyclic.mono {Ω Ω' : Env} (h : Ω.AnchorsAcyclic)
+    (hsub : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) : Ω'.AnchorsAcyclic :=
+  by
+  have key : ∀ {a b : Lifetime}, Relation.TransGen (fun a b => (a, b) ∈ Ω'.anchors) a b →
+      Relation.TransGen (fun a b => (a, b) ∈ Ω.anchors) a b := by
+    intro a b hc
+    induction hc with
+    | single hab => exact .single (hsub _ hab)
+    | tail _ hab ih => exact .tail ih (hsub _ hab)
+  exact fun ζ hc => h ζ (key hc)
+
+/-- `Env.AnchorsAcyclic.mono` at the alias. The proof is body-independent: it closes under the
+    `True` body and, after the flip (`bodies7.diff`), by the real-body lemma. -/
+theorem Env.AnchorsAcyclicW.mono {Ω Ω' : Env} (h : Env.AnchorsAcyclicW Ω)
+    (hsub : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) : Env.AnchorsAcyclicW Ω' :=
+  .ofReal (Env.AnchorsAcyclic.mono h.real hsub)
+
+/-- **L10 along `jreorgend`.** The runtime steps of `Reorg-EndLifetimes` keep the anchor pairs
+    (up to permutation), hence `anchors_acyclic`. -/
+theorem ReorgEnd.anchorsAcyclicW {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hstep : ReorgEnd D Δ Ξ Ω Ω') (h : Env.AnchorsAcyclicW Ω) : Env.AnchorsAcyclicW Ω' := by
+  induction hstep with
+  | refl => exact h
+  | tail _ hlast ih =>
+      exact ih.mono fun p hp =>
+        ((DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hlast).anchorsPerm.mem_iff).mp hp
+
+/-- **L10 along one `jreorgend` step.** -/
+theorem DirectReorgEnd.anchorsAcyclicW {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    {Ω Ω' : Env} (hstep : DirectReorgEnd D Δ Ξ Ω Ω') (h : Env.AnchorsAcyclicW Ω) :
+    Env.AnchorsAcyclicW Ω' :=
+  ReorgEnd.anchorsAcyclicW (.single hstep) h
+
+/-- An environment without hidden lifetimes has no anchor pair. -/
+theorem Env.anchors_eq_nil_of_hidden {Ω : Env} (h : Ω.hidden = []) : Ω.anchors = [] := by
+  rw [Env.anchors_eq_flatMap, List.flatMap_eq_nil_iff]
+  intro p hp
+  exact Value.anchorList_eq_nil_of_hidden (List.eq_nil_iff_forall_not_mem.mpr fun a ha => by
+    have := Env.hidden_of_mem_bindings hp ha
+    rw [h] at this
+    exact List.not_mem_nil this)
+
+/-- `anchors_acyclic` (L10) of an environment without anchor pairs. -/
+theorem Env.AnchorsAcyclic.of_anchors_nil {Ω : Env} (h : Ω.anchors = []) : Ω.AnchorsAcyclic := by
+  intro ζ hc
+  cases hc with
+  | single hab => simp [h] at hab
+  | tail _ hab => simp [h] at hab
+
+/-- L10 at the alias for an environment without hidden lifetimes (body-independent proof). -/
+theorem Env.AnchorsAcyclicW.of_hidden_nil {Ω : Env} (h : Ω.hidden = []) :
+    Env.AnchorsAcyclicW Ω :=
+  .ofReal (Env.AnchorsAcyclic.of_anchors_nil (Env.anchors_eq_nil_of_hidden h))
+
+/-- `hidden_pinned` conjunct 2 (L7.2) for an environment without hidden lifetimes: vacuous. -/
+theorem Env.HiddenPinned2.of_hidden_nil {Γ : BC.LftCtx} {Ω : Env} (h : Ω.hidden = []) :
+    Env.HiddenPinned2 Γ Ω := by
+  intro _ _ _ _ _ _ _ _ _ hhid
+  rw [h] at hhid
+  exact absurd hhid List.not_mem_nil
+
+/-- L7.2 at the alias for an environment without hidden lifetimes (body-independent proof). -/
+theorem Env.HiddenPinned2W.of_hidden_nil {Γ : BC.LftCtx} {Ω : Env} (h : Ω.hidden = []) :
+    Env.HiddenPinned2W Γ Ω :=
+  .ofReal (Env.HiddenPinned2.of_hidden_nil h)
+
+/-- L10 at the alias across an update keeping the anchor pairs as a set. -/
+theorem Env.AnchorsAcyclicW.of_anchors_iff {Ω Ω' : Env} (h : Env.AnchorsAcyclicW Ω)
+    (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) : Env.AnchorsAcyclicW Ω' :=
+  h.mono fun p hp => (hanc p).mp hp
+
 end BorrowCheck.LLBCA
 
 end

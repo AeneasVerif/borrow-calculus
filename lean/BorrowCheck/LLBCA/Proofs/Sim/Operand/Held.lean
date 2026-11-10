@@ -12,6 +12,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.LLBCA.HiddenCtx
 
 @[expose] public section
 
@@ -162,6 +163,31 @@ theorem envWrite_consAnonList_inv {Ω_base Ω_out : Env} {held : List Value} {i 
 def Env.HeldPinned (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
   ∀ v ∈ held, ∀ a ∈ v.initLfts, a ∈ (Env.consAnonList held Ω).hidden →
     a ∈ Env.prot Γ (Env.consAnonList held Ω)
+
+/-- Clause 2 of `Env.HeldPinned` (design v16 §6.5, P33, lemma HELD): every unpinned mutable
+    borrow of a held value, at a position that is pinnable for its initial lifetime `α₀` once the
+    value is named, has `α₀` protected when it is hidden. The held counterpart of
+    `Env.HiddenPinned2` (L7.2). Proof-side. -/
+def Env.HeldPinned2 (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  ∀ v ∈ held, ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p_0 τ_p : BC.Value) (w : Value),
+    Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    v.PinnableAlong (fun η => η = α₀ ∨ η ∈ (Env.consAnonList held Ω).chain α₀) P →
+    α₀ ∈ (Env.consAnonList held Ω).hidden → α₀ ∈ Env.prot Γ (Env.consAnonList held Ω)
+
+/-- Stage-7 alias of `Env.HeldPinned2`, `True`-bodied until the flip S7d (`bodies7.diff`). -/
+@[irreducible] def Env.HeldPinned2W (_Γ : BC.LftCtx) (_held : List Value) (_Ω : Env) : Prop :=
+  True
+
+/-- `Env.HeldPinned2W` under its `True` body (deleted at S7d). -/
+theorem Env.HeldPinned2W.intro {Γ : BC.LftCtx} {held : List Value} {Ω : Env} :
+    Env.HeldPinned2W Γ held Ω := by
+  unfold Env.HeldPinned2W; trivial
+
+/-- Producers state P33 on its real body (`Env.HeldPinned2`); `bodies7.diff` makes this `id`. -/
+theorem Env.HeldPinned2W.ofReal {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    (_h : Env.HeldPinned2 Γ held Ω) : Env.HeldPinned2W Γ held Ω :=
+  Env.HeldPinned2W.intro
 
 end BorrowCheck.LLBCA
 

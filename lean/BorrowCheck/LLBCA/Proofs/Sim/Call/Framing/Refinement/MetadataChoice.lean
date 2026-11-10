@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealExitCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
 @[expose] public section
 
@@ -107,11 +108,89 @@ theorem Env.EndLifetimes.hctx_eq_of_live {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {
       List.mem_toFinset, hl]
     tauto
 
+/-- The outer-view kill-steps across the closing drop of the dead hidden loans (twin of
+    `Env.KillStepsOutside.dropDeadHidden`): the drop keeps the mutable borrows and the BC views
+    of their contents. -/
+theorem Env.CallerKillStepsV.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {P : Lifetime → Lifetime → Prop} {Θ : BC.LftCtx} {Ω : Env}
+    (h : Env.CallerKillStepsV D Δ P Θ Ω) : Env.CallerKillStepsV D Δ P Θ Ω.dropDeadHidden := by
+  refine Env.CallerKillStepsV.transport (fun {π'} {ℓ α₀ a τ_p_0 τ_p c} hr hnv hout _ => ?_) h
+  obtain ⟨p, Q⟩ := π'
+  obtain ⟨root', hl, hrd⟩ : ∃ r, Ω.dropDeadHidden.lookup p = some r ∧
+      Read r Q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p c) := by
+    cases hr with
+    | base hl hrd => exact ⟨_, hl, hrd⟩
+  have hget : ∃ b r, Ω.bindings[p]? = some (b, r) ∧ root' = r.dropDeadHidden := by
+    simp only [Env.lookup, Env.bindings_dropDeadHidden, List.getElem?_map] at hl
+    obtain ⟨⟨b, r⟩, hbr, hroot⟩ := Option.map_eq_some_iff.mp
+      (Option.map_map _ _ _ ▸ hl)
+    exact ⟨b, r, hbr, by simpa using hroot.symm⟩
+  obtain ⟨b, r, hbr, rfl⟩ := hget
+  have hgetD : Ω.dropDeadHidden.bindings[p]? = some (b, r.dropDeadHidden) := by
+    simp [Env.bindings_dropDeadHidden, hbr]
+  have hlr : Ω.lookup p = some r := by simp [Env.lookup, hbr]
+  obtain ⟨Q', u', hr', hcorr, hu⟩ := Read.dropDeadHidden_corr Q hrd
+  obtain ⟨c', rfl, hcc⟩ : ∃ c', u' = .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p c' ∧
+      c.toBC = c'.toBC := by
+    rcases hu with hu | ⟨hu, hx⟩
+    · exact ⟨c, hu.symm, rfl⟩
+    · cases u' with
+      | mutBorrow =>
+          simp only [Value.dropDeadHidden, Value.mutBorrow.injEq] at hu
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hu
+          exact ⟨_, rfl, Value.toBC_dropDeadHidden _⟩
+      | shrLoan vis ℓ' a' w =>
+          cases vis <;> cases a'
+          · exact absurd rfl (hx ℓ' w)
+          all_goals simp [Value.dropDeadHidden] at hu
+      | bot v => cases v <;> simp [Value.dropDeadHidden] at hu
+      | _ => simp [Value.dropDeadHidden] at hu
+  have hout₀ : Ω.OutsideCurFrame ⟨p, Q'⟩ := by
+    unfold Env.OutsideCurFrame at hout ⊢
+    simpa using hout
+  have hnv₀ : ¬ Ω.VisiblePath ⟨p, Q'⟩ := by
+    rintro ⟨x, v, hv, hvis⟩
+    rw [hbr] at hv
+    cases hv
+    exact hnv ⟨x, r.dropDeadHidden, hgetD, hcorr.visibleAlong_iff.mp hvis⟩
+  exact ⟨⟨p, Q'⟩, c', .base hlr hr', hcc, hnv₀, hout₀⟩
+
+/-- The outer-view kill-steps across the metadata End (twin of `Env.KillStepsOutside.endRel`):
+    the mutable borrows keep their current lifetime, and their contents follow the End. -/
+theorem Env.CallerKillStepsV.endRel {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {P : Lifetime → Lifetime → Prop} {Ξ K : BC.LftCtx} {Ω Ω' : Env} (hD : D.WellFormed)
+    (h : Env.CallerKillStepsV D Δ P K Ω) (hend : Env.EndRel D Ξ Ω Ω')
+    (hdead : ∀ a, BC.LftDead Ξ (some a) → BC.LftDead K (some a))
+    (hsrc : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      w.noLifetimeFor Ξ ∧ w.toBC.WellFormed D Δ.toBC ∧ τ_p.WellFormed D Δ.toBC) :
+    Env.CallerKillStepsV D Δ P K Ω' := by
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hP
+  obtain ⟨src, hsrc', hendv⟩ := Env.EndRel.read_right hend hr
+  obtain ⟨σ_p_0, σ_p, w, rfl, -, hendp, hendc⟩ := hendv.mutBorrow_right_inv
+  have hout₀ : Ω.OutsideCurFrame π_b := by
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [Env.curFrame_bindings_length_of_frames hend.1]
+  have h₂ := h π_b ℓ α₀ a σ_p_0 σ_p w hsrc' (fun hv => hnv ((Env.EndRel.visiblePath_iff hend π_b).mpr hv))
+    hout₀ hP
+  obtain ⟨hnone, hwc, hwp⟩ := hsrc π_b ℓ α₀ (some a) σ_p_0 σ_p w hsrc'
+  have hctx := BC.EndCtx.of_dead (K := K) hdead
+  have hendw := hendc.toBC_of_noLifetimeFor hnone
+  have hk : BC.Ctx.Le (K.kill (Ξ.endLft (some a))) (K.kill (some a)) := by
+    by_cases hd : BC.LftDead Ξ (some a)
+    · rw [show Ξ.endLft (some a) = none from if_pos hd]
+      exact BC.Ctx.Le.kill_self K (some a)
+    · rw [show Ξ.endLft (some a) = some a from if_neg hd]
+      exact BC.Ctx.Le.refl _
+  unfold HasType
+  exact (BC.Subtype.endLifetimesCtx hD (hctx.kill (some a)) h₂ hwc hendw hendp
+    hwp.closed).mono hk
+
 /-- **The carry across the closing drop of the dead hidden loans.** -/
-theorem Env.KillCarry.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
-    {Ξ : BC.LftCtx} (Ω : Env) : Env.KillCarry D Δ L Ξ Ω Ξ Ω.dropDeadHidden := by
-  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, ?_⟩
-  rotate_right
+theorem Env.KillCarry.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
+    {Ξ : BC.LftCtx} (Ω : Env) : Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω.dropDeadHidden := by
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, ?_, .ofReal fun k _ _ _ _ hk => ?_⟩
+  rotate_right 2
   · refine Env.FrzCarry.of_bindings (Env.frames_dropDeadHidden Ω).symm (fun i => ?_)
       (fun p hp => by rwa [Env.anchors, Env.folds_dropDeadHidden])
     rw [Env.bindings_dropDeadHidden, List.getElem?_map]
@@ -119,6 +198,7 @@ theorem Env.KillCarry.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finse
     | none => exact .none
     | some p => exact .some ⟨rfl, (Value.initLfts_dropDeadHidden p.2).le⟩
   all_goals (simp only [Env.hctx_dropDeadHidden]; rw [iterate_outFrames_dropDeadHidden])
+  · exact hk.dropDeadHidden
   · exact Env.KillStepsOutside.toCaller (Env.KillStepsOutside.dropDeadHidden hk.toOutside)
   · exact hk.dropDeadHidden
 
@@ -133,23 +213,32 @@ theorem Env.EndRel.iterate_outFrames {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω' :
 
 /-- **The carry across the metadata End of Reorg-EndLifetimes**, in the context of the run: the
     lifetimes it ends are dead there, and the contents it rewrites store no lifetime it ends. -/
-theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool} (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Ξ Ω) ∅ allowDead)
-    (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') (hL : L ⊆ Ξ.live) :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
+    (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') (hL : ∀ k, L k ⊆ Ξ.live) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
-  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, fun k F hF hk x v' hm => ?_⟩
-  rotate_right
+  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, fun k F hF hk x v' hm => ?_,
+    .ofReal fun k _ _ _ _ hk => ?_⟩
+  rotate_right 2
   · obtain ⟨-, hb⟩ := Env.EndRel.iterate_outFrames hrel (k + 1)
     obtain ⟨i, hi', hi⟩ := List.getElem_of_mem hm
     obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hb
     have hi₀ : i < (Env.outFrames^[k + 1] Ω).bindings.length := hlen ▸ hi'
     obtain ⟨hx, hv⟩ := hget i hi₀ hi'
     simp only [List.get_eq_getElem, hi] at hx hv
-    rw [Env.EndLifetimes.reach_eq hend (hF.trans hL), hv.initLfts_eq]
+    rw [Env.EndLifetimes.reach_eq hend (hF.trans (hL k)), hv.initLfts_eq]
     exact hk x _ (by rw [← hx]; exact List.getElem_mem hi₀)
   all_goals simp only [Env.EndLifetimes.hctx_eq_of_live (Γ' := Ξ.thaw) hend rfl]
+  · refine hk.endRel hD (Env.EndRel.iterate_outFrames hrel k)
+      (fun _ hd => (Env.hctx_le_thaw Ξ Ω).lftDead hd) ?_
+    intro π_b ℓ α₀ α τ_p_0 τ_p w hr
+    obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
+    have hn := Env.noLifetimeFor_read hnone hr'
+    simp only [Value.noLifetimeFor] at hn
+    have hv := Env.wellFormed_read_at hwf hr'
+    exact ⟨hn.2.2, (hv.2.2.2.1.weak hD).toBCWF, hv.2.2.2.2⟩
   swap
   · exact hk.endRel hD (Env.EndRel.iterate_outFrames hrel k)
       (fun p hp => hwf p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
@@ -188,7 +277,8 @@ theorem reorganization_endLifetimes_caller_framed_of
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' := by
   have hi := hinv.toReorgInvariantOf hgroup hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have houter : Env.OuterFrozen Γ Ω := by
@@ -221,42 +311,44 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
       BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
     fun _ hα => BC.LftDead.mem hα
-  obtain ⟨hdrop, hpend, hbc, hvout⟩ :=
-    dropDeadHidden_framed hw' hd' hc'
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, -, hwft, hwkc, -, -⟩ :=
+    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hp'
       (hif.pinnedLinks_endLifetimes hmetadata)
-      (Env.FrozenKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
-        hmetadata) hv' (fun a ha => by
-          change a ∈ (Γ.killSet Alpha).frozen
-          rw [hgroup.killSet_frozen]
-          exact hf ha)
       ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosedf hmetadata)
       (hif.anchorsContained_finish hmetadata)
+      (Env.VarPayloadsFrozen.mono hv' (fun a ha => by
+          change a ∈ (Γ.killSet Alpha).frozen
+          rw [hgroup.killSet_frozen]
+          exact hf ha))
+  have hvout := hvw Γ₀ hv'
   obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hanc₁, hv₁⟩ :=
     end_pins_framed hpend
-      (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata) hvout
+      (hpreW (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata)) hvout
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
       hsteps hnone hclosedf hmetadata)
   refine ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto'), hv₁,
     (hframe.trans hmetaFrame).trans ?_, fun L hL => ?_⟩
-  · rw [hout₁, dropDeadHidden_outFrames Ω']
+  · rw [hout₁]
+    refine FrameTransport.trans ?_ hwft
+    rw [dropDeadHidden_outFrames Ω']
     exact FrameTransport.dropDeadHidden Ω'.outFrames
   · have hwff : ∀ p ∈ Ω_f.bindings,
         p.2.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω_f) ∅ true :=
       hif.wellFormed.bindingsWf
     have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf.not_live
-    have hctx : Env.KillCarry D Δ L Γ Ω (Γ.killSet Alpha) Ω :=
+    have hctx : Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.killSet Alpha) Ω :=
       Env.KillCarry.of_ctxLe (BC.Ctx.Le.killSet_self Γ Alpha) hX
         fun x hx hl => by
           cases (BC.Ctx.Le.killSet_self Γ Alpha).2 x (hX x hx) with
           | mem hn => exact hn hl
     exact ((hctx.trans (hkf L)).trans
-      (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun _ ha =>
-        hgroup.frozen_live (hL ha))).trans
+      (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun k _ ha =>
+        hgroup.frozen_live (hL k ha))).trans
       ((Env.KillCarry.dropDeadHidden Ω').trans
-        (Env.KillCarry.of_outFrames_eq hout₁ (fun a ha => by rwa [hhid₁] at ha)
-          fun p hp => hanc₁.mem_iff.mpr hp))
+        ((hwkc L _ hL).trans (Env.KillCarry.of_outFrames_eq hout₁
+          (fun a ha => by rwa [hhid₁] at ha) fun p hp => hanc₁.mem_iff.mpr hp)))
 
 end BorrowCheck.LLBCA.Call

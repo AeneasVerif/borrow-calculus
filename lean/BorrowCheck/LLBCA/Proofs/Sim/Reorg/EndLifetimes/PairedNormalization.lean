@@ -175,7 +175,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
         (by simp only [Value.activationMutLoan, Value.reservedFutureView,
               apply_ite Call.varPayloads, Call.varPayloads, ite_self])
         (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
-              using Call.sequence_varPayloads hs) }, by rw [hctx₂]; exact hnosb₂⟩
+              using Call.sequence_varPayloads hs)
+      anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic }, by rw [hctx₂]; exact hnosb₂⟩
 
 /-- Execute the existing paired activation with a supplied, physically proved
     sequence. This separates preservation from materialization. -/

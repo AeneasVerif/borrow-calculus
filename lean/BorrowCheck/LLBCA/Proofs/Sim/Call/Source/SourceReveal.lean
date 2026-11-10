@@ -59,7 +59,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₁.outFrames ∧
-      ∀ L : Finset Lifetime, L ⊆ Γ.frozen → Env.KillCarry D Δ L Γ Ω (Γ.extend γs []) Ω₁ := by
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+          → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -144,10 +145,10 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     exact .refl _
   · /- the normalization is an injective renaming fixing `Γ`; policy P and the plain unfold
        keep the outer frames, without new hidden lifetimes -/
-    intro L hL
-    have hLΓ : ∀ a ∈ L, ρ a = a := fun a ha =>
-      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL ha)))
-    have hk₁ := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ hinjρ hLΓ
+    intro L Φ hL
+    have hLΓ : ∀ k, ∀ a ∈ L k, ρ a = a := fun k a ha =>
+      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))
+    have hk₁ := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := Φ) (Ξ := Γ) (Ω := Ω) ρ hinjρ hLΓ
     rw [hΓρ] at hk₁
     have hY : ∀ a ∈ (Ω₀.update i_l out).hidden, a ∈ Ω₀.hidden := by
       intro a ha

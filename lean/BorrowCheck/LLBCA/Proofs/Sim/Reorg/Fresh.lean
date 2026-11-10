@@ -20,6 +20,8 @@ public import BorrowCheck.BC.Proofs.HR.LayoutRename
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.WfCtxP2
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 
 @[expose] public section
 
@@ -3045,9 +3047,11 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.hiddenPinned.mono_live (Finset.subset_insert α Γ.live), hlinks.1,
     Env.frozenKillStepsHeld_zero.mpr hlinks.2,
     Env.OuterRevealedCovered.addLive hfresh hαX h.core.wellFormedAndLive h.outerRevealedCovered,
-    Env.AnchorsContained.addLive h.core.wellFormedAndLive h.anchorsContained⟩
+    Env.AnchorsContained.addLive h.core.wellFormedAndLive h.anchorsContained,
+    h.hiddenPinned2.mono_live (Finset.subset_insert α Γ.live), h.anchorsAcyclic,
+    Env.FrozenKillSteps2W.ofReal hfks2⟩
 where
-  hlinks : Env.PinnedLinks D Δ (Γ.addLive α) Ω ∧ Env.FrozenKillSteps D Δ (Γ.addLive α) Ω := by
+  hlinks : Env.PinnedLinks D Δ (Γ.addLive α) Ω ∧ Env.FrozenKillStepsV1 D Δ (Γ.addLive α) Ω := by
     have hw := h.core.wellFormedAndLive
     have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
     have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
@@ -3091,6 +3095,42 @@ where
       refine ⟨fun hnone => tr (hn hnone), fun hsome => ?_⟩
       rw [BC.LftCtx.addLive_kill hfreshH hα₀]
       exact tr (hs hsome)
+  hfks2 : Env.FrozenKillStepsHeld2 D Δ (Γ.addLive α) 0 Ω := by
+    have hw := h.core.wellFormedAndLive
+    have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
+    have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
+    have hcomm : Env.hctx (Γ.addLive α) Ω = (Env.hctx Γ Ω).addLive α := Env.hctx_addLive hanch
+    have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Env.hctx Γ Ω) τ →
+        α ∉ τ.lifetimes :=
+      fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
+    have H : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω := h.fks2
+    have tr : ∀ {Γ₀ : BC.LftCtx} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+        {α' : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value},
+        EnvRead Ω π_b (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) → HasType D Δ Γ₀ ∅ w τ_p →
+        HasType D Δ (Γ₀.addLive α) ∅ w τ_p := fun hb ht => by
+      have hlb := hw.allLive_read_hctx hb
+      obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
+      exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+        (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+        (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+        (hwb.2.2.2.2.closed _) ht
+    refine .of_parts (fun π_b ℓ α₀ α' τ_p_0 τ_p w hb hnv hcond hfold => ?_)
+      (fun π_b ℓ α₀ a τ_p_0 τ_p w ⟨hb, hnv, ho, hh, hfr⟩ => ?_)
+    · obtain ⟨hn, hs⟩ := H.main π_b ℓ α₀ α' τ_p_0 τ_p w hb hnv
+        (hcond.imp_left fun hm =>
+          Finset.sdiff_subset_sdiff subset_rfl (Env.prot_mono _ (Finset.subset_insert _ _)) hm)
+        hfold
+      have hlb := hw.allLive_read_hctx hb
+      have hα₀ : (some α₀ : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.1
+      rw [hcomm]
+      refine ⟨fun hl => tr hb (hn hl), fun hsome => ?_⟩
+      rw [BC.LftCtx.addLive_kill hfreshH hα₀]
+      exact tr hb (hs hsome)
+    · have ht := H.outer π_b ℓ α₀ a τ_p_0 τ_p w ⟨hb, hnv, ho, hh, hfr⟩
+      have hlb := hw.allLive_read_hctx hb
+      have ha : (some a : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.2.1
+      rw [hcomm, BC.LftCtx.addLive_kill hfreshH ha]
+      exact tr hb ht
 
 theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {α : Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)
