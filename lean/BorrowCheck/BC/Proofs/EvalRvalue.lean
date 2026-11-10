@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Proofs.Moveable
 namespace BorrowCheck.BC
 
 /-- A type satisfying `is_literal_type` *is* a literal type. -/
-theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
+theorem Ty.IsLitType.exists_lit {τ : Ty} (h : τ.IsLitType) :
     ∃ ty, τ = .lit ty := by
   cases τ with
   | lit ty => exact ⟨ty, rfl⟩
@@ -31,7 +31,7 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
 /-- `Copy` only ever applies to a copyable type: `Copy-*` and `Copyable-*` match
     the same value forms, rule for rule (`doc/BC/10-operand.typ`). -/
 theorem Copy.implies_copyable (D : DeclCtx) (Δ : TyVarCtx)
-    (v v' : Value) (h : Copy D Δ v v') :
+    (v v' : Ty) (h : Copy D Δ v v') :
     Copyable D Δ v := by
   induction h with
   | lit hv _ => exact .lit hv

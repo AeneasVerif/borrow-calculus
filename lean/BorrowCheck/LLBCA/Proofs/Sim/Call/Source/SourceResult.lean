@@ -26,16 +26,16 @@ def OutcomeFrame (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ �
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
 def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
-    (f_d : BC.FunDecl) (σ : BC.Subst) (ν₀ : SymbolId → SymbolId)
-    (imported protectedSymbols sourceSymbols : Finset SymbolId) (Ξs : BC.LftCtx) (Ω : Env)
+    (f_d : BC.FunDecl) (σ : BC.RenSubst) (ν₀ : SymbolicId → SymbolicId)
+    (imported protectedSymbols sourceSymbols : Finset SymbolicId) (Ξs : BC.LftCtx) (Ω : Env)
     (Out : Set BC.Outcome) (out : Outcome) : Prop :=
-  ∃ ρ : SymbolId → SymbolId,
+  ∃ ρ : SymbolicId → SymbolicId,
     PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ ∧
     Outcome.Sim D Δ
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     OutcomeFrame D Δ Γ.live Γ₀ Ξs Ω out
 
@@ -51,7 +51,7 @@ theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hi, ν, hν, hs hm⟩
 
 private theorem namespace_result_mono
-    {ν₀ : SymbolId → SymbolId} {support : Finset SymbolId}
+    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
     {Out Out' : Set BC.Outcome} {out : Outcome}
     (h : Outcome.NamespaceResult ν₀ support Out out) (hs : Out ⊆ Out') :
     Outcome.NamespaceResult ν₀ support Out' out := by
@@ -63,19 +63,19 @@ private theorem namespace_result_mono
       exact ⟨ν, hν, ha, hs hm⟩
 
 private theorem source_outcome_mono {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
-    {F K : Finset SymbolId} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
-    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out o) (hs : Out ⊆ Out') :
-    SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out' o := by
+    {Γ : BC.LftCtx} {σ : BC.RenSubst} {ν ρ : SymbolicId → SymbolicId}
+    {F K : Finset SymbolicId} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
+    (h : SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K Out o) (hs : Out ⊆ Out') :
+    SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K Out' o := by
   obtain ⟨p, hp, he, hw⟩ := h
   exact ⟨p, hs hp, he, hw⟩
 
 theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
-    {ν₀ ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
+    {ν₀ ρ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (h : Outcome.Sim D Δ Out' out)
-    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
     (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
     (hf : OutcomeFrame D Δ Γ.live Γ₀ Ξs Ω out) :
@@ -83,8 +83,8 @@ theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.
   exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf⟩
 
 theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
+    {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out)
     (hs : Out ⊆ Out') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out' out := by
@@ -129,8 +129,8 @@ theorem FrameTransportOn.of_lift {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime
   h.mono fun _ hx => liftContext_caller_frozen _ _ _ hx
 
 theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
+    {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransportOn Γ.live Ω.outFrames Ω'.outFrames)
@@ -140,8 +140,8 @@ theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : 
   exact ⟨ρ, hρ, ho, hn, hframe.prependOn hf hk⟩
 
 theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
+    {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
@@ -162,8 +162,8 @@ theorem OutcomeFrame.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
   | state r Ξ E => exact ⟨(hf.toOn L).trans h.1, h.2.1, hk r Ξ E rfl⟩
 
 theorem SourceResult.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs Ξ₁ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
+    {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
     (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) Ξs Ω Ξ Ω'') :
@@ -192,11 +192,11 @@ theorem OutcomeFrame.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
           | succ n => cases hl; exact h
 
 private theorem source_outcome_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
-    {F K : Finset SymbolId} {Out : Set BC.Outcome} {o o' : BC.Outcome}
-    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out o)
+    {Γ : BC.LftCtx} {σ : BC.RenSubst} {ν ρ : SymbolicId → SymbolicId}
+    {F K : Finset SymbolicId} {Out : Set BC.Outcome} {o o' : BC.Outcome}
+    (h : SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K Out o)
     (hl : o.lift = some o') :
-    SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K
+    SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K
       {q | ∃ p ∈ Out, p.lift = some q} o' := by
   obtain ⟨p, hp, hr, hw⟩ := h
   cases p with
@@ -209,8 +209,8 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : B
         have hstate (r' : BC.Result)
             (hr : (BC.Outcome.state r Ξ Ω).lift = some (.state r' Ξ Ω))
             (hE' : BC.Env.LayoutEquivalent D E
-              (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) :
-            SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K
+              (instantiateEnvWithSymbolicIds ν σ (Ω.substSymbolicIds ρ))) :
+            SourceOutcomeWithSymbolicIds D Δ f_d Γ σ ν ρ F K
               {q | ∃ p ∈ Out, p.lift = some q}
               (.state r' (liftContext Γ Ξ σ.applyLft) E) := by
           refine ⟨.state r' Ξ Ω, ⟨.state r Ξ Ω, hp, hr⟩, ⟨rfl, rfl, .inl hE'⟩, ?_⟩
@@ -238,7 +238,7 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : B
                 exact hstate (.continue n) rfl (hE.resolve_right fun h => nomatch h.1)
 
 private theorem namespace_result_lift
-    {ν₀ : SymbolId → SymbolId} {support : Finset SymbolId}
+    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
     {Out : Set BC.Outcome} {out out' : Outcome}
     (h : Outcome.NamespaceResult ν₀ support Out out) (hl : out.lift = some out') :
     Outcome.NamespaceResult ν₀ support {q | ∃ p ∈ Out, p.lift = some q} out' := by
@@ -268,8 +268,8 @@ private theorem namespace_result_lift
               exact ⟨ν, hν, ha, _, hm, rfl⟩
 
 theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out : Set BC.Outcome} {out out' : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out : Set BC.Outcome} {out out' : Outcome}
+    {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out)
     (hl : out.lift = some out') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω
@@ -285,26 +285,26 @@ theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.Lf
     exact source_outcome_lift hp hlift
 
 theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Ω_s : BC.Env}
-    {ν₀ ν ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Ω_s : BC.Env}
+    {ν₀ ν ρ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     {r : BC.Result} {Out : Set BC.Outcome}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (hν : Function.Injective ν)
     (ha : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν)
     (hp : PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
-      (Ω_s.substSymbols ρ))
+      (Ω_s.substSymbolicIds ρ))
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
-    (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
-      (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
+    (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbolicIds ν)
+      (instantiateEnvWithSymbolicIds ν₀ σ (Ω_s.substSymbolicIds ρ)))
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols
       (liftContext Γ Ξ σ.applyLft) Ω Out (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
-  have ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+  have ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
-      (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by
+      (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbolicIds ν)) := by
     refine ⟨.state r Ξ Ω_s, hm, ?_, ?_⟩
     · exact ⟨rfl, rfl, .inl hb⟩
     · intro r' Ξ' Ω' hstate
@@ -313,7 +313,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
   exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, (FrameTransport.refl _).toOn _, hv,
     Env.KillCarry.refl _ Ω⟩
 
-theorem prepareCheckingMap_prepared {F K : Finset SymbolId} (h : Disjoint K F) :
+theorem prepareCheckingMap_prepared {F K : Finset SymbolicId} (h : Disjoint K F) :
     PreparedCheckingMap F K (prepareCheckingMap F K) := by
   have hbound : ∀ s ∈ F ∪ K, s.id ≤ (F ∪ K).sup (fun a => a.id) := by
     intro s hs
@@ -324,21 +324,21 @@ theorem prepareCheckingMap_prepared {F K : Finset SymbolId} (h : Disjoint K F) :
     · by_cases ht : t ∈ K
       · simpa only [prepareCheckingMap, if_pos hs, if_pos ht] using he
       · have hb := hbound s (Finset.mem_union_right F hs)
-        have heid := congrArg BC.SymbolId.id he
+        have heid := congrArg BC.SymbolicId.id he
         simp only [prepareCheckingMap, if_pos hs, if_neg ht] at heid
         omega
     · by_cases ht : t ∈ K
       · have hb := hbound t (Finset.mem_union_right F ht)
-        have heid := congrArg BC.SymbolId.id he
+        have heid := congrArg BC.SymbolicId.id he
         simp only [prepareCheckingMap, if_pos ht, if_neg hs] at heid
         omega
-      · have heid := congrArg BC.SymbolId.id he
+      · have heid := congrArg BC.SymbolicId.id he
         simp only [prepareCheckingMap, if_neg hs, if_neg ht] at heid
         have hid : s.id = t.id := by omega
         cases s with
         | mk a =>
           cases t with
-          | mk b => exact congrArg BC.SymbolId.mk hid
+          | mk b => exact congrArg BC.SymbolicId.mk hid
   · intro s hs
     simp only [prepareCheckingMap, if_pos hs]
   · intro s hs
@@ -349,16 +349,16 @@ theorem prepareCheckingMap_prepared {F K : Finset SymbolId} (h : Disjoint K F) :
       simp only [prepareCheckingMap, if_neg hk] at hb
       omega
 
-theorem preparedCheckingMap_env {F K : Finset SymbolId} {ρ : SymbolId → SymbolId}
-    {Ω : BC.Env} (hρ : PreparedCheckingMap F K ρ) (hΩ : Ω.symbols ⊆ K) :
-    Ω.substSymbols ρ = Ω := by
+theorem preparedCheckingMap_env {F K : Finset SymbolicId} {ρ : SymbolicId → SymbolicId}
+    {Ω : BC.Env} (hρ : PreparedCheckingMap F K ρ) (hΩ : Ω.symbolicIds ⊆ K) :
+    Ω.substSymbolicIds ρ = Ω := by
   calc
-    Ω.substSymbols ρ = Ω.substSymbols id :=
-      Ω.substSymbols_congr (fun s hs => hρ.2.1 s (hΩ hs))
-    _ = Ω := BC.Env.substSymbols_id Ω
+    Ω.substSymbolicIds ρ = Ω.substSymbolicIds id :=
+      Ω.substSymbolicIds_congr (fun s hs => hρ.2.1 s (hΩ hs))
+    _ = Ω := BC.Env.substSymbolicIds_id Ω
 
 theorem SourceOutcome.sequence_exit {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {Out : Set BC.Outcome}
+    {Γ : BC.LftCtx} {σ : BC.RenSubst} {Out : Set BC.Outcome}
     {cont : BC.Outcome → Set BC.Outcome} {o : BC.Outcome}
     (h : SourceOutcome D f_d Γ σ Out o)
     (hn : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)

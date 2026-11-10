@@ -15,17 +15,17 @@ binding; PL frees the block of the box. Old and new values are related by
 new environment no longer reaches (`Separated.owned`). -/
 
 /-- The jump step of the rule. -/
-def FrJump (b : LLBC.BoxId) (v : LLBC.Value) (τ_bot : BC.Value) (u u' : LLBC.Value) : Prop :=
+def FrJump (b : LLBC.BoxId) (v : LLBC.Value) (τ_bot : BC.Ty) (u u' : LLBC.Value) : Prop :=
   u = .box b v ∧ u' = .bot τ_bot
 
 /-- The relation of the rule. -/
-abbrev FrRel (b : LLBC.BoxId) (v : LLBC.Value) (τ_bot : BC.Value) :
+abbrev FrRel (b : LLBC.BoxId) (v : LLBC.Value) (τ_bot : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (FrJump b v τ_bot)
 
 /-- The LLBC premises of the rule together with the old invariant. -/
 structure FrSetup (D : BC.DeclCtx) (Ω Ω₁ : LLBC.Env) (ρ : LLBC.Path) (b : LLBC.BoxId)
-    (v : LLBC.Value) (τ_bot : BC.Value) : Prop where
+    (v : LLBC.Value) (τ_bot : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hb : LLBC.EnvRead Ω ρ (.box b v)
   hov : LLBC.Overwritable Ω v
@@ -45,7 +45,7 @@ noncomputable def frF (ρ : LLBC.Path) (ρ' : LLBC.Path) : LLBC.Path :=
   else ⟨ρ'.pos + 1, ρ'.projs⟩
 
 variable {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {ρ : LLBC.Path} {b : LLBC.BoxId}
-  {v : LLBC.Value} {τ_bot : BC.Value}
+  {v : LLBC.Value} {τ_bot : BC.Ty}
 
 /-! ## Paths -/
 
@@ -808,7 +808,7 @@ theorem State.Closed.free {S : State} (h : S.Closed) {id_block : BlockId}
 
 /-- `Eval-Free` preserves the simulation invariant. -/
 theorem sim_free {S : State} {Ω Ω₁ : LLBC.Env} {n : Nat} {p : BC.Place}
-    {v : LLBC.Value} {id_box : LLBC.BoxId} {ρ : LLBC.Path} {τ_bot : BC.Value}
+    {v : LLBC.Value} {id_box : LLBC.BoxId} {ρ : LLBC.Path} {τ_bot : BC.Ty}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hplace : LLBC.Place Ω p .mut (.box id_box v) ρ)

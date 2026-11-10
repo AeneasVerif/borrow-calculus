@@ -6,13 +6,13 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 
 namespace BorrowCheck.LLBCA
 
-theorem CompatType.toBC_shape {v : Value} {τ : BC.Value}
+theorem CompatType.toBC_shape {v : Value} {τ : BC.Ty}
     (h : CompatType D v τ) :
     v.toBC.shape = τ.shape :=
   BC.Compat.toShape h
 
 private theorem HasType.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
+    {v : Value} {τ : BC.Ty} (h : HasType D Δ Γ Α v τ) :
     v.toBC.shape = τ.shape :=
   BC.Subtype.toShape h
 

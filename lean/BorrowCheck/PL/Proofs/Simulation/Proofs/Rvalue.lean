@@ -38,7 +38,9 @@ theorem _root_.BorrowCheck.PL.Place.append {S : State} {p : BC.Place} {π₁ π�
     {w₁ w₂ : Value} {Q : BC.Projs} (h : PL.Place D S p w₁ π₁)
     (h' : PL.PlaceEval D S π₁ w₁ Q w₂ π₂) : PL.Place D S (p ++ Q) w₂ π₂ := by
   cases h with
-  | base hl hr he => exact .base hl hr (he.append h')
+  | base hp hl hr he =>
+      subst hp
+      exact .base rfl hl hr (he.append h')
 
 /-- The PL place, storage location and reachability of a borrowed place that ends below a
     shared loan's content. -/

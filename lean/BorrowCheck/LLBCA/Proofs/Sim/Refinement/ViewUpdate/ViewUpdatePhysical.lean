@@ -4,6 +4,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -33,13 +34,13 @@ private theorem Values.WellFormed.of_get {D : BC.DeclCtx} {Δ : TyVarCtx}
         convert h (Nat.succ i) (by simpa using Nat.succ_lt_succ hi) using 1
         simp only [List.getElem_cons_succ])⟩
 
-private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
-    BC.Values.AllValidLifetimes Γ τs := by
+private theorem BC.Tys.ValidLifetimes.of_mem {Γ : LftCtx}
+    {τs : List BC.Ty} (h : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Γ τ) :
+    BC.Tys.ValidLifetimes Γ τs := by
   induction τs with
-  | nil => exact BC.Values.AllValidLifetimes.ofUnfoldStep trivial
+  | nil => exact BC.Tys.ValidLifetimes.ofUnfoldStep trivial
   | cons τ τs ih =>
-      exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
+      exact (BC.Tys.ValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
 
 private theorem Values.strictView_eq_map' (vs : List Value) :
     Values.strictView vs = vs.map Value.strictView := by
@@ -106,12 +107,14 @@ theorem Value.FoldsOk.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .lit .., h => h
   | _, _, _, .var .., h => h
   | _, _, _, .mutLoan .., h => h
-  | _, _, _, .deadMutBorrow .., h => h
+  | _, _, _, .deadMutBorrow _ _ _ _ _ none, h => h
+  | _, _, _, .deadMutBorrow _ _ _ _ _ (some _), _ => by simp only [Value.strictView, Value.FoldsOk]
   | _, _, _, .cyclicMutLoan .., h => h
   | _, _, _, .cyclicMutBorrow .., h => h
   | _, _, _, .pinnedMutBorrow .., h => h
   | _, _, _, .shrBorrow .., h => h
-  | _, _, _, .deadShrBorrow .., h => h
+  | _, _, _, .deadShrBorrow _ _ _ none, h => h
+  | _, _, _, .deadShrBorrow _ _ _ (some _), _ => by simp only [Value.strictView, Value.FoldsOk]
   | _, _, _, .resBorrow .., h => h
   | _, _, _, .cyclicResBorrow .., h => h
   | _, _, _, .cyclicResLoan .., h => h
@@ -127,12 +130,12 @@ end
 /-- `BC.Subtype.retargetValue` at the strict mode, keeping `Value.FoldsOk`
     (`transportNoHardSubtypeSequenceBackwardKept`, then `Value.FoldsOk.strictView`). -/
 theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {τ τ' : BC.Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {τ τ' : BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') {Ω : Env} {Λ : Finset LoanId} {v : Value}
     (hto : v.toBC = τ) (hal : Value.AllValidLifetimes Γ v)
     (hwt : Value.WellFormed D Δ Γ Α v)
     (hmutb : v.MutBorrowLinked D Δ Γ Ω) (hshared : v.SharedBorrowLinked D Δ Γ Ω)
-    (hvalid : v.loanSet ⊆ Λ) (hal' : BC.Value.AllValidLifetimes Γ τ')
+    (hvalid : v.loanSet ⊆ Λ) (hal' : BC.Ty.ValidLifetimes Γ τ')
     (hD : D.WellFormed) (hHL : v.HiddenLive Γ) :
     ∃ target : Value,
       (Subtype D Δ Γ Α Λ v target ∧ target.toBC = τ' ∧ Value.AllValidLifetimes Γ target ∧
@@ -140,7 +143,7 @@ theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
         target.MutBorrowLinked D Δ Γ Ω ∧ target.SharedBorrowLinked D Δ Γ Ω) ∧
       v.FoldsKept D Δ Γ Α target ∧ v.ResKept target := by
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
-  have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
+  have htargets : ∀ σ ∈ [τ'], BC.Ty.ValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
@@ -174,7 +177,7 @@ theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ₀ Ω)
     (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
     (hT : D.HasTypeDecl T T_d)
@@ -184,7 +187,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hHL : (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).HiddenLive Γ) :
     ∃ target : Value,
       (Subtype D Δ Γ Α Ω.loanSet (.adt T c false (some (αs, θ₀)) τs vs [] none φ) target ∧
-        target.toBC = .cons T c τs (T_d.fieldTypes c αs τs []) ∧
+        target.toBC = .cons T c τs (T_d.fieldTypes c αs τs) ∧
         Value.AllValidLifetimes Γ target ∧ Value.WellFormed D Δ Γ Α target ∧
         target.MutLoanLinked D Δ Γ ∧ target.MutBorrowLinked D Δ Γ Ω ∧
         target.SharedBorrowLinked D Δ Γ Ω) ∧
@@ -196,7 +199,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
   subst T_d'
   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some, List.map_nil]
     at hlen hcompat htyped
-  let targetTypes := T_d.fieldTypes c αs τs []
+  have e := BC.TypeDecl.fieldTypesExists_replicate_none T_d c αs τs 0
+  simp only [List.replicate_zero] at e
+  simp only [e] at hlen hcompat htyped
+  let targetTypes := T_d.fieldTypes c αs τs
   have hlenT : vs.length = targetTypes.length := hlen
   let Good := fun (outs : List Value) (i : Nat)
       (hi : i < vs.length) (hiTarget : i < targetTypes.length)
@@ -231,10 +237,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           intro ℓ hℓ
           exact Finset.mem_union.mpr (Or.inl (Finset.mem_union.mpr
             (Or.inl (hr_i.loanSet_subset hℓ))))
-        have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
-          BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => hal.1 α hα)
-            (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (γs := []) (fun _ hγ => by simp at hγ)
-            (List.getElem_mem hiTarget)
+        have hal_i : BC.Ty.ValidLifetimes Γ targetTypes[i] :=
+          BC.TypeDecl.fieldTypes_allLive (fun α hα => hal.1 α hα)
+            (BC.Tys.ValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, ⟨hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩, hkTarget, hrTarget⟩ :=
           BC.Subtype.retargetValueKept (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
@@ -274,43 +279,41 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hto_out : (Value.adt T c true none τs outs [] none false).toBC =
       .cons T c τs targetTypes := by
     simp only [Value.toBC]
-    exact congrArg (BC.Value.cons T c τs)
+    exact congrArg (BC.Ty.cons T c τs)
       (Values.toBC_map_eq hlenTarget (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.1))
-  have hheader : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [(hαs αs θ₀ rfl).1], hτs.symm⟩,
+  have hheader : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [(hαs αs θ₀ rfl).1], hτs.symm⟩,
       (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlayout :
-      (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
+      (BC.Ty.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
         D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlenLayout : targetTypes.length =
-      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs []).length := by
+      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
     simp only [targetTypes, BC.TypeDecl.fieldTypes, List.length_map]
   have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs outs [] none false) := by
     refine ⟨T_d, hT, by simp, by simp, hτs, hclt, fun _ => ⟨rfl, rfl, rfl⟩, by simp, ?_, ?_,
       by simp, Values.WellFormed.of_get (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩
-    · simp only [↓reduceIte, show List.replicate (T_d.ctorExists c).length none =
-        T_d.emptyExistsArgs c from rfl, BC.TypeDecl.fieldTypes_emptyExistsArgs]
+    · simp only [↓reduceIte, BC.TypeDecl.fieldTypesExists_replicate_none]
       exact hlenTarget.trans hlenLayout
-    simp only [↓reduceIte, show List.replicate (T_d.ctorExists c).length none =
-      T_d.emptyExistsArgs c from rfl, BC.TypeDecl.fieldTypes_emptyExistsArgs]
+    simp only [↓reduceIte, BC.TypeDecl.fieldTypesExists_replicate_none]
     intro k hk hk'
     show BC.Compat D outs[k].toBC
-      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs [])[k]
+      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs)[k]
     rw [(hgood k (by omega) (by omega) (by omega) hk).2.1]
     have hcl : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hhead τ hτ).closed _
     exact BC.TypeDecl.fieldTypes_compatRec hD hT hheader hlayout rfl hcl hcl k (by
       change k < targetTypes.length
       omega) hk'
   refine ⟨.adt T c true none τs outs [] none false, ⟨
-    .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl rfl)
+    .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl)
       (by simp) (fun h => (h rfl).elim) (by simp) (by simp) (fun _ => ⟨T_d, hT, hex⟩)
       hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
       (by simp), hto_out,
-    ⟨by simp [BC.LftLiveOpt], Values.AllValidLifetimes.of_get (fun i hi =>
+    ⟨by simp [BC.LftValid], Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
     hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩, ?_, ?_⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
@@ -332,7 +335,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
   · intro Γe Αe inside hle hl hcov hfo
-    refine ⟨Or.inl .empty, Values.FoldsOk.of_get fun k hk => ?_⟩
+    refine ⟨Or.inl (.emptyDead rfl), Values.FoldsOk.of_get fun k hk => ?_⟩
     have hk' : k < vs.length := by omega
     exact (hgood k hk' hk' (by omega) hk).2.2.2.2.2.2.1
       (BC.Ctx.Le.extend_anchor_of_live hle (fun _ h => by simp at h))

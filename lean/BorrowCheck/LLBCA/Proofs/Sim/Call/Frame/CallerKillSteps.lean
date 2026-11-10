@@ -41,13 +41,13 @@ namespace BorrowCheck.LLBCA.Call
     `Ξ = Env.hctx Γ Ω₀`). -/
 def Env.CallerKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (F : Finset Lifetime)
     (Ξ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     Ω.OutsideCurFrame π_b → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding π_b α₀) → HasType D Δ Ξ ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)
 
 /-- Fewer hidden lifetimes in the typing context: they become dead. -/
 theorem Env.CallerKillSteps.mono_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -110,9 +110,9 @@ theorem Env.SimInvariant.callerKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     or dropping hidden lifetimes. -/
 def Env.CallerKillStepsV (D : BC.DeclCtx) (Δ : TyVarCtx) (P : Lifetime → Lifetime → Prop)
     (Ξ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
-    Ω.OutsideCurFrame π_b → P α₀ a → HasType D Δ (Ξ.kill (some a)) ∅ w τ_p
+    Ω.OutsideCurFrame π_b → P α₀ a → HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
 
 /-- Fewer tracked pairs and a weaker typing context keep the clauses. -/
 theorem Env.CallerKillStepsV.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -133,7 +133,7 @@ theorem Env.CallerKillStepsV.or {D : BC.DeclCtx} {Δ : TyVarCtx}
     keeping their lifetimes, promise and the BC view of their content. -/
 theorem Env.CallerKillStepsV.transport {D : BC.DeclCtx} {Δ : TyVarCtx}
     {P : Lifetime → Lifetime → Prop} {Ξ : BC.LftCtx} {Ω Ω' : Env}
-    (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value},
+    (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' → P α₀ a →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -673,7 +673,7 @@ theorem Env.CallerKillSteps.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Θ 
     (h : Env.CallerKillSteps D Δ Γ G Θ Ω) :
     Env.CallerKillSteps D Δ (BC.LftCtx.substLifetimesTight σ Γ) F
       (BC.LftCtx.substLifetimesTight σ Θ) (Ω.substLifetimes σ) := by
-  have hty : ∀ {Γ₀ : BC.LftCtx} [LftSubstCompat σ Γ₀] {v : Value} {τ : BC.Value},
+  have hty : ∀ {Γ₀ : BC.LftCtx} [LftSubstCompat σ Γ₀] {v : Value} {τ : BC.Ty},
       HasType D Δ Γ₀ ∅ v τ →
       HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ₀) ∅ (v.substLifetimes σ)
         (τ.substLifetimes σ) := by
@@ -724,7 +724,7 @@ theorem Env.CallerKillSteps.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Θ 
       intro h0
       subst h0
       exact hα rfl
-    have h' := hty (Γ₀ := Θ.kill (some α₀')) (hs hα')
+    have h' := hty (Γ₀ := Θ.killOpt (some α₀')) (hs hα')
     rw [BC.LftCtx.substLifetimesTight_kill σ, Option.map_some] at h'
     exact h'
 
@@ -746,7 +746,7 @@ theorem Env.CallerKillStepsV.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have ht := h π_b ℓ α₀' a' p0 p w' hr₀
     (fun hvis => hnv ((Env.visiblePath_substLifetimes σ Ω π_b).mpr hvis))
     ((Env.outsideCurFrame_substLifetimes σ Ω π_b).mp hout) hP
-  have h' : HasType D Δ (BC.LftCtx.substLifetimesTight σ (Θ.kill (some a'))) ∅
+  have h' : HasType D Δ (BC.LftCtx.substLifetimesTight σ (Θ.killOpt (some a'))) ∅
       (w'.substLifetimes σ) (p.substLifetimes σ) := by
     simpa using HasType.substLifetimes σ ht
   rw [BC.LftCtx.substLifetimesTight_kill σ, Option.map_some] at h'
@@ -757,7 +757,7 @@ theorem Env.CallerKillStepsV.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.CallerKillSteps.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω Ω' : Env}
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -765,7 +765,7 @@ theorem Env.CallerKillSteps.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         (Ω.InsideFoldedHiding π α₀ → Ω'.InsideFoldedHiding π' α₀) ∧
         (Ω'.InsideFoldedNotHiding π' α₀ → Ω.InsideFoldedNotHiding π α₀))
     (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' := by
-  have hty : ∀ {Γ₀ : BC.LftCtx} {v v₀ : Value} {τ : BC.Value}, v.toBC = v₀.toBC →
+  have hty : ∀ {Γ₀ : BC.LftCtx} {v v₀ : Value} {τ : BC.Ty}, v.toBC = v₀.toBC →
       HasType D Δ Γ₀ ∅ v₀ τ → HasType D Δ Γ₀ ∅ v τ := by
     intro Γ₀ v v₀ τ he ht
     unfold HasType at ht ⊢
@@ -802,11 +802,11 @@ theorem Env.CallerKillSteps.wrap_corr {Ω Ω' : Env} {π : Path} {v_a nv : Value
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
     (hvchild : nv.visibleChildAt e₀ = some v_a)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hcase : Ω.VisiblePath π ∨ nv.toBC = v_a.toBC) :
     ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -895,7 +895,7 @@ theorem Env.CallerKillSteps.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
     (hvchild : nv.visibleChildAt e₀ = some v_a)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hcase : Ω.VisiblePath π ∨ nv.toBC = v_a.toBC)
     (h : Env.CallerKillSteps D Δ Γ F Θ Ω) : Env.CallerKillSteps D Δ Γ F Θ Ω' :=
@@ -908,7 +908,7 @@ theorem Env.CallerKillStepsV.wrap {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
     (hvchild : nv.visibleChildAt e₀ = some v_a)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hcase : Ω.VisiblePath π ∨ nv.toBC = v_a.toBC)
     (h : Env.CallerKillStepsV D Δ P Θ Ω) : Env.CallerKillStepsV D Δ P Θ Ω' :=
@@ -939,6 +939,14 @@ theorem Env.CallerKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadShrBorrow _ _ _ o =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
     | _ => simp [Value.eraseCyclicSets] at hex
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α τ_p_0 τ_p u hv
     (fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis))
@@ -959,6 +967,14 @@ theorem Env.CallerKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
         exact hvυ
     | bot o τ =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadShrBorrow _ _ _ o =>
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
@@ -1005,7 +1021,7 @@ theorem Env.CallerKillSteps.enlargeCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx}
     the kill-steps are kept, the typings following the expansion (`HasType.expandFn`) when every
     conditional guarded by `s` selects `c` and the read values are weakly well formed. -/
 theorem Env.CallerKillSteps.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed) {s : SymbolId}
+    {F : Finset Lifetime} {Θ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed) {s : SymbolicId}
     {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ)
     (h : Env.CallerKillSteps D Δ Γ F Θ Ω) :
@@ -1035,7 +1051,7 @@ theorem Env.CallerKillSteps.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       | some w => exact ⟨_, Value.trProjs_cons_of_ne hne hc⟩
     obtain ⟨R, hR⟩ := hcons
     refine ⟨(Env.trPath s Ω ⟨π'.pos, Q⟩).projs, e, R,
-      αs.map (fun x => (x.1, BC.Value.expandFn s c x.2)), τs.map (BC.Value.expandFn s c),
+      αs.map (fun x => (x.1, BC.Ty.expandFn s c x.2)), τs.map (BC.Ty.expandFn s c),
       υs.map (Value.expandFn s c), ?_, ?_⟩
     · rw [htr, hR]
       rfl
@@ -1087,7 +1103,7 @@ theorem Env.CallerKillSteps.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- `Env.CallerKillSteps.expandFn` for the outer-view kill-steps. -/
 theorem Env.CallerKillStepsV.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx}
     {P : Lifetime → Lifetime → Prop} {Θ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed)
-    {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c)
+    {s : SymbolicId} {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ)
     (h : Env.CallerKillStepsV D Δ P Θ Ω) :
     Env.CallerKillStepsV D Δ P Θ (Ω.expandFn s c) := by
@@ -1116,25 +1132,25 @@ theorem Env.CallerKillSteps.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       Ω.bindings[i]? Ω'.bindings[i]?)
     (hvis : ∀ {v v' : Value} {P : PathElems}, R v v' → v.VisibleAlong P → v'.VisibleAlong P)
     (hmb : ∀ {v v' : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {c' : Value}, R v v' →
+      {τ_p_0 τ_p : BC.Ty} {c' : Value}, R v v' →
       Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') →
       ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧
-        ∀ (Γ' : BC.LftCtx) (τ : BC.Value), BC.Ctx.Le Θ Γ' →
+        ∀ (Γ' : BC.LftCtx) (τ : BC.Ty), BC.Ctx.Le Θ Γ' →
           HasType D Δ Γ' ∅ c τ → HasType D Δ Γ' ∅ c' τ)
     (hadt : ∀ {v v' : Value} {P : PathElems} {T : String} {n : Nat}
-      {αs : Option AdtHeader} {τs : List BC.Value} {cs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Ty} {cs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}, R v v' →
       Read v P (.adt T n false αs τs cs ηs ζ φ) → ηs ≠ [] →
-      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (cs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         Read v' P (.adt T' n' false αs' τs' cs' ηs ζ' φ'))
     (hadtb : ∀ {v v' : Value} {Q : PathElems} {k : Nat} {S : PathElems} {T : String} {n : Nat}
-      {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value} {α₀ : Lifetime}, R v v' →
       Read v' Q (.adt T n false αs τs υs ηs ζ φ) → v'.VisibleAlongUpToFolded Q → α₀ ∉ ηs →
       υs[k]? = some υ → υ.VisibleAlong S →
       ∃ (Q' : PathElems) (k' : Nat) (S' : PathElems) (T' : String) (n' : Nat)
-        (αs' : Option AdtHeader) (τs' : List BC.Value)
+        (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool)
         (υ' : Value),
         Q ++ .field k :: S = Q' ++ .field k' :: S' ∧
@@ -1330,10 +1346,10 @@ theorem Env.CallerKillStepsV.pointwise {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω.bindings[i]? Ω'.bindings[i]?)
     (hvis : ∀ {v v' : Value} {Q : PathElems}, R v v' → v.VisibleAlong Q → v'.VisibleAlong Q)
     (hmb : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {c' : Value}, R v v' →
+      {τ_p_0 τ_p : BC.Ty} {c' : Value}, R v v' →
       Read v' Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') →
       ∃ c, Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧
-        ∀ (Γ' : BC.LftCtx) (τ : BC.Value), BC.Ctx.Le Θ Γ' →
+        ∀ (Γ' : BC.LftCtx) (τ : BC.Ty), BC.Ctx.Le Θ Γ' →
           HasType D Δ Γ' ∅ c τ → HasType D Δ Γ' ∅ c' τ)
     (h : Env.CallerKillStepsV D Δ P Θ Ω) : Env.CallerKillStepsV D Δ P Θ Ω' := by
   have hlen := Env.curFrame_bindings_length_of_frames hfr
@@ -1653,7 +1669,9 @@ theorem Write.initLfts_mono {source target old new : Value} {P : PathElems}
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | cyclicResLoan hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       simp only [Value.initLfts, subset_rfl]
   | derefBox hv hP hout hinner ih
@@ -1840,7 +1858,7 @@ theorem BC.Ctx.Le.thaw_extend_of_live {Ξ Ξ' : BC.LftCtx} {X Y : List Lifetime}
     (hc : ∀ c ∈ Ξ.constraints, c ∈ Ξ'.constraints)
     (hl : ∀ x, x ∈ Ξ'.live ∨ x ∈ Y → x ∈ Ξ.live ∨ x ∈ X) :
     BC.Ctx.Le (Ξ.thaw.extend X []) (Ξ'.thaw.extend Y []) := by
-  refine ⟨fun c h => BC.LftLe.assum ?_, fun x hx => BC.LftDead.mem fun h => hx ?_⟩
+  refine ⟨fun c h => BC.LftLe.assum ?_, fun x hx => BC.LftDead.dead rfl fun h => hx ?_⟩
   · have h₀ : c ∈ Ξ.thaw.constraints := BC.LftCtx.mem_extend_nil_constraints (Γ := Ξ.thaw) |>.mp h
     have h' : c ∈ Ξ'.thaw.constraints := hc c h₀
     exact BC.LftCtx.mem_extend_nil_constraints (Γ := Ξ'.thaw) |>.mpr h'
@@ -1931,7 +1949,7 @@ theorem EnvRead.of_iterate_outFrames {Ω : Env} {π : Path} {v : Value} (k : Nat
       obtain ⟨π', h'⟩ := ih h
       exact ⟨_, EnvRead.of_outFrames h'⟩
 
-theorem Env.iterate_outFrames_expandFn (s : SymbolId) (c : Bool) (k : Nat) (Ω : Env) :
+theorem Env.iterate_outFrames_expandFn (s : SymbolicId) (c : Bool) (k : Nat) (Ω : Env) :
     Env.outFrames^[k] (Ω.expandFn s c) = (Env.outFrames^[k] Ω).expandFn s c := by
   induction k generalizing Ω with
   | zero => rfl
@@ -1939,7 +1957,7 @@ theorem Env.iterate_outFrames_expandFn (s : SymbolId) (c : Bool) (k : Nat) (Ω :
       rw [Function.iterate_succ_apply, Function.iterate_succ_apply, Env.expand_outFrames, ih]
 
 /-- Guards and weak well-formedness of the reads pass to the outer frames, at every depth. -/
-theorem Env.iterate_outFrames_reads {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolId} {c : Bool}
+theorem Env.iterate_outFrames_reads {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {c : Bool}
     (k : Nat) {Ω : Env} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
     (Env.outFrames^[k] Ω).GuardsAgree s c ∧
@@ -1952,7 +1970,7 @@ theorem Env.iterate_outFrames_reads {D : BC.DeclCtx} {Δ : TyVarCtx} {s : Symbol
 
 /-- **The carry across a symbolic expansion** (`Eval-Switch-Symbolic`). -/
 theorem Env.KillCarry.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c)
+    {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolicId} {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.expandFn s c) := by
   have hanc : (Ω.expandFn s c).anchors = Ω.anchors := by

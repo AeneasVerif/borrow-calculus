@@ -93,16 +93,15 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv h ih | activatedResLoan hv h ih =>
       subst hv
       exact ih (ToLLBC.cases_iff.mp he)
-  | deadMutBorrow hv =>
+  | deadMutBorrowNone hv | deadShrBorrowNone hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ, rfl, he⟩ := he
       exact .bot rfl
-  | deadShrBorrow hv =>
+  | deadMutBorrowSome hv h ih | deadShrBorrowSome hv h ih =>
       subst hv
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨τ, rfl, he⟩ := he
-      exact .bot rfl
+      exact ih he
   | botNone hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he

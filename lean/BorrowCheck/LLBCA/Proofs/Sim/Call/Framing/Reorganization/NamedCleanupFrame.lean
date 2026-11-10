@@ -116,14 +116,15 @@ theorem FrameTransport.outFrames_of_envWrite {Γ : BC.LftCtx} {Ω Ω' : Env} {π
 
 private theorem frozen_not_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {W : BC.LftCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) {a : Lifetime} (ha : a ∈ Γ.frozen)
-    (hW : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive W a)
+    (hW : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive W a)
     (hd : BC.LftDead W (some a)) : False := by
   cases hd with
-  | mem hn => exact hn (hW a (hgroup.frozen_live ha))
+  | dead hdeq hn => cases hdeq; exact hn (hW a (hgroup.frozen_live ha))
+  | emptyDead hdeq => cases hdeq
 
 private theorem none_of_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {W : BC.LftCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) {α : Option Lifetime}
-    (hW : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive W a)
+    (hW : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive W a)
     (hd : BC.LftDead W α)
     (hfr : ∀ a, α = some a → a ∈ Γ.frozen) : α = none := by
   cases α with
@@ -131,14 +132,14 @@ private theorem none_of_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {W : BC.
   | some a => exact (frozen_not_dead hgroup (hfr a rfl) hW hd).elim
 
 private theorem endLft_frozen {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Θ : BC.LftCtx}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hΘ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Θ a)
     {α : Option Lifetime}
     (hfr : ∀ a, α = some a → a ∈ Γ.frozen) :
     Θ.endLft α = α := by
   apply BC.LftCtx.endLft_eq_self
   cases α with
-  | none => trivial
-  | some a => exact hΘ a (hgroup.frozen_live (hfr a rfl))
+  | none => exact Or.inl rfl
+  | some a => exact BC.LftValid_some.mpr (hΘ a (hgroup.frozen_live (hfr a rfl)))
 
 private theorem not_cycleEntry {old : Value} (h : old.VisCycleFree) :
     old.isCycleEntry = false :=
@@ -156,32 +157,50 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hwf : Env.WellFormed D Δ Θ Ω true)
     (h : DirectReorgEnd D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
+    (hΘ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Θ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
     FrameTransport Ω.outFrames Ω'.outFrames := by
-  have hWl : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive (Env.hctx Θ Ω) a :=
+  have hWl : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive (Env.hctx Θ Ω) a :=
     fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl (hΘ a h))
   cases h with
-  | @deadMutBorrow π α τ_p_0 τ_p τ_c_0 τ_c hr hw =>
-      refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he : α = none := none_of_dead hgroup hWl hlocal.2.1
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
-      subst he
-      exact ⟨rfl, rfl⟩
-  | @deadShrBorrow π α τ₀ τ hr hw =>
-      refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he : α = none := none_of_dead hgroup hWl hlocal.1
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
-      subst he
-      exact ⟨rfl, rfl⟩
+  | @deadMutBorrow π α τ_p_0 τ_p τ_c_0 τ_c v? hr hw =>
+      cases v? with
+      | none =>
+          refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
+          have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+          have he : α = none := none_of_dead hgroup hWl hlocal.2.1
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
+          subst he
+          exact ⟨rfl, rfl⟩
+      | some _ =>
+          refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
+          have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+          have he : α = none := none_of_dead hgroup hWl hlocal.2.1
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
+          subst he
+          exact ⟨rfl, rfl⟩
+  | @deadShrBorrow π α τ₀ τ v? hr hw =>
+      cases v? with
+      | none =>
+          refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
+          have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+          have he : α = none := none_of_dead hgroup hWl hlocal.1
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
+          subst he
+          exact ⟨rfl, rfl⟩
+      | some _ =>
+          refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
+          have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+          have he : α = none := none_of_dead hgroup hWl hlocal.1
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
+          subst he
+          exact ⟨rfl, rfl⟩
   | @shrBorrowKeep π ℓ α₀ τ₀ α τ hr hd hl hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       have he : α = none := none_of_dead hgroup hΘ hd
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | @shrBorrowKill π ℓ α₀ τ₀ α τ hr hd hw =>
@@ -196,13 +215,13 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       | false => exact ⟨by simp [Value.toBC], rfl⟩
       | true =>
           have he : α = none := none_of_dead hgroup hΘ hd
-            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
           subst he
           exact ⟨rfl, rfl⟩
   | @mutBorrowKeep π ℓ α₀ α τ_p_0 τ_p v_c hr hd hl hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       have he : α = none := none_of_dead hgroup hΘ hd
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | mutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
@@ -219,20 +238,20 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | @fakeMutLoan π α v hr hd hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       have he : α = none := none_of_dead hgroup hΘ hd
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | @cyclicMutBorrowKeep π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hr hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have he : α = none := none_of_dead hgroup hWl hlocal.2.1
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | @pinnedMutBorrowReset π ℓ α₀ β τ_p_0 τ_p τ_c v_c hr hd hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       have he : β = none := none_of_dead hgroup hΘ hd
-        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+        fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | cyclicMutLoan hr hd hw =>
@@ -245,12 +264,12 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
       have h₁ := FrameTransport.outFrames_of_envWrite hF hC hb hw₁ fun hold _ => by
         have he := none_of_dead hgroup hWl hlocal.2.2.2.2.2.2
-          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
         subst he
         exact ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -261,7 +280,7 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
       exact FrameTransport.outFrames_of_envWrite hF hC hb hw fun hold _ => by
         have he := none_of_dead hgroup hWl hlocal.2.2.2.2.2.2
-          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
         subst he
         exact ⟨by simp [Value.toBC], by simp [Value.initLfts]⟩
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src
@@ -269,12 +288,12 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
       have h₁ := FrameTransport.outFrames_of_envWrite hF hC hb hw₁ fun hold _ => by
         have he : β = none := none_of_dead hgroup hWl hlocal.2.1
-          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+          fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
         subst he
         exact ⟨by simp [Value.toBC], rfl⟩
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -287,8 +306,8 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         fun a ha => hold (by
           subst ha
           cases res with
-          | false => simp [Value.toBC, BC.Value.lifetimes]
-          | true => simp [Value.toBC, BC.Value.lifetimes])
+          | false => simp [Value.toBC, BC.Ty.lifetimes]
+          | true => simp [Value.toBC, BC.Ty.lifetimes])
       subst he
       exact ⟨rfl, rfl⟩
   | resBorrowActivate hl hb hd hdisj hsrc hout hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
@@ -313,7 +332,7 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           cases vis with
           | false => simpa [Value.toBC, Value.initLfts] using hx
           | true =>
-              simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+              simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
                 at hx ⊢
               tauto), .of_leaf rfl fun e => by
           cases e with
@@ -332,10 +351,10 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       rw [endLft_frozen hgroup hΘ fun a ha => hold (by
           subst ha
-          simp [Value.toBC, BC.Value.lifetimes]),
+          simp [Value.toBC, BC.Ty.lifetimes]),
         endLft_frozen hgroup hΘ fun a ha => hold (by
           subst ha
-          simp [Value.toBC, BC.Value.lifetimes])]
+          simp [Value.toBC, BC.Ty.lifetimes])]
       exact ⟨rfl, rfl⟩
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr hd hl hw =>
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
@@ -346,7 +365,7 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           | true => exact ⟨by simp [Value.toBC], rfl⟩
       | true =>
           have he : α = none := none_of_dead hgroup hΘ hd
-            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Value.lifetimes])
+            fun a ha => hold (by subst ha; simp [Value.toBC, BC.Ty.lifetimes])
           subst he
           exact ⟨rfl, rfl⟩
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
@@ -354,10 +373,10 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       refine FrameTransport.outFrames_of_envWrite hF hC hr hw fun hold _ => ?_
       rw [endLft_frozen hgroup hΘ fun a ha => hold (by
           subst ha
-          simp [Value.toBC, BC.Value.lifetimes]),
+          simp [Value.toBC, BC.Ty.lifetimes]),
         endLft_frozen hgroup hΘ fun a ha => hold (by
           subst ha
-          simp [Value.toBC, BC.Value.lifetimes])]
+          simp [Value.toBC, BC.Ty.lifetimes])]
       exact ⟨rfl, rfl⟩
   | enlargeCyclicSets he =>
       exact FrameTransport.of_hiddenEq (enlargeCyclicSets_hiddenEq he).1.outFrames
@@ -369,7 +388,7 @@ theorem ReorgEnd.outerFramesFrozen_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : ReorgEnd D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
+    (hΘ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Θ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -384,7 +403,7 @@ theorem ReorgEnd.Checked.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : ReorgEnd.Checked D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
+    (hΘ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Θ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -405,8 +424,10 @@ theorem Value.endHardShrBorrows_namedView (Ξ : BC.LftCtx) :
     ∀ v : Value, (∀ a ∈ v.initLfts, BC.LftLive Ξ a) →
       (v.endHardShrBorrows Ξ).toBC = v.toBC ∧ (v.endHardShrBorrows Ξ).initLfts = v.initLfts
   | .lit .. | .resBorrow .. | .cyclicResBorrow .. | .mutLoan .. | .cyclicMutLoan ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => fun _ => by
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .bot none _ | .fnPtr .. => fun _ => by
       simp [Value.endHardShrBorrows]
+  | .deadMutBorrow _ _ _ _ _ (some _) | .deadShrBorrow _ _ _ (some _) => fun _ => by
+      simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts]
   | .activatedResLoan _ _ _ _ _ _ | .activatedResBorrow _ _ _ _ _
   | .var _ _ | .cyclicMutBorrow _ _ _ _ _ _ _ _
   | .pinnedMutBorrow _ _ _ _ _ _ _ | .virtualMutLoan _ _ _ _ _ | .bot (some _) _ => fun _ => by
@@ -503,7 +524,7 @@ theorem Env.frames_endHardShrBorrows (Ξ : BC.LftCtx) (Ω : Env) :
 theorem FrameTransport.endHardShrBorrows_outFrames {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Θ : BC.LftCtx} {Ω : Env} (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hF : Env.OuterFramesFrozen Γ Ω)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
+    (hΘ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Θ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -539,10 +560,10 @@ theorem Value.EndLifetimes.exists_namedView {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ
     {v : Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) (hnone : v.noLifetimeFor Ξ)
     (hlive : ∀ a ∈ v.toBC.lifetimes, BC.LftLive Ξ a) :
     ∃ v', v.EndLifetimes D Ξ v' ∧ v'.toBC = v.toBC ∧ v'.initLfts = v.initLfts := by
-  have hrefl : BC.Value.EndLifetimes D Ξ v.toBC v.toBC :=
-    BC.Value.EndLifetimes.refl_of_noLifetime hD
-      (BC.Value.noLifetimeFor_iff_allValid.mpr
-        (BC.Value.allLive_of_lifetimes _ hw.toBC_closed hlive)) hw.toBCWF
+  have hrefl : BC.Ty.EndLifetimes D Ξ v.toBC v.toBC :=
+    BC.Ty.EndLifetimes.refl_of_noLifetime hD
+      (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed _
+        (BC.Ty.allLive_of_lifetimes _ hlive) hw.toBC_closed) hw.toBCWF
   obtain ⟨v', hend, hto⟩ := Value.endLifetimes_lift hD Ξ v v.toBC hw hnone hrefl
   exact ⟨v', hend, hto, hend.initLfts_eq⟩
 

@@ -57,7 +57,7 @@ def Value.NoMutOrCyclicBorrow (v : Value) : Prop :=
   ∀ {Q : PathElems} {w w_c : Value} {ℓ : LoanId},
     Read v Q w → w.toBorrowCurrent ≠ some (ℓ, w_c)
 
-theorem Value.NoMutOrCyclicBorrow.lit {q : Option (SymbolId × Bool)} {lv : Literal} :
+theorem Value.NoMutOrCyclicBorrow.lit {q : Option (SymbolicId × Bool)} {lv : Literal} :
     (Value.lit q lv).NoMutOrCyclicBorrow := by
   intro Q w w_c ℓ hread
   cases hread with
@@ -148,6 +148,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
+  | deadMutBorrowSkip hv _ ih => exact ih
+  | deadShrBorrowSkip hv _ ih => exact ih
   | symbolicElim hv hout hi ih =>
       subst hout
       exact Value.NoMutOrCyclicBorrow.lit
@@ -164,7 +166,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           exact ih hi
       | var he | derefBox he | derefMutBorrow he | pinnedMutBorrow he
       | cyclicMutBorrow he | virtualMutLoan he
-      | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
+      | fakeMutLoan he | bot he | deadMutBorrow he | deadShrBorrow he
+      | shrLoan he | fieldTuple he | fieldAdt he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
           cases he
 
@@ -255,7 +258,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 
 /-- The `Op-Cons` analogue of `Env.BorrowDepAcyclic.tuple_of_stack`. -/
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
-    {αs : Option AdtHeader} {τargs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τargs : List BC.Ty} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
     (Env.consAnon (.adt T n true αs τargs vs ηs ζ φ) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin
@@ -318,12 +321,12 @@ private theorem Relocated.source_append {i : Nat} {Pi suffix : PathElems}
     recovers an inner read along the very same `P` — which is what keeps the
     edge's count `PathElems.derefCount P` unchanged. -/
 private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
-    {Pi : PathElems} {τ_v : BC.Value}
+    {Pi : PathElems} {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some old)
     (hreadV : MutRead old Pi v)
     (hwriteValue : Write old Pi (.bot none τ_v) out)
     {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (houter : EnvRead (Env.consAnon v (Ω.update i out)) π
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_p))
     (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.deref :: P)))
@@ -354,18 +357,20 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | virtualMutLoan hv _ _ => simp at hv
   | fakeMutLoan hv _ _ => simp at hv
   | bot hv _ _ => simp at hv
+  | deadMutBorrow hv _ _ => simp at hv
+  | deadShrBorrow hv _ _ => simp at hv
   | shrLoan hv _ _ => simp at hv
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv
   | ifThenElse hv => cases hv
 
 private theorem move_reloc_pinned_edge {Ω : Env} {v old out : Value} {i : Nat}
-    {Pi : PathElems} {τ_v : BC.Value}
+    {Pi : PathElems} {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some old)
     (hreadV : MutRead old Pi v)
     (hwriteValue : Write old Pi (.bot none τ_v) out)
     {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
     (houter : EnvRead (Env.consAnon v (Ω.update i out)) π
       (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_p))
     (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.deref :: P)))
@@ -383,11 +388,11 @@ private theorem move_reloc_pinned_edge {Ω : Env} {v old out : Value} {i : Nat}
   exact ⟨π₀, v_p₀, houter₀, hrest.after_child rfl⟩
 
 private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
-    {Pi : PathElems} {τ_v : BC.Value}
+    {Pi : PathElems} {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some old) (hreadV : MutRead old Pi v)
     (hwriteValue : Write old Pi (.bot none τ_v) out)
     {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
-    {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty}
     (houter : EnvRead (Env.consAnon v (Ω.update i out)) π (.resLoan res ℓ a₀ a p v_p vis b₀ b f ts))
     (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.loan :: P)))
     (hsrc₁ : EnvRead Ω π₁ r) :
@@ -407,7 +412,7 @@ private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
     maps back to a direct edge of `Ω` **at the same count**: the inner path `P`
     of the edge is carried across the relocation unchanged. -/
 theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
-    {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     (hacyc : Ω.BorrowDepAcyclic)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :

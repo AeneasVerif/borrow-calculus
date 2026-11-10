@@ -71,7 +71,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · rfl
     · rfl
     · rfl
-  have symbolRaw {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+  have symbolRaw {π : Path} {s : SymbolicId} {vis : Bool} {lv : Literal}
       (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.lit (some (s, vis)) lv)) :
       lv.lit = .bool b := by
     rcases conditionalFixture_read hr with he | he | he | he
@@ -79,7 +79,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases he; rfl
     · cases he; rfl
     · cases he
-  have conditionBit {π : Path} {s : SymbolId} {b' : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+  have conditionBit {π : Path} {s : SymbolicId} {b' : Bool} {v : Value} {τ_i_0 τ : BC.Ty}
       (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.ifThenElse s b' v τ_i_0 τ)) : b' = b := by
     rcases conditionalFixture_read hr with he | he | he | he
     · cases he
@@ -93,7 +93,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     | true =>
         refine ⟨trivial, ?_, ?_⟩
         · simp
-        · refine ⟨?_, .refl rfl, by simp⟩
+        · refine ⟨?_, .refl, by simp⟩
           simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hh : (conditionalFixtureEnv b wrapped).hidden = [] := by
     cases wrapped with
@@ -267,43 +267,43 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
       .frame,
       .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
-    let σ : SymbolId → SymbolId := fun s => ⟨2 * s.id⟩
+    let σ : SymbolicId → SymbolicId := fun s => ⟨2 * s.id⟩
     let target : BC.Env := ⟨[
       ("x", if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)
         else .ifThenElse ⟨0⟩ (.symbolic ⟨4⟩ .bool) (.symbolic ⟨0⟩ (.val (.bool b)))),
       ("visible", .symbolic ⟨2⟩ .bool)]⟩
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
       Function.Injective σ ∧ ¬ Function.Surjective σ ∧
-      (⟨2⟩ : SymbolId) ∈ Ω.symbols ∧ σ ⟨2⟩ = ⟨4⟩ ∧
-      (Ω.toBCWithSymbols σ).symbols = {⟨0⟩, ⟨2⟩} ∧
-      (⟨4⟩ : SymbolId) ∉ (Ω.toBCWithSymbols σ).symbols ∧
+      (⟨2⟩ : SymbolicId) ∈ Ω.symbolicIds ∧ σ ⟨2⟩ = ⟨4⟩ ∧
+      (Ω.toBCWithSymbolicIds σ).symbolicIds = {⟨0⟩, ⟨2⟩} ∧
+      (⟨4⟩ : SymbolicId) ∉ (Ω.toBCWithSymbolicIds σ).symbolicIds ∧
       BC.DirectReorg BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
-        (Ω.toBCWithSymbols σ) BC.LftCtx.empty target ∧
-      ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+        (Ω.toBCWithSymbolicIds σ) BC.LftCtx.empty target ∧
+      ReorgSimWithSymbolicIds BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
         Ω BC.LftCtx.empty target := by
   dsimp only
-  let σ : SymbolId → SymbolId := fun s => ⟨2 * s.id⟩
-  let σ' : SymbolId → SymbolId := Equiv.swap ⟨4⟩ ⟨6⟩ ∘ σ
+  let σ : SymbolicId → SymbolicId := fun s => ⟨2 * s.id⟩
+  let σ' : SymbolicId → SymbolicId := Equiv.swap ⟨4⟩ ⟨6⟩ ∘ σ
   have hi : Function.Injective σ := by
     intro a c he
-    have he' := congrArg BC.SymbolId.id he
+    have he' := congrArg BC.SymbolicId.id he
     have hid : a.id = c.id := by change 2 * a.id = 2 * c.id at he'; omega
     cases a; cases c; cases hid; rfl
   have hi' : Function.Injective σ' := (Equiv.swap ⟨4⟩ ⟨6⟩).injective.comp hi
   have hns : ¬ Function.Surjective σ := by
     intro h
     obtain ⟨s, hs⟩ := h ⟨1⟩
-    have he := congrArg BC.SymbolId.id hs
+    have he := congrArg BC.SymbolicId.id hs
     change 2 * s.id = 1 at he
     omega
-  have hview : (conditionalFixtureEnv b false).toBCWithSymbols σ =
+  have hview : (conditionalFixtureEnv b false).toBCWithSymbolicIds σ =
       ⟨[("x", .symbolic ⟨0⟩ (.val (.bool b))), ("visible", .symbolic ⟨2⟩ .bool)]⟩ := by
-    simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbols, Env.toBC,
+    simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbolicIds, Env.toBC,
       bindingsToBC, Env.curFrame, Env.bindings, Value.toBC, Literal.toBC,
-      BC.Env.substSymbols, BC.Value.substSymbols, BC.Literal.Val.ty, σ]
-  have hsymbols : ((conditionalFixtureEnv b false).toBCWithSymbols σ).symbols = {⟨0⟩, ⟨2⟩} := by
+      BC.Env.substSymbolicIds, BC.Ty.substSymbolicIds, BC.Literal.Val.ty, σ]
+  have hsymbols : ((conditionalFixtureEnv b false).toBCWithSymbolicIds σ).symbolicIds = {⟨0⟩, ⟨2⟩} := by
     rw [hview]
-    simp [BC.Env.symbols, BC.Value.symbols]
+    simp [BC.Env.symbolicIds, BC.Ty.symbolicIds]
   have hplace (k : Capa) : Place BC.LftCtx.empty (conditionalFixtureEnv b false)
       ⟨"x", []⟩ k (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) ⟨0, []⟩ := by
     exact .base rfl rfl (.base rfl rfl)
@@ -319,28 +319,28 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     cases b with
     | false => exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
     | true => exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
-  have ha (k : BC.Capa) : BC.EnvAccess BC.LftCtx.empty
-      ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
+  have ha (k : BC.Capa) : BC.Env.PlaceProj BC.LftCtx.empty
+      ((conditionalFixtureEnv b false).toBCWithSymbolicIds σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
     rw [hview]
-    exact .base rfl rfl (.base rfl rfl rfl) rfl
+    exact .base rfl rfl rfl rfl (.base rfl rfl)
   have hc : BC.Compat BC.DeclCtx.empty (.symbolic ⟨0⟩ (.val (.bool b)))
       (.symbolic ⟨4⟩ .bool) :=
     .symbolic rfl (.symm (.symbolic rfl (.symm (.literalValue rfl rfl))))
   have hbwrite :
-      BC.EnvWrite ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨0, []⟩
+      BC.Env.Write ((conditionalFixtureEnv b false).toBCWithSymbolicIds σ) ⟨0, []⟩
         (if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)
           else .ifThenElse ⟨0⟩ (.symbolic ⟨4⟩ .bool) (.symbolic ⟨0⟩ (.val (.bool b))))
         ⟨[("x", if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)
           else .ifThenElse ⟨0⟩ (.symbolic ⟨4⟩ .bool) (.symbolic ⟨0⟩ (.val (.bool b)))),
           ("visible", .symbolic ⟨2⟩ .bool)]⟩ := by
     rw [hview]
-    exact .base rfl (.base rfl rfl) rfl
+    exact .base rfl rfl rfl (.empty rfl)
   refine ⟨conditionalFixture_invariant b false, hi, hns, ?_, rfl,
     hsymbols, ?_, ?_, conditionalFixtureEnv b true, .single hstep,
     conditionalFixture_invariant b true, σ', hi', ?_⟩
-  · simp [Env.symbols, Env.bindings, Value.symbols]
-  · change (⟨4⟩ : SymbolId) ∉ ((conditionalFixtureEnv b false).toBCWithSymbols σ).symbols
+  · simp [Env.symbolicIds, Env.bindings, Value.symbolicIds]
+  · change (⟨4⟩ : SymbolicId) ∉ ((conditionalFixtureEnv b false).toBCWithSymbolicIds σ).symbolicIds
     rw [hsymbols]
     decide
   · cases b with
@@ -348,15 +348,15 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     | true => exact .addIfThenElseTrue (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
   · cases b with
     | false | true =>
-        simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbols, Env.toBC,
+        simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbolicIds, Env.toBC,
           bindingsToBC, Env.curFrame, Env.bindings, Value.toBC, Literal.toBC,
-          BC.Env.substSymbols, BC.Value.substSymbols, BC.Literal.Val.ty, σ', σ,
+          BC.Env.substSymbolicIds, BC.Ty.substSymbolicIds, BC.Literal.Val.ty, σ', σ,
           Function.comp_def, Equiv.swap_apply_def]
 
 /-- A conditional-root place evaluation either stops at the wrapper or
     evaluates its actual payload at the physical conditional child path. -/
 theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
-    {π π' : Path} {s : SymbolId} {b : Bool} {v out : Value} {τ_i_0 τ : BC.Value}
+    {π π' : Path} {s : SymbolicId} {b : Bool} {v out : Value} {τ_i_0 τ : BC.Ty}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π (.ifThenElse s b v τ_i_0 τ) P k out π') :
     (P = [] ∧ out = .ifThenElse s b v τ_i_0 τ ∧ π' = π) ∨
@@ -370,7 +370,7 @@ theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefPinnedMutBorrow hv
   | derefShrBorrow hv | enterSharedLoan hv
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
-  | enterVirtualBottom hv | enterActivatedResBorrow hv | cyclicResBorrow hv
+  | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterActivatedResBorrow hv | cyclicResBorrow hv 
   | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
 
 end BorrowCheck.LLBCA

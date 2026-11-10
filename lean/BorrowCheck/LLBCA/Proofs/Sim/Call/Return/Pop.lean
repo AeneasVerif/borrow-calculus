@@ -300,7 +300,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- A hidden initial lifetime of a visible mutable borrow is protected (`hidden_pinned`). -/
 private theorem Env.HiddenPinned.mem_prot_of_visible {Γ : BC.LftCtx} {Ω : Env}
     (hp : Ω.HiddenPinned Γ) {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hv : Ω.VisiblePath π) (hα : α₀ ∈ Ω.hidden) : α₀ ∈ Env.prot Γ Ω := by
   obtain ⟨x, root, hget, hvis⟩ := hv
   cases hr with
@@ -318,7 +318,7 @@ private theorem Env.HiddenPinned.mem_prot_of_visible {Γ : BC.LftCtx} {Ω : Env}
 private theorem Env.InsideFoldedHidingChain.of_prefixReads {Ω Ω' : Env} {π π' : Path}
     {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S', π'.projs = Q' ++ e' :: S' ∧
@@ -397,7 +397,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       Env.prot Γ (Env.consAnonList held Ω) :=
     Env.prot_congr rfl hhid (anchors_of_values_eq hv)
   have hprem : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead (Env.consAnonList held Ω.popFrame) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (α₀ ∈ (Env.consAnonList held Ω.popFrame).hidden.toFinset \
           Env.prot Γ (Env.consAnonList held Ω.popFrame) ∨

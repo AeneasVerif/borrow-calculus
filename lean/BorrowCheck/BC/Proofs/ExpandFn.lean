@@ -1,17 +1,19 @@
 module
 
 public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.EvalStatement
 
 /-!
 # Symbolic value expansion as a function
 
 The reference defines `expand(s, b, τ)` (`doc/BC/14-statements.typ`, symbolic
 value expansion) as a function; the definition layer mechanizes it as a relation
-(`Value.Expand`, which opens the binder of a function pointer with fresh
-lifetimes). Expansion does not touch lifetimes, so the relation is contained in
-the graph of the structural function below, and coincides with it on values
-whose lifetimes are free outside binders (`Value.Expand.iff_eq_expandFn`, in
-`BorrowCheck.BC.Proofs.ExpandGraph`): the proofs reason about the function.
+(`Ty.Expand`, which opens the binder of a function pointer with fresh
+lifetimes). The structural function below is an expansion of the values whose
+lifetimes are free outside binders (`Ty.Expand.expandFn`, in
+`BorrowCheck.BC.Proofs.ExpandGraph`): the proofs reason about the function. The
+other expansions only differ from it in their layout annotations, where closing the
+binder may capture lifetimes (`BorrowCheck.BC.Proofs.ExpandAnnotations`).
 -/
 
 @[expose] public section
@@ -20,7 +22,7 @@ namespace BorrowCheck.BC
 
 /-- `expand(s, b, τ)` computed structurally (the binder of a function pointer is
     traversed without being opened). -/
-def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
+def Ty.expandFn (s : SymbolicId) (b : Bool) : Ty → Ty
   | .lit τ => .lit τ
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (expandFn s b))
@@ -43,8 +45,8 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       else
         .ifThenElse s' (expandFn s b τ₀) (expandFn s b τ₁)
 
-/-- `expand(s, b, Ω)` computed structurally (`Value.expandFn`). -/
-def Env.expandFn (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+/-- `expand(s, b, Ω)` computed structurally (`Ty.expandFn`). -/
+def Env.expandFn (s : SymbolicId) (b : Bool) (Ω : Env) : Env :=
   ⟨Ω.bindings.map fun (x, τ) => (x, τ.expandFn s b)⟩
 
 end BorrowCheck.BC

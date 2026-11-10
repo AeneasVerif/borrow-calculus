@@ -31,12 +31,13 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.continue 0) _ => none
   | .state (.continue (n + 1)) Ω => some (.state (.continue n) Ω)
 
-/-- The finite substitution of supplied arguments for signature parameters.
-    Names outside the signature are unchanged. -/
+/-- `σ = {f_d.lifetimes[i] ↦ α_i, f_d.typeVars[j] ↦ τ_j}`: the instantiation of
+    the callee (`BC.FunDecl.substParams`). The lifetimes that `f_d` does not
+    bind are mapped to `∅`; the type variables it does not bind are unchanged. -/
 @[typst "llbcCallSubst" [true, true, true] false]
 def FunDecl.callSubst (f_d : BC.FunDecl) (αs : List BC.Lifetime)
-    (τs : List BC.Value) : BC.Subst :=
-  BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs
+    (τs : List BC.Ty) : BC.Subst :=
+  f_d.substParams (αs.map some) τs
 
 /-- Initial callee bindings, in reverse declaration order. Call-Init supplies
     the argument-count premise, so the zip includes every declared input. -/
@@ -51,10 +52,10 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (vs : List Value) : Env :
 @[rules "LLBC call initialization", "Call",
   typst "llbcCallInit" [true, true, true, true, true, true, true, true] false]
 inductive CallInit (D : BC.DeclCtx) :
-    Env → String → List BC.Lifetime → List BC.Value → List BC.Operand →
+    Env → String → List BC.Lifetime → List BC.Ty → List BC.Operand →
       BC.Block → Env → Prop where
   | init : ∀ {Ω Ω_m Ω_e : Env} {f : String} {f_d : BC.FunDecl}
-      {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+      {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
       {vs vs' : List Value} {σ : BC.Subst} {b : BC.Block},
       D.HasFunDecl f f_d →
       αs.length = f_d.lifetimes.length →
@@ -102,7 +103,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       o = .abort →
       EvalStmt D Ω n s o
   | free : ∀ {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {v : Value} {id_box : BoxId} {π : Path} {τ_bot : BC.Value},
+      {p : BC.Place} {v : Value} {id_box : BoxId} {π : Path} {τ_bot : BC.Ty},
       s = .free p →
       Place Ω p .mut (.box id_box v) π →
       Overwritable Ω v →
@@ -128,7 +129,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EvalBlock D Ω n b_other o →
       EvalStmt D Ω n s o
   | «match» : ∀ {Ω Ω₁ : Env} {n c : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}
+      {p : BC.Place} {T : String} {τs : List BC.Ty} {vs : List Value}
       {π : Path} {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block},
       s = .match p branches →
       Reorg D Ω Ω₁ →
@@ -151,13 +152,13 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EvalBlock D Ω n' b o → o.lift = some o' →
       EvalStmt D Ω n s o'
   | callOutOfFuel : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
       {ops : List BC.Operand},
       s = .call p f αs τs ops → n = 0 → o = .outOfFuel →
       EvalStmt D Ω n s o
   | callBodyReturn : ∀ {Ω Ω_e Ω₁ Ω₂ Ω₃ Ω₄ Ω' : Env} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {f : String}
-      {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+      {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
       {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D Ω f αs τs ops b Ω_e →
@@ -173,7 +174,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
   | callBodyStop : ∀ {Ω Ω_e : Env} {n n' : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
       {ops : List BC.Operand} {b : BC.Block},
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D Ω f αs τs ops b Ω_e →
@@ -187,7 +188,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
   | callPtrBodyReturn : ∀ {Ω Ω'₀ Ω₀ Ω_e Ω₁ Ω₂ Ω₃ Ω₄ Ω₅ Ω' : Env} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
       {ops : List BC.Operand} {αs : List BC.Lifetime} {f : String} {f_d : BC.FunDecl}
-      {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
+      {τs : List BC.Ty} {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .callPtr p op αs ops → n = n' + 1 →
       Reorg D Ω Ω'₀ →
       EvalOp D Ω'₀ op (.fnPtr f τs) Ω₀ →
@@ -207,7 +208,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EvalStmt D Ω n s o
   | callPtrBodyStop : ∀ {Ω Ω'₀ Ω₀ Ω_e : Env} {n n' : Nat} {s : BC.Statement}
       {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime}
-      {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
+      {f : String} {f_d : BC.FunDecl} {τs : List BC.Ty} {b : BC.Block},
       s = .callPtr p op αs ops → n = n' + 1 →
       Reorg D Ω Ω'₀ →
       EvalOp D Ω'₀ op (.fnPtr f τs) Ω₀ →

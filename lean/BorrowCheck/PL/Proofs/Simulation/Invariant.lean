@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.PL.Proofs.Simulation.Layout
 public import BorrowCheck.LLBC.Path
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section
 
@@ -56,19 +56,19 @@ def exclusiveLoan : LLBC.Value → Option LLBC.LoanId
 /-- `linked_𝒟(v_l, v_b)`: the matching exclusive endpoints and their layout
     conditions, one rule per row of the reference table. -/
 inductive Linked (D : BC.DeclCtx) (v_l v_b : LLBC.Value) : Prop where
-  | mutLoan : ∀ {ℓ : LLBC.LoanId} {τ_l : BC.Value} {v : LLBC.Value},
+  | mutLoan : ∀ {ℓ : LLBC.LoanId} {τ_l : BC.Ty} {v : LLBC.Value},
       v_l = .mutLoan ℓ τ_l → v_b = .mutBorrow ℓ v →
       v.Compatible D τ_l →
       Linked D v_l v_b
-  | cyclicMutLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Value} {v : LLBC.Value},
+  | cyclicMutLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Ty} {v : LLBC.Value},
       v_l = .cyclicMutLoan ℓ τ_l → v_b = .cyclicMutBorrow ℓ τ_b v →
       v.Compatible D τ_l →
       Linked D v_l v_b
-  | resLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Value} {v : LLBC.Value},
+  | resLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Ty} {v : LLBC.Value},
       v_l = .resLoan ℓ v τ_l → v_b = .resBorrow ℓ τ_b →
       BC.Compat D τ_l τ_b → v.Compatible D τ_b →
       Linked D v_l v_b
-  | cyclicResLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Value} {v : LLBC.Value},
+  | cyclicResLoan : ∀ {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Ty} {v : LLBC.Value},
       v_l = .cyclicResLoan ℓ τ_l v → v_b = .cyclicResBorrow ℓ τ_b →
       BC.Compat D τ_l τ_b → v.Compatible D τ_b →
       Linked D v_l v_b
@@ -128,7 +128,7 @@ structure EnvInv (D : BC.DeclCtx) (Ω : LLBC.Env) : Prop where
   exclusiveLinked : ∀ (ρ : LLBC.Path) (v_b : LLBC.Value) (ℓ : LLBC.LoanId),
     LLBC.EnvRead Ω ρ v_b → exclusive v_b = some ℓ →
     ∃ (ρ' : LLBC.Path) (v_l : LLBC.Value), LLBC.EnvRead Ω ρ' v_l ∧ Linked D v_l v_b
-  shrBorrowLoan : ∀ (ρ_b ρ_l : LLBC.Path) (ℓ : LLBC.LoanId) (τ : BC.Value)
+  shrBorrowLoan : ∀ (ρ_b ρ_l : LLBC.Path) (ℓ : LLBC.LoanId) (τ : BC.Ty)
     (v_l : LLBC.Value),
     LLBC.EnvRead Ω ρ_b (.shrBorrow ℓ τ) → LLBC.EnvRead Ω ρ_l v_l → loan v_l = some ℓ →
     ∃ v, v_l = .shrLoan ℓ v ∧ v.Compatible D τ

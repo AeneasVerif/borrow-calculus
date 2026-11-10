@@ -49,7 +49,7 @@ crate BorrowCheck.Tests.Nll.Issue51770 begin
     let _x2: &'_x2 mut usize;
     let _x3: &'_x3 mut &'_s0 Test<T>;
 
-    _3 = &(*self).0;
+    _3 = &(*self as Test).0;
     _0 = &*_3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, &'_4 T>(move _x0);

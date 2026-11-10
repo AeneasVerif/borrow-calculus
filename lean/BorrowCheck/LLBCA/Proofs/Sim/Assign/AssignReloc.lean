@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.Shape
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -181,6 +182,16 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorr.append .bot)
       exact ⟨targetOut, hcorrOut,
         .enterVirtualBottom hv hpe⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append .bot)
+      exact ⟨targetOut, hcorrOut,
+        .enterDeadShrBorrow hv hpe⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append .bot)
+      exact ⟨targetOut, hcorrOut,
+        .enterDeadMutBorrow hv hpe⟩
   | fieldTuple hv hlookup hP hinner ih =>
       rename_i innerSource innerOut root component output vs index
         projs rest capa'
@@ -409,6 +420,10 @@ private theorem PlaceEval.consAnon_to_pushAnon
         hborrow.consAnon_to_pushAnon ih
   | enterVirtualBottom hv hinner ih =>
       exact .enterVirtualBottom hv ih
+  | enterDeadShrBorrow hv hinner ih =>
+      exact .enterDeadShrBorrow hv ih
+  | enterDeadMutBorrow hv hinner ih =>
+      exact .enterDeadMutBorrow hv ih
   | fieldTuple hv hlookup hP hinner ih =>
       exact .fieldTuple hv hlookup hP ih
 
@@ -561,7 +576,7 @@ theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
       rw [hP, hP', hQ]
 
 private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {σ σ' ρ : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -632,7 +647,7 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
 
 private theorem reloc_disj_reflect_simple {Ω : Env}
     {v w w' r₁ r₂ : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
     {σ₁ σ₁' σ₂ σ₂' : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -705,7 +720,8 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       | base hp => simp_all
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
-      | fakeMutLoan hv | bot hv | shrLoan hv | fieldTuple hv | fieldAdt hv
+      | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
+      | fieldTuple hv | fieldAdt hv
       | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
           cases hv
   | resLoan he hP hout hi ih =>
@@ -835,6 +851,26 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           injection hP₂.symm.trans hP with _ eP
           subst eP
           exact Write.bot rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | deadMutBorrow he hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | deadMutBorrow he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact Write.deadMutBorrow rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | deadShrBorrow he hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | deadShrBorrow he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact Write.deadShrBorrow rfl hP hout₂ (ih hw₂)
       | _ => simp_all
   | shrLoan he hP hout _ ih =>
       subst he
@@ -1058,7 +1094,7 @@ theorem update_forall_restore {P : Value → Prop}
 
 theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
-    {τ_v : BC.Value}
+    {τ_v : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hwrite : Write w Pi (.bot none τ_v) w')
@@ -1143,6 +1179,16 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel.append .bot)
       exact ⟨σ', hrel',
         .enterVirtualBottom hu hpe⟩
+  | enterDeadShrBorrow hu _ ih =>
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨σ', hrel',
+        .enterDeadShrBorrow hu hpe⟩
+  | enterDeadMutBorrow hu _ ih =>
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨σ', hrel',
+        .enterDeadMutBorrow hu hpe⟩
   | fieldTuple hu hlookup hP _ ih =>
       rename_i index projs rest capa hinner
       obtain ⟨σ', hrel', hpe⟩ :=
@@ -1177,7 +1223,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
   · simp
 
 theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1208,7 +1254,7 @@ theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     environment. An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
 theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1241,7 +1287,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
 
 theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : PathElems}
-    {τ_v τ_h : BC.Value}
+    {τ_v τ_h : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -1326,12 +1372,12 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       MutRead w' Pi (.bot none τ_h) :=
     hread_v.write_new hwrite
   have hvShape : v.toBC.shape = τ_h.shape :=
-    (congrArg BC.Value.shape hto).trans
+    (congrArg BC.Ty.shape hto).trans
       hshape.symm
   have hwf_w : w.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
-      (by simpa [Value.toBC, BC.Value.shape] using hvShape)
+      (by simpa [Value.toBC, BC.Ty.shape] using hvShape)
       hnoBot (Value.UnfoldedPath.write hwrite hpath) hwf.declsWf
   have hal_w : w.AllValidLifetimes (Γ.extend Ω.hidden []) :=
     Value.AllValidLifetimes.write hal_w' hreverse hal_v

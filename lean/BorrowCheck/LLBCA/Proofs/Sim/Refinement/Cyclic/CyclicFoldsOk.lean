@@ -144,9 +144,9 @@ theorem CyclicRepr.foldsOk_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
             · rw [if_pos hvt] at hb
               rcases Finset.mem_insert.mp hb with rfl | hb
               · exact hallow hvt
-              · exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.refl rfl⟩)
+              · exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.reflOld rfl⟩)
             · rw [if_neg hvt] at hb
-              exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.refl rfl⟩)
+              exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.reflOld rfl⟩)
       | _ => simp [CyclicRepr] at h
   | activatedResBorrow hv _ _ ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive hcov
@@ -272,7 +272,7 @@ theorem CyclicRepr.foldsOk_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
             | true =>
                 obtain ⟨T_d, -, -, -, -, -, hcons, -⟩ := hw
                 obtain ⟨rfl, rfl, -⟩ := hcons rfl
-                refine ⟨?_, Or.inl .empty⟩
+                refine ⟨?_, Or.inl (.emptyDead rfl)⟩
                 cases ζ <;> rfl
           have hfield : ∀ k (hk : k < ws.length),
               ws[k].FoldsOk D Δ (Γe.extend ηs (ζ.toList.flatMap fun ζ => ηs.map fun η =>

@@ -15,7 +15,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     {allowDead allowTarget : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α_w : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {source target : Value}
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {source target : Value}
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
     (hw : target.WellFormed D Δ Γ Α_w allowTarget)
     {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
@@ -32,25 +32,25 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
 structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
-      {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
+      {p_l f_l : BC.Ty} {ts_l : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) →
     ∃ π_b res_b α_b β_b p_b f_b₀ f_b ts_b,
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-      {β_b : Option Lifetime} {p_b f_b₀ f_b : BC.Value} {ts_b : List BC.Value},
+      {β_b : Option Lifetime} {p_b f_b₀ f_b : BC.Ty} {ts_b : List BC.Ty},
     EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) →
     ∃ π_l res vis α_l β_l p_l f_l ts_l v_c,
       EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
-      {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
+      {f_l : BC.Ty} {ts_l : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
     ∃ π_b β_b f_b₀ f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
-      {f_b₀ f_b p : BC.Value} {ts_b : List BC.Value},
+      {f_b₀ f_b p : BC.Ty} {ts_b : List BC.Ty},
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) →
     ∃ π_l vis β_l f_l ts_l v_c,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧

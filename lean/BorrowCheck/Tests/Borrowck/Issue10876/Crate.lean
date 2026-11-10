@@ -60,7 +60,7 @@ crate BorrowCheck.Tests.Borrowck.Issue10876 begin
     loop {
       match *p {
         Nat::S => {
-          n = &mut (*p).0;
+          n = &mut (*p as Nat::S).0;
           _5 = &mut *n;
           _4 = &mut *(*_5);
           p = move _4;

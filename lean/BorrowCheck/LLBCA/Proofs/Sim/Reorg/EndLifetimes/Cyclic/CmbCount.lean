@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -38,14 +39,16 @@ noncomputable def Value.cmbCount : Value → Nat
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cmbCount
   | .pinnedMutBorrow _ _ _ _ _ _ v => v.cmbCount
-  | .deadMutBorrow _ _ _ _ _ => 0
+  | .deadMutBorrow _ _ _ _ _ none => 0
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.cmbCount
   | .cyclicMutLoan _ _ _ _ _ _ => 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
   | .shrLoan _ _ _ v => v.cmbCount
   | .shrBorrow _ _ _ _ _ => 0
-  | .deadShrBorrow _ _ _ => 0
+  | .deadShrBorrow _ _ _ none => 0
+  | .deadShrBorrow _ _ _ (some v) => v.cmbCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.cmbCount
   | .resBorrow .. => 0
@@ -167,17 +170,23 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     exact Nat.le_refl _
   case deadMutBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ v? hv hv'
     intros
-    subst_vars
-    exact Nat.le_refl _
+    subst hv hv'
+    cases v? with
+    | none => exact Nat.le_refl _
+    | some w => exact Nat.le_refl _
   case shrBorrow =>
     intros
     subst_vars
     exact Nat.le_refl _
   case deadShrBorrow =>
+    intro _ _ _ _ _ _ _ _ _ v? hv hv'
     intros
-    subst_vars
-    exact Nat.le_refl _
+    subst hv hv'
+    cases v? with
+    | none => exact Nat.le_refl _
+    | some w => exact Nat.le_refl _
   case mutLoan =>
     intros
     subst_vars
@@ -238,11 +247,16 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     simp only [Value.cmbCount]
     assumption
+  case mutBorrowDeadRight | shrBorrowDeadRight =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
+    assumption
   case botBotEmpty =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case botBotValue =>
+  case botBotValue | deadMutBorrowValue | deadShrBorrowValue =>
     intros
     subst_vars
     simp only [Value.cmbCount]
@@ -272,7 +286,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId}
-    {v v_f : Value} {τs : List BC.Value}
+    {v v_f : Value} {τs : List BC.Ty}
     (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :
     v_f.cmbCount ≤ v.cmbCount := by
   induction τs generalizing v Λ with
@@ -305,6 +319,8 @@ private noncomputable def Value.cmbCountAt
       | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
+      | .deadMutBorrow _ _ _ _ _ (some v), .bot => v.cmbCountAt P
+      | .deadShrBorrow _ _ _ (some v), .bot => v.cmbCountAt P
       | .shrLoan _ _ _ v, .loan => v.cmbCountAt P
       | .tuple vs, .field i =>
           match vs[i]? with
@@ -340,6 +356,8 @@ private theorem Read.cmbCountAt
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
   | bot hv hP hinner ih
+  | deadMutBorrow hv hP hinner ih
+  | deadShrBorrow hv hP hinner ih
   | shrLoan hv hP hinner ih =>
       subst hv
       subst hP
@@ -407,6 +425,8 @@ private theorem Write.cmbCount_balance
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih
   | shrLoan hv hP hout hinner ih =>
       subst hv
       subst hP
@@ -490,7 +510,7 @@ theorem Env.cmbCount_write_balance
     sequence. Only the legal step and its strict count decrease are claimed. -/
 theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current out : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))

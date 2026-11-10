@@ -43,10 +43,10 @@ the live form follows from the phase's evidence (E1 BC `endable`, E2 `endable_dy
 theorem Env.postPhaseWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω)

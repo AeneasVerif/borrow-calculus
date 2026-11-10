@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RuntimeFraming
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
+public import BorrowCheck.LLBCA.Proofs.NoLifetimeValid
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -13,13 +14,14 @@ namespace BorrowCheck.LLBCA.Call
 /-- Metadata ending has an identity choice on every already-valid BC value,
 including a bottom with a nonlive layout annotation. -/
 theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    (τ : BC.Value) (h : τ.AllValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
+    (τ : BC.Ty) (h : τ.ValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
-    BC.Value.EndLifetimes D Γ τ τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD h.noLifetimeFor hwf
+    BC.Ty.EndLifetimes D Γ τ τ :=
+  BC.Ty.EndLifetimes.refl_of_noLifetime hD
+    (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed τ h hwf.closed) hwf
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
-    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ α) :
+    (h : ∀ α ∈ αs, BC.LftValid Γ α) :
     ∀ i (hi : i < αs.length), αs[i] = Γ.endLft αs[i] := by
   intro i hi
   have hα := h _ (List.getElem_mem hi)
@@ -27,7 +29,7 @@ private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lif
   · simp [BC.LftCtx.endLft]
   · rw [hγ] at hα
     unfold BC.LftCtx.endLft
-    exact (if_neg (fun hd => hd.not_live hα)).symm
+    exact (if_neg (fun hd => hd.not_live (BC.LftValid_some.mp (hα)))).symm
 
 /-- Source validity permits identity ending whenever an actual ending witness
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
@@ -61,10 +63,19 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
       exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.2.2.2)
         (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.1)
         (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2.2 hw.2.2.1)
-  | deadMutBorrow hs ht hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hs ht hp₀ hp hc₀ hc =>
       subst_vars
-      exact .deadMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1) (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2) (bc_ending_refl_of_valid _ h.2.2.2.2 hw.2.2.1)
+      exact .deadMutBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 hw.2.2.1)
+  | deadMutBorrowSome hs ht hp₀ hp hc₀ hc hv ih =>
+      subst_vars
+      exact .deadMutBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.1)
+        (ih h.2.2.2.2.2 hw.2.2.2.2.2.2.2.2)
   | cyclicMutLoan hs ht hf hlen hc =>
       subst_vars
       exact .cyclicMutLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.1])
@@ -99,8 +110,8 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.1)
   | activatedResBorrow hs ht hp hf hc ih =>
       subst_vars
-      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf₀ hf =>
       subst_vars
       exact .cyclicResBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
@@ -115,18 +126,23 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
-      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
       exact .cyclicResLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
         (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2 _ (List.getElem_mem hi)).1)
         (ih h.2.2.2.1 hw.1)
-  | deadShrBorrow hs ht hc₀ hc =>
+  | deadShrBorrowNone hs ht hc₀ hc =>
       subst_vars
-      exact .deadShrBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2) (bc_ending_refl_of_valid _ h.2.2 hw.1)
+      exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2)
+        (bc_ending_refl_of_valid _ h.2.2 hw.1)
+  | deadShrBorrowSome hs ht hc₀ hc hv ih =>
+      subst_vars
+      exact .deadShrBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.1) (ih h.2.2.2 hw.2.2.2.2)
   | box hs ht hv ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
@@ -141,14 +157,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         (endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.2.1) 0 (by simp))
   | cons hs ht hlτ hτ hlv hv ih =>
       subst_vars
-      exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
+      exact .cons rfl rfl rfl (fun i hi => .refl) rfl
         (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2 i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl)
   | fnPtr hs ht _ _ hτ hτ₀ =>
       subst_vars
       exact .fnPtr rfl rfl rfl (fun j hj => (endDead_self_of_valid (h.1 _ (List.getElem_mem hj))).symm)
@@ -184,9 +200,12 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
   | .box v => .box (v.restrictCyclicSets Γ)
   | .adt T n cons αs? τs vs ηs ζ φ => .adt T n cons αs? τs (Values.restrictCyclicSets Γ vs) ηs ζ φ
   | .bot (some v) τ => .bot (some (v.restrictCyclicSets Γ)) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some (v.restrictCyclicSets Γ))
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some (v.restrictCyclicSets Γ))
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.restrictCyclicSets Γ) τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow _ _ _ _ _) | v@(.deadShrBorrow _ _ _) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ none) | v@(.deadShrBorrow _ _ _ none) | v@(.resBorrow ..)
   | v@(.bot none _) | v@(.fnPtr ..) => v
 
 /-- Pointwise `Value.restrictCyclicSets`. -/
@@ -253,14 +272,20 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .bot (some v) _ => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .deadMutBorrow _ _ _ _ _ (some v) => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .ifThenElse _ _ v _ _ => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .lit .. => rfl
   | .mutLoan .. => rfl
   | .shrBorrow .. => rfl
-  | .deadMutBorrow _ _ _ _ _ => rfl
-  | .deadShrBorrow _ _ _ => rfl
+  | .deadMutBorrow _ _ _ _ _ none => rfl
+  | .deadShrBorrow _ _ _ none => rfl
   | .resBorrow .. => rfl
   | .bot none _ => rfl
   | .fnPtr .. => rfl
@@ -325,10 +350,19 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact .pinnedMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1 hw.2.2.2.2.2.2)
         (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.1)
         (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.2.2.1) (ih h.2.2.2.2.2 hw.2.2.1)
-  | deadMutBorrow hs ht hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hs ht hp₀ hp hc₀ hc =>
       subst_vars
-      exact .deadMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1) (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2) (bc_ending_refl_of_valid _ h.2.2.2.2 hw.2.2.1)
+      exact .deadMutBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 hw.2.2.1)
+  | deadMutBorrowSome hs ht hp₀ hp hc₀ hc hv ih =>
+      subst_vars
+      exact .deadMutBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1 hw.2.2.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.2.1)
+        (ih h.2.2.2.2.2 hw.2.2.2.2.2.2.2.2)
   | cyclicMutLoan hs ht hf hlen hc =>
       subst_vars
       exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.1 hw.1) rfl
@@ -360,8 +394,8 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.1)
   | activatedResBorrow hs ht hp hf hc ih =>
       subst_vars
-      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2 (BC.Ty.WellFormed.resBorrow_iff.mp hw.1).2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf₀ hf =>
       subst_vars
       exact .cyclicResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1 hw.2.2.2.2.1) rfl
@@ -375,17 +409,22 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
-      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
+      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2 (BC.Ty.WellFormed.resLoan_iff.mp hw.1).2.2.2.2.1) (ih h.2.2.1 hw.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
       exact .cyclicResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.1 hw.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2 _ (List.getElem_mem hi)).1)
         (ih h.2.2.2.1 hw.1)
-  | deadShrBorrow hs ht hc₀ hc =>
+  | deadShrBorrowNone hs ht hc₀ hc =>
       subst_vars
-      exact .deadShrBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2) (bc_ending_refl_of_valid _ h.2.2 hw.1)
+      exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2)
+        (bc_ending_refl_of_valid _ h.2.2 hw.1)
+  | deadShrBorrowSome hs ht hc₀ hc hv ih =>
+      subst_vars
+      exact .deadShrBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1 hw.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1 hw.1) (ih h.2.2.2 hw.2.2.2.2)
   | box hs ht hv ih =>
       subst_vars
       exact .box rfl rfl (ih h hw)
@@ -404,15 +443,15 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       · exact endLftFree_list_eq_self (αs := [_]) (by simpa using h.2.2.2.1) 0 (by simp)
   | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
       subst_vars
-      refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
+      refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl)
         (by simp [Values.restrictCyclicSets_eq_map]) ?_
       intro i hi
       have hr := ih i hi (erased_fields h.2 i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
       simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>
       subst_vars
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl)
   | @fnPtr _ _ _ τs _ _ _ _ _ hs ht _ _ hτ hτ₀ =>
       subst_vars
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at h

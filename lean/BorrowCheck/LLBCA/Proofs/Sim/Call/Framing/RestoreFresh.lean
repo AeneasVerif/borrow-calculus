@@ -25,10 +25,10 @@ namespace BorrowCheck.LLBCA
 def Value.ContainerKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx)
     (F : Finset Lifetime) (root : Value) : Prop :=
   ∀ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     root.VisibleAlong Q₀ → Read root Q₀ y → y.IsContentContainer → y.childAt e = some c →
     Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ F →
-    HasType D Δ (G.kill (some α₀)) ∅ w τ_p
+    HasType D Δ (G.killOpt (some α₀)) ∅ w τ_p
 
 /-- Proof-only: below a typed container at a visible path of `root`, every node other than a
     mutable borrow, read along a path crossing no forgettability source, with a hard initial
@@ -137,6 +137,14 @@ theorem Value.FreshCovered.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.L
             cases vis <;> cases a <;>
               simp_all [Value.Stripped, Value.strictView]
         | bot o τ => cases o <;> simp [Value.strictView] at hu'
+        | deadMutBorrow α p₀ p c₀ cτ o =>
+            cases o with
+            | none => simp [Value.strictView] at hu'
+            | some x => simp [Value.strictView] at hu'
+        | deadShrBorrow α τ₀ τ o =>
+            cases o with
+            | none => simp [Value.strictView] at hu'
+            | some x => simp [Value.strictView] at hu'
         | _ => simp [Value.strictView] at hu'
   · exact (show r.RevealedCoveredF D Δ G F from h.2) |> fun h₂ => by
       intro Q₀' e R' y' c' u' hvis' hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, haF⟩
@@ -226,7 +234,7 @@ theorem Value.FreshCovered.write_beside {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
     {y d : Value} (hQ : u'.VisibleAlong Q₀) (hy : Read u' Q₀ y) (hct : y.IsContentContainer)
     (hyd : y.childAt e = some d) (hn : ¬ P <+: Q₀ ++ e :: R) :
     (∀ ℓ α₀ α τ_p_0 τ_p w, Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ F →
-      HasType D Δ (G.kill (some α₀)) ∅ w τ_p) ∧
+      HasType D Δ (G.killOpt (some α₀)) ∅ w τ_p) ∧
     (∀ u, Read d R u → u'.ForgetFreeAlong (Q₀ ++ e :: R) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (∃ a ∈ u.hardInitLfts, a ∈ F) →

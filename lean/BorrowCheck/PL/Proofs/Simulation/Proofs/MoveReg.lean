@@ -278,7 +278,7 @@ theorem EnvSkel.writeJer {Ωe Ωe' : LLBC.Env} (hs : EnvSkel Jer NoJump Ωe Ω) 
           rw [update_elems]
           exact forall₂_modify_jer hs hl' (Skel.writeJer hwr hrs hr hwy)
 
-theorem Jer.bot_cml (τ : BC.Value) (ℓ : LLBC.LoanId) (τ' : BC.Value) :
+theorem Jer.bot_cml (τ : BC.Ty) (ℓ : LLBC.LoanId) (τ' : BC.Ty) :
     Skel Jer NoJump (.bot τ) (.cyclicMutLoan ℓ τ') :=
   .node ⟨⟨τ, rfl⟩, ℓ, τ', rfl⟩ rfl (fun i hi => absurd hi (by simp [children]))
 
@@ -387,7 +387,7 @@ theorem _root_.BorrowCheck.LLBC.Moveable.child {Ωe : LLBC.Env} {u u' : LLBC.Val
 /-! ## The region lemma -/
 
 theorem Write.not_bot {u w u' : LLBC.Value} {R : LLBC.PathElems} (h : LLBC.Write u R w u')
-    (hR : R ≠ []) (τ : BC.Value) : u' ≠ .bot τ := by
+    (hR : R ≠ []) (τ : BC.Ty) : u' ≠ .bot τ := by
   cases h with
   | base hP => exact absurd hP hR
   | derefBox _ _ hv' | mutBorrow _ _ hv' | shrLoan _ _ hv' | cyclicMutBorrow _ _ hv'

@@ -26,8 +26,8 @@ namespace BorrowCheck.LLBCA
     frame has its content typed at its promise in `Γ ∪ {hidden(Ω), ∅}`, from the dead clause of
     BC's `endable(Γ, Ω)`. -/
 theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Endable D Δ.toBC Γ Ω.toBC)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hvis : Ω.VisiblePath π)
     (hcur : ¬ Ω.OutsideCurFrame π) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p := by
@@ -49,14 +49,14 @@ theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt] at hget
     exact hget
   have hendr : root.toBC.Endable D Δ.toBC Γ := by
-    apply hend (x, root.toBC)
+    apply hend x root.toBC
     simp only [Env.toBC, bindingsToBC]
     exact List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hcurget, rfl⟩
   have hsubΓ := Value.endable_deadMutBorrow hva hrr hendr
   obtain ⟨-, -, -, hcw, hτ⟩ := (hwf.bindingsWf _ hmem).read_at hrr hD
   have hlts := hrr.toBC_lifetimes_subset hva
   have hdisj := hinv.hiddenWf.2.2.1 x root hmem
-  have hnot : ∀ τ : BC.Value,
+  have hnot : ∀ τ : BC.Ty,
       τ.lifetimes ⊆ (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC.lifetimes →
       ∀ a ∈ Ω.hidden, a ∉ τ.lifetimes := by
     intro τ hτs a ha hat
@@ -65,22 +65,22 @@ theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [hdisj] at h
     simp at h
   exact BC.Subtype.hctx_hidden hD
-    (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
-    (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
+    (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
+    (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
     (hcw.weak hD).toBCWF.toL (hcw.weak hD).toBC_closed hτ.closed hsubΓ
 
 /-- **The premises of policy P's post-phase pins**: every dead mutable borrow at a visible path
     of the current frame with a hidden initial lifetime has its content typed at its promise in
     `Γ ∪ {hidden(Ω), ∅}` (the premise of Reorg-PinDeadMutableBorrow). -/
 def Env.EndPinPremises (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ ⦃π : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p : BC.Value⦄ ⦃v_c : Value⦄,
+  ∀ ⦃π : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p : BC.Ty⦄ ⦃v_c : Value⦄,
     EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
       ¬ Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p
 
 /-- At the regular entry, the pin premises are the dead clauses of BC's `endable`. -/
 theorem Env.SimInvariantPending.endPinPremises {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Endable D Δ.toBC Γ Ω.toBC) :
+    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC) :
     Env.EndPinPremises D Δ Γ Ω :=
   fun _ _ _ _ _ _ hr hvis hcur _ => hinv.endPinPremise hend hr hvis hcur
 
@@ -88,7 +88,7 @@ theorem Env.SimInvariantPending.endPinPremises {D : BC.DeclCtx} {Δ : TyVarCtx} 
     before, or a strict ancestor of the pinned one, whose content keeps its BC view. -/
 theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hpre : Env.EndPinPremises D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))

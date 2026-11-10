@@ -157,7 +157,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_impossible_to_call_c' ext, borrowChecks_impossible_to_call_d' ext, borrowChecks_impossible_to_call_e' ext, borrowChecks_impossible_to_call_f' ext, borrowChecks_impossible_to_call_g' ext, borrowChecks_impossible_to_call_h' ext, borrowChecks_impossible_to_call_i' ext, borrowChecks_impossible_to_call_j' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_impossible_to_call_c' ext, borrowChecks_impossible_to_call_d' ext, borrowChecks_impossible_to_call_e' ext, borrowChecks_impossible_to_call_f' ext, borrowChecks_impossible_to_call_g' ext, borrowChecks_impossible_to_call_h' ext, borrowChecks_impossible_to_call_i' ext, borrowChecks_impossible_to_call_j' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur

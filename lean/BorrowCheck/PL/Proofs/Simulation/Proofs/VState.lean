@@ -111,7 +111,7 @@ theorem lookup_ne (h : VInv D S tmp Hv Ω_p Ω) {y : String} (hy : y ≠ tmp) :
             (fun hm => hnf (List.mem_cons_of_mem _ hm))
 
 /-- No PL value of the virtual heap points to a pending block. -/
-theorem ptr_dom (h : VInv D S tmp Hv Ω_p Ω) {q π' : Path} {τ : BC.Value}
+theorem ptr_dom (h : VInv D S tmp Hv Ω_p Ω) {q π' : Path} {τ : BC.Ty}
     (hr : HeapRead Hv q (.ptr π' τ)) : π'.id_block ∈ S.heap.dom := by
   cases hr with
   | base hq hl hr' =>
@@ -226,7 +226,7 @@ theorem _root_.BorrowCheck.PL.PlaceEval.read {S : State} {π π' : Path} {v w : 
 theorem _root_.BorrowCheck.PL.Place.read {S : State} {p : BC.Place} {w : Value} {π : Path}
     (h : PL.Place D S p w π) : StateRead S π w := by
   cases h with
-  | base _ hread heval => exact heval.read hread
+  | base _ _ hread heval => exact heval.read hread
 
 theorem PlaceEval.reach {Ω : LLBC.Env} {ρ ρ' : LLBC.Path} {v w : LLBC.Value} {P : BC.Projs}
     {k : LLBC.Capa} (h : LLBC.PlaceEval Ω ρ v P k w ρ') (hr : Reach Ω ρ)

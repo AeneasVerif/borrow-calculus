@@ -16,63 +16,109 @@ trans-free form and inverts the congruences: on a structural path no one-sided r
 target is not `⊥` above the end, and neither side is a loan). No BC rule is changed. -/
 
 /-- `σ'` is `σ` with its node `u` at the structural path `P` replaced by `w`. -/
-inductive Value.ReplaceAt : Value → PathElems → Value → Value → Value → Prop
-  | nil {σ w : Value} : Value.ReplaceAt σ [] σ w w
-  | box {τ τ' u w : Value} {P : PathElems} :
-      Value.ReplaceAt τ P u w τ' → Value.ReplaceAt (.box τ) (.deref :: P) u w (.box τ')
-  | tuple {τs : List Value} {i : Nat} {τ τ' u w : Value} {P : PathElems} :
-      τs[i]? = some τ → Value.ReplaceAt τ P u w τ' →
-      Value.ReplaceAt (.tuple τs) (.field i :: P) u w (.tuple (τs.set i τ'))
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ υ' u w : Value}
+inductive Ty.ReplaceAt : Ty → PathElems → Ty → Ty → Ty → Prop
+  | nil {σ w : Ty} : Ty.ReplaceAt σ [] σ w w
+  | box {τ τ' u w : Ty} {P : PathElems} :
+      Ty.ReplaceAt τ P u w τ' → Ty.ReplaceAt (.box τ) (.deref :: P) u w (.box τ')
+  | tuple {τs : List Ty} {i : Nat} {τ τ' u w : Ty} {P : PathElems} :
+      τs[i]? = some τ → Ty.ReplaceAt τ P u w τ' →
+      Ty.ReplaceAt (.tuple τs) (.field i :: P) u w (.tuple (τs.set i τ'))
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {υ υ' u w : Ty}
       {P : PathElems} :
-      υs[k]? = some υ → Value.ReplaceAt υ P u w υ' →
-      Value.ReplaceAt (.cons T n τs υs) (.field k :: P) u w (.cons T n τs (υs.set k υ'))
-  | mutBorrow {α : Option LftVar} {τ_p τ_c τ'_c u w : Value} {P : PathElems} :
-      Value.ReplaceAt τ_c P u w τ'_c →
-      Value.ReplaceAt (.mutBorrow α τ_p τ_c) (.deref :: P) u w (.mutBorrow α τ_p τ'_c)
+      υs[k]? = some υ → Ty.ReplaceAt υ P u w υ' →
+      Ty.ReplaceAt (.cons T n τs υs) (.field k :: P) u w (.cons T n τs (υs.set k υ'))
+  | mutBorrow {α : Option LftVar} {τ_p τ_c τ'_c u w : Ty} {P : PathElems} :
+      Ty.ReplaceAt τ_c P u w τ'_c →
+      Ty.ReplaceAt (.mutBorrow α τ_p τ_c) (.deref :: P) u w (.mutBorrow α τ_p τ'_c)
+
+/-- The replacement at a structural path is determined by the source, the path and the new node. -/
+theorem Ty.ReplaceAt.det {σ σ₁ σ₂ u u' w : Ty} {P : PathElems} (h₁ : Ty.ReplaceAt σ P u w σ₁)
+    (h₂ : Ty.ReplaceAt σ P u' w σ₂) : σ₁ = σ₂ := by
+  induction h₁ generalizing σ₂ u' with
+  | nil =>
+      cases h₂
+      rfl
+  | box _ ih =>
+      cases h₂ with
+      | box h => rw [ih h]
+  | tuple hget _ ih =>
+      cases h₂ with
+      | tuple hget' h =>
+          rw [hget] at hget'
+          cases hget'
+          rw [ih h]
+  | cons hget _ ih =>
+      cases h₂ with
+      | cons hget' h =>
+          rw [hget] at hget'
+          cases hget'
+          rw [ih h]
+  | mutBorrow _ ih =>
+      cases h₂ with
+      | mutBorrow h => rw [ih h]
 
 /-- `τ` reads `u` at the structural path `P` (every node strictly above is a box, a tuple, a
     constructor value or a mutable borrow: in particular no `⊥` above `P`). -/
-inductive Value.StructAt : Value → PathElems → Value → Prop
-  | nil {τ : Value} : Value.StructAt τ [] τ
-  | box {τ u : Value} {P : PathElems} :
-      Value.StructAt τ P u → Value.StructAt (.box τ) (.deref :: P) u
-  | tuple {τs : List Value} {i : Nat} {τ u : Value} {P : PathElems} :
-      τs[i]? = some τ → Value.StructAt τ P u → Value.StructAt (.tuple τs) (.field i :: P) u
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ u : Value} {P : PathElems} :
-      υs[k]? = some υ → Value.StructAt υ P u →
-      Value.StructAt (.cons T n τs υs) (.field k :: P) u
-  | mutBorrow {α : Option LftVar} {τ_p τ_c u : Value} {P : PathElems} :
-      Value.StructAt τ_c P u → Value.StructAt (.mutBorrow α τ_p τ_c) (.deref :: P) u
+inductive Ty.StructAt : Ty → PathElems → Ty → Prop
+  | nil {τ : Ty} : Ty.StructAt τ [] τ
+  | box {τ u : Ty} {P : PathElems} :
+      Ty.StructAt τ P u → Ty.StructAt (.box τ) (.deref :: P) u
+  | tuple {τs : List Ty} {i : Nat} {τ u : Ty} {P : PathElems} :
+      τs[i]? = some τ → Ty.StructAt τ P u → Ty.StructAt (.tuple τs) (.field i :: P) u
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {υ u : Ty} {P : PathElems} :
+      υs[k]? = some υ → Ty.StructAt υ P u →
+      Ty.StructAt (.cons T n τs υs) (.field k :: P) u
+  | mutBorrow {α : Option LftVar} {τ_p τ_c u : Ty} {P : PathElems} :
+      Ty.StructAt τ_c P u → Ty.StructAt (.mutBorrow α τ_p τ_c) (.deref :: P) u
+
+/-- No mutable borrow crossed by the structural path `P` of `τ` has a dead lifetime in `Γ`
+    (proof-only). Subtype-MutableBorrow-Dead-Right relates any forgettable source to a dead
+    mutable borrow without comparing their contents, so replacing a node of the source below
+    a dead borrow of the target by `⊥` does not keep the subtyping. -/
+def Ty.PathLive (Γ : LftCtx) : Ty → PathElems → Prop
+  | .box τ, .deref :: P => Ty.PathLive Γ τ P
+  | .mutBorrow α _ τ_c, .deref :: P =>
+      (∀ a : Option Lifetime, (a : Option LftVar) = α → ¬ LftDead Γ a) ∧ Ty.PathLive Γ τ_c P
+  | .tuple τs, .field i :: P => ∀ τ ∈ τs[i]?, Ty.PathLive Γ τ P
+  | .cons _ _ _ υs, .field k :: P => ∀ υ ∈ υs[k]?, Ty.PathLive Γ υ P
+  | _, _ => True
 
 /-- **Trans-free form.** -/
-theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
+theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Ty}
     (hc : Compat D A (.bot τ_b)) :
-    ∀ {σ P u w σ'}, Value.ReplaceAt σ P u w σ' → w = .bot τ_b →
-      ∀ {Γ : LftCtx} {Α : LftSet} {τ : Value}, SubtypeTF D Δ Γ Α σ τ → τ.WellFormed D Δ →
-        Value.StructAt τ P (.bot A) → SubtypeTF D Δ Γ Α σ' τ := by
+    ∀ {σ P u w σ'}, Ty.ReplaceAt σ P u w σ' → w = .bot τ_b →
+      ∀ {Γ : LftCtx} {Α : LftSet} {τ : Ty}, SubtypeTF D Δ Γ Α σ τ → τ.WellFormed D Δ →
+        Ty.StructAt τ P (.bot A) → Ty.PathLive Γ τ P → SubtypeTF D Δ Γ Α σ' τ := by
   intro σ P u w σ' hrep hwb
   induction hrep with
   | nil =>
-      intro Γ Α τ _ hwf hτ
+      intro Γ Α τ _ hwf hτ _
       subst hwb
       cases hτ
-      exact .bot rfl rfl (.bot rfl) hc (Value.WellFormed.bot_iff.mp hwf)
+      exact .bot rfl rfl (.bot rfl) hc (Ty.WellFormed.bot_iff.mp hwf)
   | @box τ₀ τ₀' u w P hrep ih =>
-      intro Γ Α τ h hwf hτ
+      intro Γ Α τ h hwf hτ hl
       cases hτ with
       | @box τ₁ _ _ hτ₁ =>
-          have hwf₁ := Value.WellFormed.box_iff.mp hwf
+          have hwf₁ := Ty.WellFormed.box_iff.mp hwf
+          have hl₁ : Ty.PathLive Γ τ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl
           cases h with
-          | refl he => cases he; exact .box rfl rfl (ih hwb (.refl rfl) hwf₁ hτ₁)
-          | box h0 h1 hc' => cases h0; cases h1; exact .box rfl rfl (ih hwb hc' hwf₁ hτ₁)
+          | refl he => cases he; exact .box rfl rfl (ih hwb (.refl rfl) hwf₁ hτ₁ hl₁)
+          | box h0 h1 hc' => cases h0; cases h1; exact .box rfl rfl (ih hwb hc' hwf₁ hτ₁ hl₁)
           | _ => simp only [reduceCtorEq] at *
-      | mutBorrow => cases h <;> simp only [reduceCtorEq] at *
+      | mutBorrow =>
+          cases h with
+          | mutBorrowDeadRight _ _ _ _ hc' => exact absurd hc'.toShape (by simp [Ty.shape])
+          | _ => simp only [reduceCtorEq] at *
   | @mutBorrow α τ_p τ_c τ'_c u w P hrep ih =>
-      intro Γ Α τ h hwf hτ
+      intro Γ Α τ h hwf hτ hl
       cases hτ with
       | @mutBorrow β τ'_p τ₁ _ _ hτ₁ =>
-          obtain ⟨-, hwfp, hwf₁, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+          obtain ⟨-, hwfp, hwf₁, hcl⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
+          simp only [Ty.PathLive] at hl
+          obtain ⟨hβ, hl₁⟩ := hl
           cases h with
           | refl he =>
               injection he with e1 e2 e3
@@ -82,22 +128,28 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
                 · exact ⟨none, rfl⟩
                 · exact ⟨some x, rfl⟩
                 · simp [LftVar.ClosedIn] at hcl
-              exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
-                (ih hwb (.refl rfl) hwf₁ hτ₁) hwfp
+              exact .mutBorrow rfl rfl (BC.LftLe.reflOld rfl) (.refl rfl)
+                (ih hwb (.refl rfl) hwf₁ hτ₁ hl₁) hwfp
           | mutBorrow h0 h1 hge hp hcur hw =>
-              simp only [Value.mutBorrow.injEq] at h0 h1
+              simp only [Ty.mutBorrow.injEq] at h0 h1
               obtain ⟨e1, rfl, rfl⟩ := h0
               obtain ⟨e2, rfl, rfl⟩ := h1
               subst e1 e2
-              exact .mutBorrow rfl rfl hge hp (ih hwb hcur hwf₁ hτ₁) hw
+              exact .mutBorrow rfl rfl hge hp (ih hwb hcur hwf₁ hτ₁ hl₁) hw
+          | mutBorrowDeadRight h1 hd _ _ _ =>
+              simp only [Ty.mutBorrow.injEq] at h1
+              exact absurd hd (hβ _ h1.1.symm)
           | _ => simp only [reduceCtorEq] at *
       | box => cases h <;> simp only [reduceCtorEq] at *
   | @tuple τs i τ₀ τ₀' u w P hget hrep ih =>
-      intro Γ Α τ h hwf hτ
+      intro Γ Α τ h hwf hτ hl
       cases hτ with
       | @tuple τs' _ τ₁ _ _ hget' hτ₁ =>
+          have hl₁ : Ty.PathLive Γ τ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl τ₁ (by simp [hget'])
           have hwf₁ : τ₁.WellFormed D Δ :=
-            Value.WellFormed.tuple_iff.mp hwf τ₁ (List.mem_of_getElem? hget')
+            Ty.WellFormed.tuple_iff.mp hwf τ₁ (List.mem_of_getElem? hget')
           have key : ∀ (hlen : τs.length = τs'.length), SubtypeTF D Δ Γ Α τ₀ τ₁ →
               (∀ j (hj : j < τs.length), SubtypeTF D Δ Γ Α τs[j] (τs'[j]'(hlen ▸ hj))) →
               SubtypeTF D Δ Γ Α (.tuple (τs.set i τ₀')) (.tuple τs') := by
@@ -108,7 +160,7 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
             · subst hji
               have e₁ : τs'[j]'(hlen ▸ hj') = τ₁ := (List.getElem?_eq_some_iff.mp hget').2
               simp only [List.getElem_set_self, e₁]
-              exact ih hwb h₁ hwf₁ hτ₁
+              exact ih hwb h₁ hwf₁ hτ₁ hl₁
             · simp only [List.getElem_set_ne (Ne.symm hji)]
               exact hall j hj'
           cases h with
@@ -127,10 +179,13 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
           | _ => simp only [reduceCtorEq] at *
       | cons => cases h <;> simp only [reduceCtorEq] at *
   | @cons T n τs υs k υ υ' u w P hget hrep ih =>
-      intro Γ Α τ h hwf hτ
+      intro Γ Α τ h hwf hτ hl
       cases hτ with
       | @cons _ _ τs' υs' _ υ₁ _ _ hget' hτ₁ =>
-          obtain ⟨hwfτs, -, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+          have hl₁ : Ty.PathLive Γ υ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl υ₁ (by simp [hget'])
+          obtain ⟨hwfτs, -, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
           have hwf₁ : υ₁.WellFormed D Δ := hwfυs υ₁ (List.mem_of_getElem? hget')
           have key : ∀ (hlenτ : τs.length = τs'.length)
               (hc' : ∀ j (hj : j < τs.length), Compat D τs[j] (τs'[j]'(hlenτ ▸ hj)))
@@ -145,14 +200,14 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
             · subst hjk
               have e₁ : υs'[j]'(hlen ▸ hj') = υ₁ := (List.getElem?_eq_some_iff.mp hget').2
               simp only [List.getElem_set_self, e₁]
-              exact ih hwb h₁ hwf₁ hτ₁
+              exact ih hwb h₁ hwf₁ hτ₁ hl₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
           cases h with
           | refl he =>
               cases he
               rw [hget] at hget'; cases hget'
-              exact key rfl (fun _ _ => .refl rfl) rfl (.refl rfl) fun j hj => .refl rfl
+              exact key rfl (fun _ _ => .reflOld rfl) rfl (.refl rfl) fun j hj => .refl rfl
           | cons h0 h1 hlenτ hc' hlen hall hw =>
               cases h0; cases h1
               have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -164,15 +219,203 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
           | _ => simp only [reduceCtorEq] at *
       | tuple => cases h <;> simp only [reduceCtorEq] at *
 
+/-- **Trans-free form, dead borrows of the target allowed.** Where the path crosses a mutable
+    borrow of the target that is dead in `Γ` (Subtype-MutableBorrow-Dead-Right), the source node
+    `s` there must stay forgettable, and compatible with itself, once replaced (`hdr`). -/
+theorem SubtypeTF.replaceBotOf {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Ty}
+    (hc : Compat D A (.bot τ_b)) :
+    ∀ {σ P u w σ'}, Ty.ReplaceAt σ P u w σ' → w = .bot τ_b →
+      ∀ {Γ : LftCtx} {Α : LftSet} {τ : Ty}, SubtypeTF D Δ Γ Α σ τ → τ.WellFormed D Δ →
+        Ty.StructAt τ P (.bot A) →
+        (∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β : Option Lifetime) (τp τc : Ty),
+          P = Q₁ ++ .deref :: Q₂ → Ty.StructAt σ Q₁ s → Ty.ReplaceAt s (.deref :: Q₂) u w s' →
+          Ty.StructAt τ Q₁ (.mutBorrow β τp τc) → LftDead Γ β →
+          Forgettable D Δ Γ Α' false s → Forgettable D Δ Γ Α' false s' ∧ Compat D s' s) →
+        SubtypeTF D Δ Γ Α σ' τ := by
+  intro σ P u w σ' hrep hwb
+  induction hrep with
+  | nil =>
+      intro Γ Α τ _ hwf hτ _
+      subst hwb
+      cases hτ
+      exact .bot rfl rfl (.bot rfl) hc (Ty.WellFormed.bot_iff.mp hwf)
+  | @box τ₀ τ₀' u w P hrep ih =>
+      intro Γ Α τ h hwf hτ hdr
+      cases hτ with
+      | @box τ₁ _ _ hτ₁ =>
+          have hwf₁ := Ty.WellFormed.box_iff.mp hwf
+          have hdr₁ : ∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β : Option Lifetime)
+              (τp τc : Ty), P = Q₁ ++ .deref :: Q₂ → Ty.StructAt τ₀ Q₁ s →
+              Ty.ReplaceAt s (.deref :: Q₂) u w s' → Ty.StructAt τ₁ Q₁ (.mutBorrow β τp τc) →
+              LftDead Γ β → Forgettable D Δ Γ Α' false s →
+              Forgettable D Δ Γ Α' false s' ∧ Compat D s' s :=
+            fun Q₁ Q₂ s s' Α' β τp τc hP hs hr ht hd =>
+              hdr (.deref :: Q₁) Q₂ s s' Α' β τp τc (by rw [hP]; rfl) (.box hs) hr (.box ht) hd
+          cases h with
+          | refl he => cases he; exact .box rfl rfl (ih hwb (.refl rfl) hwf₁ hτ₁ hdr₁)
+          | box h0 h1 hc' => cases h0; cases h1; exact .box rfl rfl (ih hwb hc' hwf₁ hτ₁ hdr₁)
+          | _ => simp only [reduceCtorEq] at *
+      | mutBorrow =>
+          cases h with
+          | mutBorrowDeadRight _ _ _ _ hc' => exact absurd hc'.toShape (by simp [Ty.shape])
+          | _ => simp only [reduceCtorEq] at *
+  | @mutBorrow α τ_p τ_c τ'_c u w P hrep ih =>
+      intro Γ Α τ h hwf hτ hdr
+      cases hτ with
+      | @mutBorrow β τ'_p τ₁ _ _ hτ₁ =>
+          obtain ⟨-, hwfp, hwf₁, hcl⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
+          have hdr₁ : ∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β' : Option Lifetime)
+              (τp τc : Ty), P = Q₁ ++ .deref :: Q₂ → Ty.StructAt τ_c Q₁ s →
+              Ty.ReplaceAt s (.deref :: Q₂) u w s' → Ty.StructAt τ₁ Q₁ (.mutBorrow β' τp τc) →
+              LftDead Γ β' → Forgettable D Δ Γ Α' false s →
+              Forgettable D Δ Γ Α' false s' ∧ Compat D s' s :=
+            fun Q₁ Q₂ s s' Α' β' τp τc hP hs hr ht hd =>
+              hdr (.deref :: Q₁) Q₂ s s' Α' β' τp τc (by rw [hP]; rfl) (.mutBorrow hs) hr
+                (.mutBorrow ht) hd
+          cases h with
+          | refl he =>
+              injection he with e1 e2 e3
+              subst e1 e2 e3
+              obtain ⟨a, rfl⟩ : ∃ a : Option Lifetime, (a : Option LftVar) = α := by
+                rcases α with _ | (x | ⟨d, i⟩)
+                · exact ⟨none, rfl⟩
+                · exact ⟨some x, rfl⟩
+                · simp [LftVar.ClosedIn] at hcl
+              exact .mutBorrow rfl rfl (BC.LftLe.reflOld rfl) (.refl rfl)
+                (ih hwb (.refl rfl) hwf₁ hτ₁ hdr₁) hwfp
+          | mutBorrow h0 h1 hge hp hcur hw =>
+              simp only [Ty.mutBorrow.injEq] at h0 h1
+              obtain ⟨e1, rfl, rfl⟩ := h0
+              obtain ⟨e2, rfl, rfl⟩ := h1
+              subst e1 e2
+              exact .mutBorrow rfl rfl hge hp (ih hwb hcur hwf₁ hτ₁ hdr₁) hw
+          | @mutBorrowDeadRight _ _ _ _ a τp τc h1 hd hf hpc hc' =>
+              have ht : Ty.StructAt (.mutBorrow β τ'_p τ₁) [] (.mutBorrow a τp τc) := by
+                rw [h1]
+                exact .nil
+              obtain ⟨hf', hcs⟩ := hdr [] P _ _ Α a τp τc rfl .nil (.mutBorrow hrep) ht hd hf
+              exact .mutBorrowDeadRight h1 hd hf' hpc (.trans hcs hc')
+          | _ => simp only [reduceCtorEq] at *
+      | box =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
+  | @tuple τs i τ₀ τ₀' u w P hget hrep ih =>
+      intro Γ Α τ h hwf hτ hdr
+      cases hτ with
+      | @tuple τs' _ τ₁ _ _ hget' hτ₁ =>
+          have hdr₁ : ∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β : Option Lifetime)
+              (τp τc : Ty), P = Q₁ ++ .deref :: Q₂ → Ty.StructAt τ₀ Q₁ s →
+              Ty.ReplaceAt s (.deref :: Q₂) u w s' → Ty.StructAt τ₁ Q₁ (.mutBorrow β τp τc) →
+              LftDead Γ β → Forgettable D Δ Γ Α' false s →
+              Forgettable D Δ Γ Α' false s' ∧ Compat D s' s :=
+            fun Q₁ Q₂ s s' Α' β τp τc hP hs hr ht hd =>
+              hdr (.field i :: Q₁) Q₂ s s' Α' β τp τc (by rw [hP]; rfl) (.tuple hget hs) hr
+                (.tuple hget' ht) hd
+          have hwf₁ : τ₁.WellFormed D Δ :=
+            Ty.WellFormed.tuple_iff.mp hwf τ₁ (List.mem_of_getElem? hget')
+          have key : ∀ (hlen : τs.length = τs'.length), SubtypeTF D Δ Γ Α τ₀ τ₁ →
+              (∀ j (hj : j < τs.length), SubtypeTF D Δ Γ Α τs[j] (τs'[j]'(hlen ▸ hj))) →
+              SubtypeTF D Δ Γ Α (.tuple (τs.set i τ₀')) (.tuple τs') := by
+            intro hlen h₁ hall
+            refine .tuple rfl rfl (by simpa using hlen) fun j hj => ?_
+            have hj' : j < τs.length := by simpa using hj
+            by_cases hji : j = i
+            · subst hji
+              have e₁ : τs'[j]'(hlen ▸ hj') = τ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              simp only [List.getElem_set_self, e₁]
+              exact ih hwb h₁ hwf₁ hτ₁ hdr₁
+            · simp only [List.getElem_set_ne (Ne.symm hji)]
+              exact hall j hj'
+          cases h with
+          | refl he =>
+              cases he
+              rw [hget] at hget'; cases hget'
+              exact key rfl (.refl rfl) fun j hj => .refl rfl
+          | tuple h0 h1 hlen hall =>
+              cases h0; cases h1
+              have hi : i < τs.length := (List.getElem?_eq_some_iff.mp hget).1
+              have e₀ : τs[i] = τ₀ := (List.getElem?_eq_some_iff.mp hget).2
+              have e₁ : τs'[i]'(hlen ▸ hi) = τ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              have h₁ := hall i hi
+              rw [e₀, e₁] at h₁
+              exact key hlen h₁ hall
+          | _ => simp only [reduceCtorEq] at *
+      | cons =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
+  | @cons T n τs υs k υ υ' u w P hget hrep ih =>
+      intro Γ Α τ h hwf hτ hdr
+      cases hτ with
+      | @cons _ _ τs' υs' _ υ₁ _ _ hget' hτ₁ =>
+          have hdr₁ : ∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β : Option Lifetime)
+              (τp τc : Ty), P = Q₁ ++ .deref :: Q₂ → Ty.StructAt υ Q₁ s →
+              Ty.ReplaceAt s (.deref :: Q₂) u w s' → Ty.StructAt υ₁ Q₁ (.mutBorrow β τp τc) →
+              LftDead Γ β → Forgettable D Δ Γ Α' false s →
+              Forgettable D Δ Γ Α' false s' ∧ Compat D s' s :=
+            fun Q₁ Q₂ s s' Α' β τp τc hP hs hr ht hd =>
+              hdr (.field k :: Q₁) Q₂ s s' Α' β τp τc (by rw [hP]; rfl) (.cons hget hs) hr
+                (.cons hget' ht) hd
+          obtain ⟨hwfτs, -, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
+          have hwf₁ : υ₁.WellFormed D Δ := hwfυs υ₁ (List.mem_of_getElem? hget')
+          have key : ∀ (hlenτ : τs.length = τs'.length)
+              (hc' : ∀ j (hj : j < τs.length), Compat D τs[j] (τs'[j]'(hlenτ ▸ hj)))
+              (hlen : υs.length = υs'.length), SubtypeTF D Δ Γ Α υ υ₁ →
+              (∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Α υs[j] (υs'[j]'(hlen ▸ hj))) →
+              SubtypeTF D Δ Γ Α (.cons T n τs (υs.set k υ')) (.cons T n τs' υs') := by
+            intro hlenτ hc' hlen h₁ hall
+            refine .cons rfl rfl hlenτ hc' (by simpa using hlen) (fun j hj => ?_)
+              (fun j hj => hwfτs _ (List.getElem_mem hj))
+            have hj' : j < υs.length := by simpa using hj
+            by_cases hjk : j = k
+            · subst hjk
+              have e₁ : υs'[j]'(hlen ▸ hj') = υ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              simp only [List.getElem_set_self, e₁]
+              exact ih hwb h₁ hwf₁ hτ₁ hdr₁
+            · simp only [List.getElem_set_ne (Ne.symm hjk)]
+              exact hall j hj'
+          cases h with
+          | refl he =>
+              cases he
+              rw [hget] at hget'; cases hget'
+              exact key rfl (fun _ _ => .reflOld rfl) rfl (.refl rfl) fun j hj => .refl rfl
+          | cons h0 h1 hlenτ hc' hlen hall hw =>
+              cases h0; cases h1
+              have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
+              have e₀ : υs[k] = υ := (List.getElem?_eq_some_iff.mp hget).2
+              have e₁ : υs'[k]'(hlen ▸ hk) = υ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              have h₁ := hall k hk
+              rw [e₀, e₁] at h₁
+              exact key hlenτ hc' hlen h₁ hall
+          | _ => simp only [reduceCtorEq] at *
+      | tuple =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
+
+/-- **`BC.Subtype.replace_botAtOf`**: `BC.Subtype.replace_botAt` with the dead mutable borrows of
+    the target crossed by the path allowed, given that the source node below each of them stays
+    forgettable and compatible once replaced (`hdr`). -/
+theorem Subtype.replace_botAtOf {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {σ τ σ' u A τ_b : Ty} {P : PathElems}
+    (h : Subtype D Δ Γ Α σ τ) (hwfσ : σ.WellFormed D Δ) (hwfτ : τ.WellFormed D Δ)
+    (hrep : Ty.ReplaceAt σ P u (.bot τ_b) σ') (hτ : Ty.StructAt τ P (.bot A))
+    (hc : Compat D A (.bot τ_b))
+    (hdr : ∀ (Q₁ Q₂ : PathElems) (s s' : Ty) (Α' : LftSet) (β : Option Lifetime) (τp τc : Ty),
+      P = Q₁ ++ .deref :: Q₂ → Ty.StructAt σ Q₁ s → Ty.ReplaceAt s (.deref :: Q₂) u (.bot τ_b) s' →
+      Ty.StructAt τ Q₁ (.mutBorrow β τp τc) → LftDead Γ β →
+      Forgettable D Δ Γ Α' false s → Forgettable D Δ Γ Α' false s' ∧ Compat D s' s) :
+    Subtype D Δ Γ Α σ' τ :=
+  ((h.toTransFree hD hwfσ).replaceBotOf hc hrep rfl hwfτ hτ hdr).toSubtype
+
 /-- **`BC.Subtype.replace_botAt`** (exact-position form, v17.2 §R2.3): replacing the source's node at
     a structural path where the target has `⊥ A` by `⊥ τ_b`, with `Compat A (⊥ τ_b)`, keeps the
-    subtyping. -/
+    subtyping, provided no mutable borrow of the target crossed by the path is dead
+    (`Ty.PathLive`). -/
 theorem Subtype.replace_botAt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {σ τ σ' u A τ_b : Value} {P : PathElems}
+    {Α : LftSet} {σ τ σ' u A τ_b : Ty} {P : PathElems}
     (h : Subtype D Δ Γ Α σ τ) (hwfσ : σ.WellFormed D Δ) (hwfτ : τ.WellFormed D Δ)
-    (hrep : Value.ReplaceAt σ P u (.bot τ_b) σ') (hτ : Value.StructAt τ P (.bot A))
-    (hc : Compat D A (.bot τ_b)) : Subtype D Δ Γ Α σ' τ :=
-  ((h.toTransFree hD hwfσ).replaceBot hc hrep rfl hwfτ hτ).toSubtype
+    (hrep : Ty.ReplaceAt σ P u (.bot τ_b) σ') (hτ : Ty.StructAt τ P (.bot A))
+    (hc : Compat D A (.bot τ_b)) (hl : Ty.PathLive Γ τ P) : Subtype D Δ Γ Α σ' τ :=
+  ((h.toTransFree hD hwfσ).replaceBot hc hrep rfl hwfτ hτ hl).toSubtype
 
 end BorrowCheck.BC
 

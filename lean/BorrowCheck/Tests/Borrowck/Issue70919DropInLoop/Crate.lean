@@ -86,7 +86,7 @@ crate BorrowCheck.Tests.Borrowck.Issue70919DropInLoop begin
       _r3 = core__mem__drop::<'static, WrapperWithDrop<'_11>>(move _6);
       match _r3 {
         Result::Ok => {
-          _5 = move _r3.0;
+          _5 = move (_r3 as Result::Ok).0;
         },
         Result::Panic => {
           _x4 = &mut wrapper;

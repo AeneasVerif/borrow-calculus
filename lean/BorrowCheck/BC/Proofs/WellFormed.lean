@@ -12,6 +12,7 @@ public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -19,13 +20,13 @@ namespace BorrowCheck.BC
 
 /-! ### Inversion lemmas
 
-`Value.WellFormed` is an inductive judgement with one constructor per equation
+`Ty.WellFormed` is an inductive judgement with one constructor per equation
 of `well_formed` (`doc/BC/13-well-formed.typ`), whose lifetime metavariables are
 optional free lifetimes. These lemmas expose it as equations on the stored
 lifetimes: a stored lifetime is free exactly when it is not bound
 (`LftVar.ClosedIn []`), which is recorded by a last conjunct. A function pointer
 is well formed when its bodies, opened with some lifetimes, are well formed
-(`Value.WellFormed.fnPtr_iff`). -/
+(`Ty.WellFormed.fnPtr_iff`). -/
 
 /-- A stored lifetime which is not bound, as an optional free lifetime. -/
 private theorem LftVar.closed_ofOpt_iff {α : Option LftVar} :
@@ -33,23 +34,23 @@ private theorem LftVar.closed_ofOpt_iff {α : Option LftVar} :
   ⟨LftVar.LC_nil_exists, fun ⟨α', h⟩ => h ▸ LftVar.LC_ofOpt [] α'⟩
 
 /-- The layout part of `well_formed` (proof-only), with the equations of
-    `Value.WellFormed`. Type annotations are compared up to compatibility,
+    `Ty.WellFormed`. Type annotations are compared up to compatibility,
     which ignores loans and `⊥`; this predicate is what compatibility and the
-    layout-only lemmas preserve. `Value.WellFormed.toLayout` embeds
+    layout-only lemmas preserve. `Ty.WellFormed.toLayout` embeds
     `well_formed` into it. -/
-inductive Value.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
-  | lit : ∀ {v : Value} {τ_lit : Literal.Ty},
+inductive Ty.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
+  | lit : ∀ {v : Ty} {τ_lit : Literal.Ty},
       v = .lit τ_lit →
       WellFormedLayout D Δ v
-  | var : ∀ {v : Value} {a : String},
+  | var : ∀ {v : Ty} {a : String},
       v = .var a →
       a ∈ Δ.names →
       WellFormedLayout D Δ v
-  | tuple : ∀ {v : Value} {τs : List Value},
+  | tuple : ∀ {v : Ty} {τs : List Ty},
       v = .tuple τs →
       (∀ τ ∈ τs, WellFormedLayout D Δ τ) →
       WellFormedLayout D Δ v
-  | adt : ∀ {v : Value} {T : String} {αs : List (Option Lifetime)} {τs : List Value}
+  | adt : ∀ {v : Ty} {T : String} {αs : List (Option Lifetime)} {τs : List Ty}
       {T_d : TypeDecl},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
@@ -57,47 +58,46 @@ inductive Value.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop 
       T_d.typeVars.length = τs.length →
       (∀ τ ∈ τs, WellFormedLayout D Δ τ) →
       WellFormedLayout D Δ v
-  | cons : ∀ {v : Value} {T : String} {n : Nat} {τs υs : List Value} {T_d : TypeDecl},
+  | cons : ∀ {v : Ty} {T : String} {n : Nat} {τs υs : List Ty} {T_d : TypeDecl},
       v = .cons T n τs υs →
       (∀ τ ∈ τs, WellFormedLayout D Δ τ) →
       D.HasTypeDecl T T_d →
       T_d.typeVars.length = τs.length →
       n < T_d.constructors.length →
       (T_d.ctor n).fields.length = υs.length →
-      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n)).length)
-        (hk' : k < υs.length),
-        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n))[k] υs[k]) →
+      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length) (hk' : k < υs.length),
+        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs)[k] υs[k]) →
       (∀ υ ∈ υs, WellFormedLayout D Δ υ) →
       WellFormedLayout D Δ v
-  | box : ∀ {v τ : Value},
+  | box : ∀ {v τ : Ty},
       v = .box τ →
       WellFormedLayout D Δ τ →
       WellFormedLayout D Δ v
-  | mutBorrow : ∀ {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrow : ∀ {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty},
       v = .mutBorrow α τ_p τ_c →
       Compat D τ_p τ_c →
       WellFormedLayout D Δ τ_p →
       WellFormedLayout D Δ τ_c →
       WellFormedLayout D Δ v
-  | shrBorrow : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrBorrow α τ →
       WellFormedLayout D Δ τ →
       WellFormedLayout D Δ v
-  | mutLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .mutLoan α τ →
       WellFormedLayout D Δ τ →
       WellFormedLayout D Δ v
-  | shrLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {v : Ty} {α : Option Lifetime} {τ : Ty},
       v = .shrLoan α τ →
       WellFormedLayout D Δ τ →
       WellFormedLayout D Δ v
-  | resBorrow : ∀ {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrow : ∀ {v : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty},
       v = .resBorrow α τ_p β τ_f →
       Compat D τ_p τ_f →
       WellFormedLayout D Δ τ_p →
       WellFormedLayout D Δ τ_f →
       WellFormedLayout D Δ v
-  | resLoan : ∀ {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+  | resLoan : ∀ {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty},
       v = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c →
       Compat D τ_p τ_f →
@@ -105,36 +105,36 @@ inductive Value.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop 
       WellFormedLayout D Δ τ_c →
       WellFormedLayout D Δ τ_f →
       WellFormedLayout D Δ v
-  | bot : ∀ {v τ : Value},
+  | bot : ∀ {v τ : Ty},
       v = .bot τ →
       WellFormedLayout D Δ τ →
       WellFormedLayout D Δ v
-  | symbolic : ∀ {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolic : ∀ {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
       WellFormedLayout D Δ v
-  | ifThenElse : ∀ {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+  | ifThenElse : ∀ {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty},
       v = .ifThenElse s τ₀ τ₁ →
       Compat D τ₀ τ₁ →
       WellFormedLayout D Δ τ₀ →
       WellFormedLayout D Δ τ₁ →
       WellFormedLayout D Δ v
-  | fnPtr : ∀ {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
-      {τ : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
+      {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
       βs.length = n →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      (∀ τ_k ∈ τs, WellFormedLayout D Δ (τ_k.openBody (βs.map some))) →
-      WellFormedLayout D Δ (τ.openBody (βs.map some)) →
+      LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) →
+      (∀ τ_k ∈ τs, WellFormedLayout D Δ (τ_k.open (βs.map some))) →
+      WellFormedLayout D Δ (τ.open (βs.map some)) →
       WellFormedLayout D Δ v
 
 
 /-! ### The layout part of well-formedness: inversion lemmas and closedness
 
-`Value.WellFormedLayout` has the equations of `Value.WellFormed`; the lemmas below are its
+`Ty.WellFormedLayout` has the equations of `Ty.WellFormed`; the lemmas below are its
 inversion lemmas and its closedness. -/
 
-@[simp] theorem Value.WellFormedLayout.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
-    (Value.tuple τs).WellFormedLayout D Δ ↔ ∀ τ ∈ τs, τ.WellFormedLayout D Δ := by
+@[simp] theorem Ty.WellFormedLayout.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Ty} :
+    (Ty.tuple τs).WellFormedLayout D Δ ↔ ∀ τ ∈ τs, τ.WellFormedLayout D Δ := by
   constructor
   · intro h
     cases h with
@@ -154,11 +154,11 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormedLayout.tuple rfl
+  · exact Ty.WellFormedLayout.tuple rfl
 
-@[simp] theorem Value.WellFormedLayout.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ_p τ_c : Value} :
-    (Value.mutBorrow α τ_p τ_c).WellFormedLayout D Δ ↔
+@[simp] theorem Ty.WellFormedLayout.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ_p τ_c : Ty} :
+    (Ty.mutBorrow α τ_p τ_c).WellFormedLayout D Δ ↔
       Compat D τ_p τ_c ∧ τ_p.WellFormedLayout D Δ ∧ τ_c.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
@@ -184,11 +184,11 @@ inversion lemmas and its closedness. -/
     | fnPtr hv => cases hv
   · rintro ⟨hcomp, hp, hc, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormedLayout.mutBorrow (α := α') (by simp) hcomp hp hc
+    exact Ty.WellFormedLayout.mutBorrow (α := α') (by simp) hcomp hp hc
 
-@[simp] theorem Value.WellFormedLayout.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrBorrow α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormedLayout.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrBorrow α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -213,11 +213,11 @@ inversion lemmas and its closedness. -/
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormedLayout.shrBorrow (α := α') (by simp) hτ
+    exact Ty.WellFormedLayout.shrBorrow (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormedLayout.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.mutLoan α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormedLayout.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.mutLoan α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -242,11 +242,11 @@ inversion lemmas and its closedness. -/
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormedLayout.mutLoan (α := α') (by simp) hτ
+    exact Ty.WellFormedLayout.mutLoan (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormedLayout.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrLoan α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormedLayout.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrLoan α τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -271,10 +271,10 @@ inversion lemmas and its closedness. -/
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormedLayout.shrLoan (α := α') (by simp) hτ
+    exact Ty.WellFormedLayout.shrLoan (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormedLayout.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.box τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ := by
+@[simp] theorem Ty.WellFormedLayout.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.box τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ := by
   constructor
   · intro h
     cases h with
@@ -294,11 +294,11 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormedLayout.box rfl
+  · exact Ty.WellFormedLayout.box rfl
 
-@[simp] theorem Value.WellFormedLayout.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-    (Value.resLoan α τ_p τ_c β τ_f).WellFormedLayout D Δ ↔
+@[simp] theorem Ty.WellFormedLayout.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+    (Ty.resLoan α τ_p τ_c β τ_f).WellFormedLayout D Δ ↔
       Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
         τ_p.WellFormedLayout D Δ ∧ τ_c.WellFormedLayout D Δ ∧ τ_f.WellFormedLayout D Δ ∧
           LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
@@ -327,11 +327,11 @@ inversion lemmas and its closedness. -/
   · rintro ⟨hpc, hpf, hp, hc, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
-    exact Value.WellFormedLayout.resLoan (α := α') (β := β') (by simp) hpc hpf hp hc hf
+    exact Ty.WellFormedLayout.resLoan (α := α') (β := β') (by simp) hpc hpf hp hc hf
 
-@[simp] theorem Value.WellFormedLayout.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_f : Value} :
-    (Value.resBorrow α τ_p β τ_f).WellFormedLayout D Δ ↔
+@[simp] theorem Ty.WellFormedLayout.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_f : Ty} :
+    (Ty.resBorrow α τ_p β τ_f).WellFormedLayout D Δ ↔
       Compat D τ_p τ_f ∧ τ_p.WellFormedLayout D Δ ∧ τ_f.WellFormedLayout D Δ ∧
         LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
   constructor
@@ -359,10 +359,10 @@ inversion lemmas and its closedness. -/
   · rintro ⟨hpf, hp, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
-    exact Value.WellFormedLayout.resBorrow (α := α') (β := β') (by simp) hpf hp hf
+    exact Ty.WellFormedLayout.resBorrow (α := α') (β := β') (by simp) hpf hp hf
 
-@[simp] theorem Value.WellFormedLayout.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.bot τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ := by
+@[simp] theorem Ty.WellFormedLayout.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.bot τ).WellFormedLayout D Δ ↔ τ.WellFormedLayout D Δ := by
   constructor
   · intro h
     cases h with
@@ -382,17 +382,17 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormedLayout.bot rfl
+  · exact Ty.WellFormedLayout.bot rfl
 
 /-- A function pointer is well formed when its constraints and bodies, opened
     with some lifetimes, are closed and well formed. -/
-@[simp] theorem Value.WellFormedLayout.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    (Value.fnPtr n C τs τ).WellFormedLayout D Δ ↔
+@[simp] theorem Ty.WellFormedLayout.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
+    {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
+    (Ty.fnPtr n C τs τ).WellFormedLayout D Δ ↔
       ∃ βs : List Lifetime, βs.length = n ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-        (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).WellFormedLayout D Δ) ∧
-        (τ.openBody (βs.map some)).WellFormedLayout D Δ := by
+        LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) ∧
+        (∀ τ' ∈ τs, (τ'.open (βs.map some)).WellFormedLayout D Δ) ∧
+        (τ.open (βs.map some)).WellFormedLayout D Δ := by
   constructor
   · intro h
     cases h with
@@ -416,14 +416,14 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
   · rintro ⟨βs, hlen, hC, hτs, hτ⟩
-    exact Value.WellFormedLayout.fnPtr rfl hlen hC hτs hτ
+    exact Ty.WellFormedLayout.fnPtr rfl hlen hC hτs hτ
 
-@[simp] theorem Value.WellFormedLayout.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
-    (Value.lit l).WellFormedLayout D Δ ↔ True :=
-  ⟨fun _ => trivial, fun _ => Value.WellFormedLayout.lit rfl⟩
+@[simp] theorem Ty.WellFormedLayout.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
+    (Ty.lit l).WellFormedLayout D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Ty.WellFormedLayout.lit rfl⟩
 
-@[simp] theorem Value.WellFormedLayout.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
-    (Value.var a).WellFormedLayout D Δ ↔ a ∈ Δ.names := by
+@[simp] theorem Ty.WellFormedLayout.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
+    (Ty.var a).WellFormedLayout D Δ ↔ a ∈ Δ.names := by
   constructor
   · intro h
     cases h with
@@ -443,16 +443,16 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormedLayout.var rfl
+  · exact Ty.WellFormedLayout.var rfl
 
-@[simp] theorem Value.WellFormedLayout.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {l : Literal.Ty} :
-    (Value.symbolic s l).WellFormedLayout D Δ ↔ True :=
-  ⟨fun _ => trivial, fun _ => Value.WellFormedLayout.symbolic rfl⟩
+@[simp] theorem Ty.WellFormedLayout.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {l : Literal.Ty} :
+    (Ty.symbolic s l).WellFormedLayout D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Ty.WellFormedLayout.symbolic rfl⟩
 
-@[simp] theorem Value.WellFormedLayout.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {τ₀ τ₁ : Value} :
-    (Value.ifThenElse s τ₀ τ₁).WellFormedLayout D Δ ↔
+@[simp] theorem Ty.WellFormedLayout.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {τ₀ τ₁ : Ty} :
+    (Ty.ifThenElse s τ₀ τ₁).WellFormedLayout D Δ ↔
       Compat D τ₀ τ₁ ∧ τ₀.WellFormedLayout D Δ ∧ τ₁.WellFormedLayout D Δ := by
   constructor
   · intro h
@@ -477,11 +477,11 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hc, h₀, h₁⟩
-    exact Value.WellFormedLayout.ifThenElse rfl hc h₀ h₁
+    exact Ty.WellFormedLayout.ifThenElse rfl hc h₀ h₁
 
-theorem Value.WellFormedLayout.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
-    {αs : List (Option LftVar)} {τs : List Value} :
-    (Value.adt T αs τs).WellFormedLayout D Δ ↔
+theorem Ty.WellFormedLayout.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {αs : List (Option LftVar)} {τs : List Ty} :
+    (Ty.adt T αs τs).WellFormedLayout D Δ ↔
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
@@ -518,20 +518,19 @@ theorem Value.WellFormedLayout.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String
       exact List.map_congr_left fun α hαm =>
         (LftVar.ofOpt_toFree?_of_closed (hαc α hαm)).symm
     rw [hfree]
-    exact Value.WellFormedLayout.adt rfl hD (by simp [hα]) hτ hτs
+    exact Ty.WellFormedLayout.adt rfl hD (by simp [hα]) hτ hτs
 
-theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {τs υs : List Value} :
-    (Value.cons T n τs υs).WellFormedLayout D Δ ↔
+theorem Ty.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {τs υs : List Ty} :
+    (Ty.cons T n τs υs).WellFormedLayout D Δ ↔
       (∀ τ ∈ τs, τ.WellFormedLayout D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
-          (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedLayout D Δ) := by
   constructor
   · intro h
@@ -557,7 +556,7 @@ theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : Strin
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
-    exact Value.WellFormedLayout.cons rfl hτs hD hτ hn
+    exact Ty.WellFormedLayout.cons rfl hτs hD hτ hn
       (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
@@ -565,78 +564,77 @@ theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : Strin
 /-! ### Well-formed layouts are closed -/
 
 /-- A well-formed layout has no dangling bound lifetime. -/
-theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
-    (τ : Value) → τ.WellFormedLayout D Δ → τ.Closed
-  | .lit _, _ => by simp [Value.Closed, Value.ClosedIn]
-  | .var _, _ => by simp [Value.Closed, Value.ClosedIn]
-  | .symbolic _ _, _ => by simp [Value.Closed, Value.ClosedIn]
+theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
+    (τ : Ty) → τ.WellFormedLayout D Δ → τ.Closed
+  | .lit _, _ => by simp [Ty.Closed, Ty.ClosedIn]
+  | .var _, _ => by simp [Ty.Closed, Ty.ClosedIn]
+  | .symbolic _ _, _ => by simp [Ty.Closed, Ty.ClosedIn]
   | .tuple τs, h => by
-      rw [Value.WellFormedLayout.tuple_iff] at h
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff]
-      exact fun τ hτ => Value.WellFormedLayout.closed τ (h τ hτ)
+      rw [Ty.WellFormedLayout.tuple_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff]
+      exact fun τ hτ => Ty.WellFormedLayout.closed τ (h τ hτ)
   | .mutBorrow α τ_p τ_c, h => by
-      rw [Value.WellFormedLayout.mutBorrow_iff] at h
-      exact ⟨h.2.2.2, Value.WellFormedLayout.closed τ_p h.2.1, Value.WellFormedLayout.closed τ_c h.2.2.1⟩
+      rw [Ty.WellFormedLayout.mutBorrow_iff] at h
+      exact ⟨h.2.2.2, Ty.WellFormedLayout.closed τ_p h.2.1, Ty.WellFormedLayout.closed τ_c h.2.2.1⟩
   | .shrBorrow α τ, h => by
-      rw [Value.WellFormedLayout.shrBorrow_iff] at h
-      exact ⟨h.2, Value.WellFormedLayout.closed τ h.1⟩
+      rw [Ty.WellFormedLayout.shrBorrow_iff] at h
+      exact ⟨h.2, Ty.WellFormedLayout.closed τ h.1⟩
   | .mutLoan α τ, h => by
-      rw [Value.WellFormedLayout.mutLoan_iff] at h
-      exact ⟨h.2, Value.WellFormedLayout.closed τ h.1⟩
+      rw [Ty.WellFormedLayout.mutLoan_iff] at h
+      exact ⟨h.2, Ty.WellFormedLayout.closed τ h.1⟩
   | .shrLoan α τ, h => by
-      rw [Value.WellFormedLayout.shrLoan_iff] at h
-      exact ⟨h.2, Value.WellFormedLayout.closed τ h.1⟩
+      rw [Ty.WellFormedLayout.shrLoan_iff] at h
+      exact ⟨h.2, Ty.WellFormedLayout.closed τ h.1⟩
   | .resBorrow α τ_p β τ_f, h => by
-      rw [Value.WellFormedLayout.resBorrow_iff] at h
-      exact ⟨h.2.2.2.1, Value.WellFormedLayout.closed τ_p h.2.1, h.2.2.2.2,
-        Value.WellFormedLayout.closed τ_f h.2.2.1⟩
+      rw [Ty.WellFormedLayout.resBorrow_iff] at h
+      exact ⟨h.2.2.2.1, Ty.WellFormedLayout.closed τ_p h.2.1, h.2.2.2.2,
+        Ty.WellFormedLayout.closed τ_f h.2.2.1⟩
   | .resLoan α τ_p τ_c β τ_f, h => by
-      rw [Value.WellFormedLayout.resLoan_iff] at h
-      exact ⟨h.2.2.2.2.2.1, Value.WellFormedLayout.closed τ_p h.2.2.1,
-        Value.WellFormedLayout.closed τ_c h.2.2.2.1, h.2.2.2.2.2.2,
-        Value.WellFormedLayout.closed τ_f h.2.2.2.2.1⟩
+      rw [Ty.WellFormedLayout.resLoan_iff] at h
+      exact ⟨h.2.2.2.2.2.1, Ty.WellFormedLayout.closed τ_p h.2.2.1,
+        Ty.WellFormedLayout.closed τ_c h.2.2.2.1, h.2.2.2.2.2.2,
+        Ty.WellFormedLayout.closed τ_f h.2.2.2.2.1⟩
   | .box τ, h => by
-      rw [Value.WellFormedLayout.box_iff] at h
-      exact Value.WellFormedLayout.closed τ h
+      rw [Ty.WellFormedLayout.box_iff] at h
+      exact Ty.WellFormedLayout.closed τ h
   | .bot τ, h => by
-      rw [Value.WellFormedLayout.bot_iff] at h
-      exact Value.WellFormedLayout.closed τ h
+      rw [Ty.WellFormedLayout.bot_iff] at h
+      exact Ty.WellFormedLayout.closed τ h
   | .ifThenElse _ τ₀ τ₁, h => by
-      rw [Value.WellFormedLayout.ifThenElse_iff] at h
-      exact ⟨Value.WellFormedLayout.closed τ₀ h.2.1, Value.WellFormedLayout.closed τ₁ h.2.2⟩
+      rw [Ty.WellFormedLayout.ifThenElse_iff] at h
+      exact ⟨Ty.WellFormedLayout.closed τ₀ h.2.1, Ty.WellFormedLayout.closed τ₁ h.2.2⟩
   | .adt T αs τs, h => by
-      rw [Value.WellFormedLayout.adt_iff] at h
+      rw [Ty.WellFormedLayout.adt_iff] at h
       refine ⟨h.2.2, ?_⟩
-      rw [Values.LC_iff]
-      exact fun τ hτ => Value.WellFormedLayout.closed τ (h.2.1 τ hτ)
+      rw [Tys.LC_iff]
+      exact fun τ hτ => Ty.WellFormedLayout.closed τ (h.2.1 τ hτ)
   | .cons T m τs υs, h => by
-      rw [Value.WellFormedLayout.cons_iff] at h
+      rw [Ty.WellFormedLayout.cons_iff] at h
       refine ⟨?_, ?_⟩
-      · rw [Values.LC_iff]
-        exact fun τ hτ => Value.WellFormedLayout.closed τ (h.1 τ hτ)
-      · rw [Values.LC_iff]
-        exact fun υ hυ => Value.WellFormedLayout.closed υ (h.2.2 υ hυ)
+      · rw [Tys.LC_iff]
+        exact fun τ hτ => Ty.WellFormedLayout.closed τ (h.1 τ hτ)
+      · rw [Tys.LC_iff]
+        exact fun υ hυ => Ty.WellFormedLayout.closed υ (h.2.2 υ hυ)
   | .fnPtr n C τs τ, h => by
-      rw [Value.WellFormedLayout.fnPtr_iff] at h
+      rw [Ty.WellFormedLayout.fnPtr_iff] at h
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := h
       have hlen' : (βs.map some).length = n := by simp [hlen]
-      simp only [LftVarConstraint.Closed, LftVarConstraint.ClosedIn,
-        LftVarConstraint.openBody, LftVarConstraint.openLft, List.forall_mem_map] at hC
+      simp only [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.open, List.forall_mem_map] at hC
       refine ⟨fun c hc => ?_, ?_, ?_⟩
       · have hc' := hC c hc
         exact ⟨LftVar.closedIn_of_openLft (A := []) hlen' hc'.1,
           LftVar.closedIn_of_openLft (A := []) hlen' hc'.2⟩
-      · rw [Values.LC_iff]
+      · rw [Tys.LC_iff]
         intro τ' hτ'
-        exact Value.closedIn_of_openLft hlen' τ' []
-          (Value.WellFormedLayout.closed (τ'.openBody (βs.map some)) (hτs τ' hτ'))
-      · exact Value.closedIn_of_openLft hlen' τ []
-          (Value.WellFormedLayout.closed (τ.openBody (βs.map some)) hτ)
+        exact Ty.closedIn_of_openLft hlen' τ' []
+          (Ty.WellFormedLayout.closed (τ'.open (βs.map some)) (hτs τ' hτ'))
+      · exact Ty.closedIn_of_openLft hlen' τ []
+          (Ty.WellFormedLayout.closed (τ.open (βs.map some)) hτ)
   termination_by τ => τ.size
   decreasing_by value_size_decreasing
 
-@[simp] theorem Value.WellFormed.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
-    (Value.tuple τs).WellFormed D Δ ↔ ∀ τ ∈ τs, τ.WellFormed D Δ := by
+@[simp] theorem Ty.WellFormed.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Ty} :
+    (Ty.tuple τs).WellFormed D Δ ↔ ∀ τ ∈ τs, τ.WellFormed D Δ := by
   constructor
   · intro h
     cases h with
@@ -656,11 +654,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormed.tuple rfl
+  · exact Ty.WellFormed.tupleOld rfl
 
-@[simp] theorem Value.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ_p τ_c : Value} :
-    (Value.mutBorrow α τ_p τ_c).WellFormed D Δ ↔
+@[simp] theorem Ty.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ_p τ_c : Ty} :
+    (Ty.mutBorrow α τ_p τ_c).WellFormed D Δ ↔
       Compat D τ_p τ_c ∧ τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
@@ -686,11 +684,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | fnPtr hv => cases hv
   · rintro ⟨hcomp, hp, hc, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormed.mutBorrow (α := α') (by simp) hcomp hp hc
+    exact Ty.WellFormed.mutBorrow (α := α') (by simp) hcomp hp hc
 
-@[simp] theorem Value.WellFormed.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrBorrow α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormed.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrBorrow α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -715,11 +713,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormed.shrBorrow (α := α') (by simp) hτ
+    exact Ty.WellFormed.shrBorrow (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormed.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.mutLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormed.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.mutLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -744,11 +742,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormed.mutLoan (α := α') (by simp) hτ
+    exact Ty.WellFormed.mutLoan (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormed.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
+@[simp] theorem Ty.WellFormed.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
   constructor
   · intro h
     cases h with
@@ -773,10 +771,10 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | fnPtr hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
-    exact Value.WellFormed.shrLoan (α := α') (by simp) hτ
+    exact Ty.WellFormed.shrLoan (α := α') (by simp) hτ
 
-@[simp] theorem Value.WellFormed.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.box τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+@[simp] theorem Ty.WellFormed.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.box τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
   constructor
   · intro h
     cases h with
@@ -796,11 +794,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormed.box rfl
+  · exact Ty.WellFormed.box rfl
 
-@[simp] theorem Value.WellFormed.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-    (Value.resLoan α τ_p τ_c β τ_f).WellFormed D Δ ↔
+@[simp] theorem Ty.WellFormed.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+    (Ty.resLoan α τ_p τ_c β τ_f).WellFormed D Δ ↔
       Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
         τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ τ_f.WellFormed D Δ ∧
           LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
@@ -829,11 +827,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
   · rintro ⟨hpc, hpf, hp, hc, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
-    exact Value.WellFormed.resLoan (α := α') (β := β') (by simp) hpc hpf hp hc hf
+    exact Ty.WellFormed.resLoan (α := α') (β := β') (by simp) hpc hpf hp hc hf
 
-@[simp] theorem Value.WellFormed.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_f : Value} :
-    (Value.resBorrow α τ_p β τ_f).WellFormed D Δ ↔
+@[simp] theorem Ty.WellFormed.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_f : Ty} :
+    (Ty.resBorrow α τ_p β τ_f).WellFormed D Δ ↔
       Compat D τ_p τ_f ∧ τ_p.WellFormed D Δ ∧ τ_f.WellFormed D Δ ∧
         LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
   constructor
@@ -861,10 +859,10 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
   · rintro ⟨hpf, hp, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
-    exact Value.WellFormed.resBorrow (α := α') (β := β') (by simp) hpf hp hf
+    exact Ty.WellFormed.resBorrow (α := α') (β := β') (by simp) hpf hp hf
 
-@[simp] theorem Value.WellFormed.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+@[simp] theorem Ty.WellFormed.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
   constructor
   · intro h
     cases h with
@@ -884,17 +882,17 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormed.bot rfl
+  · exact Ty.WellFormed.bot rfl
 
 /-- A function pointer is well formed when its constraints and bodies, opened
     with some lifetimes, are closed and well formed. -/
-@[simp] theorem Value.WellFormed.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    (Value.fnPtr n C τs τ).WellFormed D Δ ↔
+@[simp] theorem Ty.WellFormed.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
+    {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
+    (Ty.fnPtr n C τs τ).WellFormed D Δ ↔
       ∃ βs : List Lifetime, βs.length = n ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-        (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).WellFormed D Δ) ∧
-        (τ.openBody (βs.map some)).WellFormed D Δ := by
+        LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) ∧
+        (∀ τ' ∈ τs, (τ'.open (βs.map some)).WellFormed D Δ) ∧
+        (τ.open (βs.map some)).WellFormed D Δ := by
   constructor
   · intro h
     cases h with
@@ -918,14 +916,14 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
   · rintro ⟨βs, hlen, hC, hτs, hτ⟩
-    exact Value.WellFormed.fnPtr rfl hlen hC hτs hτ
+    exact Ty.WellFormed.fnPtrOld rfl hlen hC hτs hτ
 
-@[simp] theorem Value.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
-    (Value.lit l).WellFormed D Δ ↔ True :=
-  ⟨fun _ => trivial, fun _ => Value.WellFormed.lit rfl⟩
+@[simp] theorem Ty.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
+    (Ty.lit l).WellFormed D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Ty.WellFormed.lit rfl⟩
 
-@[simp] theorem Value.WellFormed.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
-    (Value.var a).WellFormed D Δ ↔ a ∈ Δ.names := by
+@[simp] theorem Ty.WellFormed.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
+    (Ty.var a).WellFormed D Δ ↔ a ∈ Δ.names := by
   constructor
   · intro h
     cases h with
@@ -945,16 +943,16 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
-  · exact Value.WellFormed.var rfl
+  · exact Ty.WellFormed.var rfl
 
-@[simp] theorem Value.WellFormed.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {l : Literal.Ty} :
-    (Value.symbolic s l).WellFormed D Δ ↔ True :=
-  ⟨fun _ => trivial, fun _ => Value.WellFormed.symbolic rfl⟩
+@[simp] theorem Ty.WellFormed.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {l : Literal.Ty} :
+    (Ty.symbolic s l).WellFormed D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Ty.WellFormed.symbolic rfl⟩
 
-@[simp] theorem Value.WellFormed.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {τ₀ τ₁ : Value} :
-    (Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
+@[simp] theorem Ty.WellFormed.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {τ₀ τ₁ : Ty} :
+    (Ty.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
       Compat D τ₀ τ₁ ∧ τ₀.WellFormed D Δ ∧ τ₁.WellFormed D Δ := by
   constructor
   · intro h
@@ -979,11 +977,11 @@ theorem Value.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hc, h₀, h₁⟩
-    exact Value.WellFormed.ifThenElse rfl hc h₀ h₁
+    exact Ty.WellFormed.ifThenElse rfl hc h₀ h₁
 
-theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
-    {αs : List (Option LftVar)} {τs : List Value} :
-    (Value.adt T αs τs).WellFormed D Δ ↔
+theorem Ty.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {αs : List (Option LftVar)} {τs : List Ty} :
+    (Ty.adt T αs τs).WellFormed D Δ ↔
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
@@ -1020,20 +1018,19 @@ theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
       exact List.map_congr_left fun α hαm =>
         (LftVar.ofOpt_toFree?_of_closed (hαc α hαm)).symm
     rw [hfree]
-    exact Value.WellFormed.adt rfl hD (by simp [hα]) hτ hτs
+    exact Ty.WellFormed.adtOld rfl hD (by simp [hα]) hτ hτs
 
-theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {τs υs : List Value} :
-    (Value.cons T n τs υs).WellFormed D Δ ↔
+theorem Ty.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {τs υs : List Ty} :
+    (Ty.cons T n τs υs).WellFormed D Δ ↔
       (∀ τ ∈ τs, τ.WellFormed D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
-          (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormed D Δ) := by
   constructor
   · intro h
@@ -1059,14 +1056,14 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
-    exact Value.WellFormed.cons rfl hτs hD hτ hn
+    exact Ty.WellFormed.consOld rfl hτs hD hτ hn
       (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
 /-! ### Well-formed types are well-formed layouts, hence closed -/
 
 /-- `well_formed` implies its layout part. -/
-theorem Value.WellFormed.toLayout {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+theorem Ty.WellFormed.toLayout {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
     (h : τ.WellFormed D Δ) : τ.WellFormedLayout D Δ := by
   induction h with
   | lit hv => exact .lit hv
@@ -1087,22 +1084,22 @@ theorem Value.WellFormed.toLayout {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
   | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtr hv hlen hC ihs ih
 
 /-- A well-formed type has no dangling bound lifetime. -/
-theorem Value.WellFormed.closed {D : DeclCtx} {Δ : TyVarCtx} :
-    (τ : Value) → τ.WellFormed D Δ → τ.Closed :=
-  fun τ h => Value.WellFormedLayout.closed τ h.toLayout
+theorem Ty.WellFormed.closed {D : DeclCtx} {Δ : TyVarCtx} :
+    (τ : Ty) → τ.WellFormed D Δ → τ.Closed :=
+  fun τ h => Ty.WellFormedLayout.closed τ h.toLayout
 
 /-! ### The lifetime-insensitive part of well-formedness
 
-`Value.WellFormedL` is `Value.WellFormed` without the closedness of the
+`Ty.WellFormedL` is `Ty.WellFormed` without the closedness of the
 lifetimes of borrows, loans and ADTs. Compatibility and subtyping do not
 preserve closedness (they relate arbitrary lifetimes at several positions, e.g.
 `SharedSubtype-SharedLoan` or the annotation of `Subtype-Bot`), while they
 preserve this part, which is what their well-formedness lemmas track. A type is
-well formed exactly when it is closed and satisfies `Value.WellFormedL`
-(`Value.WellFormed.iff_closed_L`). Proof-only. -/
+well formed exactly when it is closed and satisfies `Ty.WellFormedL`
+(`Ty.WellFormed.iff_closed_L`). Proof-only. -/
 
-/-- The lifetime-insensitive part of `Value.WellFormed`. Proof-only. -/
-def Value.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
+/-- The lifetime-insensitive part of `Ty.WellFormed`. Proof-only. -/
+def Ty.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop
   | .lit _ => True
   | .var a => a ∈ Δ.names
   | .tuple τs => ∀ τ ∈ τs, τ.WellFormedL D Δ
@@ -1117,10 +1114,9 @@ def Value.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
-          (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedL D Δ)
   | .box τ => τ.WellFormedL D Δ
   | .mutBorrow _ τ_p τ_c =>
@@ -1139,286 +1135,285 @@ def Value.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
       Compat D τ₀ τ₁ ∧ τ₀.WellFormedL D Δ ∧ τ₁.WellFormedL D Δ
   | .fnPtr n C τs τ =>
       ∃ βs : List Lifetime, βs.length = n ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-        (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).WellFormedL D Δ) ∧
-        (τ.openBody (βs.map some)).WellFormedL D Δ
+        LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) ∧
+        (∀ τ' ∈ τs, (τ'.open (βs.map some)).WellFormedL D Δ) ∧
+        (τ.open (βs.map some)).WellFormedL D Δ
   termination_by τ => τ.size
   decreasing_by value_size_decreasing
 
-@[simp] theorem Value.WellFormedL.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
-    (Value.tuple τs).WellFormedL D Δ ↔ ∀ τ ∈ τs, τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Ty} :
+    (Ty.tuple τs).WellFormedL D Δ ↔ ∀ τ ∈ τs, τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ_p τ_c : Value} :
-    (Value.mutBorrow α τ_p τ_c).WellFormedL D Δ ↔
+@[simp] theorem Ty.WellFormedL.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ_p τ_c : Ty} :
+    (Ty.mutBorrow α τ_p τ_c).WellFormedL D Δ ↔
       Compat D τ_p τ_c ∧ τ_p.WellFormedL D Δ ∧ τ_c.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrBorrow α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrBorrow α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.mutLoan α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.mutLoan α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
-    {τ : Value} :
-    (Value.shrLoan α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
+    {τ : Ty} :
+    (Ty.shrLoan α τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.box τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.box τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-    (Value.resLoan α τ_p τ_c β τ_f).WellFormedL D Δ ↔
+@[simp] theorem Ty.WellFormedL.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+    (Ty.resLoan α τ_p τ_c β τ_f).WellFormedL D Δ ↔
       Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
         τ_p.WellFormedL D Δ ∧ τ_c.WellFormedL D Δ ∧ τ_f.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {α β : Option LftVar} {τ_p τ_f : Value} :
-    (Value.resBorrow α τ_p β τ_f).WellFormedL D Δ ↔
+@[simp] theorem Ty.WellFormedL.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option LftVar} {τ_p τ_f : Ty} :
+    (Ty.resBorrow α τ_p β τ_f).WellFormedL D Δ ↔
       Compat D τ_p τ_f ∧ τ_p.WellFormedL D Δ ∧ τ_f.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.bot τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
+    (Ty.bot τ).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    (Value.fnPtr n C τs τ).WellFormedL D Δ ↔
+@[simp] theorem Ty.WellFormedL.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {n : Nat}
+    {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
+    (Ty.fnPtr n C τs τ).WellFormedL D Δ ↔
       ∃ βs : List Lifetime, βs.length = n ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-        (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).WellFormedL D Δ) ∧
-        (τ.openBody (βs.map some)).WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+        LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) ∧
+        (∀ τ' ∈ τs, (τ'.open (βs.map some)).WellFormedL D Δ) ∧
+        (τ.open (βs.map some)).WellFormedL D Δ := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
-    (Value.lit l).WellFormedL D Δ ↔ True := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
+    (Ty.lit l).WellFormedL D Δ ↔ True := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
-    (Value.var a).WellFormedL D Δ ↔ a ∈ Δ.names := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
+    (Ty.var a).WellFormedL D Δ ↔ a ∈ Δ.names := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {l : Literal.Ty} :
-    (Value.symbolic s l).WellFormedL D Δ ↔ True := by
-  rw [Value.WellFormedL]
+@[simp] theorem Ty.WellFormedL.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {l : Literal.Ty} :
+    (Ty.symbolic s l).WellFormedL D Δ ↔ True := by
+  rw [Ty.WellFormedL]
 
-@[simp] theorem Value.WellFormedL.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {τ₀ τ₁ : Value} :
-    (Value.ifThenElse s τ₀ τ₁).WellFormedL D Δ ↔
+@[simp] theorem Ty.WellFormedL.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolicId} {τ₀ τ₁ : Ty} :
+    (Ty.ifThenElse s τ₀ τ₁).WellFormedL D Δ ↔
       Compat D τ₀ τ₁ ∧ τ₀.WellFormedL D Δ ∧ τ₁.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+  rw [Ty.WellFormedL]
 
-theorem Value.WellFormedL.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
-    {αs : List (Option LftVar)} {τs : List Value} :
-    (Value.adt T αs τs).WellFormedL D Δ ↔
+theorem Ty.WellFormedL.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {αs : List (Option LftVar)} {τs : List Ty} :
+    (Ty.adt T αs τs).WellFormedL D Δ ↔
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
       ∀ τ ∈ τs, τ.WellFormedL D Δ := by
-  rw [Value.WellFormedL]
+  rw [Ty.WellFormedL]
 
-theorem Value.WellFormedL.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {τs υs : List Value} :
-    (Value.cons T n τs υs).WellFormedL D Δ ↔
+theorem Ty.WellFormedL.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {τs υs : List Ty} :
+    (Ty.cons T n τs υs).WellFormedL D Δ ↔
       (∀ τ ∈ τs, τ.WellFormedL D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
-          (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedL D Δ) := by
-  conv_lhs => rw [Value.WellFormedL]
+  conv_lhs => rw [Ty.WellFormedL]
 
-/-- `Value.WellFormed.ofCons` for the lifetime-insensitive part. -/
-theorem Value.WellFormedL.ofCons {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs υs : List Value}
-    (h : (Value.cons T n τs υs).WellFormedL D Δ)
+/-- `Ty.WellFormed.ofCons` for the lifetime-insensitive part. -/
+theorem Ty.WellFormedL.ofCons {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs υs : List Ty}
+    (h : (Ty.cons T n τs υs).WellFormedL D Δ)
     (hD : D.HasTypeDecl T T_d) (hα : T_d.lifetimes.length = αs.length) :
-    (Value.adt T αs τs).WellFormedL D Δ := by
-  obtain ⟨hargs, ⟨T_d', hD', hτ, -⟩, -⟩ := Value.WellFormedL.cons_iff.mp h
+    (Ty.adt T αs τs).WellFormedL D Δ := by
+  obtain ⟨hargs, ⟨T_d', hD', hτ, -⟩, -⟩ := Ty.WellFormedL.cons_iff.mp h
   have heq := hD.unique hD'
   subst T_d'
-  exact Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hD, hα, hτ⟩, hargs⟩
+  exact Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hD, hα, hτ⟩, hargs⟩
 
 /-- A well-formed layout satisfies the lifetime-insensitive part of
     well-formedness. -/
-theorem Value.WellFormedLayout.toL {D : DeclCtx} {Δ : TyVarCtx} :
-    {τ : Value} → τ.WellFormedLayout D Δ → τ.WellFormedL D Δ := by
+theorem Ty.WellFormedLayout.toL {D : DeclCtx} {Δ : TyVarCtx} :
+    {τ : Ty} → τ.WellFormedLayout D Δ → τ.WellFormedL D Δ := by
   intro τ
-  induction τ using Value.induct_open with
+  induction τ using Ty.induct_open with
   | lit => intro _; simp
   | var => intro h; simpa using h
   | symbolic => intro _; simp
   | tuple τs ih =>
       intro h
-      rw [Value.WellFormedLayout.tuple_iff] at h
-      rw [Value.WellFormedL.tuple_iff]
+      rw [Ty.WellFormedLayout.tuple_iff] at h
+      rw [Ty.WellFormedL.tuple_iff]
       exact fun τ hτ => ih τ hτ (h τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
-      rw [Value.WellFormedLayout.mutBorrow_iff] at h
-      exact Value.WellFormedL.mutBorrow_iff.mpr ⟨h.1, ihp h.2.1, ihc h.2.2.1⟩
+      rw [Ty.WellFormedLayout.mutBorrow_iff] at h
+      exact Ty.WellFormedL.mutBorrow_iff.mpr ⟨h.1, ihp h.2.1, ihc h.2.2.1⟩
   | shrBorrow α τ ih =>
       intro h
-      exact Value.WellFormedL.shrBorrow_iff.mpr (ih (Value.WellFormedLayout.shrBorrow_iff.mp h).1)
+      exact Ty.WellFormedL.shrBorrow_iff.mpr (ih (Ty.WellFormedLayout.shrBorrow_iff.mp h).1)
   | mutLoan α τ ih =>
       intro h
-      exact Value.WellFormedL.mutLoan_iff.mpr (ih (Value.WellFormedLayout.mutLoan_iff.mp h).1)
+      exact Ty.WellFormedL.mutLoan_iff.mpr (ih (Ty.WellFormedLayout.mutLoan_iff.mp h).1)
   | shrLoan α τ ih =>
       intro h
-      exact Value.WellFormedL.shrLoan_iff.mpr (ih (Value.WellFormedLayout.shrLoan_iff.mp h).1)
+      exact Ty.WellFormedL.shrLoan_iff.mpr (ih (Ty.WellFormedLayout.shrLoan_iff.mp h).1)
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h
-      rw [Value.WellFormedLayout.resBorrow_iff] at h
-      exact Value.WellFormedL.resBorrow_iff.mpr ⟨h.1, ihp h.2.1, ihf h.2.2.1⟩
+      rw [Ty.WellFormedLayout.resBorrow_iff] at h
+      exact Ty.WellFormedL.resBorrow_iff.mpr ⟨h.1, ihp h.2.1, ihf h.2.2.1⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h
-      rw [Value.WellFormedLayout.resLoan_iff] at h
-      exact Value.WellFormedL.resLoan_iff.mpr
+      rw [Ty.WellFormedLayout.resLoan_iff] at h
+      exact Ty.WellFormedL.resLoan_iff.mpr
         ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2.1⟩
   | box τ ih =>
       intro h
-      exact Value.WellFormedL.box_iff.mpr (ih (Value.WellFormedLayout.box_iff.mp h))
+      exact Ty.WellFormedL.box_iff.mpr (ih (Ty.WellFormedLayout.box_iff.mp h))
   | bot τ ih =>
       intro h
-      exact Value.WellFormedL.bot_iff.mpr (ih (Value.WellFormedLayout.bot_iff.mp h))
+      exact Ty.WellFormedL.bot_iff.mpr (ih (Ty.WellFormedLayout.bot_iff.mp h))
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      rw [Value.WellFormedLayout.ifThenElse_iff] at h
-      exact Value.WellFormedL.ifThenElse_iff.mpr ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
+      rw [Ty.WellFormedLayout.ifThenElse_iff] at h
+      exact Ty.WellFormedL.ifThenElse_iff.mpr ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
   | adt T αs τs ih =>
       intro h
-      rw [Value.WellFormedLayout.adt_iff] at h
-      exact Value.WellFormedL.adt_iff.mpr ⟨h.1, fun τ hτ => ih τ hτ (h.2.1 τ hτ)⟩
+      rw [Ty.WellFormedLayout.adt_iff] at h
+      exact Ty.WellFormedL.adt_iff.mpr ⟨h.1, fun τ hτ => ih τ hτ (h.2.1 τ hτ)⟩
   | cons T m τs υs ihτ ihυ =>
       intro h
-      rw [Value.WellFormedLayout.cons_iff] at h
-      exact Value.WellFormedL.cons_iff.mpr
+      rw [Ty.WellFormedLayout.cons_iff] at h
+      exact Ty.WellFormedL.cons_iff.mpr
         ⟨fun τ hτ => ihτ τ hτ (h.1 τ hτ), h.2.1, fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)⟩
   | fnPtr n C τs τ _ _ ihopen =>
       intro h
-      rw [Value.WellFormedLayout.fnPtr_iff] at h
+      rw [Ty.WellFormedLayout.fnPtr_iff] at h
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := h
-      exact Value.WellFormedL.fnPtr_iff.mpr ⟨βs, hlen, hC,
+      exact Ty.WellFormedL.fnPtr_iff.mpr ⟨βs, hlen, hC,
         fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ'),
         (ihopen 0 (βs.map some)).2 hτ⟩
 
 /-- A well-formed type satisfies the lifetime-insensitive part of
     well-formedness. -/
-theorem Value.WellFormed.toL {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+theorem Ty.WellFormed.toL {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
     (h : τ.WellFormed D Δ) : τ.WellFormedL D Δ :=
   h.toLayout.toL
 
 /-- A closed type satisfying the lifetime-insensitive part of well-formedness
     is a well-formed layout. -/
-theorem Value.WellFormedL.toLayout {D : DeclCtx} {Δ : TyVarCtx} :
-    {τ : Value} → τ.WellFormedL D Δ → τ.Closed → τ.WellFormedLayout D Δ := by
+theorem Ty.WellFormedL.toLayout {D : DeclCtx} {Δ : TyVarCtx} :
+    {τ : Ty} → τ.WellFormedL D Δ → τ.Closed → τ.WellFormedLayout D Δ := by
   intro τ
-  induction τ using Value.induct_open with
+  induction τ using Ty.induct_open with
   | lit => intro _ _; simp
   | var => intro h _; simpa using h
   | symbolic => intro _ _; simp
   | tuple τs ih =>
       intro h hc
-      rw [Value.WellFormedL.tuple_iff] at h
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
-      rw [Value.WellFormedLayout.tuple_iff]
+      rw [Ty.WellFormedL.tuple_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
+      rw [Ty.WellFormedLayout.tuple_iff]
       exact fun τ hτ => ih τ hτ (h τ hτ) (hc τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h hc
-      rw [Value.WellFormedL.mutBorrow_iff] at h
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.mutBorrow_iff.mpr ⟨h.1, ihp h.2.1 hc.2.1, ihc h.2.2 hc.2.2, hc.1⟩
+      rw [Ty.WellFormedL.mutBorrow_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.mutBorrow_iff.mpr ⟨h.1, ihp h.2.1 hc.2.1, ihc h.2.2 hc.2.2, hc.1⟩
   | shrBorrow α τ ih =>
       intro h hc
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.shrBorrow_iff.mpr
-        ⟨ih (Value.WellFormedL.shrBorrow_iff.mp h) hc.2, hc.1⟩
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.shrBorrow_iff.mpr
+        ⟨ih (Ty.WellFormedL.shrBorrow_iff.mp h) hc.2, hc.1⟩
   | mutLoan α τ ih =>
       intro h hc
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.mutLoan_iff.mpr
-        ⟨ih (Value.WellFormedL.mutLoan_iff.mp h) hc.2, hc.1⟩
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.mutLoan_iff.mpr
+        ⟨ih (Ty.WellFormedL.mutLoan_iff.mp h) hc.2, hc.1⟩
   | shrLoan α τ ih =>
       intro h hc
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.shrLoan_iff.mpr
-        ⟨ih (Value.WellFormedL.shrLoan_iff.mp h) hc.2, hc.1⟩
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.shrLoan_iff.mpr
+        ⟨ih (Ty.WellFormedL.shrLoan_iff.mp h) hc.2, hc.1⟩
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h hc
-      rw [Value.WellFormedL.resBorrow_iff] at h
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.resBorrow_iff.mpr
+      rw [Ty.WellFormedL.resBorrow_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.resBorrow_iff.mpr
         ⟨h.1, ihp h.2.1 hc.2.1, ihf h.2.2 hc.2.2.2, hc.1, hc.2.2.1⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h hc
-      rw [Value.WellFormedL.resLoan_iff] at h
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.resLoan_iff.mpr ⟨h.1, h.2.1, ihp h.2.2.1 hc.2.1,
+      rw [Ty.WellFormedL.resLoan_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.resLoan_iff.mpr ⟨h.1, h.2.1, ihp h.2.2.1 hc.2.1,
         ihc h.2.2.2.1 hc.2.2.1, ihf h.2.2.2.2 hc.2.2.2.2, hc.1, hc.2.2.2.1⟩
   | box τ ih =>
       intro h hc
-      exact Value.WellFormedLayout.box_iff.mpr (ih (Value.WellFormedL.box_iff.mp h) hc)
+      exact Ty.WellFormedLayout.box_iff.mpr (ih (Ty.WellFormedL.box_iff.mp h) hc)
   | bot τ ih =>
       intro h hc
-      exact Value.WellFormedLayout.bot_iff.mpr (ih (Value.WellFormedL.bot_iff.mp h) hc)
+      exact Ty.WellFormedLayout.bot_iff.mpr (ih (Ty.WellFormedL.bot_iff.mp h) hc)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h hc
-      rw [Value.WellFormedL.ifThenElse_iff] at h
-      simp only [Value.Closed, Value.ClosedIn] at hc
-      exact Value.WellFormedLayout.ifThenElse_iff.mpr ⟨h.1, ih₀ h.2.1 hc.1, ih₁ h.2.2 hc.2⟩
+      rw [Ty.WellFormedL.ifThenElse_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact Ty.WellFormedLayout.ifThenElse_iff.mpr ⟨h.1, ih₀ h.2.1 hc.1, ih₁ h.2.2 hc.2⟩
   | adt T αs τs ih =>
       intro h hc
-      rw [Value.WellFormedL.adt_iff] at h
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
-      exact Value.WellFormedLayout.adt_iff.mpr
+      rw [Ty.WellFormedL.adt_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
+      exact Ty.WellFormedLayout.adt_iff.mpr
         ⟨h.1, fun τ hτ => ih τ hτ (h.2 τ hτ) (hc.2 τ hτ), hc.1⟩
   | cons T m τs υs ihτ ihυ =>
       intro h hc
-      rw [Value.WellFormedL.cons_iff] at h
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
-      exact Value.WellFormedLayout.cons_iff.mpr ⟨fun τ hτ => ihτ τ hτ (h.1 τ hτ) (hc.1 τ hτ),
+      rw [Ty.WellFormedL.cons_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
+      exact Ty.WellFormedLayout.cons_iff.mpr ⟨fun τ hτ => ihτ τ hτ (h.1 τ hτ) (hc.1 τ hτ),
         h.2.1, fun υ hυ => ihυ υ hυ (h.2.2 υ hυ) (hc.2 υ hυ)⟩
   | fnPtr n C τs τ _ _ ihopen =>
       intro h hc
-      rw [Value.WellFormedL.fnPtr_iff] at h
+      rw [Ty.WellFormedL.fnPtr_iff] at h
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := h
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc
       have hlen' : (βs.map some).length = n := by simp [hlen]
-      exact Value.WellFormedLayout.fnPtr_iff.mpr ⟨βs, hlen, hC,
+      exact Ty.WellFormedLayout.fnPtr_iff.mpr ⟨βs, hlen, hC,
         fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
-          (Value.LC_openLft hlen' τ' [] (hc.2.1 τ' hτ')),
-        (ihopen 0 (βs.map some)).2 hτ (Value.LC_openLft hlen' τ [] hc.2.2)⟩
+          (Ty.LC_openLft hlen' τ' [] (hc.2.1 τ' hτ')),
+        (ihopen 0 (βs.map some)).2 hτ (Ty.LC_openLft hlen' τ [] hc.2.2)⟩
 
 /-- A well-formed layout is closedness together with the lifetime-insensitive
     part of well-formedness. -/
-theorem Value.WellFormedLayout.iff_closed_L {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
+theorem Ty.WellFormedLayout.iff_closed_L {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} :
     τ.WellFormedLayout D Δ ↔ τ.Closed ∧ τ.WellFormedL D Δ :=
   ⟨fun h => ⟨h.closed _, h.toL⟩, fun h => h.2.toLayout h.1⟩
 
 /-- A well-formed layout is well formed. -/
-theorem Value.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+theorem Ty.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
     (h : τ.WellFormedLayout D Δ) : τ.WellFormed D Δ := by
   induction h with
   | lit hv => exact .lit hv
   | var hv ha => exact .var hv ha
-  | tuple hv _ ih => exact .tuple hv ih
-  | adt hv hD hα hτ _ ih => exact .adt hv hD hα hτ ih
-  | cons hv _ hD hτ hn hυ hcomp _ ihτs ih => exact .cons hv ihτs hD hτ hn hυ hcomp ih
+  | tuple hv _ ih => exact .tupleOld hv ih
+  | adt hv hD hα hτ _ ih => exact .adtOld hv hD hα hτ ih
+  | cons hv _ hD hτ hn hυ hcomp _ ihτs ih => exact .consOld hv ihτs hD hτ hn hυ hcomp ih
   | box hv _ ih => exact .box hv ih
   | mutBorrow hv hc _ _ ihp ihc => exact .mutBorrow hv hc ihp ihc
   | shrBorrow hv _ ih => exact .shrBorrow hv ih
@@ -1429,16 +1424,16 @@ theorem Value.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
   | bot hv _ ih => exact .bot hv ih
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv hc _ _ ih₀ ih₁ => exact .ifThenElse hv hc ih₀ ih₁
-  | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtr hv hlen hC ihs ih
+  | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtrOld hv hlen hC ihs ih
 
 /-- A closed type satisfying the lifetime-insensitive part of well-formedness is
     well formed. -/
-theorem Value.WellFormedL.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+theorem Ty.WellFormedL.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
     (h : τ.WellFormedL D Δ) (hc : τ.Closed) : τ.WellFormed D Δ :=
   (h.toLayout hc).toWF
 
-theorem Values.WellFormed.get {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
-    (h : Values.WellFormed D Δ τs) (i : Nat) (hi : i < τs.length) :
+theorem Tys.WellFormed.get {D : DeclCtx} {Δ : TyVarCtx} {τs : List Ty}
+    (h : Tys.WellFormed D Δ τs) (i : Nat) (hi : i < τs.length) :
     τs[i].WellFormed D Δ :=
   h τs[i] (List.getElem_mem hi)
 

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -65,7 +66,7 @@ private theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
 
 private theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
     {Pi Q : PathElems} {i : Nat} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c) :
     EnvRead
@@ -99,7 +100,7 @@ private theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
 
 private theorem Write.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p₀ τ_p : BC.Value} {current nt out : Value}
+    {τ_p₀ τ_p : BC.Ty} {current nt out : Value}
     {P : PathElems}
     (hwrite :
       Write (.mutBorrow ℓ α₀ α τ_p₀ τ_p current) P nt out)
@@ -118,7 +119,7 @@ private theorem Write.mutBorrow_inv
 
 private theorem Read.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p₀ τ_p : BC.Value} {current r : Value} {P : PathElems}
+    {τ_p₀ τ_p : BC.Ty} {current r : Value} {P : PathElems}
     (hread :
       Read (.mutBorrow ℓ α₀ α τ_p₀ τ_p current) P r)
     (hP : P ≠ []) :
@@ -170,7 +171,7 @@ theorem write_read_cases {w w' nt r : Value}
 
 theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
     {v_c w witness : Value} {i : Nat} {Pi : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {source : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
@@ -248,7 +249,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
 theorem PlaceEval.mutBorrowReloc_out
     {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -345,6 +346,16 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append .bot)
       exact ⟨ρ', hrel',
         PlaceEval.enterVirtualBottom hv hpe'⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      obtain ⟨ρ', hrel', hpe'⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨ρ', hrel',
+        PlaceEval.enterDeadMutBorrow hv hpe'⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      obtain ⟨ρ', hrel', hpe'⟩ :=
+        ih (hrel.append .bot)
+      exact ⟨ρ', hrel',
+        PlaceEval.enterDeadShrBorrow hv hpe'⟩
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hv hlookup hP hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
@@ -362,7 +373,7 @@ theorem mutBorrowReloc_out_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
-    {τ_p τ₀ τ : BC.Value} {source : Path}
+    {τ_p τ₀ τ : BC.Ty} {source : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -442,8 +453,8 @@ theorem mutBorrowReloc_out_mutBorrow
 theorem mutBorrowReloc_in_mutLoan
     {Ω Ω' : Env} {v_c w : Value} {vis : Bool}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
-    {α β α₀ α' : Lifetime} {τ_p τ_f : BC.Value}
-    {τs : List BC.Value} {target : Path}
+    {α β α₀ α' : Lifetime} {τ_p τ_f : BC.Ty}
+    {τs : List BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -545,7 +556,7 @@ theorem mutBorrowReloc_in_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
-    {τ_p τ₀ τ : BC.Value} {target : Path}
+    {τ_p τ₀ τ : BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -674,7 +685,7 @@ theorem mutBorrowReloc_in_mutBorrow
 theorem mutBorrowReloc_in_simple
     {Ω Ω' : Env} {v_c w witness : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value} {target : Path}
+    {α β : Lifetime} {τ_p : BC.Ty} {target : Path}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v_c)
     (hwrite :
@@ -785,7 +796,7 @@ theorem mutBorrowReloc_in_simple
 
 private theorem read_mutLoan_leaf
     {vis : Bool} {k : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     {P : PathElems} {r : Value}
     (hread : Read (.mutLoan vis k α₀ α τ_f τs) P r) :
     r = .mutLoan vis k α₀ α τ_f τs := by
@@ -796,7 +807,7 @@ private theorem read_mutLoan_leaf
 private theorem mutBorrowReloc_vacated
     {Ω Ω' : Env} {v_c w r : Value}
     {i : Nat} {Pi R : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     (hlook : Ω.lookup i = some w)
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
@@ -832,7 +843,7 @@ private theorem mutBorrowReloc_vacated
 theorem mutBorrowReloc_old_inj
     {Ω Ω' : Env} {v_c w r₀ r₁ : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
+    {α β : Lifetime} {τ_p : BC.Ty}
     {source target₀ target₁ : Path}
     (hlook : Ω.lookup i = some w)
     (hwrite :
@@ -899,9 +910,9 @@ theorem EnvRead.loanSet_subset_reloc
       simpa [Env.loanSet] using henv
 
 theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {source : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
     (hread : EnvRead Ω source (.resLoan res k a₀ a p c vis b₀ b f ts)) :
@@ -935,7 +946,9 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
         | base hP ht => exact (hn hP).elim
         | var hs | derefBox hs | derefMutBorrow hs | pinnedMutBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
-        | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
+        | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs
+        | deadShrBorrow hs
+        | fieldTuple hs
         | fieldAdt hs | ifThenElse hs => cases hs
       · have hd : Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ := ⟨fun h => hp h.2, fun h => hq h.2⟩
         exact ⟨⟨i + 1, S⟩, c, .inl rfl,
@@ -945,9 +958,9 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
       consAnon_envRead_succ.mpr ((hwrite.read_disjoint hd).mpr hread)⟩
 
 theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     {target : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
     (hread : EnvRead (Env.consAnon (.mutBorrow ℓ α (some β) τ_p τ_p v_c) Ω')
@@ -971,7 +984,8 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
           | base hp hv => cases hv
           | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv | cyclicResLoan hv
-          | activatedResLoan hv | activatedResBorrow hv | bot hv | fieldTuple hv | fieldAdt hv
+          | activatedResLoan hv | activatedResBorrow hv | bot hv | deadMutBorrow hv
+          | deadShrBorrow hv | fieldTuple hv | fieldAdt hv
           | ifThenElse hv => cases hv
       | succ j =>
           have hr := consAnon_envRead_succ.mp hread
@@ -994,7 +1008,8 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                   | cyclicMutBorrow hv hp ht
                   | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht
                   | activatedResBorrow hv hp ht | cyclicResLoan hv hp ht | shrLoan hv hp ht
-                  | bot hv hp ht | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
+                  | bot hv hp ht | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
+                  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
                   | ifThenElse hv hp ht => cases ht
           · refine ⟨⟨j, projs⟩, c, .inl rfl, ?_⟩
             cases hr with
@@ -1006,13 +1021,13 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {v_c : Value} {i : Nat} {Pi : PathElems}
     {ℓ : LoanId} {α β : Lifetime}
-    {τ_p τ_c : BC.Value}
+    {τ_p τ_c : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     (hto : v_c.toBC = τ_c)
-    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
+    (hwfτ : BC.Ty.ValidLifetimes Γ τ_p)
     (hcompat : BC.Compat D τ_p τ_c)
-    (hwfτp : BC.Value.WellFormed D Δ.toBC τ_p)
+    (hwfτp : BC.Ty.WellFormed D Δ.toBC τ_p)
     (hα : LftLive Γ α)
     (hβ : LftLive Γ β)
     (hαβ : LftGe Γ (some α) (some β))
@@ -1065,17 +1080,17 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ (Env.hctx Γ Ω) ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
                deadness conjunct of `Value.WellFormed` is vacuous. -/
-            exact ⟨BC.LftLe.refl rfl, by simp, by trivial, hwfτp, by simp⟩
+            exact ⟨BC.LftLe.refl, by simp, by trivial, hwfτp, by simp⟩
           have halLoan :
               Value.AllValidLifetimes (Γ.extend Ω.hidden [])
                 (.mutLoan true ℓ α α τ_p []) := by
-            exact ⟨hliveH _ hα, hliveH _ hα, (BC.Value.AllValidLifetimes.monoLive hliveH hwfτ), by simp⟩
+            exact ⟨hliveH _ hα, hliveH _ hα, (BC.Ty.ValidLifetimes.monoLive hliveH hwfτ), by simp⟩
           have hshape :
               (Value.mutLoan true ℓ α α τ_p []).toBC.shape =
                 v_c.toBC.shape := by
             rw [hto]
             simpa only [Value.toBC, latestFuture,
-              BC.Value.shape] using
+              BC.Ty.shape] using
               hcompat.toShape
           have hwfOut : out.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfOld.write_pres hwriteValue hreadV
@@ -1087,12 +1102,12 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
             exact ⟨(Env.extend_le_hctx Γ Ω).lftLe (BC.LftLe.extend_nil hX hαβ hβX),
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
-              .refl rfl, by simpa using hwfCurrent, hwfτp⟩
+              .refl, by simpa using hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes (Γ.extend Ω.hidden [])
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
-            exact ⟨hliveH _ hα, by simpa [BC.LftLiveOpt] using hliveH _ hβ,
-              (BC.Value.AllValidLifetimes.monoLive hliveH hwfτ), (BC.Value.AllValidLifetimes.monoLive hliveH hwfτ), halCurrent⟩
+            exact ⟨hliveH _ hα, BC.LftValid_some.mpr (hliveH _ hβ),
+              (BC.Ty.ValidLifetimes.monoLive hliveH hwfτ), (BC.Ty.ValidLifetimes.monoLive hliveH hwfτ), halCurrent⟩
           have hfreshSet : ℓ ∉ Ω.loanSet := by
             unfold Env.FreshLoan at hfresh
             simpa [Env.loanSet] using hfresh
@@ -1289,7 +1304,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               · exact Or.inl (EnvRead.base
                   (consAnon_lookup_zero _ _)
                   (Read.base rfl rfl))
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.SubtypeM.reflOld rfl⟩
             · obtain ⟨source_b, α_b₀, α_b, τ_b₀, τ_b,
                 current, hborrowSource,
                 hrelated⟩ := hwf.mlToMbH hloanSource
@@ -1329,7 +1344,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (EnvRead.base
                     (Env.lookup_update_self hlook)
                     (Write.readback hwriteValue))
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.SubtypeM.reflOld rfl⟩
             · obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
                 hloanSource, hrelated⟩ :=
                 hwf.mbToMlH hborrowSource

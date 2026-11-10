@@ -25,9 +25,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     `π ++ S`. -/
 def Env.CallerKillStepsVBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (P : Lifetime → Lifetime → Prop)
     (Ξ : BC.LftCtx) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
-    Ω.OutsideCurFrame (π ++ S) → P α₀ a → HasType D Δ (Ξ.kill (some a)) ∅ w τ_p
+    Ω.OutsideCurFrame (π ++ S) → P α₀ a → HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
 
 /-- Fewer tracked pairs and a weaker typing context keep the clauses below a path. -/
 theorem Env.CallerKillStepsVBelow.mono {P P' : Lifetime → Lifetime → Prop} {Ξ Ξ' : BC.LftCtx}

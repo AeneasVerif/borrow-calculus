@@ -25,6 +25,8 @@ private theorem read_write_same {v w : Value} {P : PathElems}
   | virtualMutLoan hv hp hr ih => exact .virtualMutLoan hv hp hv ih
   | fakeMutLoan hv hp hr ih => exact .fakeMutLoan hv hp hv ih
   | bot hv hp hr ih => exact .bot hv hp hv ih
+  | deadMutBorrow hv hp hr ih => exact .deadMutBorrow hv hp hv ih
+  | deadShrBorrow hv hp hr ih => exact .deadShrBorrow hv hp hv ih
   | shrLoan hv hp hr ih => exact .shrLoan hv hp hv ih
   | resLoan hv hp hr ih => exact .resLoan hv hp hv ih
   | activatedResLoan hv hp hr ih => exact .activatedResLoan hv hp hv ih

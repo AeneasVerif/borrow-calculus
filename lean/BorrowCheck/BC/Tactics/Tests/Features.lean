@@ -81,7 +81,7 @@ crate Cons begin
 
     x = (0u32, 1u32);
     w = Wrapper::<(u32, u32)>((1u32, 2u32));
-    w.0.1 = move x.0;
+    (w as Wrapper).0.1 = move x.0;
     @out = ();
     return;
   }
@@ -181,7 +181,7 @@ crate Match begin
         @out = 0u32;
       }
       Opt::Some => {
-        @out = copy o.0;
+        @out = copy (o as Opt::Some).0;
       }
     }
     u = drop::<Opt<u32>>(move o);

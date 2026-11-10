@@ -13,19 +13,19 @@ def declaredEnv (f_d : BC.FunDecl) (σ : BC.Subst) : BC.Env :=
 
 theorem declaredEnv_eq (f_d : BC.FunDecl) (σ : BC.Subst) :
     declaredEnv f_d σ =
-      ⟨(f_d.locals.map (fun p => (p.1, BC.Value.bot (p.2.subst σ)))).reverse ++
+      ⟨(f_d.locals.map (fun p => (p.1, BC.Ty.bot (p.2.subst σ)))).reverse ++
         (f_d.inputs.map (fun p => (p.1, p.2.subst σ))).reverse ++
-        [(BC.outVar, BC.Value.bot (f_d.output.subst σ))]⟩ := by
-  simp [declaredEnv, BC.FunDecl.env, List.map_reverse, Function.comp_def, BC.Value.subst]
+        [(BC.outVar, BC.Ty.bot (f_d.output.subst σ))]⟩ := by
+  simp [declaredEnv, BC.FunDecl.env, List.map_reverse, Function.comp_def, BC.Ty.subst]
 
 theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ)) :
-    BC.EnvSubtype D Δ.toBC Γ
+    BC.Env.Subtype D Δ.toBC Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).toBC (declaredEnv f_d σ) := by
   have hi : List.Forall₂
-      (fun p p' : String × BC.Value =>
+      (fun p p' : String × BC.Ty =>
         p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
       (f_d.inputs.zipIdx.map (fun q => (q.1.1, (values q.2).toBC)))
       (f_d.inputs.map (fun p => (p.1, p.2.subst σ))) := by
@@ -38,22 +38,24 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
       (List.getElem?_eq_getElem hi)
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
+  refine BC.Env.Subtype.of_forall₂ ?_
   apply List.rel_append
   · apply List.rel_append
-    · exact List.forall₂_same.mpr (fun _ _ => ⟨rfl, .refl rfl⟩)
+    · exact List.forall₂_same.mpr (fun _ _ => ⟨rfl, .refl⟩)
     · exact List.rel_reverse hi
-  · exact .cons ⟨rfl, .refl rfl⟩ .nil
+  · exact .cons ⟨rfl, .refl⟩ .nil
 
 theorem declaredEnv_allValid {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    (h : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
-    BC.Env.AllValidLifetimes Γ (declaredEnv f_d σ) := by
+    (h : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).ValidLifetimes Γ) :
+    BC.Env.ValidLifetimes Γ (declaredEnv f_d σ) := by
   rw [declaredEnv_eq]
-  intro p hp
-  simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton] at hp
-  rcases hp with (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩) | rfl
-  · exact BC.Value.AllValidLifetimes_bot.mpr trivial
+  intro x τ hp
+  simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton,
+    Prod.mk.injEq] at hp
+  rcases hp with (⟨q, hq, rfl, rfl⟩ | ⟨q, hq, rfl, rfl⟩) | ⟨rfl, rfl⟩
+  · exact BC.Ty.ValidLifetimes_bot.mpr trivial
   · exact h q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
-  · exact BC.Value.AllValidLifetimes_bot.mpr trivial
+  · exact BC.Ty.ValidLifetimes_bot.mpr trivial
 
 private theorem afterCurFrame_push {Ω_c Ω : Env}
     (h : EnvElem.frame ∉ Ω_c.elems) :
@@ -83,7 +85,7 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
-    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
+    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).ValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧

@@ -91,13 +91,13 @@ theorem optMap_id (o : Option Lifetime) : Option.map id o = o := by
 
 theorem optMap_id_fun : (Option.map (id : Lifetime → Lifetime)) = id := funext optMap_id
 
-theorem renameBC_id (τ : BC.Value) : renameBC id τ = τ := by
+theorem renameBC_id (τ : BC.Ty) : renameBC id τ = τ := by
   unfold renameBC
   have h : (Option.map (id : Lifetime → Lifetime)) = fun α => α := funext optMap_id
   rw [h]
-  exact BC.Value.mapOptLifetimesNoLayout_id τ
+  exact BC.Ty.mapOptLifetimesNoLayout_id τ
 
-theorem renameBCs_id (τs : List BC.Value) : τs.map (renameBC id) = τs := by
+theorem renameBCs_id (τs : List BC.Ty) : τs.map (renameBC id) = τs := by
   have h : renameBC id = fun τ => τ := funext renameBC_id
   rw [h, List.map_id']
 
@@ -109,7 +109,9 @@ theorem Value.rename_id : ∀ v : Value, v.rename id = v
   | .mutLoan .. => by simp only [Value.rename, renameBC_id, renameBCs_id, id]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.rename, renameBC_id, Value.rename_id v, optMap_id, id]
-  | .deadMutBorrow .. => by simp only [Value.rename, renameBC_id, optMap_id]
+  | .deadMutBorrow _ _ _ _ _ none => by simp only [Value.rename, renameBC_id, optMap_id]
+  | .deadMutBorrow _ _ _ _ _ (some v) => by
+      simp only [Value.rename, renameBC_id, optMap_id, Value.rename_id v]
   | .cyclicMutLoan .. => by
       simp only [Value.rename, renameBC_id, renameBCs_id, optMap_id, optMap_id_fun,
         Finset.image_id]
@@ -123,7 +125,9 @@ theorem Value.rename_id : ∀ v : Value, v.rename id = v
   | .fakeMutLoan _ v => by simp only [Value.rename, Value.rename_id v, optMap_id]
   | .shrLoan _ _ _ v => by simp only [Value.rename, Value.rename_id v, optMap_id]
   | .shrBorrow .. => by simp only [Value.rename, renameBC_id, optMap_id, id]
-  | .deadShrBorrow .. => by simp only [Value.rename, renameBC_id, optMap_id]
+  | .deadShrBorrow _ _ _ none => by simp only [Value.rename, renameBC_id, optMap_id]
+  | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.rename, renameBC_id, optMap_id, Value.rename_id v]
   | .resBorrow .. => by simp only [Value.rename, renameBC_id, renameBCs_id, optMap_id, id]
   | .activatedResBorrow _ _ _ _ v => by
       simp only [Value.rename, renameBC_id, Value.rename_id v, optMap_id]
@@ -302,7 +306,7 @@ theorem Env.unfoldedPath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} 
     the lifetimes BC sees are valid in `Γ`. -/
 theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} {vs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.adt T n cons αs τs vs ηs ζ φ)) (hηnd : ηs.Nodup)
@@ -394,7 +398,7 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     same fields, at the same path, in the context `Γ ∪ {γ⃗, ∅}`. -/
 theorem unfold_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {γs : List Lifetime} {φ : Bool}
     (hpl : Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs γs none φ) π)
     (hT : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1) (hnd : γs.Nodup)
@@ -405,6 +409,6 @@ theorem unfold_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : 
       (.adt T 0 true none τs (υs.map (Value.rename (renameMap γs γs))) [] none false) Ω' := by
     rw [Env.rename_renameMap_self, Values.rename_renameMap_self]
     exact hw
-  exact .unfold hpl .empty hT hone (fresh_self hnd hγΓ) rfl rfl hw'
+  exact .unfold hpl (.emptyDead rfl) hT hone (fresh_self hnd hγΓ) rfl rfl hw'
 
 end BorrowCheck.LLBCA

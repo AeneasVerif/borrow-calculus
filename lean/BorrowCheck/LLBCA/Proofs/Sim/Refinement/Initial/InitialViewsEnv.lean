@@ -26,7 +26,8 @@ theorem InitialViews.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.hidden, InitialViews.hidden_eq hc]
   case h_2 => simp only [Value.hidden, InitialViewsList.hidden_eq h]
   case h_3 => simp only [Value.hidden, InitialViews.hidden_eq h]
-  case h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 =>
+  case h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 | h_18
+    | h_19 =>
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.hidden, InitialViews.hidden_eq hc]
@@ -38,7 +39,7 @@ theorem InitialViews.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.hidden, InitialViewsList.hidden_eq hc]
-  case h_18 =>
+  case h_20 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -71,7 +72,7 @@ theorem InitialViews.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.initLfts, InitialViews.initLfts_eq hc]
-  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 =>
+  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 | h_18 | h_19 =>
       obtain ⟨hh, -⟩ := h
       cases hh
       simp only [Value.initLfts]
@@ -82,7 +83,7 @@ theorem InitialViews.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       cases cons with
       | false => simp only [Value.initLfts]
       | true => simp only [Value.initLfts, InitialViewsList.initLfts_eq hc]
-  case h_18 =>
+  case h_20 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -141,7 +142,8 @@ theorem InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.folds, InitialViews.folds_eq hc]
   case h_2 => simp only [Value.folds, InitialViewsList.folds_eq h]
   case h_3 => simp only [Value.folds, InitialViews.folds_eq h]
-  case h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 =>
+  case h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 | h_18
+    | h_19 =>
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.folds, InitialViews.folds_eq hc]
@@ -153,7 +155,7 @@ theorem InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.folds, InitialViewsList.folds_eq hc]
-  case h_18 =>
+  case h_20 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -342,9 +344,10 @@ theorem InitialViews.borrowRecognizer
   case h_13 | h_16 =>
       have hid := congrArg (fun p => p.2.1) h.1
       exact .some ⟨hid, h.2⟩
-  case h_1 | h_2 | h_3 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 =>
+  case h_1 | h_2 | h_3 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 | h_18
+    | h_19 =>
       exact .none
-  case h_18 =>
+  case h_20 =>
       cases h
       cases v.toBorrowCurrent with
       | none => exact .none
@@ -376,12 +379,13 @@ theorem InitialViews.loanRecognizer
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17
+    | h_18 | h_19 =>
       rfl
   case h_13 | h_16 =>
       have hid := congrArg (fun p => p.2.1) h.1
       simpa only [Value.toMutOrCyclicLoan] using congrArg some hid.symm
-  case h_18 =>
+  case h_20 =>
       cases h
       rfl
 

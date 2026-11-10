@@ -44,7 +44,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | mutBorrow ℓ α₀ α τ₀ τ v | shrLoan vis ℓ α v =>
       exact ⟨rfl, CurrentViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, Or.inr rfl⟩
-  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
+  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl⟩
   | adt T n cons αs τs vs =>
       cases cons with
       | false => rfl
@@ -127,7 +127,7 @@ theorem CurrentViewsList.set {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
 
 theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hc : BC.Compat D τ' τ)
     (hwrite : Write source Pi (.shrBorrow ℓ α₀ τ₀ α τ') target) :
@@ -171,7 +171,7 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
           exact ⟨rfl, CurrentViewsList.set hget (ih hs rfl)⟩
   | var hv hPi hout hw ih
   | cyclicMutBorrow hv hPi hout hw ih
-  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
+  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 
@@ -329,7 +329,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | tuple vs => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | box v | mutBorrow ℓ α₀ α τ₀ τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩
-      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl⟩
       | adt T n cons αs τs vs =>
           cases cons with
           | false => rfl
@@ -342,7 +342,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {w : Value}
+    {τs : List BC.Ty} {vs : List Value} {w : Value}
     (h : CurrentViews D Γ_s (.adt T n cons αs τs vs ηs ζ φ) w) :
     ∃ ws ηs' ζ' φ', w = .adt T n cons αs τs ws ηs' ζ' φ' ∧ CurrentViewsList D Γ_s vs ws ∧
       (cons = false → ηs' = ηs ∧ ζ' = ζ ∧ φ' = φ) := by
@@ -359,19 +359,19 @@ private theorem shrLoan_toBC_shape (vis : Bool) (ℓ : LoanId)
     (α : Option Lifetime) (v : Value) :
     (Value.shrLoan vis ℓ α v).toBC.shape = v.toBC.shape := by
   cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape]
+  | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem adt_toBC_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option AdtHeader) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (αs : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) :
+    (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape = .adt T (τs.map BC.Ty.shape) := by
   cases cons with
   | false =>
       cases αs with
-      | none => simp only [Value.toBC, BC.Value.shape]
+      | none => simp only [Value.toBC, BC.Ty.shape]
       | some hdr =>
           obtain ⟨αs, θ₀⟩ := hdr
-          simp only [Value.toBC, BC.Value.shape]
-  | true => simp only [Value.toBC, BC.Value.shape]
+          simp only [Value.toBC, BC.Ty.shape]
+  | true => simp only [Value.toBC, BC.Ty.shape]
 
 mutual
 theorem CurrentViews.toBC_shape {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
@@ -379,20 +379,20 @@ theorem CurrentViews.toBC_shape {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   unfold CurrentViews at h
   split at h
   case h_1 =>
-      simp only [Value.toBC, BC.Value.shape, List.map_map, Function.comp_def,
+      simp only [Value.toBC, BC.Ty.shape, List.map_map, Function.comp_def,
         CurrentViewsList.toBC_shape h]
   case h_2 =>
       have hc := CurrentViews.toBC_shape h
-      simp only [Value.toBC, BC.Value.shape, hc]
+      simp only [Value.toBC, BC.Ty.shape, hc]
   case h_3 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
-      simp only [Value.toBC, BC.Value.shape, CurrentViews.toBC_shape hc]
+      simp only [Value.toBC, BC.Ty.shape, CurrentViews.toBC_shape hc]
   case h_4 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
       rcases hc with ⟨hd, hc⟩ | heq
-      · simp only [Value.toBC, BC.Value.shape, CurrentViews.toBC_shape hc]
+      · simp only [Value.toBC, BC.Ty.shape, CurrentViews.toBC_shape hc]
       · cases heq
         rfl
   case h_5 =>
@@ -402,7 +402,7 @@ theorem CurrentViews.toBC_shape {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   case h_6 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
-      simp only [Value.toBC, BC.Value.shape, hc.toShape]
+      simp only [Value.toBC, BC.Ty.shape, hc.toShape]
   case h_7 =>
       obtain ⟨heq, hc⟩ := h
       cases heq

@@ -9,23 +9,23 @@ namespace BorrowCheck.LLBCA
 def Env.NoHardShrBorrow
     (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value},
+    {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty},
     EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
     BC.LftLive Γ α₀
 
 private theorem Env.hardShrBorrow_or_noHard
     {Γ : BC.LftCtx} {Ω : Env} :
     (∃ (π : Path) (ℓ : LoanId)
-      (α₀ : Lifetime) (τ₀ : BC.Value)
-      (α : Option Lifetime) (τ : BC.Value),
+      (α₀ : Lifetime) (τ₀ : BC.Ty)
+      (α : Option Lifetime) (τ : BC.Ty),
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       ¬ BC.LftLive Γ α₀) ∨
     Ω.NoHardShrBorrow Γ := by
   classical
   by_cases h : ∃ (π : Path) (ℓ : LoanId)
-      (α₀ : Lifetime) (τ₀ : BC.Value)
-      (α : Option Lifetime) (τ : BC.Value),
+      (α₀ : Lifetime) (τ₀ : BC.Ty)
+      (α : Option Lifetime) (τ : BC.Ty),
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       ¬ BC.LftLive Γ α₀
   · exact Or.inl h

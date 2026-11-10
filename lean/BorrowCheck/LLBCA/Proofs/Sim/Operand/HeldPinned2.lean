@@ -86,7 +86,7 @@ theorem Value.PinnableAlong.cons_inv {H : Lifetime → Prop} {v c : Value} {e : 
     every mutable borrow of `v` at a position pinnable for its hidden initial lifetime, once `v`
     is named, has it protected. -/
 def Value.Pinned2In (Γ : BC.LftCtx) (E : Env) (v : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     v.PinnableAlong (fun η => η = α₀ ∨ η ∈ E.chain α₀) P → α₀ ∈ E.hidden → α₀ ∈ Env.prot Γ E
 
@@ -107,7 +107,7 @@ theorem Value.Pinned2In.congr {Γ : BC.LftCtx} {E E' : Env} {v : Value} (h : v.P
 /-- A value without mutable borrow satisfies clause 2 vacuously. -/
 theorem Value.Pinned2In.of_noMB {Γ : BC.LftCtx} {E : Env} {v : Value}
     (h : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     v.Pinned2In Γ E :=
   fun P ℓ α₀ α τ_p_0 τ_p w hr => (h P ℓ α₀ α τ_p_0 τ_p w hr).elim
 
@@ -225,7 +225,7 @@ theorem Env.AnonPinned2Above.pack {Γ : BC.LftCtx} {N : Nat} {Ω : Env} {vals : 
 /-- A mutable borrow with a non-hidden initial lifetime whose current satisfies clause 2 does too
     (a fresh mutable borrow, `Rv-MutableBorrow`). -/
 theorem Value.Pinned2In.mutBorrow {Γ : BC.LftCtx} {E : Env} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} (hα₀ : α₀ ∉ E.hidden)
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value} (hα₀ : α₀ ∉ E.hidden)
     (hc : v_c.Pinned2In Γ E) : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).Pinned2In Γ E := by
   intro P ℓ' α₀' α' τ₀' τ' w hr hpin hα
   cases P with

@@ -114,7 +114,7 @@
 #let dexistsemptyargs(td, n) = $#ov($emptyset$)$
 // The free lifetime denoted by a lifetime of a type: an implicit coercion.
 #let lftfree(a) = a
-#let symbof(t) = $#kw("symbols") (#t)$
+#let symbof(t) = $#kw("symbolic_ids") (#t)$
 
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$
@@ -527,15 +527,6 @@
 /// LLBC^alpha moveable predicate (takes the environment)
 #let pamoveable(dctx, delta, omega, t) = $#box[#raw("moveable")$(#dctx, #delta, #omega, #t)$]$
 
-/// is_loan predicate
-#let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
-
-/// is_borrow predicate
-#let pisborrow(t) = $#box[#raw("is_borrow")$(#t)$]$
-
-/// is_box predicate
-#let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
-
 /// is_shared_loan(v): v is a shared loan
 #let pissharedloan(v) = $#box[#raw("is_shared_loan")$(#v)$]$
 
@@ -780,8 +771,8 @@
   }
 }
 
-// DMB α τ_(p,0) τ_p τ_(c,0) τ_c
-#let avdmb(a, tp0, tp, tc0, tc) = $#kw("DMB") thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\)$
+// DMB α τ_(p,0) τ_p τ_(c,0) τ_c v^?
+#let avdmb(a, tp0, tp, tc0, tc, v) = $#kw("DMB") thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\) thin #v$
 
 #let avcml(vis, l, aa, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #aa thin #a thin #t_f thin #ts$
 
@@ -815,8 +806,8 @@
   }
 }
 
-// DSB α τ_0 τ
-#let avdsb(a, t0, t) = $#kw("DSB") thin #a thin #t0 thin #t$
+// DSB α τ_0 τ v^?
+#let avdsb(a, t0, t, v) = $#kw("DSB") thin #a thin #t0 thin #t thin #v$
 
 /// Adt T n cons α⃗?? τ⃗ υ⃗ η⃗ ζ? φ (η⃗: hidden list, ζ?: fold anchor, φ: folded at forget time)
 #let avadt(adt, n, cons, l, t, vs, hs, k, f) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs thin #hs thin #k thin #f$
@@ -991,6 +982,9 @@
 #let pderef = $*$
 
 #let pfield(i) = $.#i$
+
+/// Constructor field projection: T.C_n.f
+#let pconsfield(adt, n, f) = $#dcons(adt, n).#f$
 
 #let omove(p) = $#kw("move") thin #p$
 
@@ -1232,7 +1226,7 @@
 
 #let jlftge(g, a, b) = $#g tack.r #a >= #b$
 
-#let jlftdead(g, a) = $#g tack.r #a^dagger$
+#let jlftdead(g, a) = $#g tack.r #ldead(a)$
 
 /// Liveness: Γ ⊢ α?
 #let jlftlive(g, a) = $#g tack.r #a$

@@ -119,7 +119,7 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | tuple cs =>
       obtain ⟨ds, rfl, hl⟩ := h.invert
       have hf := hl.forall₂
-      simp only [Value.toBC, BC.Value.tuple.injEq] at heq
+      simp only [Value.toBC, BC.Ty.tuple.injEq] at heq
       simp only [CyclicRepr.SpineVis] at hs
       simp only [Value.initLfts]
       refine Values.initLfts_eq_of_getElem hf.length_eq.symm (fun i h₁ h₂ => ?_)
@@ -127,17 +127,17 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact CyclicRepr.initLfts_eq (hf.get h₁ h₂) (hs i h₁ h₂) (toBC_getElem_of_map heq i h₁ h₂)
   | box c =>
       obtain ⟨d, rfl, hc⟩ := h.invert
-      simp only [Value.toBC, BC.Value.box.injEq] at heq
+      simp only [Value.toBC, BC.Ty.box.injEq] at heq
       simp only [CyclicRepr.SpineVis] at hs
       simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq]
   | mutBorrow ℓ α₀ α τ₀ τ c =>
       obtain ⟨d, rfl, hc⟩ := h.invert
-      simp only [Value.toBC, BC.Value.mutBorrow.injEq] at heq
+      simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at heq
       simp only [CyclicRepr.SpineVis] at hs
       simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq.2.2]
   | fakeMutLoan α c =>
       obtain ⟨d, rfl, hc⟩ := h.invert
-      simp only [Value.toBC, BC.Value.mutLoan.injEq] at heq
+      simp only [Value.toBC, BC.Ty.mutLoan.injEq] at heq
       simp only [CyclicRepr.SpineVis] at hs
       simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq.2]
   | shrLoan vis ℓ α c =>
@@ -149,14 +149,14 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           simp only [Value.toBC] at heq
           simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq]
       | true =>
-          simp only [Value.toBC, BC.Value.shrLoan.injEq] at heq
+          simp only [Value.toBC, BC.Ty.shrLoan.injEq] at heq
           simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq.2]
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, ts', rfl, -, hc⟩ := h.invert
       cases res with
       | false => simp only [Value.initLfts, Bool.false_eq_true, ↓reduceIte]
       | true =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq] at heq
+          simp only [Value.toBC, BC.Ty.resLoan.injEq] at heq
           simp only [CyclicRepr.SpineVis] at hs
           simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs heq.2.2.1]
   | ifThenElse s b c τ_i_0 τ =>
@@ -165,11 +165,11 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcd : d.toBC = c.toBC := by
         cases b with
         | false =>
-            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.ifThenElse.injEq]
+            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.ifThenElse.injEq]
               at heq
             exact heq.2.2
         | true =>
-            simp only [Value.toBC, ↓reduceIte, BC.Value.ifThenElse.injEq] at heq
+            simp only [Value.toBC, ↓reduceIte, BC.Ty.ifThenElse.injEq] at heq
             exact heq.2.1
       simp only [Value.initLfts, CyclicRepr.initLfts_eq hc hs hcd]
   | adt T n q αs τs cs ηs ζ φ =>
@@ -179,7 +179,7 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | false => simp only [Value.initLfts]
         | true =>
             have hf := hl.forall₂
-            simp only [Value.toBC, BC.Value.cons.injEq] at heq
+            simp only [Value.toBC, BC.Ty.cons.injEq] at heq
             simp only [CyclicRepr.SpineVis] at hs
             simp only [Value.initLfts]
             refine Values.initLfts_eq_of_getElem hf.length_eq.symm (fun i h₁ h₂ => ?_)
@@ -191,9 +191,9 @@ theorem CyclicRepr.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | some hdr =>
             obtain ⟨αs, θ₀⟩ := hdr
             simp [Value.toBC] at heq
-  | lit | deadMutBorrow | deadShrBorrow | fnPtr =>
+  | lit | fnPtr =>
       rw [h.invert]
-  | var | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | bot =>
+  | var | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | bot | deadMutBorrow | deadShrBorrow =>
       obtain ⟨d, rfl, -⟩ := h.invert
       simp only [Value.initLfts]
   | mutLoan | resBorrow =>
@@ -523,6 +523,18 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, rfl, hc⟩ := hc.some
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterVirtualBottom rfl he, ho⟩
+  | enterDeadMutBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, rfl, hc⟩ := hc.some
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadMutBorrow rfl he, ho⟩
+  | enterDeadShrBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, rfl, hc⟩ := hc.some
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadShrBorrow rfl he, ho⟩
   | fieldTuple hv hget hp hr ih =>
       subst_vars
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert
@@ -652,6 +664,18 @@ theorem Env.CyclicRepr.placeEval_back
       obtain ⟨c, rfl, hc⟩ := hc.some_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterVirtualBottom rfl he⟩
+  | enterDeadMutBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, rfl, hc⟩ := hc.some_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterDeadMutBorrow rfl he⟩
+  | enterDeadShrBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, rfl, hc⟩ := hc.some_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterDeadShrBorrow rfl he⟩
   | fieldTuple hv hget hp hr ih =>
       subst_vars
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert_back

@@ -29,7 +29,7 @@ def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.Lifetime) :=
 
 /-- Layout is undefined for an undeclared ADT, including inside a tuple. -/
 @[typst "llbcLayout" [true, true] false]
-def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
+def Value.layout (D : BC.DeclCtx) : Value → Option BC.Ty
   | .lit lv => some lv.toType
   | .tuple vs => do
       let τs ← vs.mapM (Value.layout D)
@@ -43,22 +43,22 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
       return f_d.sig (FunDecl.erasedArgs f_d) (FunDecl.erasedLayoutArgs f_d) τs
 
 @[typst "llbcHasLayout" [true, true, true] false]
-def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
+def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) : Prop :=
   v.layout D = some τ
 
 @[typst "jcompat" [true, true, true] false,
   equations "PL value compatibility"]
-def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
+def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) : Prop :=
   ∃ τ', v.HasLayout D τ' ∧ BC.Compat D τ' τ
 
 /-- `is_pointer_of(𝒟, τ_ptr, τ)`. The lifetimes of the pointer types are optional
     free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 @[typst "plIsPointerOf" [true, true, true] false,
   equations "PL pointer types"]
-def IsPointerOf (D : BC.DeclCtx) (τ_ptr τ : BC.Value) : Prop :=
-  (∃ (α : Option BC.Lifetime) (τ_p : BC.Value), BC.Compat D τ_ptr (.mutBorrow α τ_p τ)) ∨
+def IsPointerOf (D : BC.DeclCtx) (τ_ptr τ : BC.Ty) : Prop :=
+  (∃ (α : Option BC.Lifetime) (τ_p : BC.Ty), BC.Compat D τ_ptr (.mutBorrow α τ_p τ)) ∨
   (∃ α : Option BC.Lifetime, BC.Compat D τ_ptr (.shrBorrow α τ)) ∨
-  (∃ (α β : Option BC.Lifetime) (τ_f : BC.Value), BC.Compat D τ_ptr (.resBorrow α τ β τ_f)) ∨
+  (∃ (α β : Option BC.Lifetime) (τ_f : BC.Ty), BC.Compat D τ_ptr (.resBorrow α τ β τ_f)) ∨
   BC.Compat D τ_ptr (.box τ)
 
 @[typst "llbcValuesCompatible" [true, true, true] false]

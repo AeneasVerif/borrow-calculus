@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBC
 
 /-- A property of runtime shared-borrow annotations, not of types nested in
     layout metadata. It includes values in anonymous bindings and outer frames. -/
-def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
+def Value.SharedBorrowTypes (P : BC.Ty → Prop) : Value → Prop
   | .shrBorrow _ τ => P τ
   | .box _ v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
   | .resLoan _ v _ | .cyclicResLoan _ _ v =>
@@ -19,10 +19,10 @@ def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
   | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .resBorrow .. | .cyclicResBorrow ..
   | .fnPtr .. => True
 
-def Env.SharedBorrowTypes (P : BC.Value → Prop) (Ω : Env) : Prop :=
+def Env.SharedBorrowTypes (P : BC.Ty → Prop) (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.SharedBorrowTypes P
 
-theorem Read.sharedBorrowTypes {P : BC.Value → Prop} {v w : Value} {π : PathElems}
+theorem Read.sharedBorrowTypes {P : BC.Ty → Prop} {v w : Value} {π : PathElems}
     (hr : Read v π w) (hv : v.SharedBorrowTypes P) : w.SharedBorrowTypes P := by
   induction hr with
   | base hp he => subst he; exact hv
@@ -47,7 +47,7 @@ theorem Read.sharedBorrowTypes {P : BC.Value → Prop} {v w : Value} {π : PathE
       simp only [Value.SharedBorrowTypes] at hv
       exact ih (hv _ (List.mem_of_getElem? hg))
 
-theorem Write.sharedBorrowTypes {P : BC.Value → Prop} {v w v' : Value}
+theorem Write.sharedBorrowTypes {P : BC.Ty → Prop} {v w v' : Value}
     {π : PathElems} (hw : Write v π w v')
     (hv : v.SharedBorrowTypes P) (hn : w.SharedBorrowTypes P) :
     v'.SharedBorrowTypes P := by
@@ -84,7 +84,7 @@ theorem Write.sharedBorrowTypes {P : BC.Value → Prop} {v w v' : Value}
       · exact hv u hm
       · exact ih (hv _ (List.mem_of_getElem? hg)) hn
 
-theorem Env.SharedBorrowTypes.lookup {P : BC.Value → Prop} {Ω : Env}
+theorem Env.SharedBorrowTypes.lookup {P : BC.Ty → Prop} {Ω : Env}
     {i : Nat} {v : Value} (hΩ : Ω.SharedBorrowTypes P) (hl : Ω.lookup i = some v) :
     v.SharedBorrowTypes P := by
   cases hg : Ω.elems[i]? with
@@ -97,13 +97,13 @@ theorem Env.SharedBorrowTypes.lookup {P : BC.Value → Prop} {Ω : Env}
           subst w
           exact hΩ b v (List.mem_of_getElem? hg)
 
-theorem EnvRead.sharedBorrowTypes {P : BC.Value → Prop} {Ω : Env}
+theorem EnvRead.sharedBorrowTypes {P : BC.Ty → Prop} {Ω : Env}
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hΩ : Ω.SharedBorrowTypes P) :
     v.SharedBorrowTypes P := by
   cases hr with
   | base hl hr => exact hr.sharedBorrowTypes (hΩ.lookup hl)
 
-theorem EnvWrite.sharedBorrowTypes {P : BC.Value → Prop} {Ω Ω' : Env}
+theorem EnvWrite.sharedBorrowTypes {P : BC.Ty → Prop} {Ω Ω' : Env}
     {π : Path} {v : Value} (hw : EnvWrite Ω π v Ω')
     (hΩ : Ω.SharedBorrowTypes P) (hv : v.SharedBorrowTypes P) :
     Ω'.SharedBorrowTypes P := by
@@ -124,7 +124,7 @@ theorem EnvWrite.sharedBorrowTypes {P : BC.Value → Prop} {Ω Ω' : Env}
               · cases he
                 exact ho
 
-theorem Reorg.sharedBorrowTypes {D : BC.DeclCtx} {P : BC.Value → Prop}
+theorem Reorg.sharedBorrowTypes {D : BC.DeclCtx} {P : BC.Ty → Prop}
     {Ω Ω' : Env} (hr : Reorg D Ω Ω') (hΩ : Ω.SharedBorrowTypes P) :
     Ω'.SharedBorrowTypes P := by
   induction hr with

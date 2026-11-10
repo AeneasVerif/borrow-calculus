@@ -16,8 +16,8 @@ theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      (∃ ν : SymbolId → SymbolId, Function.Injective ν ∧
-        Ω'.toBCWithSymbols ν = Ω_r') :=
+      (∃ ν : SymbolicId → SymbolicId, Function.Injective ν ∧
+        Ω'.toBCWithSymbolicIds ν = Ω_r') :=
   reorganization_steps_sim hinv rfl hbc hD
 
 end BorrowCheck.LLBCA

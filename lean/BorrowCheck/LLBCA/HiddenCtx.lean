@@ -24,7 +24,8 @@ namespace BorrowCheck.LLBCA
     bottom, a pinned or cyclic mutable borrow, a cyclic reserved loan, a virtual mutable loan, a
     reserved loan that is no longer reserved, or a fold whose own hidden list meets `H`. -/
 def Value.PinBlocks (H : Lifetime → Prop) : Value → Prop
-  | .bot .. | .pinnedMutBorrow .. | .cyclicMutBorrow .. | .cyclicResLoan .. | .virtualMutLoan .. =>
+  | .bot .. | .deadMutBorrow .. | .deadShrBorrow .. | .pinnedMutBorrow .. | .cyclicMutBorrow ..
+  | .cyclicResLoan .. | .virtualMutLoan .. =>
       True
   | .resLoan false .. => True
   | v => ∃ η ∈ v.ownHidden, H η
@@ -52,7 +53,7 @@ theorem Env.pinnablePath_iff {Ω : Env} {α₀ : Lifetime} {π : Path} :
 /-- `hidden_pinned`, conjunct 2 (design v16 §5.2, LLBCα change L7.2): an unpinned mutable borrow
     at a position pinnable for its initial lifetime `α₀`, with `α₀` hidden, has `α₀` protected. -/
 def Env.HiddenPinned2 (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Ω.PinnablePath α₀ π → α₀ ∈ Ω.hidden →
       α₀ ∈ Env.prot Γ Ω

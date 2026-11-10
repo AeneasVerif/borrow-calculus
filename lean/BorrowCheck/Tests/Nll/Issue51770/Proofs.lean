@@ -22,7 +22,8 @@ theorem borrowChecks_impl_Index_for_Test__index' (ext : Externals) :
   bc_step with '_s0 '_s0        -- _0 = &*_3
   bc_run                        -- storage_dead of _3, _index_2, self; @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_impl_Index_for_Test__index' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_impl_Index_for_Test__index' ext
 
 end BorrowCheck.Tests.Nll.Issue51770

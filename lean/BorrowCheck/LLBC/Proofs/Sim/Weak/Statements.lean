@@ -66,7 +66,7 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     exact hs.crlCrbCompat hl₀ hb₀
 
 theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {w v : Value} {i : Nat} {Pi : PathElems} {τ : BC.Value}
+    {Ω Ω' : Env} {w v : Value} {i : Nat} {Pi : PathElems} {τ : BC.Ty}
     (hs : (Env.consAnon v Ω').WeakWellFormed D Δ Γ)
     (hlook : Ω.lookup i = some w) (hread : MutRead w Pi v)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) Ω') :
@@ -165,7 +165,7 @@ theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.consAnon v Ωhole) := by
       simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
         herase.consAnonList (held := [v])
-    have hmoved := hwHeld.weak_extract hs.1 hrHeld (.refl rfl) (hs.1.read hrHeld).toBCWF
+    have hmoved := hwHeld.weak_extract hs.1 hrHeld (.refl) (hs.1.read hrHeld).toBCWF
     have hswapped := hmoved.swap_heads
     have hrestore : EnvWrite (Env.consAnon old Ω') ⟨π.pos + 1, π.projs⟩
         (.bot none old.toBC) (Env.consAnon old Ωhole) := by

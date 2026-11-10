@@ -174,12 +174,12 @@ theorem PlaceEval.unvirt {S S' : State} (hS : S.Closed) (hext : HeapExt S.heap S
       intro hvids hπ
       subst hv
       rw [Value.ids_tuple] at hvids
-      exact .fieldTuple rfl hi hP (ih ((Values.ids_of_getElem? hi).trans hvids) hπ)
+      exact .fieldTuple rfl hi hP (ih ((Values.ids_subset_of_mem (List.getElem_mem hi)).trans hvids) hπ)
   | fieldAdt hv hi hP _ ih =>
       intro hvids hπ
       subst hv
       rw [Value.ids_adt] at hvids
-      exact .fieldAdt rfl hi hP (ih ((Values.ids_of_getElem? hi).trans hvids) hπ)
+      exact .fieldAdt rfl hi hP (ih ((Values.ids_subset_of_mem (List.getElem_mem hi)).trans hvids) hπ)
 
 /-- A place evaluated in a virtual state whose extra bindings are not the place's
     variable is evaluated identically in the actual state. -/
@@ -187,12 +187,13 @@ theorem Place.unvirt {S S' : State} (hS : S.Closed) (hext : HeapExt S.heap S'.he
     {p : BC.Place} {w : Value} {π : Path} (henv : S'.env.lookup p.var = S.env.lookup p.var)
     (h : PL.Place D S' p w π) : PL.Place D S p w π := by
   cases h with
-  | base hlookup hread heval =>
-      rename_i id_block v
-      rw [henv] at hlookup
-      have hmem : id_block ∈ S.heap.dom := hS.1 p.var id_block (Env.mem_of_lookup hlookup)
+  | base hp hlookup hread heval =>
+      rename_i x P id_block v
+      subst hp
+      rw [show S'.env.lookup x = S.env.lookup x from henv] at hlookup
+      have hmem : id_block ∈ S.heap.dom := hS.1 x id_block (Env.mem_of_lookup hlookup)
       have hread' : StateRead S ⟨id_block, []⟩ v := HeapRead.ofExt hext hmem hread
-      exact .base hlookup hread'
+      exact .base rfl hlookup hread'
         (PlaceEval.unvirt hS hext heval (StateRead.ids_subset hS hread') hmem)
 
 theorem Env.lookup_cons_ne {Ω_l : Env} {x y : String} {φ : BlockId} (h : x ≠ y) :

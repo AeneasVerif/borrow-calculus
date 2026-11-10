@@ -24,10 +24,10 @@ namespace BorrowCheck.LLBCA
 
 /-- **L7.2 across a step**, from the origin of the target's pinnable borrows. -/
 theorem Env.HiddenPinned2.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.HiddenPinned2 Γ Ω)
-    (hmb : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (hmb : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value), EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Ω'.PinnablePath α₀ π →
       α₀ ∈ Ω'.hidden →
-      ∃ (π₀ : Path) (α₁ : Option Lifetime) (τ_p₁ : BC.Value) (w₁ : Value),
+      ∃ (π₀ : Path) (α₁ : Option Lifetime) (τ_p₁ : BC.Ty) (w₁ : Value),
         EnvRead Ω π₀ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p₁ w₁) ∧ Ω.PinnablePath α₀ π₀)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hP : Env.prot Γ Ω ⊆ Env.prot Γ' Ω') :
     Env.HiddenPinned2 Γ' Ω' := by
@@ -124,8 +124,8 @@ theorem Env.HiddenPinned2W.consAnonList_swap {Γ : BC.LftCtx} {A B : List Value}
 
 /-- A reserved loan blocks pinning exactly when it is no longer reserved. -/
 theorem Value.pinBlocks_resLoan {H : Lifetime → Prop} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
-    {τs : List BC.Value} :
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v : Value}
+    {τs : List BC.Ty} :
     (Value.resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs).PinBlocks H ↔ res = false := by
   cases res <;> simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
@@ -173,7 +173,7 @@ theorem Path.mk_eq_append {k a : Nat} {P Q S : PathElems} :
 theorem Env.HiddenPinned2.writePush {Γ : BC.LftCtx} {Ω Ω'' : Env} {π : Path} {nt v : Value}
     (h : Env.HiddenPinned2 Γ Ω) (hw : EnvWrite Ω π nt Ω'')
     (hnt : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : ∀ a, a ∈ (Env.consAnon v Ω'').hidden ↔ a ∈ Ω.hidden)
     (ha : ∀ p, p ∈ (Env.consAnon v Ω'').anchors ↔ p ∈ Ω.anchors) :
     Env.HiddenPinned2 Γ (Env.consAnon v Ω'') := by
@@ -233,7 +233,7 @@ theorem Env.HiddenPinned2W.writePush {Γ : BC.LftCtx} {held : List Value} {Ω Ω
     (h : Env.HiddenPinned2W Γ (Env.consAnonList held Ω))
     (hw : EnvWrite (Env.consAnonList held Ω) π nt (Env.consAnonList held Ω''))
     (hnt : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : ∀ a, a ∈ (Env.consAnonList (v :: held) Ω'').hidden ↔
       a ∈ (Env.consAnonList held Ω).hidden)
     (ha : ∀ p, p ∈ (Env.consAnonList (v :: held) Ω'').anchors ↔
@@ -246,7 +246,7 @@ theorem Env.HiddenPinned2W.writePush {Γ : BC.LftCtx} {held : List Value} {Ω Ω
 theorem Read.no_mutBorrow_of_leaf {nt : Value} (hc : ∀ e, nt.childAt e = none)
     (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
   intro S ℓ α₀ α τ_p_0 τ_p w hr
   cases S with
   | nil => exact hroot _ _ _ _ _ _ (Read.det (.base rfl rfl) hr)
@@ -286,6 +286,7 @@ theorem Read.folds_subset {w r : Value} {P : PathElems} (h : Read w P r) :
       exact List.mem_cons_of_mem _ (Values.mem_folds_of_getElem hi (hget ▸ ih f hf))
   | var hv _ _ ih | derefBox hv _ _ ih | derefMutBorrow hv _ _ ih | pinnedMutBorrow hv _ _ ih
   | cyclicMutBorrow hv _ _ ih | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | bot hv _ _ ih
+  | deadMutBorrow hv _ _ ih | deadShrBorrow hv _ _ ih
   | shrLoan hv _ _ ih | activatedResBorrow hv _ _ ih | resLoan hv _ _ ih
   | activatedResLoan hv _ _ ih | cyclicResLoan hv _ _ ih | ifThenElse hv _ _ ih =>
       subst hv
@@ -492,7 +493,7 @@ theorem Env.HiddenPinned2.of_consAnon {Γ : BC.LftCtx} {X : Env} {v : Value}
 theorem Env.HiddenPinned2.write {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {nt : Value}
     (h : Env.HiddenPinned2 Γ Ω) (hw : EnvWrite Ω π nt Ω')
     (hnt : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.HiddenPinned2 Γ Ω' := by
   obtain ⟨hh₀, ha₀⟩ := Env.hidden_anchors_consAnon_of_hidden_nil (v := .tuple []) Ω'
@@ -612,6 +613,7 @@ theorem Value.PinBlocks.of_imp {H H' : Lifetime → Prop} (hH : ∀ η, H η →
     (h : u.PinBlocks H) : u.PinBlocks H' := by
   cases u with
   | bot w τ => cases w <;> trivial
+  | deadMutBorrow | deadShrBorrow => trivial
   | resLoan res =>
       cases res
       · trivial

@@ -50,7 +50,7 @@ theorem loopOutOfFuel_case {b : BC.Block}
   exact .loopOutOfFuel rfl rfl rfl
 
 theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List BC.Lifetime}
-    {τs : List BC.Value} {ops : List BC.Operand}
+    {τs : List BC.Ty} {ops : List BC.Operand}
     (he : s = .call p f αs τs ops) (hn : n = 0) (ho : o = .outOfFuel) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst n; subst o
@@ -60,7 +60,7 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List BC.Lifetime}
   exact .callOutOfFuel rfl rfl rfl
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block} (he : s = .switch p branches fallback)
     (hp : Place Γ Ω p .immut (.lit q lv) π)
@@ -81,7 +81,7 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
     exact BC.PartialMap.getElem?_map_of_getElem? hb
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     (he : s = .switch p branches (some b))
     (hp : Place Γ Ω p .immut (.lit q lv) π)
@@ -102,7 +102,7 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
     exact hn
 
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option LLBCA.AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
@@ -190,7 +190,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-    {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
+    {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Ty}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
     (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
@@ -207,7 +207,7 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
     (by simpa only [CompatType, Value.toBC, ht] using hc.symm) hbox
   have hbot : ToLLBC D Δ (.bot none τ_b) (.bot (τ_b.subst Δ.layoutSubst)) :=
-    .botNone rfl (.refl rfl) rfl
+    .botNone rfl (.refl) rfl
   obtain ⟨π'_l, Ω₁_l, hπ', hw_l, hEnv₁⟩ := hw.toLLBC hEnv hbot
   have heπ := Option.some.inj (hπ'.symm.trans hπ)
   subst π'_l

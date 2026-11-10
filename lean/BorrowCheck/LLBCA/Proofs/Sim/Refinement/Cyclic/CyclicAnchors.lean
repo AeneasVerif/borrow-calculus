@@ -66,9 +66,9 @@ theorem Value.AnchorsDead.of_reads {Γ : BC.LftCtx} :
 
 /-- The clause `anchors_contained` puts on a container itself. -/
 def Value.ContainedClause (K : BC.LftCtx) : Value → Prop
-  | .mutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (K.kill (some α₀))
-  | .pinnedMutBorrow _ α₀ _ _ _ _ v_c => v_c.AnchorsDead (K.kill (some α₀))
-  | .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ => v_c.AnchorsDead (K.kill (some α₀))
+  | .mutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (K.killOpt (some α₀))
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v_c => v_c.AnchorsDead (K.killOpt (some α₀))
+  | .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ => v_c.AnchorsDead (K.killOpt (some α₀))
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.AnchorsDead K
   | .cyclicResLoan _ _ _ _ _ _ _ v_c => v_c.AnchorsDead K
   | _ => True
@@ -102,7 +102,11 @@ theorem Value.AnchorsContained.of_children {K : BC.LftCtx} {v : Value}
       cases v with
       | none => trivial
       | some u => exact hc .bot u rfl
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ v | deadShrBorrow _ _ _ v =>
+      cases v with
+      | none => trivial
+      | some u => exact hc .bot u rfl
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr => trivial
 
 /-- Contained fold anchors from the clauses of the containers read anywhere. -/
@@ -144,7 +148,7 @@ theorem CyclicRepr.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γa : BC.Lft
       obtain ⟨-, -, -, -, -, -, hζ⟩ := hrel
       cases q with
       | false => exact (hζ rfl).1 ▸ hdr.1
-      | true => exact hcons P T n αs τs vs ηs ζ φ hr ▸ .empty
+      | true => exact hcons P T n αs τs vs ηs ζ φ hr ▸ .emptyDead rfl
   | _ => simp [CyclicRepr] at hrel
 
 /-- A cyclic representation keeps the contained fold anchors when every constructor application
@@ -250,7 +254,20 @@ theorem Value.anchorList_childAt {v c : Value} {e : PathElem} (h : v.childAt e =
           cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at h
           subst h
           exact hp
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ u | deadShrBorrow _ _ _ u =>
+      cases u with
+      | none =>
+          cases e with
+          | bot => simp [Value.childAt] at h
+          | _ => simp [Value.childAt] at h
+      | some u =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              subst h
+              exact hp
+          | _ => simp [Value.childAt] at h
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr => cases e <;> simp [Value.childAt] at h
 
 /-- The anchor pairs of a value read in `w` are anchor pairs of `w`. -/
@@ -303,7 +320,11 @@ theorem Value.mem_anchorList_cases {v : Value} {ζ η : Lifetime} (hp : (ζ, η)
       cases u with
       | none => simp [Value.anchorList, Value.folds] at hp
       | some u => exact .inr ⟨.bot, u, rfl, hp⟩
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ u | deadShrBorrow _ _ _ u =>
+      cases u with
+      | none => simp [Value.anchorList, Value.folds] at hp
+      | some u => exact .inr ⟨.bot, u, rfl, hp⟩
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr => simp [Value.anchorList, Value.folds] at hp
 
 /-- Every anchor pair of a value is the fold anchor and a hidden lifetime of an ADT read in it. -/

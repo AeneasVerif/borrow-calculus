@@ -32,7 +32,7 @@ theorem LftCtxWellFormed.not_live_of_dead {Γ : LftCtx} {α : BC.Lifetime}
     weakening. -/
 theorem BC.Ctx.Le.kill_dead_reverse {Γ : LftCtx} {α : BC.Lifetime}
     (hdead : BC.LftDead Γ (some α)) :
-    BC.Ctx.Le (Γ.kill (some α)) Γ :=
+    BC.Ctx.Le (Γ.killOpt (some α)) Γ :=
   BC.Ctx.Le.kill_dead hdead
 
 def UsableSharedLifetime (Γ : LftCtx)

@@ -86,7 +86,7 @@ crate BorrowCheck.Tests.Nll.Issue48070 begin
         _r1 = twiddle::<'static, '_8>(move _7);
         match _r1 {
           Result::Ok => {
-            _6 = move _r1.0;
+            _6 = move (_r1 as Result::Ok).0;
           },
           Result::Panic => {
             @out = Result::<()>::Panic;
@@ -104,7 +104,7 @@ crate BorrowCheck.Tests.Nll.Issue48070 begin
         _r5 = twaddle::<'static, '_10>(move _9);
         match _r5 {
           Result::Ok => {
-            _8 = move _r5.0;
+            _8 = move (_r5 as Result::Ok).0;
           },
           Result::Panic => {
             @out = Result::<()>::Panic;
@@ -122,7 +122,7 @@ crate BorrowCheck.Tests.Nll.Issue48070 begin
     _r8 = emit::<'static, '_12>(move _3);
     match _r8 {
       Result::Ok => {
-        _2 = move _r8.0;
+        _2 = move (_r8 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -189,7 +189,7 @@ crate BorrowCheck.Tests.Nll.Issue48070 begin
     let _x5: &'_x5 mut &'_s0 mut Foo;
 
     _0 = ();
-    _2 = checked_add_u32::<'static>(copy (*self).0, 1u32);
+    _2 = checked_add_u32::<'static>(copy (*self as Foo).0, 1u32);
     _c0 = move _2.1;
     if _c0 {
       _x1 = &mut _2;
@@ -200,7 +200,7 @@ crate BorrowCheck.Tests.Nll.Issue48070 begin
       return;
     } else {
     }
-    (*self).0 = move _2.0;
+    (*self as Foo).0 = move _2.0;
     _0 = ();
     _x4 = &mut _2;
     _u2 = storage_dead::<'static, '_x4, (u32, bool)>(move _x4);

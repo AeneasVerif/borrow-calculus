@@ -65,7 +65,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseControlFlowSplitBeforeActivation begin
     _r0 = maybe::<'static>();
     match _r0 {
       Result::Ok => {
-        _4 = move _r0.0;
+        _4 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -87,7 +87,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseControlFlowSplitBeforeActivation begin
     _r5 = use_::<'static, &'_5 mut i32>(move _7);
     match _r5 {
       Result::Ok => {
-        _6 = move _r5.0;
+        _6 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.BC.Proofs.ExpandAnnotations
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
@@ -43,110 +44,110 @@ open BorrowCheck.BC (LftCtx Statement Block)
 open private source_loop_entry from BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 
 mutual
-private theorem statementWithSymbols_congr (s : Statement)
-    {ν μ : SymbolId → SymbolId}
-    (h : ∀ a ∈ statementSymbols s, ν a = μ a) :
-    statementWithSymbols ν s = statementWithSymbols μ s := by
+private theorem statementWithSymbolicIds_congr (s : Statement)
+    {ν μ : SymbolicId → SymbolicId}
+    (h : ∀ a ∈ statementSymbolicIds s, ν a = μ a) :
+    statementWithSymbolicIds ν s = statementWithSymbolicIds μ s := by
   cases s with
-  | assign p rv => simp only [statementWithSymbols, Call.rvalueWithSymbols_eq_self]
+  | assign p rv => simp only [statementWithSymbolicIds, Call.rvalueWithSymbolicIds_eq_self]
   | abort | free p | «return» | «break» m | «continue» m | nop => rfl
   | call p f αs τs ops =>
-      have hops (η : SymbolId → SymbolId) :
-          ops.map (operandWithSymbols η) = ops := by
-        have he : operandWithSymbols η = id :=
-          funext (Call.operandWithSymbols_eq_self η)
+      have hops (η : SymbolicId → SymbolicId) :
+          ops.map (operandWithSymbolicIds η) = ops := by
+        have he : operandWithSymbolicIds η = id :=
+          funext (Call.operandWithSymbolicIds_eq_self η)
         rw [he, List.map_id]
-      simp only [statementWithSymbols, hops]
+      simp only [statementWithSymbolicIds, hops]
       congr 1
       apply List.map_congr_left
       intro τ hτ
-      apply BC.Value.substSymbols_congr
+      apply BC.Ty.substSymbolicIds_congr
       intro a ha
       apply h a
       exact Finset.mem_union_left _ ((mem_foldl_union
-        (fun τ : BC.Value => τ.symbols) τs ∅ a).mpr (Or.inr ⟨τ, hτ, ha⟩))
+        (fun τ : BC.Ty => τ.symbolicIds) τs ∅ a).mpr (Or.inr ⟨τ, hτ, ha⟩))
   | callPtr p op ops =>
-      have he (η : SymbolId → SymbolId) : operandWithSymbols η = id :=
-        funext (Call.operandWithSymbols_eq_self η)
-      simp only [statementWithSymbols, he, List.map_id, id_eq]
+      have he (η : SymbolicId → SymbolicId) : operandWithSymbolicIds η = id :=
+        funext (Call.operandWithSymbolicIds_eq_self η)
+      simp only [statementWithSymbolicIds, he, List.map_id, id_eq]
   | switch p bs fallback =>
       exact congrArg₂ (Statement.switch p)
-        (literalBranchesWithSymbols_congr bs
+        (literalBranchesWithSymbolicIds_congr bs
           (fun a ha => h a (Finset.mem_union_left _ ha)))
-        (fallbackWithSymbols_congr fallback
+        (fallbackWithSymbolicIds_congr fallback
           (fun a ha => h a (Finset.mem_union_right _ ha)))
-  | «match» p bs => exact congrArg (Statement.match p) (constructorBranchesWithSymbols_congr bs h)
-  | loop b => exact congrArg Statement.loop (blockWithSymbols_congr b h)
+  | «match» p bs => exact congrArg (Statement.match p) (constructorBranchesWithSymbolicIds_congr bs h)
+  | loop b => exact congrArg Statement.loop (blockWithSymbolicIds_congr b h)
 termination_by BC.Statement.rank s
 decreasing_by
   all_goals statement_rank_decreasing
 
-private theorem blockWithSymbols_congr (b : Block)
-    {ν μ : SymbolId → SymbolId}
-    (h : ∀ a ∈ blockSymbols b, ν a = μ a) :
-    blockWithSymbols ν b = blockWithSymbols μ b := by
+private theorem blockWithSymbolicIds_congr (b : Block)
+    {ν μ : SymbolicId → SymbolicId}
+    (h : ∀ a ∈ blockSymbolicIds b, ν a = μ a) :
+    blockWithSymbolicIds ν b = blockWithSymbolicIds μ b := by
   cases b with
   | nil => rfl
   | cons s b =>
       exact congrArg₂ List.cons
-        (statementWithSymbols_congr s (fun a ha => h a (Finset.mem_union_left _ ha)))
-        (blockWithSymbols_congr b (fun a ha => h a (Finset.mem_union_right _ ha)))
+        (statementWithSymbolicIds_congr s (fun a ha => h a (Finset.mem_union_left _ ha)))
+        (blockWithSymbolicIds_congr b (fun a ha => h a (Finset.mem_union_right _ ha)))
 termination_by BC.Statement.blockRank b
 decreasing_by
   all_goals statement_rank_decreasing
 
-private theorem literalBranchesWithSymbols_congr (bs : BC.PartialMap BC.Literal.Val Block)
-    {ν μ : SymbolId → SymbolId}
-    (h : ∀ a ∈ literalBranchSymbols bs, ν a = μ a) :
-    literalBranchesWithSymbols ν bs = literalBranchesWithSymbols μ bs := by
+private theorem literalBranchesWithSymbolicIds_congr (bs : BC.PartialMap BC.Literal.Val Block)
+    {ν μ : SymbolicId → SymbolicId}
+    (h : ∀ a ∈ literalBranchSymbolicIds bs, ν a = μ a) :
+    literalBranchesWithSymbolicIds ν bs = literalBranchesWithSymbolicIds μ bs := by
   cases bs with
   | mk dom get =>
-      rw [literalBranchSymbols] at h
-      rw [literalBranchesWithSymbols, literalBranchesWithSymbols]
+      rw [literalBranchSymbolicIds] at h
+      rw [literalBranchesWithSymbolicIds, literalBranchesWithSymbolicIds]
       congr
       funext k hk
-      exact blockWithSymbols_congr (get k hk)
+      exact blockWithSymbolicIds_congr (get k hk)
         (fun a ha => h a (Finset.mem_sup.mpr ⟨⟨k, hk⟩, Finset.mem_attach _ _, ha⟩))
 termination_by BC.Statement.litBranchesRank bs
 decreasing_by statement_rank_decreasing
 
-private theorem constructorBranchesWithSymbols_congr (bs : BC.PartialMap Nat Block)
-    {ν μ : SymbolId → SymbolId}
-    (h : ∀ a ∈ constructorBranchSymbols bs, ν a = μ a) :
-    constructorBranchesWithSymbols ν bs = constructorBranchesWithSymbols μ bs := by
+private theorem constructorBranchesWithSymbolicIds_congr (bs : BC.PartialMap Nat Block)
+    {ν μ : SymbolicId → SymbolicId}
+    (h : ∀ a ∈ constructorBranchSymbolicIds bs, ν a = μ a) :
+    constructorBranchesWithSymbolicIds ν bs = constructorBranchesWithSymbolicIds μ bs := by
   cases bs with
   | mk dom get =>
-      rw [constructorBranchSymbols] at h
-      rw [constructorBranchesWithSymbols, constructorBranchesWithSymbols]
+      rw [constructorBranchSymbolicIds] at h
+      rw [constructorBranchesWithSymbolicIds, constructorBranchesWithSymbolicIds]
       congr
       funext k hk
-      exact blockWithSymbols_congr (get k hk)
+      exact blockWithSymbolicIds_congr (get k hk)
         (fun a ha => h a (Finset.mem_sup.mpr ⟨⟨k, hk⟩, Finset.mem_attach _ _, ha⟩))
 termination_by BC.Statement.ctorBranchesRank bs
 decreasing_by statement_rank_decreasing
 
-private theorem fallbackWithSymbols_congr (b : Option Block)
-    {ν μ : SymbolId → SymbolId}
-    (h : ∀ a ∈ fallbackSymbols b, ν a = μ a) :
-    fallbackWithSymbols ν b = fallbackWithSymbols μ b := by
+private theorem fallbackWithSymbolicIds_congr (b : Option Block)
+    {ν μ : SymbolicId → SymbolicId}
+    (h : ∀ a ∈ fallbackSymbolicIds b, ν a = μ a) :
+    fallbackWithSymbolicIds ν b = fallbackWithSymbolicIds μ b := by
   cases b with
   | none => rfl
-  | some b => exact congrArg some (blockWithSymbols_congr b h)
+  | some b => exact congrArg some (blockWithSymbolicIds_congr b h)
 termination_by BC.Statement.fallbackRank b
 decreasing_by statement_rank_decreasing
 end
 
-private theorem constructorBranchesWithSymbols_eq_map (ν : SymbolId → SymbolId)
+private theorem constructorBranchesWithSymbolicIds_eq_map (ν : SymbolicId → SymbolicId)
     (bs : BC.PartialMap Nat Block) :
-    constructorBranchesWithSymbols ν bs = bs.map (blockWithSymbols ν) := by
+    constructorBranchesWithSymbolicIds ν bs = bs.map (blockWithSymbolicIds ν) := by
   cases bs
   rfl
 
 private theorem namespace_image_wellFormed_live
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings,
-      p.2.WellFormedV D Δ.toBC ∧ p.2.AllValidLifetimes Γ := by
+    (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolicId → SymbolicId) :
+    ∀ p ∈ (Ω.toBCWithSymbolicIds ν).bindings,
+      p.2.WellFormedV D Δ.toBC ∧ p.2.ValidLifetimes Γ := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -161,27 +162,31 @@ private theorem namespace_image_wellFormed_live
       have hσ := toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf)
         (Value.AllValidLifetimes.hctx_iff.mp hl) rfl
       have hnh : ∀ a ∈ v.toBC.lifetimes, a ∉ Ω.hidden := hi.hiddenWf.not_mem_named hmem
-      exact ⟨hw.toBC_V.substSymbols ν,
-        (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
+      exact ⟨hw.toBC_V.substSymbolicIds ν,
+        (allValidLifetimes_substSymbolicIds ν Γ v.toBC).mpr
           (hσ.mono_on fun a ha hlive =>
             ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hlive).resolve_right (hnh a ha))⟩
 
 /- A layout-only mismatch at MATCH entry is absorbed by the branch's existing
    initial BC reorganization, keeping its checked outcomes exactly unchanged. -/
 private theorem block_checking_of_layout
-    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {Ω_r : BC.Env} {b : Block} {Out : Set BC.Outcome}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
-    (hl : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν) Ω_r)
+    (hl : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbolicIds ν) Ω_r)
     (hwr : ∀ q ∈ Ω_r.bindings, q.2.WellFormedV D Δ.toBC)
     (hb : BC.EvalBlock D Δ.toBC Γ Ω_r b Out) :
-    BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) b Out := by
+    BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) b Out := by
   have hw := namespace_image_wellFormed_live hi ν
-  have hpair : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols ν) Ω_r ∧
-      BC.Env.AllValidLifetimes Γ Ω_r := by
+  have hpair : BC.Env.Subtype D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) Ω_r ∧
+      BC.Env.ValidLifetimes Γ Ω_r := by
     unfold BC.Env.LayoutEquivalent at hl
-    unfold BC.EnvSubtype BC.Env.AllValidLifetimes
-    generalize (Ω.toBCWithSymbols ν).bindings = ps at *
+    rw [BC.Env.Subtype.iff_forall₂]
+    suffices h : List.Forall₂ (fun p p' => p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+        (Ω.toBCWithSymbolicIds ν).bindings Ω_r.bindings ∧
+        ∀ p ∈ Ω_r.bindings, BC.Ty.ValidLifetimes Γ p.2 from
+      ⟨h.1, fun x τ hp => h.2 (x, τ) hp⟩
+    generalize (Ω.toBCWithSymbolicIds ν).bindings = ps at *
     generalize Ω_r.bindings = qs at *
     induction hl with
     | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
@@ -196,8 +201,7 @@ private theorem block_checking_of_layout
         · subst p
           exact (hp.2.allValidLifetimes Γ).mp hv₀
         · exact hv p hm
-  have hr : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ Ω_r :=
-    Relation.ReflTransGen.single (.subtype rfl hpair.1 hpair.2)
+  have hr : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) Γ Ω_r := .subtype hpair.1 hpair.2
   cases hb with
   | empty he hreorg ho => exact .empty he (hr.trans hreorg) ho
   | seq he hreorg hh ht hx ho => exact .seq he (hr.trans hreorg) hh ht hx ho
@@ -221,7 +225,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : Statement}
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
-    (hsymbols : statementSymbols s = ∅) :
+    (hsymbols : statementSymbolicIds s = ∅) :
     StmtSimPrefix D Δ Γ n Ω s := by
   intro ν hinj hinv Out hbc
   have noPrefix : (∃ out, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out) →
@@ -232,13 +236,13 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
   cases s with
   | assign p rv =>
       apply noPrefix
-      exact assign_sim rfl (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymbols))
+      exact assign_sim rfl (RvalueFnArgsSymbolFree.of_symbolicIds (by simpa only [statementSymbolicIds] using hsymbols))
         hD ν hinj hinv Out hbc
   | call p f αs τs ops =>
       apply noPrefix
-      have hτsym : ∀ τ ∈ τs, τ.symbols = ∅ := by
-        simp only [statementSymbols, Finset.union_eq_empty] at hsymbols
-        exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp hsymbols.1).2
+      have hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅ := by
+        simp only [statementSymbolicIds, Finset.union_eq_empty] at hsymbols
+        exact ((BC.Tys.foldl_symbolicIds_eq_empty τs ∅).mp hsymbols.1).2
       exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv Out hbc
   | callPtr p op ops =>
       apply noPrefix
@@ -296,7 +300,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       apply noPrefix
       cases hbc with
       | free he hacc hdrop hcompat hwr hOut =>
-          simp only [statementWithSymbols] at he
+          simp only [statementWithSymbolicIds] at he
           injection he with hp
           subst hp
           subst Out
@@ -313,9 +317,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           cases he
   | switch p branches fallback =>
       apply noPrefix
-      have hparts : literalBranchSymbols branches = ∅ ∧ fallbackSymbols fallback = ∅ := by
-        simpa only [statementSymbols, Finset.union_eq_empty] using hsymbols
-      have hfixed : statementWithSymbols ν (.switch p branches fallback) =
+      have hparts : literalBranchSymbolicIds branches = ∅ ∧ fallbackSymbolicIds fallback = ∅ := by
+        simpa only [statementSymbolicIds, Finset.union_eq_empty] using hsymbols
+      have hfixed : statementWithSymbolicIds ν (.switch p branches fallback) =
           .switch p branches fallback := by
         apply Call.checking_statement_fixed
         intro a ha
@@ -332,25 +336,28 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             Call.source_literalPlace hinj hinv hacc
           by_cases hbranch : lv ∈ branches
           · obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hbranch
-            have hbsy : blockSymbols b = ∅ := by
+            have hbsy : blockSymbolicIds b = ∅ := by
               apply Finset.subset_empty.mp
-              simpa only [hparts.1] using Call.literal_branch_symbols hget
-            have hbfixed : blockWithSymbols ν b = b := by
+              simpa only [hparts.1] using Call.literal_branch_symbolicIds hget
+            have hbfixed : blockWithSymbolicIds ν b = b := by
               apply Call.checking_block_fixed
               intro a ha
               rw [hbsy] at ha
               exact (Finset.notMem_empty a ha).elim
-            have hbody := hbodies lv b hget
-            rw [← hbfixed] at hbody
+            have hbeq : branches[lv]'hbranch = b := by
+              obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+              exact he
+            have hbody := hbodies lv hbranch
+            rw [hbeq, ← hbfixed] at hbody
             obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
             exact ⟨out, .switchBranch rfl hplace hget heval,
-              hresult.mono (houts lv b hget)⟩
+              hresult.mono (houts lv hbranch)⟩
           · cases hfall : fallback with
             | none => exact (hbranch (hcover hfall lv htype)).elim
             | some b =>
-                have hbsy : blockSymbols b = ∅ := by
-                  simpa only [hfall, fallbackSymbols] using hparts.2
-                have hbfixed : blockWithSymbols ν b = b := by
+                have hbsy : blockSymbolicIds b = ∅ := by
+                  simpa only [hfall, fallbackSymbolicIds] using hparts.2
+                have hbfixed : blockWithSymbolicIds ν b = b := by
                   apply Call.checking_block_fixed
                   intro a ha
                   rw [hbsy] at ha
@@ -364,14 +371,21 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
           rename_i π s b_true b_false Ω_true Ω_false Out_true Out_false
-          rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
-          rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
+          -- The expansions chosen by BC only differ from the structural ones in their
+          -- layout annotations: `Reorg-Subtype` reaches them from the structural ones.
+          have hwΩ : ∀ p ∈ (Ω.toBCWithSymbolicIds ν).bindings, p.2.WellFormed D Δ.toBC :=
+            fun p hp => (Call.actual_source_wellFormed hinv ν p hp).toWF
+          have hvΩ := Call.Env.SimInvariant.image_allValid hinv ν
+          replace htrue := BC.EvalBlock.reorg_prepend
+            (BC.Env.Expand.reorg_expandFn hD hwΩ hvΩ hexp_true) htrue
+          replace hfalse := BC.EvalBlock.reorg_prepend
+            (BC.Env.Expand.reorg_expandFn hD hwΩ hvΩ hexp_false) hfalse
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
             Call.source_symbolicPlace_tagged hinj hinv hacc
           subst hguard
           have hselect : ∃ Out_c,
               BC.EvalBlock D Δ.toBC Γ
-                ((Ω.toBCWithSymbols ν).expandFn (ν s_r) c)
+                ((Ω.toBCWithSymbolicIds ν).expandFn (ν s_r) c)
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
             | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩
@@ -381,10 +395,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             cases c with
             | true => exact hget_true
             | false => exact hget_false
-          have hbsy : blockSymbols (if c then b_true else b_false) = ∅ := by
+          have hbsy : blockSymbolicIds (if c then b_true else b_false) = ∅ := by
             apply Finset.subset_empty.mp
-            simpa only [hparts.1] using Call.literal_branch_symbols hget_c
-          have hbfixed : blockWithSymbols ν (if c then b_true else b_false) =
+            simpa only [hparts.1] using Call.literal_branch_symbolicIds hget_c
+          have hbfixed : blockWithSymbolicIds ν (if c then b_true else b_false) =
               (if c then b_true else b_false) := by
             apply Call.checking_block_fixed
             intro a ha
@@ -401,42 +415,49 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
   | «match» p branches =>
-      simp only [statementWithSymbols, constructorBranchesWithSymbols_eq_map] at hbc
+      simp only [statementWithSymbolicIds, constructorBranchesWithSymbolicIds_eq_map] at hbc
       cases hbc with
-      | matchCons he hacc hget hbody hout =>
+      | matchCons he hacc hn hgetn hbody hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
           rename_i π T c τs υs b Out_b
+          have hget := BC.PartialMap.getElem?_eq_some_iff.2 ⟨hn, hgetn⟩
           obtain ⟨b₀, hget₀, hb⟩ := BC.PartialMap.exists_of_getElem?_map hget
           obtain ⟨cons, αs, τs', vs, π_v, ζ, φ, hplace⟩ :=
             Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
           rw [← hb] at hbody
-          have hbsymbols : blockSymbols b₀ = ∅ := by
+          have hbsymbols : blockSymbolicIds b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr
             intro a ha
-            have hm := Call.constructor_branch_symbols hget₀ ha
-            rw [show constructorBranchSymbols branches = ∅ from hsymbols] at hm
+            have hm := Call.constructor_branch_symbolicIds hget₀ ha
+            rw [show constructorBranchSymbolicIds branches = ∅ from hsymbols] at hm
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
             block_sim hD hbchk hbsymbols ν hinj hinv Out_b hbody
           exact noPrefix ⟨out, Call.evalStmt_match_unhidden rfl hplace hget₀ (.refl rfl) hebody,
             hresult.mono hout⟩
-      | matchAdt he hacc hdecl hbounds hcover hfresh hΓs hnoshared hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hfresh hΓs hnoshared hσs hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T ts T_d αs γs Γs Ωs outs
+          rename_i π T ts T_d αs γs Γs σs Ωs outs
           have hv : ∀ b ∈ Ω.bindings, ∀ {P name w},
               Read b.2 P (.var name w) → w.Frozen Γ := by
             intro b hb P name w hr
             exact hinv.varFrozen b hb hr
           obtain ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hplace, hηs, hbranch⟩ :=
-            Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv hv hacc hdecl
+            Call.source_match_folded (constructorBranchSymbolicIds branches) hD hinj hinv hv hacc hdecl
           have hcb : c ∈ branches := hcover c hc
           obtain ⟨b₀, hget₀⟩ := (BC.PartialMap.mem_dom_iff (m := branches)).mp hcb
-          have hget : (branches.map (blockWithSymbols ν))[c]? = some (blockWithSymbols ν b₀) :=
+          have hget : (branches.map (blockWithSymbolicIds ν))[c]? = some (blockWithSymbolicIds ν b₀) :=
             BC.PartialMap.getElem?_map_of_getElem? hget₀
+          have hcbm : c ∈ branches.map (blockWithSymbolicIds ν) := BC.PartialMap.mem_map.mpr hcb
+          have hbeq : (branches.map (blockWithSymbolicIds ν))[c]'hcbm = blockWithSymbolicIds ν b₀ := by
+            obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            exact he
+          have hwritec := hwrites c hcbm
+          rw [hσs c hcbm] at hwritec
           by_cases hexc : T_d.ctorExists c = []
           swap
           · /- A reveal: the place enters no shared loan, so BC reaches it with `mut`; the
@@ -445,23 +466,23 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                leading reorganization (Reorg-Subtype to BC's field types). -/
             have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
             have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
-            have hns := hnoshared c _ hget hexc
-            obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbols
-            have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
-              Ω.toBCWithSymbols_congr_of_symbols hη
+            have hns := hnoshared c hcbm hexc
+            obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbolicIds
+            have hinput : Ω.toBCWithSymbolicIds η = Ω.toBCWithSymbolicIds ν :=
+              Ω.toBCWithSymbolicIds_congr_of_symbolicIds hη
             have haccm := bcEnvAccess_mut_of_noShared hacc hns
             rw [← hinput] at haccm
-            have hwrite := hwrites c _ hget
+            have hwrite := hwritec
             rw [← hinput] at hwrite
-            have hbodyc := hbodies c _ hget
-            rw [hΓs c _ hget] at hbodyc
+            have hbodyc := hbodies c hcbm
+            rw [hΓs c hcbm, hbeq] at hbodyc
             obtain ⟨i_r, Pi⟩ := π
             obtain ⟨i_l, c', θ₀, υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
               unfold_transfer η hinv haccm hdecl
             obtain ⟨heqv, -⟩ := Place.adt_agree hwfΩ.toWellFormed (Place.immut_of_mut hpl) hplace
             injection heqv with _ hcc'
             subst hcc'
-            have hfc := hfresh c' _ hget
+            have hfc := hfresh c' hcbm
             obtain ⟨Ω₀, Ω₁, θ₁, τs₁, υs₀, φ₀, hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁, hinv₁, hsub, hall,
               -⟩ := reveal_sim hD hinv haccm hdecl hc' hpl hm hu hbot hnd (hlenη ▸ hfc) hwrite
             have hγΓ : ∀ γ ∈ γs c', γ ∉ Γ.lifetimes := by
@@ -475,25 +496,25 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               apply hexc
               apply List.eq_nil_of_length_eq_zero
               rw [← hfc.1, h, List.length_nil]
-            have hbsymbols : blockSymbols b₀ = ∅ := by
+            have hbsymbols : blockSymbolicIds b₀ = ∅ := by
               apply Finset.eq_empty_iff_forall_notMem.mpr
               intro a ha
-              have hm' := Call.constructor_branch_symbols hget₀ ha
-              rw [show constructorBranchSymbols branches = ∅ from hsymbols] at hm'
+              have hm' := Call.constructor_branch_symbolicIds hget₀ ha
+              rw [show constructorBranchSymbolicIds branches = ∅ from hsymbols] at hm'
               exact Finset.notMem_empty a hm'
-            have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
-              blockWithSymbols_congr b₀ (fun a ha => (Finset.notMem_empty a (hbsymbols ▸ ha)).elim)
+            have hsyntax : blockWithSymbolicIds η b₀ = blockWithSymbolicIds ν b₀ :=
+              blockWithSymbolicIds_congr b₀ (fun a ha => (Finset.notMem_empty a (hbsymbols ▸ ha)).elim)
             rw [← hsyntax] at hbodyc
-            have hbody : BC.EvalBlock D Δ.toBC (Γ.extend (γs c') []) (Ω₁.toBCWithSymbols η)
-                (blockWithSymbols η b₀) (outs c') := by
-              have hr : BC.Reorg D Δ.toBC (Γ.extend (γs c') []) (Ω₁.toBCWithSymbols η)
-                  (Γ.extend (γs c') []) (Ωs c') :=
-                Relation.ReflTransGen.single (.subtype rfl hsub hall)
+            have hbody : BC.EvalBlock D Δ.toBC (Γ.extend (γs c') []) (Ω₁.toBCWithSymbolicIds η)
+                (blockWithSymbolicIds η b₀) (outs c' hcbm) := by
+              have hr : BC.Reorg D Δ.toBC (Γ.extend (γs c') []) (Ω₁.toBCWithSymbolicIds η)
+                  (Γ.extend (γs c') []) (Ωs c' hcbm) :=
+                BC.Reorg.single (.subtype rfl hsub hall)
               cases hbodyc with
               | empty he hreorg ho => exact .empty he (hr.trans hreorg) ho
               | seq he hreorg hh ht hx ho => exact .seq he (hr.trans hreorg) hh ht hx ho
             obtain ⟨out, hebody, hresult⟩ :=
-              block_sim hD hbchk hbsymbols η η.injective hinv₁ (outs c') hbody
+              block_sim hD hbchk hbsymbols η η.injective hinv₁ (outs c' hcbm) hbody
             obtain ⟨root, hl₀, -⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
                 Read root (BC.PathElems.toLLBCA Pi)
                   (.adt T c' false (some (αs, θ₁)) τs₁ υs₀ (γs c') none φ₀) := by
@@ -506,42 +527,46 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               rw [Env.rename_renameMap_self, Values.rename_renameMap_self]
               exact hw₁
             refine ⟨Ω₀, out, hr₀, fun h => (h p branches rfl).elim, ?_,
-              hresult.mono (hout c' _ hget)⟩
+              hresult.mono (hout c' hcbm)⟩
             exact .match rfl (Place.immut_of_mut hpl₀) hget₀
-              (fun _ => ⟨hm₀.noShared hl₀, .empty⟩) (fresh_self hfc.2.1 hγΓ) rfl rfl
+              (fun _ => ⟨hm₀.noShared hl₀, .emptyDead rfl⟩) (fresh_self hfc.2.1 hγΓ) rfl rfl
               (fun h => absurd h hγne) (fun _ => hw₁') (.refl rfl) hebody
           obtain rfl := hηs hexc
           have hγ : γs c = [] := List.eq_nil_of_length_eq_zero (by
-            have h := (hfresh c _ hget).1
+            have h := (hfresh c hcbm).1
             rwa [hexc, List.length_nil] at h)
           have hΓc : Γs c = Γ := by
-            rw [hΓs c _ hget, hγ]
+            rw [hΓs c hcbm, hγ]
             exact BC.LftCtx.extend_nil_nil Γ
-          have hwrite := hwrites c _ hget
-          rw [hγ, List.map_nil] at hwrite
+          have hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π
+              (.cons T c ts (T_d.fieldTypes c αs ts)) (Ωs c hcbm) := by
+            have h := hwritec
+            rw [hγ, List.map_nil] at h
+            rw [← BC.TypeDecl.fieldTypesExists_replicate_none T_d c αs ts 0]
+            exact h
           obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf', -⟩ :=
-            hbranch (Ωs c) hexc hwrite
-          have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
-            blockWithSymbols_congr b₀
-              (fun s hs => hagree s (Call.constructor_branch_symbols hget₀ hs))
+            hbranch (Ωs c hcbm) hexc hwrite
+          have hsyntax : blockWithSymbolicIds η b₀ = blockWithSymbolicIds ν b₀ :=
+            blockWithSymbolicIds_congr b₀
+              (fun s hs => hagree s (Call.constructor_branch_symbolicIds hget₀ hs))
           have hwΩ := fun p hp => (namespace_image_wellFormed_live hinv ν p hp).1
           have hwroot := Call.envAccess_wellFormed hwΩ hacc
           have hwr := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc) hwΩ
             (Call.unfold_cons_compat hdecl hc hwroot)
-          have hbodyc := hbodies c _ hget
-          rw [hΓc] at hbodyc
+          have hbodyc := hbodies c hcbm
+          rw [hΓc, hbeq] at hbodyc
           have hbody := block_checking_of_layout hD hi' hlayout hwr hbodyc
           rw [← hsyntax] at hbody
-          have hbsymbols : blockSymbols b₀ = ∅ := by
+          have hbsymbols : blockSymbolicIds b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr
             intro a ha
-            have hm := Call.constructor_branch_symbols hget₀ ha
-            rw [show constructorBranchSymbols branches = ∅ from hsymbols] at hm
+            have hm := Call.constructor_branch_symbolicIds hget₀ ha
+            rw [show constructorBranchSymbolicIds branches = ∅ from hsymbols] at hm
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
-            block_sim hD hbchk hbsymbols η hη hi' (outs c) hbody
+            block_sim hD hbchk hbsymbols η hη hi' (outs c hcbm) hbody
           exact noPrefix ⟨out, Call.evalStmt_match_unhidden rfl hplace hget₀ (href.toRaw hD hinv)
-            hebody, hresult.mono (hout c _ hget)⟩
+            hebody, hresult.mono (hout c hcbm)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -549,9 +574,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       cases n with
       | zero => exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, trivial⟩
       | succ n' =>
-          simp only [statementWithSymbols] at hbc
+          simp only [statementWithSymbolicIds] at hbc
           cases hbc with
-          | loop he hle hsub hvalid hbody hnot hback hOut =>
+          | loop he hle hsub hvalid hbody hloop hOut =>
               injection he with hb
               subst hb
               subst Out
@@ -560,9 +585,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 intro p hp P name w hr
                 exact hinv.varFrozen p hp hr
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
-                source_loop_entry (blockSymbols b) hinv hinj hv hle hsub hvalid
-              have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
-                blockWithSymbols_congr b hagree
+                source_loop_entry (blockSymbolicIds b) hinv hinj hv hle hsub hvalid
+              have hsyntax : blockWithSymbolicIds η b = blockWithSymbolicIds ν b :=
+                blockWithSymbolicIds_congr b hagree
               have hbody₀ := hbody
               rw [← himage, ← hsyntax] at hbody
               obtain ⟨out, hebody, hresult⟩ :=
@@ -579,7 +604,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   | state r Γ' Ω' =>
                       obtain ⟨hi', μ, hμ, hmem⟩ := hresult
                       cases r with
-                      | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
+                      | unit => exact ((hloop _ _ _ hmem).1 rfl).elim
                       | «return» => cases hlift
                       | «break» k =>
                           cases k with
@@ -595,15 +620,15 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                     hi₁.core.wellFormedAndLive.allLive hebody
                                     (.loopOutOfFuel rfl rfl rfl), trivial⟩
                               | succ m =>
-                                  obtain ⟨hbackCtx, hbackEnv⟩ := hback _ hmem _ _ rfl
-                                  have hsyntaxμ : blockWithSymbols μ b = blockWithSymbols ν b :=
-                                    blockWithSymbols_congr b (fun a ha =>
+                                  obtain ⟨hbackCtx, hbackEnv⟩ := (hloop _ _ _ hmem).2 rfl
+                                  have hsyntaxμ : blockWithSymbolicIds μ b = blockWithSymbolicIds ν b :=
+                                    blockWithSymbolicIds_congr b (fun a ha =>
                                       (Finset.notMem_empty a (hsymbols ▸ ha)).elim)
                                   have hbodyμ := hbody₀
                                   rw [← hsyntaxμ] at hbodyμ
-                                  have hloop : BC.EvalStmt D Δ.toBC Γ' (Ω'.toBCWithSymbols μ)
-                                      (statementWithSymbols μ (.loop b)) _ :=
-                                    .loop rfl hbackCtx hbackEnv hvalid hbodyμ hnot hback rfl
+                                  have hloop : BC.EvalStmt D Δ.toBC Γ' (Ω'.toBCWithSymbolicIds μ)
+                                      (statementWithSymbolicIds μ (.loop b)) _ :=
+                                    .loop rfl hbackCtx hbackEnv hvalid hbodyμ hloop rfl
                                   obtain ⟨Ω₀, next, -, hΩ₀, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
@@ -624,7 +649,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {b : Block}
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
-    (hsymbols : blockSymbols b = ∅) :
+    (hsymbols : blockSymbolicIds b = ∅) :
     BlockSim D Δ Γ n Ω b := by
   intro ν hinj hinv Out hbc
   cases b with
@@ -633,13 +658,13 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | empty hb hreorg hOut =>
           subst Out
           obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
-            reorganization_steps_simWithSymbols hD hinj hinv hreorg
+            reorganization_steps_simWithSymbolicIds hD hinj hinv hreorg
           refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
           simp only [Set.mem_singleton_iff, he]
       | seq hb => cases hb
   | cons s tail =>
-      have hparts : statementSymbols s = ∅ ∧ blockSymbols tail = ∅ := by
-        simpa only [blockSymbols, Finset.union_eq_empty] using hsymbols
+      have hparts : statementSymbolicIds s = ∅ ∧ blockSymbolicIds tail = ∅ := by
+        simpa only [blockSymbolicIds, Finset.union_eq_empty] using hsymbols
       cases hbc with
       | empty hb => cases hb
       | seq hb hreorg hhead htail hexit hOut =>
@@ -648,9 +673,9 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hb'
           subst Out
           obtain ⟨Ω₁, η, hr, hi₁, hη, himage⟩ :=
-            reorganization_steps_simWithSymbols hD hinj hinv hreorg
-          have hsyntax : statementWithSymbols η s = statementWithSymbols ν s :=
-            statementWithSymbols_congr s (fun a ha =>
+            reorganization_steps_simWithSymbolicIds hD hinj hinv hreorg
+          have hsyntax : statementWithSymbolicIds η s = statementWithSymbolicIds ν s :=
+            statementWithSymbolicIds_congr s (fun a ha =>
               (Finset.notMem_empty a (hparts.1 ▸ ha)).elim)
           rw [← himage, ← hsyntax] at hhead
           obtain ⟨Ω₀, out, hr₀, -, hehead, hresult⟩ :=
@@ -666,16 +691,16 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               cases r with
               | unit =>
                   have hb := htail _ hmem _ _ rfl
-                  have hsyntaxTail : blockWithSymbols μ tail = blockWithSymbols ν tail :=
-                    blockWithSymbols_congr tail (fun a ha =>
+                  have hsyntaxTail : blockWithSymbolicIds μ tail = blockWithSymbolicIds ν tail :=
+                    blockWithSymbolicIds_congr tail (fun a ha =>
                       (Finset.notMem_empty a (hparts.2 ▸ ha)).elim)
                   rw [← hsyntaxTail] at hb
                   obtain ⟨out, hetail, hout⟩ := block_sim hD hbchk hparts.2 μ hμ hi₂ _ hb
                   exact ⟨out, .seqContinue rfl hr hehead hetail,
-                    hout.mono (fun o ho => ⟨_, hmem, ho⟩)⟩
+                    hout.mono (fun o ho => Set.mem_iUnion.mpr ⟨_, Set.mem_iUnion.mpr ⟨hmem, ho⟩⟩)⟩
               | «return» | «break» k | «continue» k =>
                   refine ⟨_, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), hi₂, μ, hμ, ?_⟩
-                  refine ⟨_, hmem, ?_⟩
+                  refine Set.mem_iUnion.mpr ⟨_, Set.mem_iUnion.mpr ⟨hmem, ?_⟩⟩
                   rw [hexit _ hmem (by intros; simp)]
                   exact Set.mem_singleton _
 termination_by (n, BC.Statement.blockRank b)

@@ -29,21 +29,21 @@ def Env.FksLivePremise (h : Nat) (Ω : Env) (π : Path) (α₀ : Lifetime) : Pro
 
 /-- FKS v2, first conjunct and held clause, in one statement per subject borrow. -/
 def Env.FksMain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (h : Nat) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     Env.FksSubject Γ Ω π_b α₀ → (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
     ((α = none ∨ Env.FksLivePremise h Ω π_b α₀) → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)
 
 /-- FKS v2, second conjunct: the kill-step at the current lifetime of a borrow outside the
     current frame whose initial lifetime is not hidden and whose current lifetime or initial
     lifetime is not frozen. -/
 def Env.FksOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
 
 /-- A held revealable position is not visible: its binding is anonymous. -/
 theorem Env.RevealablePathHeld.not_visiblePath {h : Nat} {Ω : Env} {π : Path}
@@ -110,7 +110,7 @@ theorem Env.SimInvariant.fks2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.FrozenKillStepsHeld2.of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {h : Nat} {Ω : Env}
     (hmb : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value}, ¬ EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+      {τ_p_0 τ_p : BC.Ty} {w : Value}, ¬ EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     Env.FrozenKillStepsHeld2 D Δ Γ h Ω :=
   .of_parts (fun _ _ _ _ _ _ _ hr => absurd hr hmb)
     (fun _ _ _ _ _ _ _ ⟨hr, _⟩ => absurd hr hmb)
@@ -118,7 +118,7 @@ theorem Env.FrozenKillStepsHeld2.of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-! ### Generic transport -/
 
 private theorem Env.fksHasType_of_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {v v₀ : Value} {τ : BC.Value} (he : v.toBC = v₀.toBC) (ht : HasType D Δ Γ₀ ∅ v₀ τ) :
+    {v v₀ : Value} {τ : BC.Ty} (he : v.toBC = v₀.toBC) (ht : HasType D Δ Γ₀ ∅ v₀ τ) :
     HasType D Δ Γ₀ ∅ v τ := by
   unfold HasType at ht ⊢
   rw [he]
@@ -131,7 +131,7 @@ theorem Env.FksMain.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {h h' : Nat}
     (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω)
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Env.FksSubject Γ Ω' π' α₀ →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -150,7 +150,7 @@ theorem Env.FksMain.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     new environment is one of the old one, with the same signature and BC view. -/
 theorem Env.FksOuter.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω)
-    (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value},
+    (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -166,14 +166,14 @@ theorem Env.FrozenKillStepsHeld2.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     {Ω Ω' : Env} {h h' : Nat}
     (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω)
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Env.FksSubject Γ Ω' π' α₀ →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
         ¬ Ω.VisiblePath π ∧ Env.FksSubject Γ Ω π α₀ ∧
         (Ω.InsideFoldedHidingChain π α₀ → Ω'.InsideFoldedHidingChain π' α₀) ∧
         (Env.FksLivePremise h' Ω' π' α₀ → Env.FksLivePremise h Ω π α₀))
-    (hmbO : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value},
+    (hmbO : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
@@ -255,7 +255,7 @@ theorem Env.FksLivePremise.consAnon_succ {w : Value} {Ω : Env} {h k : Nat} {P :
 theorem Env.FrozenKillStepsHeld2.consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {w : Value} {h : Nat} (hhid : w.hidden = [])
     (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {u : Value}, ¬ Read w P (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
+      {τ_p_0 τ_p : BC.Ty} {u : Value}, ¬ Read w P (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
     (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ (h + 1) (Env.consAnon w Ω) := by
   have hH : ∀ a, a ∈ (Env.consAnon w Ω).hidden ↔ a ∈ Ω.hidden := by
@@ -588,7 +588,7 @@ theorem Env.FrozenKillStepsHeld2.replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {Ω Ω' : Env} {π : Path} {old nv : Value} {h : Nat}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
     (hln : ∀ e, nv.childAt e = none)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hfolds : nv.folds = old.folds) (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ h Ω' := by
@@ -641,7 +641,7 @@ theorem Env.FrozenKillStepsHeld2.moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {Ω Ω' : Env} {π : Path} {v nv : Value} {h : Nat}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
     (hleaf : ∀ e, nv.childAt e = none)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hhid : nv.hidden = []) (hp : Ω.HiddenPinned Γ) (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ (h + 1) (Env.consAnon v Ω') := by
@@ -751,7 +751,7 @@ theorem Env.FrozenKillStepsHeld2.moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 
 /-- **Moves** (`Op-Move`): `Env.FrozenKillStepsHeld2.moveOut` leaving `⊥`. -/
 theorem Env.FrozenKillStepsHeld2.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value} {h : Nat}
+    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Ty} {h : Nat}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω') (hvis : Ω.VisiblePath π)
     (hp : Ω.HiddenPinned Γ) (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ (h + 1) (Env.consAnon v Ω') :=
@@ -852,7 +852,7 @@ theorem Env.FrozenKillStepsHeld2.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
     (hvchild : nv.visibleChildAt e₀ = some v_a)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ nv)
     (hfolds : nv.folds = v_a.folds)
     (hcase : Ω.VisiblePath π ∨ nv.toBC = v_a.toBC)
@@ -1028,7 +1028,7 @@ theorem Env.FrozenKillStepsHeld2.of_consAnon {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     `Env.selfrefFields_consAnon_leaf`). -/
 theorem Env.FrozenKillStepsHeld2.consAnon_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {w : Value} {h : Nat} (hleaf : ∀ e, w.childAt e = none)
-    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ w)
     (hhid : w.hidden = []) (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ (h + 1) (Env.consAnon w Ω) :=
@@ -1040,10 +1040,10 @@ theorem Env.FrozenKillStepsHeld2.consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} 
     {Ω : Env} {v u : Value} {e : PathElem} {h : Nat}
     (hchild : ∀ e' c, u.childAt e' = some c ↔ e' = e ∧ c = v)
     (hvchild : u.visibleChildAt e = some v) (hfolds : u.folds = v.folds)
-    (hmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {w : Value}, u = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → α₀ ∉ Ω.hidden ∧ α₀ ∉ v.hidden)
     (hnf : ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader)
-      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+      (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), u ≠ .adt Tau n false αs τs υs ηs ζ φ)
     (hf : Env.FrozenKillStepsHeld2 D Δ Γ h (Env.consAnon v Ω)) :
     Env.FrozenKillStepsHeld2 D Δ Γ h (Env.consAnon u Ω) := by
@@ -1157,7 +1157,7 @@ theorem Env.FrozenKillStepsHeld2.consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {
 theorem Env.FrozenKillStepsHeld2.of_v1_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (h : Env.FrozenKillStepsV1 D Δ Γ Ω)
     (hR : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value),
+      (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
       α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
       Ω.RevealablePath π_b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p)

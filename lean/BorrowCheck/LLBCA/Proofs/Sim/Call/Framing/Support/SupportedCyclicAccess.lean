@@ -13,13 +13,13 @@ theorem prepare_shared_constructor_supported
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
+    {τs τs' : List BC.Ty} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hex hs
@@ -28,12 +28,12 @@ theorem prepare_shared_constructor_supported
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
+    {future promise₀ promise current₀ current τ₀ η : BC.Ty} {suffix : List BC.Ty} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (himage : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes (Env.hctx Γ Ω))
+    (hl : τ₀.ValidLifetimes (Env.hctx Γ Ω))
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
     (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) w η)
@@ -69,7 +69,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-  apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
+  apply BC.SubtypeM.mutLoanDeadLeftOld rfl rfl (by decide) (.emptyDead rfl)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect
 

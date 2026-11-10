@@ -53,14 +53,15 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | derefBox hv | derefMutBorrow hv
     | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
-    | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+    | bot hv | deadShrBorrow hv | deadMutBorrow hv
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
@@ -141,7 +142,7 @@ private theorem Write.var_cons_inv' {name : String} {payload n out : Value} {R :
       cases hp
       exact ⟨_, ho, hi⟩
   | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
@@ -166,11 +167,23 @@ theorem DirectReorgEnd.var_payload_property_of_closed
   intro ρ name payload
   cases h with
   | deadMutBorrow hr hw =>
+      rename_i inner
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 (frozenOpt_hctx hf.1)) (by simp [Call.varPayloads])
+      cases inner with
+      | none =>
+          exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 (frozenOpt_hctx hf.1)) (by simp [Call.varPayloads])
+      | some _ =>
+          exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 (frozenOpt_hctx hf.1))
+            (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | deadShrBorrow hr hw =>
+      rename_i inner
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.1 (frozenOpt_hctx hf.1)) (by simp [Call.varPayloads])
+      cases inner with
+      | none =>
+          exact step hr hw (fun hf => frozen_not_dead hlocal.1 (frozenOpt_hctx hf.1)) (by simp [Call.varPayloads])
+      | some _ =>
+          exact step hr hw (fun hf => frozen_not_dead hlocal.1 (frozenOpt_hctx hf.1))
+            (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | shrBorrowKeep hr hd hl hw =>
       exact step hr hw (fun hf => frozen_not_dead hd hf.2.2.1) (by simp [Call.varPayloads])
   | shrBorrowKill hr hd hw =>

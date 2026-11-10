@@ -5,11 +5,9 @@
   (`BorrowCheck.BC.Proofs.Tactics.WP`): the block `b` is evaluated from the
   lifetime context `Γ` and the environment `Ω`, and its outcomes must satisfy `Q`.
 
-  - `bc_borrow_checks`: reduce `𝒟.BorrowChecks` to one `WPBlock` goal per
-    function; `bc_borrow_checks h`, with `h : X.Externals.BorrowChecks ext`, for
-    a crate with external declarations; `bc_borrow_checks h using f₁, …` with
-    one theorem `fᵢ : ∀ hwf, f_d.BorrowChecks 𝒟 hwf` per function, each proved
-    from `bc_function` (which reduces it to the `WPBlock` goal of `f_d`).
+  - `bc_borrow_checks`, `bc_function` (`BorrowCheck.BC.Tactics.WellFormed`):
+    reduce `𝒟.BorrowChecks` (resp. the borrow-checking of one function) to one
+    `WPBlock` goal per function.
   - `bc_step`, `bc_step with 'α 'β`: evaluate the next statement. The lifetimes
     are those chosen by the borrow rules (loan lifetime `α`, then borrow lifetime
     `β`): a mutable or shared borrow needs `β ≤ α` (one lifetime for both
@@ -79,6 +77,7 @@ import BorrowCheck.BC.Proofs.Tactics.Join
 import BorrowCheck.BC.Proofs.Tactics.StorageDead
 import BorrowCheck.BC.Proofs.Tactics.DropGlue
 import BorrowCheck.BC.Proofs.Tactics.Exists
+import BorrowCheck.BC.Proofs.EnvLegacy
 
 namespace BorrowCheck.BC.Tactics
 
@@ -95,13 +94,13 @@ instance (n : Nat) : ToExpr (BitVec n) where
 
 deriving instance ToExpr for Literal.Val
 deriving instance ToExpr for Literal.Ty
-deriving instance ToExpr for SymbolId
+deriving instance ToExpr for SymbolicId
 deriving instance ToExpr for Lifetime
 deriving instance ToExpr for BoundLft
 deriving instance ToExpr for LftVar
 deriving instance ToExpr for LftVarConstraint
 deriving instance ToExpr for LftConstraint
-deriving instance ToExpr for Value
+deriving instance ToExpr for Ty
 deriving instance ToExpr for Env
 deriving instance ToExpr for PathElem
 
@@ -222,45 +221,45 @@ def litTy? (e : Expr) : Option Literal.Ty :=
   else if e.isAppOfArity ``Literal.Ty.val 1 then (litVal? (e.getArg! 0)).map .val
   else none
 
-def symbolId? (e : Expr) : Option SymbolId :=
+def symbolicId? (e : Expr) : Option SymbolicId :=
   let e := e.consumeMData
-  if e.isAppOfArity ``SymbolId.mk 1 then (nat? (e.getArg! 0)).map (⟨·⟩) else none
+  if e.isAppOfArity ``SymbolicId.mk 1 then (nat? (e.getArg! 0)).map (⟨·⟩) else none
 
-partial def value? (e : Expr) : Option Value := do
+partial def value? (e : Expr) : Option Ty := do
   let e := e.consumeMData
   let .const c _ := e.getAppFn | none
   let a := e.getAppArgs
   let lv := option? lftVar?
   match c, a.size with
-  | ``Value.lit, 1 => return .lit (← litTy? a[0]!)
-  | ``Value.var, 1 => return .var (← str? a[0]!)
-  | ``Value.tuple, 1 => return .tuple (← list? value? a[0]!)
-  | ``Value.mutBorrow, 3 => return .mutBorrow (← lv a[0]!) (← value? a[1]!) (← value? a[2]!)
-  | ``Value.shrBorrow, 2 => return .shrBorrow (← lv a[0]!) (← value? a[1]!)
-  | ``Value.mutLoan, 2 => return .mutLoan (← lv a[0]!) (← value? a[1]!)
-  | ``Value.shrLoan, 2 => return .shrLoan (← lv a[0]!) (← value? a[1]!)
-  | ``Value.resBorrow, 4 =>
+  | ``Ty.lit, 1 => return .lit (← litTy? a[0]!)
+  | ``Ty.var, 1 => return .var (← str? a[0]!)
+  | ``Ty.tuple, 1 => return .tuple (← list? value? a[0]!)
+  | ``Ty.mutBorrow, 3 => return .mutBorrow (← lv a[0]!) (← value? a[1]!) (← value? a[2]!)
+  | ``Ty.shrBorrow, 2 => return .shrBorrow (← lv a[0]!) (← value? a[1]!)
+  | ``Ty.mutLoan, 2 => return .mutLoan (← lv a[0]!) (← value? a[1]!)
+  | ``Ty.shrLoan, 2 => return .shrLoan (← lv a[0]!) (← value? a[1]!)
+  | ``Ty.resBorrow, 4 =>
     return .resBorrow (← lv a[0]!) (← value? a[1]!) (← lv a[2]!) (← value? a[3]!)
-  | ``Value.resLoan, 5 =>
+  | ``Ty.resLoan, 5 =>
     return .resLoan (← lv a[0]!) (← value? a[1]!) (← value? a[2]!) (← lv a[3]!) (← value? a[4]!)
-  | ``Value.box, 1 => return .box (← value? a[0]!)
-  | ``Value.adt, 3 => return .adt (← str? a[0]!) (← list? lv a[1]!) (← list? value? a[2]!)
-  | ``Value.cons, 4 =>
+  | ``Ty.box, 1 => return .box (← value? a[0]!)
+  | ``Ty.adt, 3 => return .adt (← str? a[0]!) (← list? lv a[1]!) (← list? value? a[2]!)
+  | ``Ty.cons, 4 =>
     return .cons (← str? a[0]!) (← nat? a[1]!) (← list? value? a[2]!) (← list? value? a[3]!)
-  | ``Value.bot, 1 => return .bot (← value? a[0]!)
-  | ``Value.fnPtr, 4 =>
+  | ``Ty.bot, 1 => return .bot (← value? a[0]!)
+  | ``Ty.fnPtr, 4 =>
     return .fnPtr (← nat? a[0]!) (← list? lvc? a[1]!) (← list? value? a[2]!) (← value? a[3]!)
-  | ``Value.symbolic, 2 => return .symbolic (← symbolId? a[0]!) (← litTy? a[1]!)
-  | ``Value.ifThenElse, 3 => return .ifThenElse (← symbolId? a[0]!) (← value? a[1]!) (← value? a[2]!)
+  | ``Ty.symbolic, 2 => return .symbolic (← symbolicId? a[0]!) (← litTy? a[1]!)
+  | ``Ty.ifThenElse, 3 => return .ifThenElse (← symbolicId? a[0]!) (← value? a[1]!) (← value? a[2]!)
   | _, _ => none
 
-def binding? (e : Expr) : Option (String × Value) :=
+def binding? (e : Expr) : Option (String × Ty) :=
   let e := e.consumeMData
   if e.isAppOfArity ``Prod.mk 4 then do return (← str? (e.getArg! 2), ← value? (e.getArg! 3))
   else none
 
 mutual
-partial def bindings? (e : Expr) : Option (List (String × Value)) := do
+partial def bindings? (e : Expr) : Option (List (String × Ty)) := do
   let e := e.consumeMData
   if e.isAppOfArity ``Env.bindings 1 then return (← env? (e.getArg! 0)).bindings
   if e.isAppOfArity ``List.set 4 then
@@ -293,7 +292,7 @@ def evalEnvImpl (e : Expr) : MetaM (Option Env) := do
 def evalEnv? (e : Expr) : MetaM (Option Env) :=
   bcTimed "evalEnv" (evalEnvImpl e)
 
-/-- A goal `Forall₂ (fun υ xτ => R υ (Value.substFunDecl f_d αs τs xτ.2)) υs l` (the
+/-- A goal `Forall₂ (fun υ xτ => R υ (Ty.substFunDecl f_d αs τs xτ.2)) υs l` (the
     arguments of a call against the inputs of the callee) replaced by
     `Forall₂ R υs l'`, `l'` the computed list of the instantiated input types
     (`List.forall₂_map_right_iff`). -/
@@ -312,8 +311,8 @@ def rewriteArgSigs (ctx : Simp.Context) (g : MVarId) : MetaM (Option MVarId) := 
       | [] => pure ()
       | e :: rest =>
         todo := rest
-        if e.isAppOfArity ``Value.substFunDecl 4 && e.appArg! == mkApp3 (mkConst ``Prod.snd [0, 0])
-            (mkConst ``String) (mkConst ``Value) xτ then
+        if e.isAppOfArity ``Ty.substFunDecl 4 && e.appArg! == mkApp3 (mkConst ``Prod.snd [0, 0])
+            (mkConst ``String) (mkConst ``Ty) xτ then
           S? := some e
           todo := []
         else
@@ -322,17 +321,17 @@ def rewriteArgSigs (ctx : Simp.Context) (g : MVarId) : MetaM (Option MVarId) := 
           | .mdata _ b => todo := b :: todo
           | _ => pure ()
     let some S := S? | return none
-    withLocalDeclD `τ (mkConst ``Value) fun τ => do
+    withLocalDeclD `τ (mkConst ``Ty) fun τ => do
       let body' := body.replace fun e => if e == S then some τ else none
       if body'.containsFVar xτ.fvarId! then return none
       let R' ← mkLambdaFVars #[υ, τ] body'
       let F ← mkLambdaFVars #[xτ] S
       let some r ← simpSig? ctx (← mkAppM ``List.map #[F, l]) | return none
       let g' ← mkFreshExprSyntheticOpaqueMVar
-        (mkAppN (mkConst ``List.Forall₂ [0, 0]) #[α, mkConst ``Value, R', υs, r.expr]) (← g.getTag)
+        (mkAppN (mkConst ``List.Forall₂ [0, 0]) #[α, mkConst ``Ty, R', υs, r.expr]) (← g.getTag)
       -- `Forall₂ R' υs (l.map F)`, then `Forall₂ (fun υ xτ => R' υ (F xτ)) υs l`
       let hmap ← mkEqMPR (← mkCongrArg (mkApp4 (mkConst ``List.Forall₂ [0, 0]) α
-        (mkConst ``Value) R' υs) (← r.getProof)) g'
+        (mkConst ``Ty) R' υs) (← r.getProof)) g'
       let pf ← mkAppM ``Iff.mp #[← mkAppOptM ``List.forall₂_map_right_iff
         #[none, none, none, R', F, υs, l], hmap]
       unless ← isDefEq (← inferType pf) ty do return none
@@ -341,7 +340,7 @@ def rewriteArgSigs (ctx : Simp.Context) (g : MVarId) : MetaM (Option MVarId) := 
 
 /-- In the goals `gs` (the premises of a call), the lookup of the callee
     solved first, then every closed instantiated signature type
-    `Value.substFunDecl f_d αs τs τ` rewritten to its value with a dedicated
+    `Ty.substFunDecl f_d αs τs τ` rewritten to its value with a dedicated
     simp set (the general normalization of `bc_solve` is much slower on these
     terms), and the instantiated input types of the arguments computed
     (`rewriteArgSigs`). -/
@@ -399,7 +398,7 @@ def normLftCtxImpl (g : MVarId) : TacticM MVarId := do
     try
       let mut thms : SimpTheorems := {}
       for n in [``extend_eq_extendB, ``addLives_eq_extendB, ``extendConstraints_image_toFinset,
-          ``killSet_eq_killSetB, ``LftCtx.kill] do
+          ``killSet_eq_killSetB, ``LftCtx.killOpt] do
         thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
       let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
       let (r, _) ← Meta.simp Γ₀ ctx
@@ -451,7 +450,7 @@ def normLftCtx (g : MVarId) : TacticM MVarId :=
 def normEnvImpl (g : MVarId) : TacticM MVarId := do
   let some args ← wpBlockArgs? g | return g
   let mut g := g
-  if args[2]!.isAppOf ``LftCtx.killSet then
+  if args[2]!.isAppOf ``LftCtx.kill then
     let [g'] ← runOn g (← `(tactic| refine wpBlock_congr_lftCtx (killSet_eq_killSetB _ _) ?_))
       | throwError "bc: cannot rewrite the lifetime context"
     g := g'
@@ -469,7 +468,7 @@ def normEnvImpl (g : MVarId) : TacticM MVarId := do
           ``addLives_live, ``List.not_mem_nil, ``false_and, ``exists_false,
           ``Finset.filter_false, ``Finset.notMem_empty, ``not_false_eq_true,
           ``Finset.filter_true, ``if_true, ``if_false, ``Option.map_some, ``Option.map_none,
-          ``LftVar.openLft, ``LftVarConstraint.toFree, ``LftVar.toFree?, ``LftVar.ofOpt,
+          ``LftVar.open, ``LftVarConstraint.toFree, ``LftVar.toFree?, ``LftVar.ofOpt,
           ``Option.bind_some, ``Option.bind_none, ``List.map_cons, ``List.map_nil,
           ``List.getElem?_cons_zero, ``List.getElem?_cons_succ, ``ite_true, ``ite_false] do
         thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
@@ -682,7 +681,7 @@ def existentialNames (T_d : Expr) (names : Array String) : TacticM (List (List L
 def rvWith (g : MVarId) (lfts : Array Term) (bot : Bool := false) : TacticM Unit := do
   let rules : List Term ← match lfts with
     | #[α, β] =>
-      if bot then pure [← `(EvalRv.mutBorrow (α := $α) (β := $β) (τ_c := ?τ_c) (τ_p := Value.bot ?τ_c))]
+      if bot then pure [← `(EvalRv.mutBorrow (α := $α) (β := $β) (τ_c := ?τ_c) (τ_p := Ty.bot ?τ_c))]
       else pure [← `(EvalRv.mutBorrow (α := $α) (β := $β)),
         ← `(EvalRv.shrBorrowFresh (α := $α) (β := $β)),
         ← `(EvalRv.shrBorrowBorrow (α := $α) (β := $β)),
@@ -716,23 +715,23 @@ def Env.forget (Ω : Env) (xs : List String) : Env :=
 /-- Remove the dead loans (`⌊∅ mut τ⌋ ↦ τ`, `⌊∅ τ⌋ ↦ τ`), turn the dead
     borrows into `⊥`, and activate the reserved borrows and loans whose
     activation lifetime is dead. -/
-partial def Value.clean : Value → Value
-  | .mutLoan none τ => Value.clean τ
-  | .shrLoan none τ => Value.clean τ
+partial def Ty.clean : Ty → Ty
+  | .mutLoan none τ => Ty.clean τ
+  | .shrLoan none τ => Ty.clean τ
   | .mutBorrow none τ_p τ_c => .bot (.mutBorrow none τ_p τ_c)
   | .shrBorrow none τ => .bot (.shrBorrow none τ)
   | .resBorrow none τ_p β τ_f => .mutBorrow β τ_f τ_p
   | .resLoan none _ _ β τ_f => .mutLoan β τ_f
-  | .tuple τs => .tuple (τs.map Value.clean)
-  | .box τ => .box (Value.clean τ)
-  | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (Value.clean τ_c)
-  | .shrBorrow α τ => .shrBorrow α (Value.clean τ)
-  | .mutLoan α τ => .mutLoan α (Value.clean τ)
-  | .shrLoan α τ => .shrLoan α (Value.clean τ)
-  | .cons T n τs υs => .cons T n τs (υs.map Value.clean)
+  | .tuple τs => .tuple (τs.map Ty.clean)
+  | .box τ => .box (Ty.clean τ)
+  | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (Ty.clean τ_c)
+  | .shrBorrow α τ => .shrBorrow α (Ty.clean τ)
+  | .mutLoan α τ => .mutLoan α (Ty.clean τ)
+  | .shrLoan α τ => .shrLoan α (Ty.clean τ)
+  | .cons T n τs υs => .cons T n τs (υs.map Ty.clean)
   | τ => τ
 
-def Env.clean (Ω : Env) : Env := ⟨Ω.bindings.map fun (x, τ) => (x, Value.clean τ)⟩
+def Env.clean (Ω : Env) : Env := ⟨Ω.bindings.map fun (x, τ) => (x, Ty.clean τ)⟩
 
 /-- `Ω` with every variable but the output variable set to `⊥` (the implicit
     drops before a `return`). -/
@@ -750,7 +749,7 @@ def subtypeToImpl (f : Env → Env) : TacticM Unit := do
   let some Ω ← evalEnv? args[3]! | throwError "bc: cannot evaluate the environment"
   let Ω' ← g.withContext (Term.exprToSyntax (toExpr (f Ω)))
   let gs ← runOn g (← `(tactic|
-    refine wpBlock_directReorg (Ω' := $Ω') (DirectReorg.subtype rfl ?_ ?_) ?_))
+    refine wpBlock_directReorg (Ω' := $Ω') (DirectReorg.subtype rfl (BorrowCheck.BC.Env.Subtype.iff_forall₂.mpr ?_) ?_) ?_))
   match gs with
   | [hsub, hvalid, hwp] =>
     solveTop hsub
@@ -774,7 +773,7 @@ def closeAborts (gs : List MVarId) : TacticM (List MVarId) := do
           let s ← saveState
           try
             let gs' ← runOn g (← `(tactic|
-              exact wpBlock_cons Relation.ReflTransGen.refl wpStmt_abort))
+              exact wpBlock_cons BorrowCheck.BC.Reorg.refl wpStmt_abort))
             closed := gs'.isEmpty
           catch _ => s.restore
     unless closed do out := out ++ [g]
@@ -818,13 +817,13 @@ def lftName (stx : Syntax) : String := stx[1].getId.toString (escape := false)
 
 /-- A type of a hint, elaborated with the declarations `table` of the crate of the
     goal, and evaluated. -/
-def evalHintTy (table : BorrowCheck.BC.Syntax.Table) (stx : Syntax) : TacticM Value := do
+def evalHintTy (table : BorrowCheck.BC.Syntax.Table) (stx : Syntax) : TacticM Ty := do
   let t ← BorrowCheck.BC.Syntax.runTerm stx (BorrowCheck.BC.Syntax.trTy stx) table
-  let e ← Term.elabTerm t (some (mkConst ``Value))
+  let e ← Term.elabTerm t (some (mkConst ``Ty))
   Term.synthesizeSyntheticMVarsNoPostponing
   let e ← instantiateMVars e
   if let some v := Decode.value? e then return v
-  evalClosed Value (mkConst ``Value) e
+  evalClosed Ty (mkConst ``Ty) e
 
 /-- A variable of a hint: a local or an input `x`, or the output `@out`. -/
 syntax bcHintVar := ident <|> ("@" noWs &"out")
@@ -903,7 +902,7 @@ def reorgTo (g : MVarId) (Γj Ωj : Expr) : TacticM MVarId := do
   g := g'
   let Ωs ← g.withContext (Term.exprToSyntax Ωj)
   match ← runOn g (← `(tactic|
-      refine wpBlock_directReorg (Ω' := $Ωs) (DirectReorg.subtype rfl ?_ ?_) ?_)) with
+      refine wpBlock_directReorg (Ω' := $Ωs) (DirectReorg.subtype rfl (BorrowCheck.BC.Env.Subtype.iff_forall₂.mpr ?_) ?_) ?_)) with
   | [hsub, hvalid, hwp] =>
     solveTop hsub
     solveTop hvalid
@@ -917,7 +916,7 @@ def rejoin (g : MVarId) : TacticM Unit := do
   let Γj := Q.getAppArgs[0]!
   let Ωj := Q.getAppArgs[1]!
   let g ← reorgTo g Γj Ωj
-  let gs ← runOn g (← `(tactic| exact wpBlock_nil Relation.ReflTransGen.refl (JoinPost.unit rfl rfl)))
+  let gs ← runOn g (← `(tactic| exact wpBlock_nil BorrowCheck.BC.Reorg.refl (JoinPost.unit rfl rfl)))
   unless gs.isEmpty do throwError "bc: cannot close the branch at the join"
 
 /-- Run `x`, prefixing its failure with the premise `what` it was proving. -/
@@ -1073,7 +1072,7 @@ def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false)
           let mut hbr? := none
           for g' in gs do
             let ty ← instantiateMVars (← g'.getType)
-            if ty.isAppOf ``EnvWrite then hw? := some g'
+            if ty.isAppOf ``Env.Write then hw? := some g'
             else if ty.isAppOf ``WPBlock then hbr? := some g'
             -- the environment of the branch is computed by the write
             else g'.setKind .natural
@@ -1096,7 +1095,7 @@ def leaveFinished : TacticM Unit := do
     let rest := (← getUnsolvedGoals).tail
     let some args ← wpBlockArgs? g | return
     if (← whnfD args[4]!).isAppOf ``List.nil && (← instantiateMVars args[5]!).isAppOf ``SeqPost then
-      let gs ← sides (← runOn g (← `(tactic| apply wpBlock_nil Relation.ReflTransGen.refl)))
+      let gs ← sides (← runOn g (← `(tactic| apply wpBlock_nil BorrowCheck.BC.Reorg.refl)))
       setGoals (gs ++ rest)
       go := gs.length == 1
 
@@ -1125,9 +1124,9 @@ def step (lfts : Array Term) (bot : Bool := false) (exNames : Array String := #[
     rejoin g
   else if b.isAppOf ``List.nil then
     unless lfts.isEmpty do throwError "bc_step: `with` applies to an assignment only"
-    newGoals ← sides (← runOn g (← `(tactic| apply wpBlock_nil Relation.ReflTransGen.refl)))
+    newGoals ← sides (← runOn g (← `(tactic| apply wpBlock_nil BorrowCheck.BC.Reorg.refl)))
   else
-    let [g] ← runOn g (← `(tactic| apply wpBlock_cons Relation.ReflTransGen.refl))
+    let [g] ← runOn g (← `(tactic| apply wpBlock_cons BorrowCheck.BC.Reorg.refl))
       | throwError "bc_step: unexpected goals"
     newGoals ← stmtStep g lfts bot exNames
   setGoals (newGoals ++ rest.tail)
@@ -1262,11 +1261,11 @@ def endLftsImpl (lfts : Array Term) : TacticM Unit := do
       if (← instantiateMVars (← g.getType)).isAppOf c then return g
     throwError "bc_end: missing goal {c}"
   let hctx ← find ``NoOutliveFrozen
-  let hendable ← find ``Endable
+  let hendable ← find ``Env.Endable
   let hend ← find ``Env.EndLifetimes
   let hwp ← find ``WPBlock
   let _ ← runOn hctx (← `(tactic|
-    simp only [NoOutliveFrozen, killSet_eq_killSetB, LftLive]; bc_decide))
+    simp only [NoOutliveFrozen, killSet_eq_killSetB, LftLive, LftFrozen]; bc_decide))
   let [hend] ← runOn hend (← `(tactic| rw [killSet_eq_killSetB]))
     | throwError "bc_end: cannot rewrite the lifetime context"
   solveTop hend
@@ -1327,13 +1326,13 @@ def placeVar? (p : Expr) : MetaM (Option String) := do
   return strLit? (← whnfD (p.getArg! 0))
 
 /-- Evaluate a value, closed after `elimExt`. -/
-def evalValue? (e : Expr) : MetaM (Option Value) := do
+def evalValue? (e : Expr) : MetaM (Option Ty) := do
   let e ← instantiateMVars e
   let e ← if e.hasFVar then elimExt e else pure e
   if e.hasFVar || e.hasMVar then return none
   if let some v := Decode.value? e then return some v
   try
-    return some (← evalClosed Value (mkConst ``Value) e)
+    return some (← evalClosed Ty (mkConst ``Ty) e)
   catch _ => return none
 
 /-- Close an equation `a = b` between closed terms by `Eq.refl`, checked by the
@@ -1370,7 +1369,7 @@ def storageDeadLemma (g : MVarId) (s₁ s₂ : Expr) (n : String) (revive : List
   let some x ← placeVar? rv.appArg! | throwError "bc_storage_dead: not a local"
   let some uk ← placeVar? (s₂.getArg! 0) | throwError "bc_storage_dead: not a local"
   let some Ω ← evalEnv? args[3]! | throwError "bc_storage_dead: cannot evaluate the environment"
-  let (some i, some j, some k) := (Ω.findVarPos x, Ω.findVarPos xk, Ω.findVarPos uk)
+  let (some i, some j, some k) := (Ω.pos x, Ω.pos xk, Ω.pos uk)
     | throwError "bc_storage_dead: unknown variable"
   let (some τx, some vxk, some vuk) := (Ω.lookup i, Ω.lookup j, Ω.lookup k)
     | throwError "bc_storage_dead: unknown variable"
@@ -1512,7 +1511,7 @@ def dropGlueLemma (g : MVarId) (s₁ s₂ : Expr) (n : String) (revive : List St
   let some x := strLit? (← whnfD (p.getArg! 0)) | throwError "bc_drop_glue: not a place"
   let some rk ← placeVar? (s₂.getArg! 0) | throwError "bc_drop_glue: not a local"
   let some Ω ← evalEnv? args[3]! | throwError "bc_drop_glue: cannot evaluate the environment"
-  let (some i, some j, some k) := (Ω.findVarPos x, Ω.findVarPos dk, Ω.findVarPos rk)
+  let (some i, some j, some k) := (Ω.pos x, Ω.pos dk, Ω.pos rk)
     | throwError "bc_drop_glue: unknown variable"
   let (some vx, some vdk, some vrk) := (Ω.lookup i, Ω.lookup j, Ω.lookup k)
     | throwError "bc_drop_glue: unknown variable"
@@ -1554,7 +1553,7 @@ def dropGlueLemma (g : MVarId) (s₁ s₂ : Expr) (n : String) (revive : List St
       let ty ← instantiateMVars (← h.getType)
       let some (_, lhs, rhs) := ty.eq? | throwError "bc_drop_glue: {name}"
       let some v ← evalValue? lhs.appArg! | throwError "bc_drop_glue: cannot evaluate the root"
-      unless ← isDefEq rhs (toExpr (Value.cleanLoan α v)) do throwError "bc_drop_glue: {name}"
+      unless ← isDefEq rhs (toExpr (Ty.cleanLoan α v)) do throwError "bc_drop_glue: {name}"
       unless ← closeByKernelRfl h do throwError "bc_drop_glue: cannot prove {name}"
     | "hout" =>
       let ty ← instantiateMVars (← h.getType)
@@ -1666,20 +1665,20 @@ elab "bc_run" : tactic => do
 /-- `τ` with its outermost structs (the types with a single constructor, reached
     through borrows — the current type of a mutable one —, boxes, tuples and
     constructors) unfolded into their constructor (Subtype-Adt-Cons). -/
-partial def Value.unfoldStructs (D : DeclCtx) : Value → Value
+partial def Ty.unfoldStructs (D : DeclCtx) : Ty → Ty
   | .adt T αs τs =>
     match D.types.find? (·.name == T) with
     | some T_d =>
       -- Subtype-Adt-Struct only unfolds constructors without existential lifetimes
       if T_d.constructors.length == 1 && (T_d.ctorExists 0).isEmpty then
-        .cons T 0 τs (T_d.fieldTypes 0 (αs.map LftVar.toFree?) τs [])
+        .cons T 0 τs (T_d.fieldTypes 0 (αs.map LftVar.toFree?) τs)
       else .adt T αs τs
     | none => .adt T αs τs
-  | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (Value.unfoldStructs D τ_c)
-  | .shrBorrow α τ => .shrBorrow α (Value.unfoldStructs D τ)
-  | .box τ => .box (Value.unfoldStructs D τ)
-  | .tuple τs => .tuple (τs.map (Value.unfoldStructs D))
-  | .cons T n τs υs => .cons T n τs (υs.map (Value.unfoldStructs D))
+  | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (Ty.unfoldStructs D τ_c)
+  | .shrBorrow α τ => .shrBorrow α (Ty.unfoldStructs D τ)
+  | .box τ => .box (Ty.unfoldStructs D τ)
+  | .tuple τs => .tuple (τs.map (Ty.unfoldStructs D))
+  | .cons T n τs υs => .cons T n τs (υs.map (Ty.unfoldStructs D))
   | τ => τ
 
 /-- `bc_unfold x …`: Reorg-Subtype unfolding the outermost structs of the
@@ -1693,7 +1692,7 @@ syntax (name := bcUnfold) "bc_unfold" (ppSpace colGt ident)* : tactic
   let some args ← wpBlockArgs? (← getMainGoal) | throwError "bc_unfold: not a block evaluation goal"
   let D ← evalClosed DeclCtx (mkConst ``DeclCtx) (← elimExt (← instantiateMVars args[0]!))
   subtypeTo fun Ω => ⟨Ω.bindings.map fun (x, τ) =>
-    if xs.isEmpty || xs.contains x then (x, Value.unfoldStructs D τ) else (x, τ)⟩
+    if xs.isEmpty || xs.contains x then (x, Ty.unfoldStructs D τ) else (x, τ)⟩
 
 /-! ### Existential lifetimes -/
 
@@ -1723,10 +1722,10 @@ def setFoldTarget (g : MVarId) (τ τ' : Expr) (hint : Option Syntax) : TacticM 
     unless ← isDefEq τ' (toExpr v) do throwError "bc: cannot fold into the type of the hint"
   | none =>
     let τ ← whnfD (← instantiateMVars τ)
-    unless τ.isAppOfArity ``Value.cons 4 do
+    unless τ.isAppOfArity ``Ty.cons 4 do
       throwError "bc: the folded place does not hold a constructor application{indentExpr τ}"
     let nil ← mkAppOptM ``List.nil #[← mkAppM ``Option #[mkConst ``LftVar]]
-    let v := mkApp3 (mkConst ``Value.adt) (τ.getArg! 0) nil (τ.getArg! 2)
+    let v := mkApp3 (mkConst ``Ty.adt) (τ.getArg! 0) nil (τ.getArg! 2)
     unless ← isDefEq τ' v do throwError "bc: cannot set the folded type"
 
 /-- Prove `Γ ⊢ valid(Ω)` in a context `kill(Γ, Α)`. -/
@@ -1810,12 +1809,13 @@ syntax (name := bcForgetMut) "bc_forget_mut " bc_place (" {" bcForgetFold,* "}")
 
 /-- The projections of `q` below `*p`, as path elements. -/
 def foldPath (p q : Place) : TacticM (List PathElem) := do
-  let pre := p.elems ++ [Proj.deref]
-  unless q.var == p.var && pre.isPrefixOf q.elems do
+  let pre := p.projs ++ [Proj.deref]
+  unless q.var == p.var && pre.isPrefixOf q.projs do
     throwError "bc_forget_mut: the fold place is not below the forgotten borrow"
-  return (q.elems.drop pre.length).map fun
+  return (q.projs.drop pre.length).map fun
     | .deref => PathElem.deref
-    | .field n => PathElem.field n
+    | .tupleField n => PathElem.field n
+    | .consField _ _ f => PathElem.field f
 
 @[tactic bcForgetMut] def evalBcForgetMut : Tactic := fun stx => do
   let g ← getMainGoal
@@ -1838,7 +1838,7 @@ def foldPath (p q : Place) : TacticM (List PathElem) := do
   -- the unknown lists, of known lengths: computed by unification
   let holes (k : Nat) : TacticM Term := do
     let hs ← (List.range k).toArray.mapM fun _ => `(_)
-    `(([$hs,*] : List Value))
+    `(([$hs,*] : List Ty))
   let peTerm (e : PathElem) : TacticM Term := match e with
     | .deref => `(PathElem.deref)
     | .loan => `(PathElem.loan)
@@ -1933,41 +1933,5 @@ def closeWithOneOf (g : MVarId) (hs : List Expr) : MetaM Bool := do
       return true
     s.restore
   return false
-
-/-- `bc_borrow_checks`, `bc_borrow_checks h`, `bc_borrow_checks h using f₁, …`:
-    reduce `𝒟.BorrowChecks` to one block-evaluation goal per function, in the
-    order of the declarations. With `h : X.Externals.BorrowChecks ext`, the
-    external functions are closed by `h`; with `using f₁, …`, the functions
-    are closed by the lemmas `fᵢ : ∀ hwf, f_d.BorrowChecks 𝒟 hwf` (one theorem
-    per function, proved with `bc_function`). -/
-syntax (name := bcBorrowChecks) "bc_borrow_checks" (ppSpace colGt term)?
-  (&" using" term,+)? : tactic
-
-elab_rules : tactic
-  | `(tactic| bc_borrow_checks $[$h]? $[using $fs,*]?) => do
-  let mut hs ← match h with
-    | some h => conjuncts (← elabTerm h none)
-    | none => pure []
-  for f in (fs.map (·.getElems)).getD #[] do
-    hs := hs ++ [← elabTerm f none]
-  let [g] ← runOn (← getMainGoal) (← `(tactic| apply declCtx_borrowChecks_of))
-    | throwError "bc_borrow_checks: unexpected goals"
-  let mut out := #[]
-  for g in ← splitMem g do
-    if ← closeWithOneOf g hs then continue
-    out := out ++ (← runOn g (← `(tactic|
-      (intro hwf
-       refine borrowChecks_of_wp' hwf (by bc_decide) ?_)))).toArray
-  setGoals out.toList
-
-/-- `bc_function`: reduce `∀ hwf, f_d.BorrowChecks 𝒟 hwf` (the borrow-checking
-    of one function, stated as a theorem of its own) to its block-evaluation
-    goal. -/
-elab "bc_function" : tactic => do
-  let rest := (← getUnsolvedGoals).tail
-  let gs ← runOn (← getMainGoal) (← `(tactic|
-    (intro hwf
-     refine borrowChecks_of_wp' hwf (by bc_decide) ?_)))
-  setGoals (gs ++ rest)
 
 end BorrowCheck.BC.Tactics

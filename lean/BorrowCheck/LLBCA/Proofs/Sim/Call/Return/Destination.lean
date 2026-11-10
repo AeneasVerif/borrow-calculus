@@ -26,18 +26,18 @@ private theorem Env.HiddenPinned2W.assign_held {Γ : BC.LftCtx} {Ω₁ : Env} {i
 No rvalue evaluation or reorganization is inserted into this runtime step. -/
 theorem store_held_result
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
+    {Ω : Env} {v : Value} {τ τ_dest : BC.Ty} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned Γ [v] Ω)
     (hheld2 : Env.HeldPinned2 Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
-    (hto : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_dest π_dest)
+    (hto : v.toBC = τ) (hm : τ.Moveable D Δ.toBC)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
-    (hwr : BC.EnvWrite Ω.toBC π_dest τ Ω_r') :
+    (hwr : BC.Env.Write Ω.toBC π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
       Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v] Ω)) ∅ false old ∧
@@ -90,7 +90,7 @@ theorem store_held_result
       obtain ⟨Ω_b, hbot⟩ := writeExists_of_place hp (.bot none τ_dest)
       have hwMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon old (Env.consAnon v Ω_b)) :=
         wf_move_relocate hwf
-          hto_old (.refl rfl) (hto_old ▸ (hw_old.weak hD).toBCWF) (hbot.consAnonList (held := [v]))
+          hto_old (.refl) (hto_old ▸ (hw_old.weak hD).toBCWF) (hbot.consAnonList (held := [v]))
           (Env.UnfoldedPath.consAnonList (held := [v]) hup) (hmut.consAnonList (held := [v])) hnb
       have hwSwapped := hwMoved.swap_heads
       cases hwl with

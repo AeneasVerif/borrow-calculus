@@ -28,8 +28,7 @@ $
   & quad quad n < #dfield($T_d$, "constructors").#kw("length") and \
   & quad quad #dfield(dcons($T_d$, $n$), "fields").#kw("length") = #ov($upsilon_k$).#kw("length") and \
   & quad quad #kw("let") sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset, \
-  & quad quad quad #dat($T_d$, "typeVars", $j$) |-> tau_j,
-    #dconsexistsat($T_d$, $n$, $l$) |-> emptyset} \
+  & quad quad quad #dat($T_d$, "typeVars", $j$) |-> tau_j} \
   & quad quad #kw("in") \
   & quad quad quad forall k. thin jcompat(cal(D), #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), upsilon_k) and \
   & quad forall k. thin #pwellformed($cal(D)$, $Delta$, $upsilon_k$) \
@@ -39,15 +38,15 @@ $
   & quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and #pwellformed($cal(D)$, $Delta$, $tau_c$) \
 #pwellformed($cal(D)$, $Delta$, $#tshrb($alpha^?$, $tau$)$) &::=
   #pwellformed($cal(D)$, $Delta$, $tau$) \
-#pwellformed($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pwellformed($cal(D)$, $Delta$, $tau$) \
-#pwellformed($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) &::=
   #jcompat($cal(D)$, $tau_p$, $tau_f$) and \
   &quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and
     #pwellformed($cal(D)$, $Delta$, $tau_f$) \
+#pwellformed($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
+#pwellformed($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) &::=
   #jcompat($cal(D)$, $tau_p$, $tau_c$) and \

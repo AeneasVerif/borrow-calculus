@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- if b, with the join: 'a live; x ↦ mut_loan 'a Option<u32>,
   -- p ↦ Option<&'a mut u32>
   bc_join with 'a { x : mut_loan 'a Option<u32>, p : Option<&'a mut u32> }

@@ -102,7 +102,7 @@ theorem Copy.layRel {v w : LLBC.Value} (h : LLBC.Copy D v w) : LayRel D v w := b
   | adt hv hw =>
       subst hv hw
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
 
 theorem Copy.plain {v w : LLBC.Value} (h : LLBC.Copy D v w) : Plain w := by
   induction h with
@@ -163,7 +163,7 @@ theorem Copy.layoutWf {v w : LLBC.Value} (h : LLBC.Copy D v w) (hwf : LayoutWf D
 /-- Every shared borrow of a copy comes from a shared borrow of the source, along
     fields and shared-loan contents. -/
 theorem Copy.sb_bwd {v w : LLBC.Value} (h : LLBC.Copy D v w) :
-    ∀ {X : LLBC.PathElems} {ℓ : LLBC.LoanId} {τ' : BC.Value},
+    ∀ {X : LLBC.PathElems} {ℓ : LLBC.LoanId} {τ' : BC.Ty},
       LLBC.Read w X (.shrBorrow ℓ τ') →
       ∃ X' τ, LLBC.Read v X' (.shrBorrow ℓ τ) ∧ BC.Compat D τ τ' ∧
         ∀ e ∈ X', e ≠ LLBC.PathElem.cycle := by
@@ -323,7 +323,7 @@ theorem read_lit_inv {lv : BC.Literal.Val} {X : LLBC.PathElems} {x : LLBC.Value}
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
   | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
 
-theorem read_fnPtr_inv {f : String} {τs : List BC.Value} {X : LLBC.PathElems}
+theorem read_fnPtr_inv {f : String} {τs : List BC.Ty} {X : LLBC.PathElems}
     {x : LLBC.Value} (h : LLBC.Read (.fnPtr f τs) X x) : X = [] ∧ x = .fnPtr f τs := by
   cases h with
   | base hX hx => exact ⟨hX, hx⟩
@@ -362,13 +362,13 @@ theorem VInv.pushLit {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp 
   obtain ⟨σ, hn⟩ := h.nInv
   refine h.push hn (.lit rfl) (.intro ⟨lv.toType, by simp [LLBC.Value.layout]⟩
     (fun _ hu => by cases hu) trivial) (fun _ => .literal rfl rfl rfl ⟨lv.toType, lv.toType,
-      by simp [Value.layout], by simp [LLBC.Value.layout], .refl rfl⟩)
+      by simp [Value.layout], by simp [LLBC.Value.layout], .refl⟩)
     (fun _ _ _ hr => by cases (read_lit_inv hr).2) (fun _ _ _ hr => by cases (read_lit_inv hr).2)
     (by simp)
 
 /-- Pushing a function pointer to a declared function. -/
 theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp Hv Ω_p Ω)
-    {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} (hf : D.HasFunDecl f f_d)
+    {f : String} {f_d : BC.FunDecl} {τs : List BC.Ty} (hf : D.HasFunDecl f f_d)
     (hlen : τs.length = f_d.typeVars.length) :
     ∃ φ, φ ∉ Hv.dom ∧ VInv D S tmp (Hv.update φ (.value (.fnPtr f τs)))
       (.binding tmp φ :: Ω_p) (Ω.cons (.named tmp) (.fnPtr f τs)) := by
@@ -384,7 +384,7 @@ theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tm
     rw [hf]
     rfl
   refine h.push hn (.fnPtr rfl) (.intro ⟨_, hlr⟩ (fun _ hu => by cases hu) ⟨f_d, hf, hlen⟩)
-    (fun _ => .fnPtr rfl rfl rfl ⟨_, _, hll, hlr, .refl rfl⟩)
+    (fun _ => .fnPtr rfl rfl rfl ⟨_, _, hll, hlr, .refl⟩)
     (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
     (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
     (by simp)
@@ -441,7 +441,7 @@ theorem EvalOp.simV
       subst hop hv hΩ
       intro m Hv Ω_p hvi _
       obtain ⟨φ, hφ, hvi'⟩ := hvi.pushLit _
-      exact ⟨_, φ, .lit rfl rfl, hφ, hvi'⟩
+      exact ⟨_, φ, .literal rfl rfl, hφ, hvi'⟩
   | @tuple Ω₀ Ω₀' op' v' ops vs hop hv hops ih =>
       subst hop hv
       intro m Hv Ω_p hvi hx
@@ -451,7 +451,8 @@ theorem EvalOp.simV
       obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi'⟩ := ih hvi hx
       obtain ⟨φ, hφ, hvi''⟩ := VInv.merge hvi' (hl.trans hvs.symm) (hφl.trans hvs.symm) hfr hnd
         (.inl ⟨rfl, rfl⟩) trivial
-      exact ⟨.tuple vs_l, φ, .tuple rfl rfl hl.symm (fun i hi => hev i hi (by omega)), hφ, hvi''⟩
+      exact ⟨.tuple vs_l, φ, .tuple rfl rfl rfl hl.symm (fun i hi => hev i hi (by omega)), hφ,
+        hvi''⟩
   | @cons Ω₀ Ω₀' op' v' T n T_d τs τ_f ops vs hop hdecl hn hτs hops hτf hlen hcomp hv ih =>
       subst hop hv hτf
       intro m Hv Ω_p hvi hx
@@ -461,7 +462,7 @@ theorem EvalOp.simV
       obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi'⟩ := ih hvi hx
       have hroot := hvi'.pendRoots (hl.trans hvs.symm) (hφl.trans hvs.symm) hnd
       have hcomp' : ∀ k (hk : k < vs_l.length),
-          vs_l[k].Compatible D ((T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n))[k]'(by omega)) := by
+          vs_l[k].Compatible D ((T_d.fieldTypes n T_d.emptyLftArgs τs)[k]'(by omega)) := by
         intro k hk
         have hk' : k < vs.length := by omega
         obtain ⟨τ_l, τ_r, hτl, hτr, hc₁⟩ := (hroot k hk').1
@@ -477,8 +478,11 @@ theorem EvalOp.simV
       have hfl : vs.length = (T_d.ctor n).types.length := by
         simpa [BC.TypeDecl.fieldTypes] using hlen
       have htypes := BC.Constructor.length_types (T_d.ctor n)
-      exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hτs.symm hl.symm (by omega)
-        (fun i hi => hev i hi (by omega)) rfl (by omega) hcomp' rfl, hφ, hvi''⟩
+      exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hτs.symm rfl hl.symm (by omega)
+        (fun i hi => hev i hi (by omega)) rfl
+        (fun k hk => by
+          simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types] using hcomp' k (by omega))
+        rfl, hφ, hvi''⟩
   | @eval Ω₀ Ω₀' ops vs Ωs henvs h0 hlast hvalues hall ih =>
       rename_i m Hv Ω_p hvi hx
       have key : ∀ j (hj : j ≤ ops.length), ∃ vs_l φs, vs_l.length = j ∧ φs.length = j ∧

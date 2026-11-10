@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.ExecutionState
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -199,6 +200,14 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
       exact ⟨ρ', he, .enterVirtualBottom hv hp'⟩
+  | enterDeadMutBorrow hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterDeadMutBorrow hv hp'⟩
+  | enterDeadShrBorrow hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterDeadShrBorrow hv hp'⟩
   | fieldTuple hv hg hP hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.field _]) (by rw [boxedHeadPath_append, hρ])
@@ -314,7 +323,7 @@ theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
   ⟨h.1.popFrame, Env.ClosedCycles.popFrame h.2⟩
 
 theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (h : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=

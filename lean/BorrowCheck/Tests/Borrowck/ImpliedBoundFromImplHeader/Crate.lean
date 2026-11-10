@@ -77,7 +77,7 @@ crate BorrowCheck.Tests.Borrowck.ImpliedBoundFromImplHeader begin
     _r0 = outlives::<'static, '_0, T>();
     match _r0 {
       Result::Ok => {
-        _1 = move _r0.0;
+        _1 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

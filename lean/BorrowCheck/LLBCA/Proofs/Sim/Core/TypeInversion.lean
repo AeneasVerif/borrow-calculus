@@ -11,7 +11,7 @@ open BorrowCheck.BC (LftCtx)
 /-- Exact reserved runtime origins, kept separate from ordinary hidden loans.
     This proof-only inversion alternative retains both the physical family
     and the functional image; it imposes no new semantic restriction. -/
-def Value.ReservedImage (v : Value) (τ : BC.Value) : Prop :=
+def Value.ReservedImage (v : Value) (τ : BC.Ty) : Prop :=
   v.toBC = τ ∧
     match v with
     | .resLoan .. | .resBorrow .. | .activatedResLoan ..
@@ -22,7 +22,7 @@ def Value.ReservedImage (v : Value) (τ : BC.Value) : Prop :=
     future image. The remaining reserved origins have these exact outer BC
     constructors; in particular their ordinary loan observer is nonempty. -/
 theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Ty}
     (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hal : v.AllValidLifetimes Γ) :
     (∃ α p c β f, τ = .resLoan α p c β f) ∨
@@ -61,7 +61,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 /-- Plain observations cannot come from a reserved runtime origin once the
     actual source WF and liveness are available. This includes empty ML. -/
 theorem Value.ReservedImage.not_plain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Ty}
     (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hal : v.AllValidLifetimes Γ)
     (hplain : match τ with
@@ -78,13 +78,13 @@ theorem Value.ReservedImage.not_plain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     exact hplain
 
 /-- A hidden mutable loan whose functional image is the supplied BC value. -/
-def Value.HiddenMutLoan (v : Value) (τ : BC.Value) : Prop :=
-  ∃ (ℓ : LoanId) (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+def Value.HiddenMutLoan (v : Value) (τ : BC.Ty) : Prop :=
+  ∃ (ℓ : LoanId) (α₀ α : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
     v = .mutLoan false ℓ α₀ α τ_f τs ∧ latestFuture τ_f τs = τ
 
 /-- Well-formedness and liveness exclude a hidden ordinary mutable loan. -/
 theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Ty}
     (h : v.HiddenMutLoan τ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hal : v.AllValidLifetimes Γ) :
@@ -93,31 +93,31 @@ theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   exact (hwf.2.1 rfl).not_live hal.2.1
 
 /-- A hidden cyclic mutable loan with the supplied functional image. -/
-def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
-  ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Value)
-    (τs : List BC.Value), v = .cyclicMutLoan false ℓ Α_c α τ_f τs ∧ latestFuture τ_f τs = τ
+def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Ty) : Prop :=
+  ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Ty)
+    (τs : List BC.Ty), v = .cyclicMutLoan false ℓ Α_c α τ_f τs ∧ latestFuture τ_f τs = τ
 
 private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Ty}
     (h : v.HiddenCyclicMutLoan τ)
     (hwf : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) :
-    ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (τ_f : BC.Value) (τs : List BC.Value),
+    ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (τ_f : BC.Ty) (τs : List BC.Ty),
       v = .cyclicMutLoan false ℓ Α_c none τ_f τs ∧ latestFuture τ_f τs = τ := by
   obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, hlatest⟩ := h
   cases α with
   | none => exact ⟨ℓ, Α_c, τ_f, τs, rfl, hlatest⟩
-  | some a => exact absurd hal.1 (hwf.1 rfl).not_live
+  | some a => exact absurd (BC.LftValid_some.mp hal.1) (hwf.1 rfl).not_live
 
 /-- A hidden shared loan exposes its payload's total functional image. -/
-def Value.HiddenShrLoan (v : Value) (τ : BC.Value) : Prop :=
+def Value.HiddenShrLoan (v : Value) (τ : BC.Ty) : Prop :=
   ∃ (ℓ : LoanId) (α : Option Lifetime) (v_inner : Value),
     v = .shrLoan false ℓ α v_inner ∧ v_inner.toBC = τ
 
 /-- A value whose top-level function pointer (if any) has a function-pointer
     shaped visible type; implied by well-formedness (`Value.WellFormed`). -/
 def Value.FnPtrShaped (v : Value) : Prop :=
-  ∀ (f : String) (τs : List BC.Value) (τ_fn τ_fn_0 : BC.Value),
+  ∀ (f : String) (τs : List BC.Ty) (τ_fn τ_fn_0 : BC.Ty),
     v = .fnPtr f τs τ_fn τ_fn_0 → ∃ n C τs' τ', τ_fn = .fnPtr n C τs' τ'
 
 theorem Value.WellFormed.fnPtrShaped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -134,19 +134,19 @@ theorem Value.FnPtrShaped.of_childAt {v c : Value} {e : PathElem}
   subst hv
   simp [Value.childAt] at h
 
-private def structuralHead : BC.Value → Bool
+private def structuralHead : BC.Ty → Bool
   | .box _ | .tuple _ | .cons .. | .mutBorrow .. | .shrBorrow ..
   | .mutLoan .. | .shrLoan .. => true
   | _ => false
 
 private theorem fnPtr_visible_structural_absurd {v : Value} {f : String}
-    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hfn : v.FnPtrShaped)
     (hv : v = .fnPtr f τs τ_fn τ_fn_0) (hhead : structuralHead τ_fn = true) : False := by
   obtain ⟨n, C, τs', τ', rfl⟩ := hfn f τs τ_fn τ_fn_0 hv
   simp [structuralHead] at hhead
 
-theorem toBC_box_inv {v : Value} {τ : BC.Value}
+theorem toBC_box_inv {v : Value} {τ : BC.Ty}
     (hfn : v.FnPtrShaped) (h : v.toBC = .box τ) :
     (∃ v', v = .box v' ∧ v'.toBC = τ) ∨
     v.HiddenMutLoan (.box τ) ∨
@@ -159,7 +159,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     cases he
   case box =>
     intro inner image hv hinner hτ
-    cases BC.Value.box.inj hτ
+    cases BC.Ty.box.inj hτ
     exact Or.inl ⟨inner, hv, hinner⟩
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
@@ -189,7 +189,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
 /-- Raw constructor inversion retains the optional lifetime list, which
     conversion ignores. Only a separate WF premise forces that list to None. -/
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
-    {τs μs : List BC.Value}
+    {τs μs : List BC.Ty}
     (hfn : v.FnPtrShaped) (h : v.toBC = .cons T n τs μs) :
     (∃ (αs? : Option AdtHeader) (vs : List Value) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool),
       v = .adt T n true αs? τs vs ηs ζ φ ∧
@@ -206,7 +206,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     cases he
   case cons =>
     intro T' n' αs' τs' vs ηs ζ φ fields hv hlen hfields hτ
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj hτ
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Ty.cons.inj hτ
     exact Or.inl ⟨αs', vs, ηs, ζ, φ, hv, hlen, fun k hk _ => hfields k hk⟩
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
@@ -233,7 +233,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     intros
     simp only [reduceCtorEq] at *
 
-theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
+theorem toBC_tuple_inv {v : Value} {τs : List BC.Ty}
     (hfn : v.FnPtrShaped) (h : v.toBC = .tuple τs) :
     (∃ vs, v = .tuple vs ∧
       vs.length = τs.length ∧
@@ -249,7 +249,7 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     cases he
   case tuple =>
     intro vs fields hv hτ hlen hfields
-    cases BC.Value.tuple.inj hτ
+    cases BC.Ty.tuple.inj hτ
     exact Or.inl ⟨vs, hv, hlen, fun i hi _ => hfields i hi⟩
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
@@ -277,10 +277,10 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     simp only [reduceCtorEq] at *
 
 theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
-    {τ_p τ_c : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutBorrow α τ_p τ_c) :
+    {τ_p τ_c : BC.Ty} (hfn : v.FnPtrShaped) (h : v.toBC = .mutBorrow α τ_p τ_c) :
     (∃ ℓ α₀ τ_p₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
-    (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
+    (∃ τ_p_0 τ_c_0 v?, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) ∨
     (∃ ℓ Α_c τ_p_0 τ_c_0 v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
     (∃ ℓ α₀ τ_p_0 v_c, v = .pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
@@ -293,25 +293,25 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     cases he
   case mutBorrow =>
     intro ℓ α₀ α' promise₀ promise inner current hv hinner hτ
-    obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
+    obtain ⟨hα, rfl, rfl⟩ := BC.Ty.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
     exact Or.inl ⟨ℓ, α₀, promise₀, inner, hv, hinner⟩
   case deadMutBorrow =>
-    intro α' promise₀ promise current₀ current hv hτ
-    obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
+    intro α' promise₀ promise current₀ current v? hv hτ
+    obtain ⟨hα, rfl, rfl⟩ := BC.Ty.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
-    exact Or.inr (Or.inl ⟨promise₀, current₀, hv⟩)
+    exact Or.inr (Or.inl ⟨promise₀, current₀, v?, hv⟩)
   case cyclicMutBorrow =>
     intro ℓ Α_c α' promise₀ promise current₀ current inner hv hτ
-    obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
+    obtain ⟨hα, rfl, rfl⟩ := BC.Ty.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, promise₀, current₀, inner, hv⟩))
   case pinnedMutBorrow =>
     intro ℓ α₀ β_c promise₀ promise current inner hv hτ
-    obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
+    obtain ⟨hα, rfl, rfl⟩ := BC.Ty.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, promise₀, inner, hv⟩)))
@@ -341,7 +341,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     simp only [reduceCtorEq] at *
 
 theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
-    {τ : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutLoan α τ) :
+    {τ : BC.Ty} (hfn : v.FnPtrShaped) (h : v.toBC = .mutLoan α τ) :
     (∃ ℓ α₀ α' τ_f τs,
       v = .mutLoan true ℓ α₀ α' τ_f τs ∧
       α = some (.free α') ∧ latestFuture τ_f τs = τ) ∨
@@ -363,20 +363,20 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
     cases he
   case mutLoanVisible =>
     intro ℓ α₀ α' τ_f τs hv hτ
-    obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
+    obtain ⟨hα, hfuture⟩ := BC.Ty.mutLoan.inj hτ
     exact Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hα, hfuture.symm⟩
   case cyclicMutLoanVisible =>
     intro ℓ Α_c α' τ_f τs hv hτ
-    obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
+    obtain ⟨hα, hfuture⟩ := BC.Ty.mutLoan.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt] at hα
     exact Or.inr (Or.inl ⟨ℓ, Α_c, α', τ_f, τs, hv, hα, hfuture.symm⟩)
   case virtualMutLoan =>
     intro α₀ α' inner τ_f τs hv hτ
-    obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
+    obtain ⟨hα, hfuture⟩ := BC.Ty.mutLoan.inj hτ
     exact Or.inr (Or.inr (Or.inl ⟨α₀, α', inner, τ_f, τs, hv, hα, hfuture.symm⟩))
   case fakeMutLoan =>
     intro α' inner image hv hinner hτ
-    obtain ⟨hα, rfl⟩ := BC.Value.mutLoan.inj hτ
+    obtain ⟨hα, rfl⟩ := BC.Ty.mutLoan.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt] at hα
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α', inner, hv, hα, hinner⟩)))
   case mutLoanHidden =>
@@ -405,7 +405,7 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
     simp only [reduceCtorEq] at *
 
 theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
-    {τ : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrLoan α τ) :
+    {τ : BC.Ty} (hfn : v.FnPtrShaped) (h : v.toBC = .shrLoan α τ) :
     (∃ ℓ v_inner, v = .shrLoan true ℓ α v_inner ∧ v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.shrLoan α τ) ∨
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
@@ -417,7 +417,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     cases he
   case shrLoanVisible =>
     intro ℓ α' inner image hv hinner hτ
-    obtain ⟨hα, rfl⟩ := BC.Value.shrLoan.inj hτ
+    obtain ⟨hα, rfl⟩ := BC.Ty.shrLoan.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
     exact Or.inl ⟨ℓ, inner, hv, hinner⟩
@@ -449,7 +449,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
 /-- `toBC_shrLoan_inv` for a BC lifetime that is not known to be free: a
     visible shared loan's lifetime is the coercion of an LLBCα lifetime. -/
 theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
-    {τ : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrLoan α τ) :
+    {τ : BC.Ty} (hfn : v.FnPtrShaped) (h : v.toBC = .shrLoan α τ) :
     (∃ α', α = BC.LftVar.ofOpt α' ∧
       ∃ ℓ v_inner, v = .shrLoan true ℓ α' v_inner ∧ v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.shrLoan α τ) ∨
@@ -462,7 +462,7 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
     cases he
   case shrLoanVisible =>
     intro ℓ α' inner image hv hinner hτ
-    obtain ⟨hα, rfl⟩ := BC.Value.shrLoan.inj hτ
+    obtain ⟨hα, rfl⟩ := BC.Ty.shrLoan.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt] at hα
     exact Or.inl ⟨α', hα, ℓ, inner, hv, hinner⟩
   case mutLoanHidden =>
@@ -491,9 +491,9 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
     simp only [reduceCtorEq] at *
 
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
-    {τ_b : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrBorrow α τ_b) :
+    {τ_b : BC.Ty} (hfn : v.FnPtrShaped) (h : v.toBC = .shrBorrow α τ_b) :
     (∃ ℓ α₀ τ₀, v = .shrBorrow ℓ α₀ τ₀ α τ_b) ∨
-    (∃ τ_b_0, v = .deadShrBorrow α τ_b_0 τ_b) ∨
+    (∃ τ_b_0 v?, v = .deadShrBorrow α τ_b_0 τ_b v?) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) := by
@@ -504,16 +504,16 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     cases he
   case shrBorrow =>
     intro ℓ α₀ τ₀ α' image hv hτ
-    obtain ⟨hα, rfl⟩ := BC.Value.shrBorrow.inj hτ
+    obtain ⟨hα, rfl⟩ := BC.Ty.shrBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
     exact Or.inl ⟨ℓ, α₀, τ₀, hv⟩
   case deadShrBorrow =>
-    intro α' image₀ image hv hτ
-    obtain ⟨hα, rfl⟩ := BC.Value.shrBorrow.inj hτ
+    intro α' image₀ image v? hv hτ
+    obtain ⟨hα, rfl⟩ := BC.Ty.shrBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
-    exact Or.inr (Or.inl ⟨image₀, hv⟩)
+    exact Or.inr (Or.inl ⟨image₀, v?, hv⟩)
   case mutLoanHidden =>
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩))

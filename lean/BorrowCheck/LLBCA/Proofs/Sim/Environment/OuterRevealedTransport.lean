@@ -160,7 +160,7 @@ theorem Write.forgetSourceAt_none_cons {y nv x : Value} {e : PathElem} {S : Path
 /-- A write strictly below a mutable borrow leaves a mutable borrow. -/
 theorem Write.mutBorrow_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     (h : Write y (e :: S) nv x) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hy : y = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hy : y = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     ∃ w', x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w' := by
   subst hy
   cases h with
@@ -257,7 +257,7 @@ theorem Write.forgetFreeAlong_back_swap {n nv : Value}
     the source whose BC view satisfies `Q` has an image at the same path whose BC view satisfies
     `Q`, given that the writes at and below an ancestor-or-self of the written path carry `Q`
     (`hpre`). -/
-theorem Write.read_fwd_swap_of {Q : BC.Value → Prop} {v v' n nv w : Value} {P R : PathElems}
+theorem Write.read_fwd_swap_of {Q : BC.Ty → Prop} {v v' n nv w : Value} {P R : PathElems}
     (hw : Write v P nv v') (hr : Read v P n) (hchild : ∀ e, nv.childAt e = n.childAt e)
     (hpre : ∀ T x x', P = R ++ T → Read v R x → Write x T nv x' → Q x.toBC → Q x'.toBC)
     (hrw : Read v R w) (hq : Q w.toBC) :

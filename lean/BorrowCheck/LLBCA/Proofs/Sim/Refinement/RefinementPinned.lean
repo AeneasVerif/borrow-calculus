@@ -31,40 +31,40 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hinit : v'.initLfts ⊆ v.initLfts)
     (hvis : ∀ {P : PathElems}, v.VisibleAlong P → v'.VisibleAlong P)
-    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
       {c' : Value}, Read v' P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c') →
       ∃ c, Read v P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) ∧
         ∀ τ, HasType D Δ (Env.hctx Γ Ω) ∅ c τ →
           HasType D Δ (Env.hctx Γ Ω) ∅ c' τ)
-    (hml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
-      {τs : List BC.Value}, Read v P (.mutLoan vis ℓ α₀ α τ_f τs) →
+    (hml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+      {τs : List BC.Ty}, Read v P (.mutLoan vis ℓ α₀ α τ_f τs) →
       ∃ τs', Read v' P (.mutLoan vis ℓ α₀ α τ_f τs'))
     (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {c' : Value},
+      {τ_p_0 τ_p : BC.Ty} {c' : Value},
       Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') →
       (∀ x, b = .named x → ¬ v'.VisibleAlong P) →
       ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧
         ((α = none ∨ ∃ (Q : PathElems) (k : Nat) (S : PathElems) (T : String) (n : Nat)
-            (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+            (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
             (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
             P = Q ++ .field k :: S ∧ Read v' Q (.adt T n false αs τs υs ηs ζ φ)) →
           HasType D Δ (Env.hctx Γ Ω) ∅ c τ_p →
           HasType D Δ (Env.hctx Γ Ω) ∅ c' τ_p) ∧
-        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ c τ_p →
-          HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ c' τ_p))
+        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ c τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ c' τ_p))
     (hadt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader}
-      {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {τs : List BC.Ty} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool}, Read v P (.adt T n false αs τs cs ηs ζ φ) → ηs ≠ [] →
-      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (cs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         Read v' P (.adt T' n' false αs' τs' cs' ηs ζ' φ'))
     (hadtb : ∀ {Q : PathElems} {k : Nat} {S : PathElems} {T : String} {n : Nat}
-      {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value} {α₀ : Lifetime},
       Read v' Q (.adt T n false αs τs υs ηs ζ φ) → v'.VisibleAlongUpToFolded Q → α₀ ∉ ηs →
       υs[k]? = some υ → υ.VisibleAlong S →
       ∃ (Q' : PathElems) (k' : Nat) (S' : PathElems) (T' : String) (n' : Nat)
-        (αs' : Option AdtHeader) (τs' : List BC.Value)
+        (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool)
         (υ' : Value),
         Q ++ .field k :: S = Q' ++ .field k' :: S' ∧
@@ -153,8 +153,8 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     · rw [hgetne hne] at hu
       exact ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, ⟨x, u, hu, hvu⟩, hr₀, hη, hυ,
         hvυ⟩
-  have hmlT : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
-      {τs : List BC.Value}, EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
+  have hmlT : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+      {τs : List BC.Ty}, EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
       ∃ τs', EnvRead (Ω.update i v') π (.mutLoan vis ℓ α₀ α τ_f τs') := by
     intro π vis ℓ α₀ α τ_f τs hr
     rcases Classical.em (π.pos = i) with hpi | hpi
@@ -224,7 +224,7 @@ private theorem Option.Rel.exists_of_some {α β : Type} {R : α → β → Prop
   | some h => exact ⟨_, rfl, h⟩
 
 theorem InitialViews.pinnedMutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
     (h : InitialViews D Δ Γ r (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c')) :
     ∃ c, r = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c ∧ InitialViews D Δ Γ c c' := by
   unfold InitialViews at h
@@ -235,12 +235,12 @@ theorem InitialViews.pinnedMutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 => exact ⟨c', h, InitialViews.refl c'⟩
+  case h_20 => exact ⟨c', h, InitialViews.refl c'⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
 
 theorem InitialViews.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (h : InitialViews D Δ Γ r (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) :
     ∃ c, r = .mutBorrow ℓ α₀ α τ_p_0 τ_p c ∧ InitialViews D Δ Γ c c' := by
   unfold InitialViews at h
@@ -251,20 +251,20 @@ theorem InitialViews.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 => exact ⟨c', h, InitialViews.refl c'⟩
+  case h_20 => exact ⟨c', h, InitialViews.refl c'⟩
   case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
 
 theorem InitialViews.mutLoan_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {s : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} (h : InitialViews D Δ Γ (.mutLoan vis ℓ α₀ α τ_f τs) s) :
+    {s : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (h : InitialViews D Δ Γ (.mutLoan vis ℓ α₀ α τ_f τs) s) :
     s = .mutLoan vis ℓ α₀ α τ_f τs := by
   unfold InitialViews at h
   exact h.symm
 
 theorem InitialViews.adt_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {s : Value} {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {cs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : InitialViews D Δ Γ (.adt T n cons αs τs cs ηs ζ φ) s) :
     ∃ ds, s = .adt T n cons αs τs ds ηs ζ φ ∧ InitialViewsList D Δ Γ cs ds := by
   unfold InitialViews at h
@@ -275,9 +275,9 @@ theorem InitialViews.adt_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 => exact ⟨cs, h.symm, InitialViewsList.refl cs⟩
+  case h_20 => exact ⟨cs, h.symm, InitialViewsList.refl cs⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
 
 private theorem Option.Rel.exists_of_some_right {α β : Type} {R : α → β → Prop} {a : Option α}
     {b : β} (h : Option.Rel R a (some b)) : ∃ x, a = some x ∧ R x b := by
@@ -291,7 +291,7 @@ theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     ∃ d, w.visibleChildAt e = some d ∧ InitialViews D Δ Γ c d := by
   unfold InitialViews at h
   split at h
-  case h_18 =>
+  case h_20 =>
       cases h
       exact ⟨c, hc, InitialViews.refl c⟩
   case h_2 =>
@@ -372,7 +372,7 @@ theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
               subst hc
               exact ⟨_, rfl, hr⟩
           | _ => simp [Value.visibleChildAt] at hc
-  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 =>
+  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 | h_18 | h_19 =>
       simp [Value.visibleChildAt] at hc
 
 theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -381,7 +381,7 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     ∃ c, v.visibleChildAt e = some c ∧ InitialViews D Δ Γ c d := by
   unfold InitialViews at h
   split at h
-  case h_18 =>
+  case h_20 =>
       cases h
       exact ⟨d, hd, InitialViews.refl d⟩
   case h_2 =>
@@ -462,7 +462,7 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
               subst hd
               exact ⟨_, rfl, hr⟩
           | _ => simp [Value.visibleChildAt] at hd
-  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 =>
+  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 | h_18 | h_19 =>
       simp [Value.visibleChildAt] at hd
 
 /-- The children entered by paths visible up to folded values have the same domain, and are
@@ -508,7 +508,7 @@ theorem InitialViews.upToFoldedChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       cases e with
       | ifThenElse => exact .some h.2
       | var | deref | loan | cycle | bot | field => exact .none
-  case h_18 =>
+  case h_20 =>
       cases h
       cases v.upToFoldedChildAt e with
       | none => exact .none
@@ -551,7 +551,7 @@ theorem InitialViews.visibleAlong_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 theorem InitialViews.adt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {r : Value} {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {ds : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {ds : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : InitialViews D Δ Γ r (.adt T n cons αs τs ds ηs ζ φ)) :
     ∃ cs, r = .adt T n cons αs τs cs ηs ζ φ ∧ InitialViewsList D Δ Γ cs ds := by
   unfold InitialViews at h
@@ -562,9 +562,9 @@ theorem InitialViews.adt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 => exact ⟨ds, h, InitialViewsList.refl ds⟩
+  case h_20 => exact ⟨ds, h, InitialViewsList.refl ds⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
 
 /-! ### Current views -/
 
@@ -675,13 +675,14 @@ theorem CurrentViewSpine.of_write {Γ : BC.LftCtx} {v v' new w : Value} {Pi : Pa
   | var hv hPi hout hw ih | cyclicMutBorrow hv hPi hout hw ih
   | pinnedMutBorrow hv hPi hout hw ih | virtualMutLoan hv hPi hout hw ih
   | bot hv hPi hout hw ih | activatedResBorrow hv hPi hout hw ih
+  | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | cyclicResLoan hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 
 /-- A shared borrow has no children. -/
-theorem Read.shrBorrow_inv {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value}
+theorem Read.shrBorrow_inv {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Ty}
     {α : Option Lifetime} {S : PathElems} {r : Value}
     (h : Read (.shrBorrow ℓ α₀ τ₀ α τ) S r) : S = [] ∧ r = .shrBorrow ℓ α₀ τ₀ α τ := by
   cases S with
@@ -693,7 +694,7 @@ theorem Read.shrBorrow_inv {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Valu
 /-- Along a current-view write, a source value read off the spine and without visible
     children, other than the shared borrow, is kept. -/
 theorem CurrentViewSpine.read_kept {Γ : BC.LftCtx} {v v' x : Value} {Pi P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
     (hr : Read v P x) (hxw : x ≠ .shrBorrow ℓ α₀ τ₀ α τ)
@@ -718,7 +719,7 @@ theorem CurrentViewSpine.read_kept {Γ : BC.LftCtx} {v v' x : Value} {Pi P : Pat
 /-- Along a current-view write, a target value without visible children, other than the
     written shared borrow, was already in the source. -/
 theorem CurrentViewSpine.read_back_kept {Γ : BC.LftCtx} {v v' x : Value} {Pi P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
     (hr : Read v' P x) (hxw : x ≠ .shrBorrow ℓ α₀ τ₀ α τ')
@@ -856,12 +857,12 @@ theorem Forgettable.visibleChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (Forgettable-MutableBorrow). -/
 theorem Forgettable.spine_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γs Γ : BC.LftCtx}
     {w c : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} :
+    {τ_p_0 τ_p : BC.Ty} :
     ∀ {R : PathElems} {v : Value} {Α : BC.LftSet} {inside : Bool},
     Forgettable D Δ Γ Α inside v →
     (∀ {Q : PathElems} {x : Value}, Read v Q x → ∃ Α' a, x.WellFormed D Δ Γ Α' a) →
     CurrentViewSpine Γs v (R ++ S) w → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) →
-    BC.Subtype D Δ.toBC (Γ.kill α) ∅ c.toBC τ_p
+    BC.Subtype D Δ.toBC (Γ.killOpt α) ∅ c.toBC τ_p
   | [], v, Α, inside, hf, _, _, hr => by
       have hv := Read.det hr (.base rfl rfl)
       subst hv
@@ -892,7 +893,7 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsV1 D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillStepsV1 D Δ Γ (Ω.update i v') := by
-  have hty : ∀ {Γ' : BC.LftCtx} {c c' : Value} {τ : BC.Value}, LLBCA.InitialViews D Δ Γs c c' →
+  have hty : ∀ {Γ' : BC.LftCtx} {c c' : Value} {τ : BC.Ty}, LLBCA.InitialViews D Δ Γs c c' →
       HasType D Δ Γ' ∅ c τ → HasType D Δ Γ' ∅ c' τ := by
     intro Γ' c c' τ hcc ht
     unfold HasType at ht ⊢
@@ -932,7 +933,7 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     of an anonymous one (Forgettable-MutableBorrow). -/
 theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hD : D.WellFormed) (hget : Ω.bindings[i]? = some (b, v))
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
@@ -1016,7 +1017,7 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 /-- A folded value without existential lifetimes hides no lifetime. -/
 theorem Value.WellFormed.adt_hidden_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n false αs τs vs ηs ζ φ).WellFormed D Δ Γ Α allowDead)
     (hd : D.HasTypeDecl T T_d) (hex : T_d.ctorExists n = []) : ηs = [] := by
@@ -1149,7 +1150,7 @@ theorem CyclicRepr.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {v w d : Value} {e : PathElem} (h : CyclicRepr D Δ Γ v w)
     (hd : w.visibleChildAt e = some d) :
     (∃ c, v.visibleChildAt e = some c ∧ CyclicRepr D Δ Γ c d) ∨
-      ∃ (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+      ∃ (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
         (cs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat)
         (c : Value) (T_d : BC.TypeDecl),
         v = .adt T n false αs τs cs ηs ζ φ ∧ e = .field k ∧ cs[k]? = some c ∧
@@ -1237,7 +1238,7 @@ theorem CyclicRepr.visibleAlong_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : 
       w.VisibleAlong S →
       v.VisibleAlong S ∨
         ∃ (S₁ : PathElems) (k : Nat) (S₂ : PathElems) (T : String) (n : Nat)
-          (αs : Option AdtHeader) (τs : List BC.Value) (cs : List Value)
+          (αs : Option AdtHeader) (τs : List BC.Ty) (cs : List Value)
           (ζ : Option Lifetime) (φ : Bool) (c : Value),
           S = S₁ ++ .field k :: S₂ ∧ Read v S₁ (.adt T n false αs τs cs [] ζ φ) ∧
             cs[k]? = some c ∧ c.VisibleAlong S₂ := by

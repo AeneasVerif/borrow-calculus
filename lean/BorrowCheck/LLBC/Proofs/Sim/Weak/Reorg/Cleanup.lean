@@ -7,6 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedCyclicActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedReturn
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -14,7 +15,7 @@ namespace BorrowCheck.LLBCA
 private theorem Env.resolveReserved_identity_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty}
     {current : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
@@ -37,13 +38,13 @@ private theorem Env.resolveReserved_identity_weak
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC
       (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
     cases vis with
-    | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC]; rfl)
+    | false => exact .reflOld (by simp only [Value.toBC])
+    | true => exact .reflOld (by simp only [Value.toBC]; rfl)
   have hnBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).WeakWellFormed D Δ :=
     ⟨hcurrent, hlwf.1, hbw.2.1, hbw.2.2.1, hbw.2.2.2.1⟩
   have hcBorrow : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC
       (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).toBC :=
-    .refl (by simp only [Value.toBC, hto])
+    .reflOld (by simp only [Value.toBC, hto])
   have hb₁ := (hwl.read_disjoint hdisj).mpr hb
   have hΩa : Ω.AnnotationsWf D Δ.toBC := Env.AnnotationsWf.of_weak hs.bindingsWf
   have hbindings₁ := hwl.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnLoan hl hcLoan
@@ -139,12 +140,12 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases res_b with
         | false =>
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            exact .mutBorrow rfl rfl (.refl) (.refl)
         | true =>
             simp only [Value.toBC]
             exact (BC.Compat.resBorrow (α := some α) (β := β) rfl
-              (.mutBorrow (α := β) (β := none) rfl rfl (.refl rfl) (.refl rfl))).trans
-              (BC.Compat.resBorrow (α := some α) (β := none) rfl (.refl rfl)).symm
+              (.mutBorrow (α := β) (β := none) rfl rfl (.refl) (.refl))).trans
+              (BC.Compat.resBorrow (α := some α) (β := none) rfl (.refl)).symm
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
@@ -154,7 +155,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.WeakWellFormed] at hnew
       apply hw.weak_runtime_metadata hr hs hnew
       · simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.refl) (.refl)
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
@@ -164,20 +165,20 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResBorrow α' p β' f vb).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · obtain ⟨h₁, h₂, h₃, -, -⟩ := BC.Value.WellFormed.resBorrow_iff.mp hsource.1
-          refine BC.Value.WellFormed.resBorrow_iff.mpr ⟨h₁, h₂, h₃, ?_, ?_⟩
+        · obtain ⟨h₁, h₂, h₃, -, -⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hsource.1
+          refine BC.Ty.WellFormed.resBorrow_iff.mpr ⟨h₁, h₂, h₃, ?_, ?_⟩
           · cases α' with
             | none => trivial
             | some _ => trivial
           · cases β' with
             | none => trivial
             | some _ => trivial
-        · exact hsource.2.2.trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))
+        · exact hsource.2.2.trans (.mutBorrow rfl rfl (.refl) (.refl))
       apply hw.weak_runtime_metadata hr hs hnew
       · simp only [Value.toBC]
         exact (BC.Compat.resBorrow rfl
-          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))).trans
-          (BC.Compat.resBorrow rfl (.refl rfl)).symm
+          (.mutBorrow rfl rfl (.refl) (.refl))).trans
+          (BC.Compat.resBorrow rfl (.refl)).symm
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
@@ -194,7 +195,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases vis with
             | false => simp [Value.toBC]
             | true => simp [Value.toBC]
-        | true => simp [Value.toBC, BC.Value.shape]
+        | true => simp [Value.toBC, BC.Ty.shape]
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
@@ -204,8 +205,8 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResLoan α' p c β' f vl).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · obtain ⟨h₁, h₂, h₃, h₄, h₅, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hsource.1
-          refine BC.Value.WellFormed.resLoan_iff.mpr ⟨h₁, h₂, h₃, h₄, h₅, ?_, ?_⟩
+        · obtain ⟨h₁, h₂, h₃, h₄, h₅, -, -⟩ := BC.Ty.WellFormed.resLoan_iff.mp hsource.1
+          refine BC.Ty.WellFormed.resLoan_iff.mpr ⟨h₁, h₂, h₃, h₄, h₅, ?_, ?_⟩
           · cases α' with
             | none => trivial
             | some _ => trivial
@@ -213,10 +214,10 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             | none => trivial
             | some _ => trivial
         · exact hsource.2.2.trans
-            ((BC.Compat.mutLoan rfl (.refl rfl)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm)
+            ((BC.Compat.mutLoan rfl (.refl)).trans (BC.Compat.mutLoan rfl (.refl)).symm)
       apply hw.weak_runtime_metadata hr hs hnew
       · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC hsource.toBC_closed hnew.toBC_closed
-        simp [Value.toBC, BC.Value.shape]
+        simp [Value.toBC, BC.Ty.shape]
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl

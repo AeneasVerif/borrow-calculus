@@ -139,7 +139,7 @@ crate BorrowCheck.Tests.Nll.Issue46589 begin
     _r0 = get_self::<'static, '_24>(move _7);
     match _r0 {
       Result::Ok => {
-        _6 = move _r0.0;
+        _6 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut self;
@@ -156,7 +156,7 @@ crate BorrowCheck.Tests.Nll.Issue46589 begin
         _r4 = new_self::<'static, '_27>(move _10);
         match _r4 {
           Result::Ok => {
-            _9 = move _r4.0;
+            _9 = move (_r4 as Result::Ok).0;
           },
           Result::Panic => {
             _x5 = &mut self;
@@ -172,7 +172,7 @@ crate BorrowCheck.Tests.Nll.Issue46589 begin
         _u2 = storage_dead::<'static, '_x7, &'_16 mut Foo>(move _x7);
       },
       Option::Some => {
-        s = move _6.0;
+        s = move (_6 as Option::Some).0;
         _5 = &mut *s;
         _x8 = &mut s;
         _u2 = storage_dead::<'static, '_x8, &'_15 mut Foo>(move _x8);

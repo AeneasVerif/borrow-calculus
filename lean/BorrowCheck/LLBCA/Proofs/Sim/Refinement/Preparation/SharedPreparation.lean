@@ -80,7 +80,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hread
-        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl rfl) rfl)
+        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl) rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
@@ -90,7 +90,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hspine.read
-        (.shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hsb.2.2.2.toL).symm rfl)
+        (.shrBorrow rfl (.refl) (hs.toCompatRec hD hsb.2.2.2.toL).symm rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
@@ -308,7 +308,7 @@ theorem InitialPreparation.findVarPos_eq
 theorem InitialPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
@@ -321,7 +321,7 @@ theorem InitialPreparation.place_adt
 theorem InitialPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ : BC.Ty} {α : Option Lifetime}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
@@ -346,9 +346,9 @@ theorem InitialPreparation.shared_spine
 theorem InitialPreparation.finish_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (h : InitialPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
@@ -356,10 +356,10 @@ theorem InitialPreparation.finish_constructor
     (hs : ∀ root, Ω.lookup π.pos = some root →
       CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
-    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hex : T_d.ctorExists c = [])
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω₁) η τ')
     (hchosen : ∀ η,
@@ -379,7 +379,7 @@ theorem InitialPreparation.finish_constructor
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hD hT hc hex hwr
+      hready hacc hT hc hex hwr
   have hframe : Ω_l.curFrame.bindings.length = selected.curFrame.bindings.length :=
     (hwfinal.curFrame_bindings_length.trans h.frameLength).trans
       hwselected.curFrame_bindings_length.symm

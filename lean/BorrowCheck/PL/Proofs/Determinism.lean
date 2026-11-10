@@ -40,9 +40,9 @@ theorem ProgramInit.comparable {D : BC.DeclCtx} {f : String} {v : UInt32}
     · intro id_block w hlook
       simp [Heap.lookup] at hlook
   cases h with
-  | @init _ _ _ _ x_input locals vars _ hdecl _ _ hin _ hlocals hvars halloc hb =>
+  | @init _ x_input locals vars hdecl _ _ hin _ hlocals hvars halloc hb =>
       cases h' with
-      | @init _ _ _ _ x_input' locals' vars' _ hdecl' _ _ hin' _ hlocals' hvars' halloc'
+      | @init _ x_input' locals' vars' hdecl' _ _ hin' _ hlocals' hvars' halloc'
           hb' =>
           have hfd := BC.DeclCtx.HasFunDecl.unique hdecl hdecl'
           subst hfd

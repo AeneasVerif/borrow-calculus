@@ -30,7 +30,8 @@ def Value.folds : Value → List (List Lifetime × Option Lifetime)
   | .tuple vs => Values.folds vs
   | .mutLoan .. => []
   | .mutBorrow _ _ _ _ _ v_cur => v_cur.folds
-  | .deadMutBorrow .. => []
+  | .deadMutBorrow _ _ _ _ _ none => []
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.folds
   | .cyclicMutLoan .. => []
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.folds
   | .pinnedMutBorrow _ _ _ _ _ _ v_cur => v_cur.folds
@@ -38,7 +39,8 @@ def Value.folds : Value → List (List Lifetime × Option Lifetime)
   | .fakeMutLoan _ v => v.folds
   | .shrLoan _ _ _ v => v.folds
   | .shrBorrow .. => []
-  | .deadShrBorrow .. => []
+  | .deadShrBorrow _ _ _ none => []
+  | .deadShrBorrow _ _ _ (some v) => v.folds
   | .resBorrow .. => []
   | .activatedResBorrow _ _ _ _ v => v.folds
   | .cyclicResBorrow .. => []

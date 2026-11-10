@@ -33,14 +33,19 @@ mutual
 @[rules "PL statement evaluation rules", "Eval",
   typst "plEvalStmt" [true, true, true, true, true] false]
 inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome → Prop where
+  /-- Eval-Abort -/
   | abort : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome},
       s = .abort → o = .abort → EvalStmt D S n s o
+  /-- Eval-Return -/
   | «return» : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome},
       s = .return → o = .state .«return» S → EvalStmt D S n s o
+  /-- Eval-Break -/
   | «break» : ∀ {S : State} {n m : Nat} {s : BC.Statement} {o : Outcome},
       s = .break m → o = .state (.break m) S → EvalStmt D S n s o
+  /-- Eval-Continue -/
   | «continue» : ∀ {S : State} {n m : Nat} {s : BC.Statement} {o : Outcome},
       s = .continue m → o = .state (.continue m) S → EvalStmt D S n s o
+  /-- Eval-Assign -/
   | assign : ∀ {S S₁ S₂ : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path},
       s = .assign p rv →
@@ -49,21 +54,25 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       ValuesCompatible D v_rv v_dest →
       StateWrite D S₁ π v_rv S₂ →
       o = .state .unit S₂ → EvalStmt D S n s o
+  /-- Eval-Assign-Abort -/
   | assignAbort : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {rv : BC.Rvalue},
       s = .assign p rv →
       EvalRvAbort D S rv →
       o = .abort → EvalStmt D S n s o
+  /-- Eval-Free -/
   | free : ∀ {S S' : State} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {id_block : BlockId} {τ : BC.Value} {π : Path} {v : Value},
+      {p : BC.Place} {id_block : BlockId} {τ : BC.Ty} {π : Path} {v : Value},
       s = .free p →
       Place D S p (.ptr ⟨id_block, []⟩ τ) π →
       S.heap.lookup id_block = some (.value v) →
       (∀ x, EnvElem.binding x id_block ∉ S.env) →
       S' = ⟨S.heap.update id_block .freed, S.env⟩ →
       o = .state .unit S' → EvalStmt D S n s o
+  /-- Eval-Nop -/
   | nop : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome},
       s = .nop → o = .state .unit S → EvalStmt D S n s o
+  /-- Eval-Switch-Branch -/
   | switchBranch : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {π : Path} {lv : Literal} {b_i : BC.Block}
       {branches : BC.PartialMap Literal BC.Block} {fallback : Option BC.Block},
@@ -71,6 +80,7 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       Place D S p (.lit lv) π →
       branches[lv]? = some b_i →
       EvalBlock D S n b_i o → EvalStmt D S n s o
+  /-- Eval-Switch-Fallback -/
   | switchFallback : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {π : Path} {lv : Literal} {b_other : BC.Block}
       {branches : BC.PartialMap Literal BC.Block},
@@ -78,34 +88,40 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       Place D S p (.lit lv) π →
       lv ∉ branches →
       EvalBlock D S n b_other o → EvalStmt D S n s o
+  /-- Eval-Match -/
   | «match» : ∀ {S : State} {n c : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}
+      {p : BC.Place} {T : String} {τs : List BC.Ty} {vs : List Value}
       {π : Path} {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block},
       s = .match p branches →
       Place D S p (.adt T c τs vs) π →
       branches[c]? = some b_l →
       EvalBlock D S n b_l o → EvalStmt D S n s o
+  /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {b : BC.Block},
       s = .loop b → n = 0 → o = .outOfFuel → EvalStmt D S n s o
+  /-- Eval-Loop-Exit -/
   | loopExit : ∀ {S : State} {n n' : Nat} {s : BC.Statement} {o o' : Outcome}
       {b : BC.Block},
       s = .loop b → n = n' + 1 →
       EvalBlock D S n' b o → o.lift = some o' →
       EvalStmt D S n s o'
+  /-- Eval-Loop-Continue -/
   | loopContinue : ∀ {S S' : State} {n n' : Nat} {s : BC.Statement} {o : Outcome}
       {b : BC.Block},
       s = .loop b → n = n' + 1 →
       EvalBlock D S n' b (.state (.continue 0) S') →
       EvalStmt D S' n' s o → EvalStmt D S n s o
+  /-- Eval-Call-OutOfFuel -/
   | callOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
       {ops : List BC.Operand},
       s = .call p f αs τs ops → n = 0 → o = .outOfFuel →
       EvalStmt D S n s o
+  /-- Eval-Call-Body-Return -/
   | callBodyReturn : ∀ {S S_e S₁ S₂ S₃ : State} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {f : String}
-      {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+      {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
       {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D S f αs τs ops S_e b →
@@ -115,21 +131,24 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       ValuesCompatible D v_out v_dest →
       StateWrite D S₂ π v_out S₃ →
       o = .state .unit S₃ → EvalStmt D S n s o
+  /-- Eval-Call-Body-Stop -/
   | callBodyStop : ∀ {S S_e : State} {n n' : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Value}
+      {p : BC.Place} {f : String} {αs : List BC.Lifetime} {τs : List BC.Ty}
       {ops : List BC.Operand} {b : BC.Block},
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D S f αs τs ops S_e b →
-      EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
+      EvalBlock D S_e n' b o → o ∈ ({.abort, .outOfFuel} : Set Outcome) →
       EvalStmt D S n s o
+  /-- Eval-CallPtr-OutOfFuel -/
   | callPtrOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime},
       s = .callPtr p op αs ops → n = 0 → o = .outOfFuel →
       EvalStmt D S n s o
+  /-- Eval-CallPtr-Body-Return -/
   | callPtrBodyReturn : ∀ {S S_e S₁ S₂ S₃ : State} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
       {ops : List BC.Operand} {αs : List BC.Lifetime} {f : String} {f_d : BC.FunDecl}
-      {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
+      {τs : List BC.Ty} {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →
       D.HasFunDecl f f_d →
@@ -140,26 +159,30 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       ValuesCompatible D v_out v_dest →
       StateWrite D S₂ π v_out S₃ →
       o = .state .unit S₃ → EvalStmt D S n s o
+  /-- Eval-CallPtr-Body-Stop -/
   | callPtrBodyStop : ∀ {S S_e : State} {n n' : Nat} {s : BC.Statement}
       {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime}
-      {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
+      {f : String} {f_d : BC.FunDecl} {τs : List BC.Ty} {b : BC.Block},
       s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →
       D.HasFunDecl f f_d →
       CallInit D S f (FunDecl.erasedArgs f_d) τs ops S_e b →
-      EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
+      EvalBlock D S_e n' b o → o ∈ ({.abort, .outOfFuel} : Set Outcome) →
       EvalStmt D S n s o
 
 @[rules "PL block evaluation rules", "Eval",
   typst "plEvalStmt" [true, true, true, true, true] false]
 inductive EvalBlock (D : BC.DeclCtx) : State → Nat → BC.Block → Outcome → Prop where
+  /-- Eval-Block-Empty -/
   | empty : ∀ {S : State} {n : Nat} {b : BC.Block} {o : Outcome},
       b = [] → o = .state .unit S → EvalBlock D S n b o
+  /-- Eval-Block-Seq-Continue -/
   | seqContinue : ∀ {S S₁ : State} {n : Nat} {b b' : BC.Block}
       {s : BC.Statement} {o : Outcome},
       b = s :: b' →
       EvalStmt D S n s (.state .unit S₁) →
       EvalBlock D S₁ n b' o → EvalBlock D S n b o
+  /-- Eval-Block-Seq-Exit -/
   | seqExit : ∀ {S : State} {n : Nat} {b b' : BC.Block}
       {s : BC.Statement} {o : Outcome},
       b = s :: b' → EvalStmt D S n s o → ¬ o.isUnit →

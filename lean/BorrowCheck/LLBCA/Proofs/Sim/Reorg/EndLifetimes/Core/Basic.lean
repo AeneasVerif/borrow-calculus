@@ -19,8 +19,8 @@ namespace BC
 def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   NoOutliveFrozen Γ Alpha ∧
-  Endable D Δ (Γ.killSet Alpha) Ω ∧
-  Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
+  Env.Endable D Δ (Γ.kill Alpha) Ω ∧
+  Env.EndLifetimes D (Γ.kill Alpha) Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
 end BC
@@ -31,16 +31,16 @@ namespace LLBCA
 def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.NoOutliveFrozen Γ Alpha ∧
-  Endable D Δ (Γ.killSet Alpha) Ω ∧
+  Endable D Δ (Γ.kill Alpha) Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
-    ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe ∧
-    Ωe.noLifetimeFor (Γ.killSet Alpha) ∧
-    Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω'
+    ReorgEnd D Δ (Γ.kill Alpha) Ω Ωe ∧
+    Ωe.noLifetimeFor (Γ.kill Alpha) ∧
+    Env.EndLifetimes D (Γ.kill Alpha) Ωe Ω'
 
 theorem BC.LftCtx.dead_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {α : Lifetime} (hα : α ∈ Alpha) :
-    BC.LftDead (Γ.killSet Alpha) α := by
+    BC.LftDead (Γ.kill Alpha) α := by
   exact BorrowCheck.BC.LftDead.killSet_mem Γ hα
 
 theorem BC.NoOutliveFrozen.predecessor_not_seed
@@ -48,21 +48,21 @@ theorem BC.NoOutliveFrozen.predecessor_not_seed
     (hfrozen : Γ.frozen = ∅) (hc : c ∈ Γ.constraints)
     (hne : c.shorter ≠ c.longer) :
     BC.NoOutliveFrozen Γ {c.longer} ∧ BC.LftLive Γ c.shorter ∧
-      BC.LftDead (Γ.killSet {c.longer}) (some c.shorter) ∧
+      BC.LftDead (Γ.kill {c.longer}) (some c.shorter) ∧
       c.shorter ∉ ({c.longer} : Finset Lifetime) := by
   refine ⟨?_, (Γ.liveValid c hc).1, ?_, ?_⟩
   · intro α hα
-    simp [hfrozen] at hα
-  · exact .mem (fun hlive =>
+    simp [BC.LftFrozen, hfrozen] at hα
+  · exact .dead rfl (fun hlive =>
       (Finset.mem_filter.mp hlive).2
         ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩)
   · simpa only [Finset.mem_singleton] using hne
 
 theorem LftCtxWellFormed.endLifetimesCtx
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    BC.EndCtx (Γ.killSet Alpha)
-      (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
-  BorrowCheck.BC.EndCtx.refl (Γ.killSet Alpha)
+    BC.EndCtx (Γ.kill Alpha)
+      (Γ.endLifetimes Alpha) (Γ.kill Alpha) :=
+  BorrowCheck.BC.EndCtx.refl (Γ.kill Alpha)
 /-- **A reorganization write inside the current frame cannot disturb the outer
     frames.** Nothing has to be proved about the value written. -/
 theorem Env.OuterFramesFrozen.envWrite_of_lt {Γ : BC.LftCtx} {Ω Ω' : Env}

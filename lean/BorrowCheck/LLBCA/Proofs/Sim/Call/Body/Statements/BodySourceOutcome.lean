@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyOutcome
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 public import BorrowCheck.BC.Proofs.LayoutEquivalent
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -15,8 +16,8 @@ namespace BorrowCheck.LLBCA.Call
     `Eval-Block-Empty`) restores layout equivalence with `Reorg-Subtype`. -/
 def EnvPendingLayout (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : BC.Env) : Prop :=
-  ∃ Ω_m, BC.EnvSubtype D Δ Γ Ω Ω_m ∧
-    (BC.Env.AllValidLifetimes Γ Ω → BC.Env.AllValidLifetimes Γ Ω_m) ∧
+  ∃ Ω_m, BC.Env.Subtype D Δ Γ Ω Ω_m ∧
+    (BC.Env.ValidLifetimes Γ Ω → BC.Env.ValidLifetimes Γ Ω_m) ∧
     (∀ p ∈ Ω_m.bindings, p.2.WellFormedV D Δ) ∧ BC.Env.LayoutEquivalent D Ω_m Ω'
 
 theorem EnvPendingLayout.trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -27,10 +28,10 @@ theorem EnvPendingLayout.trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftC
 
 /-- Preserve the existing control/context translation, using layout-aware
     instantiation for the already-renamed checking environment. -/
-def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
-    (σ : BC.Subst) : BC.Outcome → BC.Outcome
+def instantiateOutcomeWithSymbolicIds (Γ : BC.LftCtx) (ν : SymbolicId → SymbolicId)
+    (σ : BC.RenSubst) : BC.Outcome → BC.Outcome
   | .state r Ξ Ω =>
-      .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbols ν σ Ω)
+      .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbolicIds ν σ Ω)
 
 /-- Outcomes related by layout equivalence, or, for a unit outcome, by a pending
     subtyping (`EnvPendingLayout`). -/
@@ -77,34 +78,34 @@ theorem OutcomeLayout.layout_of_ne_unit {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- Actual checking outcomes are layout-related to the renamed, instantiated
     source family, up to a pending subtyping for unit outcomes (`OutcomeLayout`).
     Control/context and the family's checking map stay exact. -/
-def SourceOutcomeWithSymbols (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
-    (Γ : BC.LftCtx) (σ : BC.Subst) (ν ρ : SymbolId → SymbolId)
-    (forbidden protectedSymbols : Finset SymbolId)
+def SourceOutcomeWithSymbolicIds (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
+    (Γ : BC.LftCtx) (σ : BC.RenSubst) (ν ρ : SymbolicId → SymbolicId)
+    (forbidden protectedSymbols : Finset SymbolicId)
     (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
   ∃ o₀ ∈ Out,
-    OutcomeLayout D Δ o (instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀)) ∧
+    OutcomeLayout D Δ o (instantiateOutcomeWithSymbolicIds Γ ν σ (outcomeWithSymbolicIds ρ o₀)) ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
-      PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ)
+      PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbolicIds ρ)
 
 /-- The exact identity-namespace carrier used by raw substitution proofs. -/
 def SourceOutcome (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
-    (σ : BC.Subst) (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
+    (σ : BC.RenSubst) (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
   ∃ o₀ ∈ Out, o = substOutcome Γ σ o₀ ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx
 
 theorem SourceOutcome.mono {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
-    {σ : BC.Subst} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
+    {σ : BC.RenSubst} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
     (h : SourceOutcome D f_d Γ σ Out o) (hs : Out ⊆ Out') :
     SourceOutcome D f_d Γ σ Out' o := by
   obtain ⟨o₀, hm, he, hw⟩ := h
   exact ⟨o₀, hs hm, he, hw⟩
 
 theorem SourceOutcome.state {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ : BC.LftCtx}
-    {σ : BC.Subst} {Out : Set BC.Outcome} {r : BC.Result} {Ω : BC.Env}
+    {σ : BC.RenSubst} {Out : Set BC.Outcome} {r : BC.Result} {Ω : BC.Env}
     (h : BC.Outcome.state r Ξ Ω ∈ Out)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
@@ -115,7 +116,7 @@ theorem SourceOutcome.state {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ : BC.LftC
   exact ⟨hsig, hw⟩
 
 theorem SourceOutcome.preimage {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
-    {σ : BC.Subst} {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
+    {σ : BC.RenSubst} {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
     (h : SourceOutcome D f_d Γ σ Out (.state r Ξ' Ω')) :
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧
       Ω' = substEnv σ Ω ∧ (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
@@ -125,7 +126,7 @@ theorem SourceOutcome.preimage {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.
   exact ⟨Ξ, Ω, hm, hΞ, hΩ, hw r Ξ Ω rfl⟩
 
 theorem SourceOutcome.lift {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
-    {σ : BC.Subst} {Out : Set BC.Outcome} {o o' : BC.Outcome}
+    {σ : BC.RenSubst} {Out : Set BC.Outcome} {o o' : BC.Outcome}
     (h : SourceOutcome D f_d Γ σ Out o) (hl : o.lift = some o') :
     SourceOutcome D f_d Γ σ {q | ∃ p ∈ Out, p.lift = some q} o' := by
   obtain ⟨o₀, hm, rfl, hw⟩ := h

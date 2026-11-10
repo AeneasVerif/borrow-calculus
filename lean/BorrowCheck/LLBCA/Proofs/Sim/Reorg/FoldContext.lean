@@ -59,7 +59,8 @@ theorem BC.LftLe.eq_of_ge_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
       intro ha
       subst ha
       cases hd with
-      | mem hn => exact (hn hγ).elim
+      | dead hdeq hn => cases hdeq; exact (hn hγ).elim
+      | emptyDead hdeq => cases hdeq
 
 section
 variable {Γ : BC.LftCtx} {γs : List Lifetime}
@@ -87,13 +88,14 @@ theorem HideCtx.below (h : HideCtx Γ γs) {x : Lifetime} (hx : x ∈ Γ.live) :
     rcases BC.LftLe.eq_or_dead_of_le_unconstrained (h.unc hγ') hle rfl with he | hd
     · cases he; exact hγ'
     · cases hd with
-      | mem hn => exact (hn hx).elim
+      | dead hdeq hn => cases hdeq; exact (hn hx).elim
+      | emptyDead hdeq => cases hdeq
   · intro hxγ
-    exact ⟨x, List.mem_toFinset.mpr hxγ, .refl rfl⟩
+    exact ⟨x, List.mem_toFinset.mpr hxγ, .reflOld rfl⟩
 
 theorem HideCtx.mem_kill_live (h : HideCtx Γ γs) {x : Lifetime} :
-    x ∈ (Γ.killSet γs.toFinset).live ↔ x ∈ Γ.live ∧ x ∉ γs := by
-  simp only [BC.LftCtx.killSet, Finset.mem_filter]
+    x ∈ (Γ.kill γs.toFinset).live ↔ x ∈ Γ.live ∧ x ∉ γs := by
+  simp only [BC.LftCtx.kill, Finset.mem_filter]
   constructor
   · rintro ⟨hx, hn⟩
     exact ⟨hx, fun hxγ => hn ((h.below hx).mpr hxγ)⟩
@@ -101,9 +103,9 @@ theorem HideCtx.mem_kill_live (h : HideCtx Γ γs) {x : Lifetime} :
     exact ⟨hx, fun hb => hn ((h.below hx).mp hb)⟩
 
 theorem HideCtx.kill_frozen (h : HideCtx Γ γs) :
-    (Γ.killSet γs.toFinset).frozen = Γ.frozen := by
+    (Γ.kill γs.toFinset).frozen = Γ.frozen := by
   ext x
-  simp only [BC.LftCtx.killSet, Finset.mem_filter, and_iff_left_iff_imp]
+  simp only [BC.LftCtx.kill, Finset.mem_filter, and_iff_left_iff_imp]
   intro hx hb
   have hxl := Γ.frozenLive hx
   have hxγ := (h.below hxl).mp hb
@@ -113,13 +115,13 @@ theorem HideCtx.kill_frozen (h : HideCtx Γ γs) :
   simp at this
 
 theorem HideCtx.mem_kill_constraints (h : HideCtx Γ γs) {c : BC.LftConstraint} :
-    c ∈ (Γ.killSet γs.toFinset).constraints ↔
+    c ∈ (Γ.kill γs.toFinset).constraints ↔
       c ∈ Γ.constraints ∧ c.shorter ∉ γs ∧ c.longer ∉ γs := by
-  simp only [BC.LftCtx.killSet, Finset.mem_filter]
+  simp only [BC.LftCtx.kill, Finset.mem_filter]
   constructor
   · rintro ⟨hc, hn⟩
-    refine ⟨hc, fun hs => hn ⟨c.shorter, List.mem_toFinset.mpr hs, .inl (.refl rfl)⟩,
-      fun hl => hn ⟨c.longer, List.mem_toFinset.mpr hl, .inr (.refl rfl)⟩⟩
+    refine ⟨hc, fun hs => hn ⟨c.shorter, List.mem_toFinset.mpr hs, .inl (.reflOld rfl)⟩,
+      fun hl => hn ⟨c.longer, List.mem_toFinset.mpr hl, .inr (.reflOld rfl)⟩⟩
   · rintro ⟨hc, hs, hl⟩
     refine ⟨hc, ?_⟩
     rintro ⟨γ, hγ, hb | hb⟩
@@ -128,7 +130,7 @@ theorem HideCtx.mem_kill_constraints (h : HideCtx Γ γs) {c : BC.LftConstraint}
 
 /-- `Γ₀ = kill(Γ, γ⃗) ∪ {γ⃗, ∅}`: `Γ` without the reflexive constraints on `γ⃗`. -/
 noncomputable def hideBase (Γ : BC.LftCtx) (γs : List Lifetime) : BC.LftCtx :=
-  (Γ.killSet γs.toFinset).extend γs []
+  (Γ.kill γs.toFinset).extend γs []
 
 theorem HideCtx.base_live (h : HideCtx Γ γs) {x : Lifetime} :
     x ∈ (hideBase Γ γs).live ↔ x ∈ Γ.live := by
@@ -153,18 +155,20 @@ private theorem dead_iff_of_live {Γ₁ Γ₂ : BC.LftCtx} (hl : ∀ x, x ∈ Γ
     {a : Option Lifetime} : BC.LftDead Γ₁ a → BC.LftDead Γ₂ a := by
   intro hd
   cases hd with
-  | mem hn => exact .mem fun h => hn ((hl _).mpr h)
-  | empty => exact .empty
+  | dead hdeq hn => cases hdeq; exact .dead rfl fun h => hn ((hl _).mpr h)
+  | emptyDead hdeq => cases hdeq; exact .emptyDead rfl
 
 /-- `Γ` and `Γ₀` are equivalent contexts (Reorg-Equiv). -/
 theorem HideCtx.le_base (h : HideCtx Γ γs) : BC.LftCtx.Le Γ (hideBase Γ γs) := by
   refine ⟨fun x hx => (h.base_live).mpr hx, fun x hx => h.base_frozen ▸ hx, ?_⟩
+  suffices key : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → BC.LftLe (hideBase Γ γs) a b from
+    fun a b hab => key hab
   intro a b hab
   induction hab with
-  | refl he => exact .refl he
+  | refl he => exact .reflOld he
   | @assum x y hxy =>
       by_cases hne : x = y
-      · exact .refl (by rw [hne])
+      · exact .reflOld (by rw [hne])
       · obtain ⟨h₁, h₂⟩ := h.unconstrained _ hxy hne
         exact .assum (h.mem_base_constraints.mpr
           ⟨hxy, fun hs => h₁ (List.mem_toFinset.mpr hs), fun hl => h₂ (List.mem_toFinset.mpr hl)⟩)
@@ -173,9 +177,11 @@ theorem HideCtx.le_base (h : HideCtx Γ γs) : BC.LftCtx.Le Γ (hideBase Γ γs)
 
 theorem HideCtx.base_le (h : HideCtx Γ γs) : BC.LftCtx.Le (hideBase Γ γs) Γ := by
   refine ⟨fun x hx => (h.base_live).mp hx, fun x hx => h.base_frozen ▸ hx, ?_⟩
+  suffices key : ∀ {a b : Option Lifetime}, BC.LftLe (hideBase Γ γs) a b → BC.LftLe Γ a b from
+    fun a b hab => key hab
   intro a b hab
   induction hab with
-  | refl he => exact .refl he
+  | refl he => exact .reflOld he
   | assum hxy => exact .assum (h.mem_base_constraints.mp hxy).1
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (dead_iff_of_live (fun x => h.base_live) hd)
@@ -189,7 +195,7 @@ theorem HideCtx.base_hide (h : HideCtx Γ γs) : HideCtx (hideBase Γ γs) γs :
 
 /-- Hiding `γ⃗` from `Γ₀` reaches BC's `kill(Γ, γ⃗)`. -/
 theorem HideCtx.base_kill (h : HideCtx Γ γs) :
-    (hideBase Γ γs).killSet γs.toFinset = Γ.killSet γs.toFinset := by
+    (hideBase Γ γs).kill γs.toFinset = Γ.kill γs.toFinset := by
   have h₀ := h.base_hide
   apply BC.LftCtx.ext
   · ext x
@@ -203,7 +209,7 @@ theorem HideCtx.base_kill (h : HideCtx Γ γs) :
     `kill(Γ, γ⃗) ∪ {Y, ∅} = Γ₀ ∪ {X, ∅}` whenever `Y` holds exactly `X` and `γ⃗`. -/
 theorem HideCtx.kill_extend (h : HideCtx Γ γs) {X Y : List Lifetime}
     (hXY : ∀ a, a ∈ Y ↔ a ∈ X ∨ a ∈ γs) :
-    (Γ.killSet γs.toFinset).extend Y [] = (hideBase Γ γs).extend X [] := by
+    (Γ.kill γs.toFinset).extend Y [] = (hideBase Γ γs).extend X [] := by
   apply BC.LftCtx.ext
   · ext x
     rw [BC.LftCtx.extend_nil_live, BC.LftCtx.extend_nil_live, h.mem_kill_live, h.base_live, hXY]
@@ -225,46 +231,46 @@ theorem HideCtx.kill_extend (h : HideCtx Γ γs) {X Y : List Lifetime}
 /-- `Γ` is a weakening of `Γ₀` and conversely (`BC.Ctx.Le`). -/
 theorem HideCtx.ctxLe_base (h : HideCtx Γ γs) : BC.Ctx.Le Γ (hideBase Γ γs) :=
   ⟨fun _ hc => h.le_base.2.2 _ _ (.assum hc),
-    fun _ hx => .mem fun hl => hx (h.base_live.mp hl)⟩
+    fun _ hx => .dead rfl fun hl => hx (h.base_live.mp hl)⟩
 
 theorem HideCtx.ctxLe_of_base (h : HideCtx Γ γs) : BC.Ctx.Le (hideBase Γ γs) Γ :=
   ⟨fun _ hc => .assum (h.mem_base_constraints.mp hc).1,
-    fun _ hx => .mem fun hl => hx (h.base_live.mpr hl)⟩
+    fun _ hx => .dead rfl fun hl => hx (h.base_live.mpr hl)⟩
 
 /-- `Γ₀` is `kill(Γ, γ⃗) ∪ {γ⃗, ∅}`, with `γ⃗` not live in `kill(Γ, γ⃗)`. -/
 theorem HideCtx.not_live_kill (h : HideCtx Γ γs) {x : Lifetime} (hx : x ∈ γs) :
-    x ∉ (Γ.killSet γs.toFinset).live := fun hl => (h.mem_kill_live.mp hl).2 hx
+    x ∉ (Γ.kill γs.toFinset).live := fun hl => (h.mem_kill_live.mp hl).2 hx
 
 /-- BC place evaluation only reads the live lifetimes and the derivable inclusions of the
     context, so it transfers between equivalent contexts with the same live lifetimes. -/
 theorem bcAccess_congr_ctx {Γ Γ' : BC.LftCtx} (hl : ∀ x, x ∈ Γ.live ↔ x ∈ Γ'.live)
-    (hle : ∀ a b, BC.LftLe Γ a b → BC.LftLe Γ' a b) {τ τ' : BC.Value} {ps : List BC.Proj}
-    {k : BC.Capa} {Pi : BC.PathElems} (h : BC.Access Γ τ ps k τ' Pi) :
-    BC.Access Γ' τ ps k τ' Pi := by
+    (hle : ∀ a b, BC.LftLe Γ a b → BC.LftLe Γ' a b) {τ τ' : BC.Ty} {ps : List BC.Proj}
+    {k : BC.Capa} {Pi : BC.PathElems} (h : BC.Ty.PlaceProj Γ τ ps k τ' Pi) :
+    BC.Ty.PlaceProj Γ' τ ps k τ' Pi := by
   have hdead : ∀ {a : Option Lifetime}, BC.LftDead Γ a → BC.LftDead Γ' a := by
     intro a hd
     cases hd with
-    | mem hn => exact .mem fun h' => hn ((hl _).mpr h')
-    | empty => exact .empty
+    | dead hdeq hn => cases hdeq; exact .dead rfl fun h' => hn ((hl _).mpr h')
+    | emptyDead hdeq => cases hdeq; exact .emptyDead rfl
   induction h with
-  | base h₁ h₂ h₃ => exact .base h₁ h₂ h₃
+  | base h₁ h₂ h₃ => exact .baseOld h₁ h₂ h₃
   | derefBox h₁ h₂ h₃ _ ih => exact .derefBox h₁ h₂ h₃ ih
   | derefMutBorrow h₁ h₂ h₃ hk _ ih =>
-      refine .derefMutBorrow h₁ h₂ h₃ ?_ ih
+      refine .derefMutBorrowOld h₁ h₂ h₃ ?_ ih
       rcases hk with hk | hk | hk | ⟨β, hk, hβ⟩
       · exact .inl hk
       · exact .inr (.inl hk)
       · exact .inr (.inr (.inl hk))
       · exact .inr (.inr (.inr ⟨β, hk, hle _ _ hβ⟩))
-  | derefSharedBorrow h₁ h₂ h₃ hk _ ih =>
-      refine .derefSharedBorrow h₁ h₂ h₃ ?_ ih
+  | derefShrBorrow h₁ h₂ h₃ hk _ ih =>
+      refine .derefShrBorrowOld h₁ h₂ h₃ ?_ ih
       rcases hk with hk | ⟨β, hk, hβ⟩
       · exact .inl hk
       · exact .inr ⟨β, hk, hle _ _ hβ⟩
-  | enterMutableLoan h₁ hd h₂ h₃ _ ih => exact .enterMutableLoan h₁ (hdead hd) h₂ h₃ ih
-  | enterSharedLoan h₁ hk h₂ h₃ _ ih => exact .enterSharedLoan h₁ hk h₂ h₃ ih
-  | @enterReservedLoan v τ'' τ_p τ_c τ_f α β ps P ps' Pi k h₁ hα hk h₂ h₃ _ ih =>
-      refine .enterReservedLoan h₁ ?_ ?_ h₂ h₃ ih
+  | enterMutLoan h₁ hd h₂ h₃ _ ih => exact .enterMutLoanOld h₁ (hdead hd) h₂ h₃ ih
+  | enterShrLoan h₁ hk h₂ h₃ _ ih => exact .enterShrLoanOld h₁ hk h₂ h₃ ih
+  | @enterResLoan v τ'' τ_p τ_c τ_f α β ps P ps' Pi k h₁ hα hk h₂ h₃ _ ih =>
+      refine .enterResLoanOld h₁ ?_ ?_ h₂ h₃ ih
       · cases α with
         | none => exact hα
         | some a => exact (hl a).mp hα
@@ -273,14 +279,14 @@ theorem bcAccess_congr_ctx {Γ Γ' : BC.LftCtx} (hl : ∀ x, x ∈ Γ.live ↔ x
         · exact .inr (.inl hk)
         · exact .inr (.inr (.inl hk))
         · exact .inr (.inr (.inr ⟨γ, hk, hle _ _ hγ⟩))
-  | fieldTuple h₁ h₂ h₃ h₄ _ ih => exact .fieldTuple h₁ h₂ h₃ h₄ ih
-  | fieldCons h₁ h₂ h₃ h₄ _ ih => exact .fieldCons h₁ h₂ h₃ h₄ ih
+  | fieldTuple h₁ h₂ h₃ h₄ _ ih => exact .fieldTupleOld h₁ h₂ h₃ h₄ ih
+  | fieldCons h₁ h₂ h₃ h₄ _ ih => exact .fieldConsOld h₁ h₂ h₃ h₄ ih
 
 theorem bcEnvAccess_congr_ctx {Γ Γ' : BC.LftCtx} (hl : ∀ x, x ∈ Γ.live ↔ x ∈ Γ'.live)
     (hle : ∀ a b, BC.LftLe Γ a b → BC.LftLe Γ' a b) {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
-    {τ : BC.Value} {π : BC.Path} (h : BC.EnvAccess Γ Ω p k τ π) : BC.EnvAccess Γ' Ω p k τ π := by
+    {τ : BC.Ty} {π : BC.Path} (h : BC.Env.PlaceProj Γ Ω p k τ π) : BC.Env.PlaceProj Γ' Ω p k τ π := by
   cases h with
-  | base hf hlk ha hπ => exact .base hf hlk (bcAccess_congr_ctx hl hle ha) hπ
+  | base hf hlk ha hπ => exact .baseOld hf hlk (bcAccess_congr_ctx hl hle ha) hπ
 
 end
 

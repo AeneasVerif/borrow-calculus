@@ -121,7 +121,8 @@ theorem Write.anchors_of_foldPath {Γ Γk : BC.LftCtx} {v new out old : Value} {
               rwa [hi.2] at this
             exact Values.AnchorsContained.set hc' (h.2 hvi)
   | var hv hP | derefMutBorrow hv hP | cyclicMutBorrow hv hP | pinnedMutBorrow hv hP
-  | virtualMutLoan hv hP | fakeMutLoan hv hP | bot hv hP | shrLoan hv hP
+  | virtualMutLoan hv hP | fakeMutLoan hv hP | bot hv hP | deadMutBorrow hv hP
+  | deadShrBorrow hv hP | shrLoan hv hP
   | activatedResBorrow hv hP | resLoan hv hP | activatedResLoan hv hP | cyclicResLoan hv hP
   | ifThenElse hv hP =>
       subst hv hP
@@ -142,7 +143,7 @@ theorem FoldValue.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γk : BC.Lf
     `kill(Γ, β₀)` and `anchors_contained` of the borrow's content; hence the new bottom
     `⊥(MB(ℓ, β₀, β, …, vs[n]))` is anchor-contained when the borrow was. -/
 theorem Value.AnchorsContained.forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {ℓ : LoanId} {β₀ β : Lifetime} {τ_p_0 τ_p : BC.Value} {τ_b : BC.Value}
+    {Γ Γ₀ : BC.LftCtx} {ℓ : LoanId} {β₀ β : Lifetime} {τ_p_0 τ_p : BC.Ty} {τ_b : BC.Ty}
     {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
     (hlenPi : Pis.length = n) (hlenγ : γss.length = n) (hlenv : vs.length = n + 1)
     (hlenu : us.length = n) (hlenu' : us'.length = n)
@@ -151,11 +152,11 @@ theorem Value.AnchorsContained.forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read vs[k] Pis[k] us[k] ∧
       FoldValue D Δ Γ₀ (some β) γss[k] us[k] us'[k] ∧
       Write vs[k] Pis[k] us'[k] vs[k + 1])
-    (hβ : BC.LftDead (Γ.kill (some β₀)) (some β))
+    (hβ : BC.LftDead (Γ.killOpt (some β₀)) (some β))
     (hac : (Value.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[0]).AnchorsContained Γ) :
     (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n])) τ_b).AnchorsContained Γ := by
   obtain ⟨hd₀, hc₀⟩ := hac
-  have key : ∀ k (hk : k ≤ n), vs[k].AnchorsDead (Γ.kill (some β₀)) ∧ vs[k].AnchorsContained Γ := by
+  have key : ∀ k (hk : k ≤ n), vs[k].AnchorsDead (Γ.killOpt (some β₀)) ∧ vs[k].AnchorsContained Γ := by
     intro k
     induction k with
     | zero => exact fun _ => ⟨hd₀, hc₀⟩

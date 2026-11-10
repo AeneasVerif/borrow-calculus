@@ -27,24 +27,24 @@ namespace BorrowCheck.LLBCA
     has a non-hidden loan lifetime. -/
 theorem Env.ncdPos_visible {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {x : String}
     {root : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.bindings) {P : PathElems}
-    (hvis : root.VisibleAlong P) {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} (hr : Read root P (.mutLoan true ℓ α₀ lam τ_f τs)) : lam ∉ Ω.hidden := by
+    (hvis : root.VisibleAlong P) {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (hr : Read root P (.mutLoan true ℓ α₀ lam τ_f τs)) : lam ∉ Ω.hidden := by
   intro hl0
   have hsub := Read.toBC_lifetimes_subset hr hvis
   have hl : lam ∈ (Value.mutLoan true ℓ α₀ lam τ_f τs).toBC.lifetimes := by
-    simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+    simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
   have hm : lam ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
     Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hl0, hsub hl⟩
   rw [hhw.2.2.1 x root hmem] at hm
   exact Finset.notMem_empty _ hm
 
-private theorem foldl_lifetimes_mono {l : List BC.Value} {acc : Finset Lifetime} :
+private theorem foldl_lifetimes_mono {l : List BC.Ty} {acc : Finset Lifetime} :
     acc ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
   induction l generalizing acc with
   | nil => exact Finset.Subset.refl _
   | cons x l ih => exact Finset.subset_union_left.trans ih
 
-private theorem foldl_lifetimes_mem {l : List BC.Value} {x : BC.Value} (hx : x ∈ l)
+private theorem foldl_lifetimes_mem {l : List BC.Ty} {x : BC.Ty} (hx : x ∈ l)
     (acc : Finset Lifetime) : x.lifetimes ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
   induction l generalizing acc with
   | nil => cases hx
@@ -56,46 +56,40 @@ private theorem foldl_lifetimes_mem {l : List BC.Value} {x : BC.Value} (hx : x �
 /-- **The declared field types of a nominal ADT instance mention only its arguments**
     (instantiation introduces no new lifetime, `Value.mem_substDecl_lifetimes`). -/
 theorem BC.TypeDecl.fieldTypes_lifetimes_subset {T : String} {T_d : BC.TypeDecl} {n k : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {f : BC.Value}
-    (hf : (T_d.fieldTypes n αs τs [])[k]? = some f) :
-    f.lifetimes ⊆ (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes := by
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} {f : BC.Ty}
+    (hf : (T_d.fieldTypes n αs τs)[k]? = some f) :
+    f.lifetimes ⊆ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes := by
   intro a ha
   obtain ⟨g, -, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hf)
-  simp only [BC.Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
-  rcases BC.Value.mem_substDecl_lifetimes g ha with h | ⟨v, hv, hav⟩
+  simp only [BC.Ty.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
+  rw [BC.Ty.subst_substParams] at ha
+  rcases BC.Ty.mem_substDecl_lifetimes g ha with h | ⟨v, hv, hav⟩
   · left
     obtain ⟨o, ho, he⟩ := List.mem_map.mp h
     obtain rfl : o = some a := by
       cases o with
       | none => simp [BC.LftVar.ofOpt] at he
       | some x => simp [BC.LftVar.ofOpt] at he; rw [he]
-    rw [List.append_nil] at ho
-    obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp ho
-    simp only [List.getElem_mapIdx] at hget
-    have hαi : αs[i]? = some (some a) := by
-      cases h' : αs[i]? with
-      | none => rw [h'] at hget; simp at hget
-      | some x => rw [h'] at hget; simp at hget; rw [hget]
-    refine ⟨BC.LftVar.ofOpt (some a), List.mem_map_of_mem (List.mem_of_getElem? hαi), ?_⟩
+    refine ⟨BC.LftVar.ofOpt (some a), List.mem_map_of_mem ho, ?_⟩
     simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]
   · right
     exact foldl_lifetimes_mem hv _ hav
 
 /-- **A component of a bound has no other lifetimes** (NCD-pos (a), step (2)). -/
-theorem BC.Value.BoundStep.lifetimes_subset {D : BC.DeclCtx}
-    {σ' σ : BC.Value} (h : BC.Value.BoundStep D σ' σ) : σ'.lifetimes ⊆ σ.lifetimes := by
+theorem BC.Ty.BoundStep.lifetimes_subset {D : BC.DeclCtx}
+    {σ' σ : BC.Ty} (h : BC.Ty.BoundStep D σ' σ) : σ'.lifetimes ⊆ σ.lifetimes := by
   cases h with
   | vis hv =>
       cases hv with
       | tuple hi =>
-          simp only [BC.Value.lifetimes]
+          simp only [BC.Ty.lifetimes]
           exact foldl_lifetimes_mem (List.mem_of_getElem? hi) _
       | cons hk =>
-          simp only [BC.Value.lifetimes]
+          simp only [BC.Ty.lifetimes]
           exact foldl_lifetimes_mem (List.mem_of_getElem? hk) _
-      | _ => intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
+      | _ => intro x hx; simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢; tauto
   | adtField _ hf => exact BC.TypeDecl.fieldTypes_lifetimes_subset hf
-  | _ => intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
+  | _ => intro x hx; simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢; tauto
 
 /-- **NCD-pos (a), container case** (design v16 §6.5, P35a, proof step (2)): a visible mutable
     loan with a hidden loan lifetime, at a visible path of a content `c` typed in `Γ^Ω` against a
@@ -104,9 +98,9 @@ theorem BC.Value.BoundStep.lifetimes_subset {D : BC.DeclCtx}
     guard), the loan itself included. -/
 theorem Env.ncdPos_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    {c : Value} {σ : BC.Value} {Α : BC.LftSet}
+    {c : Value} {σ : BC.Ty} {Α : BC.LftSet}
     (hs : BC.SubtypeTF D Δ (Env.hctx Γ Ω) Α c.toBC σ) (hσ : ∀ z ∈ σ.lifetimes, z ∉ Ω.hidden)
-    {R : PathElems} {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : Read c R (.mutLoan true ℓ α₀ lam τ_f τs)) (hvis : c.VisibleAlong R)
     (hlam : lam ∈ Ω.hidden) :
     ∃ R₁ y, Read c R₁ y ∧ Value.DescendCover D Δ (Env.hctx Γ Ω) y := by
@@ -121,15 +115,15 @@ theorem Env.ncdPos_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} 
     · exact ⟨R, _, hr, .inl ⟨Α'', i, by simp only [Value.toBC]; exact hf⟩⟩
     · exfalso
       obtain ⟨z, rfl, hz⟩ := Env.hctx_lftLe_hidden hX hle lam rfl hlam
-      have hsub : ∀ {a b : BC.Value}, Relation.ReflTransGen (BC.Value.BoundStep D) a b →
+      have hsub : ∀ {a b : BC.Ty}, Relation.ReflTransGen (BC.Ty.BoundStep D) a b →
           a.lifetimes ⊆ b.lifetimes := by
         intro a b h
         induction h with
         | refl => exact Finset.Subset.refl _
-        | tail _ hst ih => exact ih.trans (BC.Value.BoundStep.lifetimes_subset hst)
-      have hzl : z ∈ (BC.Value.mutLoan ((some z).bind fun x => pure (BC.LftVar.free x))
+        | tail _ hst ih => exact ih.trans (BC.Ty.BoundStep.lifetimes_subset hst)
+      have hzl : z ∈ (BC.Ty.mutLoan ((some z).bind fun x => pure (BC.LftVar.free x))
           τ').lifetimes := by
-        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+        simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
       exact hσ z (hsub hb (hsub hb' hzl)) hz
   · exact hcov
 

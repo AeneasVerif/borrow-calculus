@@ -55,9 +55,13 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
-  | deadMutBorrow hs ht hp₀ hp hc₀ hc =>
+  | deadMutBorrowNone hs ht hp₀ hp hc₀ hc =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
+  | deadMutBorrowSome hs ht hp₀ hp hc₀ hc hv ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact ih hf
   | cyclicMutLoan hs ht hf hl hc =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
@@ -84,9 +88,13 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
   | shrBorrow hs ht ht₀ ht' =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
-  | deadShrBorrow hs ht ht₀ ht' =>
+  | deadShrBorrowNone hs ht ht₀ ht' =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
+  | deadShrBorrowSome hs ht ht₀ ht' hv ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact ih hf
   | box hs ht hv ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢

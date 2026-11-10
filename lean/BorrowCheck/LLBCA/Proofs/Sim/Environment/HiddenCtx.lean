@@ -44,16 +44,16 @@ theorem Value.FrozenLifetimes.extend_nil_iff {Γ : BC.LftCtx} {X : List Lifetime
 /-- BC shared subtyping between types valid in `Γ` holds in `Γ ∪ {X, ∅}`: the derivation is
     instantiated through the declaration binding each live lifetime of `Γ` to itself. -/
 theorem BC.SharedSubtype.extend_nil_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
-    (hv₀ : BC.Value.AllValidLifetimes Γ τ₀) (hv₁ : BC.Value.AllValidLifetimes Γ τ₁)
+    {Γ : BC.LftCtx} {X : List Lifetime} {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
+    (hv₀ : BC.Ty.ValidLifetimes Γ τ₀) (hv₁ : BC.Ty.ValidLifetimes Γ τ₁)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BC.SharedSubtype D Δ.toBC Γ τ₀ τ₁) :
     BC.SharedSubtype D Δ.toBC (Γ.extend X []) τ₀ τ₁ :=
   BorrowCheck.BC.SharedSubtype.keep (F := Γ.live) hD (subset_refl _)
     (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc)
     (fun _ hx hn => (hn hx).elim)
-    (fun a ha => BC.Value.lifetimes_allLive hv₀ a ha)
-    (fun a ha => BC.Value.lifetimes_allLive hv₁ a ha)
+    (fun a ha => BC.Ty.lifetimes_allLive hv₀ a ha)
+    (fun a ha => BC.Ty.lifetimes_allLive hv₁ a ha)
     hw₀ hc₀ hc₁ h
 
 /-- The type-variable context does not see lifetimes unknown to `Γ`. -/
@@ -65,12 +65,12 @@ theorem TyVarCtx.WellFormed.extend_nil_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   constructor
   · intro h
     refine h.withLifetimes
-      (fun ht => BC.Value.AllFrozen.mono (by rw [hfr]) (h.frozen ht)) (fun hc => ?_)
+      (fun ht => BC.Ty.AllFrozen.mono (by rw [hfr]) (h.frozen ht)) (fun hc => ?_)
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hfo ▸ hf⟩
   · intro h
     refine h.withLifetimes
-      (fun ht => BC.Value.AllFrozen.mono (by rw [hfr]) (h.frozen ht)) (fun hc => ?_)
+      (fun ht => BC.Ty.AllFrozen.mono (by rw [hfr]) (h.frozen ht)) (fun hc => ?_)
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hfo ▸ hf⟩
 
@@ -82,7 +82,7 @@ theorem BC.LftCtx.extend_nil_filter_live (Γ : BC.LftCtx) (X : List Lifetime) :
     simp only [Finset.mem_union, Finset.mem_filter, List.mem_toFinset]
     tauto
   cases Γ
-  simp only [BC.LftCtx.extend, BC.LftCtx.killSet] at hlive ⊢
+  simp only [BC.LftCtx.extend, BC.LftCtx.kill] at hlive ⊢
   simp [hlive]
 
 /-- The type-variable context does not see added live lifetimes. -/
@@ -152,7 +152,7 @@ theorem BC.LftCtx.extend_of_live_longer {Γ : BC.LftCtx} {ηs : List Lifetime}
   · rw [he]
     refine BC.Ctx.Le.of_subset (fun c hc => Finset.mem_union_left _ hc) ?_
     intro x hx
-    exact BC.LftDead.mem fun hl =>
+    exact BC.LftDead.dead rfl fun hl =>
       hx ((BC.LftCtx.mem_extendPre_live.mp hl).elim id (hη x))
   · intro x hx
     rw [he]
@@ -171,24 +171,24 @@ theorem Env.WellFormedAndLive.extend_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   exact hl
 
 /-- Killing no lifetime leaves the context unchanged. -/
-theorem BC.LftCtx.killSet_empty (Γ : BC.LftCtx) : Γ.killSet ∅ = Γ := by
+theorem BC.LftCtx.killSet_empty (Γ : BC.LftCtx) : Γ.kill ∅ = Γ := by
   apply BorrowCheck.BC.LftCtx.ext
-  · simp [BorrowCheck.BC.LftCtx.killSet]
-  · simp [BorrowCheck.BC.LftCtx.killSet]
-  · simp [BorrowCheck.BC.LftCtx.killSet]
+  · simp [BorrowCheck.BC.LftCtx.kill]
+  · simp [BorrowCheck.BC.LftCtx.kill]
+  · simp [BorrowCheck.BC.LftCtx.kill]
 
 /-- The hidden lifetimes, unknown to `Γ`, are unknown to `kill(Γ, Α)`. -/
 theorem Env.HiddenWf.not_live_killSet {Γ : BC.LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
-    (Alpha : Finset Lifetime) : ∀ x ∈ Ω.hidden, x ∉ (Γ.killSet Alpha).live :=
+    (Alpha : Finset Lifetime) : ∀ x ∈ Ω.hidden, x ∉ (Γ.kill Alpha).live :=
   fun x hx hl => h.not_live x hx (by
-    simp only [BorrowCheck.BC.LftCtx.killSet, Finset.mem_filter] at hl
+    simp only [BorrowCheck.BC.LftCtx.kill, Finset.mem_filter] at hl
     exact hl.1)
 
 theorem Env.HiddenWfEnd.not_live_killSet {Γ : BC.LftCtx} {Α : Finset Lifetime} {Ω : Env}
     (h : Env.HiddenWfEnd Γ Α Ω) (Alpha : Finset Lifetime) :
-    ∀ x ∈ Ω.hidden, x ∉ (Γ.killSet Alpha).live :=
+    ∀ x ∈ Ω.hidden, x ∉ (Γ.kill Alpha).live :=
   fun x hx hl => h.not_live x hx (by
-    simp only [BorrowCheck.BC.LftCtx.killSet, Finset.mem_filter] at hl
+    simp only [BorrowCheck.BC.LftCtx.kill, Finset.mem_filter] at hl
     exact hl.1)
 
 /-- A lifetime dead in `Γ ∪ {X, ∅}` is dead in `Γ`. -/
@@ -197,9 +197,9 @@ theorem BC.LftCtx.dead_of_extend_nil {Γ : BC.LftCtx} {X : List Lifetime} :
   fun _ h => BC.LftDead.of_extend_nil h
 
 /-- A component type's lifetimes are among the lifetimes of a list of types. -/
-theorem BC.Values.lifetimes_subset_foldl {τs : List BC.Value} {τ : BC.Value} (h : τ ∈ τs) :
+theorem BC.Tys.lifetimes_subset_foldl {τs : List BC.Ty} {τ : BC.Ty} (h : τ ∈ τs) :
     τ.lifetimes ⊆ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
-  have key : ∀ (l : List BC.Value) (acc : Finset Lifetime),
+  have key : ∀ (l : List BC.Ty) (acc : Finset Lifetime),
       acc ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc ∧
       ∀ τ ∈ l, τ.lifetimes ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
     intro l
@@ -216,8 +216,8 @@ theorem BC.Values.lifetimes_subset_foldl {τs : List BC.Value} {τ : BC.Value} (
 
 /-- A nonempty lifetime live in `Γ` is live in `Γ ∪ {X, ∅}`. -/
 theorem BC.LftLiveNonempty.extend_nil_live {Γ : BC.LftCtx} {X : List Lifetime}
-    {α : Option Lifetime} (h : BC.LftLiveNonempty Γ α) :
-    BC.LftLiveNonempty (Γ.extend X []) α := by
+    {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) :
+    BC.LftLiveOpt (Γ.extend X []) α := by
   cases α with
   | none => exact h.elim
   | some a => exact BC.LftCtx.live_extend_nil h
@@ -226,7 +226,7 @@ theorem BC.LftLiveNonempty.extend_nil_live {Γ : BC.LftCtx} {X : List Lifetime}
     the derivation is instantiated through the declaration binding each lifetime of `Γ` and of
     the endpoints to itself. -/
 theorem BC.Subtype.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    {X : List Lifetime} {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (h₀ : ∀ x ∈ X, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ X, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
@@ -250,7 +250,7 @@ theorem BC.Subtype.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 /-- BC subtyping in `Γ` holds in `Γ^Ω` when the types do not mention a hidden lifetime of `Ω`
     (`Subtype.keep`): `Γ^Ω` keeps the constraints of `Γ` and only adds the hidden lifetimes. -/
 theorem BC.Subtype.hctx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    {Ω : Env} {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
@@ -275,7 +275,7 @@ theorem BC.Subtype.hctx_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- BC forgettability in `Γ` holds in `Γ ∪ {X, ∅}` when the type does not mention a lifetime of
     `X` (`Forgettable.keep`). -/
 theorem BC.Forgettable.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {inside : Bool} {τ : BC.Value} (hD : D.WellFormed)
+    {X : List Lifetime} {inside : Bool} {τ : BC.Ty} (hD : D.WellFormed)
     (hτ : ∀ x ∈ X, x ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
     (h : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ) :
     BorrowCheck.BC.Forgettable D Δ.toBC (Γ.extend X []) ∅ inside τ :=

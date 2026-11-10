@@ -21,14 +21,14 @@ namespace BorrowCheck.LLBCA
 /-- After policy P's pins for a hide of `γ⃗`: no visible dead mutable borrow of the current
     frame has its initial lifetime in `γ⃗`. -/
 def Env.DeadVisiblePinned (γs : List Lifetime) (Ω : Env) : Prop :=
-  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (v_c : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
     ¬ Ω.OutsideCurFrame π → α₀ ∉ γs
 
 /-- Every visible dead mutable borrow of the current frame whose initial lifetime satisfies `A` is
     pinned (`Env.DeadVisiblePinned` for `A = (· ∈ γ⃗)`). -/
 def Env.DeadVisiblePinnedP (A : Lifetime → Prop) (Ω : Env) : Prop :=
-  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (v_c : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
     ¬ Ω.OutsideCurFrame π → ¬ A α₀
 
@@ -134,7 +134,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {γs : List Lifetime
 private theorem not_dead_of_live {x : Lifetime} (hx : x ∈ Γ'.live) : ¬ BC.LftDead Γ' (some x) := by
   intro h
   cases h with
-  | mem hn => exact hn hx
+  | dead hdeq hn => cases hdeq; exact hn hx
+  | emptyDead hdeq => cases hdeq
 
 /-- A lifetime of `γ⃗`, live and only reflexively constrained in `Γ'`, is isolated there: among
     the live lifetimes only itself lies below it, and only itself lies above it. -/
@@ -183,22 +184,22 @@ theorem Value.ownInitLfts_avoid {H : List Lifetime}
       | none => exact hdead _ _ _ _ _ rfl hγ
       | some b =>
           obtain ⟨hlb, -⟩ := hwf
-          have hb : b ∈ Γ'.live := hval.2.1
+          have hb : b ∈ Γ'.live := BC.LftValid_some.mp hval.2.1
           have := hle _ hγ _ hb hlb
           subst this
-          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
+          exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
   | mutLoan vis ℓ α₀ α τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨hla, hvis, -⟩ := hwf
       cases vis with
-      | true => exact hup hγ hla (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
+      | true => exact hup hγ hla (hview α (by simp [Value.toBC, BC.Ty.lifetimes]))
       | false => exact hup hγ hla (hdeadc (hvis rfl))
   | virtualMutLoan α₀ α v τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨-, hla, -⟩ := hwf
-      exact hup hγ hla (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
+      exact hup hγ hla (hview α (by simp [Value.toBC, BC.Ty.lifetimes]))
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases α with
       | none => simp [Value.ownInitLfts] at ha
@@ -206,28 +207,28 @@ theorem Value.ownInitLfts_avoid {H : List Lifetime}
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          have hb : b ∈ Γ'.live := hval.2.2.1
+          have hb : b ∈ Γ'.live := BC.LftValid_some.mp hval.2.2.1
           have := hle _ hγ _ hb hlb
           subst this
-          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
+          exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       obtain ⟨hlα, hlβ, -, hres, -⟩ := hwf
       simp only [Value.ownInitLfts, Finset.mem_union, Finset.mem_singleton] at ha
       rcases ha with rfl | ha
       · cases res with
-        | true => exact hup hγ hlα (hview α (by simp [Value.toBC, BC.Value.lifetimes]))
+        | true => exact hup hγ hlα (hview α (by simp [Value.toBC, BC.Ty.lifetimes]))
         | false => exact hup hγ hlα (hdeadc (hres rfl))
       · cases β with
         | none => simp at ha
         | some b =>
             simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
             subst ha
-            have hb : b ∈ Γ'.live := hval.2.2.2.1
+            have hb : b ∈ Γ'.live := BC.LftValid_some.mp hval.2.2.2.1
             have := hle _ hγ _ hb hlβ
             subst this
             cases res with
-            | true => exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
-            | false => exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
+            | true => exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
+            | false => exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       cases β with
       | none => simp [Value.ownInitLfts] at ha
@@ -235,10 +236,10 @@ theorem Value.ownInitLfts_avoid {H : List Lifetime}
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          have hb : b ∈ Γ'.live := hval.2.1
+          have hb : b ∈ Γ'.live := BC.LftValid_some.mp hval.2.1
           have := hle _ hγ _ hb hlb
           subst this
-          exact (hview b (by simp [Value.toBC, BC.Value.lifetimes])).1 hγ
+          exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
       -- the current lifetime is shown by the view or dead
@@ -246,10 +247,10 @@ theorem Value.ownInitLfts_avoid {H : List Lifetime}
         intro b hb
         subst hb
         cases res with
-        | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+        | true => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
         | false =>
             cases vis with
-            | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+            | true => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
             | false => exact hdeadc (hvis rfl)
       have hβ₀H : β₀ ∉ H := fun h => by
         obtain ⟨η, hη, he⟩ := hHup _ h _ hlβ
@@ -271,7 +272,7 @@ theorem Value.ownInitLfts_avoid {H : List Lifetime}
       subst ha
       obtain ⟨hlb, hvis, -⟩ := hwf
       cases vis with
-      | true => exact hup hγ hlb (hview β (by simp [Value.toBC, BC.Value.lifetimes]))
+      | true => exact hup hγ hlb (hview β (by simp [Value.toBC, BC.Ty.lifetimes]))
       | false => exact hup hγ hlb (hdeadc (hvis rfl))
   | _ => simp [Value.ownInitLfts] at ha
 

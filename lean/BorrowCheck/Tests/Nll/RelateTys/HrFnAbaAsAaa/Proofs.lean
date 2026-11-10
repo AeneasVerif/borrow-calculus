@@ -31,7 +31,8 @@ theorem borrowChecks_main' (ext : Externals) :
     bc_run
   · bc_run                      -- Panic: @out = Panic; return
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_make_it' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_make_it' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Nll.RelateTys.HrFnAbaAsAaa

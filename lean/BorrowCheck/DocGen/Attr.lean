@@ -95,13 +95,12 @@ initialize typstExt : SimplePersistentEnvExtension TypstEntry (Array TypstEntry)
   }
 
 /-- A merge directive: the `ext` inductive's rules should be emitted (with prefix
-    `prefix`) at the front of the figure produced for the inductive whose final name
-    component is `targetLast`. -/
+    `prefix`) at the front of the figure produced for the inductive `target`. -/
 structure RulesExtEntry where
   /-- The inductive contributing extra rules. -/
   ext : Name
-  /-- The final name component of the target figure's inductive (e.g. `Read`). -/
-  targetLast : Name
+  /-- The target figure's inductive (e.g. `BorrowCheck.BC.Ty.Read`). -/
+  target : Name
   /-- The rule-name prefix to use for the merged rules. -/
   «prefix» : String
   /-- The insertion position in the target figure. -/
@@ -237,6 +236,13 @@ initialize registerBuiltinAttribute {
     })
 }
 
+/-- Resolve the name `n` written in the namespace `ns`, as Lean resolves identifiers. -/
+private partial def resolveIn (env : Environment) (ns n : Name) : Name :=
+  if env.contains (ns ++ n) then ns ++ n
+  else match ns with
+    | .anonymous => n
+    | _ => resolveIn env ns.getPrefix n
+
 /-- `@[rules_ext Target "Prefix" position]` merges this judgement's rules
     into the target figure. The position defaults to zero. -/
 syntax (name := rulesExtAttr) "rules_ext" ident str (num)? : attr
@@ -245,11 +251,11 @@ initialize registerBuiltinAttribute {
   name := `rulesExtAttr
   descr := "merge this inductive's rules into another inductive's figure"
   add := fun decl stx _ => do
-    let targetLast := stx[1].getId
+    let target := resolveIn (← getEnv) decl.getPrefix stx[1].getId
     let «prefix» := stx[2].isStrLit?.getD ""
     let position := (collectNats stx)[0]?.getD 0
     modifyEnv (rulesExtExt.addEntry · {
-      ext := decl, targetLast, «prefix», position
+      ext := decl, target, «prefix», position
     })
 }
 

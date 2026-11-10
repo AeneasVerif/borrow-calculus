@@ -55,6 +55,12 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
   | enterVirtualBottom hv hp ih =>
       subst hv
       exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+  | enterDeadMutBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+  | enterDeadShrBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | fieldTuple hv hget hP hp ih =>
       subst hv
       exact ih (hr.append (.fieldTuple rfl hget rfl (.base rfl rfl)))
@@ -132,8 +138,8 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨hvs, hlast ▸ henv⟩
-  | cons hop hv hdecl hn htys hwf henvs hfirst hlast
-      hvalues hsteps hfields hlenf hcompat ih =>
+  | cons hop hv henvs hfirst hdecl hn harity hwf hσ hlenf hcompat
+      hvalues hsteps hlast ih =>
       subst hv
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)
       apply Env.borrowBound_consAnon_iff.mpr

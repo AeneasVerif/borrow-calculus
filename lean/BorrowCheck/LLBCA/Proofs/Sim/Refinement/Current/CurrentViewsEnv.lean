@@ -290,6 +290,14 @@ theorem Env.CurrentViews.placeEval
       subst_vars
       obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
       exact ⟨out', .enterVirtualBottom rfl he, ho⟩
+  | enterDeadMutBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterDeadMutBorrow rfl he, ho⟩
+  | enterDeadShrBorrow hv hr ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterDeadShrBorrow rfl he, ho⟩
   | fieldTuple hv hget hp hr ih =>
       subst_vars
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert

@@ -85,7 +85,8 @@ theorem borrowChecks_use_' (ext : Externals) :
   · -- Panic: end '_d0; storage_dead _1; @out = Panic; return
     bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_maybe' ext, borrowChecks_use_' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_maybe' ext, borrowChecks_use_' ext
 
 end BorrowCheck.Tests.Borrowck.TwoPhaseControlFlowSplitBeforeActivation

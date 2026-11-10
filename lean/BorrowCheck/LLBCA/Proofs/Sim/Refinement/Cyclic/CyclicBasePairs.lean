@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 theorem EnvWrite.refine_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -45,7 +45,7 @@ theorem EnvWrite.refine_cyclicBase_read
             rcases hw.read_cases hread' with hdisj | hinside | habove
             · cases hread.det hdisj.2
               intro Ξ Α
-              exact .refl rfl
+              exact .refl
             · obtain ⟨S, hpath, hleaf⟩ := hinside
               obtain ⟨rfl, rfl⟩ := hleaf.cyclicResBorrow_eq
               simp only [List.append_nil] at hpath
@@ -62,14 +62,14 @@ theorem EnvWrite.refine_cyclicBase_read
                 exact hs
               exact hwrite.refine_cyclicBase_image hwf.declsWf hleafRead (hroot.read_at hread)
                 (hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
-          · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl rfl⟩
+          · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω')
@@ -100,7 +100,7 @@ theorem EnvWrite.rebase_cyclicBase_read
             rcases hw.read_cases hread' with hdisj | hinside | habove
             · cases hread.det hdisj.2
               intro Α
-              exact .refl rfl
+              exact .refl
             · obtain ⟨S, hpath, hleaf⟩ := hinside
               obtain ⟨rfl, rfl⟩ := hleaf.cyclicResBorrow_eq
               simp only [List.append_nil] at hpath
@@ -115,14 +115,14 @@ theorem EnvWrite.rebase_cyclicBase_read
                 cases hread.det hm
                 exact hs
               exact hwrite.rebase_cyclicBase_image hleafRead hs hvw
-          · refine ⟨v, .base ?_ hread, .refl v, fun Α => .refl rfl⟩
+          · refine ⟨v, .base ?_ hread, .refl v, fun Α => .refl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
@@ -144,7 +144,7 @@ theorem EnvWrite.rebase_cyclicBase_envRepr
 theorem EnvWrite.refine_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -156,7 +156,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
 theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
@@ -257,7 +257,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
 theorem EnvWrite.refine_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))

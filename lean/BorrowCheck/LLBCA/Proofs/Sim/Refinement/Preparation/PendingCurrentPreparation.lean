@@ -16,7 +16,7 @@ namespace BorrowCheck.LLBCA
 theorem PlaceEval.sharedPreparationChild_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v child : Value}
     {Q : Projs} {e : PathElem} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (hp : PlaceEval Γ Ω pre v Q .immut (.adt T n cons αs τs vs ηs ζ φ) π)
     (he : v.sharedPreparationChild = some (e, child)) :
     PlaceEval Γ Ω (pre ++ [e]) child Q .immut (.adt T n cons αs τs vs ηs ζ φ) π := by
@@ -28,7 +28,7 @@ theorem PlaceEval.sharedPreparationChild_adt
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
-  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild,
@@ -46,12 +46,12 @@ theorem PlaceEval.sharedPreparationChild_adt
     preparation. Every relation is in `Γ ∪ {hidden(Ω), ∅}`, where the initial views live. -/
 theorem Call.SupportedMatchPreparation.source_initial_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {v w : Value} {initial base refined target : BC.Value}
+    {pre : Path} {v w : Value} {initial base refined target : BC.Ty}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v initial)
-    (hw : initial.WellFormedV D Δ.toBC) (hl : initial.AllValidLifetimes (Env.hctx Γ Ω))
-    (hlb : base.AllValidLifetimes (Env.hctx Γ Ω))
+    (hw : initial.WellFormedV D Δ.toBC) (hl : initial.ValidLifetimes (Env.hctx Γ Ω))
+    (hlb : base.ValidLifetimes (Env.hctx Γ Ω))
     (hb : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) initial base)
     (hctor : BC.SourceConstructorRefines D (Env.hctx Γ Ω) base refined)
     (hr' : EnvRead Ω' pre w) (hnew : SharedSubtypeVT D Δ (Env.hctx Γ Ω) w refined)
@@ -59,7 +59,7 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
     ∃ η, SharedSubtypeVT D Δ (Env.hctx Γ Ω) w η ∧
       BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) η initial ∧
       BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) η target ∧
-      (∀ Ξ, initial.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ) ∧
+      (∀ Ξ, initial.ValidLifetimes Ξ → η.ValidLifetimes Ξ) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ initial → BCValueAllFrozenDeep Ξ η) ∧
       BC.SourceConstructorRefines D (Env.hctx Γ Ω) initial η := by
   obtain ⟨w₀, hr₀, hold₀⟩ :=
@@ -80,12 +80,12 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   have hwF : initial.WellFormed D Δ.toBC :=
     hold.wellFormedWF hwfΩ.declsWf (Env.wellFormed_read_at hwfΩ.bindingsWf hr hwfΩ.declsWf)
   obtain ⟨hlife, hfrozen⟩ := hc.initial_supportRec hwf.declsWf hwF
-  exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hwF, .transRule hs ht, hlife, hfrozen, hc⟩
+  exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hwF, BC.SubtypeM.trans hs ht, hlife, hfrozen, hc⟩
 
 theorem MatchPreparation.read_resLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
-    {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
+    {β α : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p current vis b₀ β f ts)) :
     ∃ w xs, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs)) := by
@@ -110,8 +110,8 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α : Option Lifetime} {b a' b' : Option Lifetime}
-    {p f promise current future promise' future' η target : BC.Value}
-    {ts : List BC.Value} {v_c w : Value}
+    {p f promise current future promise' future' η target : BC.Ty}
+    {ts : List BC.Ty} {v_c w : Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts))
@@ -127,7 +127,7 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hβ : BC.LftLe (Env.hctx Γ Ω) b b')
     (hp : BC.Compat D promise promise')
     (hf : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) future future')
-    (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
+    (hl : ∀ Ξ, current.ValidLifetimes Ξ → η.ValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
     ∃ xs, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs)) ∧
       SharedSubtypeVT D Δ (Env.hctx Γ Ω)
@@ -137,14 +137,14 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
         (.resLoan (some a) promise current b future) ∧
       BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) (.resLoan (some a) promise η b future)
         (.resLoan a' promise' target b' future') ∧
-      (∀ Ξ, (BC.Value.resLoan (some a) promise current b future).AllValidLifetimes Ξ →
-        (BC.Value.resLoan (some a) promise η b future).AllValidLifetimes Ξ) ∧
+      (∀ Ξ, (BC.Ty.resLoan (some a) promise current b future).ValidLifetimes Ξ →
+        (BC.Ty.resLoan (some a) promise η b future).ValidLifetimes Ξ) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ (.resLoan (some a) promise current b future) →
         BCValueAllFrozenDeep Ξ (.resLoan (some a) promise η b future)) ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hvF := BC.Value.WellFormed.resLoan_iff.mp
+  have hvF := BC.Ty.WellFormed.resLoan_iff.mp
     (hview.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf))
   obtain ⟨view, hm, hα₀, hβ₀, hp₀, hc₀, hf₀⟩ :=
     hview.pending_current hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
@@ -157,14 +157,14 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hv)
   refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm'
-      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf₀),
-    .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl rfl) (.refl rfl)
-      (.refl rfl) hbelow.of_empty_alpha (.refl rfl),
+      (.resLoan rfl rfl (.refl) (.refl) (.refl) (.refl) hf₀),
+    .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl) (.refl)
+      (.refl) hbelow.of_empty_alpha (.refl),
     .sharedResLoan rfl (α := some a) (β := b) rfl rfl hα hβ hp htarget.of_empty_alpha hf, ?_,
         ?_,
     hprep.refinement.preserves hinv, hprep.toBC_eq⟩
   · intro Ξ h
-    exact (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, hl Ξ h.unfoldStep.2.2.2.1, h.unfoldStep.2.2.2.2⟩)
+    exact (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, hl Ξ h.unfoldStep.2.2.2.1, h.unfoldStep.2.2.2.2⟩)
   · intro Ξ h
     simp only [BCValueAllFrozenDeep] at h ⊢
     exact ⟨h.1, h.2.1, h.2.2.1, hfr Ξ h.2.2.2.1, h.2.2.2.2⟩

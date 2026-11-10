@@ -107,7 +107,7 @@ theorem envRead_enterSharedLoan {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanI
 `Rv-SharedBorrow-Loan`. Caller frames are only transported (`FrameTransport`):
 they may gain the hidden wrapper. -/
 theorem hiddenWrap_framed {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
-    {ℓ : LoanId} {β : Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {β : Lifetime} {τ : BC.Ty}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan false ℓ (some β) v) Ω') :

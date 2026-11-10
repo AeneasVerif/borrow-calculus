@@ -87,7 +87,17 @@ private theorem Values.endHardShrBorrows_eq_map
       | bot => rfl
       | cycle => rfl
       | field i | ifThenElse => rfl
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => rfl
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
+      cases inner with
+      | none => rfl
+      | some inner =>
+          cases e with
+          | var => rfl
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | cycle => rfl
+          | field i | ifThenElse => rfl
   | virtualMutLoan =>
       cases e with
       | var => rfl
@@ -116,7 +126,17 @@ private theorem Values.endHardShrBorrows_eq_map
       by_cases! hmem : ¬ BC.LftLive Γ α₀
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
-  | deadShrBorrow α τ₀ τ => rfl
+  | deadShrBorrow α τ₀ τ inner =>
+      cases inner with
+      | none => rfl
+      | some inner =>
+          cases e with
+          | var => rfl
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | cycle => rfl
+          | field i | ifThenElse => rfl
   | box =>
       cases e with
       | var => rfl
@@ -186,6 +206,12 @@ private theorem Read.endHardShrBorrows
   | bot hsource hQ hinner ih =>
       subst hsource
       exact .bot rfl hQ ih
+  | deadMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .deadMutBorrow rfl hQ ih
+  | deadShrBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .deadShrBorrow rfl hQ ih
   | shrLoan hsource hQ hinner ih =>
       subst hsource
       exact .shrLoan rfl hQ ih

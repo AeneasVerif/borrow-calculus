@@ -71,7 +71,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hcurrent
       have hc' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
         (hsub.toCompatRec hD hw₀.toL)
-      exact ⟨.shrBorrow ℓ τ_w, .shrBorrow rfl rfl (.refl rfl),
+      exact ⟨.shrBorrow ℓ τ_w, .shrBorrow rfl rfl (.refl),
         .shrBorrow rfl (hc'.symm.trans (hc.trans hAnn)) rfl⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       intro hD w hw he
@@ -149,6 +149,16 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact ih hD hw.2.1 he
+  | deadMutBorrowSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.2.2.2.2.2.2.2.2 he
+  | deadShrBorrowSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.2.2.2.2 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}

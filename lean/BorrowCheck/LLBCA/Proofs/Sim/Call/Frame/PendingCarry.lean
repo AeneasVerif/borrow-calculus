@@ -24,14 +24,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Proof-only: `Env.KillStepsOutside` with the live form possibly pending at `Pd`. -/
 def Env.KillStepsOutsideP (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     Ω.OutsideCurFrame π_b → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding π_b α₀) →
         HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd π_b) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 theorem Env.KillStepsOutsideP.of_plain {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Pd : Path → Prop} {Ω : Env} (h : Env.KillStepsOutside D Δ Γ F X Ω) :
@@ -66,7 +66,7 @@ theorem Env.KillStepsOutsideP.write_lower {Γ : BC.LftCtx} {F : Finset Lifetime}
       (α = none ∨ ¬ Ω'.InsideFoldedHiding π α₀) →
       ((α = none ∨ Ω'.InsideFoldedNotHiding π α₀) →
           HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd π) ∧
-      (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)) :
     Env.KillStepsOutsideP D Δ Γ F X Pd Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -75,7 +75,7 @@ theorem Env.KillStepsOutsideP.write_lower {Γ : BC.LftCtx} {F : Finset Lifetime}
         subst hΩ
         unfold Env.OutsideCurFrame
         rw [Env.curFrame_bindings_length_update]
-  have hty : ∀ {K : BC.LftCtx} {u u₀ : Value} {p : BC.Value},
+  have hty : ∀ {K : BC.LftCtx} {u u₀ : Value} {p : BC.Ty},
       (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ p hle h

@@ -135,14 +135,14 @@ theorem Env.SimInvariant.subtypeNamed_res {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     empty) of `Ω`. -/
 def Env.FrozenKillStepsBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath (π ++ S) ∧
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
       (Ω.OutsideCurFrame (π ++ S) ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
     (α = none ∨ ¬ Ω.InsideFoldedHidingChain (π ++ S) α₀) →
     (α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)
 
 /-- **`frozen_kill_steps` across a write that keeps the BC view of the written node**: outside
     the written node the clauses are those of the source (an ancestor mutable borrow keeps the
@@ -257,7 +257,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive _ hmem₀))
   have hrsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet root out :=
     hwr.subtype_write hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub hkept
-      (fun _ _ => by rw [hto]; exact .refl rfl) hrval
+      (fun _ _ => by rw [hto]; exact .reflOld rfl) hrval
       (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr
         ((BC.LftCtx.extend_nil_live Γ Ω.hidden η).mp (Env.hiddenLive_of_lookup hl Γ η hη)))
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
@@ -297,7 +297,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.SimInvariant.subtypeInsideFolded {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {π : Path} {x : String} {root out : Value}
-    {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty}
     {υs υs' : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hwr : WriteRead root π.projs (.adt T n false αs τs υs ηs ζ φ))

@@ -167,7 +167,7 @@ inductive Skel (N J : LLBC.Value → LLBC.Value → Prop) : LLBC.Value → LLBC.
       (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length), Skel N J vs[i] vs'[i]) →
       Skel N J v v'
-  | adt : ∀ {v v' : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Value}
+  | adt : ∀ {v v' : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Ty}
       {vs vs' : List LLBC.Value},
       v = .adt T c τs vs → v' = .adt T c τs vs' →
       (hlen : vs.length = vs'.length) →
@@ -175,14 +175,14 @@ inductive Skel (N J : LLBC.Value → LLBC.Value → Prop) : LLBC.Value → LLBC.
       Skel N J v v'
   | mutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId},
       v = .mutBorrow ℓ w → v' = .mutBorrow ℓ w' → Skel N J w w' → Skel N J v v'
-  | cyclicMutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | cyclicMutBorrow : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .cyclicMutBorrow ℓ τ w → v' = .cyclicMutBorrow ℓ τ w' → Skel N J w w' →
       Skel N J v v'
   | shrLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId},
       v = .shrLoan ℓ w → v' = .shrLoan ℓ w' → Skel N J w w' → Skel N J v v'
-  | resLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | resLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .resLoan ℓ w τ → v' = .resLoan ℓ w' τ → Skel N J w w' → Skel N J v v'
-  | cyclicResLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+  | cyclicResLoan : ∀ {v v' w w' : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       v = .cyclicResLoan ℓ τ w → v' = .cyclicResLoan ℓ τ w' → Skel N J w w' →
       Skel N J v v'
   | box : ∀ {v v' w w' : LLBC.Value} {b : LLBC.BoxId},
@@ -299,7 +299,7 @@ theorem Skel.read_bwd {v v' x' : LLBC.Value} {Q : LLBC.PathElems}
 /-! ## Layouts -/
 
 theorem LayRel.refl {D : BC.DeclCtx} (v : LLBC.Value) : LayRel D v v :=
-  fun τ h => ⟨τ, h, .refl rfl⟩
+  fun τ h => ⟨τ, h, .refl⟩
 
 theorem mapM_layRel {D : BC.DeclCtx} :
     ∀ {vs vs' : List LLBC.Value} (hlen : vs.length = vs'.length),
@@ -331,7 +331,7 @@ theorem mapM_layRel {D : BC.DeclCtx} :
         | zero => exact hc
         | succ i => exact hall i (by simpa using hi)
 
-theorem LayRel.compatible {D : BC.DeclCtx} {v v' : LLBC.Value} {τ : BC.Value}
+theorem LayRel.compatible {D : BC.DeclCtx} {v v' : LLBC.Value} {τ : BC.Ty}
     (h : LayRel D v v') (hc : v.Compatible D τ) : v'.Compatible D τ := by
   obtain ⟨τ_v, hτ, hcomp⟩ := hc
   obtain ⟨τ', hτ', hc'⟩ := h τ_v hτ
@@ -367,7 +367,7 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | adt hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | mutBorrow hv hv' _ ih =>
       subst hv hv'
       intro τ hτ
@@ -381,7 +381,7 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | shrLoan hv hv' _ ih =>
       subst hv hv'
       intro τ hτ
@@ -390,11 +390,11 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
   | resLoan hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | cyclicResLoan hv hv' =>
       subst hv hv'
       intro τ hτ
-      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl⟩
   | box hv hv' _ ih =>
       subst hv hv'
       intro τ hτ
@@ -407,7 +407,7 @@ theorem Skel.layRel {D : BC.DeclCtx} (hns : NodeStep D N)
       simp [LLBC.Value.layout, hτ_w']
 
 theorem Skel.compatible {D : BC.DeclCtx} (hns : NodeStep D N) {v v' : LLBC.Value}
-    {τ : BC.Value} (h : Skel N NoJump v v') (hc : v.Compatible D τ) : v'.Compatible D τ :=
+    {τ : BC.Ty} (h : Skel N NoJump v v') (hc : v.Compatible D τ) : v'.Compatible D τ :=
   (h.layRel hns (fun h => (h : False).elim)).compatible hc
 
 /-! ## Shape inversions -/
@@ -473,7 +473,7 @@ theorem Skel.mutBorrow_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.Loa
   | cyclicResLoan _ hv' | box _ hv' => cases hv'
 
 theorem Skel.cyclicMutBorrow_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {w v' : LLBC.Value}
+    {τ : BC.Ty} {w v' : LLBC.Value}
     (h : Skel N J (.cyclicMutBorrow ℓ τ w) v') :
     (∃ w', v' = .cyclicMutBorrow ℓ τ w' ∧ Skel N J w w') ∨ J (.cyclicMutBorrow ℓ τ w) v' := by
   cases h with
@@ -487,7 +487,7 @@ theorem Skel.cyclicMutBorrow_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LL
   | box hv => cases hv
 
 theorem Skel.cyclicMutBorrow_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {w' v : LLBC.Value}
+    {τ : BC.Ty} {w' v : LLBC.Value}
     (h : Skel N NoJump v
     (.cyclicMutBorrow ℓ τ w')) : ∃ w, v = .cyclicMutBorrow ℓ τ w ∧ Skel N NoJump w w' := by
   cases h with
@@ -526,7 +526,7 @@ theorem Skel.shrLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanI
   | tuple _ hv' | adt _ hv' | mutBorrow _ hv' | cyclicMutBorrow _ hv' | resLoan _ hv'
   | cyclicResLoan _ hv' | box _ hv' => cases hv'
 
-theorem Skel.resLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {w v' : LLBC.Value} (h : Skel N J
+theorem Skel.resLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Ty} {w v' : LLBC.Value} (h : Skel N J
     (.resLoan ℓ w τ) v') :
     (∃ w', v' = .resLoan ℓ w' τ ∧ Skel N J w w') ∨ Step N J (.resLoan ℓ w τ) v' := by
   cases h with
@@ -539,7 +539,7 @@ theorem Skel.resLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {w v' : LLBC.Value}
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | cyclicResLoan hv
   | box hv => cases hv
 
-theorem Skel.cyclicResLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {w v' : LLBC.Value}
+theorem Skel.cyclicResLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Ty} {w v' : LLBC.Value}
     (h : Skel N J (.cyclicResLoan ℓ τ w) v') :
     (∃ w', v' = .cyclicResLoan ℓ τ w' ∧ Skel N J w w') ∨ Step N J (.cyclicResLoan ℓ τ w) v' := by
   cases h with
@@ -552,7 +552,7 @@ theorem Skel.cyclicResLoan_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {w v' : LLBC.
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | box hv => cases hv
 
-theorem Skel.mutLoan_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId} {τ : BC.Value}
+theorem Skel.mutLoan_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId} {τ : BC.Ty}
     {v' : LLBC.Value}
     (h : Skel N J (.mutLoan ℓ τ) v') : v' = .mutLoan ℓ τ ∨ J (.mutLoan ℓ τ) v' := by
   cases h with
@@ -562,7 +562,7 @@ theorem Skel.mutLoan_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanI
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.mutLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId} {τ : BC.Value}
+theorem Skel.mutLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId} {τ : BC.Ty}
     {v : LLBC.Value}
     (h : Skel N NoJump v (.mutLoan ℓ τ)) : v = .mutLoan ℓ τ := by
   cases h with
@@ -573,7 +573,7 @@ theorem Skel.mutLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanI
   | resLoan _ hv' | cyclicResLoan _ hv' | box _ hv' => cases hv'
 
 theorem Skel.cyclicMutLoan_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {v' : LLBC.Value}
+    {τ : BC.Ty} {v' : LLBC.Value}
     (h : Skel N J (.cyclicMutLoan ℓ τ) v') :
     v' = .cyclicMutLoan ℓ τ ∨ J (.cyclicMutLoan ℓ τ) v' := by
   cases h with
@@ -584,7 +584,7 @@ theorem Skel.cyclicMutLoan_fwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC
   | cyclicResLoan hv | box hv => cases hv
 
 theorem Skel.cyclicMutLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {v : LLBC.Value}
+    {τ : BC.Ty} {v : LLBC.Value}
     (h : Skel N NoJump v (.cyclicMutLoan ℓ τ)) : v = .cyclicMutLoan ℓ τ := by
   cases h with
   | refl hv => exact hv.symm
@@ -602,7 +602,7 @@ theorem Skel.lit_fwd {lv : BC.Literal.Val} {v' : LLBC.Value} (h : Skel N J (.lit
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.fnPtr_fwd {f : String} {τs : List BC.Value} {v' : LLBC.Value}
+theorem Skel.fnPtr_fwd {f : String} {τs : List BC.Ty} {v' : LLBC.Value}
     (h : Skel N J (.fnPtr f τs) v') :
     v' = .fnPtr f τs ∨ Step N J (.fnPtr f τs) v' := by
   cases h with
@@ -612,7 +612,7 @@ theorem Skel.fnPtr_fwd {f : String} {τs : List BC.Value} {v' : LLBC.Value}
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.resBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.Value} (h : Skel N J
+theorem Skel.resBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Ty} {v' : LLBC.Value} (h : Skel N J
     (.resBorrow ℓ τ) v') :
     v' = .resBorrow ℓ τ ∨ Step N J (.resBorrow ℓ τ) v' := by
   cases h with
@@ -622,7 +622,7 @@ theorem Skel.resBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.Value}
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.cyclicResBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.Value}
+theorem Skel.cyclicResBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Ty} {v' : LLBC.Value}
     (h : Skel N J (.cyclicResBorrow ℓ τ) v') :
     v' = .cyclicResBorrow ℓ τ ∨ Step N J (.cyclicResBorrow ℓ τ) v' := by
   cases h with
@@ -632,7 +632,7 @@ theorem Skel.cyclicResBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.shrBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.Value} (h : Skel N J
+theorem Skel.shrBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Ty} {v' : LLBC.Value} (h : Skel N J
     (.shrBorrow ℓ τ) v') :
     v' = .shrBorrow ℓ τ ∨ Step N J (.shrBorrow ℓ τ) v' := by
   cases h with
@@ -642,7 +642,7 @@ theorem Skel.shrBorrow_fwd {ℓ : LLBC.LoanId} {τ : BC.Value} {v' : LLBC.Value}
   | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
   | cyclicResLoan hv | box hv => cases hv
 
-theorem Skel.bot_fwd {τ : BC.Value} {v' : LLBC.Value} (h : Skel N J (.bot τ) v') :
+theorem Skel.bot_fwd {τ : BC.Ty} {v' : LLBC.Value} (h : Skel N J (.bot τ) v') :
     v' = .bot τ ∨ Step N J (.bot τ) v' := by
   cases h with
   | refl hv => exact Or.inl hv
@@ -652,7 +652,7 @@ theorem Skel.bot_fwd {τ : BC.Value} {v' : LLBC.Value} (h : Skel N J (.bot τ) v
   | cyclicResLoan hv | box hv => cases hv
 
 theorem Skel.shrBorrow_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {v : LLBC.Value} (h : Skel N NoJump v (.shrBorrow ℓ τ)) :
+    {τ : BC.Ty} {v : LLBC.Value} (h : Skel N NoJump v (.shrBorrow ℓ τ)) :
     v = .shrBorrow ℓ τ := by
   cases h with
   | refl hv => exact hv.symm
@@ -676,7 +676,7 @@ theorem Skel.tuple_fwd  {vs : List LLBC.Value} {v' : LLBC.Value}
   | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv | cyclicResLoan hv
   | box hv => cases hv
 
-theorem Skel.adt_fwd {T : String} {c : Nat} {τs : List BC.Value} {vs : List LLBC.Value}
+theorem Skel.adt_fwd {T : String} {c : Nat} {τs : List BC.Ty} {vs : List LLBC.Value}
     {v' : LLBC.Value}
     (h : Skel N J (.adt T c τs vs) v') :
     (∃ vs', v' = .adt T c τs vs' ∧ ∃ hlen : vs.length = vs'.length,
@@ -727,7 +727,7 @@ theorem read_shrLoan_inv {ℓ : LLBC.LoanId} {v₀ w : LLBC.Value} {Q : LLBC.Pat
   | derefBox hv | mutBorrow hv | cyclicMutBorrow hv | resLoan hv | cyclicResLoan hv | fieldTuple hv
   | fieldAdt hv => cases hv
 
-theorem read_cyclicMutBorrow_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w : LLBC.Value}
+theorem read_cyclicMutBorrow_inv {ℓ : LLBC.LoanId} {τ : BC.Ty} {v₀ w : LLBC.Value}
     {Q : LLBC.PathElems}
     (h : LLBC.Read (.cyclicMutBorrow ℓ τ v₀) (.cycle :: Q) w) : LLBC.Read v₀ Q w := by
   cases h with
@@ -739,7 +739,7 @@ theorem read_cyclicMutBorrow_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w : L
   | derefBox hv | mutBorrow hv | shrLoan hv | resLoan hv | cyclicResLoan hv | fieldTuple hv
   | fieldAdt hv => cases hv
 
-theorem read_resLoan_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w : LLBC.Value} {Q : LLBC.PathElems}
+theorem read_resLoan_inv {ℓ : LLBC.LoanId} {τ : BC.Ty} {v₀ w : LLBC.Value} {Q : LLBC.PathElems}
     (h : LLBC.Read (.resLoan ℓ v₀ τ) (.loan :: Q) w) : LLBC.Read v₀ Q w := by
   cases h with
   | base hP => cases hP
@@ -750,7 +750,7 @@ theorem read_resLoan_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w : LLBC.Valu
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | cyclicResLoan hv | fieldTuple hv
   | fieldAdt hv => cases hv
 
-theorem read_cyclicResLoan_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w : LLBC.Value}
+theorem read_cyclicResLoan_inv {ℓ : LLBC.LoanId} {τ : BC.Ty} {v₀ w : LLBC.Value}
     {Q : LLBC.PathElems}
     (h : LLBC.Read (.cyclicResLoan ℓ τ v₀) (.loan :: Q) w) : LLBC.Read v₀ Q w := by
   cases h with
@@ -774,7 +774,7 @@ theorem read_tuple_inv  {vs : List LLBC.Value} {w : LLBC.Value} {f : Nat}
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv | cyclicResLoan hv
   | fieldAdt hv => cases hv
 
-theorem read_adt_inv {T : String} {c : Nat} {τs : List BC.Value} {vs : List LLBC.Value}
+theorem read_adt_inv {T : String} {c : Nat} {τs : List BC.Ty} {vs : List LLBC.Value}
     {w : LLBC.Value} {f : Nat}
     {Q : LLBC.PathElems} (h : LLBC.Read (.adt T c τs vs) (.field f :: Q) w) :
     ∃ v_f, vs[f]? = some v_f ∧ LLBC.Read v_f Q w := by

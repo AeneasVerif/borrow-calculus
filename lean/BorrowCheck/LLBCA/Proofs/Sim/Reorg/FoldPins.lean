@@ -25,15 +25,16 @@ mutual
 /-- The number of dead mutable borrows `MB(ℓ, α₀, ∅, …)` of a value. -/
 def Value.deadMbCount : Value → Nat
   | .mutBorrow _ _ α _ _ v => v.deadMbCount + (if α = none then 1 else 0)
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
-  | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan ..
+  | .shrBorrow .. | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ | .fnPtr .. => 0
   | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
-  | .bot (some v) _ => v.deadMbCount
+  | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
+      v.deadMbCount
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.deadMbCount vs
 
 def Values.deadMbCount : List Value → Nat
@@ -58,7 +59,7 @@ theorem Values.deadMbCount_set :
 
 /-- A pin removes exactly one dead mutable borrow. -/
 theorem Write.deadMbCount_pin {w w' nv : Value} {P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hw : Write w P nv w') (hnv : nv = .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) :
     Read w P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → w'.deadMbCount + 1 = w.deadMbCount := by
   induction hw with
@@ -72,6 +73,7 @@ theorem Write.deadMbCount_pin {w w' nv : Value} {P : PathElems}
   | pinnedMutBorrow hv hP hout hinner ih | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih | shrLoan hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih | deadShrBorrow hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih | resLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih | cyclicResLoan hv hP hout hinner ih
   | ifThenElse hv hP hout hinner ih =>
@@ -122,7 +124,7 @@ private theorem sum_map_set {f : BC.Binder × Value → Nat} :
       omega
 
 theorem EnvWrite.deadMbCount_pin {Ω Ω' : Env} {π : Path} {b : BC.Binder} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hget : Ω.bindings[π.pos]? = some (b, root))
     (hr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
@@ -280,7 +282,7 @@ theorem Value.endable_visibleChild {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
 /-- **The dead clause of `endable`**: a dead mutable borrow read along a visible path of an
     endable BC view gives back a current type below its promise. -/
 theorem Value.endable_deadMutBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} :
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value} :
     ∀ {P : PathElems} {v : Value}, v.VisibleAlong P →
       Read v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → v.toBC.Endable D Δ Γ →
       BC.Subtype D Δ Γ ∅ v_c.toBC τ_p
@@ -293,7 +295,7 @@ theorem Value.endable_deadMutBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
           injection hv with h1 h2 h3
           subst h2 h3
           cases α' with
-          | none => exact hd .empty
+          | none => exact hd (.emptyDead rfl)
           | some a => cases h1
       | _ => simp_all
   | e :: P, v, hvis, hr, hend => by
@@ -306,17 +308,17 @@ theorem Value.endable_deadMutBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
 
 /-- BC's `endable` of the environment, without the symbol renaming of the simulation. -/
 theorem Env.endable_toBC_of_withSymbols {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {σ : SymbolId → SymbolId} (hinj : Function.Injective σ) (hD : D.WellFormed)
+    {Ω : Env} {σ : SymbolicId → SymbolicId} (hinj : Function.Injective σ) (hD : D.WellFormed)
     (hbw : ∀ q ∈ Ω.bindings, q.2.toBC.WellFormed D Δ.toBC)
-    (hend : BC.Endable D Δ.toBC Γ (Ω.toBCWithSymbols σ)) :
-    BC.Endable D Δ.toBC Γ Ω.toBC := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbols
-  have he : Ω.toBCWithSymbols σ = Ω.toBCWithSymbols η :=
-    Ω.toBCWithSymbols_congr_of_symbols (fun s hs => (hη s hs).symm)
+    (hend : BC.Env.Endable D Δ.toBC Γ (Ω.toBCWithSymbolicIds σ)) :
+    BC.Env.Endable D Δ.toBC Γ Ω.toBC := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbolicIds
+  have he : Ω.toBCWithSymbolicIds σ = Ω.toBCWithSymbolicIds η :=
+    Ω.toBCWithSymbolicIds_congr_of_symbolicIds (fun s hs => (hη s hs).symm)
   rw [he] at hend
-  have hw : ∀ p ∈ (Ω.toBCWithSymbols η).bindings, p.2.WellFormed D Δ.toBC := by
+  have hw : ∀ p ∈ (Ω.toBCWithSymbolicIds η).bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp
-    simp only [Env.toBCWithSymbols, Env.toBC, BC.Env.substSymbols, bindingsToBC] at hp
+    simp only [Env.toBCWithSymbolicIds, Env.toBC, BC.Env.substSymbolicIds, bindingsToBC] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨⟨b, w⟩, hbw', hq'⟩ := List.mem_filterMap.mp hq
     cases b with
@@ -326,18 +328,18 @@ theorem Env.endable_toBC_of_withSymbols {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         have hmem : (BC.Binder.named x, w) ∈ Ω.bindings := by
           rw [Ω.bindings_eq_curFrame_append]
           exact List.mem_append_left _ hbw'
-        exact (hbw _ hmem).substSymbols η
-  have h := hend.substSymbols hD hw η.symm
-  rw [Env.toBCWithSymbols_comp] at h
-  have hid : ((η.symm : SymbolId → SymbolId) ∘ η) = id := funext η.symm_apply_apply
-  rwa [hid, Env.toBCWithSymbols_id] at h
+        exact (hbw _ hmem).substSymbolicIds η
+  have h := hend.substSymbolicIds hD hw η.symm
+  rw [Env.toBCWithSymbolicIds_comp] at h
+  have hid : ((η.symm : SymbolicId → SymbolicId) ∘ η) = id := funext η.symm_apply_apply
+  rwa [hid, Env.toBCWithSymbolicIds_id] at h
 
 /-- **Policy P's pins**, by induction on the number of dead mutable borrows: while a visible
     dead mutable borrow of the current frame has its initial lifetime in `γ⃗`, pin it. -/
 theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) (A : Lifetime → Prop) :
     ∀ (n : Nat) (Ω : Env), Ω.deadMbCount = n →
-      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Endable D Δ.toBC Γ Ω.toBC →
+      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Env.Endable D Δ.toBC Γ Ω.toBC →
       ∃ Ω₁, Reorg D Δ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ ∧
         Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
         Env.DeadVisiblePinnedP A Ω₁ ∧ Ω₁.hidden = Ω.hidden ∧
@@ -372,14 +374,14 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt] at hget
       exact hget
     have hendr : root.toBC.Endable D Δ.toBC Γ := by
-      apply hend (x, root.toBC)
+      apply hend x root.toBC
       simp only [Env.toBC, bindingsToBC]
       exact List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hcurget, rfl⟩
     have hsubΓ := Value.endable_deadMutBorrow hva hrr hendr
     obtain ⟨-, -, -, hcw, hτ⟩ := (hwf.bindingsWf _ hmem).read_at hrr hD
     have hlts := hrr.toBC_lifetimes_subset hva
     have hdisj := hhw.2.2.1 x root hmem
-    have hnot : ∀ τ : BC.Value,
+    have hnot : ∀ τ : BC.Ty,
         τ.lifetimes ⊆ (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC.lifetimes →
         ∀ a ∈ Ω.hidden, a ∉ τ.lifetimes := by
       intro τ hτs a ha hat
@@ -389,8 +391,8 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       simp at h
     have hsub : BC.Subtype D Δ.toBC ((hideBase Γ γs).extend Ω.hidden []) ∅ v_c.toBC τ_p :=
       BC.Subtype.extend_nil_of_not_mem hD
-        (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
-        (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
+        (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
+        (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
         (hcw.weak hD).toBCWF.toL (hcw.weak hD).toBC_closed hτ.closed
         (hsubΓ.mono hh.ctxLe_base)
     obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)

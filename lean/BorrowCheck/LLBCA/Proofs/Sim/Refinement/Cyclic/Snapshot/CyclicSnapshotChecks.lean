@@ -31,8 +31,8 @@ theorem CyclicRepr.sharedBorrowLinked_source
 
 /-- Only a reserved borrow erases to a reserved borrow. -/
 private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {p : BC.Value} {ts : List BC.Value} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f : BC.Value}
+    {α₀ α : Lifetime} {p : BC.Ty} {ts : List BC.Ty} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f : BC.Ty}
     (h : v.eraseHiddenLoanLifetimes = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f) :
     v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f := by
   match v, h with
@@ -42,8 +42,8 @@ private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ 
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .cyclicResBorrow .., h
   | .activatedResBorrow .., h | .resLoan .., h | .activatedResLoan .., h
   | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
-  | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h | .bot none _, h
+  | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h | .bot none _, h
   | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 
@@ -64,18 +64,18 @@ theorem Value.cyclicSnapshot_erasedValid
   have hb : v.SnapshotLives Ξ bases :=
     { cml := fun P vis ℓ Α_c α τ_f τs hr => by
         obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr
-        have hbase : (bases ℓ).AllValidLifetimes Ξ := by
+        have hbase : (bases ℓ).ValidLifetimes Ξ := by
           rw [heq, ← Value.toBC_eraseHidden c,
             ← Value.toBC_eraseCyclicSets c.eraseHiddenLoanLifetimes]
           have hcE := (Read.eraseHidden hc).eraseCyclicSets
           exact toBC_allLive (hw.read hc).2.2.1.eraseHidden.eraseCyclicSets
             (Value.AllValidLifetimes.read hf hcE).2.2.2.2.2.2 rfl
-        exact ⟨hbase, (hbd.cmlView hr).1.allValidLifetimes hD Ξ hbase⟩
-      rb := fun hr => (hbd.rb hr).1.allValidLifetimes hD Ξ
+        exact ⟨hbase, (hbd.cmlView hr).1.allValidLifetimes Ξ hbase⟩
+      rb := fun hr => (hbd.rb hr).1.allValidLifetimes Ξ
           (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.1
-      crb := fun hr => (hbd.crb hr).1.allValidLifetimes hD Ξ
+      crb := fun hr => (hbd.crb hr).1.allValidLifetimes Ξ
           (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.2.1
-      erase := fun F x y hx => (hbd.erase F x y).allValidLifetimes hD Ξ hx
+      erase := fun F x y hx => (hbd.erase F x y).allValidLifetimes Ξ hx
       declsWf := hbd.decls ▸ hD }
   exact v.cyclicSnapshot_allValid_eh_ecs hidden Α hf hb
 

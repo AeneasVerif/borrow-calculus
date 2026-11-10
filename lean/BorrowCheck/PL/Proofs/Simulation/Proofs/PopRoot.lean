@@ -284,16 +284,16 @@ theorem VInv.rootLit
   cases HeapRead.deterministic hh (.base rfl (Heap.lookup_update_self _ _ _) (.empty rfl rfl))
   exact hok.2
 
-variable {f : String} {τs : List BC.Value}
+variable {f : String} {τs : List BC.Ty}
 
-theorem fnPtr_read {f : String} {τs : List BC.Value} {X : LLBC.PathElems} {x : LLBC.Value}
+theorem fnPtr_read {f : String} {τs : List BC.Ty} {X : LLBC.PathElems} {x : LLBC.Value}
     (h : LLBC.Read (.fnPtr f τs) X x) : X = [] ∧ x = .fnPtr f τs := by
   cases h with
   | base hX hx => exact ⟨hX, hx⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
   | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
 
-theorem EnvInv.unshiftFnPtr {b : LLBC.Binder} {f : String} {τs : List BC.Value}
+theorem EnvInv.unshiftFnPtr {b : LLBC.Binder} {f : String} {τs : List BC.Ty}
     (h : EnvInv D (Ω.cons b (.fnPtr f τs))) : EnvInv D Ω where
   layoutWf b' v hm := h.layoutWf b' v (by
     simp only [LLBC.Env.cons, LLBC.Env.bindings, List.filterMap_cons, List.mem_cons]

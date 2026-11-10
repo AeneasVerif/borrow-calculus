@@ -28,7 +28,7 @@ namespace PGuard
     well-formedness or snapshot-sequence fact of the invariant, or (d) carried by a
     `frozen_kill_steps` / carry clause. Each constructor records the BC fact. -/
 inductive Witness (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Α : BC.LftSet)
-    (inside : Bool) (σ : BC.Value) : Prop
+    (inside : Bool) (σ : BC.Ty) : Prop
   | bcPremise : BC.Forgettable D Δ.toBC Ξ Α inside σ → Witness D Δ Ξ Α inside σ
   | endable : BC.Forgettable D Δ.toBC Ξ Α inside σ → Witness D Δ Ξ Α inside σ
   | localWf : BC.Forgettable D Δ.toBC Ξ Α inside σ → Witness D Δ Ξ Α inside σ
@@ -36,7 +36,7 @@ inductive Witness (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Α : BC.Lft
 
 /-- The BC forgettability a witness records. -/
 theorem Witness.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx} {Α : BC.LftSet}
-    {inside : Bool} {σ : BC.Value} :
+    {inside : Bool} {σ : BC.Ty} :
     Witness D Δ Ξ Α inside σ → BC.Forgettable D Δ.toBC Ξ Α inside σ
   | .bcPremise h | .endable h | .localWf h | .fksCarry h => h
 
@@ -47,7 +47,7 @@ end PGuard
     whose BC forgettability has a `PGuard.Witness`. -/
 def Value.PGuard (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Α : BC.LftSet)
     (inside : Bool) (u : Value) : Prop :=
-  ∃ (σ : BC.Value) (Α_BC : BC.LftSet), Α_BC ⊆ Α ∧
+  ∃ (σ : BC.Ty) (Α_BC : BC.LftSet), Α_BC ⊆ Α ∧
     BC.Subtype D Δ.toBC Ξ Α_BC u.toBC σ ∧ PGuard.Witness D Δ Ξ Α_BC inside σ
 
 /-- **A guard gives the LLBCα forget premise**, for a well-formed value whose hidden lifetimes are

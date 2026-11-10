@@ -19,7 +19,7 @@ variable {D : BC.DeclCtx}
 
 /-- The dead-borrow fact of a type is its (KS) bound clause. -/
 theorem BCValueDeadBorrow.toKSDead {Δ : TyVarCtx} {Ξ : BC.LftCtx} :
-    ∀ {τ : BC.Value}, BCValueDeadBorrow D Δ Ξ τ → BC.Value.KSDead D Δ.toBC Ξ τ
+    ∀ {τ : BC.Ty}, BCValueDeadBorrow D Δ Ξ τ → BC.Ty.KSDead D Δ.toBC Ξ τ
   | .mutBorrow _ _ _, h => h
   | .mutLoan _ τ, h => BCValueDeadBorrow.toKSDead (τ := τ) h
   | .shrLoan _ τ, h => BCValueDeadBorrow.toKSDead (τ := τ) h
@@ -27,17 +27,17 @@ theorem BCValueDeadBorrow.toKSDead {Δ : TyVarCtx} {Ξ : BC.LftCtx} :
   | .resBorrow _ _ _ _, h => h
   | .lit _, _ | .symbolic _ _, _ | .var _, _ | .tuple _, _ | .shrBorrow _ _, _ | .box _, _
   | .adt _ _ _, _ | .cons _ _ _ _, _ | .bot _, _ | .fnPtr _ _ _ _, _ | .ifThenElse _ _ _, _ =>
-      by simp only [BC.Value.KSDead]
+      by simp only [BC.Ty.KSDead]
 
 /-- **The kill-step of a mutable borrow from an endable source of its BC view**, or a live
     lifetime `b ≤ α` of the source's bound. -/
 theorem BCValueEndableSource.killStep_or_live {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
-    {Alpha : Finset Lifetime} {α : Option Lifetime} {P C : BC.Value} (hD : D.WellFormed)
-    (hw : (BC.Value.mutBorrow α P C).WellFormed D Δ.toBC)
-    (hτl : (BC.Value.mutBorrow α P C).Closed)
+    {Alpha : Finset Lifetime} {α : Option Lifetime} {P C : BC.Ty} (hD : D.WellFormed)
+    (hw : (BC.Ty.mutBorrow α P C).WellFormed D Δ.toBC)
+    (hτl : (BC.Ty.mutBorrow α P C).Closed)
     (hsource : BCValueEndableSource D Δ Γ Γv Alpha (.mutBorrow α P C)) :
-    BC.Subtype D Δ.toBC ((Γ.killSet Alpha).kill α) ∅ C P ∨
-      ∃ b : Option Lifetime, ¬ BC.LftDead (Γ.killSet Alpha) b ∧ BC.LftGe (Γ.killSet Alpha) α b := by
+    BC.Subtype D Δ.toBC ((Γ.kill Alpha).killOpt α) ∅ C P ∨
+      ∃ b : Option Lifetime, ¬ BC.LftDead (Γ.kill Alpha) b ∧ BC.LftGe (Γ.kill Alpha) α b := by
   rcases hsource with ⟨Α, target, hs, he, hl⟩ | ⟨Α, inside, hf⟩ | ⟨Α, target, hs, hinst⟩
   · have htc := (hs.closed_iff hD).mp hτl
     exact BC.SubtypeTF.killStep_or_live hD hw target (hs.toTransFreeRec hD hw hτl htc)
@@ -57,12 +57,12 @@ theorem Env.ReorgInvariant.liveView_killStep {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {pos : Nat} {b : BC.Binder} {root : Value}
     (hget : Ω.bindings[pos]? = some (b, root))
     (hroot : b = .anon ∨ (pos < Ω.curFrame.bindings.length ∧
-      root.Endable D Δ (Env.hctx (Γ.killSet Alpha) Ω)))
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+      root.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)))
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ ((Env.hctx (Γ.killSet Alpha) Ω).kill α) ∅ w τ_p ∨
-      ∃ b' : Option Lifetime, ¬ BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) b' ∧
-        BC.LftGe (Env.hctx (Γ.killSet Alpha) Ω) α b' := by
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p ∨
+      ∃ b' : Option Lifetime, ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' ∧
+        BC.LftGe (Env.hctx (Γ.kill Alpha) Ω) α b' := by
   have hDw := hinv.wellFormed.declsWf
   have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hlook : Ω.lookup pos = some root := by simp [Env.lookup, hget]

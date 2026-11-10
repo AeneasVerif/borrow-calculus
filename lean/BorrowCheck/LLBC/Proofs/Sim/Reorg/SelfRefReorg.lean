@@ -24,14 +24,14 @@ namespace BorrowCheck.LLBCA
 
 /-- The map that `Value.layoutSubst ρ g` applies to a BC type stored in a value outside the
     layout annotations: `g`, then `ρ · _` (`renameBC`). Proof-only. -/
-def fixBC (ρ g : Lifetime → Lifetime) (τ : BC.Value) : BC.Value :=
+def fixBC (ρ g : Lifetime → Lifetime) (τ : BC.Ty) : BC.Ty :=
   renameBC ρ (τ.substLifetimes g)
 
 /-- The type arguments of an ADT value: `g` applied when they are layout annotations (the value
     is a constructor application), `fixBC ρ g` otherwise. Proof-only. -/
 def layoutArgs (ρ g : Lifetime → Lifetime) :
-    Bool → Option LLBCA.AdtHeader → List BC.Value → List BC.Value
-  | true, none, τs => τs.map (BC.Value.substLifetimes g)
+    Bool → Option LLBCA.AdtHeader → List BC.Ty → List BC.Ty
+  | true, none, τs => τs.map (BC.Ty.substLifetimes g)
   | true, some _, τs => τs.map (fixBC ρ g)
   | false, _, τs => τs.map (fixBC ρ g)
 
@@ -46,8 +46,11 @@ def Value.layoutSubst (ρ g : Lifetime → Lifetime) : Value → Value
       .mutLoan vis ℓ α₀ α (fixBC ρ g τ_f) (τs.map (fixBC ρ g))
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (v.layoutSubst ρ g)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
+      .deadMutBorrow α (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (fixBC ρ g τ_c_0) (fixBC ρ g τ_c) none
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α (fixBC ρ g τ_p_0) (fixBC ρ g τ_p) (fixBC ρ g τ_c_0) (fixBC ρ g τ_c)
+        (some (v.layoutSubst ρ g))
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ Α_c α (fixBC ρ g τ_f) (τs.map (fixBC ρ g))
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
@@ -60,7 +63,9 @@ def Value.layoutSubst (ρ g : Lifetime → Lifetime) : Value → Value
   | .fakeMutLoan α v => .fakeMutLoan α (v.layoutSubst ρ g)
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.layoutSubst ρ g)
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ (fixBC ρ g τ₀) α (fixBC ρ g τ)
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α (fixBC ρ g τ₀) (fixBC ρ g τ)
+  | .deadShrBorrow α τ₀ τ none => .deadShrBorrow α (fixBC ρ g τ₀) (fixBC ρ g τ) none
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      .deadShrBorrow α (fixBC ρ g τ₀) (fixBC ρ g τ) (some (v.layoutSubst ρ g))
   | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       .resBorrow res ℓ α₀ α (fixBC ρ g τ_p) (τs.map (fixBC ρ g)) β₀ β (fixBC ρ g τ_f_0)
         (fixBC ρ g τ_f)
@@ -96,33 +101,33 @@ def Env.layoutSubst (ρ g : Lifetime → Lifetime) (Ω : Env) : Env :=
       | .frame => .frame) }
 
 private theorem substLifetimes_left_inv {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
-    (τ : BC.Value) : (τ.substLifetimes ρ).substLifetimes g = τ := by
-  rw [BC.Value.substLifetimes_comp, show g ∘ ρ = id from funext hg, BC.Value.substLifetimes_id]
+    (τ : BC.Ty) : (τ.substLifetimes ρ).substLifetimes g = τ := by
+  rw [BC.Ty.substLifetimes_comp, show g ∘ ρ = id from funext hg, BC.Ty.substLifetimes_id]
 
 theorem fixBC_substLifetimes {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
-    (τ : BC.Value) : fixBC ρ g (τ.substLifetimes ρ) = renameBC ρ τ := by
+    (τ : BC.Ty) : fixBC ρ g (τ.substLifetimes ρ) = renameBC ρ τ := by
   rw [fixBC, substLifetimes_left_inv hg]
 
 private theorem fixBC_map_substLifetimes {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
-    (τs : List BC.Value) :
-    (τs.map (BC.Value.substLifetimes ρ)).map (fixBC ρ g) = τs.map (renameBC ρ) := by
+    (τs : List BC.Ty) :
+    (τs.map (BC.Ty.substLifetimes ρ)).map (fixBC ρ g) = τs.map (renameBC ρ) := by
   rw [List.map_map]
   apply List.map_congr_left
   intro τ _
   exact fixBC_substLifetimes hg τ
 
 theorem renameBC_wellFormed {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
+    (ρ : Lifetime → Lifetime) {τ : BC.Ty} (hw : τ.WellFormed D δ) :
     (renameBC ρ τ).WellFormed D δ :=
-  BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hw
+  BC.Ty.wellFormed_mapOptLifetimesNoLayout hD _ hw
 
 /-- `fixBC` keeps the shape `T<α⃗₀, τ⃗₀>` of a pinned header. -/
 private theorem fixBC_adt (ρ g : Lifetime → Lifetime) (T : String)
-    (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value) :
+    (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Ty) :
     fixBC ρ g (.adt T (αs₀.map BC.LftVar.ofOpt) τs₀) =
       .adt T ((αs₀.map fun a => (a.map g).map ρ).map BC.LftVar.ofOpt)
         (τs₀.map (fixBC ρ g)) := by
-  simp only [fixBC, renameBC, BC.Value.substLifetimes, BC.Value.mapOptLifetimesNoLayout,
+  simp only [fixBC, renameBC, BC.Ty.substLifetimes, BC.Ty.mapOptLifetimesNoLayout,
     List.map_map, Function.comp_def]
   congr 2
   funext a
@@ -131,32 +136,32 @@ private theorem fixBC_adt (ρ g : Lifetime → Lifetime) (T : String)
   | some α => rfl
 
 theorem fixBC_wellFormed {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
+    (ρ g : Lifetime → Lifetime) {τ : BC.Ty} (hw : τ.WellFormed D δ) :
     (fixBC ρ g τ).WellFormed D δ :=
-  renameBC_wellFormed hD ρ (BC.Value.WellFormed.renameLifetimes g hw)
+  renameBC_wellFormed hD ρ (BC.Ty.WellFormed.renameLifetimes g hw)
 
-theorem shape_fixBC (ρ g : Lifetime → Lifetime) (τ : BC.Value) :
+theorem shape_fixBC (ρ g : Lifetime → Lifetime) (τ : BC.Ty) :
     (fixBC ρ g τ).shape = τ.shape := by
-  rw [fixBC, renameBC, BC.Value.shape_mapOptLifetimesNoLayout, BC.Value.shape_renameLifetimes]
+  rw [fixBC, renameBC, BC.Ty.shape_mapOptLifetimesNoLayout, BC.Ty.shape_renameLifetimes]
 
 theorem compat_fixBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
+    (ρ g : Lifetime → Lifetime) {τ : BC.Ty} (hw : τ.WellFormed D δ) :
     BC.Compat D τ (fixBC ρ g τ) := by
   have hw' := fixBC_wellFormed hD ρ g hw
   exact BC.Compat.ofShapeRec hw.toL hw'.toL hw.closed hw'.closed (shape_fixBC ρ g τ).symm
 
 /-- `fixBC` preserves compatibility of well-formed types. -/
 theorem Compat.fixBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τ τ' : BC.Value} (hw : τ.WellFormed D δ)
+    (ρ g : Lifetime → Lifetime) {τ τ' : BC.Ty} (hw : τ.WellFormed D δ)
     (hw' : τ'.WellFormed D δ) (h : BC.Compat D τ τ') :
     BC.Compat D (fixBC ρ g τ) (fixBC ρ g τ') :=
   ((compat_fixBC hD ρ g hw).symm.trans h).trans (compat_fixBC hD ρ g hw')
 
 theorem eraseLifetimes_subst_fixBC (ρ g : Lifetime → Lifetime) (σ : BC.Subst)
-    (τ : BC.Value) :
+    (τ : BC.Ty) :
     ((fixBC ρ g τ).subst σ).eraseLifetimes = (τ.subst σ).eraseLifetimes := by
-  rw [fixBC, renameBC, BC.Value.eraseLifetimes_subst_mapOptNoLayout,
-    BC.Value.eraseLifetimes_subst_substLifetimes]
+  rw [fixBC, renameBC, BC.Ty.eraseLifetimes_subst_mapOptNoLayout,
+    BC.Ty.eraseLifetimes_subst_substLifetimes]
 
 /-- `ρ · v` is `ρ(v)` with the layout annotations mapped back by a left inverse `g` of `ρ`,
     and `ρ · _` applied to the other stored BC types. -/
@@ -173,8 +178,25 @@ theorem Value.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, 
       apply List.map_congr_left
       intro u hu
       exact Value.rename_eq_layoutSubst hg u
-  | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none =>
+          simp only [Value.rename, Value.substLifetimes, Value.layoutSubst,
+            fixBC_substLifetimes hg]
+      | some v =>
+          simp only [Value.rename, Value.substLifetimes, Value.layoutSubst,
+            fixBC_substLifetimes hg]
+          rw [Value.rename_eq_layoutSubst hg v]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          simp only [Value.rename, Value.substLifetimes, Value.layoutSubst,
+            fixBC_substLifetimes hg]
+      | some v =>
+          simp only [Value.rename, Value.substLifetimes, Value.layoutSubst,
+            fixBC_substLifetimes hg]
+          rw [Value.rename_eq_layoutSubst hg v]
+  | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       simp only [Value.rename, Value.substLifetimes, Value.layoutSubst,
         fixBC_substLifetimes hg, fixBC_map_substLifetimes hg]
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
@@ -263,8 +285,21 @@ theorem Env.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, g 
 theorem Value.childAt_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) (e : PathElem) :
     (v.layoutSubst ρ g).childAt e = (v.childAt e).map (Value.layoutSubst ρ g) := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
-  | deadMutBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.childAt]
+      | some v =>
+          cases e with
+          | var | deref | bot | cycle | field | loan | ifThenElse =>
+              simp [Value.layoutSubst, Value.childAt]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.childAt]
+      | some v =>
+          cases e with
+          | var | deref | bot | cycle | field | loan | ifThenElse =>
+              simp [Value.layoutSubst, Value.childAt]
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | bot | cycle | field | loan | ifThenElse =>
           simp [Value.layoutSubst, Value.childAt]
@@ -359,7 +394,7 @@ theorem EnvRead.layoutSubst_inv (ρ g : Lifetime → Lifetime) {Ω : Env} {π : 
       exact ⟨u, .base hr hu, rfl⟩
 
 theorem Value.layoutSubst_eq_mutLoan {ρ g : Lifetime → Lifetime} {v : Value}
-    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : v.layoutSubst ρ g = .mutLoan vis ℓ α₀ α τ_f τs) :
     ∃ τ_f₀ τs₀, v = .mutLoan vis ℓ α₀ α τ_f₀ τs₀ ∧
       fixBC ρ g τ_f₀ = τ_f ∧ τs₀.map (fixBC ρ g) = τs := by
@@ -372,15 +407,23 @@ theorem Value.layoutSubst_eq_mutLoan {ρ g : Lifetime → Lifetime} {v : Value}
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+  | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicMutLoan {ρ g : Lifetime → Lifetime} {v : Value}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (h : v.layoutSubst ρ g = .cyclicMutLoan vis ℓ Α_c α τ_f τs) :
     ∃ τ_f₀ τs₀, v = .cyclicMutLoan vis ℓ Α_c α τ_f₀ τs₀ ∧
       fixBC ρ g τ_f₀ = τ_f ∧ τs₀.map (fixBC ρ g) = τs := by
@@ -393,14 +436,23 @@ theorem Value.layoutSubst_eq_cyclicMutLoan {ρ g : Lifetime → Lifetime} {v : V
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+  | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_resBorrow {ρ g : Lifetime → Lifetime} {v : Value}
-    {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p : BC.Value} {τs : List BC.Value}
-    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f : BC.Value}
+    {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p : BC.Ty} {τs : List BC.Ty}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f : BC.Ty}
     (h : v.layoutSubst ρ g = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) :
     ∃ τ_p₀ τs₀ τ_f_0₀ τ_f₀, v = .resBorrow res ℓ α₀ α τ_p₀ τs₀ β₀ β τ_f_0₀ τ_f₀ ∧
       fixBC ρ g τ_p₀ = τ_p ∧ τs₀.map (fixBC ρ g) = τs ∧ fixBC ρ g τ_f_0₀ = τ_f_0 ∧ fixBC ρ g τ_f₀ = τ_f := by
@@ -413,14 +465,23 @@ theorem Value.layoutSubst_eq_resBorrow {ρ g : Lifetime → Lifetime} {v : Value
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+  | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicResBorrow {ρ g : Lifetime → Lifetime} {v : Value}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty}
     (h : v.layoutSubst ρ g = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :
     ∃ τ_f_0₀ τ_f₀ τ_p₀ τs₀, v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0₀ τ_f₀ τ_p₀ τs₀ ∧
       fixBC ρ g τ_f_0₀ = τ_f_0 ∧ fixBC ρ g τ_f₀ = τ_f ∧ fixBC ρ g τ_p₀ = τ_p ∧ τs₀.map (fixBC ρ g) = τs := by
@@ -433,14 +494,22 @@ theorem Value.layoutSubst_eq_cyclicResBorrow {ρ g : Lifetime → Lifetime} {v :
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
   | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_mutBorrow {ρ g : Lifetime → Lifetime} {v : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (h : v.layoutSubst ρ g = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) :
     ∃ τ_p_0₀ τ_p₀ v_c₀, v = .mutBorrow ℓ α₀ α τ_p_0₀ τ_p₀ v_c₀ ∧
       fixBC ρ g τ_p_0₀ = τ_p_0 ∧ fixBC ρ g τ_p₀ = τ_p ∧ v_c₀.layoutSubst ρ g = v_c := by
@@ -453,15 +522,23 @@ theorem Value.layoutSubst_eq_mutBorrow {ρ g : Lifetime → Lifetime} {v : Value
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+  | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicMutBorrow {ρ g : Lifetime → Lifetime} {v : Value}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (h : v.layoutSubst ρ g = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) :
     ∃ τ_p_0₀ τ_p₀ τ_c_0₀ τ_c₀ v_c₀, v = .cyclicMutBorrow ℓ Α_c β τ_p_0₀ τ_p₀ τ_c_0₀ τ_c₀ v_c₀ ∧
       fixBC ρ g τ_p_0₀ = τ_p_0 ∧ fixBC ρ g τ_p₀ = τ_p ∧ fixBC ρ g τ_c_0₀ = τ_c_0 ∧ fixBC ρ g τ_c₀ = τ_c ∧ v_c₀.layoutSubst ρ g = v_c := by
@@ -474,16 +551,23 @@ theorem Value.layoutSubst_eq_cyclicMutBorrow {ρ g : Lifetime → Lifetime} {v :
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | pinnedMutBorrow
-  | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | pinnedMutBorrow | virtualMutLoan
+  | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_resLoan {ρ g : Lifetime → Lifetime} {v : Value}
-    {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
-    {v_c : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value}
+    {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty}
+    {v_c : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (h : v.layoutSubst ρ g = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) :
     ∃ τ_p₀ v_c₀ τ_f₀ τs₀, v = .resLoan res ℓ α₀ α τ_p₀ v_c₀ vis β₀ β τ_f₀ τs₀ ∧
       fixBC ρ g τ_p₀ = τ_p ∧ v_c₀.layoutSubst ρ g = v_c ∧ fixBC ρ g τ_f₀ = τ_f ∧ τs₀.map (fixBC ρ g) = τs := by
@@ -496,15 +580,23 @@ theorem Value.layoutSubst_eq_resLoan {ρ g : Lifetime → Lifetime} {v : Value}
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
+  | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
+  | fnPtr | ifThenElse =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicResLoan {ρ g : Lifetime → Lifetime} {v : Value}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {v_c : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c : Value}
     (h : v.layoutSubst ρ g = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) :
     ∃ τ_f₀ τs₀ v_c₀, v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f₀ τs₀ v_c₀ ∧
       fixBC ρ g τ_f₀ = τ_f ∧ τs₀.map (fixBC ρ g) = τs ∧ v_c₀.layoutSubst ρ g = v_c := by
@@ -517,8 +609,16 @@ theorem Value.layoutSubst_eq_cyclicResLoan {ρ g : Lifetime → Lifetime} {v : V
       cases ov with
       | none => simp [Value.layoutSubst] at h
       | some => simp [Value.layoutSubst] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst] at h
+      | some => simp [Value.layoutSubst] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | box | adt | fnPtr
   | ifThenElse =>
       simp [Value.layoutSubst] at h
@@ -530,10 +630,19 @@ theorem Value.loanId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
       cases ov with
       | none => simp [Value.layoutSubst, Value.loanId]
       | some => simp [Value.layoutSubst, Value.loanId]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.loanId]
+      | some => simp [Value.layoutSubst, Value.loanId]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.loanId]
+      | some => simp [Value.layoutSubst, Value.loanId]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse => simp [Value.layoutSubst, Value.loanId]
+  | adt | fnPtr | ifThenElse =>
+      simp [Value.layoutSubst, Value.loanId]
 
 theorem Value.mutBorrowId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
     (v.layoutSubst ρ g).mutBorrowId = v.mutBorrowId := by
@@ -542,10 +651,19 @@ theorem Value.mutBorrowId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value)
       cases ov with
       | none => simp [Value.layoutSubst, Value.mutBorrowId]
       | some => simp [Value.layoutSubst, Value.mutBorrowId]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.mutBorrowId]
+      | some => simp [Value.layoutSubst, Value.mutBorrowId]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.mutBorrowId]
+      | some => simp [Value.layoutSubst, Value.mutBorrowId]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse => simp [Value.layoutSubst, Value.mutBorrowId]
+  | adt | fnPtr | ifThenElse =>
+      simp [Value.layoutSubst, Value.mutBorrowId]
 
 /-- The layout annotations only rename lifetimes, which the shape of the BC view ignores. -/
 theorem Value.shape_toBC_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
@@ -556,46 +674,54 @@ theorem Value.shape_toBC_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) 
       cases vis with
       | false => simp [Value.layoutSubst, Value.toBC, latestFuture_map, shape_fixBC]
       | true =>
-          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
       | false => simp [Value.layoutSubst, Value.toBC, latestFuture_map, shape_fixBC]
       | true =>
-          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       cases res with
       | false =>
-          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
       | true =>
-          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
-  | deadMutBorrow | shrBorrow | deadShrBorrow | cyclicResBorrow | fnPtr | cyclicMutBorrow | pinnedMutBorrow
+          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.toBC, BC.Ty.shape, shape_fixBC]
+      | some => simp [Value.layoutSubst, Value.toBC, BC.Ty.shape, shape_fixBC]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.layoutSubst, Value.toBC, BC.Ty.shape, shape_fixBC]
+      | some => simp [Value.layoutSubst, Value.toBC, BC.Ty.shape, shape_fixBC]
+  | shrBorrow | cyclicResBorrow | fnPtr | cyclicMutBorrow | pinnedMutBorrow
   | activatedResBorrow | activatedResLoan =>
-      simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+      simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
   | var | virtualMutLoan =>
-      simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+      simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
       cases vis with
       | false => simp [Value.layoutSubst, Value.toBC, latestFuture_map, shape_fixBC]
       | true =>
-          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Value.shape, shape_fixBC]
+          simp [Value.layoutSubst, Value.toBC, latestFuture_map, BC.Ty.shape, shape_fixBC]
   | tuple vs =>
-      simp only [Value.layoutSubst, Value.toBC, BC.Value.shape, List.map_map]
+      simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape, List.map_map]
       congr 1
       apply List.map_congr_left
       intro u hu
       exact Value.shape_toBC_layoutSubst ρ g u
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-      simp only [Value.layoutSubst, Value.toBC, shape_fixBC, BC.Value.shape,
+      simp only [Value.layoutSubst, Value.toBC, shape_fixBC, BC.Ty.shape,
         Value.shape_toBC_layoutSubst ρ g v]
   | fakeMutLoan α v =>
-      simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
+      simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
         Value.shape_toBC_layoutSubst ρ g v]
   | shrLoan vis ℓ α v =>
       cases vis with
       | false =>
           simp only [Value.layoutSubst, Value.toBC, Value.shape_toBC_layoutSubst ρ g v]
       | true =>
-          simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
+          simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
             Value.shape_toBC_layoutSubst ρ g v]
   | resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       cases res with
@@ -604,44 +730,44 @@ theorem Value.shape_toBC_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) 
           | false => simp [Value.layoutSubst, shape_fixBC, Value.toBC, latestFuture_map]
           | true =>
               simp [Value.layoutSubst, shape_fixBC, Value.toBC, latestFuture_map,
-                BC.Value.shape]
+                BC.Ty.shape]
       | true =>
-          simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
+          simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
             Value.shape_toBC_layoutSubst ρ g v]
   | box v =>
-      simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
+      simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
         Value.shape_toBC_layoutSubst ρ g v]
   | ifThenElse s b v τ_i_0 τ =>
       cases b with
-      | false => simp [Value.layoutSubst, shape_fixBC, Value.toBC, BC.Value.shape]
+      | false => simp [Value.layoutSubst, shape_fixBC, Value.toBC, BC.Ty.shape]
       | true =>
-          simp only [Value.layoutSubst, Value.toBC, BC.Value.shape, if_true,
+          simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape, if_true,
             Value.shape_toBC_layoutSubst ρ g v]
   | adt T n cons αs? τs vs ηs ζ φ =>
       cases cons with
       | false =>
           cases αs? with
           | none =>
-              simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Value.shape,
+              simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Ty.shape,
                 Function.comp_def]
           | some αs =>
               obtain ⟨αs, θ₀⟩ := αs
-              simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Value.shape,
+              simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Ty.shape,
                 Function.comp_def]
       | true =>
           cases αs? with
           | none =>
-              simp only [Value.layoutSubst, Value.toBC, BC.Value.shape, layoutArgs,
-                List.map_map, Function.comp_def, BC.Value.shape_renameLifetimes]
-          | some αs => simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Value.shape]
+              simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape, layoutArgs,
+                List.map_map, Function.comp_def, BC.Ty.shape_renameLifetimes]
+          | some αs => simp [Value.layoutSubst, shape_fixBC, Value.toBC, layoutArgs, BC.Ty.shape]
   | bot ov τ =>
       cases ov with
       | none =>
-          simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
-            BC.Value.shape_renameLifetimes]
+          simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
+            BC.Ty.shape_renameLifetimes]
       | some v =>
-          simp only [Value.layoutSubst, Value.toBC, BC.Value.shape,
-            BC.Value.shape_renameLifetimes]
+          simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
+            BC.Ty.shape_renameLifetimes]
 termination_by sizeOf v
 
 /-- Two weakly well-formed values whose BC views have the same shape have compatible
@@ -653,7 +779,7 @@ theorem Value.WeakWellFormed.compat_of_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {v
 
 /-- `CompatType` survives `Value.layoutSubst` of the value. -/
 theorem CompatType.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ g : Lifetime → Lifetime}
-    {v : Value} {τ : BC.Value} (hv : v.WeakWellFormed D Δ)
+    {v : Value} {τ : BC.Ty} (hv : v.WeakWellFormed D Δ)
     (hv' : (v.layoutSubst ρ g).WeakWellFormed D Δ) (h : CompatType D v τ) :
     CompatType D (v.layoutSubst ρ g) τ :=
   (hv'.compat_of_shape hv (Value.shape_toBC_layoutSubst ρ g v)).trans h
@@ -661,14 +787,14 @@ theorem CompatType.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ g : Lifetime
 /-- `CompatType` survives `Value.layoutSubst` of the value and the lifetime renaming of the
     type by the same map. -/
 theorem CompatType.layoutSubst_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ g : Lifetime → Lifetime}
-    (hD : D.WellFormed) {v : Value} {τ : BC.Value} (hv : v.WeakWellFormed D Δ)
+    (hD : D.WellFormed) {v : Value} {τ : BC.Ty} (hv : v.WeakWellFormed D Δ)
     (hv' : (v.layoutSubst ρ g).WeakWellFormed D Δ) (h : CompatType D v τ) :
     CompatType D (v.layoutSubst ρ g) (τ.substLifetimes g) := by
   have hs := Value.WeakWellFormed.renameLifetimes hD g hv
   have h₁ : BC.Compat D (v.layoutSubst ρ g).toBC (v.substLifetimes g).toBC :=
     hv'.compat_of_shape hs (by
       rw [Value.shape_toBC_layoutSubst, Value.toBC_renameLifetimes,
-        BC.Value.shape_renameLifetimes])
+        BC.Ty.shape_renameLifetimes])
   have h₂ : BC.Compat D (v.substLifetimes g).toBC (τ.substLifetimes g) := by
     rw [Value.toBC_renameLifetimes]
     exact BC.Compat.renameLifetimes g h
@@ -676,13 +802,13 @@ theorem CompatType.layoutSubst_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ g : Li
 
 /-- `CompatType` survives `Value.layoutSubst` of the value and `fixBC` of the type. -/
 theorem CompatType.layoutSubst_fix {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ g : Lifetime → Lifetime}
-    (hD : D.WellFormed) {v : Value} {τ : BC.Value} (hv : v.WeakWellFormed D Δ)
+    (hD : D.WellFormed) {v : Value} {τ : BC.Ty} (hv : v.WeakWellFormed D Δ)
     (hv' : (v.layoutSubst ρ g).WeakWellFormed D Δ) (hτ : τ.WellFormed D Δ.toBC)
     (h : CompatType D v τ) : CompatType D (v.layoutSubst ρ g) (fixBC ρ g τ) :=
   BC.Compat.trans (CompatType.layoutSubst hv hv' h) (compat_fixBC hD ρ g hτ)
 
 private theorem fixBC_futures {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τ_f : BC.Value} {τs : List BC.Value}
+    (ρ g : Lifetime → Lifetime) {τ_f : BC.Ty} {τs : List BC.Ty}
     (hf : τ_f.WellFormed D δ) (h : ∀ τ ∈ τs, τ.WellFormed D δ ∧ BC.Compat D τ_f τ) :
     ∀ τ ∈ τs.map (fixBC ρ g), τ.WellFormed D δ ∧ BC.Compat D (fixBC ρ g τ_f) τ := by
   intro τ hτ
@@ -691,7 +817,7 @@ private theorem fixBC_futures {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFo
   exact ⟨fixBC_wellFormed hD ρ g hw, Compat.fixBC hD ρ g hf hw hc⟩
 
 private theorem fixBC_all_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τs : List BC.Value} (h : ∀ τ ∈ τs, τ.WellFormed D δ) :
+    (ρ g : Lifetime → Lifetime) {τs : List BC.Ty} (h : ∀ τ ∈ τs, τ.WellFormed D δ) :
     ∀ τ ∈ τs.map (fixBC ρ g), τ.WellFormed D δ := by
   intro τ hτ
   obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
@@ -701,13 +827,13 @@ private theorem fixBC_all_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFor
     original ones. -/
 private theorem fieldTypes_fixBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
     (ρ g : Lifetime → Lifetime) {T : String} {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d)
-    {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hlen : τs.length = T_d.typeVars.length) (hw : ∀ τ ∈ τs, τ.WellFormed D δ) (k : Nat)
-    (hk : k < (T_d.fieldTypes n αs τs []).length) :
-    ∃ hk' : k < (T_d.fieldTypes n αs (τs.map (fixBC ρ g)) []).length,
-      BC.Compat D (T_d.fieldTypes n αs τs [])[k]
-        (T_d.fieldTypes n αs (τs.map (fixBC ρ g)) [])[k] := by
-  have hk' : k < (T_d.fieldTypes n αs (τs.map (fixBC ρ g)) []).length := by
+    (hk : k < (T_d.fieldTypes n αs τs).length) :
+    ∃ hk' : k < (T_d.fieldTypes n αs (τs.map (fixBC ρ g))).length,
+      BC.Compat D (T_d.fieldTypes n αs τs)[k]
+        (T_d.fieldTypes n αs (τs.map (fixBC ρ g)))[k] := by
+  have hk' : k < (T_d.fieldTypes n αs (τs.map (fixBC ρ g))).length := by
     rw [BC.TypeDecl.length_fieldTypes] at hk ⊢
     exact hk
   refine ⟨hk', BC.TypeDecl.fieldTypes_compat_of_args hD hd hlen.symm (by simp)
@@ -719,14 +845,14 @@ private theorem fieldTypes_fixBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.Wel
     mapped by `fixBC`. -/
 private theorem adt_fields_fixBC {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (ρ g : Lifetime → Lifetime) {T : String} {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d)
-    {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty} {vs : List Value}
     (hlenτ : τs.length = T_d.typeVars.length) (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hget : ∀ k (hk : k < vs.length),
       vs[k].WeakWellFormed D Δ ∧ (vs[k].layoutSubst ρ g).WeakWellFormed D Δ)
-    (hf : ∀ τf, T_d.fieldTypes n αs τs [] = τf →
+    (hf : ∀ τf, T_d.fieldTypes n αs τs = τf →
       vs.length = τf.length ∧
         ∀ k (hk : k < vs.length) (hk' : k < τf.length), CompatType D vs[k] τf[k]) :
-    ∀ τf, T_d.fieldTypes n αs (τs.map (fixBC ρ g)) [] = τf →
+    ∀ τf, T_d.fieldTypes n αs (τs.map (fixBC ρ g)) = τf →
       (vs.map (Value.layoutSubst ρ g)).length = τf.length ∧
         ∀ k (hk : k < (vs.map (Value.layoutSubst ρ g)).length) (hk' : k < τf.length),
           CompatType D (vs.map (Value.layoutSubst ρ g))[k] τf[k] := by
@@ -737,7 +863,7 @@ private theorem adt_fields_fixBC {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
     BC.TypeDecl.length_fieldTypes], ?_⟩
   intro k hk hk'
   have hkv : k < vs.length := by simpa using hk
-  have hk₀ : k < (T_d.fieldTypes n αs τs []).length := hlen ▸ hkv
+  have hk₀ : k < (T_d.fieldTypes n αs τs).length := hlen ▸ hkv
   obtain ⟨h₀, h₁⟩ := hget k hkv
   obtain ⟨hk₁, hc⟩ := fieldTypes_fixBC hD ρ g hd (αs := αs) hlenτ hargs k hk₀
   simpa only [List.getElem_map, CompatType] using
@@ -748,8 +874,8 @@ mutual
 theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (ρ g : Lifetime → Lifetime) {v : Value}
     (hw : v.WeakWellFormed D Δ) : (v.layoutSubst ρ g).WeakWellFormed D Δ := by
-  have fw := fun {τ : BC.Value} (h : τ.WellFormed D Δ.toBC) => fixBC_wellFormed hD ρ g h
-  have fc : ∀ {τ τ' : BC.Value}, τ.WellFormed D Δ.toBC → τ'.WellFormed D Δ.toBC →
+  have fw := fun {τ : BC.Ty} (h : τ.WellFormed D Δ.toBC) => fixBC_wellFormed hD ρ g h
+  have fc : ∀ {τ τ' : BC.Ty}, τ.WellFormed D Δ.toBC → τ'.WellFormed D Δ.toBC →
       BC.Compat D τ τ' → BC.Compat D (fixBC ρ g τ) (fixBC ρ g τ') :=
     fun h h' hc => Compat.fixBC hD ρ g h h' hc
   cases v with
@@ -762,18 +888,36 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       exact ⟨fw hw.1, fixBC_futures hD ρ g hw.1 hw.2⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
-      obtain ⟨hpc, hp, hc, hpp, hp₀, hcc, hc₀⟩ := hw
-      exact ⟨fc hp hc hpc, fw hp, fw hc, fc hp hp₀ hpp, fw hp₀, fc hc₀ hc hcc, fw hc₀⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
+          obtain ⟨hpc, hp, hc, hpp, hp₀, hcc, hc₀⟩ := hw
+          exact ⟨fc hp hc hpc, fw hp, fw hc, fc hp hp₀ hpp, fw hp₀, fc hc₀ hc hcc, fw hc₀⟩
+      | some v =>
+          simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
+          obtain ⟨hpc, hp, hc, hpp, hp₀, hcc, hc₀, hct, hv⟩ := hw
+          have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
+          exact ⟨fc hp hc hpc, fw hp, fw hc, fc hp hp₀ hpp, fw hp₀, fc hc₀ hc hcc, fw hc₀,
+            BC.Compat.trans (CompatType.layoutSubst hv hv' hct)
+              (.mutBorrow rfl rfl (compat_fixBC hD ρ g hp) (compat_fixBC hD ρ g hc)), hv'⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hc, h₀, h⟩ := hw
       exact ⟨fc h₀ h hc, fw h₀, fw h⟩
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
-      obtain ⟨h, hc, h₀⟩ := hw
-      exact ⟨fw h, fc h₀ h hc, fw h₀⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
+          obtain ⟨h, hc, h₀⟩ := hw
+          exact ⟨fw h, fc h₀ h hc, fw h₀⟩
+      | some v =>
+          simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
+          obtain ⟨h, hc, h₀, hct, hv⟩ := hw
+          have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
+          exact ⟨fw h, fc h₀ h hc, fw h₀,
+            BC.Compat.trans (CompatType.layoutSubst hv hv' hct)
+              (.shrBorrow rfl rfl (compat_fixBC hD ρ g h)), hv'⟩
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hpf, hp, hf, hff, hf₀, hτs⟩ := hw
@@ -786,7 +930,7 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hwτs, hwfn, f_d, hf, ⟨βs, κs, hκ, hsig⟩, hlτ, hfn₀, hwfn₀⟩ := hw
       have hwτs' := fixBC_all_wf hD ρ g hwτs
-      have hshape : (τs.map (fixBC ρ g)).map BC.Value.shape = τs.map BC.Value.shape := by
+      have hshape : (τs.map (fixBC ρ g)).map BC.Ty.shape = τs.map BC.Ty.shape := by
         simp only [List.map_map, Function.comp_def, shape_fixBC]
       refine ⟨hwτs', fw hwfn, f_d, hf, ⟨βs, κs, hκ, ?_⟩,
         by simpa only [List.length_map] using hlτ, fc hwfn₀ hwfn hfn₀, fw hwfn₀⟩
@@ -836,9 +980,9 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow α τ_p β τ_f v =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hrb, hv, hc⟩ := hw
-      obtain ⟨hpf, hp, hf, hα, hβ⟩ := BC.Value.WellFormed.resBorrow_iff.mp hrb
+      obtain ⟨hpf, hp, hf, hα, hβ⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hrb
       have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
-      refine ⟨BC.Value.WellFormed.resBorrow_iff.mpr ⟨fc hp hf hpf, fw hp, fw hf, hα, hβ⟩, hv', ?_⟩
+      refine ⟨BC.Ty.WellFormed.resBorrow_iff.mpr ⟨fc hp hf hpf, fw hp, fw hf, hα, hβ⟩, hv', ?_⟩
       exact BC.Compat.trans (CompatType.layoutSubst hv hv' hc)
         (BC.Compat.mutBorrow rfl rfl (compat_fixBC hD ρ g hf) (compat_fixBC hD ρ g hp))
   | resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
@@ -850,13 +994,13 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan α τ_p τ_c β τ_f v =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hrl, hv, hc⟩ := hw
-      obtain ⟨hpc, hpf, hp, hcw, hf, hα, hβ⟩ := BC.Value.WellFormed.resLoan_iff.mp hrl
+      obtain ⟨hpc, hpf, hp, hcw, hf, hα, hβ⟩ := BC.Ty.WellFormed.resLoan_iff.mp hrl
       have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hv
-      refine ⟨BC.Value.WellFormed.resLoan_iff.mpr ⟨fc hp hcw hpc, fc hp hf hpf, fw hp, fw hcw,
+      refine ⟨BC.Ty.WellFormed.resLoan_iff.mpr ⟨fc hp hcw hpc, fc hp hf hpf, fw hp, fw hcw,
         fw hf, hα, hβ⟩, hv', ?_⟩
       exact BC.Compat.trans (CompatType.layoutSubst hv hv' hc)
         (BC.Compat.mutLoan rfl (BC.Compat.trans (compat_fixBC hD ρ g hf)
-          (BC.Compat.symm (BC.Compat.mutLoan rfl (BC.Compat.refl rfl)))))
+          (BC.Compat.symm (BC.Compat.mutLoan rfl (BC.Compat.reflOld rfl)))))
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨hv, hf, hτs⟩ := hw
@@ -870,22 +1014,22 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ov with
       | none =>
           simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
-          exact BC.Value.WellFormed.renameLifetimes g hw
+          exact BC.Ty.WellFormed.renameLifetimes g hw
       | some v =>
           simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
           have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hw.2.1
           exact ⟨CompatType.layoutSubst_subst hD hw.2.1 hv' hw.1, hv',
-            BC.Value.WellFormed.renameLifetimes g hw.2.2⟩
+            BC.Ty.WellFormed.renameLifetimes g hw.2.2⟩
   | adt T n cons αs? τs vs ηs ζ φ =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hcons₃, hf⟩, hvs, hargs⟩ := hw
-      have hα'' : ∀ τs'' : List BC.Value, (αs?.isSome → τs'' = τs.map (fixBC ρ g)) →
+      have hα'' : ∀ τs'' : List BC.Ty, (αs?.isSome → τs'' = τs.map (fixBC ρ g)) →
           ∀ αs θ₀, αs?.map (fun (αs, θ₀) => (αs, fixBC ρ g θ₀)) = some (αs, θ₀) →
           αs.length = Td.lifetimes.length ∧
-          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+          (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Ty),
             θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
             αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
-          BC.Value.WellFormed D Δ.toBC θ₀ ∧
+          BC.Ty.WellFormed D Δ.toBC θ₀ ∧
           BC.Compat D θ₀ (.adt T (αs.map BC.LftVar.ofOpt) τs'') := by
         intro τs'' hτs'' αs θ he
         cases αs? with
@@ -912,19 +1056,19 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           cases αs? with
           | none =>
-              have hα' := hα'' (τs.map (BC.Value.substLifetimes g)) (fun h => by simp at h)
+              have hα' := hα'' (τs.map (BC.Ty.substLifetimes g)) (fun h => by simp at h)
               dsimp only [layoutArgs] at hf ⊢
               refine ⟨⟨Td, hd, hshape', hα', by simpa using ht, hn, hcons₃, ?_⟩, hvs', ?_⟩
               · intro τf he
                 have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
                   (T_d := Td) (n := n) (αs := List.replicate Td.lifetimes.length none)
-                  (τs := τs) (γs := []) (σ := g) rfl
-                simp only [List.map_replicate, Option.map_none, List.map_nil] at hcomm
+                  (τs := τs) (σ := g) rfl
+                simp only [List.map_replicate, Option.map_none] at hcomm
                 simp only [Option.map_none, Option.getD_none] at hf he
                 rw [hcomm] at he
                 subst τf
                 obtain ⟨hlen, hfields⟩ :=
-                  hf (Td.fieldTypes n (List.replicate Td.lifetimes.length none) τs []) rfl
+                  hf (Td.fieldTypes n (List.replicate Td.lifetimes.length none) τs) rfl
                 refine ⟨by simpa using hlen, ?_⟩
                 intro k hk hk'
                 have hkv : k < vs.length := by simpa using hk
@@ -933,7 +1077,7 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
                   CompatType.layoutSubst_subst hD h₀ h₁ (hfields k hkv (by simpa using hk'))
               · intro τ hτ
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-                exact BC.Value.WellFormed.renameLifetimes g (hargs τ₀ hτ₀)
+                exact BC.Ty.WellFormed.renameLifetimes g (hargs τ₀ hτ₀)
           | some αs =>
               obtain ⟨αs, θ₀⟩ := αs
               have hα' := hα'' (τs.map (fixBC ρ g)) (fun _ => rfl)
@@ -1078,20 +1222,20 @@ theorem Env.ClosedCycles.layoutSubst {Ω : Env} (ρ g : Lifetime → Lifetime)
     exact ⟨π_l, vis, β, _, _, _, hl', hp⟩
 
 private theorem layout_lifetime_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    (hD : D.WellFormed) (g : Lifetime → Lifetime) {τ : BC.Value}
+    (hD : D.WellFormed) (g : Lifetime → Lifetime) {τ : BC.Ty}
     (hw : τ.WellFormed D Δ.toBC)
     (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ.subst Δ.layoutSubst) ((τ.substLifetimes g).subst Δ.layoutSubst) :=
   Call.compat_layout hD hw.toL.arityOk (bc_lifetime_compat hD g hw)
 
 private theorem compat_layout_of {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {a a' τ : BC.Value} (ha : a.ArityOk D) (hc : BC.Compat D a a')
+    {a a' τ : BC.Ty} (ha : a.ArityOk D) (hc : BC.Compat D a a')
     (h : BC.Compat D (a.subst Δ.layoutSubst) τ) (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (a'.subst Δ.layoutSubst) τ :=
   (Call.compat_layout hD ha hc).symm.trans h
 
 private theorem compat_layout_fix {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (ρ g : Lifetime → Lifetime) {τ τ' : BC.Value} (hw : τ.WellFormed D Δ.toBC)
+    (ρ g : Lifetime → Lifetime) {τ τ' : BC.Ty} (hw : τ.WellFormed D Δ.toBC)
     (h : BC.Compat D (τ.subst Δ.layoutSubst) τ') (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D ((fixBC ρ g τ).subst Δ.layoutSubst) τ' :=
   compat_layout_of hD hw.toL.arityOk (compat_fixBC hD ρ g hw) h
@@ -1143,14 +1287,14 @@ theorem ToLLBC.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLB
       simp only [Value.WeakWellFormed] at hwv
       simp only [Value.layoutSubst]
       exact .pinnedMutBorrow rfl (ih hwv.2.2.1) rfl
-  | deadMutBorrow hv hc hw =>
+  | deadMutBorrowNone hv hc hw =>
       subst hv; subst hw
       intro hwv
       have ha := (Value.WeakWellFormed.toBC hwv).arityOk
       simp only [Value.WeakWellFormed] at hwv
       simp only [Value.toBC] at ha
       simp only [Value.layoutSubst]
-      exact .deadMutBorrow rfl (compat_layout_of hD ha (BC.Compat.mutBorrow rfl rfl
+      exact .deadMutBorrowNone rfl (compat_layout_of hD ha (BC.Compat.mutBorrow rfl rfl
         (compat_fixBC hD ρ g hwv.2.1) (compat_fixBC hD ρ g hwv.2.2.1)) hc) rfl
   | cyclicMutLoan hv hc hw =>
       subst hv; subst hw
@@ -1192,15 +1336,27 @@ theorem ToLLBC.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLB
       simp only [Value.WeakWellFormed] at hwv
       simp only [Value.layoutSubst]
       exact .shrBorrow rfl (compat_layout_fix hD ρ g hwv.2.2 hc) rfl
-  | deadShrBorrow hv hc hw =>
+  | deadShrBorrowNone hv hc hw =>
       subst hv; subst hw
       intro hwv
       have ha := (Value.WeakWellFormed.toBC hwv).arityOk
       simp only [Value.WeakWellFormed] at hwv
       simp only [Value.toBC] at ha
       simp only [Value.layoutSubst]
-      exact .deadShrBorrow rfl (compat_layout_of hD ha
+      exact .deadShrBorrowNone rfl (compat_layout_of hD ha
         (BC.Compat.shrBorrow rfl rfl (compat_fixBC hD ρ g hwv.1)) hc) rfl
+  | deadMutBorrowSome hv hr ih =>
+      subst hv
+      intro hwv
+      simp only [Value.WeakWellFormed] at hwv
+      simp only [Value.layoutSubst]
+      exact .deadMutBorrowSome rfl (ih hwv.2.2.2.2.2.2.2.2)
+  | deadShrBorrowSome hv hr ih =>
+      subst hv
+      intro hwv
+      simp only [Value.WeakWellFormed] at hwv
+      simp only [Value.layoutSubst]
+      exact .deadShrBorrowSome rfl (ih hwv.2.2.2.2)
   | resBorrow hv hc hw =>
       subst hv; subst hw
       intro hwv
@@ -1338,11 +1494,9 @@ private theorem substLifetimes_ctx_eq_self {ρ : Lifetime → Lifetime} {Γ : BC
   have hc : ∀ c ∈ Γ.constraints, BC.LftConstraint.substLifetimes ρ c = c := by
     intro c hc
     have h₁ : ρ c.shorter = c.shorter :=
-      h _ (by simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inl ⟨c, hc, rfl⟩))
+      h _ (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Γ.liveValid c hc).1)
     have h₂ : ρ c.longer = c.longer :=
-      h _ (by simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inr ⟨c, hc, rfl⟩))
+      h _ (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Γ.liveValid c hc).2)
     cases c
     simp_all [BC.LftConstraint.substLifetimes]
   ext x
@@ -1410,8 +1564,8 @@ theorem ReorgMemory.rename {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
 /-! ### Reorg-Fold under the weak invariant and `toLLBC` -/
 
 private theorem wellFormed_of_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {τ τ' : BC.Value} (hw : τ.WellFormed D δ) (hc : BC.Compat D τ τ') : τ'.WellFormed D δ :=
-  BC.Value.WellFormed.iff_closed_L.mpr
+    {τ τ' : BC.Ty} (hw : τ.WellFormed D δ) (hc : BC.Compat D τ τ') : τ'.WellFormed D δ :=
+  BC.Ty.WellFormed.iff_closed_L.mpr
     ⟨(BC.Compat.closed_iff hD hc).mp hw.closed, (BC.Compat.wellFormedL_iff hD hc hw.closed).mp hw.toL⟩
 
 /-- The value folded by Fold-Value is weakly well formed: its type arguments are compatible
@@ -1433,8 +1587,8 @@ theorem FoldValue.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ζ : O
         exact wellFormed_of_compat hD (hargs _ (List.getElem_mem hj')) (hτs j hj')
       obtain ⟨hlen₀, hfields₀⟩ := hf' _ rfl
       simp only [Value.WeakWellFormed, Option.map_some, Option.getD_some]
-      have hθ : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.adt_iff.mpr
+      have hθ : (BC.Ty.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormed D Δ.toBC :=
+        BC.Ty.WellFormed.adt_iff.mpr
           ⟨⟨Td, hd, by rw [List.length_map, hαs], (hlenτ ▸ ht).symm⟩, hargs',
             fun α hα₀ => by
               obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα₀
@@ -1443,13 +1597,13 @@ theorem FoldValue.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ζ : O
               | some a => trivial⟩
       refine ⟨⟨Td, hd, by simp, fun αs θ₀ h => by
           cases h
-          exact ⟨hαs, ⟨αs', τs', rfl, hαs, hlenτ ▸ ht⟩, hθ, .refl rfl⟩,
+          exact ⟨hαs, ⟨αs', τs', rfl, hαs, hlenτ ▸ ht⟩, hθ, .reflOld rfl⟩,
         hlenτ ▸ ht, hn, by simp, ?_⟩, hvs, hargs'⟩
       intro τf' he
       subst τf'
       refine ⟨by rw [hlen₀, BC.TypeDecl.length_fieldTypes, BC.TypeDecl.length_fieldTypes], ?_⟩
       intro k hk hk'
-      have hk₀ : k < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) τs []).length :=
+      have hk₀ : k < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) τs).length :=
         hlen₀ ▸ hk
       exact BC.Compat.trans (hfields₀ k hk hk₀)
         (BC.TypeDecl.fieldTypes_compat_of_args hD hd ht.symm hlenτ
@@ -1465,12 +1619,12 @@ theorem FoldValue.compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases hf with
   | @value T T_d n αs' τs τs' τf υs φ hv hv' hd hn hαs hlenτ hτs hγ hnd hτf hυ hfields hφ =>
       subst hv; subst hv'
-      have hsh : τs.map BC.Value.shape = τs'.map BC.Value.shape := by
+      have hsh : τs.map BC.Ty.shape = τs'.map BC.Ty.shape := by
         apply List.ext_getElem (by simpa using hlenτ)
         intro j hj hj'
         simp only [List.getElem_map]
         exact BC.Compat.toShape (hτs j (by simpa using hj))
-      simp [Value.toBC, BC.Value.shape, hsh]
+      simp [Value.toBC, BC.Ty.shape, hsh]
 
 /-- Fold-Value is the identity under `toLLBC`. -/
 theorem FoldValue.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1522,7 +1676,7 @@ theorem noOutliveFrozen_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetim
     BC.NoOutliveFrozen Γ A := by
   classical
   intro β hβ
-  simp only [BC.LftLive, BC.LftCtx.killSet, Finset.mem_filter]
+  simp only [BC.LftLive, BC.LftCtx.kill, Finset.mem_filter]
   refine ⟨Γ.frozenLive hβ, ?_⟩
   rintro ⟨γ, hγ, hle⟩
   rcases lftLe_of_unconstrained hc hγ hle with h | h
@@ -1532,7 +1686,8 @@ theorem noOutliveFrozen_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetim
     rw [hfr] at hmem
     exact Finset.notMem_empty β hmem
   · cases h with
-    | mem hn => exact hn (Γ.frozenLive hβ)
+    | dead hdeq hn => cases hdeq; exact hn (Γ.frozenLive hβ)
+    | emptyDead hdeq => cases hdeq
 
 /-! ### Reorg-Unfold: the renaming `{η⃗ ↦ γ⃗}` agrees with a permutation -/
 
@@ -1697,19 +1852,19 @@ private theorem lftSet_congr {ρ₁ ρ₂ : Lifetime → Lifetime} {Α : BC.LftS
   intro x hx
   exact h x (Finset.mem_biUnion.mpr ⟨a, ha, hx⟩)
 
-theorem renameBC_congr {ρ₁ ρ₂ : Lifetime → Lifetime} (τ : BC.Value)
+theorem renameBC_congr {ρ₁ ρ₂ : Lifetime → Lifetime} (τ : BC.Ty)
     (h : ∀ x ∈ τ.lifetimes, ρ₁ x = ρ₂ x) : renameBC ρ₁ τ = renameBC ρ₂ τ := by
   unfold renameBC
   exact mapOptNoLayout_congr_lifetimes (f := Option.map ρ₁) (g := Option.map ρ₂) rfl τ
     (fun x hx => by rw [Option.map_some, Option.map_some, h x hx])
 
-private theorem renameBCs_congr {ρ₁ ρ₂ : Lifetime → Lifetime} (τs : List BC.Value)
+private theorem renameBCs_congr {ρ₁ ρ₂ : Lifetime → Lifetime} (τs : List BC.Ty)
     (h : ∀ x ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, ρ₁ x = ρ₂ x) :
     τs.map (renameBC ρ₁) = τs.map (renameBC ρ₂) := by
   apply List.map_congr_left
   intro τ hτ
   exact renameBC_congr τ (fun x hx =>
-    h x ((mem_foldl_union BC.Value.lifetimes).mpr (Or.inr ⟨τ, hτ, hx⟩)))
+    h x ((mem_foldl_union BC.Ty.lifetimes).mpr (Or.inr ⟨τ, hτ, hx⟩)))
 
 /-- `ρ · v` only reads `ρ` at the non-layout lifetimes of a weakly well-formed `v`. -/
 theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifetime → Lifetime}
@@ -1748,13 +1903,25 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
         renameBC_congr τ_p_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ_p (fun x hx => h x (by simp [Value.lifetimes, hx])),
         Value.rename_congr u hw.2.1 (fun x hx => h x (by simp [Value.lifetimes, hx]))]
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      simp only [Value.rename,
-        optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ_p_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ_p (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ_c_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ_c (fun x hx => h x (by simp [Value.lifetimes, hx]))]
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ou =>
+      cases ou with
+      | none =>
+          simp only [Value.rename,
+            optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_p_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_p (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_c_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_c (fun x hx => h x (by simp [Value.lifetimes, hx]))]
+      | some u =>
+          simp only [Value.WeakWellFormed] at hw
+          simp only [Value.rename,
+            optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_p_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_p (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_c_0 (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ_c (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            Value.rename_congr u hw.2.2.2.2.2.2.2.2
+              (fun x hx => h x (by simp [Value.lifetimes, hx]))]
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       simp only [Value.rename,
         lftSet_congr (Α := Α_c) (fun x hx => h x (by simp [Value.lifetimes, hx])),
@@ -1803,11 +1970,20 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
         optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ₀ (fun x hx => h x (by simp [Value.lifetimes, hx])),
         renameBC_congr τ (fun x hx => h x (by simp [Value.lifetimes, hx]))]
-  | deadShrBorrow α τ₀ τ =>
-      simp only [Value.rename,
-        optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ₀ (fun x hx => h x (by simp [Value.lifetimes, hx])),
-        renameBC_congr τ (fun x hx => h x (by simp [Value.lifetimes, hx]))]
+  | deadShrBorrow α τ₀ τ ou =>
+      cases ou with
+      | none =>
+          simp only [Value.rename,
+            optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ₀ (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ (fun x hx => h x (by simp [Value.lifetimes, hx]))]
+      | some u =>
+          simp only [Value.WeakWellFormed] at hw
+          simp only [Value.rename,
+            optMap_congr (α := α) (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ₀ (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            renameBC_congr τ (fun x hx => h x (by simp [Value.lifetimes, hx])),
+            Value.rename_congr u hw.2.2.2.2 (fun x hx => h x (by simp [Value.lifetimes, hx]))]
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       simp only [Value.rename,
         h α₀ (by simp [Value.lifetimes]), h α (by simp [Value.lifetimes]),
@@ -1964,18 +2140,18 @@ theorem Env.WeakWellFormed.rename_to {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : 
   exact (h.renameLifetimes_to ρ hΔ hc).layoutSubst ρ _
 
 theorem compat_renameBC {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
-    (ρ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
+    (ρ : Lifetime → Lifetime) {τ : BC.Ty} (hw : τ.WellFormed D δ) :
     BC.Compat D τ (renameBC ρ τ) := by
   have hw' := renameBC_wellFormed hD ρ hw
   exact BC.Compat.ofShapeRec hw.toL hw'.toL hw.closed hw'.closed
-    (BC.Value.shape_mapOptLifetimesNoLayout _ τ).symm
+    (BC.Ty.shape_mapOptLifetimesNoLayout _ τ).symm
 
 /-! ### Reorg-Unfold: the unfolded value -/
 
 /-- The constructor application written by Reorg-Unfold is weakly well formed when its type
     arguments are well formed and compatible with those of the folded value. -/
 theorem unfold_weak {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (hlen : τs.length = τs'.length)
@@ -1990,14 +2166,14 @@ theorem unfold_weak {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : St
   subst τf
   refine ⟨by rw [hlen₀, BC.TypeDecl.length_fieldTypes, BC.TypeDecl.length_fieldTypes], ?_⟩
   intro k hk hk'
-  have hk₀ : k < (Td.fieldTypes n αs τs' []).length := hlen₀ ▸ hk
+  have hk₀ : k < (Td.fieldTypes n αs τs').length := hlen₀ ▸ hk
   exact BC.Compat.trans (hfields₀ k hk hk₀)
     (BC.TypeDecl.fieldTypes_compat_of_args hD hd ht.symm hlen.symm
       (fun τ hτ => (hargs' τ hτ).toLayout) (fun τ hτ => (hτs τ hτ).toLayout)
       (fun j hj => (hc j (hlen ▸ hj)).symm) k hk₀ hk')
 
 theorem unfold_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hw' : (Value.adt T n true none τs us [] none false).WeakWellFormed D Δ)
@@ -2005,15 +2181,15 @@ theorem unfold_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {n : Na
     BC.Compat D (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).toBC
       (Value.adt T n true none τs us [] none false).toBC := by
   apply hw.compat_of_shape hw'
-  have hsh : τs'.map BC.Value.shape = τs.map BC.Value.shape := by
+  have hsh : τs'.map BC.Ty.shape = τs.map BC.Ty.shape := by
     apply List.ext_getElem (by simpa using hlen.symm)
     intro j hj hj'
     simp only [List.getElem_map]
     exact (BC.Compat.toShape (hc j (by simpa using hj'))).symm
-  simp [Value.toBC, BC.Value.shape, hsh]
+  simp [Value.toBC, BC.Ty.shape, hsh]
 
 theorem unfold_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {us : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {us : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {w : LLBC.Value}
     (hw : (Value.adt T n false (some (αs, θ₀)) τs' us ηs ζ φ).WeakWellFormed D Δ)
     (hlen : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])

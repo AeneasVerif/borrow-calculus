@@ -73,7 +73,7 @@ crate BorrowCheck.Tests.Nll.MaybeInitializedDropUninitialized begin
     _r3 = core__mem__drop::<'static, Wrap<'_8>>(move _6);
     match _r3 {
       Result::Ok => {
-        _5 = move _r3.0;
+        _5 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -111,8 +111,8 @@ crate BorrowCheck.Tests.Nll.MaybeInitializedDropUninitialized begin
     let _x9: &'_x9 mut &'_s1 mut Wrap<'p>;
 
     _0 = ();
-    _2 = checked_add_i32::<'static>(copy *(*self).0, 1i32);
-    _3 = &mut *(*self).0;
+    _2 = checked_add_i32::<'static>(copy *(*self as Wrap).0, 1i32);
+    _3 = &mut *(*self as Wrap).0;
     _c0 = move _2.1;
     if _c0 {
       _x1 = &mut _4;
@@ -127,7 +127,7 @@ crate BorrowCheck.Tests.Nll.MaybeInitializedDropUninitialized begin
       return;
     } else {
     }
-    _4 = &mut *(*self).0;
+    _4 = &mut *(*self as Wrap).0;
     *_4 = move _2.0;
     _0 = ();
     _x6 = &mut _4;

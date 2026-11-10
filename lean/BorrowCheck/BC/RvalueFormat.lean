@@ -1,5 +1,6 @@
 import Lean
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.BC.Path
 import BorrowCheck.BC.EnvFormat
 
 namespace BorrowCheck.BC
@@ -49,13 +50,14 @@ instance (n : Nat) : OfNat Path n where
 
 def Proj.fmt : Proj → String
   | .deref => "*"
-  | .field i => s!".{i}"
+  | .tupleField i => s!".{i}"
+  | .consField T n f => s!"{T}.C{n}.{f}"
 
 def Place.fmt (p : Place) : String :=
-  match p.elems with
-  | .field i :: rest =>
-      p.var ++ " " ++ String.join (s!".{i}" :: rest.map Proj.fmt)
-  | _ => p.var ++ String.join (p.elems.map Proj.fmt)
+  match p.projs with
+  | .tupleField _ :: _ | .consField .. :: _ =>
+      p.var ++ " " ++ String.join (p.projs.map Proj.fmt)
+  | _ => p.var ++ String.join (p.projs.map Proj.fmt)
 
 instance : Repr Place where
   reprPrec p _ := p.fmt
@@ -69,7 +71,7 @@ def Operand.fmt : Operand → String
   | .lit l => l.fmt
   | .tuple ops => s!"({String.intercalate ", " (ops.map Operand.fmt)})"
   | .cons T n τs ops =>
-      s!"{T}.C{n}⟨{String.intercalate ", " (τs.map Value.fmt)}⟩({String.intercalate ", " (ops.map Operand.fmt)})"
+      s!"{T}.C{n}⟨{String.intercalate ", " (τs.map Ty.fmt)}⟩({String.intercalate ", " (ops.map Operand.fmt)})"
 
 instance : Repr Operand where
   reprPrec o _ := o.fmt
@@ -133,7 +135,7 @@ def Rvalue.fmt : Rvalue → String
   | .cast o τ_int => s!"{o.fmt} as {τ_int}"
   | .new o => s!"Box::new({o.fmt})"
   | .fnPtr f n ℓs τs =>
-      let args := (ℓs.map toString) ++ (τs.map Value.fmt)
+      let args := (ℓs.map toString) ++ (τs.map Ty.fmt)
       s!"for<{n}> {f}⟨{String.intercalate ", " args}⟩"
 
 instance : Repr Rvalue where
@@ -200,12 +202,13 @@ scoped macro_rules
 
 private def placeElemDelabFmt : Proj → String
   | .deref => "*"
-  | .field i => s!".{i}"
+  | .tupleField i => s!".{i}"
+  | .consField T n f => s!"{T}.C{n}.{f}"
 
 private def placeDelabFmt (var : String) (elems : List Proj) : String :=
   match elems with
-  | .field i :: rest =>
-      var ++ " " ++ String.join (s!".{i}" :: rest.map placeElemDelabFmt)
+  | .tupleField _ :: _ | .consField .. :: _ =>
+      var ++ " " ++ String.join (elems.map placeElemDelabFmt)
   | _ => var ++ String.join (elems.map placeElemDelabFmt)
 
 private unsafe def exprToProj (e : Expr) : DelabM PathElem := do
@@ -232,9 +235,11 @@ private unsafe def evalProjList (e : Expr) : DelabM (List PathElem) := do
 private unsafe def exprToPlaceElem (e : Expr) : DelabM Proj := do
   if e.isConstOf ``BorrowCheck.BC.Proj.deref then
     pure .deref
-  else if e.isAppOfArity ``BorrowCheck.BC.Proj.field 1 then
+  else if e.isAppOfArity ``BorrowCheck.BC.Proj.tupleField 1 then
     let i ← Lean.Meta.evalExpr Nat (.const ``Nat []) e.getAppArgs[0]!
-    pure (.field i)
+    pure (.tupleField i)
+  else if e.isAppOfArity ``BorrowCheck.BC.Proj.consField 3 then
+    Lean.Meta.evalExpr Proj (.const ``BorrowCheck.BC.Proj []) e
   else
     failure
 
@@ -264,7 +269,7 @@ unsafe def delabPath : Delab := do
 def delabPlaceElemDeref : Delab := do
   parseTerm "(.deref : Proj)"
 
-@[app_delab BorrowCheck.BC.Proj.field]
+@[app_delab BorrowCheck.BC.Proj.tupleField]
 def delabPlaceElemField : Delab := do
   let i ← delabArg 0
   `((.field $i : Proj))
@@ -405,17 +410,17 @@ info: x : Place
 /--
 info: x*.0 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.deref, .field 0] : Place)
+#guard_msgs in #check (Place.mk "x" [.deref, .tupleField 0] : Place)
 
 /--
 info: x.0 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.field 0] : Place)
+#guard_msgs in #check (Place.mk "x" [.tupleField 0] : Place)
 
 /--
 info: x.1 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.field 1] : Place)
+#guard_msgs in #check (Place.mk "x" [.tupleField 1] : Place)
 
 /--
 info: move x

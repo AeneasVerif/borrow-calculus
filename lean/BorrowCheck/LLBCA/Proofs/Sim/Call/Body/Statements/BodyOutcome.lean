@@ -3,15 +3,16 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyNestedCall
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.PartialMap
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-def substOutcome (Γ : BC.LftCtx) (σ : BC.Subst) : BC.Outcome → BC.Outcome
+def substOutcome (Γ : BC.LftCtx) (σ : BC.RenSubst) : BC.Outcome → BC.Outcome
   | .state r Ξ Ω => .state r (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
 
-theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
+theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.RenSubst) (o : BC.Outcome) :
     (o.lift).map (substOutcome Γ σ) = (substOutcome Γ σ o).lift := by
   cases o with
   | state r Ξ Ω =>
@@ -21,7 +22,7 @@ theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
       | «break» n => cases n with | zero => rfl | succ n => rfl
       | «continue» n => cases n with | zero => rfl | succ n => rfl
 
-theorem substOutcome_state {Γ Ξ' : BC.LftCtx} {σ : BC.Subst}
+theorem substOutcome_state {Γ Ξ' : BC.LftCtx} {σ : BC.RenSubst}
     {o : BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
     (h : substOutcome Γ σ o = .state r Ξ' Ω') :
     ∃ Ξ Ω, o = .state r Ξ Ω ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧ Ω' = substEnv σ Ω := by
@@ -47,10 +48,10 @@ theorem substFallback_eq_map (σ : BC.Subst) (b : Option BC.Block) :
   | none => rfl
   | some b => rfl
 
-theorem isLitType_subst_eq {σ : BC.Subst} {τ : BC.Value} (h : τ.IsLitType) :
+theorem isLitType_subst_eq {σ : BC.Subst} {τ : BC.Ty} (h : τ.IsLitType) :
     τ.subst σ = τ := by
-  obtain ⟨l, rfl⟩ := BC.Value.IsLitType.exists_lit h
-  simp only [BC.Value.subst]
+  obtain ⟨l, rfl⟩ := BC.Ty.IsLitType.exists_lit h
+  simp only [BC.Ty.subst]
 
 end BorrowCheck.LLBCA.Call
 

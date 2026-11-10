@@ -135,16 +135,16 @@ private theorem curFrame_length_of_elemRel {R : Binder × Value → Binder × Va
 
 /-- A view and its image along a renaming fixing its lifetimes are layout-equivalent. -/
 theorem ViewImage.layoutEquivalent {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    {τ τ' : BC.Value} (h : ViewImage τ τ') (hw : τ'.WellFormedLayout D Δ) :
-    BC.Value.LayoutEquivalent D τ' τ := by
+    {τ τ' : BC.Ty} (h : ViewImage τ τ') (hw : τ'.WellFormedLayout D Δ) :
+    BC.Ty.LayoutEquivalent D τ' τ := by
   obtain ⟨f, hf, rfl⟩ := h
   have hwτ : τ.WellFormedLayout D Δ := by
     refine hw.of_substLifetimes_eq hD (fun _ => BC.Lifetime.static) ?_
-    rw [BorrowCheck.BC.Value.substLifetimes_comp]
+    rw [BorrowCheck.BC.Ty.substLifetimes_comp]
     rfl
-  have h := BC.Value.layoutEquivalent_substLifetimes_agree hD (τ.size + 1) τ
+  have h := BC.Ty.layoutEquivalent_substLifetimes_agree hD (τ.size + 1) τ
     (Nat.lt_succ_self _) hwτ f id (fun a ha => hf a ha)
-  rwa [BorrowCheck.BC.Value.substLifetimes_id] at h
+  rwa [BorrowCheck.BC.Ty.substLifetimes_id] at h
 
 /-- Proof-only: the binding `q'` retargets the binding `q` of `Ω` (in the context `Γ`) and keeps
     its binder, hidden list, lifetimes, initial lifetimes, anchors and `var` payloads. -/
@@ -160,13 +160,14 @@ def KeptBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
 mutual
 /-- Erasing the stored types keeps the unreserved reserved loans. -/
 theorem Value.resFalseLoans_eraseTypes : ∀ v : Value, v.eraseTypes.resFalseLoans = v.resFalseLoans
-  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
-  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow ..
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow _ _ _ none
   | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow .. | .activatedResLoan ..
   | .bot none _ | .fnPtr .. => by
       simp only [Value.eraseTypes, Value.resFalseLoans]
   | .mutBorrow _ _ _ _ _ c | .fakeMutLoan _ c | .shrLoan _ _ _ c | .box c
   | .virtualMutLoan _ _ c _ _ | .cyclicResLoan _ _ _ _ _ _ _ c | .bot (some c) _
+  | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c)
   | .ifThenElse _ _ c _ _ => by
       simp only [Value.eraseTypes, Value.resFalseLoans, Value.resFalseLoans_eraseTypes c]
   | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
@@ -256,7 +257,7 @@ theorem exists_restoredBinding {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
       fun _ => hto⟩
     simp only
     rw [hto]
-    exact (BC.Value.lifetimes_eq_of_skel hview.skel).symm
+    exact (BC.Ty.lifetimes_eq_of_skel hview.skel).symm
 
 /-- Every binding of an outer frame is kept, given its membership. -/
 private theorem kept_refl_of_elemRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -346,7 +347,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       have hf := hframe.frames
       rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno] at hf
       simpa [Env.frames] using hf
-    refine ⟨Ω, Relation.ReflTransGen.refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl, rfl,
+    refine ⟨Ω, .refl, rfl, hinv, hframe, ?_, rfl, rfl, rfl, rfl,
       fun x r' hm => ⟨r', r', hm, rfl, .inl rfl⟩, fun h => h⟩
     rw [show Ω.outFrames = ⟨[]⟩ from congrArg Env.mk hno, show saved = ⟨[]⟩ from congrArg Env.mk hs]
   · obtain ⟨ρ, hρ, hb₀⟩ := hframe.bindings

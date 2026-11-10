@@ -28,7 +28,7 @@ $Gamma tack.r cal(C)$ when $Gamma tack.r alpha^? <= beta^?$ for every
 $(alpha^? <= beta^?) in cal(C)$.
 
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
-in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
+in $tau$ are valid according to $Gamma$; see @sec-all-live for the definition.
 
 #figure(
   grid(
@@ -43,19 +43,6 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-ReservedBorrow],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
-      $Gamma tack.r alpha quad Gamma tack.r beta quad Gamma tack.r alpha <= beta$,
-      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
-        quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
-      $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
-      $#jwrite($Omega$, $pi$,
-        $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
-        $#tresb($alpha$, $tau_p$, $beta$, $tau_f$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -85,6 +72,19 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
       $#jallvalid($Gamma$, $tau$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau$]$, $Omega$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-ReservedBorrow],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha <= beta$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
+      $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
+      $#jwrite($Omega$, $pi$,
+        $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
+        $#tresb($alpha$, $tau_p$, $beta$, $tau_f$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

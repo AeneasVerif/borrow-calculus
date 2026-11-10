@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- *x = copy y: x holds &'a mut (&'a u32 | &'b u32)
   bc_step
   -- @out = ()

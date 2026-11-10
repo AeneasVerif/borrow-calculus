@@ -24,7 +24,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hX : ∀ x ∈ X, x ∉ saved.lifetimeSet) :
+    (hX : ∀ x ∈ X, x ∉ saved.fullLifetimeSet) :
     ∃ Ω₂, Reorg D Δ Γ Ω Γ Ω₂ ∧ Env.SimInvariant D Δ Γ [] Ω₂ ∧ Ω₂.toBC = Ω.toBC ∧
       (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
@@ -37,7 +37,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   let H : List Lifetime := Ω.hidden.filter (· ∈ X)
   let V : Finset Lifetime := (Ω.toBC.bindings.flatMap fun p => p.2.lifetimes.toList).toFinset
   obtain ⟨H', hlen, hnd', hfresh⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-    (X ∪ Γ.lifetimes ∪ Ω.hidden.toFinset ∪ V ∪ saved.lifetimeSet) H.length
+    (X ∪ Γ.lifetimes ∪ Ω.hidden.toFinset ∪ V ∪ saved.fullLifetimeSet) H.length
   let ρ := BC.Lifetime.swapList H H'
   have hnd : H.Nodup := hhw.1.filter _
   have hHhid : ∀ h ∈ H, h ∈ Ω.hidden := fun h hh => (List.mem_filter.mp hh).1
@@ -75,18 +75,18 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [Option.some.injEq] at he
         subst p
         exact hhw.not_mem_named (Env.mem_bindings_of_mem_curFrame hm) a ha
-  have hsub : BC.EnvSubtype D Δ.toBC Γ (Ω.substLifetimes ρ).toBC Ω.toBC := by
-    rw [Env.toBC_substLifetimes]
-    unfold BC.EnvSubtype BC.Env.substLifetimes
+  have hsub : BC.Env.Subtype D Δ.toBC Γ (Ω.substLifetimes ρ).toBC Ω.toBC := by
+    rw [Env.toBC_substLifetimes, BC.Env.Subtype.iff_forall₂]
+    unfold BC.Env.substLifetimes
     refine List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun p hp => ⟨rfl, ?_⟩)
     have hwf := bindings_toBC_wellFormed hw p hp
     have hcl := bindings_toBC_closed hw p hp
-    have hle := BC.Value.layoutEquivalent_mapOptLifetimes hD (k := Option.map ρ) rfl p.2 hwf
+    have hle := BC.Ty.layoutEquivalent_mapOptLifetimes hD (k := Option.map ρ) rfl p.2 hwf
       hcl (fun x hx => by simp [hnamed p hp x hx])
-    rw [← BC.Value.substLifetimes_eq_mapOpt] at hle
+    rw [← BC.Ty.substLifetimes_eq_mapOpt] at hle
     exact (hle.subtypeRecCS hD .regular Δ.toBC Γ ∅ hcl
-      (BC.Value.ClosedIn.substLifetimes ρ _ hcl) hwf
-      (BC.Value.WellFormedL.substLifetimes ρ hwf)).2
+      (BC.Ty.ClosedIn.substLifetimes ρ _ hcl) hwf
+      (BC.Ty.WellFormedL.substLifetimes ρ hwf)).2
   obtain ⟨out, hr, hs, hi₂, hb₂⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv₁ hsub (bindings_toBC_allValid hw hhw) hD
   have hhw₁ : Env.HiddenWf Γ (Ω.substLifetimes ρ) := by
@@ -132,9 +132,9 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     off-signature image is fresh for the saved caller (`SubstFresh`); a signature image is
     frozen, hence not hidden (`hidden_wf`). -/
 theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Ty}
     {saved E : Env} {α β : Lifetime}
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -150,16 +150,16 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
   classical
   let X : Finset Lifetime :=
     if β ∈ f_d.lifetimes then {σ.applyLft α} else {σ.applyLft α, σ.applyLft β}
-  have hX : ∀ x ∈ X, x ∉ saved.lifetimeSet := by
+  have hX : ∀ x ∈ X, x ∉ saved.fullLifetimeSet := by
     intro x hx
     by_cases hβ : β ∈ f_d.lifetimes
     · simp only [X, if_pos hβ, Finset.mem_singleton] at hx
       subst hx
-      exact (hfresh.2 α ha).2.2.2
+      exact (hfull α ha).2
     · simp only [X, if_neg hβ, Finset.mem_insert, Finset.mem_singleton] at hx
       rcases hx with rfl | rfl
-      · exact (hfresh.2 α ha).2.2.2
-      · exact (hfresh.2 β hβ).2.2.2
+      · exact (hfull α ha).2
+      · exact (hfull β hβ).2
   obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂, hk₂⟩ :=
     reorganization_renameHiddenAway_framed X hi hv hf₀ hX
   refine ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂ _ ?_, ?_, hk₂⟩
@@ -191,12 +191,12 @@ theorem ReorgFrameResult.prefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' :
 discharging saved-caller identity from the actual CALL freshness witness. -/
 theorem callee_rename_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
@@ -207,7 +207,7 @@ theorem callee_rename_realization
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
-    exists_renaming_lift_framed hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
+    exists_renaming_lift_framed hσlft hfresh hfull hinj (fun α ha => hfixed α (hsig α ha))
   have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
     intro α ha
     rcases Finset.mem_union.mp ha with ha | ha
@@ -227,12 +227,12 @@ theorem callee_rename_realization
 image. Its real lift still fixes every saved caller lifetime and layout. -/
 theorem callee_collapse_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
@@ -247,7 +247,7 @@ theorem callee_collapse_realization
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun γ hγ => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ hγ)
   obtain ⟨Ω₂, hr₂, hinv₂, hto₂, hvars₂, hfr₂, hαH, hβH, -⟩ :=
-    callee_hiddenAway (β := β) hfresh hsig hinv hvars hf₀ ha
+    callee_hiddenAway (β := β) hfull hsig hinv hvars hf₀ ha
   let ρ' : Lifetime → Lifetime := fun γ => if γ = σ.applyLft α then σ.applyLft β else γ
   have hcomm : ∀ γ, ρ' (σ.applyLft γ) = σ.applyLft (ρ γ) := by
     intro γ
@@ -261,9 +261,9 @@ theorem callee_collapse_realization
     intro γ hg
     have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).1 (he ▸ hg)
     simp only [ρ', if_neg hne]
-  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.allLifetimes, ρ' γ = γ := by
+  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.fullLifetimes, ρ' γ = γ := by
     intro τ hτ γ hg
-    have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).2.2.1 τ hτ (he ▸ hg)
+    have hne : γ ≠ σ.applyLft α := fun he => (hfull α ha).1 τ hτ (he ▸ hg)
     simp only [ρ', if_neg hne]
   have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
     intro hf

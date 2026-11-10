@@ -55,7 +55,7 @@ private theorem fixed_types_of_related {σ : Lifetime → Lifetime}
     (h : List.Forall₂ NamedImage xs ys)
     (hfixed : ∀ p ∈ xs, p.2.toBC.substLifetimes σ = p.2.toBC) :
     ∀ q ∈ ys, q.1 ≠ .anon →
-      BC.Value.skel (q.2.toBC.substLifetimes σ) = BC.Value.skel q.2.toBC := by
+      BC.Ty.skel (q.2.toBC.substLifetimes σ) = BC.Ty.skel q.2.toBC := by
   induction h with
   | nil => intro q hq; simp at hq
   | @cons p q xs ys hp ht ih =>
@@ -63,7 +63,7 @@ private theorem fixed_types_of_related {σ : Lifetime → Lifetime}
       rcases List.mem_cons.mp hr with he | hr
       · subst r
         have hsk := (hp.2 (hp.1 ▸ hn)).1.skel
-        rw [BC.Value.skel_substLifetimes, hsk, ← BC.Value.skel_substLifetimes,
+        rw [BC.Ty.skel_substLifetimes, hsk, ← BC.Ty.skel_substLifetimes,
           hfixed p (List.mem_cons_self ..)]
       · exact ih (fun s hs => hfixed s (List.mem_cons_of_mem _ hs)) r hr hn
 
@@ -71,7 +71,7 @@ theorem FrameTransport.fixed_types {σ : Lifetime → Lifetime} {Ω Ω' : Env}
     (h : FrameTransport Ω Ω')
     (hfixed : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
     ∀ q ∈ Ω'.bindings, q.1 ≠ .anon →
-      BC.Value.skel (q.2.toBC.substLifetimes σ) = BC.Value.skel q.2.toBC :=
+      BC.Ty.skel (q.2.toBC.substLifetimes σ) = BC.Ty.skel q.2.toBC :=
   fixed_types_of_related h.bindings hfixed
 
 theorem fixed_types_of_fixed_env {σ : Lifetime → Lifetime} {Ω : Env}

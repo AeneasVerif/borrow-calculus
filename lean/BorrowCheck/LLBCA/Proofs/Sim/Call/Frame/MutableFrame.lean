@@ -75,6 +75,12 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | enterVirtualBottom hs h ih =>
       subst_vars
       exact ih (hr.append (.bot rfl rfl (.base rfl rfl))) rfl
+  | enterDeadMutBorrow hs h ih =>
+      subst_vars
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))) rfl
+  | enterDeadShrBorrow hs h ih =>
+      subst_vars
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))) rfl
   | fieldTuple hs hg hp h ih =>
       subst_vars
       exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl))) rfl

@@ -15,9 +15,9 @@ open BorrowCheck.BC (LftCtx)
 structure Value.PinnedMutBorrowTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   readC : ∀ {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value},
     Read source Q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
-    ∃ (Q' : PathElems) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+    ∃ (Q' : PathElems) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Ty) (v'_c : Value),
       Read target Q' (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p ∧
@@ -25,9 +25,9 @@ structure Value.PinnedMutBorrowTargets
 
 theorem Value.PinnedMutBorrowTargets.read {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : source.PinnedMutBorrowTargets D Δ Γ target) {Q : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value}
     (hread : Read source Q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) :
-    ∃ (Q' : PathElems) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+    ∃ (Q' : PathElems) (β'_c : Option Lifetime) (τ'_p τ'_c : BC.Ty) (v'_c : Value),
       Read target Q' (.pinnedMutBorrow ℓ α₀ β'_c τ_p_0 τ'_p τ'_c v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p := by
@@ -38,7 +38,7 @@ theorem Value.PinnedMutBorrowTargets.refl {Δ : TyVarCtx} {Γ : LftCtx} {v : Val
     v.PinnedMutBorrowTargets D Δ Γ v := by
   constructor
   intro Q ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hread
-  exact ⟨Q, β_c, τ_p, τ_c, v_c, hread, rfl, .refl rfl, .refl rfl⟩
+  exact ⟨Q, β_c, τ_p, τ_c, v_c, hread, rfl, .reflOld rfl, .reflOld rfl⟩
 
 theorem Value.PinnedMutBorrowTargets.trans {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ v₂ : Value}
@@ -188,7 +188,7 @@ theorem Value.PinnedMutBorrowOrigins.wrap {S T c c' : Value} {e : PathElem}
 /-- A pinned mutable borrow whose header is kept and whose content is transformed into one
     whose BC image is a subtype of the original one. -/
 theorem Value.PinnedMutBorrowTargets.pinnedMutBorrow {Δ : TyVarCtx} {Γ : LftCtx}
-    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {c c' : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {c c' : Value}
     (h : c.PinnedMutBorrowTargets D Δ Γ c')
     (hsub : BC.Subtype D Δ.toBC Γ ∅ c'.toBC c.toBC) :
     (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c).PinnedMutBorrowTargets D Δ Γ
@@ -200,7 +200,7 @@ theorem Value.PinnedMutBorrowTargets.pinnedMutBorrow {Δ : TyVarCtx} {Γ : LftCt
       have heq := Read.det hread (Read.base rfl rfl)
       injection heq with hk hγ hβ hσ₀ hσ hσc hw
       subst_vars
-      exact ⟨[], _, _, _, _, Read.base rfl rfl, rfl, .refl rfl, hsub⟩
+      exact ⟨[], _, _, _, _, Read.base rfl rfl, rfl, .reflOld rfl, hsub⟩
   | cons e Q =>
       obtain ⟨u, hu, hr⟩ := Read.cons_iff.mp hread
       cases e with
@@ -214,7 +214,7 @@ theorem Value.PinnedMutBorrowTargets.pinnedMutBorrow {Δ : TyVarCtx} {Γ : LftCt
 
 /-- A pinned mutable borrow whose header is kept and whose content is transformed. -/
 theorem Value.PinnedMutBorrowOrigins.pinnedMutBorrow
-    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {c c' : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {c c' : Value}
     (h : c.PinnedMutBorrowOrigins c') :
     (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c).PinnedMutBorrowOrigins
       (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c') := by
@@ -287,7 +287,23 @@ theorem Subtype.pinnedMutBorrowTargets {Δ : TyVarCtx}
           subst c
           exact ⟨_, rfl, .refl⟩
       | var | deref | ifThenElse | cycle | bot | field => simp [Value.childAt] at hc
-  case resBorrow | cyclicResBorrow | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan
+  case deadMutBorrow =>
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hsource htarget hle hp hc
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      exact ⟨c, (Value.childAt_deadMutBorrow_eq e).symm.trans hc, .refl⟩
+  case deadShrBorrow =>
+    intro Α Λ source target α β τ₀ τ τ' v? hsource htarget hle hshared
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      exact ⟨c, (Value.childAt_deadShrBorrow_eq e).symm.trans hc, .refl⟩
+  case resBorrow | cyclicResBorrow | shrBorrow | mutLoan
       | cyclicMutLoan | botBotEmpty =>
     intros
     subst_vars
@@ -472,6 +488,44 @@ theorem Subtype.pinnedMutBorrowTargets {Δ : TyVarCtx}
           subst c
           exact ⟨_, rfl, ih⟩
       | var | deref | loan | ifThenElse | cycle | field => simp [Value.childAt] at hc
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst c
+          exact ⟨_, rfl, ih⟩
+      | var | deref | loan | ifThenElse | cycle | field => simp [Value.childAt] at hc
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst c
+          exact ⟨_, rfl, ih⟩
+      | var | deref | loan | ifThenElse | cycle | field => simp [Value.childAt] at hc
+  case mutBorrowDeadRight =>
+    intro Α Λ source target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih
+    subst target
+    exact Value.PinnedMutBorrowTargets.addRight (e := .bot) rfl rfl ih
+  case shrBorrowDeadRight =>
+    intro Α Λ source target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih
+    subst target
+    exact Value.PinnedMutBorrowTargets.addRight (e := .bot) rfl rfl ih
   case virtualMutLoanRight =>
     intro Α Λ source target inner inner' α τ_f τs
       hsource htarget hlive hinner hforget hbase hseq ih
@@ -516,15 +570,15 @@ theorem Subtype.pinnedMutBorrowTargets {Δ : TyVarCtx}
         have heq := Read.det hread (Read.base rfl rfl)
         injection heq with hk hγ hβc hσ₀ hσ hσc hw
         subst_vars
-        exact ⟨[], β'_c, τ'_p, τ'_c, _, Read.base rfl rfl, rfl, hp, .refl rfl⟩
+        exact ⟨[], β'_c, τ'_p, τ'_c, _, Read.base rfl rfl, rfl, hp, .reflOld rfl⟩
     | cons e Q =>
         obtain ⟨c, hchild, hr⟩ := Read.cons_iff.mp hread
         cases e with
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst c
-            exact ⟨.deref :: Q, β_c, σ_p, σ_c, w, Read.cons_iff.mpr ⟨_, rfl, hr⟩, rfl, .refl rfl,
-              .refl rfl⟩
+            exact ⟨.deref :: Q, β_c, σ_p, σ_c, w, Read.cons_iff.mpr ⟨_, rfl, hr⟩, rfl, .reflOld rfl,
+              .reflOld rfl⟩
         | var | loan | ifThenElse | cycle | bot | field => simp [Value.childAt] at hchild
 
 theorem SubtypeSteps.pinnedMutBorrowTargets {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
@@ -535,7 +589,7 @@ theorem SubtypeSteps.pinnedMutBorrowTargets {Δ : TyVarCtx} {Γ : LftCtx} {v v' 
   | trans _ _ ih₀₁ ih₁₂ => exact ih₀₁.trans ih₁₂
 
 private theorem Read.pinnedMutBorrow_nonempty_trace {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c w : Value} {P : PathElems}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c w : Value} {P : PathElems}
     (hr : Read (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) P w) (hn : P ≠ []) :
     0 < P.borrowTrace.length := by
   cases P with
@@ -548,7 +602,7 @@ private theorem Read.pinnedMutBorrow_nonempty_trace {ℓ : LoanId} {α₀ : Life
           simp only [Value.childAt, reduceCtorEq] at hc
 
 private theorem Read.pinnedMutBorrow_prefix_eq {root w : Value} {P Q : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value}
     (hp : Read root P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)) (hq : Read root Q w)
     (hpre : P <+: Q) (htrace : Q.borrowTrace = P.borrowTrace) : Q = P := by
   obtain ⟨R, rfl⟩ := PathElems.isPrefix_exists_append hpre
@@ -567,7 +621,7 @@ private theorem Read.pinnedMutBorrow_prefix_eq {root w : Value} {P Q : PathElems
     path. -/
 theorem Read.pinnedMutBorrow_paths_eq_of_trace {root : Value} {P Q : PathElems}
     {ℓ ℓ' : LoanId} {α₀ α'₀ : Lifetime} {β_c β'_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c τ'_p_0 τ'_p τ'_c : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ_p τ_c τ'_p_0 τ'_p τ'_c : BC.Ty} {v_c v'_c : Value}
     (hp : Read root P (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hq : Read root Q (.pinnedMutBorrow ℓ' α'₀ β'_c τ'_p_0 τ'_p τ'_c v'_c))
     (htrace : Q.borrowTrace = P.borrowTrace) : Q = P := by
@@ -579,7 +633,7 @@ theorem Read.pinnedMutBorrow_paths_eq_of_trace {root : Value} {P Q : PathElems}
 
 theorem EnvRead.pinnedMutBorrow_paths_eq_of_trace {Ω : Env} {π π' : Path}
     {ℓ ℓ' : LoanId} {α₀ α'₀ : Lifetime} {β_c β'_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c τ'_p_0 τ'_p τ'_c : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ_p τ_c τ'_p_0 τ'_p τ'_c : BC.Ty} {v_c v'_c : Value}
     (hp : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hq : EnvRead Ω π' (.pinnedMutBorrow ℓ' α'₀ β'_c τ'_p_0 τ'_p τ'_c v'_c))
     (hpos : π.pos = π'.pos)

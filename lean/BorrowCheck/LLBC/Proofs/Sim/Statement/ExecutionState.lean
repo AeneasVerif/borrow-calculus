@@ -43,7 +43,7 @@ theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
@@ -52,7 +52,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
       have ht' := hc.wf_fwd hs.1.declsWf (hs.1.read hp.read_at_output).toBCWF
       have hbot : BC.Compat D (Value.lit q lv).toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
-        exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+        exact hc.trans (BC.Compat.bot rfl (.refl)).symm
       exact hs.refinement.write hp.read_at_output hw (.botNone ht')
         (by simp [Value.CyclicBaseShape]) hbot
   | copy hop hp hc he =>
@@ -66,7 +66,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {lv : Literal}
-    {q : Option (SymbolId × Bool)}
+    {q : Option (SymbolicId × Bool)}
     (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
@@ -114,7 +114,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | refl => exact fun hstate => hstate
     | tail hprefix hlast ih =>
         exact fun hsource => ReorganizationSimulation.direct_weak_preservation hlast (ih hsource)
-  exact preserve h hs
+  exact preserve h.toRTG hs
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
@@ -123,7 +123,7 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
-    ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv hs
+    ReorganizationSimulation.reorg_steps_transfer h.toRTG hs.refinement.memory hEnv hs
   exact ⟨Ω'_l, hr, he, h.executionState_preservation hs⟩
 
 theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}

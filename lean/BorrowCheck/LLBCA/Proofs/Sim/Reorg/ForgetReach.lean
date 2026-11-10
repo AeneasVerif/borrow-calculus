@@ -37,6 +37,8 @@ def Value.forgetChildAt : Value → PathElem → Option Value
   | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => some v
   | .adt _ _ _ _ _ vs _ none _, .field i => vs[i]?
   | .bot (some v) _, .bot => some v
+  | .deadMutBorrow _ _ _ _ _ (some v), .bot => some v
+  | .deadShrBorrow _ _ _ (some v), .bot => some v
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
@@ -96,6 +98,20 @@ theorem Value.childAt_of_forgetChildAt {v c : Value} {e : PathElem}
           | _ => simp [Value.forgetChildAt] at h
       | some => simp [Value.forgetChildAt] at h
   | bot u τ =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => simpa [Value.forgetChildAt, Value.childAt] using h
+          | _ => simp [Value.forgetChildAt] at h
+      | none => simp [Value.forgetChildAt] at h
+  | deadMutBorrow _ _ _ _ _ u =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => simpa [Value.forgetChildAt, Value.childAt] using h
+          | _ => simp [Value.forgetChildAt] at h
+      | none => simp [Value.forgetChildAt] at h
+  | deadShrBorrow _ _ _ u =>
       cases u with
       | some =>
           cases e with
@@ -251,6 +267,28 @@ theorem Forgettable.forgetChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
               exact ⟨_, _, hwf.1⟩
           | _ => simp [Value.forgetChildAt] at hc
       | none => simp [Value.forgetChildAt] at hc
+  | deadMutBorrow _ _ _ _ _ u =>
+      cases u with
+      | some d =>
+          cases e with
+          | bot =>
+              simp only [Value.forgetChildAt, Option.some.injEq] at hc
+              subst hc
+              obtain ⟨-, -, -, -, -, -, -, hfd, -⟩ := hwf
+              exact ⟨_, _, hfd⟩
+          | _ => simp [Value.forgetChildAt] at hc
+      | none => simp [Value.forgetChildAt] at hc
+  | deadShrBorrow _ _ _ u =>
+      cases u with
+      | some d =>
+          cases e with
+          | bot =>
+              simp only [Value.forgetChildAt, Option.some.injEq] at hc
+              subst hc
+              obtain ⟨-, -, -, -, hfd, -⟩ := hwf
+              exact ⟨_, _, hfd⟩
+          | _ => simp [Value.forgetChildAt] at hc
+      | none => simp [Value.forgetChildAt] at hc
   | ifThenElse sym b d τ_i_0 τ =>
       cases e with
       | ifThenElse =>
@@ -269,12 +307,12 @@ theorem Forgettable.forgetChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     lifetime is killed (Forgettable-MutableBorrow). -/
 theorem Forgettable.forgetAlong_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} :
+    {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ∀ {P : PathElems} {v : Value} {Α Α' : BC.LftSet} {inside a : Bool},
     Forgettable D Δ Γ Α inside v → v.WellFormed D Δ Γ Α' a →
     (∀ η ∈ v.hidden, η ∈ Γ.live) → v.ForgetAlong P →
     Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    BC.Subtype D Δ.toBC (Γ.kill α) ∅ w.toBC τ_p
+    BC.Subtype D Δ.toBC (Γ.killOpt α) ∅ w.toBC τ_p
   | [], v, Α, Α', inside, a, hf, _, _, _, hr => by
       have hv := Read.det hr (.base rfl rfl)
       subst hv
@@ -298,6 +336,20 @@ theorem Value.childAt_of_forgetSourceAt {v c : Value} {e : PathElem}
     (h : v.forgetSourceAt e = some c) : v.childAt e = some c := by
   cases v with
   | bot u τ =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => simpa [Value.forgetSourceAt, Value.childAt] using h
+          | _ => simp [Value.forgetSourceAt] at h
+      | none => simp [Value.forgetSourceAt] at h
+  | deadMutBorrow _ _ _ _ _ u =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => simpa [Value.forgetSourceAt, Value.childAt] using h
+          | _ => simp [Value.forgetSourceAt] at h
+      | none => simp [Value.forgetSourceAt] at h
+  | deadShrBorrow _ _ _ u =>
       cases u with
       | some =>
           cases e with
@@ -335,6 +387,28 @@ theorem Value.WellFormed.forgetSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
               simp only [Value.forgetSourceAt, Option.some.injEq] at hc
               subst hc
               exact ⟨_, _, hwf.1⟩
+          | _ => simp [Value.forgetSourceAt] at hc
+      | none => simp [Value.forgetSourceAt] at hc
+  | deadMutBorrow _ _ _ _ _ u =>
+      cases u with
+      | some d =>
+          cases e with
+          | bot =>
+              simp only [Value.forgetSourceAt, Option.some.injEq] at hc
+              subst hc
+              obtain ⟨-, -, -, -, -, -, -, hfd, -⟩ := hwf
+              exact ⟨_, _, hfd⟩
+          | _ => simp [Value.forgetSourceAt] at hc
+      | none => simp [Value.forgetSourceAt] at hc
+  | deadShrBorrow _ _ _ u =>
+      cases u with
+      | some d =>
+          cases e with
+          | bot =>
+              simp only [Value.forgetSourceAt, Option.some.injEq] at hc
+              subst hc
+              obtain ⟨-, -, -, -, hfd, -⟩ := hwf
+              exact ⟨_, _, hfd⟩
           | _ => simp [Value.forgetSourceAt] at hc
       | none => simp [Value.forgetSourceAt] at hc
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs d =>
@@ -378,11 +452,11 @@ def Env.ForgetRoute (Ω : Env) (π : Path) : Prop :=
     borrow reached by forgettability keeps its kill-step in `Env.hctx Γ Ω`. -/
 theorem Env.ForgetRoute.mutBorrow_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwf : Ω.WellFormed D Δ Γ allowDead)
     (hanon : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hroute : Ω.ForgetRoute π) (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill α) ∅ w.toBC τ_p := by
+    BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt α) ∅ w.toBC τ_p := by
   have hD := hwf.declsWf
   obtain ⟨b, root, hget, hroute⟩ := hroute
   have hl : Ω.lookup π.pos = some root := by
@@ -418,6 +492,20 @@ theorem Value.upToFoldedChildAt_of_forgetSourceAt {v c : Value} {e : PathElem}
     (h : v.forgetSourceAt e = some c) : v.upToFoldedChildAt e = none := by
   cases v with
   | bot u τ =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => rfl
+          | _ => simp [Value.forgetSourceAt] at h
+      | none => simp [Value.forgetSourceAt] at h
+  | deadMutBorrow _ _ _ _ _ u =>
+      cases u with
+      | some =>
+          cases e with
+          | bot => rfl
+          | _ => simp [Value.forgetSourceAt] at h
+      | none => simp [Value.forgetSourceAt] at h
+  | deadShrBorrow _ _ _ u =>
       cases u with
       | some =>
           cases e with

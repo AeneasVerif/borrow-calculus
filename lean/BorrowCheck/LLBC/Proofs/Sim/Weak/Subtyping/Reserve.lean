@@ -125,14 +125,22 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w ℓ α₀ β_c β'_c τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hw hβ hp hc
     exact .pinnedMutBorrow hv hw hβ hp hc
   case deadMutBorrow =>
-    intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc
+    intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' v? hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
+  case deadMutBorrowValue =>
+    intro Α Λ v w vc vc' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc hs hf ht ih
+    subst v; subst w
+    exact .deadMutBorrowValue rfl rfl hα hp hc ih hf ht
   case shrBorrow =>
     intro Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc
     exact .shrBorrow hv hw hα hc
   case deadShrBorrow =>
-    intro Α Λ v w α β τ₀ τ τ' hv hw hα hc
+    intro Α Λ v w α β τ₀ τ τ' v? hv hw hα hc
     exact .deadShrBorrow hv hw hα hc
+  case deadShrBorrowValue =>
+    intro Α Λ v w vc vc' α β τ₀ τ τ' hv hw hα hc hs hf ht ih
+    subst v; subst w
+    exact .deadShrBorrowValue rfl rfl hα hc ih hf ht
   case mutLoan =>
     intro Α Λ v w vis vis' ℓ α₀ α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .mutLoan hv hw hα hprefix hseq hdead
@@ -215,6 +223,12 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w vc vc' τ hv hw hs hf hc ih
     subst v; subst w
     exact .bot rfl rfl ih hf hc
+  case mutBorrowDeadRight =>
+    intro Α Λ v w wc α τ_p τ_c hw hd hs hf hpc hct ih
+    exact .mutBorrowDeadRight hw hd ih hf hpc hct
+  case shrBorrowDeadRight =>
+    intro Α Λ v w wc α τ hw hd hs hf hct ih
+    exact .shrBorrowDeadRight hw hd ih hf hct
   case botBotEmpty =>
     intro Α Λ v w τ τ' hv hw hc
     exact .botBotEmpty hv hw hc

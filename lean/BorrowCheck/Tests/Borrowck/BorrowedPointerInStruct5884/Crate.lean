@@ -89,7 +89,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowedPointerInStruct5884 begin
     _x4 = &mut _4;
     _u1 = storage_dead::<'static, '_x4, &'_4 Foo>(move _x4);
     _0 = ();
-    _d5 = &mut _ic_2.0;
+    _d5 = &mut (_ic_2 as Bar).0;
     _r6 = drop_glue::<'static, '_d5, Box<Option<isize>>>(move _d5);
     match _r6 {
       Result::Ok => {

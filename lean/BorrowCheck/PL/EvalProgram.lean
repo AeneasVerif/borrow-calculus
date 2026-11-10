@@ -28,11 +28,11 @@ def Outcome.toProgramOutcome : Outcome → ProgramOutcome
     into integer literals `v : u32` by the coercion `UInt32.toBitVec`. -/
 @[rules "PL program initialization", "Program",
   typst "plProgramInit" [true, true, true, true, true] false]
-inductive ProgramInit (D : BC.DeclCtx) :
-    String → UInt32 → State → BC.Block → Prop where
-  | init : ∀ {S_e : State} {f : String} {f_d : BC.FunDecl} {v : UInt32}
-      {x_input : String} {locals : List (String × BC.Value)}
-      {vars : List (String × Value)} {b : BC.Block},
+inductive ProgramInit (D : BC.DeclCtx) (f : String) (v : UInt32) (S_e : State)
+    (b : BC.Block) : Prop where
+  /-- Program-Init -/
+  | init : ∀ {f_d : BC.FunDecl} {x_input : String} {locals : List (String × BC.Ty)}
+      {vars : List (String × Value)},
       D.HasFunDecl f f_d →
       f_d.lifetimes = [] → f_d.typeVars = [] →
       f_d.inputs = [(x_input, .lit (.int .u32))] → f_d.output = .lit (.int .u32) →
@@ -46,18 +46,18 @@ inductive ProgramInit (D : BC.DeclCtx) :
 
 @[rules "PL program evaluation rules", "Eval",
   typst "plEvalProgram" [true, true, true, true, true] false]
-inductive EvalProgram (D : BC.DeclCtx) :
-    Nat → String → UInt32 → ProgramOutcome → Prop where
-  | «return» : ∀ {S_e S₁ : State} {n : Nat} {f : String}
-      {v v' : UInt32} {b : BC.Block} {o_p : ProgramOutcome},
+inductive EvalProgram (D : BC.DeclCtx) (n : Nat) (f : String) (v : UInt32)
+    (o_p : ProgramOutcome) : Prop where
+  /-- Eval-Program-Return -/
+  | «return» : ∀ {S_e S₁ : State} {v' : UInt32} {b : BC.Block},
       ProgramInit D f v S_e b →
       EvalBlock D S_e n b (.state .«return» S₁) →
       EvalOp D S₁ (.move BC.outPlace) (.lit (.int .u32 v'.toBitVec)) →
       o_p = .value v' → EvalProgram D n f v o_p
-  | stop : ∀ {S_e : State} {n : Nat} {f : String} {v : UInt32}
-      {b : BC.Block} {o : Outcome} {o_p : ProgramOutcome},
+  /-- Eval-Program-Stop -/
+  | stop : ∀ {S_e : State} {b : BC.Block} {o : Outcome},
       ProgramInit D f v S_e b →
-      EvalBlock D S_e n b o → (o = .abort ∨ o = .outOfFuel) →
+      EvalBlock D S_e n b o → o ∈ ({.abort, .outOfFuel} : Set Outcome) →
       o_p = o.toProgramOutcome → EvalProgram D n f v o_p
 
 attribute [typst "ooutoffuel"] ProgramOutcome.outOfFuel

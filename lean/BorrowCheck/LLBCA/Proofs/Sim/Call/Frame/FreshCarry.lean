@@ -30,9 +30,9 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
   have hthaw : (Γ.addLive α).thaw = Γ.thaw.addLive α := rfl
   have hcomm : Env.hctx (Γ.thaw.addLive α) Ω = (Env.hctx Γ.thaw Ω).addLive α :=
     Env.hctx_addLive hanch
-  have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
+  have hnot : ∀ {τ : BC.Ty}, BC.Ty.ValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
-    fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
+    fun hτ => BC.Ty.ValidLifetimes.not_mem_lifetimes hfreshH hτ
   refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _,
     .ofReal fun k Z F _ _ h => ?_⟩
   rotate_right
@@ -42,7 +42,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
     obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
     have hlb := hw.allLive_read hb
     obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
-    have ha : (some a : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.2.1
+    have ha : (some a : Option Lifetime) ≠ some α := BC.LftValid.ne_fresh hfreshH hlb.2.1
     rw [hthaw, hcomm, BC.LftCtx.addLive_kill hfreshTH ha]
     exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
       (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
@@ -64,15 +64,15 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
       hnot' hwf.toBC_closed (hf.change_alpha fun β hβ => ?_)
     by_cases hb : β = some α
     · subst hb
-      exact .inl (.mem hfreshTH.1)
-    · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
+      exact .inl (.dead rfl hfreshTH.1)
+    · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.reflOld rfl⟩
   intro π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
   obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
   have hlb := hw.allLive_read hb
   obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
   have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
-    BC.LftLiveOpt.ne_fresh hfreshH hlb.1
+    BC.LftValid.ne_fresh hfreshH (BC.LftValid_some.mpr hlb.1)
   have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →
       HasType D Δ (Γ₀.addLive α) ∅ w τ_p := fun ht =>
     BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
@@ -104,7 +104,7 @@ theorem Env.KillCarry.of_lftCtxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
       have hX : ∀ x ∈ Ω.hidden, x ∉ Γ₁.live := by
         simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live
       refine Env.KillCarry.of_ctxLe ⟨fun c hc => hle₁.2.2 _ _ (.assum hc), fun x hx => ?_⟩ hX hX'
-      refine .mem fun hl => hx ?_
+      refine .dead rfl fun hl => hx ?_
       rcases hcov x hl with h | h
       · exact h
       · cases h

@@ -60,8 +60,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckAssignToSubfield begin
     p = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, B>(move _x0);
-    p.0 = 2isize;
-    p.1.0 = 2isize;
+    (p as A).0 = 2isize;
+    ((p as A).1 as B).0 = 2isize;
     _0 = ();
     _x2 = &mut p;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);

@@ -78,11 +78,11 @@ crate BorrowCheck.Tests.Borrowck.SelfFieldConsumeWithDropType begin
     let _x4: &'_x4 mut MyStruct<'a>;
     let _x5: &'_x5 mut MyStruct<'a>;
 
-    _2 = &mut *self.0;
+    _2 = &mut *(self as MyStruct).0;
     _0 = &mut *_2;
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, &'_4 mut ()>(move _x0);
-    _d2 = &mut self.1;
+    _d2 = &mut (self as MyStruct).1;
     _r3 = drop_glue::<'static, '_d2, WithDrop>(move _d2);
     match _r3 {
       Result::Ok => {

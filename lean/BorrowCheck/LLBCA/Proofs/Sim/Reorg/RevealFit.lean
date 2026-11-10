@@ -25,31 +25,30 @@ variable {D : BC.DeclCtx}
 /-- **Declared field views mention no foreign hidden lifetime.** Fields whose BC views are the
     declared field types of a folded value with lifetime arguments live in `Γ`, type arguments
     valid in `Γ` and existentials `η⃗` mention, among the lifetimes unknown to `Γ`, only `η⃗`. -/
-theorem fields_hidden_of_declared {Γ : BC.LftCtx} {X : List Lifetime} (hD : D.WellFormed)
-    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
-    (hT : D.HasTypeDecl T T_d)
-    (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+theorem fields_hidden_of_declared {Γ : BC.LftCtx} {X : List Lifetime}
+    {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime}
+    (hαs : ∀ α ∈ αs, BC.LftValid Γ α) (hτs : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
     (hX : ∀ a ∈ X, a ∉ Γ.lifetimes)
-    (hfit : ∀ υ ∈ υs, υ.toBC ∈ T_d.fieldTypes n αs τs (ηs.map some)) :
+    (hfit : ∀ υ ∈ υs, υ.toBC ∈ T_d.fieldTypesExists n αs τs (ηs.map some)) :
     ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ X → a ∈ ηs := by
   intro υ hυ a ha haX
   have hlive : ∀ b, BC.LftLive Γ b → BC.LftLive (Γ.extend ηs []) b :=
     fun b hb => (BC.LftCtx.extend_nil_live Γ ηs b).mpr (.inl hb)
-  have hval : υ.toBC.AllValidLifetimes (Γ.extend ηs []) :=
-    BC.TypeDecl.fieldTypes_allLive hD hT
+  have hval : υ.toBC.ValidLifetimes (Γ.extend ηs []) :=
+    BC.TypeDecl.fieldTypesExists_allLive
       (fun α hα => by
         cases α with
-        | none => trivial
-        | some b => exact hlive b (hαs _ hα))
-      (BC.Values.allValid_iff.mpr fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hτs τ hτ))
+        | none => exact Or.inl rfl
+        | some b => exact BC.LftValid_some.mpr (hlive b (BC.LftValid_some.mp (hαs _ hα))))
+      (BC.Tys.allValid_iff.mpr fun τ hτ => BC.Ty.ValidLifetimes.monoLive hlive (hτs τ hτ))
       n
       (fun γ hγ => by
         obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hγ
-        exact (BC.LftCtx.extend_nil_live Γ ηs g).mpr (.inr hg))
+        exact BC.LftValid_some.mpr ((BC.LftCtx.extend_nil_live Γ ηs g).mpr (.inr hg)))
       (hfit υ hυ)
   rcases (BC.LftCtx.extend_nil_live Γ ηs a).mp
-      (BC.Value.AllValidLifetimes.live_of_mem _ hval ha) with h | h
+      (BC.Ty.ValidLifetimes.live_of_mem _ hval ha) with h | h
   · exact absurd (BC.LftCtx.live_sub_lifetimes Γ a h) (hX a haX)
   · exact h
 
@@ -63,8 +62,8 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {π : Path} {x : String} {root out : Value}
     {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value}
-    {τs : List BC.Value} {υs υs' : List Value} {ηs : List Lifetime} {φ : Bool}
+    {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {υs υs' : List Value} {ηs : List Lifetime} {φ : Bool}
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hwr : WriteRead root π.projs (.adt T n false (some (αs, θ₀)) τs υs ηs none φ))
     (hpa : root.PinAlong π.projs)
@@ -81,9 +80,8 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Value.adt T n false (some (αs, θ₀)) τs υs' ηs none φ).WellFormed D Δ (Env.hctx Γ Ω) Α ad)
     (hin : Env.FrozenKillStepsBelow D Δ Γ (Ω.update π.pos out) π)
     (hcur : π.pos < Ω.curFrame.bindings.length)
-    (hT : D.HasTypeDecl T T_d)
-    (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (hfit : ∀ υ ∈ υs', υ.toBC ∈ T_d.fieldTypes n αs τs (ηs.map some))
+    (hαs : ∀ α ∈ αs, BC.LftValid Γ α) (hτs : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
+    (hfit : ∀ υ ∈ υs', υ.toBC ∈ T_d.fieldTypesExists n αs τs (ηs.map some))
     (hres : (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).ResKept
       (.adt T n false (some (αs, θ₀)) τs υs' ηs none φ)) :
     Reorg D Δ Γ Ω Γ (Ω.update π.pos out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
@@ -94,7 +92,7 @@ theorem reveal_fit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hcons : Env.consAnonList [] (Ω.update π.pos out) = Ω.update π.pos out := by
     simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ (Ω.update π.pos out) := hcons ▸ hinv'.hiddenWf
-  refine ⟨hr, hinv', hto, fields_hidden_of_declared hinv.core.wellFormedAndLive.declsWf hT hαs hτs
+  refine ⟨hr, hinv', hto, fields_hidden_of_declared hαs hτs
     (fun a ha hΓ => ?_) hfit⟩
   have hm : a ∈ (Ω.update π.pos out).hidden.toFinset ∩ Γ.lifetimes :=
     Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hΓ⟩

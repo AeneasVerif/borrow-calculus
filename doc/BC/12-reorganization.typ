@@ -84,6 +84,18 @@ in $tau$ with $emptyset$.
       $#jend($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
     ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-ReservedBorrow],
+      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
+      $beta'^? = #pendc($Gamma$, $beta^?$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
     $ #nrule(
       name: [End-MutLoan-Dead],
       $Gamma tack.r #ldead($alpha^?$)$,
@@ -112,35 +124,6 @@ in $tau$ with $emptyset$.
       $#jend($cal(D)$, $Gamma$, $#tshrl($alpha^?$, $tau$)$,
         $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
-    $ #nrule(
-      name: [End-Bottom],
-      $#jcompat($cal(D)$, $tau$, $tau'$)$,
-      $#jend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
-    ) $,
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [End-FnPtr],
-      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$)
-        quad Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
-      $forall k. quad #jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
-        quad tau'_k = #tclose($#ov($beta$)$, $tau''_k$)$,
-      $#jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau$)$, $tau''$)
-        quad tau' = #tclose($#ov($beta$)$, $tau''$)
-        quad cal(C)' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $cal(C)$)$)$)$,
-      $#jend($cal(D)$, $Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$,
-        $#tfnptr($n$, $cal(C)'$, $#ov($tau'_k$)$, $tau'$)$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [End-ReservedBorrow],
-      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
-      $beta'^? = #pendc($Gamma$, $beta^?$)$,
-      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
-        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
-      $#jend($cal(D)$, $Gamma$,
-        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
-        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
-    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-ReservedLoan],
@@ -153,16 +136,39 @@ in $tau$ with $emptyset$.
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
         $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
     ) $),
+    $ #nrule(
+      name: [End-Bottom],
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-FnPtr],
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$)
+        quad Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length") = #ov($tau''_k$).#kw("length")$,
+      $forall k. quad #jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
+        quad tau'_k = #tclose($#ov($beta$)$, $tau''_k$)$,
+      $#jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau$)$, $tau''$)
+        quad tau' = #tclose($#ov($beta$)$, $tau''$)
+        quad cal(C)' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $cal(C)$)$)$)$,
+      $#jend($cal(D)$, $Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($n$, $cal(C)'$, $#ov($tau'_k$)$, $tau'$)$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Tuple],
+      $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad #jend($cal(D)$, $Gamma$, $tau_i$, $tau'_i$)$,
       $#jend($cal(D)$, $Gamma$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Adt],
-      $forall i. quad alpha'^?_i = #pendc($Gamma$, $alpha^?_i$)
+      $#ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length")
+        quad forall i. quad alpha'^?_i = #pendc($Gamma$, $alpha^?_i$)$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
       $#jend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
@@ -171,7 +177,8 @@ in $tau$ with $emptyset$.
     $ #nrule(
       name: [End-Cons],
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
-      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")
         quad forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
         tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
@@ -234,14 +241,14 @@ Note that we only explore current types: we do not recurse into promised types
       $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_c$)$
     ],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$,
     $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$], [$::=$],
     [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_p$)$
       #linebreak()
       $quad and ((Gamma tack.r #ldead($beta^?$)) arrow.r.double
         #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau_f$))$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$,
     $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$], [$::=$],
     [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_c$)
@@ -285,7 +292,7 @@ to be more precise that than.
 The ADT case relies on the following auxiliary predicate:
 $
 #padtlftpending($Gamma$, $#ov($alpha^?_i$)$) ::=
-  exists i < #ov($alpha^?_i$).#kw("length"). thin
+  exists i. thin
   Gamma tack.r #ldead($alpha^?_i$)
 $
 
@@ -413,7 +420,7 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (x arrow.r.bar tau) in Omega', thin #jallvalid($Gamma$, $tau$)$,
+      $#jallvalid($Gamma$, $Omega'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     grid.cell(colspan: 2,
@@ -464,7 +471,7 @@ to every type in the environment.
         quad beta in.not H$,
       $forall (alpha <= alpha') in Gamma.#kw("constraints"), thin
         alpha != alpha' arrow.r.double alpha in.not H and alpha' in.not H$,
-      $H inter (#plftsnl($tau_n$) union #plftsnl($tau_p$)) = emptyset
+      $H inter (#plfts($tau_n$) union #plfts($tau_p$)) = emptyset
         quad H != emptyset arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
       $#jsubtype($cal(D)$, $Delta$, $#lkill($Gamma$, $beta$)$, $emptyset$, $tau_n$, $tau_p$)$,
       $#jforgetbc($cal(D)$, $Delta$, $#lextendc($Gamma$, ${beta <= gamma | gamma in H}$)$,

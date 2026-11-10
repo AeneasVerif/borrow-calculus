@@ -154,12 +154,20 @@ theorem Value.headCover_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
             have hγ : ∀ u ∈ U, some u ∉ ηs.map some := by
               simp only [List.mem_map, Option.some.injEq, exists_eq_right]
               exact fun u hu h => hhid u hu (by simpa [Value.foldHidden] using h)
-            have hkf : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+            have hkf : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
             exact .inl (Cover.headCover hD hfree (.sub (hty trivial k hk hkf) (bw (hvs.get k hk))
               (hU T_d hd n _ hγ _ (by
                 convert List.getElem_mem hkf using 2
                 exact toFree?_coe_list αs))))
   case bot.bot o _ =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadMutBorrow.bot o =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadShrBorrow.bot o =>
     cases o
     · simp at hc
     · simp [Value.forgetSourceAt] at hfs
@@ -195,6 +203,14 @@ theorem Value.AnchorsHidden.child {x x' : Value} {e : PathElem} (h : x.AnchorsHi
     simp only [Value.AnchorsHidden] at h
     exact Values.AnchorsHidden.of_getElem? h.2 hc
   case bot.bot o _ =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadMutBorrow.bot o =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadShrBorrow.bot o =>
     cases o
     · simp at hc
     · simp [Value.forgetSourceAt] at hfs
@@ -307,7 +323,8 @@ theorem Value.not_unpacked_of_hard {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lft
         · rcases hfree.le_eq' hα₀β₀ rfl with h | h
           · exact h
           · cases h with
-            | mem hn => exact absurd hval.1 hn
+            | dead hdeq hn => cases hdeq; exact absurd hval.1 hn
+            | emptyDead hdeq => cases hdeq
       obtain ⟨u', hu', hα⟩ := hup.le_mem hα₀α a hfree.mem hα₀
       cases res with
       | false => exact absurd hα (live (hres rfl) hu')

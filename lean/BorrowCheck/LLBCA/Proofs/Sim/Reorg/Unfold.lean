@@ -43,8 +43,8 @@ theorem extend_extend_nil_eq {Γ : BC.LftCtx} {γs X Y : List Lifetime}
 /-- **The local well-formedness of the unfolded value**, from that of the folded one: the fields
     keep their layout, whose declared types do not depend on the lifetime arguments. -/
 theorem Value.WellFormed.unfoldNode {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {τs : List BC.Value}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {υs : List Value} {ηs : List Lifetime}
+    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {τs : List BC.Ty}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {υs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} (hD : D.WellFormed)
     (hold : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WellFormed D Δ Γ Α ad) :
     (Value.adt T n true none τs υs [] none false).WellFormed D Δ Γ Α ad := by
@@ -58,15 +58,14 @@ theorem Value.WellFormed.unfoldNode {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro h
     cases h
   simp only [↓reduceIte, Bool.false_eq_true, Option.map_some, Option.getD_some] at hlen hcomp ⊢
-  have hlen' : υs.length = (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+  have hlen' : υs.length = (T_d.fieldTypesExists n (List.replicate T_d.lifetimes.length none) τs
       (List.replicate (T_d.ctorExists n).length none)).length := by
-    rw [hlen, BC.TypeDecl.length_fieldTypes, BC.TypeDecl.length_fieldTypes]
+    rw [hlen, BC.TypeDecl.length_fieldTypesExists, BC.TypeDecl.length_fieldTypesExists]
   refine ⟨hlen', fun k hk hk' => ?_, nofun, hvs, hτs⟩
-  have hk₀ : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+  have hk₀ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   refine CompatType.compat (hcomp k hk hk₀) ?_
-  exact BC.TypeDecl.fieldTypes_compat_of_args hD hT hτl.symm rfl
-    (fun τ hτ => (hτs τ hτ).toLayout) (fun τ hτ => (hτs τ hτ).toLayout)
-    (fun j _ => BC.Compat.refl rfl) k hk₀ hk'
+  exact BC.TypeDecl.fieldTypesExists_compat hD hT hτl.symm
+    (fun τ hτ => (hτs τ hτ).toLayout) k hk₀ hk'
 
 private theorem flatMap_set_perm_append {α β : Type} (f : α → List β) (L : List β) :
     ∀ {l : List α} {i : Nat} {x y : α}, l[i]? = some y → (f x).Perm (f y ++ L) →
@@ -89,7 +88,7 @@ private theorem flatMap_set_perm_append {α β : Type} (f : α → List β) (L :
     well-formed value with valid lifetimes. -/
 theorem folded_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} {T : String}
-    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hc : Ω.ClosedCycles) (hnc : PathElem.cycle ∉ π.projs)
     (hr : EnvRead Ω π v) (hto : v.toBC = .adt T αs τs) :
@@ -104,7 +103,7 @@ theorem folded_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases αs? with
       | none => exact absurd (hcons.mpr rfl) Bool.false_ne_true
       | some h => exact ⟨h, rfl⟩
-    simp only [Option.map_some, Option.getD_some, BC.Value.adt.injEq] at ht
+    simp only [Option.map_some, Option.getD_some, BC.Ty.adt.injEq] at ht
     obtain ⟨rfl, hα, rfl⟩ := ht
     exact ⟨n', αs', θ₀, vs, ηs, ζ, φ, rfl, by rw [hα, bind_pure_ofOpt]⟩
   case mutLoanHidden =>
@@ -155,18 +154,18 @@ theorem folded_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     as the existential lifetimes of the constructor. -/
 theorem unfold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {π_r : BC.Path} {T : String} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {T_d : BC.TypeDecl}
-    (η : Equiv.Perm SymbolId) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut
+    {τs : List BC.Ty} {T_d : BC.TypeDecl}
+    (η : Equiv.Perm SymbolicId) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) π_r)
     (hT : D.HasTypeDecl T T_d) :
-    ∃ (i_l n : Nat) (θ₀ : BC.Value) (υs : List Value) (ηs : List Lifetime) (φ : Bool),
+    ∃ (i_l n : Nat) (θ₀ : BC.Ty) (υs : List Value) (ηs : List Lifetime) (φ : Bool),
       n < T_d.constructors.length ∧
       Place Γ Ω p .mut
-        (.adt T n false (some (αs, θ₀)) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ)
+        (.adt T n false (some (αs, θ₀)) (τs.map (BC.Ty.substSymbolicIds η.symm)) υs ηs none φ)
         ⟨i_l, BC.PathElems.toLLBCA π_r.projs⟩ ∧
       Ω.MutablePath ⟨i_l, BC.PathElems.toLLBCA π_r.projs⟩
-        (.adt T n false (some (αs, θ₀)) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ) ∧
+        (.adt T n false (some (αs, θ₀)) (τs.map (BC.Ty.substSymbolicIds η.symm)) υs ηs none φ) ∧
       Ω.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA π_r.projs⟩ ∧
       PathElem.bot ∉ BC.PathElems.toLLBCA π_r.projs ∧ ηs.Nodup ∧
       ηs.length = (T_d.ctorExists n).length := by
@@ -177,15 +176,15 @@ theorem unfold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   obtain ⟨i_r, Pi⟩ := π_r
   obtain ⟨v, i_l, hpl, hto, hval, hu, hm⟩ :=
     access_toBC_mut_supported_of_namespace η.injective hwf hhw hcc hacc
-  have htoBC : v.toBC = BC.Value.adt T (αs.map BC.LftVar.ofOpt)
-      (τs.map (BC.Value.substSymbols η.symm)) := by
-    have h := congrArg (BC.Value.substSymbols η.symm) hto
-    rw [Value.toBCWithSymbols] at h
-    have hb := substSymbols_perm_symm η.symm v.toBC
+  have htoBC : v.toBC = BC.Ty.adt T (αs.map BC.LftVar.ofOpt)
+      (τs.map (BC.Ty.substSymbolicIds η.symm)) := by
+    have h := congrArg (BC.Ty.substSymbolicIds η.symm) hto
+    rw [Value.toBCWithSymbolicIds] at h
+    have hb := substSymbolicIds_perm_symm η.symm v.toBC
     rw [Equiv.symm_symm] at hb
     rw [hb] at h
     rw [h]
-    simp only [BC.Value.substSymbols]
+    simp only [BC.Ty.substSymbolicIds]
   have hr := place_envRead hpl
   obtain ⟨root, hlook, hrr⟩ : ∃ root, Ω.lookup i_l = some root ∧
       Read root (BC.PathElems.toLLBCA Pi) v := by
@@ -212,8 +211,8 @@ theorem unfold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     whose initial lifetime is hidden elsewhere was subject before, and a folded value of its
     live-form clause lies strictly below the unfolded one. -/
 theorem unfold_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value}
+    {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty}
     {υs : List Value} {γs : List Lifetime} {φ : Bool}
     (hf : Env.FrozenKillStepsV1 D Δ Γ Ω)
     (hrπ : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
@@ -273,7 +272,7 @@ theorem unfold_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (((hmemH α₀).mp (List.mem_toFinset.mp h)).resolve_right hγ))
   suffices h : (α = none ∨ Ω'.InsideFoldedNotHiding π_b α₀ →
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p) from
+      (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p) from
     ⟨fun hα => (h.1 hα).mono hle, fun hα => (h.2 hα).mono (hle.kill _)⟩
   rcases EnvWrite.read_cases hw hr with ⟨hd, hr₀⟩ | ⟨S, hS, hRS⟩ | ⟨S, hπ, -, -, -, -⟩
   · -- disjoint from the unfolded value: transported
@@ -393,8 +392,8 @@ theorem unfold_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hidden elsewhere (it is hidden only by the unfolded value itself). -/
 theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value}
-    {τs : List BC.Value} {υs : List Value} {γs : List Lifetime} {φ : Bool}
+    {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)
     (hm : Ω.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
@@ -481,11 +480,11 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
   have hnew := Value.WellFormed.unfoldNode hD hold
   have hshape : (Value.adt T n true none τs υs [] none false).toBC.shape =
       (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).toBC.shape := by
-    simp only [Value.toBC, BC.Value.shape]
+    simp only [Value.toBC, BC.Ty.shape]
   have hval : (Value.adt T n true none τs υs [] none false).AllValidLifetimes
       (Γ.extend Ω.hidden []) := by
     have hov := hwf.allLive_of_envRead hr
-    exact ⟨trivial, hov.2.2.2.2⟩
+    exact ⟨Or.inl rfl, hov.2.2.2.2⟩
   have htyΓ₀ : TyVarCtx.WellFormed D Δ (Γ.extend γs []) :=
     (TyVarCtx.WellFormed.extend_nil_iff hγnl).mpr hwf.tyVarsWf
   have hanch : ∀ q ∈ Ω.anchors, q ∈ (Ω.update π.pos root').anchors :=
@@ -580,7 +579,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
         subst hx
         rcases Finset.mem_union.mp (hwr.toBC_lifetimes_subset haL) with ha₀ | ha₀
         · exact hnot (List.mem_of_getElem? hget) ha₀
-        · simp only [Value.toBC, BC.Value.lifetimes] at ha₀
+        · simp only [Value.toBC, BC.Ty.lifetimes] at ha₀
           obtain ⟨τ, hτ, haτ⟩ := (mem_foldl_union_lifetimes.mp ha₀).resolve_left (by simp)
           obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hτ
           exact hγnh a (hυlft υ hυ a haτ haΩ) haH'
@@ -699,10 +698,13 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
         have hval₀ := hwf.allLive_read_hctx hr₀
         obtain ⟨hlb, -⟩ := hN
         rcases BC.LftLe.eq_or_dead_of_le_noIn (γ := α₀)
-            (fun c hc _ => hhw.hctx_unanch_of_dead hfU .empty hγ c hc) hlb rfl with h | h
+            (fun c hc _ => hhw.hctx_unanch_of_dead hfU (.emptyDead rfl) hγ c hc) hlb rfl with h | h
         · cases h
           exact HasType.mono (hW.kill _) (hs (by simp))
-        · exact absurd hval₀.2.1 (by cases h with | mem hn => exact fun hl => hn hl)
+        · exact absurd (BC.LftValid_some.mp hval₀.2.1) (by
+            cases h with
+            | dead hdeq hn => cases hdeq; exact fun hl => hn hl
+            | emptyDead hdeq => cases hdeq)
       · have hh₀ : α₀ ∉ Ω.hidden.toFinset := fun hm =>
           ((hmemH α₀).mp (List.mem_toFinset.mp hm)).elim (fun h => hh (List.mem_toFinset.mpr h)) hγ
         have hO₀ : Env.FksOuter D Δ Γ Ω := by simpa [Env.consAnonList] using hinv.fks2.outer
@@ -745,7 +747,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       hwf hhw hcc (fun q hq => by
         rwa [Env.outFrames_bindings_update_of_lt Ω π.pos root'
           (Env.lt_curFrame_length_of_findVarPos hpos)] at hq)
-      hfrγ (fun a ha hna => hhw.hctx_unanch_of_dead hfγ .empty
+      hfrγ (fun a ha hna => hhw.hctx_unanch_of_dead hfγ (.emptyDead rfl)
         (((hmemH a).mp ha).resolve_left hna)) hW
   · -- the constructor application keeps the fields of the folded value, whose anchor is `∅`
     rw [hcons']
@@ -759,12 +761,12 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
 
 /-- A BC place reached with `immut` along a path that dereferences no shared borrow and enters no
     shared loan is reached with `mut` too. -/
-theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List BC.Proj}
-    {Pi : BC.PathElems} (ha : BC.Access Γ τ ps .immut τ' Pi) :
-    BC.NoShared τ Pi → BC.Access Γ τ ps .mut τ' Pi := by
+theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Ty} {ps : List BC.Proj}
+    {Pi : BC.PathElems} (ha : BC.Ty.PlaceProj Γ τ ps .immut τ' Pi) :
+    BC.NoShared τ Pi → BC.Ty.PlaceProj Γ τ ps .mut τ' Pi := by
   generalize hk : BC.Capa.immut = k at ha
   induction ha with
-  | base hps hτ hps' => intro _; exact .base hps hτ hps'
+  | base hps hτ hps' => intro _; exact .baseOld hps hτ hps'
   | derefBox hv hps hps' _ ih =>
       intro hns
       subst hv hps'
@@ -788,13 +790,13 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
           injection hv' with _ _ hτc
           subst hτc
           cases hp
-          exact .derefMutBorrow rfl hps rfl (.inl rfl) (ih hk hns')
+          exact .derefMutBorrowOld rfl hps rfl (.inl rfl) (ih hk hns')
       | box hv' => cases hv'
       | mutLoan hv' => cases hv'
       | resLoan hv' => cases hv'
       | fieldTuple hv' => cases hv'
       | fieldCons hv' => cases hv'
-  | derefSharedBorrow hv hps hps' _ _ _ =>
+  | derefShrBorrow hv hps hps' _ _ _ =>
       intro hns
       subst hv hps'
       cases hns with
@@ -805,7 +807,7 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
       | resLoan hv' => cases hv'
       | fieldTuple hv' => cases hv'
       | fieldCons hv' => cases hv'
-  | enterMutableLoan hv hdead hps hps' _ ih =>
+  | enterMutLoan hv hdead hps hps' _ ih =>
       intro hns
       subst hv hps'
       cases hns with
@@ -814,13 +816,13 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
           injection hv' with _ hτ
           subst hτ
           cases hp
-          exact .enterMutableLoan rfl hdead hps rfl (ih hk hns')
+          exact .enterMutLoanOld rfl hdead hps rfl (ih hk hns')
       | box hv' => cases hv'
       | mutBorrow hv' => cases hv'
       | resLoan hv' => cases hv'
       | fieldTuple hv' => cases hv'
       | fieldCons hv' => cases hv'
-  | enterSharedLoan hv _ _ hps' _ _ =>
+  | enterShrLoan hv _ _ hps' _ _ =>
       intro hns
       subst hv hps'
       cases hns with
@@ -831,7 +833,7 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
       | resLoan hv' => cases hv'
       | fieldTuple hv' => cases hv'
       | fieldCons hv' => cases hv'
-  | enterReservedLoan hv hlive _ hps hps' _ ih =>
+  | enterResLoan hv hlive _ hps hps' _ ih =>
       intro hns
       subst hv hps'
       cases hns with
@@ -840,7 +842,7 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
           injection hv' with _ _ hτc _ _
           subst hτc
           cases hp
-          exact .enterReservedLoan rfl hlive (.inl rfl) hps rfl (ih hk hns')
+          exact .enterResLoanOld rfl hlive (.inl rfl) hps rfl (ih hk hns')
       | box hv' => cases hv'
       | mutBorrow hv' => cases hv'
       | mutLoan hv' => cases hv'
@@ -856,7 +858,7 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
           cases hp
           rw [hget] at hget'
           cases hget'
-          exact .fieldTuple rfl hget hps rfl (ih hk hns')
+          exact .fieldTupleOld rfl hget hps rfl (ih hk hns')
       | box hv' => cases hv'
       | mutBorrow hv' => cases hv'
       | mutLoan hv' => cases hv'
@@ -872,7 +874,7 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
           cases hp
           rw [hget] at hget'
           cases hget'
-          exact .fieldCons rfl hget hps rfl (ih hk hns')
+          exact .fieldConsOld rfl hget hps rfl (ih hk hns')
       | box hv' => cases hv'
       | mutBorrow hv' => cases hv'
       | mutLoan hv' => cases hv'
@@ -881,8 +883,8 @@ theorem bcAccess_mut_of_noShared {Γ : BC.LftCtx} {τ τ' : BC.Value} {ps : List
 
 /-- `bcAccess_mut_of_noShared` at an environment place. -/
 theorem bcEnvAccess_mut_of_noShared {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
-    {τ : BC.Value} {π : BC.Path} (ha : BC.EnvAccess Γ Ω p .immut τ π)
-    (hns : BC.EnvNoShared Ω π) : BC.EnvAccess Γ Ω p .mut τ π := by
+    {τ : BC.Ty} {π : BC.Path} (ha : BC.Env.PlaceProj Γ Ω p .immut τ π)
+    (hns : BC.EnvNoShared Ω π) : BC.Env.PlaceProj Γ Ω p .mut τ π := by
   cases ha with
   | base hf hl hacc hπ =>
       subst hπ
@@ -890,7 +892,7 @@ theorem bcEnvAccess_mut_of_noShared {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place
       | base hl' hns' =>
           rw [hl] at hl'
           cases hl'
-          exact .base hf hl (bcAccess_mut_of_noShared hacc hns') rfl
+          exact .baseOld hf hl (bcAccess_mut_of_noShared hacc hns') rfl
 
 /-- An LLBCα place evaluation with `mut` is one with `immut`. -/
 theorem PlaceEval.immut_of_mut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v' : Value}
@@ -921,6 +923,8 @@ theorem PlaceEval.immut_of_mut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v'
   | enterFakeMutLoan hv _ ih => exact .enterFakeMutLoan hv (ih hk)
   | cyclicMutLoan hv hb _ ih => exact .cyclicMutLoan hv hb (ih hk)
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hk)
+  | enterDeadMutBorrow hv _ ih => exact .enterDeadMutBorrow hv (ih hk)
+  | enterDeadShrBorrow hv _ ih => exact .enterDeadShrBorrow hv (ih hk)
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hP _ hl _ ih => exact .cyclicResBorrow hv hP (.inr (.inl rfl)) hl (ih hk)
   | enterReservedLoan hv _ _ ih => exact .enterReservedLoan hv (.inr (.inl rfl)) (ih hk)
@@ -964,8 +968,8 @@ theorem Env.MutablePath.noShared {Ω : Env} {π : Path} {v : Value} {root : Valu
     `unfold_plain_sim`). The header of the folded value and the path are kept. -/
 theorem reveal_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value}
-    {τs : List BC.Value} {υs : List Value} {γs : List Lifetime} {φ : Bool}
+    {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)
     (hm : Ω.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))

@@ -34,7 +34,7 @@ variable {D : BC.DeclCtx} {Ξ : BC.LftCtx} {P : Finset Lifetime} {C : Lifetime �
       whose folds exempt a borrow of initial lifetime `α₀`. -/
 def Env.FrozenKillStepsKeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx)
     (P : Finset Lifetime) (C : Lifetime → Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden.toFinset \ P ∨
@@ -43,12 +43,12 @@ def Env.FrozenKillStepsKeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx)
       (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀)) →
     (α = none ∨ (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀) →
       HasType D Δ Ξ ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)
 
 /-- `Env.FrozenKillStepsKeep` against a fixed list `X` of hidden lifetimes. -/
 def Env.FrozenKillStepsKeepX (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx)
     (P : Finset Lifetime) (C : Lifetime → Finset Lifetime) (X : List Lifetime) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ X.toFinset \ P ∨
@@ -57,13 +57,13 @@ def Env.FrozenKillStepsKeepX (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx
       (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀)) →
     (α = none ∨ (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀) →
       HasType D Δ Ξ ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)
 
 /-- The clauses of `Env.FrozenKillStepsKeepX` at the mutable borrows read at `π ++ S`. -/
 def Env.FrozenKillStepsKeepBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx)
     (P : Finset Lifetime) (C : Lifetime → Finset Lifetime) (X : List Lifetime) (Ω : Env)
     (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath (π ++ S) ∧
     (α₀ ∈ X.toFinset \ P ∨
@@ -72,7 +72,7 @@ def Env.FrozenKillStepsKeepBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.Lf
       (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀)) →
     (α = none ∨ (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀) →
       HasType D Δ Ξ ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)
 
 /-- A fold hiding `α₀` or a lifetime of its chain makes a path inside a folded value hiding its
     chain (body-independent). -/
@@ -112,14 +112,14 @@ theorem Env.frozenKillCondK_congr {A B : List Lifetime} (h : ∀ a, a ∈ A ↔ 
     killed form are kept. -/
 def Env.FrozenKillStepsPreWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
       (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
     (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
     (α = none → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)
 
 /-- `Env.FrozenKillStepsV1` gives its pre-wrap part. -/
 theorem Env.FrozenKillStepsV1.preWrap {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -135,13 +135,13 @@ theorem Env.FrozenKillStepsKeep.frozenKillSteps {Δ : TyVarCtx} {Γ Ξ : BC.LftC
     (h : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω) (hΞ : Ξ = Env.hctx Γ Ω)
     (hC : ∀ α₀ η, η ∈ C α₀ → η = α₀ ∨ η ∈ Env.chain Ω α₀)
     (hleave : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), α₀ ∈ P →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), α₀ ∈ P →
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
       (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
         (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
       (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
       (α = none → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω := by
   subst hΞ
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
@@ -176,32 +176,32 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl rfl) hb
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.reflOld rfl) hb
       | true =>
           simpa only [Value.toBC, if_true] using
-            BC.SubtypeM.ifThenElse (s := s) rfl rfl hb (.refl rfl)
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl hb (.reflOld rfl)
   | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Α
       cases res with
       | false =>
           cases vis with
-          | false => exact .refl (by simp only [Value.toBC])
-          | true => exact .refl (by simp only [Value.toBC])
+          | false => exact .reflOld (by simp only [Value.toBC])
+          | true => exact .reflOld (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (ih (hstep hread rfl) hback _) (.refl rfl)
+          exact .resLoan rfl rfl (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
+            (ih (hstep hread rfl) hback _) (.reflOld rfl)
   | @cyclicResLoan source new target c c' vis ℓ β₀ β f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Α
       cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
-      | true => exact .refl (by simp only [Value.toBC])
+      | false => exact .reflOld (by simp only [Value.toBC])
+      | true => exact .reflOld (by simp only [Value.toBC])
   | activatedResLoan hv hP hout hi ih | activatedResBorrow hv hP hout hi ih =>
       subst_vars
       intro Α
-      exact .refl (by simp only [Value.toBC])
+      exact .reflOld (by simp only [Value.toBC])
   | base hP hout =>
       subst_vars
       have heq := Read.det hread (.base rfl rfl)
@@ -211,10 +211,12 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutBorrow hv hP hout hinner ih
   | pinnedMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       intro Α
-      exact .refl (by simp only [Value.toBC])
+      exact .reflOld (by simp only [Value.toBC])
   | derefBox hv hP hout hinner ih =>
       subst_vars
       intro Α
@@ -224,12 +226,12 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst_vars
       intro Α
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (ih (hstep hread rfl) hback _)
+      exact .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) (ih (hstep hread rfl) hback _)
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       intro Α
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) (ih (hstep hread rfl) hback Α)
+      exact .mutLoan rfl rfl (.reflOld rfl) (ih (hstep hread rfl) hback Α)
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
       subst_vars
       intro Α
@@ -238,7 +240,7 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hb Α
       | true =>
           simp only [Value.toBC]
-          exact .shrLoan rfl rfl (.refl rfl) (hb (insert α Α))
+          exact .shrLoanOld rfl rfl (.reflOld rfl) (hb (insert α Α))
   | @fieldTuple source new target inner inner' vs i P Q hv hget hP hout hinner ih =>
       subst_vars
       intro Α
@@ -250,7 +252,7 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · subst j
         simpa only [List.getElem_map, List.getElem_set_self,
           (List.getElem?_eq_some_iff.mp hget).2] using hb
-      · exact .refl (by simp [Ne.symm hji])
+      · exact .reflOld (by simp [Ne.symm hji])
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
@@ -259,19 +261,19 @@ theorem Write.subtype_back_le {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases cons with
       | false =>
           cases αs with
-          | none => exact .refl (by simp only [Value.toBC])
+          | none => exact .reflOld (by simp only [Value.toBC])
           | some hdr =>
               obtain ⟨αs, θ₀⟩ := hdr
-              exact .refl (by simp only [Value.toBC])
+              exact .reflOld (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+          refine .cons rfl rfl rfl (fun _ _ => .reflOld rfl) (by simp) ?_
           intro j hj
           by_cases hji : j = i
           · subst j
             simpa only [List.getElem_map, List.getElem_set_self,
               (List.getElem?_eq_some_iff.mp hget).2] using hb
-          · exact .refl (by simp [Ne.symm hji])
+          · exact .reflOld (by simp [Ne.symm hji])
 
 /-- Two nodes with the same children, entered the same way by the visible paths and by the paths
     visible up to folded values, neither a folded value: a lowering step writes one in place of
@@ -429,7 +431,7 @@ theorem Env.FrozenKillStepsKeep.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
         (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀)) →
       (α = none ∨ (BC.LftDead Ξ α ∧ BC.LftLive Ξ α₀) →
         HasType D Δ Ξ ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ (Ξ.kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)) :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -529,6 +531,10 @@ theorem Env.FrozenKillStepsKeep.of_cyclicSetsEq {Δ : TyVarCtx} {Γ : BC.LftCtx}
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
     | _ => simp [Value.eraseCyclicSets] at hex
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α τ_p_0 τ_p u
     ⟨hv, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis), hcond, hfold₀⟩
@@ -548,6 +554,10 @@ theorem Env.FrozenKillStepsKeep.of_cyclicSetsEq {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
         exact hvυ
     | bot o τ =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
@@ -586,10 +596,10 @@ relation in the phase context `Ξ`, with the hidden lifetimes `X` of the phase s
 /-- `Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω` (O1). -/
 def Env.OuterViewKillStepsAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx)
     (X : List Lifetime) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     Ω.OutsideCurFrame π_b → α₀ ∉ X → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ (Ξ.kill (some a)) ∅ w τ_p
+    HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
 
 /-- **O1 across a lowering write** (the twin of `Env.FrozenKillStepsKeep.write_lower`): above the
     written path the contents of the mutable borrows lower, below it nothing changes; at the path
@@ -600,7 +610,7 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hat : ∀ ℓ α₀ a τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w →
       ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → α₀ ∉ X → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-      HasType D Δ (Ξ.kill (some a)) ∅ w τ_p) :
+      HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -667,10 +677,10 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
 theorem Env.OuterViewKillStepsAt.exit {Δ : TyVarCtx} {K : BC.LftCtx} {X : List Lifetime}
     {Ω : Env} (hO : Env.OuterViewKillStepsAt D Δ K Ξ X Ω) (hΞ : Ξ = Env.hctx K Ω)
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X) :
-    ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
       Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ K.frozen ∨ α₀ ∉ K.frozen) →
-      HasType D Δ ((Env.hctx K Ω).kill (some α)) ∅ w τ_p := by
+      HasType D Δ ((Env.hctx K Ω).killOpt (some α)) ∅ w τ_p := by
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, haf⟩
   rw [← hΞ]
   exact hO π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout
@@ -689,34 +699,60 @@ private theorem sameShape_leaf {old new : Value} (hc : ∀ e, new.childAt e = ol
 
 theorem Env.FrozenKillStepsKeep.deadMutBorrow (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (hr : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c))
-    (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω') :
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value}
+    (hr : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?))
+    (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v?) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-  refine hfks.write_lower hr hw
-    (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
-      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
-    (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
-  simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl)
+  cases v? with
+  | none =>
+      refine hfks.write_lower hr hw
+        (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
+          (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun)
+          (fun _ _ _ _ _ _ _ _ => nofun))
+        (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
+  | some w =>
+      refine hfks.write_lower hr hw
+        (sameShape_leaf
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+        (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.deadShrBorrow (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
-    {α : Option Lifetime} {τ₀ τ : BC.Value}
-    (hr : EnvRead Ω π (.deadShrBorrow α τ₀ τ))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+    {α : Option Lifetime} {τ₀ τ : BC.Ty} {v? : Option Value}
+    (hr : EnvRead Ω π (.deadShrBorrow α τ₀ τ v?))
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ v?) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-  refine hfks.write_lower hr hw
-    (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
-      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
-    (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
-  simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe hv.1) (.refl rfl)
+  cases v? with
+  | none =>
+      refine hfks.write_lower hr hw
+        (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
+          (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun)
+          (fun _ _ _ _ _ _ _ _ => nofun))
+        (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
+  | some w =>
+      refine hfks.write_lower hr hw
+        (sameShape_leaf
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+        (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.shrBorrowKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)) (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ none τ) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
@@ -725,21 +761,21 @@ theorem Env.FrozenKillStepsKeep.shrBorrowKeep (hfks : Env.FrozenKillStepsKeep D 
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl)
+  exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.shrBorrowKill (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hle : BC.LftLe Ξ α (some α₀))
     (hd : BC.LftDead Ξ (some α₀))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   refine hfks.write_lower hr hw
     (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.refl rfl)
+  exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.shrLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
@@ -751,10 +787,10 @@ theorem Env.FrozenKillStepsKeep.shrLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ 
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   cases vis with
-  | false => exact .refl (by simp only [Value.toBC])
+  | false => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      exact .shrLoanOld rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.fakeMutLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {α : Option Lifetime} {v : Value}
@@ -766,12 +802,12 @@ theorem Env.FrozenKillStepsKeep.fakeMutLoan (hfks : Env.FrozenKillStepsKeep D Δ
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+  exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.cyclicMutBorrowKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hw : EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
@@ -781,14 +817,14 @@ theorem Env.FrozenKillStepsKeep.cyclicMutBorrowKeep (hfks : Env.FrozenKillStepsK
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
 
 /-- ReorgEnd-PinnedMutableBorrow-Reset: the dead current view of a pinned mutable borrow is reset
     to `∅`, which BC sees as `&β mut` becoming `&∅ mut` with `β` dead. -/
 theorem Env.FrozenKillStepsKeep.pinnedMutBorrowReset (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
@@ -798,11 +834,11 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowReset (hfks : Env.FrozenKillSteps
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.cyclicMutLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hw : EnvWrite Ω π (.cyclicMutLoan vis ℓ Α_c none τ_f τs) Ω') :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
@@ -811,14 +847,14 @@ theorem Env.FrozenKillStepsKeep.cyclicMutLoan (hfks : Env.FrozenKillStepsKeep D 
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   cases vis with
-  | false => exact .refl (by simp only [Value.toBC])
+  | false => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.resBorrowKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
+    {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f))
     (hd : BC.LftDead Ξ β)
     (hw : EnvWrite Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ none τ_f_0 τ_f) Ω') :
@@ -830,15 +866,15 @@ theorem Env.FrozenKillStepsKeep.resBorrowKeep (hfks : Env.FrozenKillStepsKeep D 
   cases res with
   | false =>
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | true =>
       simp only [Value.toBC]
-      exact .resBorrow (α := some α) (α' := some α) rfl rfl (.refl rfl) (.deadLe hd) (.refl rfl)
-        (.refl rfl)
+      exact .resBorrow (α := some α) (α' := some α) rfl rfl (.reflOld rfl) (.deadLe hd) (.reflOld rfl)
+        (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.cyclicResBorrowKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs))
     (hd : BC.LftDead Ξ β)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c β₀ none τ_f_0 τ_f τ_p τs) Ω') :
@@ -848,10 +884,10 @@ theorem Env.FrozenKillStepsKeep.cyclicResBorrowKeep (hfks : Env.FrozenKillStepsK
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.activatedResBorrow (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
-    {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v_b : Value}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_b : Value}
     (hr : EnvRead Ω π (.activatedResBorrow α τ_p β τ_f v_b))
     (hw : EnvWrite Ω π (.activatedResBorrow (Ξ.endLft α) τ_p
       (Ξ.endLft β) τ_f v_b) Ω') :
@@ -862,11 +898,11 @@ theorem Env.FrozenKillStepsKeep.activatedResBorrow (hfks : Env.FrozenKillStepsKe
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
   exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
-    (.refl rfl) (.refl rfl)
+    (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.resLoanKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs))
     (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω') :
@@ -877,13 +913,13 @@ theorem Env.FrozenKillStepsKeep.resLoanKeep (hfks : Env.FrozenKillStepsKeep D Δ
       (fun _ _ _ _ _ _ _ _ => nofun))
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   cases res with
-  | false => cases vis <;> exact .refl (by simp only [Value.toBC])
+  | false => cases vis <;> exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .resLoan rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.FrozenKillStepsKeep.activatedResLoan (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
-    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v_l : Value}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {v_l : Value}
     (hr : EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l))
     (hw : EnvWrite Ω π (.activatedResLoan (Ξ.endLft α) τ_p τ_c
       (Ξ.endLft β) τ_f v_l) Ω') :
@@ -894,12 +930,12 @@ theorem Env.FrozenKillStepsKeep.activatedResLoan (hfks : Env.FrozenKillStepsKeep
     (hw.hidden_mem_iff_of_eq hr rfl) (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
   exact .resLoan rfl rfl (BC.LftEq.endLifetime _ α).1 (BC.LftEq.endLifetime _ β).2
-    (.refl rfl) (.refl rfl) (.refl rfl)
+    (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
 
 /-- ReorgEnd-MutableBorrow-Keep: the tracked borrow written takes the live form from the
     MB-Keep clause. -/
 theorem Env.FrozenKillStepsKeep.mutBorrowKeep (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hd : BC.LftDead Ξ α) (hl : BC.LftLive Ξ α₀)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω') :
@@ -910,7 +946,7 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKeep (hfks : Env.FrozenKillStepsKeep D 
     (hw.hidden_mem_iff_of_eq hr rfl)
     (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)) ?_
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) ?_
   intro ℓ' a₀ a p₀ p w hnew hnv hcond _
   simp only [Value.mutBorrow.injEq] at hnew
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hnew
@@ -924,34 +960,60 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKeep (hfks : Env.FrozenKillStepsKeep D 
 
 theorem Env.OuterViewKillStepsAt.deadMutBorrow {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (hr : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c))
-    (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω') :
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value}
+    (hr : EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?))
+    (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v?) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-  refine hO.write_lower hr hw
-    (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
-      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
-    (fun _ => ?_) (by intros; simp_all)
-  simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl)
+  cases v? with
+  | none =>
+      refine hO.write_lower hr hw
+        (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
+          (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun)
+          (fun _ _ _ _ _ _ _ _ => nofun))
+        (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
+  | some w =>
+      refine hO.write_lower hr hw
+        (sameShape_leaf
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+        (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.deadShrBorrow {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
-    {α : Option Lifetime} {τ₀ τ : BC.Value}
-    (hr : EnvRead Ω π (.deadShrBorrow α τ₀ τ))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+    {α : Option Lifetime} {τ₀ τ : BC.Ty} {v? : Option Value}
+    (hr : EnvRead Ω π (.deadShrBorrow α τ₀ τ v?))
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ v?) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-  refine hO.write_lower hr hw
-    (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
-      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
-    (fun _ => ?_) (by intros; simp_all)
-  simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe hv.1) (.refl rfl)
+  cases v? with
+  | none =>
+      refine hO.write_lower hr hw
+        (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
+          (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun)
+          (fun _ _ _ _ _ _ _ _ => nofun))
+        (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
+  | some w =>
+      refine hO.write_lower hr hw
+        (sameShape_leaf
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+        (fun _ => ?_) (by intros; simp_all)
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.shrBorrowKeep {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)) (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ none τ) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
@@ -960,21 +1022,21 @@ theorem Env.OuterViewKillStepsAt.shrBorrowKeep {X : List Lifetime} (hO : Env.Out
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl)
+  exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.shrBorrowKill {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hle : BC.LftLe Ξ α (some α₀))
     (hd : BC.LftDead Ξ (some α₀))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   refine hO.write_lower hr hw
     (sameShape_leaf (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.refl rfl)
+  exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.shrLoan {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
@@ -986,10 +1048,10 @@ theorem Env.OuterViewKillStepsAt.shrLoan {X : List Lifetime} (hO : Env.OuterView
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   cases vis with
-  | false => exact .refl (by simp only [Value.toBC])
+  | false => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      exact .shrLoanOld rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.fakeMutLoan {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {α : Option Lifetime} {v : Value}
@@ -1001,12 +1063,12 @@ theorem Env.OuterViewKillStepsAt.fakeMutLoan {X : List Lifetime} (hO : Env.Outer
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+  exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.cyclicMutBorrowKeep {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hw : EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
@@ -1016,12 +1078,12 @@ theorem Env.OuterViewKillStepsAt.cyclicMutBorrowKeep {X : List Lifetime} (hO : E
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.pinnedMutBorrowReset {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
@@ -1031,11 +1093,11 @@ theorem Env.OuterViewKillStepsAt.pinnedMutBorrowReset {X : List Lifetime} (hO : 
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.cyclicMutLoan {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hw : EnvWrite Ω π (.cyclicMutLoan vis ℓ Α_c none τ_f τs) Ω') :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
@@ -1044,14 +1106,14 @@ theorem Env.OuterViewKillStepsAt.cyclicMutLoan {X : List Lifetime} (hO : Env.Out
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   cases vis with
-  | false => exact .refl (by simp only [Value.toBC])
+  | false => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.resBorrowKeep {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
+    {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f))
     (hd : BC.LftDead Ξ β)
     (hw : EnvWrite Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ none τ_f_0 τ_f) Ω') :
@@ -1063,15 +1125,15 @@ theorem Env.OuterViewKillStepsAt.resBorrowKeep {X : List Lifetime} (hO : Env.Out
   cases res with
   | false =>
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | true =>
       simp only [Value.toBC]
-      exact .resBorrow (α := some α) (α' := some α) rfl rfl (.refl rfl) (.deadLe hd) (.refl rfl)
-        (.refl rfl)
+      exact .resBorrow (α := some α) (α' := some α) rfl rfl (.reflOld rfl) (.deadLe hd) (.reflOld rfl)
+        (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.cyclicResBorrowKeep {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs))
     (hd : BC.LftDead Ξ β)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c β₀ none τ_f_0 τ_f τ_p τs) Ω') :
@@ -1081,10 +1143,10 @@ theorem Env.OuterViewKillStepsAt.cyclicResBorrowKeep {X : List Lifetime} (hO : E
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.activatedResBorrow {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
-    {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v_b : Value}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_b : Value}
     (hr : EnvRead Ω π (.activatedResBorrow α τ_p β τ_f v_b))
     (hw : EnvWrite Ω π (.activatedResBorrow (Ξ.endLft α) τ_p
       (Ξ.endLft β) τ_f v_b) Ω') :
@@ -1095,11 +1157,11 @@ theorem Env.OuterViewKillStepsAt.activatedResBorrow {X : List Lifetime} (hO : En
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
   exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
-    (.refl rfl) (.refl rfl)
+    (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.resLoanKeep {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs))
     (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω') :
@@ -1110,13 +1172,13 @@ theorem Env.OuterViewKillStepsAt.resLoanKeep {X : List Lifetime} (hO : Env.Outer
       (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   cases res with
-  | false => cases vis <;> exact .refl (by simp only [Value.toBC])
+  | false => cases vis <;> exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .resLoan rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
 
 theorem Env.OuterViewKillStepsAt.activatedResLoan {X : List Lifetime} (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
-    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v_l : Value}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {v_l : Value}
     (hr : EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l))
     (hw : EnvWrite Ω π (.activatedResLoan (Ξ.endLft α) τ_p τ_c
       (Ξ.endLft β) τ_f v_l) Ω') :
@@ -1127,13 +1189,13 @@ theorem Env.OuterViewKillStepsAt.activatedResLoan {X : List Lifetime} (hO : Env.
     (fun _ => ?_) (by intros; simp_all)
   simp only [Value.toBC]
   exact .resLoan rfl rfl (BC.LftEq.endLifetime _ α).1 (BC.LftEq.endLifetime _ β).2
-    (.refl rfl) (.refl rfl) (.refl rfl)
+    (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
 
 /-- ReorgEnd-MutableBorrow-Keep for O1: the written borrow's view becomes `∅`, so it leaves the
     class. -/
 theorem Env.OuterViewKillStepsAt.mutBorrowKeep {X : List Lifetime}
     (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω') :
@@ -1143,7 +1205,7 @@ theorem Env.OuterViewKillStepsAt.mutBorrowKeep {X : List Lifetime}
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
     (by intros; simp_all)
 
 end Lowering
@@ -1153,8 +1215,8 @@ end Lowering
 /-- A shared borrow after a step of the batch was there before it: the batch only replaces shared
     borrows, which have no children, by dead shared borrows. -/
 theorem DirectShrEnvEnd.shrBorrow_read_back {Ξ : BC.LftCtx} {Ω Ω' : Env}
-    (h : DirectShrEnvEnd Ξ Ω Ω') {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value} (hr : EnvRead Ω' ρ (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    (h : DirectShrEnvEnd Ξ Ω Ω') {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty} (hr : EnvRead Ω' ρ (.shrBorrow ℓ α₀ τ₀ α τ)) :
     EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) := by
   cases h with
   | kill _ _ hw =>
@@ -1170,8 +1232,8 @@ theorem DirectShrEnvEnd.shrBorrow_read_back {Ξ : BC.LftCtx} {Ω Ω' : Env}
         | _ => simp_all
 
 theorem ShrEnvEnd.shrBorrow_read_back {Ξ : BC.LftCtx} {Ω Ω' : Env}
-    (h : ShrEnvEnd Ξ Ω Ω') {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value} (hr : EnvRead Ω' ρ (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    (h : ShrEnvEnd Ξ Ω Ω') {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty} (hr : EnvRead Ω' ρ (.shrBorrow ℓ α₀ τ₀ α τ)) :
     EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) := by
   induction h with
   | refl => exact hr
@@ -1328,13 +1390,13 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKill_of_below {Δ : TyVarCtx} {Γ : BC.
     {Ω Ω₁ Ω' : Env} (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
-    {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {τ_p_0 τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
     (hα₀ : BC.LftDead Ξ (some α₀))
     (hsplit : α'_l = some α_l ∨ α'_l = none)
-    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC) Ω₁)
+    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₁ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
@@ -1344,18 +1406,18 @@ theorem Env.FrozenKillStepsKeep.mutBorrowKill_of_below {Δ : TyVarCtx} {Γ : BC.
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ξ P C Ω.hidden Ω₁ :=
     hfks.toX.write_childless hb hw₀ (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.refl rfl) (.refl rfl))
+      exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl))
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun)
   have hl₁ : EnvRead Ω₁ π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := (hw₀.read_disjoint hdisj).mpr hl
   have hto := hseq.toBC_latest
   refine (hf₁.write_le_below hl₁ hw₁ (fun _ => ?_) hin).ofX hhid
   cases vis_l with
-  | false => exact .refl (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
   | true =>
       simp only [↓reduceIte, Value.toBC, hto]
       rcases hsplit with rfl | rfl
-      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.refl rfl) (.refl rfl)
-      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe .empty) (.refl rfl)
+      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 /-- ReorgEnd-PinnedMutableBorrow-Kill, as `mutBorrowKill_of_below`: the pinned borrow becomes a
     dead borrow with the same BC view. -/
@@ -1363,12 +1425,12 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowKill_of_below {Δ : TyVarCtx} {Γ
     {Ω Ω₁ Ω' : Env} (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {β_c : Option Lifetime} {α'_l : Option Lifetime}
-    {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {τ_p_0 τ_p τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
     (hsplit : α'_l = some α_l ∨ α'_l = none)
-    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c) Ω₁)
+    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₁ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
@@ -1378,18 +1440,18 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowKill_of_below {Δ : TyVarCtx} {Γ
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ξ P C Ω.hidden Ω₁ :=
     hfks.toX.write_childless hb hw₀ (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl))
+      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun)
   have hl₁ : EnvRead Ω₁ π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := (hw₀.read_disjoint hdisj).mpr hl
   have hto := hseq.toBC_latest
   refine (hf₁.write_le_below hl₁ hw₁ (fun _ => ?_) hin).ofX hhid
   cases vis_l with
-  | false => exact .refl (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
   | true =>
       simp only [↓reduceIte, Value.toBC, hto]
       rcases hsplit with rfl | rfl
-      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.refl rfl) (.refl rfl)
-      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe .empty) (.refl rfl)
+      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 /-- ReorgEnd-CyclicMutableBorrow, as `mutBorrowKill_of_below`: the cyclic borrow (dead, so its
     stored current lifetime is dead) becomes a dead borrow, the cyclic loan the moved content. -/
@@ -1397,11 +1459,11 @@ theorem Env.FrozenKillStepsKeep.cyclicMutBorrow_of_below {Δ : TyVarCtx} {Γ : B
     {Ω Ω₁ Ω' : Env} (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α_l β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis_l ℓ Α_c α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
-    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hw₀ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₁ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
@@ -1411,21 +1473,21 @@ theorem Env.FrozenKillStepsKeep.cyclicMutBorrow_of_below {Δ : TyVarCtx} {Γ : B
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ξ P C Ω.hidden Ω₁ :=
     hfks.toX.write_childless hb hw₀ (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl))
+      exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl))
       (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun)
   have hl₁ : EnvRead Ω₁ π_l (.cyclicMutLoan vis_l ℓ Α_c α_l τ_f τs) :=
     (hw₀.read_disjoint hdisj).mpr hl
   have hto := hseq.toBC_latest
   refine (hf₁.write_le_below hl₁ hw₁ (fun _ => ?_) hin).ofX hhid
   cases vis_l with
-  | false => exact .refl (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
-  | true => exact .refl (by simp only [↓reduceIte, Value.toBC, hto])
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | true => exact .reflOld (by simp only [↓reduceIte, Value.toBC, hto])
 
 /-- ReorgEnd-VirtualMutableLoan, as `mutBorrowKill_of_below` with the loan side only. -/
 theorem Env.FrozenKillStepsKeep.virtualMutLoan_of_below {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {π_l : Path} {α₀ α : Lifetime} {α' : Option Lifetime} {v v_f : Value}
-    {τ_f : BC.Value} {τs : List BC.Value} {Α_l : BC.LftSet} {Λ : Finset LoanId}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hl : EnvRead Ω π_l (.virtualMutLoan α₀ α v τ_f τs))
     (hsplit : α' = some α ∨ α' = none)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v (τ_f :: τs) v_f)
@@ -1437,8 +1499,8 @@ theorem Env.FrozenKillStepsKeep.virtualMutLoan_of_below {Δ : TyVarCtx} {Γ : BC
   refine (hfks.toX.write_le_below hl hw (fun _ => ?_) hin).ofX hhid
   simp only [Value.toBC, hto]
   rcases hsplit with rfl | rfl
-  · exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl)
-  · exact .mutLoan (α := none) (β := some α) rfl rfl (.deadLe .empty) (.refl rfl)
+  · exact .mutLoan (α := some α) (β := some α) rfl rfl (.reflOld rfl) (.reflOld rfl)
+  · exact .mutLoan (α := none) (β := some α) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 /-! ### The cyclic conversions and the reserved activations / returns -/
 
@@ -1450,7 +1512,7 @@ def Value.IsMovingSite : Value → Prop
 
 /-- A value without mutable borrows. -/
 def Value.NoMutBorrow (v : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), ¬ Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
 
 theorem Value.NoMutBorrow.of_children {y : Value}
@@ -1463,8 +1525,8 @@ theorem Value.NoMutBorrow.of_children {y : Value}
       obtain ⟨c, hce, hcr⟩ := Read.cons_iff.mp hr
       exact hc e c hce P ℓ α₀ α τ_p_0 τ_p w hcr
 
-theorem Value.NoMutBorrow.mutLoan {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} : (Value.mutLoan vis ℓ α₀ α τ_f τs).NoMutBorrow :=
+theorem Value.NoMutBorrow.mutLoan {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} : (Value.mutLoan vis ℓ α₀ α τ_f τs).NoMutBorrow :=
   .of_children (fun _ _ _ _ _ _ => nofun) (fun e c h => by cases e <;> simp [Value.childAt] at h)
 
 theorem Value.NoMutBorrow.fakeMutLoan {α : Option Lifetime} {v : Value} (h : v.NoMutBorrow) :
@@ -1474,7 +1536,7 @@ theorem Value.NoMutBorrow.fakeMutLoan {α : Option Lifetime} {v : Value} (h : v.
     subst hc
     exact h)
 
-theorem Value.NoMutBorrow.activatedResLoan {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
+theorem Value.NoMutBorrow.activatedResLoan {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty}
     {v : Value} (h : v.NoMutBorrow) : (Value.activatedResLoan α τ_p τ_c β τ_f v).NoMutBorrow :=
   .of_children (fun _ _ _ _ _ _ => nofun) (fun e c hc => by
     cases e <;> simp [Value.childAt] at hc
@@ -1499,8 +1561,8 @@ variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 theorem Env.FrozenKillStepsKeep.mutBorrowCyclic_of_below (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {π_b : Path} {π_l : PathElems} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α₀ α_l : Lifetime} {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_f : BC.Value}
-    {τs : List BC.Value} {v_c v'_c : Value}
+    {α₀ α_l : Lifetime} {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v'_c : Value}
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: π_l)) (.mutLoan vis_l ℓ α₀ α_l τ_f τs))
     (hα₀ : BC.LftDead Ξ (some α₀))
@@ -1515,22 +1577,22 @@ theorem Env.FrozenKillStepsKeep.mutBorrowCyclic_of_below (hfks : Env.FrozenKillS
   have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hb.child_read rfl hl
   have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Ξ) hri (fun _ => by
     cases vis_l with
-    | false => exact .refl (by simp only [Value.toBC])
+    | false => exact .reflOld (by simp only [Value.toBC])
     | true =>
         simp only [Value.toBC]
         rcases hsplit with rfl | rfl
-        · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.refl rfl) (.refl rfl)
-        · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe .empty) (.refl rfl))
+        · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+        · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl))
   refine (hfks.toX.write_le_below hb hw (fun _ => ?_) hin).ofX hhid
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.refl rfl) (hle _)
+  exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
 
 /-- ReorgEnd-PinnedMutableBorrow-Cyclic: the cyclic borrow keeps the pinned borrow's BC view. -/
 theorem Env.FrozenKillStepsKeep.pinnedMutBorrowCyclic_of_below
     (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     (hwf : Env.WellFormed D Δ Ξ Ω true) (hΞ : Env.hctx Ξ Ω = Ξ)
     {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c v'_c : Value}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c v'_c : Value}
     (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) τ_c v'_c) Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
@@ -1539,7 +1601,7 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowCyclic_of_below
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hb
   exact (hfks.toX.write_le_below hb hw (fun _ => by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl)) hin).ofX hhid
+    exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)) hin).ofX hhid
 
 /-- ReorgEnd-ReservedBorrow-Activate: the reserved loan's BC view is kept by its activated /
     mutable form, which holds no mutable borrow, and the reserved borrow's by its activated /
@@ -1547,7 +1609,7 @@ theorem Env.FrozenKillStepsKeep.pinnedMutBorrowCyclic_of_below
 theorem Env.FrozenKillStepsKeep.resBorrowActivate_of_below (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {Ω₁ : Env} {π_l π_b : Path} {res_l res_b vis : Bool} {ℓ : LoanId}
     {α₀ α_b β₀ : Lifetime} {α_l β_b β_l : Option Lifetime}
-    {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
+    {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_l τ_s_b : List BC.Ty}
     {v_c v_p : Value} {Α_b : BC.LftSet} {Λ : Finset LoanId}
     (hl : EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l))
     (hb : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b))
@@ -1578,13 +1640,13 @@ theorem Env.FrozenKillStepsKeep.resBorrowActivate_of_below (hfks : Env.FrozenKil
     · exact Value.NoMutBorrow.mutLoan.fakeMutLoan
     · exact Value.NoMutBorrow.mutLoan
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ξ P C Ω.hidden Ω₁ := by
-    refine hfks.toX.write_le_below hl hw₀ (fun _ => .refl ?_) (.of_noMutBorrow hw₀ ?_)
+    refine hfks.toX.write_le_below hl hw₀ (fun _ => .reflOld ?_) (.of_noMutBorrow hw₀ ?_)
     · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.toBC]
     · cases res_l
       · exact hnoML _ (by simp)
       · exact (hnoML _ rfl).activatedResLoan
   have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-  refine (hf₁.write_le_below hb₁ hw₁ (fun _ => .refl ?_) hin).ofX hhid
+  refine (hf₁.write_le_below hb₁ hw₁ (fun _ => .reflOld ?_) hin).ofX hhid
   cases res_b <;> simp [Value.toBC, hto]
 
 /-- ReorgEnd-ReservedBorrow-Cyclic: the reserved loan becomes a cyclic reserved loan (activated
@@ -1593,7 +1655,7 @@ theorem Env.FrozenKillStepsKeep.resBorrowActivate_of_below (hfks : Env.FrozenKil
 theorem Env.FrozenKillStepsKeep.resBorrowCyclic_of_below (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {π_l : Path} {Pi_b : PathElems} {res_l res_b vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α₀ α_b β₀ : Lifetime} {α_l β_b β_l : Option Lifetime}
-    {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c v'_c : Value}
+    {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c v'_c : Value}
     (hl : EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l))
     (hrb : Read v_c Pi_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b))
     (hwi : Write v_c Pi_b (if res_b then
@@ -1614,21 +1676,21 @@ theorem Env.FrozenKillStepsKeep.resBorrowCyclic_of_below (hfks : Env.FrozenKillS
     (hin : Env.FrozenKillStepsKeepBelow D Δ Γ Ξ P C Ω.hidden Ω' π_l) :
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Ξ) hrb
-    (fun _ => .refl (by cases res_b <;> simp [Value.toBC]))
+    (fun _ => .reflOld (by cases res_b <;> simp [Value.toBC]))
   refine (hfks.toX.write_le_below hl hw (fun Α => ?_) hin).ofX hhid
   cases res_l with
   | true =>
       simp only [↓reduceIte, Value.toBC]
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hle _) (.refl rfl)
-  | false => exact .refl (by cases vis <;> cases β_l <;> simp [Value.toBC])
+      exact .resLoan rfl rfl (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (hle _) (.reflOld rfl)
+  | false => exact .reflOld (by cases vis <;> cases β_l <;> simp [Value.toBC])
 
 /-- ReorgEnd-CyclicReservedBorrow: the cyclic reserved loan becomes a mutable loan (no mutable
     borrow, same BC view) and the cyclic reserved borrow a mutable borrow of the moved content
     (same BC view). -/
 theorem Env.FrozenKillStepsKeep.cyclicResBorrow_of_below (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {Ω₁ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b_0 τ_b τ_p : BC.Value}
-    {τs τs' : List BC.Value} {v_c v_p : Value} {Α_b : BC.LftSet} {Λ : Finset LoanId}
+    {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b_0 τ_b τ_p : BC.Ty}
+    {τs τs' : List BC.Ty} {v_c v_p : Value} {Α_b : BC.LftSet} {Λ : Finset LoanId}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs'))
     (hdisj : Path.Disjoint π_l π_b)
@@ -1640,17 +1702,17 @@ theorem Env.FrozenKillStepsKeep.cyclicResBorrow_of_below (hfks : Env.FrozenKillS
     Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω' := by
   have hto := hseq.toBC_latest
   have hf₁ : Env.FrozenKillStepsKeepX D Δ Γ Ξ P C Ω.hidden Ω₁ :=
-    hfks.toX.write_le_below hl hw₀ (fun _ => .refl (by cases vis <;> simp [Value.toBC]))
+    hfks.toX.write_le_below hl hw₀ (fun _ => .reflOld (by cases vis <;> simp [Value.toBC]))
       (.of_noMutBorrow hw₀ Value.NoMutBorrow.mutLoan)
   have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-  exact (hf₁.write_le_below hb₁ hw₁ (fun _ => .refl (by simp [Value.toBC, hto])) hin).ofX hhid
+  exact (hf₁.write_le_below hb₁ hw₁ (fun _ => .reflOld (by simp [Value.toBC, hto])) hin).ofX hhid
 
 /-- ReorgEnd-CyclicReservedBorrow-MutReturn: the cyclic reserved loan is replaced by the returned
     content, behind a fake loan at the ended lifetime when visible. -/
 theorem Env.FrozenKillStepsKeep.cyclicResBorrowMutReturn_of_below
     (hfks : Env.FrozenKillStepsKeep D Δ Γ Ξ P C Ω)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {v_c v_p v_f : Value} {Α_l : BC.LftSet}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_p v_f : Value} {Α_l : BC.LftSet}
     {Λ : Finset LoanId}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c))
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_p (τ_f :: τs) v_f)
@@ -1662,10 +1724,10 @@ theorem Env.FrozenKillStepsKeep.cyclicResBorrowMutReturn_of_below
   have hto := hseq.toBC_latest
   refine (hfks.toX.write_le_below hl hw (fun _ => ?_) hin).ofX hhid
   cases vis with
-  | false => exact .refl (by simp [Value.toBC, hto])
+  | false => exact .reflOld (by simp [Value.toBC, hto])
   | true =>
       simp only [↓reduceIte, Value.toBC, hto]
-      exact .mutLoan rfl rfl (BC.LftEq.endLifetime _ (some β_l)).2 (.refl rfl)
+      exact .mutLoan rfl rfl (BC.LftEq.endLifetime _ (some β_l)).2 (.reflOld rfl)
 
 end Conversions
 

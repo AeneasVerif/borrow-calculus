@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- x = (0, 1)
   bc_step
   -- p1 = &mut x.0, with loan and borrow lifetime 'a: x holds (⌊'a mut u32⌋, u32)

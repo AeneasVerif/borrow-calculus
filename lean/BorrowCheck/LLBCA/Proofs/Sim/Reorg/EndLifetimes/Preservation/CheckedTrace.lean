@@ -17,7 +17,7 @@ def ReorgEnd.Checked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       source.CyclicResPairsUnderVar ∧
       DirectReorgEnd D Δ Γ source target ∧
       ∃ (Γ₀ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω_r : BC.Env),
-        Γ = Env.hctx (Γ₀.killSet Alpha) source ∧
+        Γ = Env.hctx (Γ₀.kill Alpha) source ∧
         Env.ReorgInvariant D Δ Γ₀ Alpha Ω_r source) Ω Ω'
 
 theorem ReorgEnd.Checked.toReorgEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -29,11 +29,11 @@ theorem ReorgEnd.Checked.toReorgEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 theorem ReorgEnd.Checked.single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω_r : BC.Env} {Ω Ω' : Env}
-    (hw : Env.WellFormed D Δ (Env.hctx (Γ₀.killSet Alpha) Ω) Ω true)
+    (hw : Env.WellFormed D Δ (Env.hctx (Γ₀.kill Alpha) Ω) Ω true)
     (hp : Ω.CyclicResPairsUnderVar)
-    (h : DirectReorgEnd D Δ (Env.hctx (Γ₀.killSet Alpha) Ω) Ω Ω')
+    (h : DirectReorgEnd D Δ (Env.hctx (Γ₀.kill Alpha) Ω) Ω Ω')
     (hinv : Env.ReorgInvariant D Δ Γ₀ Alpha Ω_r Ω) :
-    ReorgEnd.Checked D Δ (Env.hctx (Γ₀.killSet Alpha) Ω) Ω Ω' :=
+    ReorgEnd.Checked D Δ (Env.hctx (Γ₀.kill Alpha) Ω) Ω Ω' :=
   Relation.ReflTransGen.single ⟨hw, hp, h, Γ₀, Alpha, Ω_r, rfl, hinv⟩
 
 theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -44,19 +44,19 @@ theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem SimpleReorgEnd.checked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (h : SimpleReorgEnd (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω')
+    (h : SimpleReorgEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
     (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hn : Ω.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω)) :
-    ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' := by
+    (hn : Ω.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω)) :
+    ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' := by
   induction h with
   | refl => exact .refl
   | @tail b c hprefix hlast ih =>
       obtain ⟨hi', -⟩ := SimpleReorgEnd.preserve hprefix hi hn
       have hP5 : ∀ Γ' : BC.LftCtx, Env.hctx Γ' b = Env.hctx Γ' Ω := fun _ =>
         ReorgEnd.hctx_eq (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) hprefix)
-      have hWb : Env.hctx (Γ.killSet Alpha) b = Env.hctx (Γ.killSet Alpha) Ω :=
+      have hWb : Env.hctx (Γ.kill Alpha) b = Env.hctx (Γ.kill Alpha) Ω :=
         id (hP5 _)
-      have hwf : Env.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω) b true :=
+      have hwf : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) b true :=
         hi'.wellFormed.congr_hctx (hWb.trans (Env.hctx_hctx_of_hctx_eq _ (hP5 _)).symm)
           (hWb ▸ TyVarCtx.WellFormed.hctx_of_declsWf hi'.wellFormed.declsWf
             (Env.HiddenWfEnd.not_live_killSet hi'.hiddenWf Alpha) hi'.wellFormed.tyVarsWf)

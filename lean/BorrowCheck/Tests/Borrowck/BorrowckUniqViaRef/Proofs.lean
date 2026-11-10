@@ -195,7 +195,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_borrow' ext, borrowChecks_box_mut' ext, borrowChecks_box_mut_rec' ext, borrowChecks_box_mut_recs' ext, borrowChecks_box_imm' ext, borrowChecks_box_imm_rec' ext, borrowChecks_box_imm_recs' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_borrow' ext, borrowChecks_box_mut' ext, borrowChecks_box_mut_rec' ext, borrowChecks_box_mut_recs' ext, borrowChecks_box_imm' ext, borrowChecks_box_imm_rec' ext, borrowChecks_box_imm_recs' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef

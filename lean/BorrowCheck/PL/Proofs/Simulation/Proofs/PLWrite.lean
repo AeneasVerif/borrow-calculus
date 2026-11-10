@@ -16,9 +16,9 @@ variable {D : BC.DeclCtx}
 def PLayRel (D : BC.DeclCtx) (v v' : Value) : Prop :=
   ∀ τ, v.layout D = some τ → ∃ τ', v'.layout D = some τ' ∧ BC.Compat D τ τ'
 
-theorem PLayRel.refl (v : Value) : PLayRel D v v := fun τ h => ⟨τ, h, .refl rfl⟩
+theorem PLayRel.refl (v : Value) : PLayRel D v v := fun τ h => ⟨τ, h, .refl⟩
 
-theorem mapM_rel {α : Type} (f : α → Option BC.Value) :
+theorem mapM_rel {α : Type} (f : α → Option BC.Ty) :
     ∀ {vs vs' : List α} (hlen : vs.length = vs'.length),
       (∀ i (hi : i < vs.length) τ, f vs[i] = some τ →
         ∃ τ', f (vs'[i]'(hlen ▸ hi)) = some τ' ∧ BC.Compat D τ τ') →
@@ -58,10 +58,10 @@ theorem _root_.BorrowCheck.PL.Write.read_self {v w v' : Value} {P : PathElems} (
       exact .empty rfl rfl
   | fieldTuple hv hi hP _ hv' ih =>
       subst hP hv'
-      exact .fieldTuple rfl (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hi).1 ▸ rfl) rfl ih
+      exact .fieldTuple rfl (by simpa using hi) rfl (by simpa using ih)
   | fieldAdt hv hi hP _ hv' ih =>
       subst hP hv'
-      exact .fieldAdt rfl (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hi).1 ▸ rfl) rfl ih
+      exact .fieldAdt rfl (by simpa using hi) rfl (by simpa using ih)
 
 /-- A read of the written value that is not below the write: either above it
     (the old value was written below) or disjoint (unchanged). -/
@@ -74,59 +74,51 @@ theorem _root_.BorrowCheck.PL.Write.read_old {v w v' : Value} {P : PathElems} (h
       intro Q x _ hn
       subst hP
       exact (hn (List.nil_prefix)).elim
-  | @fieldTuple v w v' v_i v'_i vs i Pi Q' hv hi hP hw hv' ih =>
+  | @fieldTuple v w v' v'_i vs i Pi Q' hv hi hP hw hv' ih =>
       intro Q x hr hn
       subst hv hP hv'
       cases hr with
       | empty hQ hx =>
           subst hQ hx
           exact ⟨_, .empty rfl rfl, .inl ⟨_, rfl, by simp, .fieldTuple rfl hi rfl hw rfl⟩⟩
-      | @fieldTuple _ _ v_j _ j _ Q₀ hv₀ hj hQ hrj =>
+      | @fieldTuple _ _ _ j _ Q₀ hv₀ hj hQ hrj =>
           cases hv₀
           subst hQ
           by_cases hij : j = i
           · subst hij
-            rw [hi] at hj
-            cases hj
             have hn' : ¬ Q' <+: _ := fun hp => hn (List.prefix_cons_inj _ |>.mpr hp)
             obtain ⟨x', hx', hc⟩ := ih hrj hn'
-            have hset : (vs.set j v'_i)[j]? = some v'_i :=
-              List.getElem?_set_self (List.getElem?_eq_some_iff.mp hi).1 ▸ rfl
-            refine ⟨x', .fieldTuple rfl hset rfl hx', ?_⟩
+            refine ⟨x', .fieldTuple rfl (by simpa using hi) rfl (by simpa using hx'), ?_⟩
             rcases hc with ⟨R, hR, hne, hwr⟩ | ⟨hx, hnp⟩
             · exact .inl ⟨R, by rw [hR]; rfl, hne, hwr⟩
             · exact .inr ⟨hx, fun hp => hnp ((List.prefix_cons_inj _).mp hp)⟩
-          · have hset : (vs.set i v'_i)[j]? = vs[j]? := List.getElem?_set_ne (Ne.symm hij)
-            refine ⟨x, .fieldTuple rfl (by rw [hset]; exact hj) rfl hrj, .inr ⟨rfl, ?_⟩⟩
+          · refine ⟨x, .fieldTuple rfl (by simpa using hj) rfl
+              (by rwa [List.getElem_set_ne (Ne.symm hij)]), .inr ⟨rfl, ?_⟩⟩
             intro hp
             obtain ⟨_, hp⟩ := hp
             simp only [List.cons_append, List.cons.injEq, PathElem.field.injEq] at hp
             exact hij hp.1
       | fieldAdt hv₀ => cases hv₀
-  | @fieldAdt v w v' v_i v'_i T n i τs vs Pi Q' hv hi hP hw hv' ih =>
+  | @fieldAdt v w v' v'_i T n i τs vs Pi Q' hv hi hP hw hv' ih =>
       intro Q x hr hn
       subst hv hP hv'
       cases hr with
       | empty hQ hx =>
           subst hQ hx
           exact ⟨_, .empty rfl rfl, .inl ⟨_, rfl, by simp, .fieldAdt rfl hi rfl hw rfl⟩⟩
-      | @fieldAdt _ _ v_j _ _ j _ _ _ Q₀ hv₀ hj hQ hrj =>
+      | @fieldAdt _ _ _ _ j _ _ _ Q₀ hv₀ hj hQ hrj =>
           cases hv₀
           subst hQ
           by_cases hij : j = i
           · subst hij
-            rw [hi] at hj
-            cases hj
             have hn' : ¬ Q' <+: _ := fun hp => hn (List.prefix_cons_inj _ |>.mpr hp)
             obtain ⟨x', hx', hc⟩ := ih hrj hn'
-            have hset : (vs.set j v'_i)[j]? = some v'_i :=
-              List.getElem?_set_self (List.getElem?_eq_some_iff.mp hi).1 ▸ rfl
-            refine ⟨x', .fieldAdt rfl hset rfl hx', ?_⟩
+            refine ⟨x', .fieldAdt rfl (by simpa using hi) rfl (by simpa using hx'), ?_⟩
             rcases hc with ⟨R, hR, hne, hwr⟩ | ⟨hx, hnp⟩
             · exact .inl ⟨R, by rw [hR]; rfl, hne, hwr⟩
             · exact .inr ⟨hx, fun hp => hnp ((List.prefix_cons_inj _).mp hp)⟩
-          · have hset : (vs.set i v'_i)[j]? = vs[j]? := List.getElem?_set_ne (Ne.symm hij)
-            refine ⟨x, .fieldAdt rfl (by rw [hset]; exact hj) rfl hrj, .inr ⟨rfl, ?_⟩⟩
+          · refine ⟨x, .fieldAdt rfl (by simpa using hj) rfl
+              (by rwa [List.getElem_set_ne (Ne.symm hij)]), .inr ⟨rfl, ?_⟩⟩
             intro hp
             obtain ⟨_, hp⟩ := hp
             simp only [List.cons_append, List.cons.injEq, PathElem.field.injEq] at hp
@@ -146,21 +138,17 @@ theorem _root_.BorrowCheck.PL.Write.layRel {v w v' x : Value} {P : PathElems} (h
           exact hxw
       | fieldTuple _ _ hP => cases hP
       | fieldAdt _ _ hP => cases hP
-  | @fieldTuple v w v' v_i v'_i vs i Pi Q hv hi hP _ hv' ih =>
+  | @fieldTuple v w v' v'_i vs i Pi Q hv hi hP _ hv' ih =>
       subst hv hP hv'
-      have hrx : Read v_i Q x := by
+      have hrx : Read vs[i] Q x := by
         cases hr with
         | empty hP => cases hP
         | fieldTuple hv₀ hj hP hrj =>
             cases hv₀
             simp only [List.cons.injEq, PathElem.field.injEq] at hP
             obtain ⟨rfl, rfl⟩ := hP
-            rw [hi] at hj
-            cases hj
             exact hrj
         | fieldAdt hv₀ => cases hv₀
-      have hil : i < vs.length := (List.getElem?_eq_some_iff.mp hi).1
-      have hvi : vs[i] = v_i := (List.getElem?_eq_some_iff.mp hi).2
       intro τ hτ
       simp only [Value.layout, Option.bind_eq_bind, Option.pure_def] at hτ
       obtain ⟨τs, hτs, hτe⟩ := Option.bind_eq_some_iff.mp hτ
@@ -170,15 +158,15 @@ theorem _root_.BorrowCheck.PL.Write.layRel {v w v' x : Value} {P : PathElems} (h
         (vs := vs) (vs' := vs.set i v'_i) (by simp) (fun j hj τ' hτ' => by
           by_cases hji : j = i
           · subst hji
-            have := ih hrx hxw τ' (by rw [← hvi]; exact hτ')
+            have := ih hrx hxw τ' hτ'
             simpa using this
-          · exact ⟨τ', by simpa [List.getElem_set_ne (Ne.symm hji)] using hτ', .refl rfl⟩)
+          · exact ⟨τ', by simpa [List.getElem_set_ne (Ne.symm hji)] using hτ', .refl⟩)
         τs hτs
       refine ⟨.tuple τs', by simp [Value.layout, hτs'], .tuple rfl rfl hlen hall⟩
-  | @fieldAdt v w v' v_i v'_i T n i τs vs Pi Q hv hi hP _ hv' _ =>
+  | @fieldAdt v w v' v'_i T n i τs vs Pi Q hv hi hP _ hv' _ =>
       subst hv hP hv'
       intro τ hτ
-      exact ⟨τ, by simpa [Value.layout] using hτ, .refl rfl⟩
+      exact ⟨τ, by simpa [Value.layout] using hτ, .refl⟩
 
 /-! ## Heap reads after a heap write -/
 

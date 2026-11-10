@@ -163,6 +163,14 @@ theorem _root_.BorrowCheck.LLBCA.Value.ForgetFreeAlong.bot_not_mem :
       cases v with
       | bot o τ =>
           cases o <;> simp_all [Value.childAt, Value.forgetSourceAt]
+      | deadMutBorrow _ _ _ _ _ o =>
+          cases o with
+          | none => simp [Value.childAt] at hc
+          | some _ => simp_all [Value.childAt, Value.forgetSourceAt]
+      | deadShrBorrow _ _ _ o =>
+          cases o with
+          | none => simp [Value.childAt] at hc
+          | some _ => simp_all [Value.childAt, Value.forgetSourceAt]
       | _ => simp [Value.childAt] at hc
 
 /-- The first invisible step of a read crossing no forgettability source enters a var payload
@@ -171,7 +179,8 @@ theorem _root_.BorrowCheck.LLBCA.Value.forgetFree_visibleBlocked {y c : Value} {
     (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none)
     (hf : y.forgetSourceAt e = none) : (∃ name, y = .var name c) ∨ y.IsContentContainer := by
   rcases Value.visibleBlocked_cases hc hv with h | h | ⟨_, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, rfl⟩ |
+      ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
   · exact .inl h
   · refine .inr ?_
     cases y with
@@ -205,7 +214,7 @@ def Env.GiveBackCover (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : Lis
     written value of ReorgEnd-ReservedBorrow-Cyclic: its content is below a cyclic reserved
     loan). -/
 def _root_.BorrowCheck.LLBCA.Value.MutBorrowsSourced (v : Value) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ v.ForgetFreeAlong S
 
 /-- A node other than a mutable borrow whose children have their mutable borrows below
@@ -256,7 +265,7 @@ theorem Env.VarFrozenAt.of_const {Γ₀ : BC.LftCtx} {Ω : Env}
     lifetime are in the caller frozen set of every depth. -/
 theorem Env.VarFrozenAt.mutBorrow_frozen {Φ : Nat → Finset Lifetime} {Ω : Env}
     (h : Env.VarFrozenAt Φ Ω) (k : Nat) {b : Binder × Value} (hb : b ∈ Ω.bindings)
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read b.2 P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hm : PathElem.var ∈ P) :
     α₀ ∈ Φ k ∧ ∀ a, α = some a → a ∈ Φ k := by
   obtain ⟨Q, R, name, payload, hQ, hR, -⟩ := hr.var_ancestor hm
@@ -275,7 +284,7 @@ theorem Env.VarFrozenAt.mutBorrow_frozen {Φ : Nat → Finset Lifetime} {Ω : En
     in `Φk`. -/
 def Env.ContainerKillResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (X : List Lifetime)
     (Φk : Finset Lifetime) (k : Nat) (Ω₁ Ω' : Env) (π' : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w root root' : Value),
     (Env.outFrames^[k] Ω₁).lookup π'.pos = some root →
     (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
@@ -289,14 +298,14 @@ def Env.ContainerKillResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) 
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
         π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
         ∃ name, y = .var name c)) →
-    HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p
+    HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p
 
 /-- Proof-only: the live form below the moving site, or a pending `Pd`, for the borrows that ask
     it (`Env.CallerContainerBelow`'s clause 1). The plain instance (`Pd = fun _ => False`) is the
     one used. -/
 def Env.ContainerLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (F : Finset Lifetime)
     (X : List Lifetime) (Pd : Path → Prop) (E : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead E (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath (π ++ S) →
     E.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Ξ.thaw.frozen →
@@ -316,11 +325,11 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
     (hkill : Env.ContainerKillResidual D Δ Ξ X Φk k Ω₁ Ω' π')
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hx : EnvRead (Env.outFrames^[k] Ω') (π' ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hout : (Env.outFrames^[k] Ω').OutsideCurFrame (π' ++ S)) (hα : α ≠ none)
     (htr : α₀ ∉ Φk ∨ ∃ a, α = some a ∧ a ∉ Φk) :
-    HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := by
+    HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p := by
   obtain ⟨hwfb, hanon, hancb, Γv, hval⟩ := hf
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
   obtain ⟨root, hl, hrd⟩ : ∃ root, (Env.outFrames^[k] Ω₁).lookup π'.pos = some root ∧
@@ -359,7 +368,7 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
   have hfrom : ∀ {A B : PathElems} {t : Value} {Α : BC.LftSet} {inside : Bool},
       A ++ B = π'.projs ++ S → Read root' A t → Forgettable D Δ (Ξ.extend X []) Α inside t →
       Read t B (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p ∨
+      HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p ∨
         ∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
           π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
           Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
@@ -371,7 +380,7 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
       hk | ⟨Q, e, R', y, d, rfl, hQ, hyd, hdR, hb⟩
     · exact .inl hk
     · exact .inr ⟨A ++ Q, e, R', y, d, by rw [← hAB]; simp, hA.append hQ, hyd, hdR, hb⟩
-  have hcore : HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p ∨
+  have hcore : HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p ∨
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
         π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
         Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
@@ -502,7 +511,7 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
     Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω') π' := by
   have hle : BC.Ctx.Le (Ξ.extend X []) (Ξ.thaw.extend X []) := BC.Ctx.Le.extend_thaw Ξ X
   intro S ℓ α₀ α τ_p_0 τ_p w _ _ _ _ _ hx hnv hout hF hfr _ _ _ _ _ _ hfold
-  have hk : α ≠ none → HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := fun hα =>
+  have hk : α ≠ none → HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p := fun hα =>
     Env.killAtView_of_write k hD hf hX hr hw hsub hp hq hcase hkill hx hout hα
       (.inl (Finset.disjoint_left.mp hdisj hF))
   have hvMB := Env.wellFormed_read_at
@@ -531,7 +540,7 @@ theorem Env.CallerContainerBelow.residual_open {Ξ : BC.LftCtx} {F : Finset Life
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hdisj : Disjoint F Φk) :
-    (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w root root' : Value),
       (Env.outFrames^[k] Ω₁).lookup π'.pos = some root →
       (Env.outFrames^[k] Ω').lookup π'.pos = some root' →
@@ -541,7 +550,7 @@ theorem Env.CallerContainerBelow.residual_open {Ξ : BC.LftCtx} {F : Finset Life
           π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
           Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
           ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) →
-      HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p) ∧
+      HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p) ∧
       Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π' := by
   sorry
 

@@ -7,12 +7,12 @@ public meta section
 /-!
 # Closing local-closedness goals
 
-`lcv_close` proves a goal `Value.LCv A τ`, `Values.LCv A τs`, `Value.ClosedIn A τ`,
-`Value.Closed τ` or `LftVar.Closed α` from the local hypotheses about enclosing values
+`lcv_close` proves a goal `Ty.LCv A τ`, `Tys.LCv A τs`, `Ty.ClosedIn A τ`,
+`Ty.Closed τ` or `LftVar.Closed α` from the local hypotheses about enclosing values
 (closedness, validity, and BC well-formedness, which implies closedness). The hypotheses are unfolded
 along the constructors of their values and split into their conjuncts; the goal
 is unfolded the same way when no hypothesis matches it directly, and an element
-`τs[i]` of a list is read from `Values.LCv A τs`. It is meant as the default
+`τs[i]` of a list is read from `Tys.LCv A τs`. It is meant as the default
 proof of a closedness argument threaded through a recursion over the
 structure of the values (`(hl : a.LCv [] := by lcv_close)`).
 -/
@@ -22,9 +22,9 @@ namespace BorrowCheck.Tactics
 open Lean Elab Meta Tactic
 
 private def lcvHeads : List Name :=
-  [`BorrowCheck.BC.Value.LCv, `BorrowCheck.BC.Values.LCv,
-    `BorrowCheck.BC.Value.ClosedIn, `BorrowCheck.BC.Values.ClosedIn,
-    `BorrowCheck.BC.Value.Closed]
+  [`BorrowCheck.BC.Ty.LCv, `BorrowCheck.BC.Tys.LCv,
+    `BorrowCheck.BC.Ty.ClosedIn, `BorrowCheck.BC.Tys.ClosedIn,
+    `BorrowCheck.BC.Ty.Closed]
 
 private def lcvLemmas : List Name :=
   [`BorrowCheck.BC.TypeDecl.fieldTypes_LCv, `BorrowCheck.BC.TypeDecl.fieldType_substDecl_lcv,
@@ -46,7 +46,7 @@ private def lcvBundles : List (Name × List Name) :=
     (`BorrowCheck.BC.SubstWfOkC, [`BorrowCheck.BC.SubstWfOkC.toSubstWfOk]),
     (`BorrowCheck.BC.SubstWfOk,
       [`BorrowCheck.BC.SubstWfOk.closedArgs, `BorrowCheck.BC.SubstWfOk.closedArgs']),
-    (`BorrowCheck.BC.Value.WellFormedV, [`BorrowCheck.BC.Value.WellFormedV.closed]),
+    (`BorrowCheck.BC.Ty.WellFormedV, [`BorrowCheck.BC.Ty.WellFormedV.closed]),
     (`BorrowCheck.LLBCA.Value.WellFormed, [`BorrowCheck.LLBCA.Value.WellFormed.toBC_closed]),
     (`BorrowCheck.LLBCA.Value.BCWellFormed, [`BorrowCheck.LLBCA.Value.BCWellFormed.toBC_closed]),
     (`BorrowCheck.LLBCA.Values.WellFormed, [`BorrowCheck.LLBCA.Values.WellFormed.toBC_closed]),
@@ -63,15 +63,15 @@ private def lcvRelations : List (Name × Name) :=
     (`BorrowCheck.BC.SharedSubtype, `BorrowCheck.BC.SharedSubtype.closed_iff),
     (`BorrowCheck.BC.Compat, `BorrowCheck.BC.Compat.closed_iff),
     (`BorrowCheck.BC.SubtypeTF, `BorrowCheck.BC.SubtypeTF.closed_iff),
-    (`BorrowCheck.BC.Value.LayoutEquivalent, `BorrowCheck.BC.Value.LayoutEquivalent.closed_iff),
+    (`BorrowCheck.BC.Ty.LayoutEquivalent, `BorrowCheck.BC.Ty.LayoutEquivalent.closed_iff),
     (`BorrowCheck.BC.SubtypeDTF, `BorrowCheck.BC.SubtypeDTF.closed_iff),
     (`BorrowCheck.BC.SharedDTF, `BorrowCheck.BC.SharedDTF.closed_iff)]
 
-/-- Lemmas proving a `Value.ClosedIn`/`Value.Closed` goal from the local context. -/
+/-- Lemmas proving a `Ty.ClosedIn`/`Ty.Closed` goal from the local context. -/
 private def lcvClosedLemmas : List Name :=
-  [`BorrowCheck.BC.TypeDecl.fieldTypes_getElem_closed, `BorrowCheck.BC.Value.ClosedIn.substSymbols,
-    `BorrowCheck.BC.Value.Closed.substDecl_ofOpt, `BorrowCheck.BC.Value.ClosedIn.expandFn,
-    `BorrowCheck.BC.Values.ClosedIn.map_substSymbols, `BorrowCheck.LLBCA.latestFuture_closedIn]
+  [`BorrowCheck.BC.TypeDecl.fieldTypes_getElem_closed, `BorrowCheck.BC.Ty.ClosedIn.substSymbolicIds,
+    `BorrowCheck.BC.Ty.Closed.substDecl_ofOpt, `BorrowCheck.BC.Ty.ClosedIn.expandFn,
+    `BorrowCheck.BC.Tys.ClosedIn.map_substSymbolicIds, `BorrowCheck.LLBCA.latestFuture_closedIn]
 
 private def isLcvHead (e : Expr) : Bool :=
   match e.getAppFn with
@@ -79,11 +79,11 @@ private def isLcvHead (e : Expr) : Bool :=
   | _ => false
 
 /-- Validity and well-formedness facts, unfolded like the closedness facts;
-    validity is read through `Value.AllValidLifetimes.toLCv`, well-formedness
+    validity is read through `Ty.ValidLifetimes.toLCv`, well-formedness
     through its local-closure conjunct. -/
 private def validHeads : List Name :=
-  [`BorrowCheck.BC.Value.AllValidLifetimes, `BorrowCheck.LLBCA.Value.AllValidLifetimes,
-    `BorrowCheck.BC.Value.WellFormed, `BorrowCheck.BC.Value.WellFormedV,
+  [`BorrowCheck.BC.Ty.ValidLifetimes, `BorrowCheck.LLBCA.Value.AllValidLifetimes,
+    `BorrowCheck.BC.Ty.WellFormed, `BorrowCheck.BC.Ty.WellFormedV,
     `BorrowCheck.LLBCA.Value.WellFormed, `BorrowCheck.LLBCA.Value.BCWellFormed,
     `BorrowCheck.LLBCA.Value.WeakWellFormed]
 
@@ -94,10 +94,10 @@ private def isValidHead (e : Expr) : Bool :=
 
 
 /-- Functions on values whose application to a constructor is unfolded by
-    their equations: an instantiation `Value.substDecl T_d αs τs (C …)` and the
+    their equations: an instantiation `Ty.substDecl T_d αs τs (C …)` and the
     BC view `LLBCA.Value.toBC (C …)` of an LLBCα value. -/
 private def lcvUnfoldable : List (Name × Nat) :=
-  [(`BorrowCheck.BC.Value.substDecl, 4), (`BorrowCheck.LLBCA.Value.toBC, 1)]
+  [(`BorrowCheck.BC.Ty.substDecl, 4), (`BorrowCheck.LLBCA.Value.toBC, 1)]
 
 /-- Rewrite a closedness statement `P A x` whose value `x` is an application
     of an `lcvUnfoldable` function to a constructor into `P A x'`, `x'` the
@@ -119,8 +119,8 @@ private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Ex
   if fuel == 0 then return acc.push (e, ty)
   let ty := (← instantiateMVars ty).cleanupAnnotations
   let acc := acc.push (e, ty)
-  let acc ← if ty.isAppOf `BorrowCheck.BC.Value.AllValidLifetimes then
-      match ← observing? (mkAppM `BorrowCheck.BC.Value.AllValidLifetimes.toLCv #[e]) with
+  let acc ← if ty.isAppOf `BorrowCheck.BC.Ty.ValidLifetimes then
+      match ← observing? (mkAppM `BorrowCheck.BC.Ty.ValidLifetimes.toLCv #[e]) with
       | some e' => lcvAtoms (fuel - 1) e' (← inferType e') acc
       | none => pure acc
     else pure acc
@@ -135,8 +135,8 @@ private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Ex
           | none => pure ()
   let acc := accB
   -- a well-formed BC value is closed
-  let acc ← if ty.isAppOfArity `BorrowCheck.BC.Value.WellFormed 3 then
-      match ← observing? (mkAppM `BorrowCheck.BC.Value.WellFormed.closed #[ty.appArg!, e]) with
+  let acc ← if ty.isAppOfArity `BorrowCheck.BC.Ty.WellFormed 3 then
+      match ← observing? (mkAppM `BorrowCheck.BC.Ty.WellFormed.closed #[ty.appArg!, e]) with
       | some e' => lcvAtoms (fuel - 1) e' (← inferType e') acc
       | none => pure acc
     else pure acc
@@ -155,7 +155,7 @@ private def isRelevant (ty : Expr) : Bool :=
   isLcvHead ty || isValidHead ty || lcvBundles.any (fun (st, _) => ty.isAppOf st) ||
     lcvRelations.any (fun (r, _) => ty.isAppOf r) ||
     ty.isAppOf `BorrowCheck.BC.DeclCtx.WellFormed || ty.isAppOfArity ``And 2 || ty.isForall ||
-    ty.isAppOfArity `BorrowCheck.BC.Value.WellFormedL 3 ||
+    ty.isAppOfArity `BorrowCheck.BC.Ty.WellFormedL 3 ||
     ty.isAppOf `BorrowCheck.BC.LftVar.ClosedIn
 
 /-- Prove `goal` from the atoms, unfolding the goal along constructors. -/
@@ -170,10 +170,10 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
       if ty.isAppOf `BorrowCheck.BC.LftVar.ClosedIn then
         if ← withDefault (isDefEq ty goal) then return some e
   if fuel == 0 then return none
-  -- an element of a list: `Value.LCv A τs[i]` from `Values.LCv A τs`
+  -- an element of a list: `Ty.LCv A τs[i]` from `Tys.LCv A τs`
   for (vName, vsName, iffName) in
-      [(`BorrowCheck.BC.Value.LCv, `BorrowCheck.BC.Values.LCv, `BorrowCheck.BC.Values.LCv_iff),
-       (`BorrowCheck.BC.Value.ClosedIn, `BorrowCheck.BC.Values.ClosedIn, `BorrowCheck.BC.Values.LC_iff)] do
+      [(`BorrowCheck.BC.Ty.LCv, `BorrowCheck.BC.Tys.LCv, `BorrowCheck.BC.Tys.LCv_iff),
+       (`BorrowCheck.BC.Ty.ClosedIn, `BorrowCheck.BC.Tys.ClosedIn, `BorrowCheck.BC.Tys.LC_iff)] do
     if goal.isAppOfArity vName 2 then
       let x := goal.appArg!
       if x.isAppOfArity ``GetElem.getElem 8 then
@@ -188,7 +188,7 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
               let hall ← mkAppM ``Iff.mp #[hiff, e]
               let hmem ← mkAppM ``List.getElem_mem #[hi]
               return some (← mkAppM' hall #[x, hmem])
-        if vsName == `BorrowCheck.BC.Values.ClosedIn then
+        if vsName == `BorrowCheck.BC.Tys.ClosedIn then
           let lgoal := mkAppN (mkConst vsName) #[A, xs]
           if let some e ← lcvProve (fuel - 1) atoms lgoal then
             let r ← observing? do
@@ -197,25 +197,25 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
               let hmem ← mkAppM ``List.getElem_mem #[hi]
               mkAppM' hall #[x, hmem]
             if let some p := r then return some p
-  -- `Values.LCv A xs` from `Values.ClosedIn A xs`
-  if goal.isAppOfArity `BorrowCheck.BC.Values.LCv 2 then
-    let lcGoal := mkAppN (mkConst `BorrowCheck.BC.Values.ClosedIn) #[goal.appFn!.appArg!, goal.appArg!]
+  -- `Tys.LCv A xs` from `Tys.ClosedIn A xs`
+  if goal.isAppOfArity `BorrowCheck.BC.Tys.LCv 2 then
+    let lcGoal := mkAppN (mkConst `BorrowCheck.BC.Tys.ClosedIn) #[goal.appFn!.appArg!, goal.appArg!]
     for (e, ty) in atoms do
       if ← withReducible (isDefEq ty lcGoal) then
-        try return some (← mkAppM `BorrowCheck.BC.Values.ClosedIn.toLCvIn #[e])
+        try return some (← mkAppM `BorrowCheck.BC.Tys.ClosedIn.toLCvIn #[e])
         catch _ => pure ()
-  -- `Value.LCv A x` from `Value.ClosedIn A x`
-  if goal.isAppOfArity `BorrowCheck.BC.Value.LCv 2 then
-    let lcGoal := mkAppN (mkConst `BorrowCheck.BC.Value.ClosedIn) #[goal.appFn!.appArg!, goal.appArg!]
+  -- `Ty.LCv A x` from `Ty.ClosedIn A x`
+  if goal.isAppOfArity `BorrowCheck.BC.Ty.LCv 2 then
+    let lcGoal := mkAppN (mkConst `BorrowCheck.BC.Ty.ClosedIn) #[goal.appFn!.appArg!, goal.appArg!]
     if let some p ← lcvProve (fuel - 1) atoms lcGoal then
-      return some (mkAppN (mkConst `BorrowCheck.BC.Value.ClosedIn.toLCv') #[goal.appArg!, goal.appFn!.appArg!, p])
+      return some (mkAppN (mkConst `BorrowCheck.BC.Ty.ClosedIn.toLCv') #[goal.appArg!, goal.appFn!.appArg!, p])
   if let some (goal'', pf) ← lcvUnfoldArg goal then
     if let some p ← lcvProve (fuel - 1) atoms goal'' then
       return some (← mkEqMPR pf p)
-  -- `Value.LCv A (f τs[i])` from `Values.LCv A (τs.map f)`
+  -- `Ty.LCv A (f τs[i])` from `Tys.LCv A (τs.map f)`
   for (vName, vsName, iffName) in
-      [(`BorrowCheck.BC.Value.LCv, `BorrowCheck.BC.Values.LCv, `BorrowCheck.BC.Values.LCv_iff),
-       (`BorrowCheck.BC.Value.ClosedIn, `BorrowCheck.BC.Values.ClosedIn, `BorrowCheck.BC.Values.LC_iff)] do
+      [(`BorrowCheck.BC.Ty.LCv, `BorrowCheck.BC.Tys.LCv, `BorrowCheck.BC.Tys.LCv_iff),
+       (`BorrowCheck.BC.Ty.ClosedIn, `BorrowCheck.BC.Tys.ClosedIn, `BorrowCheck.BC.Tys.LC_iff)] do
     if goal.isAppOfArity vName 2 then
       let x := goal.appArg!
       let A := goal.appFn!.appArg!
@@ -242,7 +242,7 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
                     if ← isDefEq (← g.getType) (← inferType hmem) then g.assign hmem
                 return some (← mkAppM' hall #[x, ← instantiateMVars m])
   -- closedness lemmas, applied with the local context
-  if goal.isAppOfArity `BorrowCheck.BC.Value.LCv 2 || goal.isAppOf `BorrowCheck.BC.LftVar.ClosedIn then
+  if goal.isAppOfArity `BorrowCheck.BC.Ty.LCv 2 || goal.isAppOf `BorrowCheck.BC.LftVar.ClosedIn then
     for lem in lcvLemmas do
       if (← getEnv).contains lem then
         let m ← mkFreshExprMVar goal
@@ -256,7 +256,7 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
               | none => g.assumption
           instantiateMVars m
         if let some p := r then return some p
-  if goal.isAppOfArity `BorrowCheck.BC.Values.ClosedIn 2 then
+  if goal.isAppOfArity `BorrowCheck.BC.Tys.ClosedIn 2 then
     for lem in lcvClosedLemmas do
       if (← getEnv).contains lem then
         let m ← mkFreshExprMVar goal
@@ -270,8 +270,8 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
               | none => g.assumption
           instantiateMVars m
         if let some p := r then return some p
-  if goal.isAppOfArity `BorrowCheck.BC.Value.ClosedIn 2 ||
-      goal.isAppOfArity `BorrowCheck.BC.Value.Closed 1 then
+  if goal.isAppOfArity `BorrowCheck.BC.Ty.ClosedIn 2 ||
+      goal.isAppOfArity `BorrowCheck.BC.Ty.Closed 1 then
     for lem in lcvClosedLemmas do
       if (← getEnv).contains lem then
         let m ← mkFreshExprMVar goal
@@ -289,8 +289,8 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
     if (← whnf goal).isConstOf ``True then return some (mkConst ``True.intro)
   -- closedness transported along a relation that relates closed values only
   let isClosedGoal ← do
-    if goal.isAppOfArity `BorrowCheck.BC.Value.Closed 1 then pure true
-    else if goal.isAppOfArity `BorrowCheck.BC.Value.ClosedIn 2 then
+    if goal.isAppOfArity `BorrowCheck.BC.Ty.Closed 1 then pure true
+    else if goal.isAppOfArity `BorrowCheck.BC.Ty.ClosedIn 2 then
       pure ((← whnfR goal.appFn!.appArg!).isAppOfArity ``List.nil 1)
     else pure false
   if fuel ≥ 4 && isClosedGoal then
@@ -303,7 +303,7 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
       for (other, fwd) in [(b, false), (a, true)] do
         let endp := if fwd then b else a
         unless ← withReducible (isDefEq endp x) do continue
-        let otherGoal := mkApp (mkConst `BorrowCheck.BC.Value.Closed) other
+        let otherGoal := mkApp (mkConst `BorrowCheck.BC.Ty.Closed) other
         let some p ← lcvProve (fuel - 3) atoms otherGoal | continue
         for (hD, _) in hDs do
           let r ← observing? do
@@ -341,7 +341,7 @@ private def lcvMembers (goal : Expr) : MetaM (Array (Expr × Expr × Expr)) := d
   return mems
 
 /-- Instantiate the hypotheses `∀ x ∈ xs, Q x` at the available membership facts,
-    and derive `Values.ClosedIn [] xs` from those whose `Q x` gives closedness. -/
+    and derive `Tys.ClosedIn [] xs` from those whose `Q x` gives closedness. -/
 private def lcvMemAtoms (atoms : Array (Expr × Expr)) (goal : Expr) :
     MetaM (Array (Expr × Expr)) := do
   let mems ← lcvMembers goal
@@ -367,12 +367,12 @@ private def lcvMemAtoms (atoms : Array (Expr × Expr)) (goal : Expr) :
       let hxTy ← instantiateMVars (← inferType xs[1]!)
       unless hxTy.isAppOfArity ``Membership.mem 5 do throwError "lcv: not membership"
       let coll := hxTy.getArg! 3
-      unless (← inferType xs[0]!).isConstOf `BorrowCheck.BC.Value do throwError "lcv: type"
+      unless (← inferType xs[0]!).isConstOf `BorrowCheck.BC.Ty do throwError "lcv: type"
       let local_ ← lcvAtoms 12 (mkApp2 e xs[0]! xs[1]!) body atoms
-      let some p ← lcvProve 4 local_ (mkApp (mkConst `BorrowCheck.BC.Value.Closed) xs[0]!)
+      let some p ← lcvProve 4 local_ (mkApp (mkConst `BorrowCheck.BC.Ty.Closed) xs[0]!)
         | throwError "lcv: no closedness"
       let lam ← mkLambdaFVars xs p
-      let iff ← mkAppOptM `BorrowCheck.BC.Values.LC_iff
+      let iff ← mkAppOptM `BorrowCheck.BC.Tys.LC_iff
         #[some (← mkAppOptM ``List.nil #[mkConst ``Nat]), some coll]
       let pf ← mkAppM ``Iff.mpr #[iff, lam]
       pure (pf, ← inferType pf)

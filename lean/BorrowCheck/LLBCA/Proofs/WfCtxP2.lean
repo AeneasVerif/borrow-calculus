@@ -121,7 +121,7 @@ theorem TyVarCtx.WellFormed.hctx_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hD : D.WellFormed) (h : TyVarCtx.WellFormed D Δ Γ) :
     TyVarCtx.WellFormed D Δ (Env.hctx Γ Ω) := by
   refine h.withLifetimes
-    (fun ht => BC.Value.AllFrozen.mono Finset.subset_union_left (h.frozen ht)) (fun hc => ?_)
+    (fun ht => BC.Ty.AllFrozen.mono Finset.subset_union_left (h.frozen ht)) (fun hc => ?_)
   obtain ⟨τ, ht, hf⟩ := h.forget hc
   refine ⟨τ, ht, BorrowCheck.BC.Forgettable.keep (F := Γ.frozen) hD subset_rfl
     (fun c hc => ?_) (fun _ hx hn => absurd hx hn) (fun _ hβ => by simp at hβ)
@@ -192,7 +192,7 @@ theorem Env.hiddenLive_of_lookup_hctx {Ω : Env} {i : Nat} {w : Value}
     (`Env.constraints_subset_hctx`) and adds only hidden names to its live set
     (`Env.hctx_live_mem_iff`), which the types avoid (`BC.Subtype.keep`). -/
 theorem BC.Subtype.hctx_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BorrowCheck.BC.Subtype D Δ.toBC Γ ∅ τ₀ τ₁) :
@@ -216,7 +216,7 @@ theorem BC.Subtype.hctx_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- **Lifting a BC shared subtyping from `Γ` to `Env.hctx Γ Ω`**, for types avoiding the hidden
     lifetimes (body-independent, as `BC.Subtype.hctx_hidden`). -/
 theorem BC.SharedSubtype.hctx_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (h₀ : ∀ x ∈ Ω.hidden, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ Ω.hidden, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BorrowCheck.BC.SharedSubtype D Δ.toBC Γ τ₀ τ₁) :
@@ -240,7 +240,7 @@ theorem BC.SharedSubtype.hctx_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     lifetimes (body-independent, as `BC.Subtype.hctx_hidden`; the `Env.hctx` form of
     `BC.Forgettable.extend_nil_of_not_mem`). -/
 theorem BC.Forgettable.hctx_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {inside : Bool} {τ : BC.Value} (hD : D.WellFormed)
+    {inside : Bool} {τ : BC.Ty} (hD : D.WellFormed)
     (hτ : ∀ x ∈ Ω.hidden, x ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
     (h : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ) :
     BorrowCheck.BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) ∅ inside τ :=
@@ -262,9 +262,9 @@ theorem BC.LftLive.hctx {Γ : LftCtx} {Ω : Env} {a : Lifetime} (h : BC.LftLive 
   (Env.hctx_live_mem_iff Γ Ω a).mpr (.inl h)
 
 /-- A BC type valid in `Γ` is valid in `Env.hctx Γ Ω` (body-independent). -/
-theorem BC.Value.AllValidLifetimes.hctx {Γ : LftCtx} {Ω : Env} {τ : BC.Value}
-    (h : τ.AllValidLifetimes Γ) : τ.AllValidLifetimes (Env.hctx Γ Ω) :=
-  BC.Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftLive.hctx ha) h
+theorem BC.Ty.ValidLifetimes.hctx {Γ : LftCtx} {Ω : Env} {τ : BC.Ty}
+    (h : τ.ValidLifetimes Γ) : τ.ValidLifetimes (Env.hctx Γ Ω) :=
+  BC.Ty.ValidLifetimes.monoLive (fun _ ha => BC.LftLive.hctx ha) h
 
 /-- Pushing values without hidden lifetimes keeps `Env.hctx` (from
     `Env.hctx_consAnon_of_hidden_nil`; body-independent). -/
@@ -338,7 +338,7 @@ theorem Env.hctx_lftLe_into_visible_unconstrained {Γ : BC.LftCtx} {Ω : Env} {�
     only grow, in `Γ^Ω` (`Subtype.keep`): the constraints only grow and the new live lifetimes are
     in `X`. -/
 theorem BC.Subtype.hctx_of_hidden_add {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {X : List Lifetime} {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    {Ω Ω' : Env} {X : List Lifetime} {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (hh : ∀ x, x ∈ Ω'.hidden ↔ x ∈ Ω.hidden ∨ x ∈ X) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
     (h₀ : ∀ x ∈ X, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ X, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)

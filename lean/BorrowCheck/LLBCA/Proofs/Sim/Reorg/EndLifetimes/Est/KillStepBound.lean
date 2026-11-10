@@ -12,7 +12,7 @@ Design v16 §6.6, lemma (KS), sub-lemma GIL (P18), at one mutable borrow: a muta
 a dead mutable-borrow component carrying its (H1) give-back `C' ≤ P'`, or in a `⊥`, or crosses a
 `RightForget` wrapper, has its kill-step `kill(Γ, α) ⊢ C ≤ P`.
 
-* `BC.Value.KSBound`: the bound clause — (H1) at a dead mutable-borrow component, a `⊥`, through
+* `BC.Ty.KSBound`: the bound clause — (H1) at a dead mutable-borrow component, a `⊥`, through
   mutable and shared loan wrappers.
 * `BC.SubtypeTF.killStep_mutBorrow`: GIL + (KS) at one node, by inversion of the trans-free
   derivation: Subtype-MutableBorrow composes `C ≤ C' ≤ P' ≤ P` in `kill(Γ, α)`, where every
@@ -33,20 +33,20 @@ namespace BorrowCheck.BC
 
 /-- The (KS) bound clause of a BC type: a dead mutable-borrow component with its give-back
     `C' ≤ P'` (H1), or a `⊥`, possibly below mutable and shared loan wrappers. -/
-def Value.KSBound (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+def Ty.KSBound (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
   | .mutBorrow b P C => LftDead Γ (LftVar.toFree? b) ∧ Subtype D Δ Γ ∅ C P
   | .bot _ => True
-  | .mutLoan _ τ => Value.KSBound D Δ Γ τ
-  | .shrLoan _ τ => Value.KSBound D Δ Γ τ
+  | .mutLoan _ τ => Ty.KSBound D Δ Γ τ
+  | .shrLoan _ τ => Ty.KSBound D Δ Γ τ
   | _ => False
 
 /-- **GIL + (KS) at one mutable borrow, trans-free form.** By recursion on the bound. -/
 theorem SubtypeTF.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {α : Option Lifetime} {P C : Value}
-    (hw : (Value.mutBorrow α P C).WellFormed D Δ) :
-    ∀ (σ : Value) {Γ : LftCtx} {Α : LftSet},
-      SubtypeTF D Δ Γ Α (.mutBorrow α P C) σ → Value.KSBound D Δ Γ σ →
-      Subtype D Δ (Γ.kill α) ∅ C P
+    {α : Option Lifetime} {P C : Ty}
+    (hw : (Ty.mutBorrow α P C).WellFormed D Δ) :
+    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet},
+      SubtypeTF D Δ Γ Α (.mutBorrow α P C) σ → Ty.KSBound D Δ Γ σ →
+      Subtype D Δ (Γ.killOpt α) ∅ C P
   | σ, Γ, Α, h, hb => by
       cases h with
       | refl he =>
@@ -63,15 +63,15 @@ theorem SubtypeTF.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             simpa only [LftVar.toFree?_bind_free] using this.symm
           subst ha' hP hC
           obtain ⟨hd, hs⟩ := hb
-          have hcc : Subtype D Δ (Γ.kill α') ∅ C τ'_c := by
+          have hcc : Subtype D Δ (Γ.killOpt α') ∅ C τ'_c := by
             refine (hc.toSubtype.mono (Ctx.Le.kill_self Γ α')).to_empty_alpha fun γ hγ => ?_
             cases α' with
             | none => simp [LftSet.filterLe] at hγ
             | some a =>
                 have hle := (Ctx.Le.kill_self Γ (some a)).lftLe (LftSet.le_of_mem_filterLe hγ)
                 exact (LftDead.killed Γ (some a)).leDead hle
-          have hcp : Subtype D Δ (Γ.kill α') ∅ τ'_c τ'_p := hs.mono (Ctx.Le.kill_self Γ α')
-          have hpp : Subtype D Δ (Γ.kill α') ∅ τ'_p P :=
+          have hcp : Subtype D Δ (Γ.killOpt α') ∅ τ'_c τ'_p := hs.mono (Ctx.Le.kill_self Γ α')
+          have hpp : Subtype D Δ (Γ.killOpt α') ∅ τ'_p P :=
             hp.toSubtype.mono (Ctx.Le.kill_self Γ α')
           exact Subtype.trans hcc (Subtype.trans hcp hpp)
       | bot h0 _ hf _ _ =>
@@ -86,36 +86,40 @@ theorem SubtypeTF.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       | @shrLoanRight _ _ _ _ κ _ τ' h0 h1 hs =>
           subst h0 h1
           exact SubtypeTF.killStep_mutBorrow hD hw τ' hs hb
+      | mutBorrowDeadRight _ _ hf _ _ =>
+          simpa only [LftVar.toFree?_bind_free] using (hf.mutBorrow_inv hD hw).1
+      | shrBorrowDeadRight _ _ hf _ =>
+          simpa only [LftVar.toFree?_bind_free] using (hf.mutBorrow_inv hD hw).1
       | _ =>
           first
             | (simp_all; done)
             | (subst_vars; simp_all; done)
-            | (subst_vars; simp only [Value.KSBound] at hb)
+            | (subst_vars; simp only [Ty.KSBound] at hb)
 termination_by σ => sizeOf σ
 decreasing_by all_goals (subst_vars; simp_wf; omega)
 
 /-- The (KS) clause of an endable bound, without the death of its components: a mutable-borrow
     component, once dead, has its give-back (`C' ≤ P'`); through mutable and shared loan wrappers.
     It is what BC's `endable` gives at every component (`endable ⇒ Hyp`, H1). -/
-def Value.KSDead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+def Ty.KSDead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
   | .mutBorrow b P C => LftDead Γ (LftVar.toFree? b) → Subtype D Δ Γ ∅ C P
-  | .mutLoan _ τ => Value.KSDead D Δ Γ τ
-  | .shrLoan _ τ => Value.KSDead D Δ Γ τ
-  | .resLoan a _ _ _ f => LftDead Γ (LftVar.toFree? a) → Value.KSDead D Δ Γ f
+  | .mutLoan _ τ => Ty.KSDead D Δ Γ τ
+  | .shrLoan _ τ => Ty.KSDead D Δ Γ τ
+  | .resLoan a _ _ _ f => LftDead Γ (LftVar.toFree? a) → Ty.KSDead D Δ Γ f
   | .resBorrow _ p b f => LftDead Γ (LftVar.toFree? b) → Subtype D Δ Γ ∅ p f
   | _ => True
 
-private theorem value_sizeOf_pos (v : Value) : 0 < sizeOf v := by
+private theorem value_sizeOf_pos (v : Ty) : 0 < sizeOf v := by
   cases v <;> simp <;> omega
 
 /-- **GIL + (KS) at one mutable borrow, against an endable-shaped bound**: the kill-step of the
     borrow, or a live lifetime `b ≤ α` of the bound's mutable-borrow component above it. -/
 theorem SubtypeTF.killStep_or_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {α : Option Lifetime} {P C : Value}
-    (hw : (Value.mutBorrow α P C).WellFormed D Δ) :
-    ∀ (σ : Value) {Γ : LftCtx} {Α : LftSet},
-      SubtypeTF D Δ Γ Α (.mutBorrow α P C) σ → Value.KSDead D Δ Γ σ →
-      Subtype D Δ (Γ.kill α) ∅ C P ∨ ∃ b : Option Lifetime, ¬ LftDead Γ b ∧ LftGe Γ α b
+    {α : Option Lifetime} {P C : Ty}
+    (hw : (Ty.mutBorrow α P C).WellFormed D Δ) :
+    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet},
+      SubtypeTF D Δ Γ Α (.mutBorrow α P C) σ → Ty.KSDead D Δ Γ σ →
+      Subtype D Δ (Γ.killOpt α) ∅ C P ∨ ∃ b : Option Lifetime, ¬ LftDead Γ b ∧ LftGe Γ α b
   | σ, Γ, Α, h, hb => by
       cases h with
       | refl he =>
@@ -124,7 +128,7 @@ theorem SubtypeTF.killStep_or_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           · have hs := hb (by rwa [LftVar.toFree?_bind_free])
             rw [LftCtx.kill_eq_of_dead hd]
             exact .inl hs
-          · exact .inr ⟨α, hd, .refl rfl⟩
+          · exact .inr ⟨α, hd, .reflOld rfl⟩
       | @mutBorrow _ _ v₀ v₁ α' β τ_p τ'_p τ_c τ'_c h0 h1 hge hp hc hwp =>
           subst h1
           injection h0 with ha hP hC
@@ -134,15 +138,15 @@ theorem SubtypeTF.killStep_or_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           subst ha' hP hC
           by_cases hd : LftDead Γ β
           · have hs := hb (by rwa [LftVar.toFree?_bind_free])
-            have hcc : Subtype D Δ (Γ.kill α') ∅ C τ'_c := by
+            have hcc : Subtype D Δ (Γ.killOpt α') ∅ C τ'_c := by
               refine (hc.toSubtype.mono (Ctx.Le.kill_self Γ α')).to_empty_alpha fun γ hγ => ?_
               cases α' with
               | none => simp [LftSet.filterLe] at hγ
               | some a =>
                   have hle := (Ctx.Le.kill_self Γ (some a)).lftLe (LftSet.le_of_mem_filterLe hγ)
                   exact (LftDead.killed Γ (some a)).leDead hle
-            have hcp : Subtype D Δ (Γ.kill α') ∅ τ'_c τ'_p := hs.mono (Ctx.Le.kill_self Γ α')
-            have hpp : Subtype D Δ (Γ.kill α') ∅ τ'_p P :=
+            have hcp : Subtype D Δ (Γ.killOpt α') ∅ τ'_c τ'_p := hs.mono (Ctx.Le.kill_self Γ α')
+            have hpp : Subtype D Δ (Γ.killOpt α') ∅ τ'_p P :=
               hp.toSubtype.mono (Ctx.Le.kill_self Γ α')
             exact .inl (Subtype.trans hcc (Subtype.trans hcp hpp))
           · exact .inr ⟨β, hd, hge⟩
@@ -158,18 +162,22 @@ theorem SubtypeTF.killStep_or_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
       | @shrLoanRight _ _ _ _ κ _ τ' h0 h1 hs =>
           subst h0 h1
           exact SubtypeTF.killStep_or_live hD hw τ' hs hb
+      | mutBorrowDeadRight _ _ hf _ _ =>
+          exact .inl (by simpa only [LftVar.toFree?_bind_free] using (hf.mutBorrow_inv hD hw).1)
+      | shrBorrowDeadRight _ _ hf _ =>
+          exact .inl (by simpa only [LftVar.toFree?_bind_free] using (hf.mutBorrow_inv hD hw).1)
       | @resLoanRight _ _ _ _ a b τ_p' τ_c' τ_f' h1 hd _ _ hs _ _ =>
           subst h1
           exact SubtypeTF.killStep_or_live hD hw _ hs (by
-            simp only [Value.KSDead] at hb ⊢
+            simp only [Ty.KSDead] at hb ⊢
             exact hb (by rwa [LftVar.toFree?_bind_free]))
       | @resBorrowRight _ _ _ _ a b τ_p' τ_f' h1 hs _ =>
           subst h1
-          have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
-              sizeOf (Value.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
+          have hlt : sizeOf (Ty.mutBorrow (b : Option LftVar) τ_f' τ_p') <
+              sizeOf (Ty.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
             cases a <;> simp <;> omega
           exact SubtypeTF.killStep_or_live hD hw _ hs (by
-            simp only [Value.KSDead] at hb ⊢
+            simp only [Ty.KSDead] at hb ⊢
             exact hb)
       | _ => simp_all
 termination_by σ => sizeOf σ
@@ -177,9 +185,9 @@ decreasing_by all_goals (subst_vars; simp_wf; first | omega | (have := value_siz
 
 /-- `SubtypeTF.killStep_mutBorrow` through the trans-free normal form. -/
 theorem Subtype.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {α : Option Lifetime} {P C σ : Value} {Γ : LftCtx} {Α : LftSet}
-    (hw : (Value.mutBorrow α P C).WellFormed D Δ) (h : Subtype D Δ Γ Α (.mutBorrow α P C) σ)
-    (hb : Value.KSBound D Δ Γ σ) : Subtype D Δ (Γ.kill α) ∅ C P :=
+    {α : Option Lifetime} {P C σ : Ty} {Γ : LftCtx} {Α : LftSet}
+    (hw : (Ty.mutBorrow α P C).WellFormed D Δ) (h : Subtype D Δ Γ Α (.mutBorrow α P C) σ)
+    (hb : Ty.KSBound D Δ Γ σ) : Subtype D Δ (Γ.killOpt α) ∅ C P :=
   SubtypeTF.killStep_mutBorrow hD hw σ (h.toTransFree hD hw) hb
 
 end BorrowCheck.BC
@@ -191,11 +199,11 @@ namespace BorrowCheck.LLBCA
     clause, `kill(Γ, α₀) ⊢ w : τ_p`, along `α ≤ α₀`. -/
 theorem HasType.killStep_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p σ : BC.Value} {w : Value}
+    {τ_p_0 τ_p σ : BC.Ty} {w : Value}
     (hw : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC)
     (h : HasType D Δ Γ Α (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) σ)
-    (hb : BC.Value.KSBound D Δ.toBC Γ σ) (hle : BC.LftLe Γ α (some α₀)) :
-    HasType D Δ (Γ.kill (some α₀)) ∅ w τ_p := by
+    (hb : BC.Ty.KSBound D Δ.toBC Γ σ) (hle : BC.LftLe Γ α (some α₀)) :
+    HasType D Δ (Γ.killOpt (some α₀)) ∅ w τ_p := by
   unfold HasType at h ⊢
   simp only [Value.toBC] at h hw
   exact (BC.Subtype.killStep_mutBorrow hD hw h hb).mono (BC.Ctx.Le.kill_le hle)

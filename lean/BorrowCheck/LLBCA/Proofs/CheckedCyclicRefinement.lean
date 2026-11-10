@@ -18,8 +18,8 @@ open BorrowCheck.BC (LftCtx)
 
 /-- A future-view sequence extended at its end, whose latest view decreases at the
     empty index. -/
-def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Value)
-    (τs τs' : List BC.Value) : Prop :=
+def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Ty)
+    (τs τs' : List BC.Ty) : Prop :=
   ∃ xs, τs' = τs ++ xs ∧ BC.Subtype D Δ.toBC Γ ∅ (latestFuture b τs') (latestFuture b τs)
 
 mutual
@@ -53,8 +53,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p_0 τ'_p v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c =>
-      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
+      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c ∧
+        CyclicReprOpt D Δ Γ v v'
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v,
       .cyclicMutBorrow ℓ' Α_c' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
       ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧
@@ -68,8 +69,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ' τ
-  | .deadShrBorrow α τ₀ τ, .deadShrBorrow α' τ'₀ τ' =>
-      α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
+  | .deadShrBorrow α τ₀ τ v, .deadShrBorrow α' τ'₀ τ' v' =>
+      α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .adt Τ n? q αs τs vs ηs ζ φ, .adt Τ' n'? q' αs' τs' vs' ηs' ζ' φ' =>
@@ -134,16 +135,16 @@ end
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value},
+    {τ_f : BC.Ty} {τ_s : List BC.Ty},
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
-    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+    {τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
-    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
-      (τ_s_b : List BC.Value),
+    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Ty)
+      (τ_s_b : List BC.Ty),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
 
@@ -157,22 +158,22 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
 structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (v w : Value) : Prop where
   cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
-  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+    {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
     Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty},
     Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader}
-    {τs : List BC.Value} {cs : List Value} {d : Value} {ηs ζ φ},
+    {τs : List BC.Ty} {cs : List Value} {d : Value} {ηs ζ φ},
     Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
     BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC
 

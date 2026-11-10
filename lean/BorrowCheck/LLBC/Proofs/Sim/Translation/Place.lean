@@ -61,6 +61,14 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hv
       subst hP
       simpa only [List.cons_append, Value.pathToLLBC] using ih
+  | deadMutBorrow hv hP hr ih =>
+      subst hv
+      subst hP
+      simpa only [List.cons_append, Value.pathToLLBC] using ih
+  | deadShrBorrow hv hP hr ih =>
+      subst hv
+      subst hP
+      simpa only [List.cons_append, Value.pathToLLBC] using ih
   | shrLoan hv hP hr ih | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih =>
       subst hv
       subst hP
@@ -278,6 +286,20 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
         (.bot rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
       simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
+  | enterDeadMutBorrow hv hp ih =>
+      intro π_l w hr hl hπ hrel
+      subst hv
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
+        (.deadMutBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
+      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
+  | enterDeadShrBorrow hv hp ih =>
+      intro π_l w hr hl hπ hrel
+      subst hv
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
+        (.deadShrBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
+      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
   | @fieldTuple π π' v v_i w vs i P Q k hv hget hP hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
@@ -384,6 +406,12 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   | enterVirtualBottom hv hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
       exact ⟨ρ', hR', .enterVirtualBottom hv hp'⟩
+  | enterDeadMutBorrow hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
+      exact ⟨ρ', hR', .enterDeadMutBorrow hv hp'⟩
+  | enterDeadShrBorrow hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
+      exact ⟨ρ', hR', .enterDeadShrBorrow hv hp'⟩
   | fieldTuple hv hg hP hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
       exact ⟨ρ', hR', .fieldTuple hv hg hP hp'⟩
@@ -417,6 +445,8 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
       exact .cyclicResBorrow hv hP (Or.inr (Or.inl hk)) hr (ih hk)
   | cyclicMutLoan hv hr hp ih => exact .cyclicMutLoan hv hr (ih hk)
   | enterVirtualBottom hv hp ih => exact .enterVirtualBottom hv (ih hk)
+  | enterDeadMutBorrow hv hp ih => exact .enterDeadMutBorrow hv (ih hk)
+  | enterDeadShrBorrow hv hp ih => exact .enterDeadShrBorrow hv (ih hk)
   | fieldTuple hv hg hP hp ih => exact .fieldTuple hv hg hP (ih hk)
   | fieldAdt hv hg hP hp ih => exact .fieldAdt hv hg hP (ih hk)
 

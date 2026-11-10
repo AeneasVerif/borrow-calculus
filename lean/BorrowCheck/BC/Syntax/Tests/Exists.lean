@@ -31,7 +31,7 @@ example : (X.Ty.Fut.constructors.map (·.exists)) = [[⟨"g"⟩], [⟨"g"⟩], [
 
 -- the existential lifetime of `S` is instantiated in its field types
 /-- info: [Box (⌊'z mut u32⌋), &'z mut (u32 | u32), &'z mut (u32 | u32)] -/
-#guard_msgs in #eval X.Ty.S.fieldTypes 0 [] [] [some ⟨"z"⟩]
+#guard_msgs in #eval X.Ty.S.fieldTypesExists 0 [] [] [some ⟨"z"⟩]
 
 /--
 info: struct Buf has Move {

@@ -48,9 +48,9 @@ def Value.VmlLive (Γ : BC.LftCtx) (v : Value) : Prop :=
     the same loan, initial lifetime and initial promise, along a path entering the reserved loans
     the target path enters. -/
 def Value.PinOriginW (H : Lifetime → Prop) (v v' : Value) : Prop :=
-  ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w' : Value), Read v' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → v'.PinW H P' →
-    ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Value) (w : Value),
+    ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Ty) (w : Value),
       Read v P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p₁ w) ∧ v.PinW H P ∧ ∀ r, v.RLOn P r → v'.RLOn P' r
 
 /-- The loan and the reservation flag of a reserved loan; `none` for other values. -/
@@ -281,7 +281,7 @@ theorem Subtype.pinOriginW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hu, h₁⟩ := ih₁ hv
       obtain ⟨hv', h₂⟩ := ih₂ hu
       exact ⟨hv', PinOriginW.trans h₁ h₂⟩
-  | literalValue hv hv' | deadMutBorrow hv hv' | shrBorrow hv hv' | deadShrBorrow hv hv'
+  | literalValue hv hv' | shrBorrow hv hv'
   | mutLoan hv hv' | cyclicMutLoan hv hv' | resBorrow hv hv' | cyclicResBorrow hv hv'
   | fnPtr hv hv' | botBotEmpty hv hv' | symbolicElim hv hv' | symbolicSubtype hv hv' =>
       subst hv hv'
@@ -383,15 +383,17 @@ theorem Subtype.pinOriginW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases h
       have hα := hvl [] _ _ _ _ _ (.base rfl rfl)
       by_contra hβ
-      cases (BC.LftDead.mem hβ).leDead hle with
-      | mem hn => exact hn hα
+      cases (BC.LftDead.dead rfl hβ).leDead hle with
+      | dead hdeq hn => cases hdeq; exact hn hα
+      | emptyDead hdeq => cases hdeq
   | @virtualMutLoanDeadLeft _ _ _ _ _ _ _ τ_f τ_s vl hv hdead hlen h0 hlast _ _ ih =>
       subst hv
       intro hvl
       exfalso
       have hα := hvl [] _ _ _ _ _ (.base rfl rfl)
       cases hdead with
-      | mem hn => exact hn hα
+      | dead hdeq hn => cases hdeq; exact hn hα
+      | emptyDead hdeq => cases hdeq
   | fakeMutLoanDeadLeft hv _ _ ih =>
       subst hv
       intro hvl
@@ -451,6 +453,23 @@ theorem Subtype.pinOriginW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           subst h; exact hc'), blocked (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])⟩
       cases h
       exact hlive
+  | deadMutBorrow hv hv' | deadShrBorrow hv hv' =>
+      subst hv hv'
+      intro hvl
+      refine ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => ?_),
+        blocked (fun _ _ _ _ _ _ h => by cases h)
+          (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])⟩
+      cases ‹Option Value› with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+      | some w =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              subst h
+              exact VmlLive.child hvl (E := .bot) rfl
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h
   | bot hv hv' _ _ _ ih =>
       subst hv hv'
       intro hvl
@@ -467,6 +486,32 @@ theorem Subtype.pinOriginW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           cases e <;> simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at h
           subst h; exact hc'),
         blocked (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])⟩
+  | deadMutBorrowValue hv hv' _ _ _ _ _ _ ih | deadShrBorrowValue hv hv' _ _ _ _ _ ih =>
+      subst hv hv'
+      intro hvl
+      obtain ⟨hc', -⟩ := ih (VmlLive.child hvl (E := .bot) rfl)
+      exact ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              subst h
+              exact hc'
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h),
+        blocked (fun _ _ _ _ _ _ h => by cases h)
+          (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])⟩
+  | mutBorrowDeadRight hv' _ _ _ _ _ ih | shrBorrowDeadRight hv' _ _ _ _ ih =>
+      subst hv'
+      intro hvl
+      obtain ⟨hc', -⟩ := ih hvl
+      exact ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              subst h
+              exact hc'
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h),
+        blocked (fun _ _ _ _ _ _ h => by cases h)
+          (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])⟩
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro hvl

@@ -14,13 +14,14 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
   match v with
   | .cyclicMutLoan _ ℓ _ _ _ _ =>
       ∃ next : Fin fuel,
-        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value}
+        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Ty}
           {child : Value},
           EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
   | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
+  | .deadMutBorrow _ _ _ _ _ (some child) | .deadShrBorrow _ _ _ (some child)
   | .bot (some child) _ => Value.PreparationFuel Ω fuel child
   | _ => True
 termination_by (fuel, sizeOf v)
@@ -35,11 +36,11 @@ theorem Value.PreparationFuel.child
     child.PreparationFuel Ω fuel := by
   unfold Value.preparationChild at he
   split at he
-  case h_1 | h_2 | h_3 | h_4 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
       cases he
       rw [Value.PreparationFuel] at h
       exact h
-  case h_5 => cases he
+  case h_7 => cases he
 
 theorem Value.PreparationFuel.sharedChild
     {Ω : Env} {fuel : Nat} {v child : Value} {e : PathElem}
@@ -84,6 +85,7 @@ theorem PlaceEval.preparationFuel
   | enterReservedLoan he hk hp ih
   | enterSharedLoan he hk hp ih | enterVirtualMutLoan he hk hp ih
   | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih
+  | enterDeadShrBorrow he hp ih | enterDeadMutBorrow he hp ih
   | enterActivatedResLoan he hp ih | enterActivatedResBorrow he hp ih =>
       subst he
       obtain ⟨fuel, hf⟩ := ih ho

@@ -49,27 +49,27 @@ theorem LftSubstCompat.live_iff (hc : LftSubstCompat σ Γ) {x : Lifetime} :
 theorem LftSubstCompat.dead_iff (hc : LftSubstCompat σ Γ) {a : Option Lifetime} :
     BC.LftDead (Γ.substLifetimes σ) (a.map σ) ↔ BC.LftDead Γ a := by
   rcases a with _ | x
-  · exact ⟨fun _ => .empty, fun _ => .empty⟩
+  · exact ⟨fun _ => (.emptyDead rfl), fun _ => (.emptyDead rfl)⟩
   · simp only [Option.map_some, BC.LftDead.some_iff]
     exact not_congr hc.live_iff
 
 /-- Compatibility survives killing a set of lifetimes. -/
 theorem LftSubstCompat.killSet (hc : LftSubstCompat σ Γ) (A : Finset Lifetime) :
-    LftSubstCompat σ (Γ.killSet A) where
+    LftSubstCompat σ (Γ.kill A) where
   live := by
     intro γ δ hσ hδ
-    simp only [BC.LftLive, BC.LftCtx.killSet, Finset.mem_filter] at hδ ⊢
+    simp only [BC.LftLive, BC.LftCtx.kill, Finset.mem_filter] at hδ ⊢
     exact ⟨hc.live γ δ hσ hδ.1, fun ⟨α, hα, hle⟩ =>
       hδ.2 ⟨α, hα, .trans (hc.lftLe δ γ hσ.symm) hle⟩⟩
   lftLe := fun γ δ hσ => (hc.lftLe γ δ hσ).killSet_mono A
 
 /-- Killing a set of lifetimes commutes with a compatible renaming. -/
 theorem LftSubstCompat.killSet_subst (hc : LftSubstCompat σ Γ) (A : Finset Lifetime) :
-    (Γ.killSet A).substLifetimes σ = (Γ.substLifetimes σ).killSet (A.image σ) := by
+    (Γ.kill A).substLifetimes σ = (Γ.substLifetimes σ).kill (A.image σ) := by
   have hle : ∀ x y : Lifetime, BC.LftLe (Γ.substLifetimes σ) (some (σ x)) (some (σ y)) ↔
       BC.LftLe Γ (some x) (some y) := fun x y => hc.le_iff
   ext x
-  · simp only [BC.LftCtx.substLifetimes_live', BC.LftCtx.killSet, Finset.mem_image,
+  · simp only [BC.LftCtx.substLifetimes_live', BC.LftCtx.kill, Finset.mem_image,
       Finset.mem_filter]
     constructor
     · rintro ⟨y, ⟨hy, hnot⟩, rfl⟩
@@ -78,7 +78,7 @@ theorem LftSubstCompat.killSet_subst (hc : LftSubstCompat σ Γ) (A : Finset Lif
       exact hnot ⟨z, hz, (hle y z).mp hle'⟩
     · rintro ⟨⟨y, hy, rfl⟩, hnot⟩
       exact ⟨y, ⟨hy, fun ⟨z, hz, h⟩ => hnot ⟨σ z, ⟨z, hz, rfl⟩, (hle y z).mpr h⟩⟩, rfl⟩
-  · simp only [BC.LftCtx.substLifetimes_frozen', BC.LftCtx.killSet, Finset.mem_image,
+  · simp only [BC.LftCtx.substLifetimes_frozen', BC.LftCtx.kill, Finset.mem_image,
       Finset.mem_filter]
     constructor
     · rintro ⟨y, ⟨hy, hnot⟩, rfl⟩
@@ -87,7 +87,7 @@ theorem LftSubstCompat.killSet_subst (hc : LftSubstCompat σ Γ) (A : Finset Lif
       exact hnot ⟨z, hz, (hle y z).mp hle'⟩
     · rintro ⟨⟨y, hy, rfl⟩, hnot⟩
       exact ⟨y, ⟨hy, fun ⟨z, hz, h⟩ => hnot ⟨σ z, ⟨z, hz, rfl⟩, (hle y z).mpr h⟩⟩, rfl⟩
-  · simp only [BC.LftCtx.substLifetimes_constraints', BC.LftCtx.killSet, Finset.mem_image,
+  · simp only [BC.LftCtx.substLifetimes_constraints', BC.LftCtx.kill, Finset.mem_image,
       Finset.mem_filter]
     constructor
     · rintro ⟨c, ⟨hc', hnot⟩, rfl⟩
@@ -233,7 +233,7 @@ theorem LftSubstCompat.fnPtr_renaming_avoid (hc : LftSubstCompat σ Γ) {n : Nat
   have hσΓ : ∀ x ∈ Γ.live, σ x ∉ γs := fun x hx hm => hγs.not_mem hm
     (Finset.mem_union_left _ (by
       simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-      exact Or.inl (Or.inl (Finset.mem_image_of_mem σ hx))))
+      exact Or.inl (Finset.mem_image_of_mem σ hx)))
   have hσR : ∀ x ∈ R, σ x ∉ γs := fun x hx hm => hγs.not_mem hm
     (Finset.mem_union_right _ (Finset.mem_image_of_mem σ hx))
   have hβΓ : ∀ x ∈ βs, x ∉ Γ.live := fun x hx hl =>
@@ -283,11 +283,11 @@ theorem LftSubstCompat.fnPtr_renaming_avoid (hc : LftSubstCompat σ Γ) {n : Nat
       · exact Or.inr (by_contra fun h => hout γ h (hσ ▸ hin δ hδ))
     · by_cases hγβ : γ ∈ βs
       · have hδβ : δ ∈ βs := by_contra fun h => hout δ h (hσ ▸ hin γ hγβ)
-        exact .refl (congrArg some (hinj γ hγβ δ hδβ hσ))
+        exact .reflOld (congrArg some (hinj γ hγβ δ hδβ hσ))
       · have hδβ : δ ∉ βs := fun h => hout γ hγβ (hσ ▸ hin δ h)
         have hdeadPre : ∀ x, x ∉ βs → x ∉ Γ.live →
             BC.LftDead (Γ.extendPre βs C₁) (some x) := fun x hxβ hxΓ =>
-          .mem fun hm => (BC.LftCtx.mem_extendPre_live.mp hm).elim hxΓ hxβ
+          .dead rfl fun hm => (BC.LftCtx.mem_extendPre_live.mp hm).elim hxΓ hxβ
         by_cases hω' : σ' γ = ω
         · exact .deadLe (hdeadPre γ hγβ (hωdead γ hγβ hω'))
         · have hδω : σ' δ ≠ ω := fun he => hω' (hσ.trans he)

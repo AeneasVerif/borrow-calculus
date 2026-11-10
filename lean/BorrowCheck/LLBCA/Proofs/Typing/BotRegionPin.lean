@@ -36,7 +36,7 @@ def PathElems.toBCS : PathElems → BC.PathElems
 
 /-- A read along a structural path is a structural read of the BC view. -/
 theorem Read.structAt_toBC {v r : Value} {P : PathElems} (hr : Read v P r)
-    (hs : v.StructAlong P) : BC.Value.StructAt v.toBC (PathElems.toBCS P) r.toBC := by
+    (hs : v.StructAlong P) : BC.Ty.StructAt v.toBC (PathElems.toBCS P) r.toBC := by
   induction P generalizing v with
   | nil =>
       cases Read.det hr (.base rfl rfl)
@@ -147,7 +147,7 @@ def Value.ForgetRecAlong : Value → PathElems → Prop
 /-- A read along a `ForgetRecAlong` path follows `ForgetAt` in the BC view (a hidden shared loan is
     transparent). -/
 theorem Read.forgetAt_toBC {v r : Value} {P : PathElems} (hr : Read v P r)
-    (hs : v.ForgetRecAlong P) : BC.Value.ForgetAt v.toBC r.toBC := by
+    (hs : v.ForgetRecAlong P) : BC.Ty.ForgetAt v.toBC r.toBC := by
   induction P generalizing v with
   | nil =>
       cases Read.det hr (.base rfl rfl)
@@ -226,17 +226,17 @@ theorem Read.forgetAt_toBC {v r : Value} {P : PathElems} (hr : Read v P r)
     with `R` following the recursion of `Forgettable` (`Value.ForgetRecAlong`), has its content
     typed at its promise. -/
 theorem HasType.pinPremise_of_botRegion {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {υ u : Value} {τ A : BC.Value} {Q R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {υ u : Value} {τ A : BC.Ty} {Q R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (h : HasType D Δ Γ Α υ τ) (hwf : υ.toBC.WellFormed D Δ.toBC)
     (hQ : Read υ Q u) (hsQ : υ.StructAlong Q)
-    (hτQ : BC.Value.StructAt τ (PathElems.toBCS Q) (.bot A))
+    (hτQ : BC.Ty.StructAt τ (PathElems.toBCS Q) (.bot A))
     (hR : Read u R (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hsR : u.ForgetRecAlong R) :
     BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p := by
   have hR' := hR.forgetAt_toBC hsR
   simp only [Value.toBC] at hR'
   have h' := BC.Subtype.pinPremise_of_botRegion_deep hD h hwf (hQ.structAt_toBC hsQ) hτQ hR'
-  simpa [BC.LftCtx.kill, BC.LftVar.toFree?] using h'
+  simpa [BC.LftCtx.killOpt, BC.LftVar.toFree?] using h'
 
 end BorrowCheck.LLBCA
 

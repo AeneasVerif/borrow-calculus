@@ -19,12 +19,12 @@ namespace BorrowCheck.BC
 
 /-- A regular subtyping derivation is a derivation in shared mode, at the same `Α`. -/
 theorem Subtype.toSharedMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeM D Δ Γ Α .shared v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeM D Δ Γ Α .shared v₀ v₁ :=
   h.mode_mono trivial
 
 /-- In shared mode the set `Α` of enclosing shared loans is irrelevant. -/
 theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeM D Δ Γ Α .shared v₀ v₁) (Α' : LftSet) :
+    {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeM D Δ Γ Α .shared v₀ v₁) (Α' : LftSet) :
     SubtypeM D Δ Γ Α' .shared v₀ v₁ := by
   revert Α'
   apply SharedSubtype.recShared
@@ -33,10 +33,10 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (t := h)
   case refl =>
       intro _ _ _ _ h0 Α'
-      exact .refl h0
+      exact .reflOld h0
   case transRule =>
       intro _ _ _ _ _ _ _ ih0 ih1 Α'
-      exact .transRule (ih0 Α') (ih1 Α')
+      exact SubtypeM.trans (ih0 Α') (ih1 Α')
   case literalValue =>
       intro _ _ _ _ _ h0 h1 Α'
       exact .literalValue h0 h1
@@ -51,7 +51,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoan h0 h1 h2 (ih3 Α')
   case shrLoan =>
       intro _ _ _ _ _ β _ _ h0 h1 h2 _ ih3 Α'
-      exact .shrLoan h0 h1 h2 (ih3 (insert β Α'))
+      exact .shrLoanOld h0 h1 h2 (ih3 (insert β Α'))
   case resBorrow =>
       intro Γ _ _ _ _ _ β _ _ _ _ _ h0 h1 h2 h3 _ _ ih4 ih5 Α'
       exact .resBorrow h0 h1 h2 h3 (ih4 (LftSet.filterLe Γ β Α')) (ih5 ∅)
@@ -72,7 +72,7 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .resLoanDeadRight h0 h1 (by decide) h2 h3 h4
   case shrLoanSubsumed =>
       intro _ _ _ _ _ _ _ _ h0 h1 _ _ _ ih4 Α'
-      exact .sharedShrLoanLeft rfl h0 h1 (ih4 Α')
+      exact .sharedShrLoanLeftOld rfl h0 h1 (ih4 Α')
   case box =>
       intro _ _ _ _ _ _ h0 h1 _ ih2 Α'
       exact .box h0 h1 (ih2 Α')
@@ -81,38 +81,44 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .tuple h0 h1 h2 (fun i hi => ih3 i hi Α')
   case bot =>
       intro _ _ _ _ _ _ h0 h1 _ h3 Α'
-      exact .sharedBot rfl h0 h1 (Compat.symm h3)
+      exact .sharedBotOld rfl h0 h1 (Compat.symm h3)
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ ih3 Α'
-      exact .mutLoanDeadLeft h0 h1 (by decide) h2 (ih3 Α')
+      exact .mutLoanDeadLeftOld h0 h1 (by decide) h2 (ih3 Α')
   case shrLoanDeadLeft =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ ih3 Α'
-      exact .shrLoanDeadLeft h0 h1 (by decide) h2 (ih3 Α')
+      exact .shrLoanDeadLeftOld h0 h1 (by decide) h2 (ih3 Α')
   case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ h0 h1 _ _ ih2 Α'
-      exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')
+      exact .sharedMutLoanRightOld rfl h0 h1 (ih2 Α')
   case mutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .mutLoanRight h0 h1 (ih2 Α')
+      exact .mutLoanRightOld h0 h1 (ih2 Α')
   case shrLoanRight =>
       intro _ _ _ _ α _ _ h0 h1 _ ih2 Α'
-      exact .shrLoanRight h0 h1 (ih2 (insert α Α'))
+      exact .shrLoanRightOld h0 h1 (ih2 (insert α Α'))
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ h0 h1 h2 _ _ h5 Α'
+      exact .sharedMutBorrowDeadRightOld rfl h0 h1 h2 h5
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ h0 h1 h2 _ h4 Α'
+      exact .sharedShrBorrowDeadRightOld rfl h0 h1 h2 h4
   case adt =>
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 hs _ Α'
-      exact .adt h0 h1 h2 h3 h4 h5 hs
+      exact .adtOld h0 h1 h2 h3 h4 h5 hs
   case cons =>
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 _ ih6 Α'
       exact .cons h0 h1 h2 h3 h4 (fun k hk => ih6 k hk Α')
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h7 h9 h10 _ ih11 Α'
-      exact .consAdt h0 h1 h2 h3 h4 h5 h8 h7 h9 h10 (fun k hk => ih11 k hk Α')
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h9 h10 _ ih11 harity hex Α'
+      exact .consAdtOld h0 h1 h2 h3 h4 h5 h8 h9 h10 (fun k hk => ih11 k hk Α') harity hex
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h7 h5 h6 h10 h11 _ ih12 Α'
-      exact .adtStruct h0 h1 h2 h3 h4 h7 h5 h6 h10 h11 (fun k hk => ih12 k hk Α')
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h10 h11 _ ih12 harity hex Α'
+      exact .adtStructOld h0 h1 h2 h3 h4 h5 h6 h10 h11 (fun k hk => ih12 k hk Α') harity hex
   case fnPtr =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
           h14 h15 Α'
-      exact .fnPtr h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
+      exact .fnPtrOld h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
   case symbolicElim =>
       intro _ _ _ _ _ _ h0 h1 Α'
       exact .symbolicElim h0 h1 (by decide)
@@ -124,13 +130,19 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .ifThenElse h0 h1 (ih2 Α') (ih3 Α')
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .sharedShrLoanLeft rfl h0 h1 (ih2 Α')
+      exact .sharedShrLoanLeftOld rfl h0 h1 (ih2 Α')
   case sharedBot =>
       intro _ _ _ _ _ _ h0 h1 h2 Α'
-      exact .sharedBot rfl h0 h1 h2
+      exact .sharedBotOld rfl h0 h1 h2
+  case sharedMutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
+      exact .sharedMutBorrowDeadRightOld rfl h0 h1 h2 h3
+  case sharedShrBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ h0 h1 h2 h3 Α'
+      exact .sharedShrBorrowDeadRightOld rfl h0 h1 h2 h3
   case sharedMutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')
+      exact .sharedMutLoanRightOld rfl h0 h1 (ih2 Α')
   case sharedResLoan =>
       intro Γ _ _ _ α _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 _ _ ih6 ih7 Α'
       exact .sharedResLoan rfl h0 h1 h2 h3 h4 (ih6 (LftSet.filterLe Γ α Α')) (ih7 Α')
@@ -149,17 +161,17 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Every subtyping derivation is also a shared-subtyping derivation. -/
 theorem Subtype.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
   h.toSharedMode.shared_change_alpha ∅
 
 /-- Every subtyping derivation is also a shared-subtyping derivation. -/
 theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
+    {v₀ v₁ : Ty} (h : Subtype D Δ Γ Α v₀ v₁) : SharedSubtype D Δ Γ v₀ v₁ :=
   h.toSharedRec
 
 /-- A variance-indexed subtyping is a shared one. -/
 theorem SubtypeV.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' := by
+    {τ τ' : Ty} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (Subtype.toSharedRec h)
   | contravariant h => exact .contravariant (Subtype.toSharedRec h)
@@ -167,7 +179,7 @@ theorem SubtypeV.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Va
 
 /-- A variance-indexed subtyping is a shared one. -/
 theorem SubtypeV.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' :=
+    {τ τ' : Ty} (h : SubtypeV D Δ Γ p τ τ') : SharedSubtypeV D Δ Γ p τ τ' :=
   h.toSharedRec
 
 end BorrowCheck.BC

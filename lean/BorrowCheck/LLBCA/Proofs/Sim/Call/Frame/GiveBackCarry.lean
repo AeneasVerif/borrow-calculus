@@ -32,54 +32,54 @@ section Views
 variable {K : BC.LftCtx}
 
 theorem Value.giveBack_mutLoan_le {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
-    {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_f : Value}
+    {α'_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_f : Value}
     (hto : v_f.toBC = latestFuture τ_f τs) (hsplit : α'_l = some α_l ∨ α'_l = none)
     (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (if vis_l then Value.fakeMutLoan α'_l v_f else v_f).toBC
       (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).toBC := by
   cases vis_l with
-  | false => exact .refl (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
   | true =>
       simp only [↓reduceIte, Value.toBC, hto]
       rcases hsplit with rfl | rfl
-      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.refl rfl) (.refl rfl)
-      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe .empty) (.refl rfl)
+      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Value.giveBack_cyclicMutLoan_le {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_f : Value}
+    {α_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_f : Value}
     (hto : v_f.toBC = latestFuture τ_f τs) (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
       (Value.cyclicMutLoan vis_l ℓ Α_c α_l τ_f τs).toBC := by
   cases vis_l with
-  | false => exact .refl (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
-  | true => exact .refl (by simp only [↓reduceIte, Value.toBC, hto])
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | true => exact .reflOld (by simp only [↓reduceIte, Value.toBC, hto])
 
 theorem Value.giveBack_virtualMutLoan_le {α₀ α : Lifetime} {α' : Option Lifetime}
-    {v v_f : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hto : v_f.toBC = latestFuture τ_f τs) (hsplit : α' = some α ∨ α' = none) (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (Value.fakeMutLoan α' v_f).toBC
       (Value.virtualMutLoan α₀ α v τ_f τs).toBC := by
   simp only [Value.toBC, hto]
   rcases hsplit with rfl | rfl
-  · exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl)
-  · exact .mutLoan (α := none) (β := some α) rfl rfl (.deadLe .empty) (.refl rfl)
+  · exact .mutLoan (α := some α) (β := some α) rfl rfl (.reflOld rfl) (.reflOld rfl)
+  · exact .mutLoan (α := none) (β := some α) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 theorem Value.cyclicMutLoan_le_mutLoan {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α₀ α_l : Lifetime} {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α_l : Lifetime} {α'_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hsplit : α'_l = some α_l ∨ α'_l = none) (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (Value.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs).toBC
       (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).toBC := by
   cases vis_l with
-  | false => exact .refl (by simp only [Value.toBC])
+  | false => exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
       rcases hsplit with rfl | rfl
-      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.refl rfl) (.refl rfl)
-      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe .empty) (.refl rfl)
+      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
 /-- The loan side of ReorgEnd-ReservedBorrow-Activate: same BC view, no mutable borrow. -/
 theorem Value.resActivate_loan {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value} :
+    {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty} {τ_s_l : List BC.Ty} {v_c : Value} :
     (if res_l then
         Value.activatedResLoan α_l τ_p_l v_c.toBC β_l (latestFuture τ_f_l τ_s_l)
           (if vis && β_l.isNone then
@@ -113,7 +113,7 @@ theorem Value.resActivate_loan {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : 
 
 /-- The borrow side of ReorgEnd-ReservedBorrow-Activate: same BC view. -/
 theorem Value.resActivate_borrow {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-    {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value} {v_p : Value}
+    {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_b : List BC.Ty} {v_p : Value}
     (hto : v_p.toBC = latestFuture τ_p_b τ_s_b) :
     (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
@@ -124,8 +124,8 @@ theorem Value.resActivate_borrow {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀
 
 /-- The inner write of ReorgEnd-ReservedBorrow-Cyclic: same BC view. -/
 theorem Value.resCyclic_borrow {res_b : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value}
-    {τ_s_b : List BC.Value} :
+    {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Ty}
+    {τ_s_b : List BC.Ty} :
     (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
           (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p_b τ_s_b)
@@ -135,8 +135,8 @@ theorem Value.resCyclic_borrow {res_b : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
 
 /-- The loan side of ReorgEnd-ReservedBorrow-Cyclic: its BC view lowers with the content's. -/
 theorem Value.resCyclic_loan_le {res_l vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Value}
-    {τ_s_l : List BC.Value} {v_c v'_c : Value}
+    {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty}
+    {τ_s_l : List BC.Ty} {v_c v'_c : Value}
     (hle : ∀ Α, BC.Subtype D Δ.toBC K Α v'_c.toBC v_c.toBC) (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (if res_l then
         Value.activatedResLoan α_l τ_p_l v'_c.toBC β_l (latestFuture τ_f_l τ_s_l)
@@ -152,16 +152,16 @@ theorem Value.resCyclic_loan_le {res_l vis : Bool} {ℓ : LoanId} {Α_c : BC.Lft
   cases res_l with
   | true =>
       simp only [↓reduceIte, Value.toBC]
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hle _) (.refl rfl)
-  | false => exact .refl (by cases vis <;> cases β_l <;> simp [Value.toBC])
+      exact .resLoan rfl rfl (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (hle _) (.reflOld rfl)
+  | false => exact .reflOld (by cases vis <;> cases β_l <;> simp [Value.toBC])
 
 theorem Value.cyclicResLoan_mutLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} :
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     (Value.mutLoan vis ℓ β₀ β τ_f τs).toBC = (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).toBC :=
   by cases vis <;> simp [Value.toBC]
 
 theorem Value.cyclicResBorrow_mutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β_b : Option Lifetime} {τ_b_0 τ_b τ_p : BC.Value} {τs' : List BC.Value} {v_p : Value}
+    {β_b : Option Lifetime} {τ_b_0 τ_b τ_p : BC.Ty} {τs' : List BC.Ty} {v_p : Value}
     (hto : v_p.toBC = latestFuture τ_p τs') :
     (Value.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p).toBC =
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs').toBC := by
@@ -170,15 +170,15 @@ theorem Value.cyclicResBorrow_mutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {β₀
 /-- ReorgEnd-CyclicReservedBorrow-MutReturn: the returned content behind a fake loan at a
     lifetime below the cyclic loan's. -/
 theorem Value.mutReturn_le {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
-    {β' : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
+    {β' : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c v_f : Value}
     (hto : v_f.toBC = latestFuture τ_f τs) (hβ : BC.LftLe K β' (some β_l)) (Α : BC.LftSet) :
     BC.Subtype D Δ.toBC K Α (if vis then Value.fakeMutLoan β' v_f else v_f).toBC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c).toBC := by
   cases vis with
-  | false => exact .refl (by simp [Value.toBC, hto])
+  | false => exact .reflOld (by simp [Value.toBC, hto])
   | true =>
       simp only [↓reduceIte, Value.toBC, hto]
-      exact .mutLoan rfl rfl hβ (.refl rfl)
+      exact .mutLoan rfl rfl hβ (.reflOld rfl)
 
 end Views
 
@@ -303,13 +303,13 @@ theorem EnvWrite.iterate_outFrames_offset {Ω Ω' : Env} {π : Path} {old new : 
 /-- Proof-only: the clauses of `Env.CallerKillSteps` at the mutable borrows read at `π ++ S`. -/
 def Env.CallerKillStepsBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
     Ω.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀) → HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- **The carried kill-steps across a write whose BC view lowers**, given the clauses at and below
     the written path: above it the contents of the mutable borrows lower
@@ -406,9 +406,9 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
     {Γv : BC.LftCtx} (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
     (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ K.live) (hanon : Env.AnonDroppable D Δ K E)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead E π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ E.VisiblePath π) :
-    HasType D Δ (K.kill α) ∅ w τ_p ∨
+    HasType D Δ (K.killOpt α) ∅ w τ_p ∨
       ∃ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
         EnvRead E π_y y ∧
         ((y.IsTypedContainer ∧ (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y)) ∨
@@ -430,7 +430,7 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
   have hforget : ∀ {Q R : PathElems} {c : Value} {Α : BC.LftSet} {inside : Bool},
       Read root' Q c → Forgettable D Δ K Α inside c →
       Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → P = Q ++ R →
-      HasType D Δ (K.kill α) ∅ w τ_p ∨
+      HasType D Δ (K.killOpt α) ∅ w τ_p ∨
         ∃ (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
           EnvRead E π_y y ∧
           ((y.IsTypedContainer ∧ (y.IsAnchored ∨ E.VisiblePathUpToFolded π_y)) ∨
@@ -458,7 +458,7 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
       rcases Value.visibleBlocked_cases hyc hyv with
         ⟨name, rfl⟩ | htc | ⟨α₀', α', τ_f, τs, rfl⟩ |
           ⟨ℓ', α₀', α', τ_p', vis, β₀, β, τ_f, τs, rfl⟩ | ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ |
-          ⟨τ, rfl⟩
+          ⟨τ, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
       · exact .inr ⟨⟨p, Q⟩, _, e, c, R, .base hl' hy, .inr ⟨name, rfl⟩, hyc, hcR, rfl, rfl⟩
       · exact .inr ⟨⟨p, Q⟩, y, e, c, R, .base hl' hy,
           .inl ⟨htc, .inr ⟨x, root', hget, hQv.upToFolded⟩⟩, hyc, hcR, rfl, rfl⟩
@@ -466,6 +466,8 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
       · exact hforget hQc (hwfy.2.2.2.2.2.2.2.1 rfl).2.2 hcR hP
       · exact hforget hQc hwfy.2.2.2.2.1 hcR hP
       · exact hforget hQc hwfy.1 hcR hP
+      · exact hforget hQc hwfy.2.2.2.2.2.2.2.1 hcR hP
+      · exact hforget hQc hwfy.2.2.2.2.1 hcR hP
 
 /-- Proof-only: the clauses of `Env.CallerKillSteps` below `π` at the mutable borrows that lie below
     a typed container (an anchored value, or one visible up to folded values) or a var payload: the
@@ -476,7 +478,7 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
     `Pd = fun _ => False` it is the plain clause. -/
 def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (E : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
     EnvRead E (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath (π ++ S) →
     E.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
@@ -488,20 +490,20 @@ def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (α = none ∨ ¬ E.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) →
         HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- Proof-only: `Env.CallerKillStepsBelow` with the live form possibly pending (`Pd`), as in
     `Env.CallerContainerBelow`. -/
 def Env.CallerKillStepsBelowP (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
     Ω.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀) →
         HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- With nothing pending, the clauses are the plain ones. -/
 theorem Env.CallerKillStepsBelowP.plain {Γ : BC.LftCtx} {F : Finset Lifetime}

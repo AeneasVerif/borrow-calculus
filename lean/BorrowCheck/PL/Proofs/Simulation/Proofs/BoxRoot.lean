@@ -429,7 +429,7 @@ end BoxSep
 theorem VInv.boxWrap {S : State} {tmp : String} {φ : BlockId} {v_l : Value} {Ω : LLBC.Env}
     {w : LLBC.Value}
     (h : VInv D S tmp (S.heap.update φ (.value v_l)) [.binding tmp φ] (Ω.cons (.named tmp) w))
-    {b : LLBC.BoxId} (hb : b ∉ Ω.boxSet ∪ w.boxSet) {τ_op : BC.Value} (hτ : v_l.HasLayout D τ_op) :
+    {b : LLBC.BoxId} (hb : b ∉ Ω.boxSet ∪ w.boxSet) {τ_op : BC.Ty} (hτ : v_l.HasLayout D τ_op) :
     ∃ φ', φ' ∉ (S.heap.update φ (.value v_l)).dom ∧
       VInv D ⟨S.heap.update φ (.value v_l), S.env⟩ tmp
         ((S.heap.update φ (.value v_l)).update φ' (.value (.ptr ⟨φ, []⟩ (.box τ_op))))

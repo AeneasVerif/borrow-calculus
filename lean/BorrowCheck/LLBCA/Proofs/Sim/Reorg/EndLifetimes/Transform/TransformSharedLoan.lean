@@ -34,12 +34,12 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
   intro Γ' τ hΓΓ' hview
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
     intro σ hsourceCompat
@@ -52,7 +52,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           simpa only [Value.toBC] using h.subtypeBack.mono hΓΓ'
       | true =>
           simpa only [Value.toBC] using
-            BC.SubtypeM.shrLoan rfl rfl (.refl rfl)
+            BC.SubtypeM.shrLoan rfl rfl (.refl)
               (h.subtypeBack.mono hΓΓ').of_empty_alpha
     exact BC.Compat.trans
         (hsub.toCompatRec hD (by
@@ -60,7 +60,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           | false => simpa only [Value.toBC] using h.targetWf.toBC
           | true =>
               simpa only [Value.toBC] using
-                BC.Value.WellFormedL.shrLoan_iff.mpr h.targetWf.toBC)
+                BC.Ty.WellFormedL.shrLoan_iff.mpr h.targetWf.toBC)
           (by
             have := h.targetWf.toBC_closed
             cases vis with
@@ -72,13 +72,13 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
@@ -96,6 +96,10 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanLeft rfl (h.sharedView hΓΓ' hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α
@@ -123,6 +127,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
@@ -148,7 +154,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       | false => simpa only [Value.toBC] using hb
       | true =>
           simpa only [Value.toBC] using
-            BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hb.of_empty_alpha
+            BC.SubtypeM.shrLoan rfl rfl (.refl) hb.of_empty_alpha
     sharedView := h.shrLoan_sharedView hD vis ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -214,6 +220,8 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor
@@ -268,7 +276,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
-        .refl rfl, h.sharedView (BC.Ctx.Le.refl Γ),
+        .refl, h.sharedView (BC.Ctx.Le.refl Γ),
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

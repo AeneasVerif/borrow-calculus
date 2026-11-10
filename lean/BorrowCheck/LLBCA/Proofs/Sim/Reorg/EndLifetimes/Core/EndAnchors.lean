@@ -32,8 +32,8 @@ theorem Value.EndLifetimes.folds_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Va
     (h : Value.EndLifetimes D Ξ v v') :
     v'.folds = v.folds.map fun f => (f.1, Ξ.endLft f.2) := by
   induction h with
-  | lit hv hv' | mutLoan hv hv' | cyclicMutLoan hv hv' | shrBorrow hv hv' | deadShrBorrow hv hv'
-  | resBorrow hv hv' | cyclicResBorrow hv hv' | botNone hv hv' | deadMutBorrow hv hv'
+  | lit hv hv' | mutLoan hv hv' | cyclicMutLoan hv hv' | shrBorrow hv hv' | deadShrBorrowNone hv hv'
+  | resBorrow hv hv' | cyclicResBorrow hv hv' | botNone hv hv' | deadMutBorrowNone hv hv'
   | fnPtr hv hv' =>
       subst hv hv'
       rfl
@@ -42,7 +42,8 @@ theorem Value.EndLifetimes.folds_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Va
   | ifThenElse hv hv' _ _ _ ih | activatedResLoan hv hv' _ _ _ _ ih | botSome hv hv' _ _ ih
   | mutBorrow hv hv' _ _ _ ih | pinnedMutBorrow hv hv' _ _ _ _ ih
   | cyclicMutBorrow hv hv' _ _ _ _ _ ih | resLoan hv hv' _ _ _ _ _ ih
-  | cyclicResLoan hv hv' _ _ _ _ ih =>
+  | cyclicResLoan hv hv' _ _ _ _ ih | deadMutBorrowSome hv hv' _ _ _ _ _ ih
+  | deadShrBorrowSome hv hv' _ _ _ ih =>
       subst hv hv'
       simpa only [Value.folds] using ih
   | tuple hv hv' hlen _ ih =>
@@ -97,7 +98,7 @@ theorem Env.EndLifetimes.mem_anchors {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' :
       subst hζ
       refine ⟨⟨_, hf, rfl, hη⟩, ?_⟩
       by_contra hn
-      exact hnd (.mem hn)
+      exact hnd (.dead rfl hn)
   · rintro ⟨⟨⟨ηs, ζ'⟩, hf, hζ, hη⟩, hl⟩
     simp only at hζ
     subst hζ
@@ -105,8 +106,7 @@ theorem Env.EndLifetimes.mem_anchors {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' :
     simp only [BC.LftCtx.endLft]
     rw [if_neg]
     intro hd
-    cases hd with
-    | mem hn => exact hn hl
+    exact BC.LftDead.not_live hd hl
 
 /-- **P5 for the closing `jend`.** Its lift in `Γ^Ω` keeps `Γ^Ω`. -/
 theorem Env.EndLifetimes.hctx_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

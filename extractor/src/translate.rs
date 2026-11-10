@@ -78,7 +78,9 @@
 //!   `_i` otherwise; temporaries `_rk` (call results), `_ck` (conditions),
 //!   `_dk` (drop borrows), `_xk` (storage-dead borrows), `_uk` (the `()` of
 //!   the `storage_dead` calls, one per body), `_gk` (globals)
-//! - places: `*p` ↦ `*p`; field `k` (of any variant) ↦ `p.k`; others ↦ error
+//! - places: `*p` ↦ `*p`; field `k` of a tuple ↦ `p.k`, of the variant `C` of an
+//!   enum `T` (resp. of a struct `S`) ↦ `(p as T::C).k` (resp. `(p as S).k`);
+//!   others ↦ error
 //! - operands: `copy p`, `move p`, `true`, `3u32`, `()` ↦ the same; a
 //!   constant `G` (an operand or a place) ↦ `move _gk` (resp. `_gk`), a
 //!   static `G` (a place) ↦ `*_gk`, with `_gk = G::<'static>();` before the
@@ -994,14 +996,34 @@ impl<'k> Translator<'k> {
     // -----------------------------------------------------------------------
     // Places, operands, rvalues
 
+    /// The projection of the field `k` of a value of type `ty`: `.k` for a
+    /// tuple, `(… as T::C).k` for a constructor (`v` its variant).
+    fn field_proj(&mut self, ty: &Ty, v: Option<VariantId>, k: usize) -> bc::Proj {
+        match ty.kind() {
+            TyKind::Adt(r) if r.builtin == Some(BuiltinAdt::Tuple) => bc::Proj::Field(k),
+            TyKind::Adt(r) if r.builtin.is_none() => {
+                let name = self.type_name(r.id);
+                let ctor = v.map(|v| match &self.k.type_decls[r.id].kind {
+                    TypeDeclKind::Enum(vs) => sanitize(&vs[v].name),
+                    _ => String::new(),
+                });
+                bc::Proj::ConsField { ty: name, ctor, field: k }
+            }
+            _ => self.err(Code::Operation, format!("field projection of {ty:?}"), bc::Proj::Field(k)),
+        }
+    }
+
     fn place(&mut self, st: &mut BodyCx, p: &Place) -> bc::Place {
         match &p.kind {
             PlaceKind::Local(id) => bc::Place::var(&st.names[id.index()]),
-            PlaceKind::Projection(q, e) => {
-                let q = self.place(st, q);
+            PlaceKind::Projection(q0, e) => {
+                let q = self.place(st, q0);
                 match e {
                     ProjectionElem::Deref => q.proj(bc::Proj::Deref),
-                    ProjectionElem::Field(_, k) => q.proj(bc::Proj::Field(k.index())),
+                    ProjectionElem::Field(v, k) => {
+                        let p = self.field_proj(&q0.ty, *v, k.index());
+                        q.proj(p)
+                    }
                     _ => self.err(Code::ArraySlice, "index, subslice or metadata projection", q),
                 }
             }
@@ -1325,7 +1347,10 @@ impl<'k> Translator<'k> {
         let rp = bc::Place::var(&r);
         out.push(call(rp.clone()));
         let ok = match dest {
-            Some(d) => vec![bc::Stmt::Assign(d, bc::Rv::Op(bc::Op::Move(rp.proj(bc::Proj::Field(0)))))],
+            Some(d) => {
+                let ok = bc::Proj::ConsField { ty: RESULT.to_owned(), ctor: Some("Ok".to_owned()), field: 0 };
+                vec![bc::Stmt::Assign(d, bc::Rv::Op(bc::Op::Move(rp.proj(ok))))]
+            }
             None => vec![],
         };
         let unwind = self.unwind(st, on_unwind);

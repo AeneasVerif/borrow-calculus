@@ -15,7 +15,7 @@ inductive MutRead : Value → PathElems → Value → Prop where
       v = .box v₀ → P = .deref :: Q →
       MutRead v₀ Q v' → MutRead v P v'
   | derefMutBorrow : ∀ {v v_c v' : Value} {P Q : PathElems}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → P = .deref :: Q →
       MutRead v_c Q v' → MutRead v P v'
   | fakeMutLoan : ∀ {v v₀ v' : Value} {P Q : PathElems} {α : Option Lifetime},
@@ -23,17 +23,17 @@ inductive MutRead : Value → PathElems → Value → Prop where
       MutRead v₀ Q v' → MutRead v P v'
   | resLoan : ∀ {v v_c v' : Value} {P Q : PathElems}
       {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
-      {τ_p τ_f : BC.Value} {τs : List BC.Value},
+      {τ_p τ_f : BC.Ty} {τs : List BC.Ty},
       v = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs → P = .loan :: Q →
       MutRead v_c Q v' → MutRead v P v'
-  | virtualBottom : ∀ {v v₀ v' : Value} {P Q : PathElems} {τ : BC.Value},
+  | virtualBottom : ∀ {v v₀ v' : Value} {P Q : PathElems} {τ : BC.Ty},
       v = .bot (some v₀) τ → P = .bot :: Q →
       MutRead v₀ Q v' → MutRead v P v'
   | fieldTuple : ∀ {v v_i v' : Value} {vs : List Value} {i : Nat} {P Q : PathElems},
       v = .tuple vs → vs[i]? = some v_i → P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
   | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+      {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {i : Nat} {P Q : PathElems} {ηs ζ φ},
       v = .adt T n cons αs τs vs ηs ζ φ → vs[i]? = some v_i → P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'

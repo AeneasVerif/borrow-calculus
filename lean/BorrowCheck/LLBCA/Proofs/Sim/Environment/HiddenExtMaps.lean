@@ -25,13 +25,14 @@ def foldMap (σ : Lifetime → Lifetime) (f : List Lifetime × Option Lifetime) 
 mutual
 theorem Value.folds_substLifetimes (σ : Lifetime → Lifetime) :
     ∀ v : Value, (v.substLifetimes σ).folds = v.folds.map (foldMap σ)
-  | .lit .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. | .bot none _ => by
+  | .lit .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. | .bot none _ => by
       simp [Value.substLifetimes, Value.folds]
   | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .pinnedMutBorrow _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v)
   | .bot (some v) _ | .ifThenElse _ _ v _ _ => by
       simp only [Value.substLifetimes, Value.folds]
       exact Value.folds_substLifetimes σ v
@@ -55,13 +56,14 @@ end
 mutual
 theorem Value.folds_rename (ρ : Lifetime → Lifetime) :
     ∀ v : Value, (v.rename ρ).folds = v.folds.map (foldMap ρ)
-  | .lit .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. | .bot none _ => by
+  | .lit .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. | .bot none _ => by
       simp [Value.rename, Value.folds]
   | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .pinnedMutBorrow _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v)
   | .bot (some v) _ | .ifThenElse _ _ v _ _ => by
       simp only [Value.rename, Value.folds]
       exact Value.folds_rename ρ v
@@ -434,7 +436,7 @@ theorem Env.hctx_map_le {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω Ω' : 
     rw [hh, Finset.image_union, Finset.mem_union, Finset.mem_union, List.mem_toFinset,
       List.mem_map]
     simp only [Finset.mem_image, List.mem_toFinset]
-  refine ⟨fun c hc => .assum ?_, fun x hx => .mem fun hl => hx ((hlive x).mpr hl)⟩
+  refine ⟨fun c hc => .assum ?_, fun x hx => .dead rfl fun hl => hx ((hlive x).mpr hl)⟩
   obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc
   rcases Env.mem_hctx_constraints.mp hc₀ with hc₀ | ⟨hp, hs⟩
   · exact Env.mem_hctx_constraints.mpr (.inl (Finset.mem_image_of_mem _ hc₀))

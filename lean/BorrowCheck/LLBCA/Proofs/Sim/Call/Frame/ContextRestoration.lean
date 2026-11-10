@@ -27,7 +27,7 @@ private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ
       BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
   intro β hβ
   rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hm | hd
-  · exact Or.inr ⟨β, hm, BC.LftLe.refl rfl⟩
+  · exact Or.inr ⟨β, hm, BC.LftLe.refl⟩
   · exact Or.inl hd
 
 /-- Context transport needs no global frozen-set inclusion when each opaque
@@ -43,7 +43,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     intro x hx
     by_contra hn
     cases hΓ'.2 x hn with
-    | mem hd => exact hd hx
+    | dead hdeq hd => cases hdeq; exact hd hx
+    | emptyDead hdeq => cases hdeq
   have hHL' : ∀ {P w}, Read v P w → w.HiddenLive Γ' := fun hr η hη => hlive η (hhid hr η hη)
   have hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α := fun _ hd => hΓ'.lftDead hd
   cases v with
@@ -110,9 +111,18 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
           (fun hr => hhid (.derefMutBorrow rfl rfl hr))
           h.2.2.2.1).change_alpha (hHL := hHL' (.derefMutBorrow rfl rfl (.base rfl rfl)))
           (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
-        h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none =>
+          exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.1, trivial⟩
+      | some v =>
+          exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+            h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.1,
+            h.2.2.2.2.2.2.2.1.mono hΓ (fun η _ hl => hlive η hl),
+            h.2.2.2.2.2.2.2.2.1,
+            value_wf_restore hD hΓ hΓ' (fun hr => hvars (.deadMutBorrow rfl rfl hr))
+              (fun hr => hhid (.deadMutBorrow rfl rfl hr)) h.2.2.2.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
@@ -147,7 +157,14 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨hΓ.lftLe h.1, h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1, trivial⟩
+      | some v =>
+          exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1,
+            h.2.2.2.2.1.mono hΓ (fun η _ hl => hlive η hl), h.2.2.2.2.2.1,
+            value_wf_restore hD hΓ hΓ' (fun hr => hvars (.deadShrBorrow rfl rfl hr))
+              (fun hr => hhid (.deadShrBorrow rfl rfl hr)) h.2.2.2.2.2.2⟩
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
@@ -201,13 +218,13 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α := by
     intro α ha
     by_contra hn
-    cases hΓ'.2 α hn with
-    | mem hd => exact hd ha
+    exact (hΓ'.2 α hn).not_live ha
   have hlive' : ∀ α, BC.LftLive Γ' α → BC.LftLive Γ α := by
     intro α ha
     by_contra hn
     cases hΓ.2 α hn with
-    | mem hd => exact hd ha
+    | dead hdeq hd => cases hdeq; exact hd ha
+    | emptyDead hdeq => cases hdeq
   have hfresh' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live := fun x hx hl => hfresh x hx (hlive' x hl)
   have hΓh := Env.hctx_le_mono (Ω := Ω) hΓ hfresh hfresh'
   have hΓ'h := Env.hctx_le_mono (Ω := Ω) hΓ' hfresh' hfresh
@@ -320,12 +337,14 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro α ha
     by_contra hn
     cases hΓ.2 α hn with
-    | mem hd => exact hd ha
+    | dead hdeq hd => cases hdeq; exact hd ha
+    | emptyDead hdeq => cases hdeq
   have hlive : Γ.live ⊆ Γ'.live := by
     intro α ha
     by_contra hn
     cases hΓ'.2 α hn with
-    | mem hd => exact hd ha
+    | dead hdeq hd => cases hdeq; exact hd ha
+    | emptyDead hdeq => cases hdeq
   obtain ⟨hnd, hdisj, hnamed, hanchors⟩ := h.hiddenWf
   have hdisj' : (Env.consAnonList held Ω).hidden.toFinset ∩ Γ'.lifetimes = ∅ := by
     refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
@@ -467,15 +486,15 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze)
   have hl : ∀ α, BC.LftLive Γ_b α ↔ BC.LftLive Γ α :=
     fun α => lftCtx_le_live_iff h α
   have hback : BC.Ctx.Le Γ.freeze Γ :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
   refine ⟨⟨?_, ?_⟩, hcon, ?_⟩
   · intro c hc
-    have he := h.2.2 (some c.shorter) (some c.longer) (.assum hc)
+    have he := h.2.2 c.shorter c.longer (.assum hc)
     exact hback.lftLe he
   · intro α hn
-    exact .mem (fun ha => hn ((hl α).mpr ha))
+    exact .dead rfl (fun ha => hn ((hl α).mpr ha))
   · intro α hn
-    exact .mem (fun ha => hn ((hl α).mp ha))
+    exact .dead rfl (fun ha => hn ((hl α).mp ha))
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held

@@ -46,8 +46,8 @@ theorem Env.reach_subset_of_sources {Ω : Env} {Z Z' : Finset Lifetime}
 
 /-- Killing lifetimes that anchor nothing live keeps `prot`. -/
 theorem Env.prot_subset_killSet {Γ : LftCtx} {A : Finset Lifetime} {Ω : Env}
-    (hA : ∀ p ∈ Ω.anchors, p.1 ∈ Γ.live → p.1 ∈ (Γ.killSet A).live) :
-    Env.prot Γ Ω ⊆ Env.prot (Γ.killSet A) Ω :=
+    (hA : ∀ p ∈ Ω.anchors, p.1 ∈ Γ.live → p.1 ∈ (Γ.kill A).live) :
+    Env.prot Γ Ω ⊆ Env.prot (Γ.kill A) Ω :=
   Env.reach_subset_of_sources hA
 
 /-- `reach` maps along a lifetime substitution sending the sources into the new sources. -/
@@ -112,8 +112,8 @@ theorem Env.prot_subset_of_anchors_sub {Γ : LftCtx} {Ω Ω' : Env}
 /-- `hidden_pinned` survives killing lifetimes that anchor nothing live (twin:
     `Env.prot_subset_killSet`). -/
 theorem Env.HiddenPinned.killSet {Γ : LftCtx} {A : Finset Lifetime} {Ω : Env}
-    (hA : ∀ p ∈ Ω.anchors, p.1 ∈ Γ.live → p.1 ∈ (Γ.killSet A).live)
-    (h : Env.HiddenPinned Γ Ω) : Env.HiddenPinned (Γ.killSet A) Ω :=
+    (hA : ∀ p ∈ Ω.anchors, p.1 ∈ Γ.live → p.1 ∈ (Γ.kill A).live)
+    (h : Env.HiddenPinned Γ Ω) : Env.HiddenPinned (Γ.kill A) Ω :=
   fun x v hm => (h x v hm).trans (Env.prot_subset_killSet hA)
 
 

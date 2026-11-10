@@ -23,8 +23,8 @@ mutual
 /-- The number of mutable borrows `MB(…)` of a value that do not lie below a `⊥`. -/
 def Value.openMbCount : Value → Nat
   | .mutBorrow _ _ _ _ _ v => v.openMbCount + 1
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
-  | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .shrBorrow .. | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
   | .bot _ _ | .fnPtr .. => 0
   | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
@@ -55,7 +55,7 @@ theorem Values.openMbCount_set :
 
 /-- A pin along a pin path removes exactly one mutable borrow not below a `⊥`. -/
 theorem Write.openMbCount_pin {w w' nv : Value} {P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hw : Write w P nv w') (hnv : nv = .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) :
     Read w P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → w.PinAlong P →
       w'.openMbCount + 1 = w.openMbCount := by
@@ -66,7 +66,8 @@ theorem Write.openMbCount_pin {w w' nv : Value} {P : PathElems}
       have h := hr.det (.base rfl rfl)
       subst h
       simp [Value.openMbCount]
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       intro _ hpa
       subst hv hP
       obtain ⟨c, hc, -⟩ := Value.pinAlong_cons.mp hpa
@@ -119,7 +120,7 @@ private theorem sum_map_set' {f : BC.Binder × Value → Nat} :
       omega
 
 theorem EnvWrite.openMbCount_pin {Ω Ω' : Env} {π : Path} {b : BC.Binder} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hget : Ω.bindings[π.pos]? = some (b, root))
     (hr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
@@ -158,7 +159,7 @@ theorem Read.openMbCount_le {u x : Value} {R : PathElems} (hr : Read u R x)
     (hb : PathElem.bot ∉ R) : x.openMbCount ≤ u.openMbCount := by
   induction hr with
   | base hP hv => subst hv; exact le_rfl
-  | bot hv hP _ _ => subst hP; simp at hb
+  | bot hv hP _ _ | deadMutBorrow hv hP _ _ | deadShrBorrow hv hP _ _ => subst hP; simp at hb
   | var hv hP _ ih | derefBox hv hP _ ih | derefMutBorrow hv hP _ ih
   | cyclicMutBorrow hv hP _ ih | pinnedMutBorrow hv hP _ ih | virtualMutLoan hv hP _ ih
   | fakeMutLoan hv hP _ ih | shrLoan hv hP _ ih | activatedResBorrow hv hP _ ih
@@ -185,7 +186,8 @@ theorem Write.openMbCount_add {w w' nv old : Value} {P : PathElems} (hw : Write 
       have h := hr.det (.base rfl rfl)
       subst h
       omega
-  | bot hv hP _ _ _ => subst hP; simp at hb
+  | bot hv hP _ _ _ | deadMutBorrow hv hP _ _ _ | deadShrBorrow hv hP _ _ _ =>
+      subst hP; simp at hb
   | var hv hP hout _ ih | derefBox hv hP hout _ ih
   | pinnedMutBorrow hv hP hout _ ih | cyclicMutBorrow hv hP hout _ ih
   | virtualMutLoan hv hP hout _ ih | fakeMutLoan hv hP hout _ ih
@@ -212,8 +214,8 @@ theorem Write.openMbCount_add {w w' nv old : Value} {P : PathElems} (hw : Write 
 
 /-- **WRAP decreases the measure**: wrapping, off a `⊥`, a node with a mutable borrow off a `⊥`
     removes at least one open mutable borrow. -/
-theorem Write.openMbCount_wrap_lt {w w' u : Value} {P R : PathElems} {τ_b : BC.Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+theorem Write.openMbCount_wrap_lt {w w' u : Value} {P R : PathElems} {τ_b : BC.Ty}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value}
     (hw : Write w P (.bot (some u) τ_b) w') (hr : Read w P u) (hb : PathElem.bot ∉ P)
     (hR : Read u R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)) (hbR : PathElem.bot ∉ R) :
     w'.openMbCount < w.openMbCount := by
@@ -227,7 +229,7 @@ theorem Write.openMbCount_wrap_lt {w w' u : Value} {P R : PathElems} {τ_b : BC.
 /-- A mutable borrow obtained by a write strictly below a node was a mutable borrow with the
     same header. -/
 theorem Write.mutBorrow_cons_back {y nv : Value} {e : PathElem} {S : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Write y (e :: S) nv (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w₀, y = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
   cases h with
@@ -286,20 +288,20 @@ theorem Env.DeadVisiblePinnedP.write_invisible {A : Lifetime → Prop} {Ω Ω' :
     recursion of `Forgettable` (structural steps and fake-mutable / shared loan contents). -/
 def Value.BotRegionAlong (D : BC.DeclCtx) (root : Value) (P : PathElems) : Prop :=
   ∃ (Q₀ Q R : PathElems) (k : Nat) (T : String) (n : Nat) (αs? : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (T_d : BC.TypeDecl)
-    (f u : Value) (τk A : BC.Value),
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (T_d : BC.TypeDecl)
+    (f u : Value) (τk A : BC.Ty),
     P = Q₀ ++ .field k :: (Q ++ R) ∧
     Read root Q₀ (.adt T n false αs? τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
     vs[k]? = some f ∧
-    (T_d.fieldTypes n ((αs?.map Prod.fst).getD []) τs (ηs.map some))[k]? = some τk ∧
-    BC.Value.StructAt τk (PathElems.toBCS Q) (.bot A) ∧
+    (T_d.fieldTypesExists n ((αs?.map Prod.fst).getD []) τs (ηs.map some))[k]? = some τk ∧
+    BC.Ty.StructAt τk (PathElems.toBCS Q) (.bot A) ∧
     Read f Q u ∧ f.StructAlong Q ∧ u.ForgetRecAlong R
 
 /-- **The pin premise at a `⊥` region** (D1, `reports/bc3-hcs-design-v17.md` §3.1 step 3): a dead
     mutable borrow at a `⊥` region of a well-formed value has its content typed at its promise. -/
 theorem Value.WellFormed.pinPremise_of_botRegionAlong {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {root : Value}
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hwf : root.WellFormed D Δ Γ Α allowDead)
     (hr : Read root P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hreg : root.BotRegionAlong D P) : BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p := by
@@ -344,7 +346,7 @@ theorem Env.FoldPassStep.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     content is typed at its promise, is a step of the pass that removes one mutable borrow. -/
 theorem fold_pass_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : Lifetime → Prop}
     {Ω : Env} {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hinv : Env.SimInvariant D Δ Γ₀ [] Ω) (hdvp : Env.DeadVisiblePinnedP A Ω)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
@@ -381,7 +383,7 @@ theorem HideCtx.not_frozen_of_hidden {Γ : BC.LftCtx} {γs : List Lifetime} {Ω 
     pinnable path enters no variable payload, since `var_frozen` would freeze `α₀`). -/
 theorem fold_pass_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     {Ω : Env} (hh : HideCtx Γ γs) (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hpin : Ω.PinnablePath α₀ π_b) :
     ∃ x root, Ω.bindings[π_b.pos]? = some (.named x, root) ∧
@@ -408,7 +410,7 @@ theorem fold_pass_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
     hidden after the fold (hidden in `Ω` or in `γ⃗`). The fold adds no anchor pair, so this is
     `a ∈ prot(kill(Γ, γ⃗), Ω')` computed before the fold. -/
 def Env.ProtAfterHide (Γ : BC.LftCtx) (γs : List Lifetime) (Ω : Env) (a : Lifetime) : Prop :=
-  ∃ ζ ∈ (Γ.killSet γs.toFinset).live, Relation.TransGen
+  ∃ ζ ∈ (Γ.kill γs.toFinset).live, Relation.TransGen
     (fun ζ η => (ζ, η) ∈ Ω.anchors ∧ (η ∈ Ω.hidden ∨ η ∈ γs)) ζ a
 
 theorem Env.protAfterHide_congr {Γ : BC.LftCtx} {γs : List Lifetime} {Ω Ω' : Env}
@@ -424,7 +426,7 @@ theorem Env.protAfterHide_congr {Γ : BC.LftCtx} {γs : List Lifetime} {Ω Ω' :
 theorem fold_pass_lost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     {Ω : Env} (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hnv : ¬ Ω.VisiblePath π_b) (hpin : Ω.PinnablePath α₀ π_b) (hout : Ω.OutsideCurFrame π_b)
@@ -448,10 +450,10 @@ theorem fold_pass_lost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
 theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
-    (hend : BC.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hA : A α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b)
@@ -480,9 +482,9 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
 theorem fold_pass_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
-    (hend : BC.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hA : A α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b) (hpin : Ω.PinnablePath α₀ π_b) :
     ∃ Ω', Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount := by
@@ -492,12 +494,12 @@ theorem fold_pass_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
   by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
   · -- current frame: the endable evidence of BC's `endable(Γ, Ω)`, carried from the root
     have hh₀ : HideCtx (hideBase Γ γs) [] := ⟨by simp, by simp, fun _ _ _ => by simp⟩
-    have hall₀ : BC.Endable D Δ.toBC (hideBase Γ γs) Ω.toBC := fun q hq =>
-      BC.Value.Endable.of_ctxLe hh.ctxLe_base hh.ctxLe_of_base (hend q hq)
+    have hall₀ : BC.Env.Endable D Δ.toBC (hideBase Γ γs) Ω.toBC := fun x τ hq =>
+      BC.Ty.Endable.of_ctxLe hh.ctxLe_base hh.ctxLe_of_base (hend x τ hq)
     have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
     have hρ : EnvRead Ω ⟨π_b.pos, []⟩ root := .base hl (.base rfl rfl)
     have hk := hinv.mutBorrow_killSetW_of_visible hh₀ hall₀ hρ
-      ⟨x, root, hget, Value.visibleAlong_nil root⟩ hcur (by simp) hrr .empty
+      ⟨x, root, hget, Value.visibleAlong_nil root⟩ hcur (by simp) hrr (.emptyDead rfl)
     rw [List.toFinset_nil, BC.LftCtx.killSet_empty] at hk
     exact fold_pass_pin hinv hdvp hget hrr hpa hnv hk
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
@@ -534,9 +536,9 @@ theorem fold_pass_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
 theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
-    (hend : BC.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC) (hdvp : Env.DeadVisiblePinnedP A Ω)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hA : A α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b) (hpin : Ω.PinnablePath α₀ π_b)
     (hnU : ¬ ∀ π_U v, Place (hideBase Γ γs) Ω p .mut v π_U → ∃ S : PathElems, π_b = π_U ++ S) :
@@ -549,7 +551,7 @@ theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
         hnp hnv hpin (by simp) hnU
       rcases hcase with hlt | ⟨τ_p', w', hr', hnv', hpin'⟩
       · exact ⟨Ω_n, hstep, hlt⟩
-      · have hend' : BC.Endable D Δ.toBC Γ Ω_n.toBC := by rw [hstep.2.2.1]; exact hend
+      · have hend' : BC.Env.Endable D Δ.toBC Γ Ω_n.toBC := by rw [hstep.2.2.1]; exact hend
         have hAh' : ∀ a, A a → a ∈ γs ∨ a ∈ Ω_n.hidden := by
           rw [hstep.2.2.2.2.1]; exact hAh
         have hnp' : ¬ Ω_n.ProtAfterHide Γ γs α₀ := by
@@ -564,7 +566,7 @@ theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
 theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) (A : Lifetime → Prop) (p : BC.Place) :
     ∀ (n : Nat) (Ω : Env), Ω.openMbCount = n →
-      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Endable D Δ.toBC Γ Ω.toBC →
+      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Env.Endable D Δ.toBC Γ Ω.toBC →
       Env.DeadVisiblePinnedP A Ω → (∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) →
       ∃ Ω₁, Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω₁ ∧
         Ω₁.FoldPassDone (fun a => A a ∧ ¬ Ω₁.ProtAfterHide Γ γs a)
@@ -583,7 +585,7 @@ theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : L
       (fun h => by
         obtain ⟨π_U, v, hpl, hn⟩ := hnU
         exact hn (h π_U v hpl))
-    have hend' : BC.Endable D Δ.toBC Γ Ω'.toBC := by rw [hstep.2.2.1]; exact hend
+    have hend' : BC.Env.Endable D Δ.toBC Γ Ω'.toBC := by rw [hstep.2.2.1]; exact hend
     have hAh' : ∀ a, A a → a ∈ γs ∨ a ∈ Ω'.hidden := by rw [hstep.2.2.2.2.1]; exact hAh
     obtain ⟨Ω₁, hstep₁, hdone₁⟩ :=
       ih _ (hn ▸ hlt) Ω' rfl hstep.2.1 hend' hstep.2.2.2.1 hAh'

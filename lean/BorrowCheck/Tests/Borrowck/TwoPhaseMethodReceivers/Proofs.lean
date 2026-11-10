@@ -45,9 +45,9 @@ theorem borrowChecks_main' (ext : Externals) :
   -- deref, *a, and does not try the last one)
   bc_fresh '_23
   bc_constraint '_23 '_19
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.shrBorrowBorrow (α := ⟨"_19"⟩) (β := ⟨"_23"⟩)
-    (p := ⟨"a", [.deref, .field 0]⟩) (P := []) rfl ?hp ?hlive ?hge ?hP ?hvalid rfl rfl)
+    (p := ⟨"a", [.deref, .consField "Foo" 0 0]⟩) (P := []) rfl ?hp ?hlive ?hge ?hP ?hvalid rfl)
   case hp => bc_solve
   case hlive => bc_solve
   case hge => bc_solve
@@ -78,7 +78,8 @@ theorem borrowChecks_method' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_method' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_method' ext
 
 end BorrowCheck.Tests.Borrowck.TwoPhaseMethodReceivers

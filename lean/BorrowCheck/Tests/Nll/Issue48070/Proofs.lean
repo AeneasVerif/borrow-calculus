@@ -131,7 +131,8 @@ theorem borrowChecks_emit' (ext : Externals) :
   bc_unfold self                -- *self : Foo into its constructor
   bc_run                        -- (*self).0 += 1 with the overflow check
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_twiddle' ext, borrowChecks_twaddle' ext, borrowChecks_emit' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_twiddle' ext, borrowChecks_twaddle' ext, borrowChecks_emit' ext
 
 end BorrowCheck.Tests.Nll.Issue48070

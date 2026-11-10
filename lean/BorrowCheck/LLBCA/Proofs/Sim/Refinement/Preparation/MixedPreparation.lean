@@ -170,7 +170,7 @@ theorem MatchPreparation.of_snapshotTables
     when retained current annotations and constructor flags change. -/
 theorem MatchPreparation.shared_observation_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {v : Value} {σ : BC.Value}
+    {π : Path} {v : Value} {σ : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
@@ -208,7 +208,7 @@ theorem PlaceEval.prepare_shared_constructor
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option AdtHeader} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
+    {τs τs' : List BC.Ty} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
@@ -216,7 +216,7 @@ theorem PlaceEval.prepare_shared_constructor
     ∃ Ω₁ w,
       MatchPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hex hs
@@ -242,7 +242,7 @@ theorem MatchPreparation.findVarPos_eq
 theorem MatchPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (hk : ∀ γ, k ≠ .deref γ)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
@@ -265,7 +265,7 @@ theorem MatchPreparation.place_adt
 theorem MatchPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ : BC.Value} {α : Option Lifetime}
+    {τ₀ τ : BC.Ty} {α : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -279,13 +279,13 @@ theorem MatchPreparation.shared_spine
   | initial h => exact h.shared_spine hr hs
   | @cyclic source target h =>
       obtain ⟨hr', hs'⟩ := h.shared_spine hr hs
-      exact ⟨τ₀, hr', hs', .refl rfl⟩
+      exact ⟨τ₀, hr', hs', .refl⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hinv₁ := h₁.refinement.preserves hinv
       obtain ⟨η₁, hr₁, hs₁, hb₁⟩ := ih₁ hinv hr hs
       obtain ⟨η₂, hr₂, hs₂, hb₂⟩ := ih₂ hinv₁ hr₁ hs₁
       rw [h₁.refinement.hctx_eq hinv.core.wellFormedAndLive.declsWf] at hb₂
-      exact ⟨η₂, hr₂, hs₂, BC.SubtypeM.transRule hb₂ hb₁⟩
+      exact ⟨η₂, hr₂, hs₂, BC.SubtypeM.trans hb₂ hb₁⟩
 
 /-- Transport the original selected write through any finite mixed preparation.
     The leaf is fixed for the entire induction; outputs have exactly the
@@ -293,7 +293,7 @@ theorem MatchPreparation.shared_spine
 theorem MatchPreparation.write_current_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ : BC.Value} {α : Option Lifetime} {new : Value}
+    {τ₀ τ : BC.Ty} {α : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -328,9 +328,9 @@ theorem MatchPreparation.write_current_image
 theorem MatchPreparation.finish_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
@@ -338,10 +338,10 @@ theorem MatchPreparation.finish_constructor
     (hs : ∀ root, Ω.lookup π.pos = some root →
       CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
-    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hex : T_d.ctorExists c = [])
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω₁) η τ')
     (hchosen : ∀ η,
@@ -361,7 +361,7 @@ theorem MatchPreparation.finish_constructor
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hinv.core.wellFormedAndLive.declsWf hT hc hex hwr
+      hready hacc hT hc hex hwr
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc⟩
 
 end BorrowCheck.LLBCA

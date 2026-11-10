@@ -29,6 +29,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .fakeMutLoan _ v => v.BorrowBound R
   | .shrLoan _ _ _ v => v.BorrowBound R
   | .bot (some v) _ => v.BorrowBound R
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.BorrowBound R
   | _ => True
 
 def Values.BorrowBound (R : LoanId → LoanId → Prop) : List Value → Prop
@@ -59,7 +60,9 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
   | virtualMutLoan hv hP hr ih
   | fakeMutLoan hv hP hr ih
   | shrLoan hv hP hr ih
-  | bot hv hP hr ih =>
+  | bot hv hP hr ih
+  | deadMutBorrow hv hP hr ih
+  | deadShrBorrow hv hP hr ih =>
       subst hv
       exact ih h
   | derefMutBorrow hv hP hr ih
@@ -188,11 +191,15 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro vis ℓ α v ih h
     exact ih (fun hr => h (.shrLoan rfl rfl hr))
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c h
-    trivial
+    intro α τ_p_0 τ_p τ_c_0 τ_c v ih h
+    cases v with
+    | none => trivial
+    | some v => exact ih v rfl (fun hr => h (.deadMutBorrow rfl rfl hr))
   case deadShrBorrow =>
-    intro α τ₀ τ h
-    trivial
+    intro α τ₀ τ v ih h
+    cases v with
+    | none => trivial
+    | some v => exact ih v rfl (fun hr => h (.deadShrBorrow rfl rfl hr))
   case bot =>
     intro v τ ih h
     cases v with
@@ -303,7 +310,9 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
   | virtualMutLoan hv hP hout hw ih
   | fakeMutLoan hv hP hout hw ih
   | shrLoan hv hP hout hw ih
-  | bot hv hP hout hw ih =>
+  | bot hv hP hout hw ih
+  | deadMutBorrow hv hP hout hw ih
+  | deadShrBorrow hv hP hout hw ih =>
       subst hv
       subst hP
       subst hout
@@ -420,16 +429,20 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case cyclicMutBorrow => intros; subst_vars; assumption
   case pinnedMutBorrow => intros; subst_vars; assumption
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hs ht hge hp hc hb
     subst source
     subst target
-    trivial
+    cases v? with
+    | none => trivial
+    | some w => exact hb
   case shrBorrow => intros; subst_vars; trivial
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ' hs ht hge hview hb
+    intro Α Λ source target α β τ₀ τ τ' v? hs ht hge hview hb
     subst source
     subst target
-    trivial
+    cases v? with
+    | none => trivial
+    | some w => exact hb
   case mutLoan => intros; subst_vars; trivial
   case cyclicMutLoan => intros; subst_vars; trivial
   case virtualMutLoan => intros; subst_vars; apply_assumption; assumption
@@ -462,9 +475,12 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · assumption
     · assumption
     · assumption
-  case bot => intros; subst_vars; apply_assumption; assumption
+  case bot | mutBorrowDeadRight | shrBorrowDeadRight =>
+    intros; subst_vars; apply_assumption; assumption
   case botBotEmpty => intros; subst_vars; trivial
   case botBotValue => intros; subst_vars; apply_assumption; assumption
+  case deadMutBorrowValue => intros; subst_vars; apply_assumption; assumption
+  case deadShrBorrowValue => intros; subst_vars; apply_assumption; assumption
   case virtualMutLoanRight => intros; subst_vars; apply_assumption; assumption
   case fakeMutLoanRight => intros; subst_vars; apply_assumption; assumption
   case shrLoanRight => intros; subst_vars; apply_assumption; assumption

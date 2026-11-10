@@ -166,7 +166,7 @@ theorem EvalStmt.env_eq {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       cases h
       rw [hw.2]
       cases hinit with
-      | init _ _ _ _ _ _ _ _ _ _ _ halloc _ =>
+      | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ =>
           obtain ⟨bs, hbs, he⟩ := AllocFrame.env halloc
           exact PopFrame.env hpop bs _ ((ih _ _ rfl).trans he) hbs
   | callBodyStop _ _ _ _ hstop _ =>
@@ -185,7 +185,7 @@ theorem EvalStmt.env_eq {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       cases h
       rw [hw.2]
       cases hinit with
-      | init _ _ _ _ _ _ _ _ _ _ _ halloc _ =>
+      | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ =>
           obtain ⟨bs, hbs, he⟩ := AllocFrame.env halloc
           exact PopFrame.env hpop bs _ ((ih _ _ rfl).trans he) hbs
   | callPtrBodyStop _ _ _ _ _ _ hstop _ =>

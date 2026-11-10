@@ -88,7 +88,7 @@ inductive Loc (Ω_l : Env) (Ω_r : LLBC.Env) (σ : IdSubst) :
       ρ' = ρ ++ [LLBC.PathElem.deref] →
       Loc Ω_l Ω_r σ ρ' π
   | cyclicMutBorrow : ∀ {ρ ρ' : LLBC.Path} {π : Path} {ℓ : LLBC.LoanId}
-      {τ : BC.Value} {v : LLBC.Value},
+      {τ : BC.Ty} {v : LLBC.Value},
       LLBC.EnvRead Ω_r ρ (.cyclicMutBorrow ℓ τ v) → σ.loan ℓ = some π →
       ρ' = ρ ++ [LLBC.PathElem.cycle] →
       Loc Ω_l Ω_r σ ρ' π
@@ -132,13 +132,13 @@ inductive InPlace (Ω_r : LLBC.Env) : LLBC.Path → PathElems → LLBC.Path → 
       InPlace Ω_r ρ Pi ρ'
   /-- InPlace-MutableLoan -/
   | mutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {Pi : PathElems} {ℓ : LLBC.LoanId}
-      {τ : BC.Value} {w : LLBC.Value},
+      {τ : BC.Ty} {w : LLBC.Value},
       LLBC.EnvRead Ω_r ρ (.mutLoan ℓ τ) → LLBC.EnvRead Ω_r ρ_b (.mutBorrow ℓ w) →
       InPlace Ω_r (ρ_b ++ [LLBC.PathElem.deref]) Pi ρ' →
       InPlace Ω_r ρ Pi ρ'
   /-- InPlace-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {Pi : PathElems} {ℓ : LLBC.LoanId}
-      {τ τ_b : BC.Value} {w : LLBC.Value},
+      {τ τ_b : BC.Ty} {w : LLBC.Value},
       LLBC.EnvRead Ω_r ρ (.cyclicMutLoan ℓ τ) →
       LLBC.EnvRead Ω_r ρ_b (.cyclicMutBorrow ℓ τ_b w) →
       InPlace Ω_r (ρ_b ++ [LLBC.PathElem.cycle]) Pi ρ' →

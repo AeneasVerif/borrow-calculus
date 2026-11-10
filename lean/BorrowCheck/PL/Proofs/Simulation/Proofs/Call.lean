@@ -47,19 +47,30 @@ theorem updAll_vals {s : Finset BlockId} : ∀ {H : Heap} {χs : List BlockId} {
   | _, [], _, hH, _, i, w, h => hH i w h
   | _, _ :: _, [], hH, _, i, w, h => hH i w h
 
-theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
-    {b : BC.Block}
+/-- The core of `CallInit.sim`, for any instantiation `σ_c` of the callee: the
+    operands evaluate in PL to values compatible with the instantiated inputs, and
+    the PL frame allocation of the instantiated callee frame is related to the
+    LLBC callee frame. -/
+theorem CallInit.simInst {S : State} {Ω Ω_m : LLBC.Env} {f_d : BC.FunDecl}
+    {ops : List BC.Operand} {vs vs' : List LLBC.Value} {σ_c : BC.Subst}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
-    (hinit : LLBC.CallInit D Ω f αs τs ops b Ω_e) :
-    ∃ S_e, PL.CallInit D S f αs τs ops S_e b ∧
-      EnvInv D Ω_e ∧ S_e.Closed ∧ ∃ σ : IdSubst, Separated S_e.env Ω_e σ ∧
-        ∀ n, EnvRel D S_e.heap Ω_e σ n S_e.env Ω_e := by
-  cases hinit with
-  | init hf hαs hτs hops hsub hinputs hσ hcomp hΩe hb =>
-  rename_i Ω_m f_d vs vs' σ_c
-  subst hσ hΩe hb
+    (hops : LLBC.EvalOps D Ω ops vs Ω_m)
+    (hsub : LLBC.Subtype Ω_m.loanSet (.tuple vs) (.tuple vs'))
+    (hinputs : vs'.length = f_d.inputs.length)
+    (hcomp : ∀ k (hk : k < vs'.length), vs'[k].Compatible D (f_d.inputs[k].2.subst σ_c)) :
+    ∃ (S_e : State) (vs_l : List Value) (hops_l : ops.length = vs_l.length)
+      (hinputs_l : vs_l.length = f_d.inputs.length),
+      (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs_l[k]) ∧
+      (∀ k (hk : k < ops.length), vs_l[k].Compatible D (f_d.inputs[k].2.subst σ_c)) ∧
+      AllocFrame S (((BC.outVar, Value.bot (f_d.output.subst σ_c)) ::
+        (f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2)) ++
+        f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst σ_c)))) :
+          List (String × Value)).reverse S_e ∧
+      EnvInv D ((LLBC.FunDecl.envCall f_d σ_c vs').pushCallFrame Ω_m) ∧ S_e.Closed ∧
+      ∃ σ : IdSubst, Separated S_e.env ((LLBC.FunDecl.envCall f_d σ_c vs').pushCallFrame Ω_m) σ ∧
+        ∀ n, EnvRel D S_e.heap ((LLBC.FunDecl.envCall f_d σ_c vs').pushCallFrame Ω_m) σ n
+          S_e.env ((LLBC.FunDecl.envCall f_d σ_c vs').pushCallFrame Ω_m) := by
   obtain ⟨tmp, htmp⟩ := fresh_string (opsVars ops)
   have hvs : vs.length = ops.length := by
     cases hops with
@@ -96,12 +107,12 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     simp [hinputs]
   have hb' : φs.reverse.length = ws'.reverse.length := by simp [hφlen']
   obtain ⟨henv₁, hsep₁, hrel₁⟩ := insert_inv (o := BC.outVar)
-    (τ_o := f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs)) hx hb' hn hψ
+    (τ_o := f_d.output.subst σ_c) hx hb' hn hψ
   have hψφ : ψ ∉ φs := fun hm => hψ ((mem_dom_updAll (hφlen'.trans hlen'.symm)).mpr (.inr hm))
   have hbind₁ : ∀ x i, EnvElem.binding x i ∈ topRl (f_d.inputs.map Prod.fst).reverse φs.reverse ++
       .binding BC.outVar ψ :: .frame :: S.env →
       i ∈ ((updAll S.heap φs vs_l).update ψ
-        (.value (.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))))).dom := by
+        (.value (.bot (f_d.output.subst σ_c)))).dom := by
     intro x i hm
     refine Heap.mem_dom_update.mpr ?_
     simp only [List.mem_append, List.mem_cons] at hm
@@ -119,16 +130,16 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
   have hn₁ := NInv.of henv₁ hsep₁ hrel₁ hbind₁
   -- the locals
   obtain ⟨χs, hχl, hχnd, hχfr⟩ := fresh_blocks ((updAll S.heap φs vs_l).update ψ
-    (.value (.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))))).dom f_d.locals.length
+    (.value (.bot (f_d.output.subst σ_c)))).dom f_d.locals.length
   obtain ⟨σ₂, hn₂⟩ := pushLocals (f_d.locals.map
-    (fun p => (p.1, p.2.subst (LLBC.FunDecl.callSubst f_d αs τs)))) χs (by simp [hχl]) hχnd hχfr hn₁
+    (fun p => (p.1, p.2.subst σ_c))) χs (by simp [hχl]) hχnd hχfr hn₁
   -- the LLBC environment
   have hΩ : LLBC.Env.mk (((f_d.locals.map (fun p => (p.1, p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs)))).map (fun p =>
+      σ_c))).map (fun p =>
         LLBC.EnvElem.binding (.named p.1) (.bot p.2))).reverse ++
       (newE (f_d.inputs.map Prod.fst).reverse ws'.reverse BC.outVar
-        (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs)) Ω_m.elems).elems) =
-      (LLBC.FunDecl.envCall f_d (LLBC.FunDecl.callSubst f_d αs τs) ws').pushCallFrame Ω_m := by
+        (f_d.output.subst σ_c) Ω_m.elems).elems) =
+      (LLBC.FunDecl.envCall f_d σ_c ws').pushCallFrame Ω_m := by
     have hz := zip_reverse_eq (l := f_d.inputs.map Prod.fst) (m := ws') (by simp [hinputs])
     simp only [newE, topR, LLBC.FunDecl.envCall, LLBC.Env.pushCallFrame, hz, List.map_map,
       List.map_reverse, List.append_assoc, List.zip_map_left, List.singleton_append]
@@ -139,20 +150,20 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     simp only [List.map_map]
     exact List.map_snd_zip (by omega)
   have hQ : (f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs))))).map Prod.snd =
-      (f_d.locals.map (fun p => (p.1, p.2.subst (LLBC.FunDecl.callSubst f_d αs τs)))).map
+      σ_c)))).map Prod.snd =
+      (f_d.locals.map (fun p => (p.1, p.2.subst σ_c))).map
         (fun p => Value.bot p.2) := by
     simp [List.map_map]
-  have hvars : ((BC.outVar, Value.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))) ::
+  have hvars : ((BC.outVar, Value.bot (f_d.output.subst σ_c)) ::
       (f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2)) ++
-      f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst (LLBC.FunDecl.callSubst f_d αs τs))))).reverse =
+      f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst σ_c)))).reverse =
       (f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-        (LLBC.FunDecl.callSubst f_d αs τs))))).reverse ++
+        σ_c)))).reverse ++
       (((f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2))).reverse ++
-        [(BC.outVar, Value.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs)))]) := by
+        [(BC.outVar, Value.bot (f_d.output.subst σ_c))]) := by
     simp
   have hH₁dom : ∀ i, i ∈ S.heap.dom → i ∈ ((updAll S.heap φs vs_l).update ψ
-      (.value (.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))))).dom :=
+      (.value (.bot (f_d.output.subst σ_c)))).dom :=
     fun i hi => Heap.mem_dom_update.mpr (.inr (hvi'.mem_dom hi))
   have hids_nd : (χs.reverse ++ (φs.reverse ++ [ψ])).Nodup := by
     refine List.nodup_append.mpr ⟨List.nodup_reverse.mpr hχnd, List.nodup_append.mpr
@@ -175,12 +186,12 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
         exact hψ (hvi'.mem_dom hm)
   have hal := allocFrame_build S.heap S.env
     ((f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs))))).reverse ++
+      σ_c)))).reverse ++
       (((f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2))).reverse ++
-        [(BC.outVar, Value.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs)))]))
+        [(BC.outVar, Value.bot (f_d.output.subst σ_c))]))
     (χs.reverse ++ (φs.reverse ++ [ψ])) (by simp; omega) hids_nd hids_fr
   have hlenQ : (f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs))))).reverse.length = χs.reverse.length := by simp [hχl]
+      σ_c)))).reverse.length = χs.reverse.length := by simp [hχl]
   have hlenP : ((f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2))).reverse.length =
       φs.reverse.length := by simp; omega
   rw [allocH_append _ _ _ hlenQ, allocH_append _ _ _ hlenP, allocE_append _ _ _ hlenQ,
@@ -190,20 +201,20 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
   rw [hsingle, allocH_rev (P := (f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2))) (φs := φs) _
       (by simp; omega), hsnd, updAll_update_comm _ _ _ _ hψφ,
     allocH_rev (P := f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs))))) (φs := χs) _ (by simp [hχl]), hQ] at hal
+      σ_c)))) (φs := χs) _ (by simp [hχl]), hQ] at hal
   have hPL : ((f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-        (LLBC.FunDecl.callSubst f_d αs τs))))).reverse.zip χs.reverse).map
+        σ_c)))).reverse.zip χs.reverse).map
         (fun p => EnvElem.binding p.1.1 p.2) ++
       ((((f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2))).reverse.zip φs.reverse).map
         (fun p => EnvElem.binding p.1.1 p.2) ++
         allocE S.env [(BC.outVar, Value.bot (f_d.output.subst
-          (LLBC.FunDecl.callSubst f_d αs τs)))] [ψ]) =
-      (((f_d.locals.map (fun p => (p.1, p.2.subst (LLBC.FunDecl.callSubst f_d αs τs)))).zip
+          σ_c))] [ψ]) =
+      (((f_d.locals.map (fun p => (p.1, p.2.subst σ_c))).zip
         χs).map (fun p => EnvElem.binding p.1.1 p.2)).reverse ++
       (topRl (f_d.inputs.map Prod.fst).reverse φs.reverse ++
         .binding BC.outVar ψ :: .frame :: S.env) := by
     have hzQ := zip_reverse_eq (l := f_d.locals.map (fun p => (p.1, Value.bot (p.2.subst
-      (LLBC.FunDecl.callSubst f_d αs τs))))) (m := χs) (by simp [hχl])
+      σ_c)))) (m := χs) (by simp [hχl])
     have hzP := zip_reverse_eq (l := (f_d.inputs.zip vs_l).map (fun p => (p.1.1, p.2)))
       (m := φs) (by simp; omega)
     have hzX := zip_reverse_eq (l := f_d.inputs.map Prod.fst) (m := φs) (by simp; omega)
@@ -214,7 +225,7 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     rfl
   rw [hPL] at hal
   have hcompl : ∀ k (hk : k < vs_l.length), vs_l[k].Compatible D
-      ((f_d.inputs[k]'(by omega)).2.subst (LLBC.FunDecl.callSubst f_d αs τs)) := by
+      ((f_d.inputs[k]'(by omega)).2.subst σ_c) := by
     intro k hk
     obtain ⟨τ_l, τ_r, h₁, h₂, hc⟩ := (hroots k (by omega)).1
     obtain ⟨τ_v, hτv, hc₂⟩ := hcomp k (by omega)
@@ -223,14 +234,14 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     cases hτv'
     exact ⟨τ_l, h₁, .trans hc hc₂⟩
   have hdom : S.heap.dom ⊆ (updAll ((updAll S.heap φs vs_l).update ψ
-      (.value (.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))))) χs
-      ((f_d.locals.map (fun p => (p.1, p.2.subst (LLBC.FunDecl.callSubst f_d αs τs)))).map
+      (.value (.bot (f_d.output.subst σ_c)))) χs
+      ((f_d.locals.map (fun p => (p.1, p.2.subst σ_c))).map
         (fun p => Value.bot p.2))).dom := by
     intro i hi
     exact (mem_dom_updAll (by simp [hχl])).mpr (.inl (hH₁dom i hi))
   have hvals : ∀ i w, (updAll ((updAll S.heap φs vs_l).update ψ
-      (.value (.bot (f_d.output.subst (LLBC.FunDecl.callSubst f_d αs τs))))) χs
-      ((f_d.locals.map (fun p => (p.1, p.2.subst (LLBC.FunDecl.callSubst f_d αs τs)))).map
+      (.value (.bot (f_d.output.subst σ_c)))) χs
+      ((f_d.locals.map (fun p => (p.1, p.2.subst σ_c))).map
         (fun p => Value.bot p.2))).lookup i = some (.value w) → w.ids ⊆ S.heap.dom := by
     refine updAll_vals (fun j u hj => ?_) (fun u hu => ?_)
     · by_cases hjψ : j = ψ
@@ -242,13 +253,27 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
         exact hvi'.vals j u hj
     · obtain ⟨p, _, rfl⟩ := List.mem_map.mp hu
       simp [Value.ids]
-  refine ⟨_, .init hf rfl rfl hαs hτs (by omega) (by omega) (fun k hk => hev k hk (by omega)) rfl
-    hcompl rfl (by
-      rw [show BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs =
-        LLBC.FunDecl.callSubst f_d αs τs from rfl, hvars]
-      exact hal) rfl, ?_⟩
+  rw [← hvars] at hal
+  refine ⟨_, vs_l, by omega, by omega, fun k hk => hev k hk (by omega),
+    fun k hk => hcompl k (by omega), hal, ?_⟩
   rw [← hΩ]
   exact ⟨hn₂.env, ⟨hn₂.bind, fun i w hw => (hvals i w hw).trans hdom⟩, σ₂, hn₂.sep, hn₂.rel⟩
+
+theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
+    {b : BC.Block}
+    (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
+      ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
+    (hinit : LLBC.CallInit D Ω f αs τs ops b Ω_e) :
+    ∃ S_e, PL.CallInit D S f αs τs ops S_e b ∧
+      EnvInv D Ω_e ∧ S_e.Closed ∧ ∃ σ : IdSubst, Separated S_e.env Ω_e σ ∧
+        ∀ n, EnvRel D S_e.heap Ω_e σ n S_e.env Ω_e := by
+  cases hinit with
+  | init hf hαs hτs hops hsub hinputs hσ hcomp hΩe hb =>
+  subst hσ hΩe hb
+  obtain ⟨S_e, vs_l, hops_l, hinputs_l, hev, hcompl, hal, hrest⟩ :=
+    CallInit.simInst hinv hops hsub hinputs hcomp
+  exact ⟨S_e, .init hf rfl rfl hαs hτs rfl hops_l hinputs_l hev rfl hcompl rfl hal rfl, hrest⟩
 
 end BorrowCheck.PL.Sim
 

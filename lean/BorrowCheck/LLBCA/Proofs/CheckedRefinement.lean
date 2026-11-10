@@ -74,7 +74,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       i < Ω.curFrame.bindings.length →
       DirectRefine D Δ Γ Ω Ω'
   | initial : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
-      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
       {α : Option Lifetime},
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
@@ -85,7 +85,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
   | current : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
-      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty}
       {α : Option Lifetime},
       Ω.lookup i = some v →
       CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →

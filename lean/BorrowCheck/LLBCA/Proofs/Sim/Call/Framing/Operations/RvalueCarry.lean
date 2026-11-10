@@ -70,7 +70,7 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
 theorem EvalRv.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : EvalRv D Δ Γ Ω rv v Ω') : ∀ a ∈ (Env.consAnon v Ω').hidden, a ∈ Ω.hidden := by
-  have hlit : ∀ {E E' : Env} {u : Value} {q : Option (SymbolId × Bool)}
+  have hlit : ∀ {E E' : Env} {u : Value} {q : Option (SymbolicId × Bool)}
       {lv : Literal} {o : BC.Operand},
       EvalOp D Δ Γ E o u E' → ∀ a ∈ (Env.consAnon (.lit q lv) E').hidden, a ∈ E.hidden := by
     intro E E' u q lv o ho a ha
@@ -78,7 +78,7 @@ theorem EvalRv.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     simp only [Env.hidden_consAnon, Value.hidden, List.nil_append] at ha
     simp only [Env.hidden_consAnon, List.mem_append]
     exact .inr ha
-  have hlit₂ : ∀ {E E₁ E' : Env} {u₁ u₂ : Value} {q : Option (SymbolId × Bool)}
+  have hlit₂ : ∀ {E E₁ E' : Env} {u₁ u₂ : Value} {q : Option (SymbolicId × Bool)}
       {lv : Literal} {o₁ o₂ : BC.Operand},
       EvalOp D Δ Γ E o₁ u₁ E₁ → EvalOp D Δ Γ E₁ o₂ u₂ E' →
       ∀ a ∈ (Env.consAnon (.lit q lv) E').hidden, a ∈ E.hidden := by
@@ -157,14 +157,14 @@ theorem EvalRv.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
 theorem EvalRv.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : EvalRv D Δ Γ Ω rv v Ω') : ∀ f ∈ Ω.folds, f ∈ (Env.consAnon v Ω').folds := by
-  have hlit : ∀ {E E' : Env} {q : Option (SymbolId × Bool)} {lv : Literal} {o : BC.Operand}
-      {q' : Option (SymbolId × Bool)} {lv' : Literal},
+  have hlit : ∀ {E E' : Env} {q : Option (SymbolicId × Bool)} {lv : Literal} {o : BC.Operand}
+      {q' : Option (SymbolicId × Bool)} {lv' : Literal},
       EvalOp D Δ Γ E o (.lit q lv) E' → ∀ f ∈ E.folds, f ∈ (Env.consAnon (.lit q' lv') E').folds := by
     intro E E' q lv o q' lv' ho f hf
     have h' := EvalOp.folds_mem ho f hf
     simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using h'
-  have hlit₂ : ∀ {E E₁ E' : Env} {q₀ q₁ : Option (SymbolId × Bool)} {l₀ l₁ : Literal}
-      {o₁ o₂ : BC.Operand} {q' : Option (SymbolId × Bool)} {lv' : Literal},
+  have hlit₂ : ∀ {E E₁ E' : Env} {q₀ q₁ : Option (SymbolicId × Bool)} {l₀ l₁ : Literal}
+      {o₁ o₂ : BC.Operand} {q' : Option (SymbolicId × Bool)} {lv' : Literal},
       EvalOp D Δ Γ E o₁ (.lit q₀ l₀) E₁ → EvalOp D Δ Γ E₁ o₂ (.lit q₁ l₁) E' →
       ∀ f ∈ E.folds, f ∈ (Env.consAnon (.lit q' lv') E').folds := by
     intro E E₁ E' q₀ q₁ l₀ l₁ o₁ o₂ q' lv' ho₁ ho₂ f hf

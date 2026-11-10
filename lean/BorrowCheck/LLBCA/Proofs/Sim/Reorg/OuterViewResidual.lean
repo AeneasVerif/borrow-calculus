@@ -28,17 +28,17 @@ theorem RetargetedBindings.outerView_of_residual {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hdrop : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hv2 : Env.FrozenKillStepsV2 D Δ Γ Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
       Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
       (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p) :
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p) :
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') ∧ ¬ Ω'.VisiblePath π' ∧
       Ω'.OutsideCurFrame π' ∧ α₀ ∉ Ω'.hidden.toFinset ∧
       (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-      HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p := by
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
   rintro π' ℓ α₀ a τ_p_0 τ_p w' ⟨hr, hnv, hout, hα₀, ha⟩
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω := hbindings.hctx_eq
   have hrd : ∀ {v' : Value} {b : Binder}, Ω'.bindings[π'.pos]? = some (b, v') →
@@ -72,13 +72,13 @@ theorem RetargetedBindings.outerView_of_residual {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact hk₀
   · obtain ⟨b, v', htgt, -, c, R, w, Α, inside, hf, hcl', hv, hrc, hw, -⟩ := hk
     change w.toBC = w'.toBC at hw
-    have hsub : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill (some a)) ∅ w'.toBC τ_p :=
+    have hsub : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some a)) ∅ w'.toBC τ_p :=
       hw ▸ Forgettable.visibleAlong_mutBorrow hf hcl' hv hrc
     unfold HasType
     rw [hW]
     exact hsub
   · obtain ⟨v', htgt, -, hf, hcl', hv⟩ := hk
-    have hsub : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill (some a)) ∅ w'.toBC τ_p :=
+    have hsub : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some a)) ∅ w'.toBC τ_p :=
       Forgettable.visibleAlong_mutBorrow hf hcl' hv (hrd htgt)
     unfold HasType
     rw [hW]

@@ -17,6 +17,6 @@ theorem borrowChecks_main' :
   bc_run
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks using borrowChecks_main'
+  bc_borrow_checks using wellFormed', borrowChecks_main'
 
 end BorrowCheck.Tests.Borrowck.BorrowckStaticItemInFn

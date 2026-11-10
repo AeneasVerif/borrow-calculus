@@ -23,7 +23,7 @@ namespace BorrowCheck.LLBCA.Call
     a read of the target is the image of a read of the source; the covers are mapped by
     `BC.Forgettable.expandRec`. -/
 theorem Env.RevealPayload.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
-    {F : Finset Lifetime} {Ω : Env} (hD : D.WellFormed) {s : SymbolId} {c : Bool}
+    {F : Finset Lifetime} {Ω : Env} (hD : D.WellFormed) {s : SymbolicId} {c : Bool}
     (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ)
     (h : Env.RevealPayload D Δ G F Ω) : Env.RevealPayload D Δ G F (Ω.expandFn s c) := by

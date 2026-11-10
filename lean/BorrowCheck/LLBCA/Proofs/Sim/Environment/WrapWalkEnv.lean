@@ -29,17 +29,17 @@ variable {D : BC.DeclCtx}
     premise (`hbot` of `Value.WellFormed.wrapFoldedField`) and the Subtype-Bot premises are read
     in `Env.hctx Γ Ω` with no enclosing shared loan. -/
 def Env.WrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∃ (i : Nat) (x : String) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
-    (k : Nat) (τ_b : BC.Value) (hk : k < vs.length),
+  ∃ (i : Nat) (x : String) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
+    (k : Nat) (τ_b : BC.Ty) (hk : k < vs.length),
     Ω.bindings[i]? = some (.named x, .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D (.bot τ_b) (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) ∅ (.bot τ_b)
-          (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D (.bot τ_b) (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) ∅ (.bot τ_b)
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Forgettable D Δ (Env.hctx Γ Ω) ∅ false vs[k] ∧ CompatType D vs[k] τ_b ∧
-    BC.Value.WellFormed D Δ.toBC τ_b ∧
+    BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i (.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ)
 
 /-- **One wrap is a `Reorg-Subtype` keeping the structural invariants.** -/
@@ -117,8 +117,8 @@ theorem Env.ClosedCycles.update_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : B
     Subtype-Bot premises. -/
 def Env.WrapStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
-    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (τ_b : BC.Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (τ_b : BC.Ty)
     (hk : k < vs.length),
     Ω.bindings[i]? = some (.named x, root) ∧
     WriteRead root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
@@ -127,12 +127,12 @@ def Env.WrapStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : E
     (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D (.bot τ_b) (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          (.bot τ_b) (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D (.bot τ_b) (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          (.bot τ_b) (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Forgettable D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) false vs[k] ∧
-    CompatType D vs[k] τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D vs[k] τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i out
 
 /-- **One nested wrap is a `Reorg-Subtype` keeping the structural invariants and the BC view.** -/
@@ -162,7 +162,7 @@ theorem Env.WrapStepAt.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   have hs : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet root out :=
     hr.subtype_write hD halNew hw hwfRoot hrootRead.loanSet_subset hsubK
       (fun _ _ _ _ _ _ _ hf => Forgettable.wrapFoldedField hk τ_b hf)
-      (fun _ _ => by rw [hto]; exact .refl rfl) halRoot hHL
+      (fun _ _ => by rw [hto]; exact .reflOld rfl) halRoot hHL
   have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype (hHL := hHL) hD hs) hwfNew
   have halOut := halRoot.write hw halNew
   have hmbK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).MutBorrowLinked D Δ
@@ -275,7 +275,7 @@ theorem Subtype.write_boxBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
               cases hv; cases hp; subst ho
               obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
               simp only [Value.childAt, Option.some.injEq] at hc; subst hc
-              exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+              exact .mutBorrow rfl rfl (BC.LftLe.reflOld rfl) (.reflOld rfl)
                 (Subtype.write_boxBorrow P hP hrc hin
                   (((Read.loanSet_subset (P := [.deref])
                     (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)).trans hΛ).trans
@@ -337,7 +337,7 @@ theorem Compat.write_boxBorrow {D : BC.DeclCtx} :
               obtain ⟨c, hcc, hrc⟩ := Read.cons_iff.mp hr
               simp only [Value.childAt, Option.some.injEq] at hcc; subst hcc
               simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.refl rfl) (Compat.write_boxBorrow P hP hrc hin hc)
+              exact .mutBorrow rfl rfl (.reflOld rfl) (Compat.write_boxBorrow P hP hrc hin hc)
           | _ => simp_all
       | tuple vs =>
           cases e with
@@ -359,20 +359,20 @@ theorem Compat.write_boxBorrow {D : BC.DeclCtx} :
                     have : vs[j] = v := (List.getElem?_eq_some_iff.mp hv).2
                     rw [this]; exact ih
                   · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hji)]
-                    exact .refl rfl
+                    exact .reflOld rfl
               | _ => simp_all
           | _ => simp [Value.BoxBorrowAlong] at hP
       | _ => cases e <;> simp [Value.BoxBorrowAlong] at hP
 
 /-- The leaf of a depth wrap is compatible with the wrapped node. -/
-theorem Compat.bot_wrap {D : BC.DeclCtx} {c : Value} {τ_b : BC.Value}
+theorem Compat.bot_wrap {D : BC.DeclCtx} {c : Value} {τ_b : BC.Ty}
     (hc : CompatType D c τ_b) : BC.Compat D (Value.bot (some c) τ_b).toBC c.toBC := by
   simp only [Value.toBC]
   exact .bot rfl (.symm hc)
 
 /-- The leaf of a depth wrap is an LLBCα subtyping (Subtype-Bot), at every loan set. -/
 theorem Subtype.bot_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {c : Value} {τ_b : BC.Value} (hf : Forgettable D Δ Γ Α false c) (hc : CompatType D c τ_b)
+    {c : Value} {τ_b : BC.Ty} (hf : Forgettable D Δ Γ Α false c) (hc : CompatType D c τ_b)
     (Λ : Finset LoanId) : Subtype D Δ Γ Α Λ c (.bot (some c) τ_b) :=
   .bot rfl rfl (.refl rfl) hf hc
 
@@ -387,7 +387,7 @@ def PathElems.toBCBB : PathElems → BC.PathElems
 theorem Write.toBC_replaceAt :
     ∀ (P : PathElems) {source old new target : Value},
       source.BoxBorrowAlong P → Read source P old → Write source P new target →
-      BC.Value.ReplaceAt source.toBC (PathElems.toBCBB P) old.toBC new.toBC target.toBC
+      BC.Ty.ReplaceAt source.toBC (PathElems.toBCBB P) old.toBC new.toBC target.toBC
   | [], source, old, new, target, _, hr, hw => by
       obtain rfl : old = source := hr.det (.base rfl rfl)
       cases hw with
@@ -451,14 +451,14 @@ private theorem vwf_set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     typing of the new field (Subtype-Adt folded→folded, the other fields Refl). -/
 theorem Value.WellFormed.replaceFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {ad : Bool} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α ad)
     (hk : k < vs.length)
     (hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γ.kill ζ) Α f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k])
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hwff : f'.WellFormed D Δ Γ Α ad) (hsub : ∀ Λ', Λ ⊆ Λ' → Subtype D Δ Γ Α Λ' vs[k] f') :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α ad ∧
       Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
@@ -466,12 +466,12 @@ theorem Value.WellFormed.replaceFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨T_d, hT, hcons, hhdr, hτs, hn, hc1, hc2, hlen, hcompat, hty, hvs, hτwf⟩ := hwf
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hcompat hty
   have hfold := hc2 rfl
-  have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   obtain ⟨hbc, hbs⟩ := hfty T_d hT hk'
   have hnew : ∀ j (hj : j < (vs.set k f').length)
-      (hj' : j < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      CompatType D (vs.set k f')[j] (T_d.fieldTypes n αs τs (ηs.map some))[j] ∧
-      HasType D Δ (Γ.kill ζ) Α (vs.set k f')[j] (T_d.fieldTypes n αs τs (ηs.map some))[j] := by
+      (hj' : j < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      CompatType D (vs.set k f')[j] (T_d.fieldTypesExists n αs τs (ηs.map some))[j] ∧
+      HasType D Δ (Γ.killOpt ζ) Α (vs.set k f')[j] (T_d.fieldTypesExists n αs τs (ηs.map some))[j] := by
     intro j hj hj'
     by_cases hjk : j = k
     · subst hjk
@@ -484,13 +484,14 @@ theorem Value.WellFormed.replaceFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   · simpa using hlen
   · simpa using fun j hj hj' => (hnew j hj hj').1
   · simpa using fun j hj hj' => (hnew j hj hj').2
-  · refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.refl rfl)
+  · refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.reflOld rfl)
       (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
       (by simp) (fun j hj => ?_)
       (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, (hhdr αs θ₀ rfl).1, hn, hfold.1,
-        fun τf hτf j hj hj' => by subst hτf; exact (hnew j hj hj').2⟩)
+        fieldsσ_of_fieldTypesExists fun τf hτf j hj hj' => by
+          subst hτf; exact (hnew j hj hj').2⟩)
     · cases h; cases h'
-      exact ⟨rfl, .refl rfl⟩
+      exact ⟨rfl, .reflOld rfl⟩
     · by_cases hjk : j = k
       · subst hjk
         simp only [List.getElem_set_self]
@@ -521,14 +522,14 @@ theorem Value.alphaBB_eq_alphaAt {Γ : BC.LftCtx} :
 /-- The field facts of a folded value's local well-formedness, for any declaration of its type. -/
 theorem Value.WellFormed.foldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α ad)
     (hk : k < vs.length) :
     vs[k].WellFormed D Δ Γ Α ad ∧ ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        CompatType D vs[k] (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        HasType D Δ (Γ.kill ζ) Α vs[k] (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        CompatType D vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        HasType D Δ (Γ.killOpt ζ) Α vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
   obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, hcompat, hty, hvs, -⟩ := hwf
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hcompat hty
   refine ⟨vwf_getElem hvs k hk, fun T_d' hT' hk' => ?_⟩
@@ -553,7 +554,7 @@ private theorem vav_set {Γ : BC.LftCtx} {w : Value} (hw : w.AllValidLifetimes �
 /-- A node read in a folded value with a replaced field, other than the value itself, is read in
     the original value or in the new field. -/
 theorem Read.of_replaceFoldedField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {f' : Value}
     {Q : PathElems} {x : Value}
     (h : Read (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) Q x)
@@ -576,7 +577,7 @@ theorem Read.of_replaceFoldedField {T : String} {n : Nat} {αs : List (Option Li
       | _ => simp [Value.childAt] at hc
 
 /-- A wrapped node `⊥(some c)` has the borrows of `c`. -/
-theorem Read.of_botSome {c x : Value} {τ_b : BC.Value} {Q : PathElems}
+theorem Read.of_botSome {c x : Value} {τ_b : BC.Ty} {Q : PathElems}
     (h : Read (.bot (some c) τ_b) Q x) (hxb : ∀ o τ, x ≠ .bot o τ) : ∃ R, Read c R x := by
   cases Q with
   | nil => exact absurd (h.det (.base rfl rfl)) (hxb _ _)
@@ -589,13 +590,13 @@ theorem Read.of_botSome {c x : Value} {τ_b : BC.Value} {Q : PathElems}
 /-- **One wrap at depth** (v17.1 G-16; v17.2 §R2.3): the folded value `K` is read at `Q` from a
     named binding root along boxes, tuples and mutable borrows; inside its field `k` the node `c`
     at the box/tuple/borrow path `P` is wrapped under `⊥ τ_b`. The `⊥`-region premise: the
-    declared field type has `⊥ A` exactly at `P` (`BC.Value.StructAt`), with
+    declared field type has `⊥ A` exactly at `P` (`BC.Ty.StructAt`), with
     `Compat A (⊥ τ_b)`; the legality of the field typing is `BC.Subtype.replace_botAt`. -/
 def Env.WrapStepAtDepth (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (c : Value) (τ_b A : BC.Value) (f' : Value),
+    (P : PathElems) (c : Value) (τ_b A : BC.Ty) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.BoxBorrowAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
@@ -603,16 +604,16 @@ def Env.WrapStepAtDepth (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
     vs[k].BoxBorrowAlong P ∧ Read vs[k] P c ∧ Write vs[k] P (.bot (some c) τ_b) f' ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
           (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
     BC.Compat D A (.bot τ_b) ∧
     c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c ∧
-    CompatType D c τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i out
 
 /-! ### Congruence above a `toBC`-preserving change (v17.6 R6.2) -/
@@ -683,7 +684,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                     (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
                   simp only [Value.alphaAt] at hwfc
                   intro Λ' hΛ'
-                  exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+                  exact .mutBorrow rfl rfl (BC.LftLe.reflOld rfl) (.reflOld rfl)
                     (Subtype.congr_of_toBC_eq hD P hP hrc hin hto hwfc
                       (by simpa [Value.alphaAt] using hleaf) _
                       (hΛ'.trans (Finset.subset_insert _ _)))
@@ -753,7 +754,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                   cases cons with
                   | true =>
                       obtain ⟨rfl, rfl, rfl⟩ := hc1 rfl
-                      refine .adt rfl rfl hcons hcons rfl (fun j _ => BC.Compat.refl rfl)
+                      refine .adt rfl rfl hcons hcons rfl (fun j _ => BC.Compat.reflOld rfl)
                         (fun _ _ _ _ h => ?_) (fun h => absurd rfl h) (by simp) (by simp)
                         (fun h => absurd rfl h) (by simp) hfields (fun h => absurd h (by simp))
                       cases (hcons.mp rfl).symm.trans h
@@ -762,13 +763,13 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                       | none => simp at hcons
                       | some hdr =>
                       obtain ⟨αs, θ₀⟩ := hdr
-                      refine .adt rfl rfl hcons hcons rfl (fun j _ => BC.Compat.refl rfl)
+                      refine .adt rfl rfl hcons hcons rfl (fun j _ => BC.Compat.reflOld rfl)
                         (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp)
                         (fun h => absurd rfl h) (by simp) hfields
                         (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, (hhdr αs θ₀ rfl).1, hn,
-                          (hc2 rfl).1, fun τf hτf j hj hj' => ?_⟩)
+                          (hc2 rfl).1, fieldsσ_of_fieldTypesExists fun τf hτf j hj hj' => ?_⟩)
                       · cases h; cases h'
-                        exact ⟨rfl, .refl rfl⟩
+                        exact ⟨rfl, .reflOld rfl⟩
                       · subst hτf
                         simp only [Bool.false_eq_true, if_false, Option.map_some,
                           Option.getD_some] at hty
@@ -798,7 +799,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                   have ih := Subtype.congr_of_toBC_eq hD P hP hrc hin hto hwfc
                     (by simpa [Value.alphaAt] using hleaf)
                   intro Λ' hΛ'
-                  exact .fakeMutLoan rfl rfl (BC.LftLe.refl rfl) (ih Λ' hΛ')
+                  exact .fakeMutLoan rfl rfl (BC.LftLe.reflOld rfl) (ih Λ' hΛ')
               | _ => simp_all
           | _ => simp [Value.FoldedSpineAlong] at hP
       | shrLoan vis ℓ a v =>
@@ -816,7 +817,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                   have ih := Subtype.congr_of_toBC_eq hD P hP hrc hin hto hwfc
                     (by simpa [Value.alphaAt] using hleaf)
                   intro Λ' hΛ'
-                  exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
+                  exact .shrLoan rfl rfl (BC.LftLe.reflOld rfl)
                     (fun h => (hwf.1 h).imp (fun h' => h'.2) fun ⟨γ, hγ, hle, _⟩ => ⟨γ, hγ, hle⟩)
                     (ih _ (hΛ'.trans (Finset.subset_insert _ _)))
               | _ => simp_all
@@ -843,7 +844,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                         (by simpa [Value.alphaAt] using hleaf)
                       intro Λ' hΛ'
                       obtain ⟨-, -, -, -, -, -, hseq, -, hvis, -⟩ := hwf
-                      exact .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+                      exact .resLoan rfl rfl (BC.LftLe.reflOld rfl) (BC.LftLe.reflOld rfl) (.reflOld rfl)
                         (ih _ (hΛ'.trans (Finset.subset_insert _ _))) (List.prefix_refl _) hseq
                         (fun h => absurd h (by simp)) (fun h => absurd h (by simp))
                         (fun h => absurd h (by simp)) hvis
@@ -866,7 +867,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                     (by simpa [Value.alphaAt] using hleaf)
                   intro Λ' hΛ'
                   obtain ⟨hdead, -, -, hty⟩ := hwf
-                  refine .activatedResLoan rfl rfl (.refl rfl) hdead (ih Λ' hΛ') ?_
+                  refine .activatedResLoan rfl rfl (.reflOld rfl) hdead (ih Λ' hΛ') ?_
                   rw [hin.toBC_congr hrc hto]
                   exact hty
               | _ => simp_all
@@ -887,7 +888,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                     (by simpa [Value.alphaAt] using hleaf)
                   intro Λ' hΛ'
                   obtain ⟨-, -, hty⟩ := hwf
-                  refine .activatedResBorrow rfl rfl (.refl rfl) (ih Λ' hΛ') ?_
+                  refine .activatedResBorrow rfl rfl (.reflOld rfl) (ih Λ' hΛ') ?_
                   rw [hin.toBC_congr hrc hto]
                   exact hty
               | _ => simp_all
@@ -907,7 +908,7 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                   have ih := Subtype.congr_of_toBC_eq hD P hP hrc hin hto hwfc
                     (by simpa [Value.alphaAt] using hleaf)
                   intro Λ' hΛ'
-                  exact .ifThenElse rfl rfl (ih Λ' hΛ') (.refl rfl)
+                  exact .ifThenElse rfl rfl (ih Λ' hΛ') (.reflOld rfl)
               | _ => simp_all
           | _ => simp [Value.FoldedSpineAlong] at hP
       | _ => simp [Value.FoldedSpineAlong] at hP
@@ -916,13 +917,13 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
     value `K` being read at `Q` along boxes, tuples, mutable borrows and ADT fields (constructed or
     folded); inside its field `k` the node `c`
     at the box/tuple/borrow path `P` is wrapped under `⊥ τ_b`. The `⊥`-region premise: the
-    declared field type has `⊥ A` exactly at `P` (`BC.Value.StructAt`), with
+    declared field type has `⊥ A` exactly at `P` (`BC.Ty.StructAt`), with
     `Compat A (⊥ τ_b)`; the legality of the field typing is `BC.Subtype.replace_botAt`. -/
 def Env.WrapStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (c : Value) (τ_b A : BC.Value) (f' : Value),
+    (P : PathElems) (c : Value) (τ_b A : BC.Ty) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
@@ -930,29 +931,52 @@ def Env.WrapStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
     vs[k].BoxBorrowAlong P ∧ Read vs[k] P c ∧ Write vs[k] P (.bot (some c) τ_b) f' ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
           (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
     BC.Compat D A (.bot τ_b) ∧
     c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c ∧
-    CompatType D c τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i out
 
 /-- **One wrap at depth below folded values is a `Reorg-Subtype`** keeping the structural
-    invariants and the BC view. -/
-theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    invariants and the BC view, its data given explicitly and the retyping of the wrapped field
+    against its declared type (`hrt`, by `BC.Subtype.replace_botAt` or
+    `BC.Subtype.replace_botAtOf`) a premise. -/
+theorem Env.wrapAtDepthF_reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω') :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
-      Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
-      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
-      Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ,
-    hrK, hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, rfl⟩ := h
+    {i : Nat} {x : String} {root out : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    {P : PathElems} {c : Value} {τ_b : BC.Ty} {f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hP : vs[k].BoxBorrowAlong P) (hrc : Read vs[k] P c)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
+    (hforg : Forgettable D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
+    (hrt : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (Α : BC.LftSet),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) Α vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) Α f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.WellFormedAndLive D Δ Γ (Ω.update i out) ∧
+      (Ω.update i out).BorrowDepAcyclic ∧ (Ω.update i out).ClosedCycles ∧
+      (Ω.update i out).toBC = Ω.toBC ∧
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings ∧
+      (Ω.update i out).hidden = Ω.hidden ∧ (Ω.update i out).anchors = Ω.anchors := by
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
   set ΑK := Value.alphaAt Γh ∅ root Q
@@ -977,15 +1001,13 @@ theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl))
       (by unfold Value.WellFormed; exact ⟨hforg, hcomp, hcwf, hτb⟩)
   have hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γh.kill ζ) ΑK f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γh.killOpt ζ) ΑK f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
     intro T_d hT hk'
     obtain ⟨hcf, htf⟩ := hfield T_d hT hk'
-    obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
-    refine ⟨.trans (Compat.write_boxBorrow P hP hrc hwP (Compat.bot_wrap hcomp)) hcf, ?_⟩
-    exact BC.Subtype.replace_botAt hD htf ((hwff.weak hD).toBCWF) hwfτ
-      (by simpa only [Value.toBC] using Write.toBC_replaceAt P hP hrc hwP) hst hcA
+    exact ⟨.trans (Compat.write_boxBorrow P hP hrc hwP (Compat.bot_wrap hcomp)) hcf,
+      hrt T_d hT hk' ΑK htf⟩
   obtain ⟨hwfK', hsubK⟩ := Value.WellFormed.replaceFoldedField (Λ := Ω.loanSet) hwfK hk hfty
     hwff' hsubf
   -- the root
@@ -1043,8 +1065,49 @@ theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
+/-- Proof-only: the mutable borrows of the declared field type crossed by the path of a depth
+    wrap from `Ω` to `Ω'` are not dead in the field's context `(hctx Γ Ω).killOpt ζ`
+    (`BC.Ty.PathLive`): the premise `BC.Subtype.replace_botAt` needs for the wrap steps that carry
+    no crossing fact (Subtype-MutableBorrow-Dead-Right does not compare the contents). -/
+def Env.WrapStepPathLive (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
+    (P : PathElems) (c : Value) (τ_b : BC.Ty) (f' : Value) (T_d : BC.TypeDecl),
+    Ω.bindings[i]? = some (.named x, root) →
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) →
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out →
+    Read vs[k] P c → Write vs[k] P (.bot (some c) τ_b) f' → Ω' = Ω.update i out →
+    D.HasTypeDecl T T_d →
+    ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      BC.Ty.PathLive ((Env.hctx Γ Ω).killOpt ζ) (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+        (PathElems.toBCBB P)
+
+/-- **One wrap at depth below folded values is a `Reorg-Subtype`** keeping the structural
+    invariants and the BC view, given that the wrap path crosses no dead mutable borrow of the
+    declared field type (`Env.WrapStepPathLive`, for `BC.Subtype.replace_botAt`). -/
+theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω') :
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
+      Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
+      Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ,
+    hrK, hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, rfl⟩ := h
+  have hD : D.WellFormed := hwf.declsWf
+  refine Env.wrapAtDepthF_reorg hwf hacyc hcc hk hget hQ hrK hwK hwfK hP hrc hwP hcwf hforg hcomp
+    hτb ?_
+  intro T_d hT hk' Α htf
+  obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
+  have hwff := (hwfK.foldedField hk).1
+  have hl := hlive i x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P c τ_b f' T_d hget hrK hwK hrc hwP
+    rfl hT hk'
+  exact BC.Subtype.replace_botAt hD htf ((hwff.weak hD).toBCWF) hwfτ
+    (by simpa only [Value.toBC] using Write.toBC_replaceAt P hP hrc hwP) hst hcA hl
+
 /-- A wrap under `⊥` keeps the unreserved loans (`⊥(some u)` has those of `u`). -/
-theorem Write.resKept_wrap {w w' u : Value} {P : PathElems} {τ_b : BC.Value}
+theorem Write.resKept_wrap {w w' u : Value} {P : PathElems} {τ_b : BC.Ty}
     (hw : Write w P (.bot (some u) τ_b) w') (hr : Read w P u) : w.ResKept w' :=
   hw.resKept_of fun r hr' x hx => by
     obtain rfl := hr'.det hr
@@ -1053,7 +1116,7 @@ theorem Write.resKept_wrap {w w' u : Value} {P : PathElems} {τ_b : BC.Value}
 /-- A depth wrap inside the field `k` of a folded value read at `Q` keeps the unreserved loans
     of the root (the `ResKept` premise of `Env.SimInvariant.updateCur_retarget` for WRAP). -/
 theorem Write.resKept_wrapAtDepth {root out c f' : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ τ_b : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ τ_b : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hk : k < vs.length)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -1097,15 +1160,16 @@ theorem Env.WrapStepAtDepth.toF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   exact ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget,
     hQ.foldedSpine Q, h⟩
 
-/-- **One wrap at depth is a `Reorg-Subtype`** keeping the structural invariants and the BC view. -/
+/-- **One wrap at depth is a `Reorg-Subtype`** keeping the structural invariants and the BC view,
+    given `Env.WrapStepPathLive`. -/
 theorem Env.WrapStepAtDepth.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.WrapStepAtDepth D Δ Γ Ω Ω') :
+    (h : Env.WrapStepAtDepth D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors :=
-  h.toF.reorg hwf hacyc hcc
+  h.toF.reorg hwf hacyc hcc hlive
 
 /-! ### LOWER: lowering the header of an unanchored folded value (v17.6 R6.3) -/
 
@@ -1116,7 +1180,7 @@ theorem Env.WrapStepAtDepth.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
     `TypeDecl.fieldTypes_subtype`, and `θ₀ ⊑ T<αs'>` by transitivity. -/
 theorem Subtype.lowerFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), BC.LftComp Γ (T_d.lftVariance i) αs[i] (αs'[i]'(hlenα ▸ hi)))
@@ -1130,24 +1194,24 @@ theorem Subtype.lowerFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
   obtain ⟨hαlen, hθ, hθwf, hsh⟩ := hhdr αs θ₀ rfl
   have hH : BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs) :=
-    .adt rfl rfl hT hlenα hα rfl fun _ _ => BC.SubtypeMV.refl_self
+    .adtOld rfl rfl hT hlenα hα rfl fun _ _ => BC.SubtypeMV.refl_self
   have hok : BC.SubstWfOk D T_d Δ.toBC τs τs :=
     ⟨hD, hτs.symm, hτs.symm, fun v hv => (hτwf v hv).toL, fun v hv => (hτwf v hv).toL, rfl,
       fun v hv => (hτwf v hv).closed, fun v hv => (hτwf v hv).closed⟩
-  have hfs := BC.TypeDecl.fieldTypes_subtype (Α := Α) (γs := ηs.map some) (n := n)
+  have hfs := BC.TypeDecl.fieldTypesExists_subtype (Α := Α) (γs := ηs.map some) (n := n)
     (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT) (hD.wfCall hT) hok hlenα hα
     rfl (fun _ _ => BC.SubtypeMV.refl_self) hτwf hτwf
-  have hlenF : (T_d.fieldTypes n αs' τs (ηs.map some)).length =
-      (T_d.fieldTypes n αs τs (ηs.map some)).length := by
-    simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs' τs (ηs.map some)).length),
-      CompatType D vs[k] (T_d.fieldTypes n αs' τs (ηs.map some))[k] ∧
-      HasType D Δ (Γ.kill none) Α vs[k] (T_d.fieldTypes n αs' τs (ηs.map some))[k] := by
+  have hlenF : (T_d.fieldTypesExists n αs' τs (ηs.map some)).length =
+      (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+    simp only [BC.TypeDecl.length_fieldTypesExists]
+  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs (ηs.map some)).length),
+      CompatType D vs[k] (T_d.fieldTypesExists n αs' τs (ηs.map some))[k] ∧
+      HasType D Δ (Γ.killOpt none) Α vs[k] (T_d.fieldTypesExists n αs' τs (ηs.map some))[k] := by
     intro k hk hk'
-    have hk₀ : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlenF ▸ hk'
+    have hk₀ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlenF ▸ hk'
     have hsub := hfs k hk₀
     refine ⟨.trans (hcompat k hk hk₀) (BC.Subtype.toCompat hD hsub
-      (BC.TypeDecl.fieldTypes_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
+      (BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
     exact BC.Subtype.trans (hty trivial k hk hk₀) hsub
   have hwf' : (Value.adt T n false (some (αs', θ₀)) τs vs ηs none φ).WellFormed D Δ Γ Α ad := by
     refine ⟨T_d, hT, by simp, fun a t h => ?_, hτs, hn, hc1, hc2, ?_, ?_, ?_, hvs, hτwf⟩
@@ -1157,11 +1221,12 @@ theorem Subtype.lowerFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
     · simpa using fun k hk hk' => (hnew k hk hk').1
     · simpa using fun k hk hk' => (hnew k hk hk').2
   refine ⟨fun Λ => ?_, hwf'⟩
-  refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.refl rfl)
+  refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.reflOld rfl)
     (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
     rfl (fun j _ => .refl rfl)
     (fun _ => ⟨T_d, αs', θ₀, rfl, by simp, hT, hlenα ▸ hαlen, hn, (hc2 rfl).1,
-      fun τf hτf j hj hj' => by subst hτf; exact (hnew j hj hj').2⟩)
+      fieldsσ_of_fieldTypesExists fun τf hτf j hj hj' => by
+        subst hτf; exact (hnew j hj hj').2⟩)
   cases h
   cases h'
   refine ⟨rfl, ?_⟩

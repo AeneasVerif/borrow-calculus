@@ -281,7 +281,7 @@ theorem write_sl_inv {ℓ : LLBC.LoanId} {v₀ w x' : LLBC.Value}
   | derefBox hv | mutBorrow hv | cyclicMutBorrow hv | resLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv => cases hv
 
-theorem write_rl_inv {ℓ : LLBC.LoanId} {τ : BC.Value} {v₀ w x' : LLBC.Value}
+theorem write_rl_inv {ℓ : LLBC.LoanId} {τ : BC.Ty} {v₀ w x' : LLBC.Value}
     (h : LLBC.Write (.resLoan ℓ v₀ τ) [.loan] w x') : x' = .resLoan ℓ w τ := by
   cases h with
   | base hP => cases hP
@@ -305,7 +305,7 @@ theorem write_tuple_inv {ws : List LLBC.Value} {k : Nat} {w x' : LLBC.Value}
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
   | cyclicResLoan hv | fieldAdt hv => cases hv
 
-theorem write_adt_inv {T : String} {c : Nat} {τs : List BC.Value} {ws : List LLBC.Value}
+theorem write_adt_inv {T : String} {c : Nat} {τs : List BC.Ty} {ws : List LLBC.Value}
     {k : Nat} {w x' : LLBC.Value}
     (h : LLBC.Write (.adt T c τs ws) [.field k] w x') : x' = .adt T c τs (ws.set k w) := by
   cases h with
@@ -427,7 +427,7 @@ theorem tuple_loans_mem {ws : List LLBC.Value} {ℓ : LLBC.LoanId} :
     ℓ ∈ (LLBC.Value.tuple ws).loans ↔ ∃ v ∈ ws, ℓ ∈ v.loans := by
   simp [LLBC.Value.loans, mem_values_loans]
 
-theorem adt_loans_mem {T : String} {c : Nat} {τs : List BC.Value} {ws : List LLBC.Value}
+theorem adt_loans_mem {T : String} {c : Nat} {τs : List BC.Ty} {ws : List LLBC.Value}
     {ℓ : LLBC.LoanId} : ℓ ∈ (LLBC.Value.adt T c τs ws).loans ↔ ∃ v ∈ ws, ℓ ∈ v.loans := by
   simp [LLBC.Value.loans, mem_values_loans]
 

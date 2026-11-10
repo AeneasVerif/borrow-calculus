@@ -28,8 +28,8 @@ crate BorrowCheck.Examples.Sec01_18_Loops.Ex33_LoopListNth begin
           abort;
         }
         List::Cons => {
-          hd = &mut (*l).0;
-          tl = &mut (*l).1;
+          hd = &mut (*l as List::Cons).0;
+          tl = &mut (*l as List::Cons).1;
           c = copy i == 0usize;
           if c {
             @out = move hd;

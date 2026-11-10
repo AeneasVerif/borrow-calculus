@@ -64,7 +64,7 @@ crate BorrowCheck.Tests.Borrowck.ImpliedBoundFromNormalizedArg begin
     _r0 = outlives::<'static, '_2, T>();
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut _1;

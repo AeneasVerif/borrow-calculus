@@ -36,7 +36,7 @@ private theorem nestPath_functional {cut source target target' : Path}
 
 theorem Env.freshReserved_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {v : Value} {p f : BC.Value} {ℓ : LoanId} {α β : Lifetime}
+    {π : Path} {v : Value} {p f : BC.Ty} {ℓ : LoanId} {α β : Lifetime}
     {γ : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hpf : BC.Compat D p f)
@@ -47,10 +47,10 @@ theorem Env.freshReserved_weak
   let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr
   have hloan : loan.WeakWellFormed D Δ := ⟨hv, hpc.symm, hpf, hp, hf, by simp⟩
-  have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, .refl rfl, hf, by simp⟩
+  have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, .refl, hf, by simp⟩
   have hc : BC.Compat D v.toBC loan.toBC := by
     simp only [loan, Value.toBC, latestFuture]
-    exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
+    exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl)).symm
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hloan hr hc
   have hbindings : ∀ q ∈ (Env.consAnon borrow Ω').bindings, q.2.WeakWellFormed D Δ :=
     WeakOperands.bindings_cons hb hborrow
@@ -227,7 +227,7 @@ theorem Env.freshReserved_weak
       rcases hback hb with ⟨hpath', he⟩ | ⟨hpath', he⟩ | ⟨ρ_b, vb, hb₀, hRb, he_b, hm_b⟩
       · dsimp only [borrow] at he
         cases he
-        exact .refl rfl
+        exact .refl
       · simp only [loan, reduceCtorEq] at he
       · have hid : vb.mutBorrowId = some ℓ := by
           rw [WeakHeads.borrow_id, hm_b]
@@ -257,14 +257,14 @@ theorem Env.freshReserved_weak
 
 theorem Env.freshMutable_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {v : Value} {p : BC.Value} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
+    {π : Path} {v : Value} {p : BC.Ty} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hp : p.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α p []) Ω') :
     (Env.consAnon (.mutBorrow ℓ α β p p v) Ω').WeakWellFormed D Δ Γ := by
   obtain ⟨Ωres, hres⟩ := hr.write_exists
     (new := .resLoan true ℓ α (some α) p v true α α p [])
-  have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hp hp hres
+  have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl) hp hp hres
   let rb : Value := .resBorrow true ℓ α α p [] α β p p
   let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p [])
   let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p p v)
@@ -304,7 +304,7 @@ theorem Env.freshMutable_weak
       (Env.consAnon (.mutBorrow ℓ α β p p v) Ω') := .base rfl (.base rfl rfl) rfl
   have hcBorrow : BC.Compat D arb.toBC (Value.mutBorrow ℓ α β p p v).toBC := by
     simp only [arb, Value.toBC]
-    exact .resBorrow rfl (.mutBorrow rfl rfl (.refl rfl) hpc)
+    exact .resBorrow rfl (.mutBorrow rfl rfl (.refl) hpc)
   exact hwriteBorrow.unwrap_loan_weak hsLoan hborrow hcBorrow (hsLoan.read hborrow).2.1
     (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
 

@@ -71,8 +71,8 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
 - the type variables it binds have pairwise distinct names;
 - its input and local variables have pairwise distinct names, all distinct from
   the reserved name $#xout$;
-- every free lifetime and every type variable referred to in an input type or in the
-  output type is bound in $f_d$;
+- every free lifetime (ignoring layout annotations) and every type variable referred to
+  in an input type or in the output type is bound in $f_d$;
 - every type variable referred to in the type of a local variable is bound in $f_d$;
 - every type variable referred to anywhere in its body, including type arguments
   of calls, function pointer creations and constructors, is bound in $f_d$;
@@ -90,7 +90,7 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
     & #pwellformed($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
   $
 - no empty lifetime occurs in an input type or in the output type;
-- the output type is *moveable* (we need to move the value to the destination place):
+- the output type is _moveable_ (we need to move the value to the destination place):
   $
     #pmoveable($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
   $
@@ -169,8 +169,8 @@ output variable holds a value of the declared output type; and the final lifetim
 context is subsumed by the signature context (@sec-lft-ctx-le) (borrow-checking the call
 does not require more constraints than what is declared in the signature).
 
-We state that a declaration context borrow-checks when all its function declarations borrow-check:
+We state that a declaration context borrow-checks when it is well-formed and all its function declarations borrow-check:
 $
-  #jdeclsborrowcheck($cal(D)$) ::=
+  #jdeclsborrowcheck($cal(D)$) ::= cal(D) "well formed" and
     forall f, f_d. thin #dlookup($cal(D)$, $f$) = f_d ==> #jborrowchecks($cal(D)$, $f_d$)
 $

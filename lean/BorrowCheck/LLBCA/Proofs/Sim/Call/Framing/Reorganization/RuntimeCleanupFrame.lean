@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupRunFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

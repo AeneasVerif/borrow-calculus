@@ -13,7 +13,7 @@ import all BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 namespace BorrowCheck.LLBCA
 
 private theorem replace_compatible {D : BC.DeclCtx}
-    {v v' : Value} {τ : BC.Value} (h : CompatType D v τ)
+    {v v' : Value} {τ : BC.Ty} (h : CompatType D v τ)
     (hc : BC.Compat D v.toBC v'.toBC) :
     CompatType D v' τ := hc.symm.trans h
 
@@ -75,6 +75,22 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
       exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
+  | deadMutBorrow he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hct, hwi⟩ := hv
+      have hread := hr.after_child rfl
+      have hchild' := ih hwi hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hwi) hc
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, replace_compatible hct hcomp, hchild'⟩
+  | deadShrBorrow he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      obtain ⟨h₁, h₂, h₃, hct, hwi⟩ := hv
+      have hread := hr.after_child rfl
+      have hchild' := ih hwi hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hwi) hc
+      exact ⟨h₁, h₂, h₃, replace_compatible hct hcomp, hchild'⟩
   | virtualMutLoan he hP hout hw ih | resLoan he hP hout hw ih =>
       subst he; subst hP; subst hout
       have hread := hr.after_child rfl
@@ -144,7 +160,7 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hout
 
 theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Ty}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
@@ -152,7 +168,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hbot : (Value.bot none τ).WeakWellFormed D Δ := hc.wf_fwd hs.1.declsWf hv.toBCWF
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   have hb := hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf hs.1.bindingsWf
     hbot hp.read_at_output hcomp
   have hb' : ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
@@ -400,6 +416,16 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb, ht⟩
+  | deadMutBorrowSkip hv hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.2.2.2.2.2.2.2 hr
+      exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadMutBorrow rfl rfl hb, ht⟩
+  | deadShrBorrowSkip hv hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.2.2.2 hr
+      exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadShrBorrow rfl rfl hb, ht⟩
   | botSkip hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv
@@ -491,8 +517,8 @@ theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.Lf
     (fun h => (howners h).1) (fun h => (howners h).2)
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value}
+    {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hv : (Value.shrBorrow ℓ α₀ τ₀ α τ).WeakWellFormed D Δ) :
     (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by

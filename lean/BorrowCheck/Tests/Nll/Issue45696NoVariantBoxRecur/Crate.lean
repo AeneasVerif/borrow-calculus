@@ -101,7 +101,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _c_1.0;
+    _d0 = &mut (_c_1 as C).0;
     _r1 = drop_glue::<'static, '_d0, Box<C>>(move _d0);
     match _r1 {
       Result::Ok => {
@@ -129,7 +129,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _d_1.0;
+    _d0 = &mut (_d_1 as D).0;
     _r1 = drop_glue::<'static, '_d0, Box<(D, D)>>(move _d0);
     match _r1 {
       Result::Ok => {
@@ -157,7 +157,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _e_1.0.0;
+    _d0 = &mut ((_e_1 as E).0 as F).0;
     _r1 = drop_glue::<'static, '_d0, Box<E>>(move _d0);
     match _r1 {
       Result::Ok => {
@@ -185,7 +185,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _f_1.0;
+    _d0 = &mut (_f_1 as F).0;
     _r1 = drop_glue::<'static, '_d0, Box<E>>(move _d0);
     match _r1 {
       Result::Ok => {
@@ -216,7 +216,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _g_1.0.0.0;
+    _d0 = &mut ((_g_1 as G).0.0 as H).0;
     _r1 = drop_glue::<'static, '_d0, Box<G>>(move _d0);
     match _r1 {
       Result::Ok => {
@@ -228,7 +228,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
         return;
       },
     }
-    _d4 = &mut _g_1.0.1.0;
+    _d4 = &mut ((_g_1 as G).0.1 as H).0;
     _r5 = drop_glue::<'static, '_d4, Box<G>>(move _d4);
     match _r5 {
       Result::Ok => {
@@ -256,7 +256,7 @@ crate BorrowCheck.Tests.Nll.Issue45696NoVariantBoxRecur begin
 
     _0 = ();
     _0 = ();
-    _d0 = &mut _h_1.0;
+    _d0 = &mut (_h_1 as H).0;
     _r1 = drop_glue::<'static, '_d0, Box<G>>(move _d0);
     match _r1 {
       Result::Ok => {

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Operands
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -183,7 +184,7 @@ theorem Env.WeakWellFormed.relocate_heads
 
 theorem extract_heads_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {i : Nat} {Pi : PathElems} {root out v : Value} {τ : BC.Value}
+    {i : Nat} {Pi : PathElems} {root out v : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hl : Ω.lookup i = some root) (hread : Read root Pi v)
@@ -196,7 +197,7 @@ theorem extract_heads_forward
   have hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) (Ω.update i out) := .base hl hw rfl
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   by_cases hunder : Path.IsPrefix ⟨i, Pi⟩ π
   · obtain ⟨S, hS⟩ := PathElems.isPrefix_exists_append hunder.2
     have hπ : π = (⟨i, Pi⟩ : Path) ++ S := congrArg₂ Path.mk hunder.1.symm hS
@@ -231,7 +232,7 @@ theorem extract_heads_forward
 
 theorem extract_heads_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {i : Nat} {Pi : PathElems} {root out v : Value} {τ : BC.Value}
+    {i : Nat} {Pi : PathElems} {root out v : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hl : Ω.lookup i = some root) (hread : Read root Pi v)
@@ -245,7 +246,7 @@ theorem extract_heads_back
   have hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) (Ω.update i out) := .base hl hw rfl
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   rcases ρ with ⟨j, Q⟩
   cases j with
   | zero =>
@@ -269,15 +270,15 @@ theorem extract_heads_back
 
 theorem EnvWrite.weak_extract
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Ty}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
-    (hc : BC.Compat D v.toBC τ) (hτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hc : BC.Compat D v.toBC τ) (hτ : BC.Ty.WellFormed D Δ.toBC τ)
     (hw : EnvWrite Ω π (.bot none τ) Ω') :
     (Env.consAnon v Ω').WeakWellFormed D Δ Γ := by
   have hv := hs.read hr
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
-    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+    exact hc.trans (BC.Compat.bot rfl (.refl)).symm
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hτ hr hcompat
   cases π with
   | mk i Pi =>
@@ -300,7 +301,7 @@ theorem EnvWrite.weak_extract
 
 theorem Env.WeakWellFormed.restore_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Ty}
     (hs : (Env.consAnon v Ω').WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π v) (hc : BC.Compat D v.toBC τ)
     (hw : EnvWrite Ω π (.bot none τ) Ω') : Ω.WeakWellFormed D Δ Γ := by
@@ -348,7 +349,7 @@ theorem EnvWrite.replace {Ω Ω₁ Ω₂ : Env} {π : Path} {v₁ v₂ : Value}
 
 theorem EnvWrite.weak_restore_held
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ωhole Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ωhole Ω' : Env} {π : Path} {v : Value} {τ : BC.Ty}
     (herase : EnvWrite Ω π (.bot none τ) Ωhole)
     (hwrite : EnvWrite Ω π v Ω')
     (hs : (Env.consAnon v Ωhole).WeakWellFormed D Δ Γ)

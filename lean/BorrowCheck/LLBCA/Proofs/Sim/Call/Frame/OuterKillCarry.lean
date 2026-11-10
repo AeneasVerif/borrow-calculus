@@ -58,14 +58,14 @@ theorem Env.CallerKillStepsBelow.of_subtype {Γ G : BC.LftCtx} {F : Finset Lifet
     (hget : E.bindings[p]? = some (.named x, root))
     (hsub : Subtype D Δ G ∅ Λ root out) (hcl : root.UnfoldedClean)
     (hres : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       E.curFrame.bindings.length ≤ p → α₀ ∈ F → α₀ ∉ Γ.frozen →
       (α = none ∨ ¬ out.InsideFoldedHidingAlong S α₀) →
       Value.RetargetResidualAt D Δ G root out S ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α = none ∨ out.InsideFoldedNotHidingAlong S α₀) →
           HasType D Δ (Γ.extend X []) ∅ w' τ_p) ∧
-        (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w' τ_p)) :
+        (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w' τ_p)) :
     Env.CallerKillStepsBelow D Δ Γ F X (E.update p out) ⟨p, []⟩ := by
   have hget' : (E.update p out).bindings[p]? = some (.named x, out) := by
     rw [Env.bindings_update _ _ _ hget, List.getElem?_set_self]
@@ -98,7 +98,7 @@ theorem Env.CallerKillStepsBelow.of_subtype {Γ G : BC.LftCtx} {F : Finset Lifet
   have hresC := fun hres' => hres S ℓ α₀ α τ_p_0 τ_p w' hrd hnvA hout' hF hfr hfoldA hres'
   have hfin : ∀ hres', ((α = none ∨ (E.update p out).InsideFoldedNotHiding ((⟨p, []⟩ : Path) ++ S) α₀) →
       HasType D Δ (Γ.extend X []) ∅ w' τ_p) ∧
-      (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w' τ_p) := fun hres' =>
+      (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w' τ_p) := fun hres' =>
     ⟨fun hc => (hresC hres').1 (hc.imp_right hNHA), (hresC hres').2⟩
   obtain ⟨nh, hk | he⟩ := hsub.invisibleKeptAt hcl S ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ w' hrd rfl
     hnvA
@@ -149,7 +149,7 @@ theorem Env.KillStepsCarry.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : B
     (hsub : Subtype D Δ G ∅ Λ root out) (hcl : root.UnfoldedClean)
     (hto : out.toBC = root.toBC) (hK : Env.hctx Ξ Ω = Env.hctx Ξ (Ω.update i out))
     (hres : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
       α₀ ∈ L k → α₀ ∉ (Env.hctx Ξ Ω).thaw.frozen →
@@ -158,7 +158,7 @@ theorem Env.KillStepsCarry.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : B
       ((α = none ∨ out.InsideFoldedNotHidingAlong S α₀) →
           HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ w' τ_p) ∧
         (α ≠ none →
-          HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).kill (some α₀)) ∅ w' τ_p)) :
+          HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some α₀)) ∅ w' τ_p)) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (Read.base rfl rfl)
@@ -194,11 +194,11 @@ theorem Env.CallerKillStepsVBelow.of_subtype {P : Lifetime → Lifetime → Prop
     (hpre : Env.CallerKillStepsV D Δ P Θ E)
     (hget : E.bindings[p]? = some (.named x, root))
     (hsub : Subtype D Δ G ∅ Λ root out) (hcl : root.UnfoldedClean)
-    (hres : ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+    (hres : ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       E.curFrame.bindings.length ≤ p → P α₀ a →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
-      HasType D Δ (Θ.kill (some a)) ∅ w' τ_p) :
+      HasType D Δ (Θ.killOpt (some a)) ∅ w' τ_p) :
     Env.CallerKillStepsVBelow D Δ P Θ (E.update p out) ⟨p, []⟩ := by
   have hget' : (E.update p out).bindings[p]? = some (.named x, out) := by
     rw [Env.bindings_update _ _ _ hget, List.getElem?_set_self]
@@ -241,13 +241,13 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hsub : Subtype D Δ G ∅ Λ root out) (hcl : root.UnfoldedClean)
     (hto : out.toBC = root.toBC) (hK : Env.hctx Ξ Ω = Env.hctx Ξ (Ω.update i out))
-    (hres : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value)
+    (hres : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value),
       Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
       α₀ ∈ L k → a ∈ L k →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
-      HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).kill (some a)) ∅ w' τ_p) :
+      HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some a)) ∅ w' τ_p) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (Read.base rfl rfl)
@@ -297,7 +297,7 @@ theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : 
       ∀ a ∈ x.hardInitLfts, a ∉ L k)
     (hFz : ∀ k, ∀ a ∈ L k, a ∉ (Env.hctx Ξ.thaw Ω).frozen)
     (hres : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
       α₀ ∈ L k → α₀ ∉ (Env.hctx Ξ Ω).thaw.frozen →
@@ -306,14 +306,14 @@ theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : 
       ((α = none ∨ out.InsideFoldedNotHidingAlong S α₀) →
           HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ w' τ_p) ∧
         (α ≠ none →
-          HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).kill (some α₀)) ∅ w' τ_p))
-    (hresV : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value)
+          HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some α₀)) ∅ w' τ_p))
+    (hresV : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value),
       Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
       α₀ ∈ L k → a ∈ L k →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
-      HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).kill (some a)) ∅ w' τ_p) :
+      HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some a)) ∅ w' τ_p) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨K₀, K', hK₀, hwK, hwo⟩ := Write.split hw

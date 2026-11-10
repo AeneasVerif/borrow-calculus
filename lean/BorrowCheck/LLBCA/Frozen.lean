@@ -4,22 +4,54 @@ public import BorrowCheck.LLBCA.Typing
 
 @[expose] public section
 
+namespace BorrowCheck.BC
+
+/-- `K_Γ(α?)`: the lifetime is nonempty and frozen.
+    See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
+  | none => False
+  | some α => α ∈ Γ.frozen
+
+/-- `Γ` extended with the lifetimes `βs`, both live and frozen. Used to open the
+    binder of a function pointer when checking that the lifetimes of a type are
+    frozen (`LLBCA.BCValueAllFrozenDeep`): the bound lifetimes are instantiated
+    with frozen lifetimes when the pointer is called. -/
+def LftCtx.addFrozen (Γ : LftCtx) (βs : List Lifetime) : LftCtx :=
+  { live := Γ.live ∪ βs.toFinset
+    frozen := Γ.frozen ∪ βs.toFinset
+    constraints := Γ.constraints
+    frozenLive := by
+      intro α hα
+      rcases Finset.mem_union.mp hα with h | h
+      · exact Finset.mem_union_left _ (Γ.frozenLive h)
+      · exact Finset.mem_union_right _ h
+    liveValid := by
+      intro c hc
+      exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
+        Finset.mem_union_left _ (Γ.liveValid c hc).2⟩ }
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBCA
 
 /-! Frozen payload checks for call framing. -/
 
 /-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
     unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
-    `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`.
+    `BC.Ty.AllFrozen`, `BC.Ty.ValidLifetimes` and `Value.noLifetimeFor`.
 
     Frozenness is only defined on optional free lifetimes (`doc/BC/01-grammar.typ`,
     ⚠ Convention): a lifetime is seen as an optional free lifetime
     (`BC.LftVar.toFree?`), a bound lifetime being seen as `∅`, which is not
     frozen. The binder of a function pointer is opened with fresh lifetimes,
     which are frozen in the extended context (`BC.LftCtx.addFrozen`): they are
-    instantiated with frozen lifetimes when the pointer is called. -/
+    instantiated with frozen lifetimes when the pointer is called. The opened
+    constraints are the coercion (`BC.LftOptConstraint.toVar`) of constraints
+    `C_o` between optional free lifetimes (coercion artefact of the
+    ⚠ Convention): a function pointer whose opened constraints leave a bound
+    lifetime is not frozen. -/
 @[typst "ptypefrozen" [true, true]]
-def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
+def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Ty → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
@@ -45,13 +77,13 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
   | .fnPtr n C τs τ =>
-      ∃ βs : List Lifetime,
-        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) ∧
-        BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) ∧
-        (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs.map some) C),
+      ∃ (βs : List Lifetime) (C_o : List BC.LftOptConstraint),
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Ty.fnPtr n C τs τ).lifetimes) ∧
+        BC.LftVarConstraint.open (βs.map some) 0 C = C_o.map BC.LftOptConstraint.toVar ∧
+        (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.open (βs.map some) 0 C),
           α ∈ (Γ.addFrozen βs).frozen) ∧
-        (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.openBody (βs.map some))) ∧
-        BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.openBody (βs.map some))
+        (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.open (βs.map some))) ∧
+        BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.open (βs.map some))
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
   termination_by τ => τ.size
@@ -74,10 +106,14 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧
       BCValueAllFrozenDeep Γ τ_p ∧ v.Frozen Γ
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .cyclicMutLoan _ _ _ _ _ _ =>
       /- A cyclic mutable loan is never frozen. This mirrors the *derived* fact
          that a cyclic mutable borrow is never frozen in a well-formed value (its
@@ -109,8 +145,11 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ α₀ τ₀ α τ =>
       α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
-  | .deadShrBorrow α τ₀ τ =>
+  | .deadShrBorrow α τ₀ τ none =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ ∧
+        v.Frozen Γ
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen ∧
       BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f_0 ∧

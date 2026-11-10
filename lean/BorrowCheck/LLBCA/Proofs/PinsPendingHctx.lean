@@ -40,15 +40,14 @@ theorem Env.hctx_lftLe_inv {Γ : BC.LftCtx} {Ω : Env} (hhw : Ω.hidden.toFinset
       cases hz
       have hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some b) := fun hd => by
         cases hd with
-        | mem hn => exact hn ((Env.hctx Γ Ω).liveValid _ hc).2
+        | dead hdeq hn => cases hdeq; exact hn ((Env.hctx Γ Ω).liveValid _ hc).2
+        | emptyDead hdeq => cases hdeq
       refine ⟨hnd, b, rfl, ?_⟩
       rcases Finset.mem_union.mp hc with hc | hc
       · left; intro hb
         have : b ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hb, by
-            simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
-              Finset.mem_image]
-            exact .inr (.inr ⟨_, hc, rfl⟩)⟩
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hb,
+            Finset.mem_union_left _ (Γ.liveValid _ hc).2⟩
         rw [hhw] at this; simp at this
       · right
         obtain ⟨hc, hs⟩ := Finset.mem_filter.mp hc
@@ -80,7 +79,8 @@ theorem Env.hctx_lftLe_inv {Γ : BC.LftCtx} {Ω : Env} (hhw : Ω.hidden.toFinset
 theorem Env.hctx_not_dead_of_hidden {Γ : BC.LftCtx} {Ω : Env} {b : Lifetime} (hb : b ∈ Ω.hidden) :
     ¬ BC.LftDead (Env.hctx Γ Ω) (some b) := fun hd => by
   cases hd with
-  | mem hn => exact hn (Finset.mem_union_right _ (List.mem_toFinset.mpr hb))
+  | dead hdeq hn => cases hdeq; exact hn (Finset.mem_union_right _ (List.mem_toFinset.mpr hb))
+  | emptyDead hdeq => cases hdeq
 
 /-- A visible lifetime live in `Γ^Ω` below `a` makes a hidden `a` protected (Lemma P). -/
 theorem Env.hctx_prot_of_visible_le {Γ : BC.LftCtx} {Ω : Env}
@@ -89,7 +89,8 @@ theorem Env.hctx_prot_of_visible_le {Γ : BC.LftCtx} {Ω : Env}
     (h : BC.LftLe (Env.hctx Γ Ω) (some b) (some a)) (ha : a ∈ Ω.hidden) : a ∈ Env.prot Γ Ω := by
   obtain ⟨-, z', hz', hi⟩ := Env.hctx_lftLe_inv hhw h (fun hd => by
     cases hd with
-    | mem hn => exact hn hb) b rfl (.inl hbv)
+    | dead hdeq hn => cases hdeq; exact hn hb
+    | emptyDead hdeq => cases hdeq) b rfl (.inl hbv)
   cases hz'
   exact hi.resolve_left (not_not.mpr ha)
 
@@ -126,8 +127,8 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
       | none => exact .inr ⟨ℓ, τ_p_0, τ_p, v, rfl⟩
       | some b =>
           obtain ⟨hlb, -⟩ := hwf
-          exact .inl (Env.hctx_prot_of_visible_le hhw hval.2.1
-            (hview b (by simp [Value.toBC, BC.Value.lifetimes])) hlb hah)
+          exact .inl (Env.hctx_prot_of_visible_le hhw (BC.LftValid_some.mp hval.2.1)
+            (hview b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb hah)
   | mutLoan vis ℓ α₀ α τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
@@ -135,14 +136,14 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
       cases vis with
       | true =>
           exact (hup hah hla (hshow fun b hb => by
-            cases hb; simp [Value.toBC, BC.Value.lifetimes])).elim
+            cases hb; simp [Value.toBC, BC.Ty.lifetimes])).elim
       | false => exact (hup hah hla (hdeadc (hvis rfl))).elim
   | virtualMutLoan α₀ α v τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
       obtain ⟨-, hla, -⟩ := hwf
       exact (hup hah hla (hshow fun b hb => by
-        cases hb; simp [Value.toBC, BC.Value.lifetimes])).elim
+        cases hb; simp [Value.toBC, BC.Ty.lifetimes])).elim
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases α with
       | none => simp [Value.ownInitLfts] at ha
@@ -150,8 +151,8 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          exact .inl (Env.hctx_prot_of_visible_le hhw hval.2.2.1
-            (hview b (by simp [Value.toBC, BC.Value.lifetimes])) hlb hah)
+          exact .inl (Env.hctx_prot_of_visible_le hhw (BC.LftValid_some.mp hval.2.2.1)
+            (hview b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb hah)
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       obtain ⟨hlα, hlβ, -, hres, -⟩ := hwf
       simp only [Value.ownInitLfts, Finset.mem_union, Finset.mem_singleton] at ha
@@ -159,7 +160,7 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
       · cases res with
         | true =>
             exact (hup hah hlα (hshow fun b hb => by
-              cases hb; simp [Value.toBC, BC.Value.lifetimes])).elim
+              cases hb; simp [Value.toBC, BC.Ty.lifetimes])).elim
         | false => exact (hup hah hlα (hdeadc (hres rfl))).elim
       · cases β with
         | none => simp at ha
@@ -168,9 +169,9 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
             subst ha
             have hbv : b ∉ Ω.hidden := by
               cases res with
-              | true => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
-              | false => exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
-            exact .inl (Env.hctx_prot_of_visible_le hhw hval.2.2.2.1 hbv hlβ hah)
+              | true => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
+              | false => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
+            exact .inl (Env.hctx_prot_of_visible_le hhw (BC.LftValid_some.mp hval.2.2.2.1) hbv hlβ hah)
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       cases β with
       | none => simp [Value.ownInitLfts] at ha
@@ -178,18 +179,18 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          exact .inl (Env.hctx_prot_of_visible_le hhw hval.2.1
-            (hview b (by simp [Value.toBC, BC.Value.lifetimes])) hlb hah)
+          exact .inl (Env.hctx_prot_of_visible_le hhw (BC.LftValid_some.mp hval.2.1)
+            (hview b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb hah)
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
       -- the current lifetime is shown by the view or dead, hence not hidden
       have hβ : ∀ b, β = some b → b ∉ Ω.hidden := by
         intro b hb
         cases res with
-        | true => subst hb; exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+        | true => subst hb; exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
         | false =>
             cases vis with
-            | true => subst hb; exact hview b (by simp [Value.toBC, BC.Value.lifetimes])
+            | true => subst hb; exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
             | false => exact hdeadc (hvis rfl) b hb
       have hβ₀ : β₀ ∉ Ω.hidden := fun h => hup h hlβ hβ
       simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
@@ -203,7 +204,7 @@ theorem Value.ownInitLfts_hctx {Γ : BC.LftCtx} {Ω : Env}
       cases vis with
       | true =>
           exact (hup hah hlb (hshow fun b hb => by
-            cases hb; simp [Value.toBC, BC.Value.lifetimes])).elim
+            cases hb; simp [Value.toBC, BC.Ty.lifetimes])).elim
       | false => exact (hup hah hlb (hdeadc (hvis rfl))).elim
   | _ => simp [Value.ownInitLfts] at ha
 
@@ -220,7 +221,7 @@ theorem Env.hiddenPinnedPending_of_wf_hctx {Γ : BC.LftCtx} {Ω : Env}
     ∀ (π : Path) (N : Value), EnvRead Ω π N → Ω.VisiblePath π → ∀ a ∈ N.ownInitLfts,
       a ∈ Ω.hidden → a ∉ Env.prot Γ Ω →
         ¬ Ω.OutsideCurFrame π ∧
-          ∃ (ℓ : LoanId) (τ_p_0 τ_p : BC.Value) (v_c : Value), N = .mutBorrow ℓ a none τ_p_0 τ_p v_c := by
+          ∃ (ℓ : LoanId) (τ_p_0 τ_p : BC.Ty) (v_c : Value), N = .mutBorrow ℓ a none τ_p_0 τ_p v_c := by
   intro π N hr hvis a ha hah hap
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]

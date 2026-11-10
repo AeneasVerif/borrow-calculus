@@ -52,7 +52,8 @@ theorem borrowChecks_consume' (ext : Externals) :
     bc_clean
     bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_impl_Drop_for_WithDrop__drop' ext, borrowChecks_consume' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_impl_Drop_for_WithDrop__drop' ext, borrowChecks_consume' ext
 
 end BorrowCheck.Tests.Borrowck.SelfFieldConsumeWithDropType

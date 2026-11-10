@@ -51,7 +51,7 @@ crate BorrowCheck.Tests.Nll.EmptyTypePredicate begin
     _r0 = f::<'static>();
     match _r0 {
       Result::Ok => {
-        _1 = move _r0.0;
+        _1 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

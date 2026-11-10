@@ -6,21 +6,21 @@ public import BorrowCheck.LLBC.Proofs.Lemmas.Assignments
 
 namespace BorrowCheck.LLBC
 
-theorem Read.bot_inv {τ : BC.Value} {P : PathElems} {v : Value}
+theorem Read.bot_inv {τ : BC.Ty} {P : PathElems} {v : Value}
     (h : Read (.bot τ) P v) : P = [] ∧ v = .bot τ := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv
   | fieldTuple hv | fieldAdt hv | resLoan hv | cyclicResLoan hv => cases hv
 
-theorem Read.cyclicMutLoan_inv {ℓ : LoanId} {τ : BC.Value} {P : PathElems} {v : Value}
+theorem Read.cyclicMutLoan_inv {ℓ : LoanId} {τ : BC.Ty} {P : PathElems} {v : Value}
     (h : Read (.cyclicMutLoan ℓ τ) P v) : P = [] ∧ v = .cyclicMutLoan ℓ τ := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv
   | fieldTuple hv | fieldAdt hv | resLoan hv | cyclicResLoan hv => cases hv
 
-theorem Read.box_cyclicMutLoan {ℓ : LoanId} {τ : BC.Value} {P : PathElems} {v : Value}
+theorem Read.box_cyclicMutLoan {ℓ : LoanId} {τ : BC.Ty} {P : PathElems} {v : Value}
     {id_box id'_box : BoxId}
     (h : Read (.box id_box (.cyclicMutLoan ℓ τ)) P (.box id'_box v)) :
     v = .cyclicMutLoan ℓ τ := by

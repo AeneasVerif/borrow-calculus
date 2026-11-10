@@ -91,7 +91,7 @@ inductive Value.WalkTree : Value → Value → Type
       Value.WalkTree v (.shrLoan true ℓ α w')
   | «open» {v c c' : Value} : v.activatedContent = some c → Value.WalkTree c c' →
       Value.WalkTree v c'
-  | wrapBot {v w' : Value} (τ : BC.Value) : Value.WalkTree v w' →
+  | wrapBot {v w' : Value} (τ : BC.Ty) : Value.WalkTree v w' →
       Value.WalkTree v (.bot (some w') τ)
   | wrapFML {v w' : Value} (α : Option Lifetime) : Value.WalkTree v w' →
       Value.WalkTree v (.fakeMutLoan α w')
@@ -116,9 +116,9 @@ inductive Value.WalkTree.Crossed : {v v' : Value} → Value.WalkTree v v' → Pa
       Crossed (.open h t) []
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTree c c'}
       {P : PathElems} : Crossed t P → Crossed (.open h t) (.loan :: P)
-  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} {P : PathElems} :
+  | wrapBot {v w' : Value} {τ : BC.Ty} {t : Value.WalkTree v w'} {P : PathElems} :
       Crossed t P → Crossed (.wrapBot τ t) P
-  | wrapBotSelf {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} :
+  | wrapBotSelf {v w' : Value} {τ : BC.Ty} {t : Value.WalkTree v w'} :
       Crossed (.wrapBot τ t) []
   | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTree v w'} {P : PathElems} :
       Crossed t P → Crossed (.wrapFML α t) P
@@ -142,7 +142,7 @@ inductive Value.WalkTree.Unchanged : {v v' : Value} → Value.WalkTree v v' → 
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.wrapSL ℓ α t) (.loan :: P') P
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTree c c'}
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.open h t) P' (.loan :: P)
-  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTree v w'} {P' P : PathElems} :
+  | wrapBot {v w' : Value} {τ : BC.Ty} {t : Value.WalkTree v w'} {P' P : PathElems} :
       Unchanged t P' P → Unchanged (.wrapBot τ t) (.bot :: P') P
   | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTree v w'} {P' P : PathElems} :
       Unchanged t P' P → Unchanged (.wrapFML α t) (.loan :: P') P
@@ -208,7 +208,7 @@ theorem Value.WalkTree.Unchanged.forgetFree {v v' : Value} {t : Value.WalkTree v
       exact ih hff
 
 theorem _root_.BorrowCheck.BC.Forgettable.to_true {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α Α' : BC.LftSet} {inside : Bool} {v : BC.Value} (h : BC.Forgettable D Δ Γ Α inside v) :
+    {Α Α' : BC.LftSet} {inside : Bool} {v : BC.Ty} (h : BC.Forgettable D Δ Γ Α inside v) :
     BC.Forgettable D Δ Γ Α' true v := by
   cases inside with
   | false => exact h.inside_true.change_alpha_inside
@@ -293,6 +293,14 @@ theorem Value.forgettable_child_any {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           (by simp [Value.IsContentContainer]) hwf hah (e := .field f)
           (by simpa [Value.childAt] using hc) hf)
   case bot.bot o _ =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadMutBorrow.bot o =>
+    cases o
+    · simp at hc
+    · simp [Value.forgetSourceAt] at hfs
+  case deadShrBorrow.bot o =>
     cases o
     · simp at hc
     · simp [Value.forgetSourceAt] at hfs

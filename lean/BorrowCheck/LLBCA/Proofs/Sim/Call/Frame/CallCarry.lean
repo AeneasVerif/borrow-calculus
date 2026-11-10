@@ -116,7 +116,7 @@ theorem EvalOp.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         obtain ⟨u, hu, hau⟩ := ha
         exact .inl ⟨u, List.mem_reverse.mpr hu, hau⟩
       · exact .inr (hlast ▸ ha)
-  | cons _ hv _ _ _ _ henvs hfirst hlast hvalues _ _ _ _ ih =>
+  | cons _ hv henvs hfirst _ _ _ _ _ _ _ hvalues _ hlast ih =>
       subst hv
       have hfields := evalFields_hidden hvalues henvs ih (hfirst ▸ hΩ)
       intro a ha
@@ -247,7 +247,7 @@ theorem EvalOp.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
         obtain ⟨u, hu, hfu⟩ := h'
         exact ⟨u, List.mem_reverse.mp hu, hfu⟩
       · exact .inr (hlast ▸ h')
-  | cons _ hv _ _ _ _ henvs hfirst hlast hvalues _ _ _ _ ih =>
+  | cons _ hv henvs hfirst _ _ _ _ _ _ _ hvalues _ hlast ih =>
       subst hv
       have hfields := evalFields_folds hvalues henvs ih (S := _) (fun f hf => hfirst ▸ hf)
       intro f hf

@@ -60,7 +60,7 @@ crate BorrowCheck.Tests.Nll.RelateTys.HrFnAbaAsAaa begin
     _r0 = make_it::<'static>();
     match _r0 {
       Result::Ok => {
-        a = move _r0.0;
+        a = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -71,7 +71,7 @@ crate BorrowCheck.Tests.Nll.RelateTys.HrFnAbaAsAaa begin
     _r1 = drop::<'static, (for<'_b0_0> fn(&'_b0_0 u32, &'_b0_0 u32) -> Result<&'_b0_0 u32> where '_b0_0 <= 'static)>(move _3);
     match _r1 {
       Result::Ok => {
-        _2 = move _r1.0;
+        _2 = move (_r1 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

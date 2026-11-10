@@ -21,15 +21,15 @@ lifetimes keeps the *outer frames are frozen* invariant (`outer_frozen`), given 
 
 namespace BorrowCheck.LLBCA
 
-private theorem foldl_lifetimes_image (ρ : Lifetime → Lifetime) (f : BC.Value → BC.Value)
-    (τs : List BC.Value) (ih : ∀ τ ∈ τs, (f τ).lifetimes = τ.lifetimes.image ρ) :
-    (τs.map f).foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ =
-      (τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅).image ρ := by
-  have gen : ∀ (τs : List BC.Value) (acc : Finset Lifetime),
+private theorem foldl_lifetimes_image (ρ : Lifetime → Lifetime) (f : BC.Ty → BC.Ty)
+    (τs : List BC.Ty) (ih : ∀ τ ∈ τs, (f τ).lifetimes = τ.lifetimes.image ρ) :
+    (τs.map f).foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) ∅ =
+      (τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) ∅).image ρ := by
+  have gen : ∀ (τs : List BC.Ty) (acc : Finset Lifetime),
       (∀ τ ∈ τs, (f τ).lifetimes = τ.lifetimes.image ρ) →
-      (τs.map f).foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes)
+      (τs.map f).foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes)
           (acc.image ρ) =
-        (τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) acc).image ρ := by
+        (τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) acc).image ρ := by
     intro τs
     induction τs with
     | nil => intro acc _; rfl
@@ -42,41 +42,41 @@ private theorem foldl_lifetimes_image (ρ : Lifetime → Lifetime) (f : BC.Value
 
 /-- The lifetimes of `ρ · τ` on a BC type are the images of those of `τ` (`Value.lifetimes`
     ignores the layout annotations, which `ρ · τ` leaves unchanged). -/
-theorem renameBC_lifetimes (ρ : Lifetime → Lifetime) (τ : BC.Value) :
+theorem renameBC_lifetimes (ρ : Lifetime → Lifetime) (τ : BC.Ty) :
     (renameBC ρ τ).lifetimes = τ.lifetimes.image ρ := by
   unfold renameBC
-  induction τ using BC.Value.induct with
-  | lit => simp [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
-  | var => simp [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
-  | symbolic => simp [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
-  | bot => simp [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
+  induction τ using BC.Ty.induct with
+  | lit => simp [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
+  | var => simp [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
+  | symbolic => simp [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
+  | bot => simp [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
   | tuple τs ih =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
       exact foldl_lifetimes_image ρ _ τs ih
   | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ihp, ihc,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ihp, ihc,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
   | shrBorrow α τ ih =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ih,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ih,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
   | mutLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ih,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ih,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
   | shrLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ih,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ih,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ihp, ihc, ihf,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ihp, ihc, ihf,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ihp, ihf,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ihp, ihf,
         BC.LftVar.mapFree_map, BC.LftVar.freeLifetimes_map_rename, Finset.image_union]
-  | box τ ih => simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ih]
+  | box τ ih => simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ih]
   | cons T n τs υs ihτ ihυ =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes]
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes]
       exact foldl_lifetimes_image ρ _ υs ihυ
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, ih₀, ih₁,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, ih₀, ih₁,
         Finset.image_union]
   | adt T αs τs ih =>
       have hfree : ∀ α : Option BC.LftVar,
@@ -86,7 +86,7 @@ theorem renameBC_lifetimes (ρ : Lifetime → Lifetime) (τ : BC.Value) :
         · rfl
         · rfl
         · rfl
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, Finset.image_union,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, Finset.image_union,
         foldl_lifetimes_image ρ _ τs ih]
       congr 1
       ext x
@@ -102,11 +102,11 @@ theorem renameBC_lifetimes (ρ : Lifetime → Lifetime) (τ : BC.Value) :
       have hC : BC.LftVarConstraint.mapFree (Option.map ρ) C =
           BC.LftVarConstraint.substLifetimes ρ C := by
         simp [BC.LftVarConstraint.mapFree, BC.LftVarConstraint.substLifetimes]
-      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.lifetimes, Finset.image_union, ih,
+      simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, Finset.image_union, ih,
         foldl_lifetimes_image ρ _ τs ihs, hC, BC.LftVarConstraint.lifetimes_substLifetimes]
 
 theorem latestFuture_renameBC (ρ : Lifetime → Lifetime) :
-    ∀ (τ_f : BC.Value) (τs : List BC.Value),
+    ∀ (τ_f : BC.Ty) (τs : List BC.Ty),
       latestFuture (renameBC ρ τ_f) (τs.map (renameBC ρ)) = renameBC ρ (latestFuture τ_f τs)
   | _, [] => rfl
   | _, τ :: τs => latestFuture_renameBC ρ τ τs
@@ -123,7 +123,8 @@ mutual
 /-- The initial lifetimes of `ρ · v` are the images of those of `v`. -/
 theorem Value.initLfts_rename (ρ : Lifetime → Lifetime) :
     ∀ (v : Value), (v.rename ρ).initLfts = v.initLfts.image ρ
-  | .lit .. | .var .. | .deadMutBorrow .. | .deadShrBorrow .. | .cyclicMutLoan ..
+  | .lit .. | .var .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .activatedResBorrow .. | .activatedResLoan ..
   | .fnPtr .. => by
       simp [Value.rename, Value.initLfts]
@@ -177,96 +178,96 @@ theorem Value.toBC_lifetimes_rename (ρ : Lifetime → Lifetime) :
     ∀ (v : Value), (v.rename ρ).toBC.lifetimes = v.toBC.lifetimes.image ρ
   | .lit q _ => by
       rcases q with _ | ⟨s, _ | _⟩
-      · simp [Value.rename, Value.toBC, BC.Value.lifetimes]
-      · simp [Value.rename, Value.toBC, BC.Value.lifetimes]
-      · simp [Value.rename, Value.toBC, BC.Value.lifetimes]
-  | .var .. => by simp [Value.rename, Value.toBC, BC.Value.lifetimes]
+      · simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
+      · simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
+      · simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
+  | .var .. => by simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
   | .tuple vs => by
       have h := Values.toBC_lifetimes_rename ρ ∅ vs
       rw [Finset.image_empty] at h
-      simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
+      simpa only [Value.rename, Value.toBC, BC.Ty.lifetimes] using h
   | .mutLoan vis .. => by
       cases vis with
       | false => simp [Value.rename, Value.toBC, latestFuture_renameBC, renameBC_lifetimes]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
   | .mutBorrow _ _ α _ _ v => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes,
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes,
         Value.toBC_lifetimes_rename ρ v, Finset.image_union]
-  | .deadMutBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+  | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _) => by
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .cyclicMutLoan vis .. => by
       cases vis with
       | false => simp [Value.rename, Value.toBC, latestFuture_renameBC, renameBC_lifetimes]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes, Finset.image_union]
   | .cyclicMutBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .pinnedMutBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .virtualMutLoan .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
         renameBC_lifetimes]
   | .fakeMutLoan _ v => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, Value.toBC_lifetimes_rename ρ v,
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, Value.toBC_lifetimes_rename ρ v,
         Finset.image_union]
   | .shrLoan vis _ _ v => by
       cases vis with
       | false => simp [Value.rename, Value.toBC, Value.toBC_lifetimes_rename ρ v]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes,
           Value.toBC_lifetimes_rename ρ v, Finset.image_union]
   | .shrBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
-  | .deadShrBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
+  | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) => by
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .resBorrow res .. => by
       cases res with
-      | false => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | false => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes, Finset.image_union]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes, Finset.image_union]
   | .activatedResBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .cyclicResBorrow .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
         renameBC_lifetimes, Finset.image_union]
   | .resLoan res _ _ _ _ v vis .. => by
       cases res with
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes, Value.toBC_lifetimes_rename ρ v, Finset.image_union]
       | false =>
           cases vis with
           | false => simp [Value.rename, Value.toBC, latestFuture_renameBC, renameBC_lifetimes]
-          | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+          | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
               renameBC_lifetimes, Finset.image_union]
   | .activatedResLoan .. => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes, Finset.image_union]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes, Finset.image_union]
   | .cyclicResLoan vis .. => by
       cases vis with
       | false => simp [Value.rename, Value.toBC, latestFuture_renameBC, renameBC_lifetimes]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, latestFuture_renameBC,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, latestFuture_renameBC,
           renameBC_lifetimes]
   | .box v => by
-      simp [Value.rename, Value.toBC, BC.Value.lifetimes, Value.toBC_lifetimes_rename ρ v]
+      simp [Value.rename, Value.toBC, BC.Ty.lifetimes, Value.toBC_lifetimes_rename ρ v]
   | .adt _ _ cons αs? τs vs _ _ _ => by
       cases cons with
       | true =>
           have h := Values.toBC_lifetimes_rename ρ ∅ vs
           rw [Finset.image_empty] at h
           cases αs? with
-          | none => simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
+          | none => simpa only [Value.rename, Value.toBC, BC.Ty.lifetimes] using h
           | some hd =>
               obtain ⟨αs, θ₀⟩ := hd
-              simpa only [Value.rename, Value.toBC, BC.Value.lifetimes] using h
+              simpa only [Value.rename, Value.toBC, BC.Ty.lifetimes] using h
       | false =>
           cases αs? with
           | none =>
-              simp only [Value.rename, Option.map_none, Value.toBC, BC.Value.lifetimes,
+              simp only [Value.rename, Option.map_none, Value.toBC, BC.Ty.lifetimes,
                 foldl_lifetimes_image ρ (renameBC ρ) τs (fun τ _ => renameBC_lifetimes ρ τ)]
               simp
           | some hd =>
               obtain ⟨αs, θ₀⟩ := hd
-              simp only [Value.rename, Option.map_some, Value.toBC, BC.Value.lifetimes,
+              simp only [Value.rename, Option.map_some, Value.toBC, BC.Ty.lifetimes,
                 foldl_lifetimes_image ρ (renameBC ρ) τs (fun τ _ => renameBC_lifetimes ρ τ),
                 Finset.image_union]
               congr 1
@@ -274,23 +275,23 @@ theorem Value.toBC_lifetimes_rename (ρ : Lifetime → Lifetime) :
               simp [List.mem_flatMap]
   | .bot o _ => by
       cases o with
-      | none => simp [Value.rename, Value.toBC, BC.Value.lifetimes]
-      | some u => simp [Value.rename, Value.toBC, BC.Value.lifetimes]
+      | none => simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
+      | some u => simp [Value.rename, Value.toBC, BC.Ty.lifetimes]
   | .fnPtr .. => by
       simp [Value.rename, Value.toBC, renameBC_lifetimes]
   | .ifThenElse _ b v _ _ => by
       cases b with
-      | false => simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes,
+      | false => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes,
           Value.toBC_lifetimes_rename ρ v, Finset.image_union]
-      | true => simp [Value.rename, Value.toBC, BC.Value.lifetimes, renameBC_lifetimes,
+      | true => simp [Value.rename, Value.toBC, BC.Ty.lifetimes, renameBC_lifetimes,
           Value.toBC_lifetimes_rename ρ v, Finset.image_union]
 
 theorem Values.toBC_lifetimes_rename (ρ : Lifetime → Lifetime) (acc : Finset Lifetime) :
     ∀ (vs : List Value),
       ((vs.map (Value.rename ρ)).map Value.toBC).foldl
-          (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) (acc.image ρ) =
+          (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) (acc.image ρ) =
         ((vs.map Value.toBC).foldl
-          (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) acc).image ρ
+          (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) acc).image ρ
   | [] => rfl
   | v :: vs => by
       simp only [List.map_cons, List.foldl_cons]

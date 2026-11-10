@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LocalCycles
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -49,13 +50,17 @@ theorem Value.HiddenPeel.closedCycles {v w : Value} {P : PathElems}
       exact ih (hc.child (e := .loan) trivial rfl)
 
 private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hd : BC.LftDead Γ α) (hl : BC.LftLiveNonempty Γ α) : False := by
+    (hd : BC.LftDead Γ α) (hl : BC.LftLiveOpt Γ α) : False := by
   cases hd with
-  | empty => exact hl
-  | mem hn => exact hn hl
+  | emptyDead hempty₀ =>
+      subst hempty₀
+      exact hl
+  | dead hdeq hn =>
+      cases hdeq
+      exact hn hl
 
 theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {p c : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {p c : BC.Ty}
     (h : v.ReservedImage (.mutBorrow α p c)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles) : False := by
   cases v with
@@ -82,7 +87,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Ty}
     (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hd : BC.LftDead Γ α) : False := by
   cases v with
@@ -92,7 +97,7 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hal.2.2.1).elim
           | true =>
-              simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq,
+              simp only [Value.ReservedImage, Value.toBC, BC.Ty.mutLoan.injEq,
                 BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at h
               rw [← h.1.1] at hd
               exact (hd.leDead hw.2.1).not_live hal.2.2.1
@@ -101,7 +106,7 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hal.2.1
       | true =>
-          simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq,
+          simp only [Value.ReservedImage, Value.toBC, BC.Ty.mutLoan.injEq,
             BC.LftVar.monadLift_eq_ofOpt, ← BC.LftVar.ofOpt_some, BC.LftVar.ofOpt_inj] at h
           rw [← h.1.1] at hd
           exact hd.not_live hal.2.1
@@ -119,10 +124,10 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 activated annotation or an opaque retained future. -/
 theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
-    {p c f : BC.Value} (hw : v.WellFormed D Δ Γ Α)
+    {p c f : BC.Ty} (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
-    (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
+    (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveOpt Γ α) :
     ∃ a : Lifetime, α = some a ∧ ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
       v = .resLoan true ℓ a₀ (some a) p current vis b₀ b f₀ ts ∧
       β = some b ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
@@ -135,14 +140,14 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
           | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hbLive).elim
           | true => simp [Value.toBC] at he
       | true =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
+          simp only [Value.toBC, BC.Ty.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
             BC.LftVar.ofOpt_inj] at he
           obtain ⟨rfl, rfl, hcurrent, hb, hf⟩ := he
           rcases a with _ | a
           · exact ha.elim
           · exact ⟨a, rfl, ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
   | activatedResLoan a p₀ c₀ b f₀ l =>
-      simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
+      simp only [Value.toBC, BC.Ty.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
         BC.LftVar.ofOpt_inj] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim
   | fnPtr f τs τ_fn =>
@@ -255,6 +260,14 @@ theorem PlaceEval.noShrDeref_writeRead
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
       exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .virtualBottom rfl rfl hr⟩
+  | enterDeadMutBorrow hv hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
+      exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .deadMutBorrow rfl rfl hr⟩
+  | enterDeadShrBorrow hv hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .bot) trivial rfl) hk
+      exact ⟨.bot :: Q, by simpa [List.append_assoc] using hq, .deadShrBorrow rfl rfl hr⟩
   | fieldTuple hv hg hP hi ih =>
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .field _) trivial

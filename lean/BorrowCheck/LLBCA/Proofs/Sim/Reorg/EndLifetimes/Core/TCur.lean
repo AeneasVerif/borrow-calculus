@@ -31,13 +31,15 @@ private theorem BC.LftLe.live_of_live {Ξ : LftCtx} {x : Lifetime} {b : Option L
     (h : BC.LftLe Ξ (some x) b) (hx : x ∈ Ξ.live) : ∃ y, b = some y ∧ y ∈ Ξ.live := by
   cases b with
   | none =>
-      cases (BC.LftDead.empty (Γ := Ξ)).leDead h with
-      | mem hn => exact absurd hx hn
+      cases (BC.LftDead.emptyDead (Γ := Ξ) rfl).leDead h with
+      | dead hdeq hn => cases hdeq; exact absurd hx hn
+      | emptyDead hdeq => cases hdeq
   | some y =>
       by_cases hy : y ∈ Ξ.live
       · exact ⟨y, rfl, hy⟩
-      · cases (BC.LftDead.mem hy).leDead h with
-        | mem hn => exact absurd hx hn
+      · cases (BC.LftDead.dead rfl hy).leDead h with
+        | dead hdeq hn => cases hdeq; exact absurd hx hn
+        | emptyDead hdeq => cases hdeq
 
 /-- A hidden anchor chain is a chain of anchor steps. -/
 private theorem Env.anchorStep_of_chainStep {Ω : Env} {a b : Lifetime}
@@ -90,7 +92,8 @@ private theorem Env.hctx_lftLe_into_hidden_aux {Γ : LftCtx} {Ω : Env}
       intro x η ha _ _ hxl
       subst ha
       cases hd with
-      | mem hn => exact absurd hxl hn
+      | dead hdeq hn => cases hdeq; exact absurd hxl hn
+      | emptyDead hdeq => cases hdeq
 
 /-- **(S) into a hidden lifetime, real bodies**: in `Γ^Ω`,
     a live lifetime below a hidden `η` is `η`, a lifetime of `chain_Ω(η)`, or visible with `η`
@@ -129,7 +132,8 @@ private theorem BC.LftLe.extend_into_hidden_aux {Γ : LftCtx} {Ω : Env}
       intro x η ha _ _ hxl
       subst ha
       cases hd with
-      | mem hn => exact absurd hxl hn
+      | dead hdeq hn => cases hdeq; exact absurd hxl hn
+      | emptyDead hdeq => cases hdeq
 
 /-- The frozen lifetimes of `Γ^Ω` are frozen in `Γ` or protected: `frz(Γ, Ω)` is reached from frozen, hence live, lifetimes. -/
 theorem Env.hctx_frozen_sub_prot {Γ : LftCtx} {Ω : Env} {x : Lifetime}
@@ -161,7 +165,7 @@ variable {D : BC.DeclCtx}
     protected. -/
 theorem Env.mutBorrow_current_weak {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hα₀ : α₀ ∈ Ω.hidden) :
     α = none ∨ α = some α₀ ∨ (∃ x, α = some x ∧ x ∈ Env.chain Ω α₀) ∨
       α₀ ∈ Env.prot Γ Ω := by
@@ -170,7 +174,8 @@ theorem Env.mutBorrow_current_weak {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   cases α with
   | none => exact .inl rfl
   | some x =>
-      rcases Env.hctx_lftLe_into_hidden hhw.not_live hw.1 hα₀ hval.2.1 with rfl | h | ⟨-, h⟩
+      rcases Env.hctx_lftLe_into_hidden hhw.not_live hw.1 hα₀
+          (BC.LftValid_some.mp hval.2.1) with rfl | h | ⟨-, h⟩
       · exact .inr (.inl rfl)
       · exact .inr (.inr (.inl ⟨x, rfl, h⟩))
       · exact .inr (.inr (.inr h))

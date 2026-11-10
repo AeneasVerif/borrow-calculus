@@ -170,7 +170,7 @@ def Env.HeldPinned (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
     `Env.HiddenPinned2` (L7.2). Proof-side. -/
 def Env.HeldPinned2 (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
   ∀ v ∈ held, ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value),
+    (τ_p_0 τ_p : BC.Ty) (w : Value),
     Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     v.PinnableAlong (fun η => η = α₀ ∨ η ∈ (Env.consAnonList held Ω).chain α₀) P →
     α₀ ∈ (Env.consAnonList held Ω).hidden → α₀ ∈ Env.prot Γ (Env.consAnonList held Ω)

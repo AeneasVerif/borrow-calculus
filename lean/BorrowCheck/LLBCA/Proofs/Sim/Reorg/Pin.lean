@@ -27,7 +27,7 @@ namespace BorrowCheck.LLBCA
 
 /-- A write through a mutable borrow produces a mutable borrow with the same fields. -/
 theorem Write.mutBorrow_target_inv {nv out : Value} {e : PathElem} {S : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (e :: S) nv out) :
     ∃ w', out = .mutBorrow ℓ α₀ α τ_p_0 τ_p w' := by
   cases h with
@@ -40,7 +40,7 @@ theorem Write.mutBorrow_target_inv {nv out : Value} {e : PathElem} {S : PathElem
 /-- A write through a reserved loan keeps its fields. -/
 theorem Write.resLoan_target_inv {nv out : Value} {e : PathElem} {S : PathElems}
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {w : Value}
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {w : Value}
     (h : Write (.resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs) (e :: S) nv out) :
     ∃ w', out = .resLoan res ℓ α₀ α τ_p w' vis β₀ β τ_f τs := by
   cases h with
@@ -53,7 +53,7 @@ theorem Write.resLoan_target_inv {nv out : Value} {e : PathElem} {S : PathElems}
 /-- A write producing a reserved loan writes through a reserved loan with the same fields. -/
 theorem Write.resLoan_source_inv {old nv : Value} {e : PathElem} {S : PathElems}
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {w' : Value}
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {w' : Value}
     (h : Write old (e :: S) nv (.resLoan res ℓ α₀ α τ_p w' vis β₀ β τ_f τs)) :
     ∃ w, old = .resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs := by
   cases h with
@@ -162,7 +162,7 @@ theorem EnvWrite.keep_read_fwd {Ω Ω' : Env} {π ρ : Path} {root ov nv x : Val
   · exact .inr (.inl (.base (by rw [Env.lookup_update_ne hpos]; exact hlx) hrx))
 
 /-- The pinned borrow keeps the children of the dead borrow it replaces. -/
-theorem pin_childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} (e : PathElem) :
+theorem pin_childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value} (e : PathElem) :
     (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).childAt e =
       (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).childAt e := by
   cases e with
@@ -171,7 +171,7 @@ theorem pin_childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {
 /-- **Reorg-PinDeadMutableBorrow keeps `Env.WellFormedAndLive`** along a pin path. -/
 theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hl : Ω.lookup π.pos = some root)
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
@@ -201,7 +201,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · rw [hy] at hs
       cases hs
   have backMb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p₀ p : BC.Value} {c : Value} (hx : EnvRead Ω' ρ (.mutBorrow ℓ' a₀ a p₀ p c)) :
+      {p₀ p : BC.Ty} {c : Value} (hx : EnvRead Ω' ρ (.mutBorrow ℓ' a₀ a p₀ p c)) :
       ∃ c', EnvRead Ω ρ (.mutBorrow ℓ' a₀ a p₀ p c') := by
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, hy, hwy, _⟩
     · cases he
@@ -209,7 +209,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · obtain ⟨w, rfl, _, _⟩ := Write.cons_inv_mutBorrow hwy
       exact ⟨w, hy⟩
   have fwdMb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p₀ p : BC.Value} {c : Value} (hx : EnvRead Ω ρ (.mutBorrow ℓ' a₀ a p₀ p c)) :
+      {p₀ p : BC.Ty} {c : Value} (hx : EnvRead Ω ρ (.mutBorrow ℓ' a₀ a p₀ p c)) :
       (ρ = π ∧ Value.mutBorrow ℓ' a₀ a p₀ p c = .mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) ∨
         ∃ c', EnvRead Ω' ρ (.mutBorrow ℓ' a₀ a p₀ p c') := by
     rcases EnvWrite.keepPin_read_fwd hl hm hpa hw hc hx with he | hx | ⟨e, S, y, _, _, hy, hwy, _⟩
@@ -218,7 +218,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · obtain ⟨w, rfl⟩ := Write.mutBorrow_target_inv hwy
       exact .inr ⟨w, hy⟩
   have backRl {ρ : Path} {res vis : Bool} {ℓ' : LoanId} {a₀ b₀ : Lifetime}
-      {a b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {c : Value}
+      {a b : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
       (hx : EnvRead Ω' ρ (.resLoan res ℓ' a₀ a p c vis b₀ b f ts)) :
       ∃ c', EnvRead Ω ρ (.resLoan res ℓ' a₀ a p c' vis b₀ b f ts) := by
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, hy, hwy, _⟩
@@ -227,7 +227,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · obtain ⟨w, rfl⟩ := Write.resLoan_source_inv hwy
       exact ⟨w, hy⟩
   have fwdRl {ρ : Path} {res vis : Bool} {ℓ' : LoanId} {a₀ b₀ : Lifetime}
-      {a b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {c : Value}
+      {a b : Option Lifetime} {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
       (hx : EnvRead Ω ρ (.resLoan res ℓ' a₀ a p c vis b₀ b f ts)) :
       ∃ c', EnvRead Ω' ρ (.resLoan res ℓ' a₀ a p c' vis b₀ b f ts) := by
     rcases EnvWrite.keepPin_read_fwd hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, hy, hwy, _⟩
@@ -244,7 +244,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · exact ⟨c, hx⟩
     · obtain ⟨w, rfl⟩ := Write.shrLoan_source_inv hwy
       exact ⟨w, hy⟩
-  have backIte {ρ : Path} {s : SymbolId} {b : Bool} {c : Value} {τ₀ τ : BC.Value}
+  have backIte {ρ : Path} {s : SymbolicId} {b : Bool} {c : Value} {τ₀ τ : BC.Ty}
       (hx : EnvRead Ω' ρ (.ifThenElse s b c τ₀ τ)) :
       ∃ c', EnvRead Ω ρ (.ifThenElse s b c' τ₀ τ) := by
     rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with
@@ -254,7 +254,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · obtain ⟨w, rfl⟩ := Write.ifThenElse_source_inv hwy
       exact ⟨w, hy⟩
   have fwdSl {ρ : Path} {vis : Bool} {ℓ' : LoanId} {a : Option Lifetime} {v_l : Value}
-      {τ₀ : BC.Value} (hx : EnvRead Ω ρ (.shrLoan vis ℓ' a v_l))
+      {τ₀ : BC.Ty} (hx : EnvRead Ω ρ (.shrLoan vis ℓ' a v_l))
       (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v_l τ₀) :
       ∃ v_l', EnvRead Ω' ρ (.shrLoan vis ℓ' a v_l') ∧
         SharedSubtypeVT D Δ (Env.hctx Γ Ω) v_l' τ₀ := by
@@ -281,7 +281,7 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
                 exact hm₂.after_child rfl
           exact ⟨_, hy, SharedSubtypeVT.pin hs hread hinner⟩
       | _ => simp_all
-  have backPmb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {β_c : Option Lifetime} {p₀ p t : BC.Value} {c : Value}
+  have backPmb {ρ : Path} {ℓ' : LoanId} {a₀ : Lifetime} {β_c : Option Lifetime} {p₀ p t : BC.Ty} {c : Value}
       (hx : EnvRead Ω' ρ (.pinnedMutBorrow ℓ' a₀ β_c p₀ p t c)) :
       (ρ = π ∧ Value.pinnedMutBorrow ℓ' a₀ β_c p₀ p t c =
         .pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) ∨
@@ -433,13 +433,13 @@ theorem Env.WellFormedAndLive.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         have hwv := (hwf.bindingsWf (binder, root) (List.mem_of_getElem? hq)).read_at hm
           hwf.declsWf
         obtain ⟨hα₀, -, hp₀, hp, hcv⟩ := hv
-        have hτc : v_c.toBC.AllValidLifetimes (Γ.extend Ω.hidden []) :=
+        have hτc : v_c.toBC.ValidLifetimes (Γ.extend Ω.hidden []) :=
           toBC_allLive (hwv.2.2.2.1.weak hwf.declsWf) hcv rfl
         exact update_forall (P := Value.AllValidLifetimes (Γ.extend Ω.hidden [])) hq
           (fun r hr => Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive r hr))
           ((Value.AllValidLifetimes.hctx_iff.mp
             (hwf.allLive (binder, root) (List.mem_of_getElem? hq))).write hwrite
-            ⟨hα₀, trivial, hp₀, hp, hτc, hcv⟩)
+            ⟨hα₀, Or.inl rfl, hp₀, hp, hτc, hcv⟩)
 
 /-- A mutable path does not cross a retained cyclic owner. -/
 theorem MutRead.cycleFreePath {v r : Value} {P : PathElems} (h : MutRead v P r) :
@@ -516,7 +516,7 @@ theorem Write.ownInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     container whose content `outer_revealed_covered` does not cover. -/
 theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hinv : Env.SimInvariantPending D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
@@ -524,7 +524,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     (hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p)
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω')
     (hloc : π.pos < Ω.curFrame.bindings.length ∨ ¬ root.VisibleAlong π.projs)
-    (hnest : ∀ (π_b : Path) (ℓ' : LoanId) (a₀ : Lifetime) (p₀ p : BC.Value) (w : Value),
+    (hnest : ∀ (π_b : Path) (ℓ' : LoanId) (a₀ : Lifetime) (p₀ p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ' a₀ none p₀ p w) → Ω.VisiblePath π_b → a₀ ∈ Ω.hidden →
         a₀ ∉ Env.prot Γ Ω → HasType D Δ (Env.hctx Γ Ω) ∅ w p) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC := by
@@ -830,7 +830,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
                 cases hlx
                 rcases hfr with hfr | hfr
                 · have ha : a ∈ u.toBC.lifetimes := Read.toBC_lifetimes_subset hrx hvu
-                    (by simp [Value.toBC, BC.Value.lifetimes])
+                    (by simp [Value.toBC, BC.Ty.lifetimes])
                   have hfa := hfrz (Finset.mem_union_left _ ha)
                   rcases Finset.mem_union.mp hfa with hg | hz
                   · exact hfr hg
@@ -945,8 +945,8 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
   · -- pinned links: the new pinned borrow takes the link of the dead borrow it replaces
     unfold Env.PinnedLinks
     rw [hE]
-    have fwdMl {ρ : Path} {vis : Bool} {ℓ' : LoanId} {a₀ a : Lifetime} {f : BC.Value}
-        {fs : List BC.Value} (hx : EnvRead Ω ρ (.mutLoan vis ℓ' a₀ a f fs)) :
+    have fwdMl {ρ : Path} {vis : Bool} {ℓ' : LoanId} {a₀ a : Lifetime} {f : BC.Ty}
+        {fs : List BC.Ty} (hx : EnvRead Ω ρ (.mutLoan vis ℓ' a₀ a f fs)) :
         EnvRead (Ω.update π.pos root') ρ (.mutLoan vis ℓ' a₀ a f fs) := by
       rcases EnvWrite.keepPin_read_fwd hl hm hpa hw hc hx with ⟨_, he⟩ | hx | ⟨e, S, y, _, _, _, _, hy⟩
       · cases he
@@ -958,7 +958,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       subst h1 h2 h3 h4 h5 h6 h7
       obtain ⟨π_l, vis, a_l₀, a_l, f, fs, hml, heq, hle⟩ := hwf.mbToMlH hr
       subst heq
-      exact ⟨π_l, vis, a_l, f, fs, fwdMl hml, hle, .transRule hsub hle⟩
+      exact ⟨π_l, vis, a_l, f, fs, fwdMl hml, hle, .trans hsub hle⟩
     · obtain ⟨π_l, vis, a_l, f, fs, hml, hle, hty⟩ := hlinks π_b ℓ' a₀ β_c p₀ p t c hx
       exact ⟨π_l, vis, a_l, f, fs, fwdMl hml, hle, hty⟩
     · rw [hwy.pinSpineHead_eq (by simp)] at hy
@@ -968,7 +968,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     invisible path, is an LLBCα reorganization that keeps `sim_inv` and the BC view. -/
 theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))

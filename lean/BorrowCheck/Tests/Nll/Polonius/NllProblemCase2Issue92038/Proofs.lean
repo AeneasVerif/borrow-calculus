@@ -51,7 +51,8 @@ theorem borrowChecks_reborrow' (ext : Externals) :
     bc_step with '_s0 '_s0
     bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_reborrow' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_reborrow' ext
 
 end BorrowCheck.Tests.Nll.Polonius.NllProblemCase2Issue92038

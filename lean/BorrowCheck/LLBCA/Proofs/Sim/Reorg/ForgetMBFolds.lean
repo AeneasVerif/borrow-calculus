@@ -20,25 +20,26 @@ symbols. -/
 /-- **An LLBCα value against BC's type, up to the skipped folds.** `Leaf` marks the values whose
     BC image is BC's type verbatim. -/
 inductive ForgetRel (D : BC.DeclCtx) (Δ : TyVarCtx) (Γk : BC.LftCtx) (Leaf : Value → Prop) :
-    Value → BC.Value → Prop where
+    Value → BC.Ty → Prop where
   | leaf {v : Value} : Leaf v → ForgetRel D Δ Γk Leaf v v.toBC
-  | box {v : Value} {τ : BC.Value} :
+  | box {v : Value} {τ : BC.Ty} :
       ForgetRel D Δ Γk Leaf v τ → ForgetRel D Δ Γk Leaf (.box v) (.box τ)
-  | tuple {vs : List Value} {τs : List BC.Value} :
+  | tuple {vs : List Value} {τs : List BC.Ty} :
       vs.length = τs.length →
       (∀ i (hi : i < vs.length) (hi' : i < τs.length), ForgetRel D Δ Γk Leaf vs[i] τs[i]) →
       ForgetRel D Δ Γk Leaf (.tuple vs) (.tuple τs)
-  | cons {T : String} {n : Nat} {τs : List BC.Value} {υs : List Value} {fields : List BC.Value} :
+  | cons {T : String} {n : Nat} {τs : List BC.Ty} {υs : List Value} {fields : List BC.Ty} :
       υs.length = fields.length →
       (∀ k (hk : k < υs.length) (hk' : k < fields.length),
         ForgetRel D Δ Γk Leaf υs[k] fields[k]) →
       ForgetRel D Δ Γk Leaf (.adt T n true none τs υs [] none false) (.cons T n τs fields)
-  | skip {T : String} {n : Nat} {τs : List BC.Value} {υs : List Value} {fields : List BC.Value}
-      {τ : BC.Value} :
+  | skip {T : String} {n : Nat} {τs : List BC.Ty} {υs : List Value} {fields : List BC.Ty}
+      {τ : BC.Ty} :
       υs.length = fields.length →
       (∀ k (hk : k < υs.length) (hk' : k < fields.length),
         ForgetRel D Δ Γk Leaf υs[k] fields[k]) →
       BC.Fold D Δ.toBC Γk [] (.cons T n τs fields) τ →
+      (BC.Ty.cons T n τs fields).ArityOk D →
       ForgetRel D Δ Γk Leaf (.adt T n true none τs υs [] none false) τ
 
 /-- The leaves decompose: a leaf whose BC image is a box, a tuple or a constructor application is
@@ -55,10 +56,10 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γk : BC.LftCtx} {Leaf : Value → Pr
 
 /-- **The BC image is a subtype of BC's type** (in `Γk`): the skipped folds are
     Subtype-Cons-Adt. -/
-theorem ForgetRel.subtype {v : Value} {τ : BC.Value} (h : ForgetRel D Δ Γk Leaf v τ) :
+theorem ForgetRel.subtype {v : Value} {τ : BC.Ty} (h : ForgetRel D Δ Γk Leaf v τ) :
     BC.Subtype D Δ.toBC Γk ∅ v.toBC τ := by
   induction h with
-  | leaf _ => exact .refl rfl
+  | leaf _ => exact .reflOld rfl
   | box _ ih =>
       simp only [Value.toBC]
       exact .box rfl rfl ih
@@ -69,27 +70,27 @@ theorem ForgetRel.subtype {v : Value} {τ : BC.Value} (h : ForgetRel D Δ Γk Le
       simpa only [List.getElem_map] using ih i hi' (hlen ▸ hi')
   | @cons T n τs υs fields hlen _ ih =>
       simp only [Value.toBC]
-      refine .cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) (by simpa using hlen)
+      refine .cons rfl rfl rfl (fun j _ => BC.Compat.reflOld rfl) (by simpa using hlen)
         fun k hk => ?_
       have hk' : k < υs.length := by simpa using hk
       simpa only [List.getElem_map] using ih k hk' (hlen ▸ hk')
-  | @skip T n τs υs fields τ hlen _ hf ih =>
+  | @skip T n τs υs fields τ hlen _ hf harity ih =>
       have hc : BC.Subtype D Δ.toBC Γk ∅ (Value.adt T n true none τs υs [] none false).toBC
           (.cons T n τs fields) := by
         simp only [Value.toBC]
-        refine .cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) (by simpa using hlen)
+        refine .cons rfl rfl rfl (fun j _ => BC.Compat.reflOld rfl) (by simpa using hlen)
           fun k hk => ?_
         have hk' : k < υs.length := by simpa using hk
         simpa only [List.getElem_map] using ih k hk' (hlen ▸ hk')
-      exact .transRule hc (bcFold_nil_subtype hf ∅)
+      exact .trans hc (bcFold_nil_subtype hf harity ∅)
 
-theorem ForgetRel.inv_box (hLC : ForgetLeafClosed Leaf) {v : Value} {σ τ : BC.Value}
+theorem ForgetRel.inv_box (hLC : ForgetLeafClosed Leaf) {v : Value} {σ τ : BC.Ty}
     (h : ForgetRel D Δ Γk Leaf v σ) (hσ : σ = .box τ) :
     ∃ w, v = .box w ∧ ForgetRel D Δ Γk Leaf w τ := by
   cases h with
   | leaf hl =>
       obtain ⟨w, rfl, hw⟩ := (hLC _ hl).1 τ hσ
-      simp only [Value.toBC, BC.Value.box.injEq] at hσ
+      simp only [Value.toBC, BC.Ty.box.injEq] at hσ
       subst hσ
       exact ⟨w, rfl, .leaf hw⟩
   | box h =>
@@ -101,14 +102,14 @@ theorem ForgetRel.inv_box (hLC : ForgetLeafClosed Leaf) {v : Value} {σ τ : BC.
       cases hf with
       | cons _ hv₁ => subst hv₁; cases hσ
 
-theorem ForgetRel.inv_tuple (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Value}
-    {τs : List BC.Value} (h : ForgetRel D Δ Γk Leaf v σ) (hσ : σ = .tuple τs) :
+theorem ForgetRel.inv_tuple (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Ty}
+    {τs : List BC.Ty} (h : ForgetRel D Δ Γk Leaf v σ) (hσ : σ = .tuple τs) :
     ∃ ws, v = .tuple ws ∧ ws.length = τs.length ∧
       ∀ i (hi : i < ws.length) (hi' : i < τs.length), ForgetRel D Δ Γk Leaf ws[i] τs[i] := by
   cases h with
   | leaf hl =>
       obtain ⟨ws, rfl, hw⟩ := (hLC _ hl).2.1 τs hσ
-      simp only [Value.toBC, BC.Value.tuple.injEq] at hσ
+      simp only [Value.toBC, BC.Ty.tuple.injEq] at hσ
       subst hσ
       refine ⟨ws, rfl, by simp, fun i hi hi' => ?_⟩
       simpa only [List.getElem_map] using ForgetRel.leaf (D := D) (Δ := Δ) (Γk := Γk)
@@ -122,8 +123,8 @@ theorem ForgetRel.inv_tuple (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.V
       cases hf with
       | cons _ hv₁ => subst hv₁; cases hσ
 
-theorem ForgetRel.inv_cons (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Value}
-    {T : String} {n : Nat} {τs fields : List BC.Value}
+theorem ForgetRel.inv_cons (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Ty}
+    {T : String} {n : Nat} {τs fields : List BC.Ty}
     (h : ForgetRel D Δ Γk Leaf v σ) (hσ : σ = .cons T n τs fields) :
     ∃ υs, v = .adt T n true none τs υs [] none false ∧ υs.length = fields.length ∧
       ∀ k (hk : k < υs.length) (hk' : k < fields.length),
@@ -131,7 +132,7 @@ theorem ForgetRel.inv_cons (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Va
   cases h with
   | leaf hl =>
       obtain ⟨υs, rfl, hw⟩ := (hLC _ hl).2.2 T n τs fields hσ
-      simp only [Value.toBC, BC.Value.cons.injEq] at hσ
+      simp only [Value.toBC, BC.Ty.cons.injEq] at hσ
       obtain ⟨-, -, -, hσ⟩ := hσ
       subst hσ
       refine ⟨υs, rfl, by simp, fun k hk hk' => ?_⟩
@@ -147,20 +148,20 @@ theorem ForgetRel.inv_cons (hLC : ForgetLeafClosed Leaf) {v : Value} {σ : BC.Va
       | cons _ hv₁ => subst hv₁; cases hσ
 
 /-- **A skipped fold** (`γ⃗ = []`): the LLBCα value stays, BC's type is folded. -/
-theorem ForgetRel.skipFold (hLC : ForgetLeafClosed Leaf) {w : Value} {u u' : BC.Value}
-    (h : ForgetRel D Δ Γk Leaf w u) (hf : BC.Fold D Δ.toBC Γk [] u u') :
+theorem ForgetRel.skipFold (hLC : ForgetLeafClosed Leaf) {w : Value} {u u' : BC.Ty}
+    (h : ForgetRel D Δ Γk Leaf w u) (hf : BC.Fold D Δ.toBC Γk [] u u') (hu : u.ArityOk D) :
     ForgetRel D Δ Γk Leaf w u' := by
   have hf' := hf
   cases hf with
   | cons hv₀ =>
       subst hv₀
       obtain ⟨υs, rfl, hlen, hch⟩ := h.inv_cons hLC rfl
-      exact .skip hlen hch hf'
+      exact .skip hlen hch hf' hu
 
 /-! ### BC reads and writes through boxes, tuples and constructor applications -/
 
-theorem bcRead_box {τ₀ u : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Read (.box τ₀) (.deref :: Pi) u) : BC.Read τ₀ Pi u := by
+theorem bcRead_box {τ₀ u : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Read (.box τ₀) (.deref :: Pi) u) : BC.Ty.Read τ₀ Pi u := by
   cases h with
   | derefBox hv hp hr =>
       cases hv
@@ -168,9 +169,9 @@ theorem bcRead_box {τ₀ u : BC.Value} {Pi : BC.PathElems}
       exact hr
   | _ => simp_all
 
-theorem bcWrite_box {τ₀ u τ' : BC.Value} {Pi : BC.PathElems}
-    (h : BC.Write (.box τ₀) (.deref :: Pi) u τ') :
-    ∃ out, τ' = .box out ∧ BC.Write τ₀ Pi u out := by
+theorem bcWrite_box {τ₀ u τ' : BC.Ty} {Pi : BC.PathElems}
+    (h : BC.Ty.Write (.box τ₀) (.deref :: Pi) u τ') :
+    ∃ out, τ' = .box out ∧ BC.Ty.Write τ₀ Pi u out := by
   cases h with
   | derefBox hv hp hout hw =>
       cases hv
@@ -178,9 +179,9 @@ theorem bcWrite_box {τ₀ u τ' : BC.Value} {Pi : BC.PathElems}
       exact ⟨_, hout, hw⟩
   | _ => simp_all
 
-theorem bcRead_tuple {τs : List BC.Value} {τ_i u : BC.Value} {i : Nat} {Pi : BC.PathElems}
-    (hget : τs[i]? = some τ_i) (h : BC.Read (.tuple τs) (.field i :: Pi) u) :
-    BC.Read τ_i Pi u := by
+theorem bcRead_tuple {τs : List BC.Ty} {τ_i u : BC.Ty} {i : Nat} {Pi : BC.PathElems}
+    (hget : τs[i]? = some τ_i) (h : BC.Ty.Read (.tuple τs) (.field i :: Pi) u) :
+    BC.Ty.Read τ_i Pi u := by
   cases h with
   | fieldTuple hv hget' hp hr =>
       cases hv
@@ -190,9 +191,9 @@ theorem bcRead_tuple {τs : List BC.Value} {τ_i u : BC.Value} {i : Nat} {Pi : B
       exact hr
   | _ => simp_all
 
-theorem bcWrite_tuple {τs : List BC.Value} {τ_i u τ' : BC.Value} {i : Nat} {Pi : BC.PathElems}
-    (hget : τs[i]? = some τ_i) (h : BC.Write (.tuple τs) (.field i :: Pi) u τ') :
-    ∃ out, τ' = .tuple (τs.set i out) ∧ BC.Write τ_i Pi u out := by
+theorem bcWrite_tuple {τs : List BC.Ty} {τ_i u τ' : BC.Ty} {i : Nat} {Pi : BC.PathElems}
+    (hget : τs[i]? = some τ_i) (h : BC.Ty.Write (.tuple τs) (.field i :: Pi) u τ') :
+    ∃ out, τ' = .tuple (τs.set i out) ∧ BC.Ty.Write τ_i Pi u out := by
   cases h with
   | fieldTuple hv hget' hp hout hw =>
       cases hv
@@ -202,9 +203,9 @@ theorem bcWrite_tuple {τs : List BC.Value} {τ_i u τ' : BC.Value} {i : Nat} {P
       exact ⟨_, hout, hw⟩
   | _ => simp_all
 
-theorem bcRead_cons {T : String} {n : Nat} {τs υs : List BC.Value} {υ_f u : BC.Value} {f : Nat}
+theorem bcRead_cons {T : String} {n : Nat} {τs υs : List BC.Ty} {υ_f u : BC.Ty} {f : Nat}
     {Pi : BC.PathElems} (hget : υs[f]? = some υ_f)
-    (h : BC.Read (.cons T n τs υs) (.field f :: Pi) u) : BC.Read υ_f Pi u := by
+    (h : BC.Ty.Read (.cons T n τs υs) (.field f :: Pi) u) : BC.Ty.Read υ_f Pi u := by
   cases h with
   | fieldCons hv hget' hp hr =>
       cases hv
@@ -214,10 +215,10 @@ theorem bcRead_cons {T : String} {n : Nat} {τs υs : List BC.Value} {υ_f u : B
       exact hr
   | _ => simp_all
 
-theorem bcWrite_cons {T : String} {n : Nat} {τs υs : List BC.Value} {υ_f u τ' : BC.Value}
+theorem bcWrite_cons {T : String} {n : Nat} {τs υs : List BC.Ty} {υ_f u τ' : BC.Ty}
     {f : Nat} {Pi : BC.PathElems} (hget : υs[f]? = some υ_f)
-    (h : BC.Write (.cons T n τs υs) (.field f :: Pi) u τ') :
-    ∃ out, τ' = .cons T n τs (υs.set f out) ∧ BC.Write υ_f Pi u out := by
+    (h : BC.Ty.Write (.cons T n τs υs) (.field f :: Pi) u τ') :
+    ∃ out, τ' = .cons T n τs (υs.set f out) ∧ BC.Ty.Write υ_f Pi u out := by
   cases h with
   | fieldCons hv hget' hp hout hw =>
       cases hv
@@ -230,14 +231,14 @@ theorem bcWrite_cons {T : String} {n : Nat} {τs υs : List BC.Value} {υ_f u τ
 /-- **Focus along a borrow-free path**: BC's read along `Π` is matched by an LLBCα read along
     `ι(Π)`, and a related write-back is matched by an LLBCα write (or by no write, when the
     LLBCα value is kept). -/
-theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Value} {P : BC.PathElems}
+theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathElems}
     (hp : BC.FoldPath τ P) :
-    ∀ {v : Value} {u : BC.Value}, ForgetRel D Δ Γk Leaf v τ → BC.Read τ P u →
+    ∀ {v : Value} {u : BC.Ty}, ForgetRel D Δ Γk Leaf v τ → BC.Ty.Read τ P u →
       ∃ w, v.FoldPath (BC.PathElems.toLLBCA P) ∧ Read v (BC.PathElems.toLLBCA P) w ∧
         ForgetRel D Δ Γk Leaf w u ∧
-        (∀ w' u' τ', ForgetRel D Δ Γk Leaf w' u' → BC.Write τ P u' τ' →
+        (∀ w' u' τ', ForgetRel D Δ Γk Leaf w' u' → BC.Ty.Write τ P u' τ' →
           ∃ v', Write v (BC.PathElems.toLLBCA P) w' v' ∧ ForgetRel D Δ Γk Leaf v' τ') ∧
-        (∀ u' τ', ForgetRel D Δ Γk Leaf w u' → BC.Write τ P u' τ' →
+        (∀ u' τ', ForgetRel D Δ Γk Leaf w u' → BC.Ty.Write τ P u' τ' →
           ForgetRel D Δ Γk Leaf v τ') := by
   induction hp with
   | @empty τ₀ projs hP =>
@@ -245,20 +246,20 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Value} {P : BC.Pa
       intro v u hv hr
       have hu : u = τ₀ := by
         cases hr with
-        | base _ hu => exact hu
+        | empty _ hu => exact hu
         | _ => simp_all
       subst hu
       refine ⟨v, by simp [BC.PathElems.toLLBCA, Value.FoldPath], .base (by simp [BC.PathElems.toLLBCA]) rfl, hv,
         fun w' u' τ' hw' hw => ?_, fun u' τ' hw' hw => ?_⟩
       · have hτ' : τ' = u' := by
           cases hw with
-          | base _ hout => exact hout
+          | empty _ hout => exact hout
           | _ => simp_all
         subst hτ'
         exact ⟨w', .base (by simp [BC.PathElems.toLLBCA]) rfl, hw'⟩
       · have hτ' : τ' = u' := by
           cases hw with
-          | base _ hout => exact hout
+          | empty _ hout => exact hout
           | _ => simp_all
         subst hτ'
         exact hw'
@@ -343,9 +344,9 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Value} {P : BC.Pa
     constructor application folds into the folded value whose BC image is BC's folded type; its
     fields are typed in `kill(Γ_L, ζ)` through the subtyping of `ForgetRel`. -/
 theorem ForgetRel.foldValue (hLC : ForgetLeafClosed Leaf) {ΓL : BC.LftCtx} {ζ : Option Lifetime}
-    {γs : List Lifetime} {w : Value} {u u' : BC.Value}
+    {γs : List Lifetime} {w : Value} {u u' : BC.Ty}
     (h : ForgetRel D Δ Γk Leaf w u) (hf : BC.Fold D Δ.toBC Γk γs u u')
-    (hle : BC.Ctx.Le Γk (ΓL.kill ζ))
+    (hle : BC.Ctx.Le Γk (ΓL.killOpt ζ))
     (hleaf : ∀ T n x τs vs ηs ζ' φ, Leaf (.adt T n false x τs vs ηs ζ' φ)) :
     ∃ w', FoldValue D Δ ΓL ζ γs w w' ∧ ForgetRel D Δ Γk Leaf w' u' := by
   cases hf with
@@ -355,10 +356,10 @@ theorem ForgetRel.foldValue (hLC : ForgetLeafClosed Leaf) {ΓL : BC.LftCtx} {ζ 
   obtain ⟨υs, rfl, hlen, hch⟩ := h.inv_cons hLC rfl
   refine ⟨.adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs ζ ζ.isSome,
     .value rfl rfl hT hn hlenα hlenτ hcompat hlenγ hnd hτf ?_ (fun k hk hk' => ?_) ?_, ?_⟩
-  · rw [hlen, hlenυ, ← hτf, BC.TypeDecl.length_fieldTypes]
+  · rw [hlen, hlenυ, ← hτf, BC.TypeDecl.length_fieldTypesExists]
     simp [BC.Constructor.types]
   · unfold HasType
-    exact .transRule ((hch k hk (hlen ▸ hk)).subtype.mono hle) ((hsub k (hlen ▸ hk)).mono hle)
+    exact .trans ((hch k hk (hlen ▸ hk)).subtype.mono hle) ((hsub k (hlen ▸ hk)).mono hle)
   · cases ζ with
     | none => simp
     | some => simp
@@ -448,15 +449,16 @@ theorem ForgetSteps.snoc {Γ : BC.LftCtx} {β : Lifetime} {v₀ vN vN' u u' : Va
     the final LLBCα value is related to BC's final type. -/
 theorem forget_fold_sequence (hLC : ForgetLeafClosed Leaf)
     (hleaf : ∀ T n x τs vs ηs ζ' φ, Leaf (.adt T n false x τs vs ηs ζ' φ))
-    {ΓL : BC.LftCtx} {β : Lifetime} (hle : BC.Ctx.Le Γk (ΓL.kill (some β)))
-    {n : Nat} {Pis : List BC.PathElems} {γss : List (List Lifetime)} {τs υs υs' : List BC.Value}
+    {ΓL : BC.LftCtx} {β : Lifetime} (hle : BC.Ctx.Le Γk (ΓL.killOpt (some β)))
+    {n : Nat} {Pis : List BC.PathElems} {γss : List (List Lifetime)} {τs υs υs' : List BC.Ty}
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (hsteps : ∀ k (hk : k < n),
       BC.FoldPath τs[k] Pis[k] ∧
-      BC.Read τs[k] Pis[k] υs[k] ∧
+      BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ.toBC Γk γss[k] υs[k] υs'[k] ∧
-      BC.Write τs[k] Pis[k] υs'[k] τs[k + 1])
+      BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
+    (harity : ∀ k (hk : k ≤ n), (τs[k]'(by omega)).ArityOk D)
     {v₀ : Value} (h0 : ForgetRel D Δ Γk Leaf v₀ (τs[0]'(by omega))) :
     ∃ n' Pis' γss' vs us us' vN, ForgetSteps D Δ ΓL β v₀ vN n' Pis' γss' vs us us' ∧
       γss'.flatten = γss.flatten ∧ ForgetRel D Δ Γk Leaf vN (τs[n]'(by omega)) := by
@@ -481,7 +483,8 @@ theorem forget_fold_sequence (hLC : ForgetLeafClosed Leaf)
           Option.toList_some, List.flatten_append, List.flatten_singleton]
       by_cases hγ : γss[m]'(by omega) = []
       · rw [hγ] at hfold
-        refine ⟨n', Pis', γss', vs, us, us', vN, hs, ?_, hkeep _ _ (hw.skipFold hLC hfold) hwr⟩
+        refine ⟨n', Pis', γss', vs, us, us', vN, hs, ?_, hkeep _ _
+          (hw.skipFold hLC hfold (bcRead_arityOk hrd (harity m (by omega)))) hwr⟩
         rw [htake, hγ, List.append_nil, hfl]
       · obtain ⟨w', hfv, hw'⟩ := hw.foldValue hLC hfold hle hleaf
         obtain ⟨vN', hW, hrel'⟩ := hwb w' _ _ hw' hwr
@@ -550,28 +553,28 @@ theorem forgetLeaf_folded {Γw : BC.LftCtx} {Ω : Env} :
 /-! ### BC's kill-step folds, moved to the LLBCα namespace of symbols -/
 
 /-- A borrow-free path under a symbol renaming. -/
-theorem bcFoldPath_substSymbols {τ : BC.Value} {P : BC.PathElems} (h : BC.FoldPath τ P)
-    (ρ : SymbolId → SymbolId) : BC.FoldPath (τ.substSymbols ρ) P := by
+theorem bcFoldPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.FoldPath τ P)
+    (ρ : SymbolicId → SymbolicId) : BC.FoldPath (τ.substSymbolicIds ρ) P := by
   induction h with
   | empty he => exact .empty he
   | box hv hp _ ih =>
       subst hv
-      simp only [BC.Value.substSymbols]
+      simp only [BC.Ty.substSymbolicIds]
       exact .box rfl hp ih
   | fieldTuple hv hg hp _ ih =>
       subst hv
-      simp only [BC.Value.substSymbols]
+      simp only [BC.Ty.substSymbolicIds]
       exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
   | fieldCons hv hg hp _ ih =>
       subst hv
-      simp only [BC.Value.substSymbols]
+      simp only [BC.Ty.substSymbolicIds]
       exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
 
 /-- Fold-Cons under a symbol renaming. -/
 theorem bcFold_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {γs : List Lifetime} {τ τ' : BC.Value} (hD : D.WellFormed) (h : BC.Fold D Δ Γ γs τ τ')
-    (hw : τ.WellFormedV D Δ) (ρ : SymbolId → SymbolId) :
-    BC.Fold D Δ Γ γs (τ.substSymbols ρ) (τ'.substSymbols ρ) := by
+    {γs : List Lifetime} {τ τ' : BC.Ty} (hD : D.WellFormed) (h : BC.Fold D Δ Γ γs τ τ')
+    (hw : τ.WellFormedV D Δ) (ρ : SymbolicId → SymbolicId) :
+    BC.Fold D Δ Γ γs (τ.substSymbolicIds ρ) (τ'.substSymbolicIds ρ) := by
   have hc := Call.fold_compat hD h hw.toL hw.closed
   have hw' : τ'.WellFormedV D Δ :=
     ⟨(BC.Compat.closed_iff hD hc).mpr hw.closed,
@@ -579,70 +582,70 @@ theorem bcFold_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
   cases h with
   | @cons T T_d n αs' τs τs' υs τf hv₀ hv₁ hd hn hαs hlenτ hτs hγ hnd hτf hlenυ hsub =>
       subst hv₀ hv₁ hτf
-      obtain ⟨⟨T_d', hd', -, hlenTV⟩, hτs'W, -⟩ := BC.Value.WellFormedV.adt_iff.mp hw'
+      obtain ⟨⟨T_d', hd', -, hlenTV⟩, hτs'W, -⟩ := BC.Ty.WellFormedV.adt_iff.mp hw'
       obtain rfl := hd.unique hd'
-      obtain ⟨-, -, hυsW⟩ := BC.Value.WellFormedV.cons_iff.mp hw
+      obtain ⟨-, -, hυsW⟩ := BC.Ty.WellFormedV.cons_iff.mp hw
       have hτs'WF : ∀ v ∈ τs', v.WellFormed D Δ := fun v hv => (hτs'W v hv).toWF
-      have hok : BC.SubstWfOk D T_d Δ τs' (τs'.map (BC.Value.substSymbols ρ)) := by
+      have hok : BC.SubstWfOk D T_d Δ τs' (τs'.map (BC.Ty.substSymbolicIds ρ)) := by
         refine ⟨hD, hlenTV, by simpa only [List.length_map] using hlenTV,
           fun τ hτ => (hτs'WF τ hτ).toL, ?_, ?_, fun τ hτ => (hτs'WF τ hτ).closed _, ?_⟩
         · intro τ hτ
           obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
-          exact ((hτs'WF u hu).substSymbols _).toL
+          exact ((hτs'WF u hu).substSymbolicIds _).toL
         · rw [List.map_map]
           apply List.map_congr_left
           intro u hu
-          exact ((hτs'WF u hu).compat_substSymbols _).toShape
+          exact ((hτs'WF u hu).compat_substSymbolicIds _).toShape
         · intro τ hτ
           obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
-          exact ((hτs'WF u hu).substSymbols _).closed _
-      have hτs'ρWF : ∀ v ∈ τs'.map (BC.Value.substSymbols ρ), v.WellFormed D Δ := by
+          exact ((hτs'WF u hu).substSymbolicIds _).closed _
+      have hτs'ρWF : ∀ v ∈ τs'.map (BC.Ty.substSymbolicIds ρ), v.WellFormed D Δ := by
         intro v hv
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-        exact (hτs'WF u hu).substSymbols ρ
-      simp only [BC.Value.substSymbols]
+        exact (hτs'WF u hu).substSymbolicIds ρ
+      simp only [BC.Ty.substSymbolicIds]
       refine .cons rfl rfl hd hn hαs (by simpa only [List.length_map] using hlenτ) ?_ hγ hnd
-        rfl (by simpa only [List.length_map, BC.TypeDecl.length_fieldTypes] using hlenυ) ?_
+        rfl (by simpa only [List.length_map, BC.TypeDecl.length_fieldTypesExists] using hlenυ) ?_
       · intro j hj
         simpa only [List.getElem_map] using
-          (hτs j hj).substSymbols_right (hτs'WF _ (List.getElem_mem _)) ρ
+          (hτs j hj).substSymbolicIds_right (hτs'WF _ (List.getElem_mem _)) ρ
       · intro k hk
         simp only [List.length_map] at hk
-        have hk' : k < (T_d.fieldTypes n αs' τs' (γs.map some)).length := hlenυ ▸ hk
-        have hF := BC.TypeDecl.fieldTypes_wellFormed_of_args hD hd hlenTV hτs'WF k hk'
-        have hF' := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := n) (αs := αs')
+        have hk' : k < (T_d.fieldTypesExists n αs' τs' (γs.map some)).length := hlenυ ▸ hk
+        have hF := BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hd hlenTV hτs'WF k hk'
+        have hF' := BC.TypeDecl.fieldTypesExists_wellFormed_of_args (n := n) (αs := αs')
           (γs := γs.map some) hD hd (by simpa only [List.length_map] using hlenTV) hτs'ρWF k
-          (by simpa only [BC.TypeDecl.length_fieldTypes] using hk')
+          (by simpa only [BC.TypeDecl.length_fieldTypesExists] using hk')
         have hυ := hυsW _ (List.getElem_mem hk)
-        have h₁ := (hsub k hk).substSymbols_of_compatRec hD
-          (fun hw hl => hw.compat_substSymbols hl ρ) hυ.toL hυ.closed hF.closed
-        have h₂ := (BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k
-          hk').subtype hD Δ Γ ∅ (hF.substSymbols ρ) hF'
+        have h₁ := (hsub k hk).substSymbolicIds_of_compatRec hD
+          (fun hw hl => hw.compat_substSymbolicIds hl ρ) hυ.toL hυ.closed hF.closed
+        have h₂ := (BC.TypeDecl.fieldTypesExists_substSymbolicIds_layoutEquivalent ρ hok hd hn k
+          hk').subtype hD Δ Γ ∅ (hF.substSymbolicIds ρ) hF'
         simpa only [List.getElem_map] using BC.Subtype.trans h₁ h₂.1
 
 /-- **BC's kill-step folds under a symbol renaming**, with the well-formedness of BC's
     intermediate types. -/
 theorem bcForgetSteps_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γk : BC.LftCtx}
     (hD : D.WellFormed) {n : Nat} {Pis : List BC.PathElems} {γss : List (List Lifetime)}
-    {τs υs υs' : List BC.Value}
+    {τs υs υs' : List BC.Ty}
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (hsteps : ∀ k (hk : k < n),
       BC.FoldPath τs[k] Pis[k] ∧
-      BC.Read τs[k] Pis[k] υs[k] ∧
+      BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ Γk γss[k] υs[k] υs'[k] ∧
-      BC.Write τs[k] Pis[k] υs'[k] τs[k + 1])
-    (hw0 : (τs[0]'(by omega)).WellFormedV D Δ) (ρ : SymbolId → SymbolId) :
+      BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
+    (hw0 : (τs[0]'(by omega)).WellFormedV D Δ) (ρ : SymbolicId → SymbolicId) :
     (∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D Δ) ∧
     ∀ k (hk : k < n),
-      BC.FoldPath ((τs.map (BC.Value.substSymbols ρ))[k]'(by simp; omega)) Pis[k] ∧
-      BC.Read ((τs.map (BC.Value.substSymbols ρ))[k]'(by simp; omega)) Pis[k]
-        ((υs.map (BC.Value.substSymbols ρ))[k]'(by simp; omega)) ∧
-      BC.Fold D Δ Γk γss[k] ((υs.map (BC.Value.substSymbols ρ))[k]'(by simp; omega))
-        ((υs'.map (BC.Value.substSymbols ρ))[k]'(by simp; omega)) ∧
-      BC.Write ((τs.map (BC.Value.substSymbols ρ))[k]'(by simp; omega)) Pis[k]
-        ((υs'.map (BC.Value.substSymbols ρ))[k]'(by simp; omega))
-        ((τs.map (BC.Value.substSymbols ρ))[k + 1]'(by simp; omega)) := by
+      BC.FoldPath ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k] ∧
+      BC.Ty.Read ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k]
+        ((υs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) ∧
+      BC.Fold D Δ Γk γss[k] ((υs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega))
+        ((υs'.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) ∧
+      BC.Ty.Write ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k]
+        ((υs'.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega))
+        ((τs.map (BC.Ty.substSymbolicIds ρ))[k + 1]'(by simp; omega)) := by
   have hchain : ∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D Δ := by
     intro k
     induction k with
@@ -657,8 +660,8 @@ theorem bcForgetSteps_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γk : BC
   obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
   have hwυ := Call.read_wellFormed hrd (hchain k (by omega))
   simp only [List.getElem_map]
-  exact ⟨bcFoldPath_substSymbols hfp ρ, hrd.substSymbols ρ, bcFold_substSymbols hD hfold hwυ ρ,
-    hwr.substSymbols ρ⟩
+  exact ⟨bcFoldPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ, bcFold_substSymbols hD hfold hwυ ρ,
+    hwr.substSymbolicIds ρ⟩
 
 end
 

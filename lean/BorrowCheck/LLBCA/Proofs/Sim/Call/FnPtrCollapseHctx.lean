@@ -111,7 +111,7 @@ theorem Env.anchorPair_of_mem_anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     which has none, with a bottom; a copy changes nothing. -/
 theorem EvalOp.folds_perm_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω')
-    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hv : v = .fnPtr f τs τ_fn τ_fn_0) : (Env.consAnon v Ω').folds.Perm Ω.folds := by
   rw [Env.folds_consAnon, hv]
   simp only [Value.folds, List.nil_append]
@@ -127,7 +127,7 @@ theorem EvalOp.folds_perm_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     its evaluation. -/
 theorem EvalOp.anchorPair_iff_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (h : EvalOp D Δ Γ Ω op v Ω') {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : EvalOp D Δ Γ Ω op v Ω') {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hv : v = .fnPtr f τs τ_fn τ_fn_0) (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γw Α ad) :
     ∀ a b, Env.AnchorPair Ω a b ↔ (a, b) ∈ (Env.consAnon v Ω').anchors := by
@@ -166,12 +166,12 @@ theorem Env.VisibleAnchorCollapse.anchor_lftLe (hvac : Env.VisibleAnchorCollapse
   · obtain ⟨r, hr, hrζ⟩ := hR
     have hrζ' := Relation.TransGen.mono (fun a b h => (hAP a b).mp h) _ _ hrζ
     rw [hvac.eq_root hAP hnd hΓ hr hrζ', hvac.eq_root hAP hnd hΓ hr (hrζ'.tail h)]
-    exact .refl rfl
+    exact .reflOld rfl
   · rw [(hvac ζ).2 hR]
     rcases hζ with hζ | hζ
     · rw [hvac.eq_root hAP hnd hΓ hζ (.single h)]
-      exact .refl rfl
-    · exact .deadLe (.mem fun hl => hΓ ζ hl hζ)
+      exact .reflOld rfl
+    · exact .deadLe (.dead rfl fun hl => hΓ ζ hl hζ)
 
 /-- **The frozen hidden lifetimes along the collapse**: a hidden lifetime reached from a frozen
     lifetime is collapsed onto it. -/
@@ -212,7 +212,7 @@ theorem BC.LftCtx.withCollapse_image_le_hctx (hvac : Env.VisibleAnchorCollapse �
   have hfix : ∀ x ∈ Γ₀.live, ρ x = x := fun x hx => by
     by_contra hne
     exact hΓ x hx (hvac.moves_hidden hAP hne)
-  refine ⟨fun c hc => ?_, fun x hx => .mem fun hl => hx ?_⟩
+  refine ⟨fun c hc => ?_, fun x hx => .dead rfl fun hl => hx ?_⟩
   · obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc
     rcases Finset.mem_union.mp hc₀ with hc₀ | hc₀
     · rcases Finset.mem_union.mp hc₀ with hc₁ | hc₁
@@ -229,10 +229,10 @@ theorem BC.LftCtx.withCollapse_image_le_hctx (hvac : Env.VisibleAnchorCollapse �
       have hρρ : ρ (ρ η) = ρ η := hfix _ (hvac.moves_live hne)
       rcases Finset.mem_insert.mp hc with rfl | hc
       · simp only [BC.LftConstraint.substLifetimes, hρρ]
-        exact .refl rfl
+        exact .reflOld rfl
       · rw [Finset.mem_singleton.mp hc]
         simp only [BC.LftConstraint.substLifetimes, hρρ]
-        exact .refl rfl
+        exact .reflOld rfl
   · refine Finset.mem_image.mpr ⟨x, ?_, hfix x hl⟩
     exact Finset.mem_union_left _ hl
 
@@ -244,17 +244,17 @@ end Collapse
     formed and valid in `Γ_0`, with the same visible type. `Ω'` has the anchor pairs of `Ω`
     (`hAP`); the clause is read in `Γ_0^{Ω'}`. -/
 theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {Ω Ω' : Env} {ρ : Lifetime → Lifetime} {f : String} {τs : List BC.Value}
-    {τ_fn τ_fn_0 : BC.Value} (hD : D.WellFormed)
+    {Ω Ω' : Env} {ρ : Lifetime → Lifetime} {f : String} {τs : List BC.Ty}
+    {τ_fn τ_fn_0 : BC.Ty} (hD : D.WellFormed)
     (hvac : Env.VisibleAnchorCollapse ρ Γ₀ Ω)
     (hAP : ∀ a b, Env.AnchorPair Ω a b ↔ (a, b) ∈ Ω'.anchors)
     (hnd : Ω'.hidden.Nodup) (hΓ : ∀ x ∈ Γ₀.live, x ∉ Ω'.hidden)
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ (Env.hctx Γ₀ Ω') ∅)
     (hvalid : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes (Γ₀.extend Ω'.hidden []))
-    (hτfn : τ_fn.AllValidLifetimes Γ₀) :
-    (Value.fnPtr f ((τs.map (BC.Value.substLifetimes ρ)).map (BC.Value.endDeadLifetimes Γ₀))
+    (hτfn : τ_fn.ValidLifetimes Γ₀) :
+    (Value.fnPtr f ((τs.map (BC.Ty.substLifetimes ρ)).map (BC.Ty.endDeadLifetimes Γ₀))
         τ_fn ((τ_fn_0.substLifetimes ρ).endDeadLifetimes Γ₀)).WellFormed D Δ Γ₀ ∅ ∧
-      (Value.fnPtr f ((τs.map (BC.Value.substLifetimes ρ)).map (BC.Value.endDeadLifetimes Γ₀))
+      (Value.fnPtr f ((τs.map (BC.Ty.substLifetimes ρ)).map (BC.Ty.endDeadLifetimes Γ₀))
         τ_fn ((τ_fn_0.substLifetimes ρ).endDeadLifetimes Γ₀)).AllValidLifetimes Γ₀ := by
   have hmv : ∀ η, ρ η ≠ η → η ∈ Ω'.hidden := fun η hne => hvac.moves_hidden hAP hne
   have hfix : ∀ x ∈ Γ₀.live, ρ x = x := fun x hx => by
@@ -268,12 +268,12 @@ theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   have hc : LftSubstCompat ρ Ξ := BC.LftCtx.withCollapse_compat hmv
   -- the clause, in the context extended by the equivalences
   have hle : BC.Ctx.Le (Env.hctx Γ₀ Ω') Ξ :=
-    ⟨fun c hc => .assum (Finset.mem_union_left _ hc), fun _ hx => .mem hx⟩
+    ⟨fun c hc => .assum (Finset.mem_union_left _ hc), fun _ hx => .dead rfl hx⟩
   have hwfΞ : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Ξ ∅ :=
     Value.WellFormed.fnPtr_mono hD hle (fun _ α hd => by
       cases hd with
-      | mem hn => exact .mem hn
-      | empty => exact .empty) hwf
+      | dead hdeq hn => cases hdeq; exact .dead rfl hn
+      | emptyDead hdeq => cases hdeq; exact .emptyDead rfl) hwf
   have hvalidΞ : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Ξ :=
     Value.AllValidLifetimes.monoLive (Γ := Γ₀.extend Ω'.hidden []) (Γ' := Ξ)
       (fun x h => (Env.hctx_live_iff Γ₀ Ω' x).mpr h) hvalid
@@ -283,26 +283,26 @@ theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   simp only [Value.substLifetimes] at hwfρ
   -- `ρ` changes `τ_fn` only in its layout annotations
   obtain ⟨-, -, -, -, -, -, -, -, -, hwτfn, -⟩ := id hwf
-  have hτρ : BC.Value.LayoutEquivalent D τ_fn (τ_fn.substLifetimes ρ) := by
-    rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact BC.Value.layoutEquivalent_mapOptLifetimes hD rfl τ_fn hwτfn.toL hwτfn.closed
-      fun x hx => by simp [hfix x (BC.Value.lifetimes_allLive hτfn x hx)]
+  have hτρ : BC.Ty.LayoutEquivalent D τ_fn (τ_fn.substLifetimes ρ) := by
+    rw [BC.Ty.substLifetimes_eq_mapOpt]
+    exact BC.Ty.layoutEquivalent_mapOptLifetimes hD rfl τ_fn hwτfn.toL hwτfn.closed
+      fun x hx => by simp [hfix x (BC.Ty.lifetimes_allLive hτfn x hx)]
   obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, hsigP, -, hwfs, hsym, hvalidS, hmove, hforget,
     hγ, hpin, hw₀, -⟩ := hwfρ
   have hwρ : (τ_fn.substLifetimes ρ).WellFormed D Δ.toBC := by
-    rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact BC.Value.wellFormed_mapOptLifetimes hD _ hwτfn
+    rw [BC.Ty.substLifetimes_eq_mapOpt]
+    exact BC.Ty.wellFormed_mapOptLifetimes hD _ hwτfn
   have hback : BC.SharedSubtype D Δ.toBC (Ξ.substLifetimes ρ) (τ_fn.substLifetimes ρ) τ_fn :=
     (hτρ.subtypeRecCS hD .shared Δ.toBC _ ∅ hwτfn.closed hwρ.closed hwτfn.toL hwρ.toL).2
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hshape⟩ := id hwf
-  have hT : (Value.fnPtr f (τs.map (BC.Value.substLifetimes ρ)) τ_fn
+  have hT : (Value.fnPtr f (τs.map (BC.Ty.substLifetimes ρ)) τ_fn
       (τ_fn_0.substLifetimes ρ)).WellFormed D Δ (Ξ.substLifetimes ρ) ∅ :=
     ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, hsigP, hwτfn, hwfs, hsym, hvalidS, hmove, hforget,
-      hγ, .transRule hpin hback, hw₀, hshape.2⟩
+      hγ, BC.SubtypeM.trans hpin hback, hw₀, hshape.2⟩
   -- erased in `Γ_0`, as by EndValue-FnPtr
   have hleT : BC.Ctx.Le (Ξ.substLifetimes ρ) Γ₀ :=
     BC.LftCtx.withCollapse_image_le_hctx hvac hAP hnd hΓ
-  have hw₁ : (Value.fnPtr f (τs.map (BC.Value.substLifetimes ρ)) τ_fn
+  have hw₁ : (Value.fnPtr f (τs.map (BC.Ty.substLifetimes ρ)) τ_fn
       (τ_fn_0.substLifetimes ρ)).WellFormed D Δ Γ₀ ∅ true :=
     (hT.to_allowDead hD).mono hD hleT
       (by
@@ -316,16 +316,16 @@ theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         · exact hvac.frz_mem hAP hnd hΓ hy)
       (fun h => absurd h (by simp)) (fun η hη _ => by simp [Value.hidden] at hη)
   obtain ⟨-, -, -, -, -, -, -, -, -, hwτ, hwfs₁, -, -, -, -, -, -, hw₀₁, -⟩ := id hw₁
-  have hτ : BC.Value.EndLifetimes D Γ₀ τ_fn τ_fn := by
-    have h := BC.Value.EndLifetimes.endDead hD Γ₀ hwτ
+  have hτ : BC.Ty.EndLifetimes D Γ₀ τ_fn τ_fn := by
+    have h := BC.Ty.EndLifetimes.endDead hD Γ₀ hwτ
     rwa [endDead_self_of_valid hτfn] at h
-  have hτ₀ := BC.Value.EndLifetimes.endDead hD Γ₀ hw₀₁
-  have hall : (Value.fnPtr f ((τs.map (BC.Value.substLifetimes ρ)).map
-      (BC.Value.endDeadLifetimes Γ₀)) τ_fn
+  have hτ₀ := BC.Ty.EndLifetimes.endDead hD Γ₀ hw₀₁
+  have hall : (Value.fnPtr f ((τs.map (BC.Ty.substLifetimes ρ)).map
+      (BC.Ty.endDeadLifetimes Γ₀)) τ_fn
       ((τ_fn_0.substLifetimes ρ).endDeadLifetimes Γ₀)).AllValidLifetimes Γ₀ := by
     refine ⟨fun τ hτm => ?_, hτfn, hτ₀.allValid_right⟩
     obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hτm
-    exact (BC.Value.EndLifetimes.endDead hD Γ₀ (hwfs₁ τ' hτ')).allValid_right
+    exact (BC.Ty.EndLifetimes.endDead hD Γ₀ (hwfs₁ τ' hτ')).allValid_right
   exact ⟨(hw₁.fnPtr_endDead hD hτ hτ₀).fnPtr_toStrict hD hall, hall⟩
 
 end BorrowCheck.LLBCA

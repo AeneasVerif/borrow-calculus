@@ -93,8 +93,9 @@ crate DropGlue begin
   }
 end
 
-example (ext : DropGlue.Externals) (h : ext.BorrowChecks) :
+example (ext : DropGlue.Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
     (DropGlue.decls ext).BorrowChecks := by
+  have hD : (DropGlue.decls ext).WellFormed := by bc_wf h_wf
   bc_borrow_checks h
   · bc_run
   · bc_run

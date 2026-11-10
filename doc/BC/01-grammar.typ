@@ -137,10 +137,11 @@ $
   P ::=& &"               "& "place projection sequence" \
     & #pempty && "empty" \
     & * :: P && "deref" \
-    & .f :: P && "field selection" \
+    & .i :: P && "tuple field selection" \
+    & #pconsfield($Tau$, $n$, $f$) :: P && "constructor field selection" \
 $
 
-Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
+Notations like $(*x).i$ are syntactic sugar for $(x, * :: .i :: #pempty)$.
 
 *Operands:*
 $
@@ -201,7 +202,8 @@ $
 The #kw("switch") carries an optional default branch.
 The literals $l i t_i$ of the arms of a #kw("switch") (resp. the constructor
 indices $n_k$ of the arms of a #kw("match")) are pairwise distinct: the arms form
-a finite partial map from literals (resp. constructor indices) to blocks.
+a finite partial map from literals (resp. constructor indices) to blocks (the
+Lean mechanization represents them as partial maps).
 Statement and block evaluation are defined in @sec-statements.
 
 *Declarations:*

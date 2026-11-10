@@ -32,7 +32,7 @@ theorem Value.IsContentContainer.visibleChildAt_none {y : Value} (h : y.IsConten
 
 /-- The BC view of a folded value does not read its fields. -/
 theorem Value.toBC_fold_content {T : String} {n : Nat} (a : Option AdtHeader)
-    {τs : List BC.Value} (vs vs' : List Value) {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} (vs vs' : List Value) {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     (Value.adt T n false a τs vs' ηs ζ φ).toBC = (Value.adt T n false a τs vs ηs ζ φ).toBC := by
   rcases a with _ | ⟨αs, θ₀⟩ <;> simp [Value.toBC]

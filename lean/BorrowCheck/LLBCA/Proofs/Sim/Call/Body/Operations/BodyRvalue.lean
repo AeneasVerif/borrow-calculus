@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodySubst
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -30,39 +31,39 @@ theorem mapped_getElem {α β : Type} {f : α → β} {xs : List α}
 
 /-- A substitution whose types are closed on the type variables of a type is
     unchanged on it under a function-pointer binder. -/
-theorem subst_shift_of_LC {σ : BC.Subst} {τ : BC.Value}
-    (hσ : ∀ a ∈ τ.typeVars, (σ.ty a).ClosedIn []) : τ.subst σ.shift = τ.subst σ :=
+theorem subst_shift_of_LC {σ : BC.RenSubst} {τ : BC.Ty}
+    (hσ : ∀ a ∈ τ.allTypeVars, (σ.ty a).ClosedIn []) : τ.subst σ.shift = τ.subst σ :=
   subst_congr_ty (σ := σ.shift) (σ' := σ) rfl (fun a ha =>
-    BC.Value.shiftLft_of_LC (σ.ty a) [] 0 (hσ a ha) (Nat.zero_le _))
+    BC.Ty.shiftLft_of_LC (σ.ty a) [] 0 (hσ a ha) (Nat.zero_le _))
 
 
 /-- Instantiating the type variables of an instantiated signature by closed types
     not mentioning its bound lifetimes instantiates its type arguments. -/
 theorem sig_subst_ty {D : BC.DeclCtx} (hD : D.WellFormed) {f : String} {f_d : BC.FunDecl}
-    (hf : D.HasFunDecl f f_d) {ty : String → BC.Value} (hcl : ∀ a, (ty a).ClosedIn [])
-    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).allLifetimes)
-    (αs : List (Option Lifetime)) {τs : List BC.Value}
+    (hf : D.HasFunDecl f f_d) {ty : String → BC.Ty} (hcl : ∀ a, (ty a).ClosedIn [])
+    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).fullLifetimes)
+    (αs : List (Option Lifetime)) {τs : List BC.Ty}
     (hlτ : τs.length = f_d.typeVars.length) :
-    (f_d.sig γs αs τs).subst ⟨id, ty⟩ =
-      f_d.sig γs αs (τs.map (BC.Value.subst ⟨id, ty⟩)) := by
-  have hwdecl := (hD.funDecl hf).2.2.2.2.2.2.2.2.2.2.1
-  have hsh : (⟨id, ty⟩ : BC.Subst).shift = ⟨id, ty⟩ := BC.Subst.shift_eq_of_LC hcl
+    (f_d.sig γs αs τs).subst (⟨id, ty⟩ : BC.RenSubst) =
+      f_d.sig γs αs (τs.map (BC.Ty.subst (⟨id, ty⟩ : BC.RenSubst))) := by
+  have hwdecl := BC.FunDecl.WellFormed.typesWf (hD.funDecl hf)
+  have hsh : (⟨id, ty⟩ : BC.RenSubst).shift = ⟨id, ty⟩ := BC.RenSubst.shift_eq_of_LC hcl
   have hlen : f_d.binders.typeVars.length ≤ τs.length := by
     simp only [BC.FunDecl.binders, List.length_map, hlτ, Nat.le_refl]
-  have hone : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx →
-      ((τ.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).closeBody γs).subst ⟨id, ty⟩ =
+  have hone : ∀ τ : BC.Ty, τ.WellFormed D f_d.tyVarCtx →
+      ((τ.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).close γs).subst (⟨id, ty⟩ : BC.RenSubst) =
         (τ.substDecl f_d.binders (αs.map BC.LftVar.ofOpt)
-          (τs.map (BC.Value.subst ⟨id, ty⟩))).closeBody γs := by
+          (τs.map (BC.Ty.subst (⟨id, ty⟩ : BC.RenSubst)))).close γs := by
     intro τ hτ
-    have hscope : τ.typeVars ⊆ f_d.binders.boundTypeVars := by
+    have hscope : τ.allTypeVars ⊆ f_d.binders.boundTypeVars := by
       intro a ha
       have hmem := wellFormed_typeVars hτ a ha
       simpa [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTypeVars, BC.FunDecl.binders,
         Function.comp_def] using hmem
-    rw [BC.Value.closeBody, closeLft_subst_ty hcl hnd hfr, substDecl_subst hlen hscope,
+    rw [closeLft_subst_ty hcl hnd hfr, substDecl_subst hlen hscope,
       BC.LftVar.rename_id_fun, Option.map_id, List.map_id]
-    rfl
-  simp only [BC.FunDecl.sig, BC.Value.subst, List.map_map, hsh]
+  simp only [BC.FunDecl.sig_eq, BC.Ty.subst, List.map_map, BC.RenSubst.coe_shift, hsh,
+    BC.RenSubst.lftVar_subst_eq]
   congr 1
   · exact constraints_rename_id _
   · refine List.map_congr_left (fun p hp => ?_)

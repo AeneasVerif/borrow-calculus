@@ -148,6 +148,14 @@ theorem Value.dropDeadHidden_forgetSourceAt_back {v : Value}
   | shrLoan vis ℓ α w => cases e <;> rfl
   | resLoan res => cases res <;> cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
   | bot o => cases o <;> cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+      | some _ => cases e with | _ => simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+      | some _ => cases e with | _ => simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
   | _ => cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
 
 theorem Value.dropDeadHidden_hardInitLfts {v : Value} (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w) :
@@ -158,6 +166,14 @@ theorem Value.dropDeadHidden_hardInitLfts {v : Value} (hv : ∀ ℓ w, v ≠ .sh
       · exact absurd rfl (hv ℓ w)
       all_goals simp [Value.dropDeadHidden, Value.hardInitLfts]
   | bot o => cases o <;> simp [Value.dropDeadHidden, Value.hardInitLfts]
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.dropDeadHidden, Value.hardInitLfts]
+      | some _ => simp [Value.dropDeadHidden, Value.hardInitLfts]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.dropDeadHidden, Value.hardInitLfts]
+      | some _ => simp [Value.dropDeadHidden, Value.hardInitLfts]
   | _ => simp [Value.dropDeadHidden, Value.hardInitLfts]
 
 theorem Value.dropDeadHidden_isContentContainer_back {v : Value}
@@ -169,6 +185,14 @@ theorem Value.dropDeadHidden_isContentContainer_back {v : Value}
       · exact absurd rfl (hv ℓ w)
       all_goals simp_all [Value.dropDeadHidden, Value.IsContentContainer]
   | bot o => cases o <;> simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+      | some _ => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+      | some _ => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
   | adt T n cons => cases cons <;> simp_all [Value.dropDeadHidden, Value.IsContentContainer]
   | _ => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
 

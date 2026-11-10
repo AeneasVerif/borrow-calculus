@@ -57,6 +57,14 @@ theorem Value.eraseTypes_visibleChildAt_isSome (v : Value) (e : PathElem) :
   | resLoan res => cases res <;> cases e <;> simp [Value.eraseTypes, Value.visibleChildAt]
   | tuple => cases e <;> simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map]
   | bot o => cases o <;> cases e <;> simp [Value.eraseTypes, Value.visibleChildAt]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => cases e with | _ => simp [Value.eraseTypes, Value.visibleChildAt]
+      | some x => cases e with | _ => simp [Value.eraseTypes, Value.visibleChildAt]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => cases e with | _ => simp [Value.eraseTypes, Value.visibleChildAt]
+      | some x => cases e with | _ => simp [Value.eraseTypes, Value.visibleChildAt]
   | _ => cases e <;> simp [Value.eraseTypes, Value.visibleChildAt]
 
 theorem Value.eraseTypes_forgetSourceAt_none (v : Value) (e : PathElem) :
@@ -65,12 +73,28 @@ theorem Value.eraseTypes_forgetSourceAt_none (v : Value) (e : PathElem) :
   | adt T n cons => cases cons <;> cases e <;> simp [Value.eraseTypes, Value.forgetSourceAt]
   | resLoan res => cases res <;> cases e <;> simp [Value.eraseTypes, Value.forgetSourceAt]
   | bot o => cases o <;> cases e <;> simp [Value.eraseTypes, Value.forgetSourceAt]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => cases e with | _ => simp [Value.eraseTypes, Value.forgetSourceAt]
+      | some x => cases e with | _ => simp [Value.eraseTypes, Value.forgetSourceAt]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => cases e with | _ => simp [Value.eraseTypes, Value.forgetSourceAt]
+      | some x => cases e with | _ => simp [Value.eraseTypes, Value.forgetSourceAt]
   | _ => cases e <;> simp [Value.eraseTypes, Value.forgetSourceAt]
 
 theorem Value.eraseTypes_hardInitLfts (v : Value) : v.eraseTypes.hardInitLfts = v.hardInitLfts := by
   cases v with
   | adt T n cons => cases cons <;> simp [Value.eraseTypes, Value.hardInitLfts]
   | bot o => cases o <;> simp [Value.eraseTypes, Value.hardInitLfts]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => simp [Value.eraseTypes, Value.hardInitLfts]
+      | some x => simp [Value.eraseTypes, Value.hardInitLfts]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => simp [Value.eraseTypes, Value.hardInitLfts]
+      | some x => simp [Value.eraseTypes, Value.hardInitLfts]
   | _ => simp [Value.eraseTypes, Value.hardInitLfts]
 
 /-- Values with the same erasure have related children. -/
@@ -191,6 +215,14 @@ theorem Value.strictView_hardInitLfts {v : Value} (hv : ¬ v.Stripped) :
   | shrLoan vis ℓ α c => cases vis <;> cases α <;> simp_all [Value.Stripped, Value.strictView,
       Value.hardInitLfts]
   | bot o => cases o <;> simp [Value.strictView, Value.hardInitLfts]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => simp [Value.strictView, Value.hardInitLfts]
+      | some x => simp [Value.strictView, Value.hardInitLfts]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => simp [Value.strictView, Value.hardInitLfts]
+      | some x => simp [Value.strictView, Value.hardInitLfts]
   | _ => simp [Value.strictView, Value.hardInitLfts]
 
 theorem Value.strictView_isContentContainer {v : Value} (hv : ¬ v.Stripped) :
@@ -200,6 +232,14 @@ theorem Value.strictView_isContentContainer {v : Value} (hv : ¬ v.Stripped) :
       Value.IsContentContainer]
   | adt T n cons => cases cons <;> simp [Value.strictView, Value.IsContentContainer]
   | bot o => cases o <;> simp [Value.strictView, Value.IsContentContainer]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => simp [Value.strictView, Value.IsContentContainer]
+      | some x => simp [Value.strictView, Value.IsContentContainer]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => simp [Value.strictView, Value.IsContentContainer]
+      | some x => simp [Value.strictView, Value.IsContentContainer]
   | _ => simp [Value.strictView, Value.IsContentContainer]
 
 theorem Value.strictView_forgetSourceAt {v : Value} (hv : ¬ v.Stripped) {e : PathElem}
@@ -209,6 +249,14 @@ theorem Value.strictView_forgetSourceAt {v : Value} (hv : ¬ v.Stripped) {e : Pa
       Value.strictView, Value.forgetSourceAt]
   | resLoan res => cases res <;> cases e <;> simp_all [Value.strictView, Value.forgetSourceAt]
   | bot o => cases o <;> cases e <;> simp_all [Value.strictView, Value.forgetSourceAt]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.strictView, Value.forgetSourceAt]
+      | some x => cases e with | _ => simp_all [Value.strictView, Value.forgetSourceAt]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.strictView, Value.forgetSourceAt]
+      | some x => cases e with | _ => simp_all [Value.strictView, Value.forgetSourceAt]
   | _ => cases e <;> simp_all [Value.strictView, Value.forgetSourceAt]
 
 theorem Value.strictView_visibleChildAt {v d' : Value} (hv : ¬ v.Stripped) {e : PathElem}
@@ -227,10 +275,18 @@ theorem Value.strictView_visibleChildAt {v d' : Value} (hv : ¬ v.Stripped) {e :
       obtain ⟨a, ha, -⟩ := h
       exact ⟨a, ha⟩
   | bot o => cases o <;> cases e <;> simp_all [Value.strictView, Value.visibleChildAt]
+  | deadMutBorrow α p₀ p c₀ cτ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.strictView, Value.visibleChildAt]
+      | some x => cases e with | _ => simp_all [Value.strictView, Value.visibleChildAt]
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => cases e with | _ => simp_all [Value.strictView, Value.visibleChildAt]
+      | some x => cases e with | _ => simp_all [Value.strictView, Value.visibleChildAt]
   | _ => cases e <;> simp_all [Value.strictView, Value.visibleChildAt]
 
 theorem Value.strictView_mutBorrow {u : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : u = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) : u.strictView = .mutBorrow ℓ α₀ α τ_p_0 τ_p w.strictView := by
   subst h
   rfl

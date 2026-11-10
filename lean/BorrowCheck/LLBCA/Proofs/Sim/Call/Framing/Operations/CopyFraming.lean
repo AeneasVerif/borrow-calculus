@@ -22,11 +22,11 @@ def copyContext (Γ₀ Γ : BC.LftCtx) (hf : Γ₀.frozen ⊆ Γ.frozen) : BC.Lf
 
 theorem copyContext_to_ambient {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le (copyContext Γ₀ Γ hf) Γ :=
-  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
 
 theorem ambient_to_copyContext {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le Γ (copyContext Γ₀ Γ hf) :=
-  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
 
 private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
     (hcs : ∀ c ∈ Γ₀.constraints,
@@ -34,7 +34,7 @@ private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
     {a b : Option BC.Lifetime} (h : BC.LftLe Γ₀ a b) :
     ∀ α, a = some α → BC.LftLive Γ₀ α → BC.LftLe Γ a b := by
   induction h with
-  | refl he => exact fun _ _ _ => .refl he
+  | refl he => exact fun _ _ _ => .reflOld he
   | assum hc => exact fun _ _ _ => hcs _ hc
   | trans h₁ h₂ ih₁ ih₂ =>
       intro α he hl
@@ -58,9 +58,9 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨hs, hl, (ambient_to_copyContext hf).lftLe
           (live_order_transport hcs ho _ rfl (Γ₀.frozenLive hs))⟩)
     · intro α hn
-      exact .mem hn
+      exact .dead rfl hn
   exact h.withLifetimes
-    (fun ht => BC.Value.AllFrozen.mono (Γ := Γ₀) (fun _ ha => ha) (h.frozen ht))
+    (fun ht => BC.Ty.AllFrozen.mono (Γ := Γ₀) (fun _ ha => ha) (h.frozen ht))
     (fun hc => by
       obtain ⟨τ, ht, hf⟩ := h.forget hc
       exact ⟨τ, ht, hf.mono hfr⟩)
@@ -70,7 +70,7 @@ provenance. The existing copy construction runs in `copyContext`, then its
 operational derivation and full counted environment return to ambient Γ.
 No caller-frame frozen condition is required in the auxiliary context. -/
 theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ τ' : BC.Value}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ τ' : BC.Ty}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
@@ -81,7 +81,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read p.2 P (.var name w) → w.Frozen Γ₀)
     (hr : EnvRead Ω ρ v) (hv : v.AllValidLifetimes (Env.hctx Γ Ω))
     (hrel : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ)
-    (hal : BC.Value.AllValidLifetimes Γ τ)
+    (hal : BC.Ty.ValidLifetimes Γ τ)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       Copy D Δ (Env.hctx Γ Ω) v out ∧ out.toBC = τ' ∧
@@ -98,7 +98,8 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hliveΞ : ∀ x, BC.LftLive Ξ x → BC.LftLive Γ x := fun x hx => by
     by_contra hn
     cases hforward.2 x hn with
-    | mem hd => exact hd hx
+    | dead hdeq hd => cases hdeq; exact hd hx
+    | emptyDead hdeq => cases hdeq
   have hhidΞ : ∀ x ∈ Ω.hidden, x ∉ Ξ.live := fun x hx hl => hhid x hx (hliveΞ x hl)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
     wellFormedAndLive_restore hforward hback
@@ -112,7 +113,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.AllValidLifetimes.monoLive (Γ := Env.hctx Γ Ω) (Γ' := Env.hctx Ξ Ω)
         (fun a h => (Env.hctx_live_mem_iff Ξ Ω a).2 ((Env.hctx_live_mem_iff Γ Ω a).1 h)) hv)
       (hrel.mono (Env.hctx_le_mono hforward hhid hhidΞ))
-      (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
+      (BC.Ty.ValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ :=
     consAnon_var_frozen
@@ -136,14 +137,14 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 the environment literally unchanged, including every caller frame. -/
 theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
+    {p : BC.Place} {τ τ' : BC.Ty} {π : BC.Path}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut τ π)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) out (Env.consAnonList held Ω) ∧
@@ -155,7 +156,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hacy₀ := hinv.anchorsAcyclic
   have hf2₀ := hinv.frozenKillSteps2.real
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
-  have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
+  have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared_hctx hw hhw ha haccHeld
   have halτ := access_toBC_allLive hw hhw haccHeld
@@ -207,12 +208,12 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 framed copying, for arbitrary source context, substitution and held values. -/
 theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {held : List Value} {Ω : Env}
-    {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
+    {p : BC.Place} {τ τ' : BC.Ty} {π : BC.Path}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ (liftContext Γ₀ Ξ σ) held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess (liftContext Γ₀ Ξ σ) Ω.toBC p .immut τ π)
+    (hacc : BC.Env.PlaceProj (liftContext Γ₀ Ξ σ) Ω.toBC p .immut τ π)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ (liftContext Γ₀ Ξ σ) (Env.consAnonList held Ω)
