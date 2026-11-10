@@ -329,6 +329,25 @@ theorem Env.EndableOrNoHard.of_hctx_eq {Δ : TyVarCtx}
       (Env.hctx (Γ.killSet Alpha) Ω') Ω' := by
   rw [hW]; exact h
 
+/-- A simple ending step rewrites lifetimes in place, so it keeps the contained fold anchors. -/
+private theorem DirectSimpleEnd.containedStep {Γ Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') : Env.ContainedStep Ξ Ω Ω' := by
+  cases h with
+  | resLoanKeep hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | resBorrowKeep hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | cyclicResBorrowKeep hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | activatedResLoan hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | activatedResBorrow hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | deadMutBorrow hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | pinnedMutBorrowReset hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | deadShrBorrow hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | shrBorrowKeep hr _ _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | shrLoan hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | mutBorrowKeep hr _ _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | cyclicMutBorrowKeep hr _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | fakeMutLoan hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+  | cyclicMutLoan hr _ _ hw => exact .single hr hw (fun _ h => h) (fun h => h)
+
 /-- One `ReorgEnd` step that rewrites a single value in place, deciding deadness in
     `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`.
 
@@ -483,8 +502,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     hstep.cyclicResPairsUnderVar hinv.cyclicResPairsUnderVar hwfΞ hinv.varFrozen_hctx hwf'Ξ,
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
       hinv.borrowDepAcyclic,
-    (Env.HiddenWfEnd.reorgEnd_selfref_hctx
-      (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep))
+    (Env.HiddenWfEnd.directReorgEnd_selfref_hctx (D := D) (Δ := Δ) hstep.toDirect hstep.containedStep
       hinv.hiddenWf).2, hpinLinks',
       (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).anchorsAcyclicW
         hinv.anchorsAcyclic⟩,

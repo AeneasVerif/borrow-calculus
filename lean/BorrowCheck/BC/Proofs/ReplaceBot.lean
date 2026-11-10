@@ -164,6 +164,177 @@ theorem SubtypeTF.replaceBot {D : DeclCtx} {Δ : TyVarCtx} {A τ_b : Value}
           | _ => simp only [reduceCtorEq] at *
       | tuple => cases h <;> simp only [reduceCtorEq] at *
 
+/-- **Replacing a node by a subtype of it** along a structural path gives a subtype of the
+    original (the congruences, siblings Refl). -/
+theorem SubtypeTF.replaceAt_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ {σ P u w σ'}, Value.ReplaceAt σ P u w σ' → σ.WellFormed D Δ →
+      (∀ Α, SubtypeTF D Δ Γ Α w u) → ∀ {Α : LftSet}, SubtypeTF D Δ Γ Α σ' σ := by
+  intro σ P u w σ' hrep
+  induction hrep with
+  | nil => exact fun _ hleaf Α => hleaf Α
+  | box hrep ih =>
+      exact fun hwf hleaf Α => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf) hleaf)
+  | @mutBorrow α τ_p τ_c τ'_c u w P hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨-, hwfp, hwf₁, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+      obtain ⟨a, rfl⟩ : ∃ a : Option Lifetime, (a : Option LftVar) = α := by
+        rcases α with _ | (x | ⟨d, i⟩)
+        · exact ⟨none, rfl⟩
+        · exact ⟨some x, rfl⟩
+        · simp [LftVar.ClosedIn] at hcl
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (ih hwf₁ hleaf) hwfp
+  | @tuple τs i τ₀ τ₀' u w P hget hrep ih =>
+      intro hwf hleaf Α
+      have hwf₀ : τ₀.WellFormed D Δ :=
+        Value.WellFormed.tuple_iff.mp hwf τ₀ (List.mem_of_getElem? hget)
+      refine .tuple rfl rfl (by simp) fun j hj => ?_
+      have hj' : j < τs.length := by simpa using hj
+      by_cases hji : j = i
+      · subst hji
+        have e₀ : τs[j] = τ₀ := (List.getElem?_eq_some_iff.mp hget).2
+        simp only [List.getElem_set_self, e₀]
+        exact ih hwf₀ hleaf
+      · simp only [List.getElem_set_ne (Ne.symm hji)]
+        exact .refl rfl
+  | @cons T n τs υs k υ υ' u w P hget hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨hwfτs, -, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      have hwf₀ : υ.WellFormed D Δ := hwfυs υ (List.mem_of_getElem? hget)
+      refine .cons rfl rfl rfl (fun _ _ => Compat.refl rfl) (by simp) (fun j hj => ?_)
+        (fun j hj => hwfτs _ (List.getElem_mem hj))
+      have hj' : j < υs.length := by simpa using hj
+      by_cases hjk : j = k
+      · subst hjk
+        have e₀ : υs[j] = υ := (List.getElem?_eq_some_iff.mp hget).2
+        simp only [List.getElem_set_self, e₀]
+        exact ih hwf₀ hleaf
+      · simp only [List.getElem_set_ne (Ne.symm hjk)]
+        exact .refl rfl
+
+/-- NORM's leaf at a dead view: `&∅ mut (τ_p | τ_c) ≤ &α mut (τ_p | τ_c)` when `α` is dead. -/
+theorem SubtypeTF.mutBorrow_none_le_dead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {α : Option Lifetime} {τ_p τ_c : Value} (hd : LftDead Γ α)
+    (hwf : τ_p.WellFormed D Δ) :
+    SubtypeTF D Δ Γ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow α τ_p τ_c) :=
+  .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) hwf
+
+/-- `σ'` is `σ` with a node `u` replaced by `w` along a path through the congruence positions of
+    the BC view (`reports/bc3-hcs-design-v17.md` R9.2 (ii)): the structural positions of
+    `Value.ReplaceAt`, plus loan contents (mutable, shared, reserved) and conditional branches;
+    `keep` is a change invisible to the BC view (inside an activated reserved borrow or loan). -/
+inductive Value.ReplaceIn : Value → Value → Value → Value → Prop
+  | nil {σ w : Value} : Value.ReplaceIn σ σ w w
+  | keep {σ u w : Value} : Value.ReplaceIn σ u w σ
+  | box {τ τ' u w : Value} : Value.ReplaceIn τ u w τ' → Value.ReplaceIn (.box τ) u w (.box τ')
+  | tuple {τs : List Value} {i : Nat} {τ τ' u w : Value} :
+      τs[i]? = some τ → Value.ReplaceIn τ u w τ' →
+      Value.ReplaceIn (.tuple τs) u w (.tuple (τs.set i τ'))
+  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ υ' u w : Value} :
+      υs[k]? = some υ → Value.ReplaceIn υ u w υ' →
+      Value.ReplaceIn (.cons T n τs υs) u w (.cons T n τs (υs.set k υ'))
+  | mutBorrow {α : Option LftVar} {τ_p τ_c τ'_c u w : Value} :
+      Value.ReplaceIn τ_c u w τ'_c →
+      Value.ReplaceIn (.mutBorrow α τ_p τ_c) u w (.mutBorrow α τ_p τ'_c)
+  | mutLoan {α : Option LftVar} {τ τ' u w : Value} :
+      Value.ReplaceIn τ u w τ' → Value.ReplaceIn (.mutLoan α τ) u w (.mutLoan α τ')
+  | shrLoan {α : Option LftVar} {τ τ' u w : Value} :
+      Value.ReplaceIn τ u w τ' → Value.ReplaceIn (.shrLoan α τ) u w (.shrLoan α τ')
+  | resLoan {α β : Option LftVar} {τ_p τ_c τ'_c τ_f u w : Value} :
+      Value.ReplaceIn τ_c u w τ'_c →
+      Value.ReplaceIn (.resLoan α τ_p τ_c β τ_f) u w (.resLoan α τ_p τ'_c β τ_f)
+  | iteLeft {s : SymbolId} {τ₀ τ'₀ τ₁ u w : Value} :
+      Value.ReplaceIn τ₀ u w τ'₀ →
+      Value.ReplaceIn (.ifThenElse s τ₀ τ₁) u w (.ifThenElse s τ'₀ τ₁)
+  | iteRight {s : SymbolId} {τ₀ τ₁ τ'₁ u w : Value} :
+      Value.ReplaceIn τ₁ u w τ'₁ →
+      Value.ReplaceIn (.ifThenElse s τ₀ τ₁) u w (.ifThenElse s τ₀ τ'₁)
+
+/-- A structural replacement is a replacement along congruence positions. -/
+theorem Value.ReplaceAt.replaceIn {σ u w σ' : Value} {P : PathElems}
+    (h : Value.ReplaceAt σ P u w σ') : Value.ReplaceIn σ u w σ' := by
+  induction h with
+  | nil => exact .nil
+  | box _ ih => exact .box ih
+  | tuple hget _ ih => exact .tuple hget ih
+  | cons hget _ ih => exact .cons hget ih
+  | mutBorrow _ ih => exact .mutBorrow ih
+
+private theorem LftVar.closed_lifetime {α : Option LftVar} (h : LftVar.ClosedIn [] α) :
+    ∃ a : Option Lifetime, (a : Option LftVar) = α := by
+  rcases α with _ | (x | ⟨d, i⟩)
+  · exact ⟨none, rfl⟩
+  · exact ⟨some x, rfl⟩
+  · simp [LftVar.ClosedIn] at h
+
+/-- **Replacing a node by a subtype of it** along congruence positions (`Value.ReplaceIn`) gives
+    a subtype of the original (the congruences at every index, siblings Refl). -/
+theorem SubtypeTF.replaceIn_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ {σ u w σ'}, Value.ReplaceIn σ u w σ' → σ.WellFormed D Δ →
+      (∀ Α, SubtypeTF D Δ Γ Α w u) → ∀ {Α : LftSet}, SubtypeTF D Δ Γ Α σ' σ := by
+  intro σ u w σ' hrep
+  induction hrep with
+  | nil => exact fun _ hleaf Α => hleaf Α
+  | keep => exact fun _ _ _ => .refl rfl
+  | box hrep ih =>
+      exact fun hwf hleaf Α => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf) hleaf)
+  | @mutBorrow α τ_p τ_c τ'_c u w hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨-, hwfp, hwf₁, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+      obtain ⟨a, rfl⟩ := LftVar.closed_lifetime hcl
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl) (ih hwf₁ hleaf) hwfp
+  | @mutLoan α τ τ' u w hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨hwf₁, hcl⟩ := Value.WellFormed.mutLoan_iff.mp hwf
+      obtain ⟨a, rfl⟩ := LftVar.closed_lifetime hcl
+      exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (ih hwf₁ hleaf)
+  | @shrLoan α τ τ' u w hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨hwf₁, hcl⟩ := Value.WellFormed.shrLoan_iff.mp hwf
+      obtain ⟨a, rfl⟩ := LftVar.closed_lifetime hcl
+      exact .shrLoan rfl rfl (BC.LftLe.refl rfl) (ih hwf₁ hleaf)
+  | @resLoan α β τ_p τ_c τ'_c τ_f u w hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨-, -, hwfp, hwfc, -, hcla, hclb⟩ := Value.WellFormed.resLoan_iff.mp hwf
+      obtain ⟨a, rfl⟩ := LftVar.closed_lifetime hcla
+      obtain ⟨b, rfl⟩ := LftVar.closed_lifetime hclb
+      exact .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+        (ih hwfc hleaf) (.refl rfl) hwfp
+  | iteLeft hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨-, hwf₀, -⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      exact .ifThenElse rfl rfl (ih hwf₀ hleaf) (.refl rfl)
+  | iteRight hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨-, -, hwf₁⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      exact .ifThenElse rfl rfl (.refl rfl) (ih hwf₁ hleaf)
+  | @tuple τs i τ₀ τ₀' u w hget hrep ih =>
+      intro hwf hleaf Α
+      have hwf₀ : τ₀.WellFormed D Δ :=
+        Value.WellFormed.tuple_iff.mp hwf τ₀ (List.mem_of_getElem? hget)
+      refine .tuple rfl rfl (by simp) fun j hj => ?_
+      have hj' : j < τs.length := by simpa using hj
+      by_cases hji : j = i
+      · subst hji
+        have e₀ : τs[j] = τ₀ := (List.getElem?_eq_some_iff.mp hget).2
+        simp only [List.getElem_set_self, e₀]
+        exact ih hwf₀ hleaf
+      · simp only [List.getElem_set_ne (Ne.symm hji)]
+        exact .refl rfl
+  | @cons T n τs υs k υ υ' u w hget hrep ih =>
+      intro hwf hleaf Α
+      obtain ⟨hwfτs, -, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      have hwf₀ : υ.WellFormed D Δ := hwfυs υ (List.mem_of_getElem? hget)
+      refine .cons rfl rfl rfl (fun _ _ => Compat.refl rfl) (by simp) (fun j hj => ?_)
+        (fun j hj => hwfτs _ (List.getElem_mem hj))
+      have hj' : j < υs.length := by simpa using hj
+      by_cases hjk : j = k
+      · subst hjk
+        have e₀ : υs[j] = υ := (List.getElem?_eq_some_iff.mp hget).2
+        simp only [List.getElem_set_self, e₀]
+        exact ih hwf₀ hleaf
+      · simp only [List.getElem_set_ne (Ne.symm hjk)]
+        exact .refl rfl
+
 /-- **`BC.Subtype.replace_botAt`** (exact-position form, v17.2 §R2.3): replacing the source's node at
     a structural path where the target has `⊥ A` by `⊥ τ_b`, with `Compat A (⊥ τ_b)`, keeps the
     subtyping. -/

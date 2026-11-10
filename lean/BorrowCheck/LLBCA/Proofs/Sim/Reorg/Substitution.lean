@@ -6409,9 +6409,10 @@ theorem Value.AnchorsContained.substLifetimes (σ : Lifetime → Lifetime) {K K'
   | .var _ v, hv, h => by
       simp only [Value.substLifetimes, Value.AnchorsContained]
       exact Value.AnchorsContained.substLifetimes σ hd (v := v) hv h
-  | .virtualMutLoan _ _ v _ _, hv, h => by
+  | .virtualMutLoan α₀ _ v _ _, hv, h => by
       simp only [Value.substLifetimes, Value.AnchorsContained]
-      exact Value.AnchorsContained.substLifetimes σ hd (v := v) hv.2.2.1 h
+      exact ⟨Value.AnchorsDead.substLifetimes σ (hd (some α₀)) hv.2.2.1 h.1,
+        Value.AnchorsContained.substLifetimes σ hd (v := v) hv.2.2.1 h.2⟩
   | .fakeMutLoan _ v, hv, h => by
       simp only [Value.substLifetimes, Value.AnchorsContained]
       exact Value.AnchorsContained.substLifetimes σ hd (v := v) hv.2 h

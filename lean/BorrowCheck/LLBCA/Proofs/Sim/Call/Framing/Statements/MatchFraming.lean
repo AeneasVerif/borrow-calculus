@@ -99,7 +99,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
-  rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
+  rcases updateViewPlace_constructionF hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hex hinv
     have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
     exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC hout⟩

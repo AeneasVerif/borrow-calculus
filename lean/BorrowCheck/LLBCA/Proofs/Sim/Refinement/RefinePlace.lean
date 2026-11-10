@@ -61,7 +61,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Refine D Δ Γ Ω Ω_l ∧
       Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
-  rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
+  rcases updateViewPlace_constructionF hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hex hinv
     exact ⟨Ω_l, hr, hi, he⟩
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,

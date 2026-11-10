@@ -53,7 +53,7 @@ theorem Value.killStep_of_forgettableBound {Δ : TyVarCtx} {Γ Γv : BC.LftCtx} 
         ((∃ name, y = .var name d) ∨
           ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) :=
   Forgettable.killStep_or_blocked hD
-    (Value.forgettable_of_bound hD hwf hval hty hf hHL hanc) hwf hHL hval hr
+    (.inl ⟨_, _, Value.forgettable_of_bound hD hwf hval hty hf hHL hanc⟩) hwf hHL hr
 
 end BorrowCheck.LLBCA
 

@@ -110,7 +110,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         (∀ Α : Finset Lifetime,
           (∀ α ∈ Α, BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α)) →
           v_f.hardCount Α ≤ v_c.hardCount Α) ∧
-        SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet v_c v_f := by
+        SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet v_c v_f ∧
+        v_c.ACKept v_f := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.wellFormed.cmbToCmlH hborrow
   have hdisj :
@@ -143,8 +144,9 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
   have hloanValid :=
     hinv.allValid.read hloan
   obtain ⟨v_f, hsequence, hto_f, hwf_f,
-      hvalidOut, hclean_f⟩ :=
+      hvalidOut, hclean_f, hkeep_f⟩ :=
     transportSubtypeSequenceBackward (hHL := (hborrow.hiddenLive_hctx _))
+      (hAD := (hborrow.anchorsContained hinv.hiddenWf.2.2.2.2).1)
       hinv.wellFormed.declsWf
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
@@ -160,7 +162,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     v_f, hsequence, by simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
     subtypedValSequence.links
-      hinv.wellFormed.declsWf hvalueWf hsequence (hborrow.hiddenLive_hctx _)⟩
+      hinv.wellFormed.declsWf hvalueWf hsequence (hborrow.hiddenLive_hctx _), hkeep_f⟩
 
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
@@ -178,10 +180,10 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
       RestoredSequence D Δ (Env.hctx (Γ.killSet Alpha) Ω) (Γ.extend Ω.hidden []) Ω v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, v_f, hsequence,
-      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f⟩ :=
+      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hkeep_f⟩ :=
     hinv.restore_cyclicMutBorrow_at hborrow
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
-    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f⟩
+    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hkeep_f⟩
 
 /-- A cyclic reservation returns the owner's retained current through the
     borrow's promise sequence, at the borrow's replay index
@@ -206,7 +208,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       out.AllValidLifetimes (Γ.extend Ω.hidden []) ∧
       (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α)) →
         out.hardCount Α ≤ current.hardCount Α) ∧
-      SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet current out := by
+      SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet current out ∧
+      current.ACKept out := by
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha (hHL := (hloan.hiddenLive_hctx _))
@@ -219,7 +222,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hn⟩ := transportSubtypeSequenceBackward (hHL := (hloan.hiddenLive_hctx _))
+  obtain ⟨out, hs, ht, hw, hl, hn, hkeep⟩ := transportSubtypeSequenceBackward (hHL := (hloan.hiddenLive_hctx _))
+    (hAD := (hloan.anchorsContained hinv.hiddenWf.2.2.2.2).1)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl
     hlLoan.2.2.2.1
@@ -230,7 +234,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       · exact hlBorrow.2.2.2.2.2.2 t ht)
     hseq
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hloan.hiddenLive_hctx _)⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hloan.hiddenLive_hctx _), hkeep⟩
 
 /-- The cyclic-dissolution caller supplies no-hard support for the retained
     current. It permits independent original/frozen validity without using
@@ -255,7 +259,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
         (∀ Α : Finset Lifetime,
           (∀ α ∈ Α, BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α)) →
           v_f.hardCount Α ≤ v_c.hardCount Α) ∧
-        SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet v_c v_f := by
+        SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet v_c v_f ∧
+        v_c.ACKept v_f := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.wellFormed.cmbToCmlH hborrow
   have hdisj := EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
@@ -267,7 +272,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
       v_c.toBC (τ_f :: τs) := ⟨hcurrent.of_empty_alpha, hwLoan.2.2.1⟩
   have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
-  obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (hborrow.hiddenLive_hctx _))
+  obtain ⟨out, hs, ht, hw, hl, hc, hkept⟩ := transportNoHardSubtypeSequenceBackwardKept (hHL := (hborrow.hiddenLive_hctx _))
+    (hAD := (hborrow.anchorsContained hinv.hiddenWf.2.2.2.2).1)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh
     rfl (hinv.allValid.read hborrow).2.2.2.2.2.2
@@ -279,7 +285,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     hseq
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hborrow.hiddenLive_hctx _)⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hborrow.hiddenLive_hctx _), hkept.2⟩
 
 /-- Return a no-hard cyclic reservation current through its exact promise
     sequence, retaining the original outer-frame lifetime support. -/
@@ -303,7 +309,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       out.AllValidLifetimes (Γ.extend Ω.hidden []) ∧
       (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α)) →
         out.hardCount Α ≤ current.hardCount Α) ∧
-      SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet current out := by
+      SequenceLinks D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω.loanSet current out ∧
+      current.ACKept out := by
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha (hHL := (hloan.hiddenLive_hctx _))
@@ -316,7 +323,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (hloan.hiddenLive_hctx _))
+  obtain ⟨out, hs, ht, hw, hl, hc, hkept⟩ := transportNoHardSubtypeSequenceBackwardKept (hHL := (hloan.hiddenLive_hctx _))
+    (hAD := (hloan.anchorsContained hinv.hiddenWf.2.2.2.2).1)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh
     rfl hlLoan.2.2.2.1
@@ -327,7 +335,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       · exact hlBorrow.2.2.2.2.2.2 τ hτ)
     hseq
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hloan.hiddenLive_hctx _)⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs (hloan.hiddenLive_hctx _), hkept.2⟩
 
 end BorrowCheck.LLBCA
 

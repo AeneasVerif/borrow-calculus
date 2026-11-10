@@ -588,7 +588,7 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hentry : BC.Ctx.Le Γ Γ_e) (he_live : ∀ x ∈ Ω_e.hidden, x ∉ Γ.live)
     (he_live' : ∀ x ∈ Ω_e.hidden, x ∉ Γ_e.live)
     (hbody : Env.KillStepsCarryV D Δ L_b Φ_b Γ_e Ω_e Γ_b Ω_b₀) (hshift : ∀ k, L k ⊆ L_b (k + 1))
-    (hshiftΦ : ∀ k, Φ_b (k + 1) = Φ k)
+    (hshiftΦ : ∀ k, ∀ a ∈ L k, a ∈ Φ_b (k + 1) ↔ a ∈ Φ k)
     (hreturn : BC.Ctx.Le Γ_b Γ)
     (hrest_out : Ω_b.outFrames.afterCurFrame = Ω_b₀.outFrames.afterCurFrame)
     (hrest_hid : Ω_b.hidden = Ω_b₀.hidden)
@@ -607,14 +607,19 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
       hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
   intro k Z F hZ hF h
+  have hP : ∀ α₀ a, α₀ ∈ Z → a ∈ F →
+      ((α₀ ∉ Φ_b (k + 1) ∨ a ∉ Φ_b (k + 1)) ↔ (α₀ ∉ Φ k ∨ a ∉ Φ k)) := fun α₀ a hα ha => by
+    rw [hshiftΦ k α₀ (hZ hα), hshiftΦ k a (hF ha)]
   have h_e : Env.CallerKillStepsV D Δ
       (fun α₀ a => α₀ ∈ Z ∧ a ∈ F ∧ (α₀ ∉ Φ_b (k + 1) ∨ a ∉ Φ_b (k + 1)))
       (Env.hctx Γ_e.thaw Ω_e) (Env.outFrames^[k + 1] Ω_e) := by
-    rw [hshiftΦ, Env.iterate_outFrames_succ, he_out]
-    exact (h.iterate_congr_outFrames hargs_out k).mono (fun _ _ => id) hle_e
+    rw [Env.iterate_outFrames_succ, he_out]
+    exact (h.iterate_congr_outFrames hargs_out k).mono
+      (fun α₀ a hp => ⟨hp.1, hp.2.1, (hP α₀ a hp.1 hp.2.1).mp hp.2.2⟩) hle_e
   have h_b := hbody (k + 1) Z F (hZ.trans (hshift k)) (hF.trans (hshift k)) h_e
-  rw [Env.iterate_outFrames_succ, hshiftΦ] at h_b
-  exact (h_b.iterate_congr_outFrames hfin k).mono (fun _ _ => id) hle_b
+  rw [Env.iterate_outFrames_succ] at h_b
+  exact (h_b.iterate_congr_outFrames hfin k).mono
+    (fun α₀ a hp => ⟨hp.1, hp.2.1, (hP α₀ a hp.1 hp.2.1).mpr hp.2.2⟩) hle_b
 
 /-- **The carry of `Eval-Call-Body-Return`**, from the carry of the body one frame deeper. The
     arguments keep the outer frames and add no hidden lifetime, the callee's entry has the
@@ -622,7 +627,8 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     caller's layout keeps the frames below the caller, the output is moved in the callee's frame
     and stored in the caller's, and the callee's context at the return weakens to the caller's
     (`Γ' ≤ freeze(Γ)` and the persistence of the frozen lifetimes): the single transfer of the
-    kill-steps from the callee's contexts to the caller's. -/
+    kill-steps from the callee's contexts to the caller's. The body's per-depth frozen sets, one
+    frame down, agree with the caller's on the caller's tracked lifetimes. -/
 theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e Γ_b : BC.LftCtx}
     {L L_b Φ Φ_b : Nat → Finset Lifetime}
     {Ω Ω_args Ω_e Ω_b₀ Ω_b Ω_r Ω'' : Env} {held : List Value}
@@ -633,7 +639,7 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     (hentry : BC.Ctx.Le Γ Γ_e) (he_live : ∀ x ∈ Ω_e.hidden, x ∉ Γ.live)
     (he_live' : ∀ x ∈ Ω_e.hidden, x ∉ Γ_e.live)
     (hbody : Env.KillCarry D Δ L_b Φ_b Γ_e Ω_e Γ_b Ω_b₀) (hshift : ∀ k, L k ⊆ L_b (k + 1))
-    (hshiftΦ : ∀ k, Φ_b (k + 1) = Φ k)
+    (hshiftΦ : ∀ k, ∀ a ∈ L k, a ∈ Φ_b (k + 1) ↔ a ∈ Φ k)
     (hreturn : BC.Ctx.Le Γ_b Γ)
     (hrest_out : Ω_b.outFrames.afterCurFrame = Ω_b₀.outFrames.afterCurFrame)
     (hrest_hid : Ω_b.hidden = Ω_b₀.hidden)
@@ -652,7 +658,10 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
   have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
       hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
-  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_, .intro⟩
+  refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_,
+    Env.KillStepsCarryV.callBodyReturn hargs_out hargs_hid he_out he_hid hentry he_live he_live'
+      hbody.stepsV hshift hshiftΦ hreturn hrest_out hrest_hid hr_out hfin_out hfin_hid hfin_live
+      hfin_live' he_anc hfin_anc⟩
   rotate_right
   · have h_e : Env.OuterFrz F (k + 1) Ω_e := fun y v hm' => by
       simp only [Function.iterate_succ_apply, he_out, hargs_out] at hm' h
@@ -675,7 +684,8 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     exact (h.iterate_congr_outFrames hargs_out k).mono_ctx hle_e
       fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
   have h_b := hbody.1 (k + 1) F
-    (hF.trans (by rw [hshiftΦ]; exact Finset.sdiff_subset_sdiff (hshift k) subset_rfl)) h_e
+    (hF.trans fun a ha => Finset.mem_sdiff.mpr ⟨hshift k (Finset.mem_sdiff.mp ha).1,
+      fun h => (Finset.mem_sdiff.mp ha).2 ((hshiftΦ k a (Finset.mem_sdiff.mp ha).1).mp h)⟩) h_e
   rw [Env.iterate_outFrames_succ] at h_b
   exact (h_b.iterate_congr_outFrames hfin k).mono_ctx hle_b
     fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩

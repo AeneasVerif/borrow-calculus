@@ -17,15 +17,15 @@ theorem physical_view_frameTransport
     (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
-    (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
+    (h : PhysicalViewUpdatePlaceResultF D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
-  obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk⟩ := h
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
+  obtain ⟨π, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   simp only [BC.Value.WellFormedL] at hwfBC
@@ -52,10 +52,11 @@ theorem physical_view_frameTransport
   have hkept := Value.ForgetKept.of_foldsKept (ad := false) hwfΩ.declsWf hfk hback hwf
     (hwfw.to_allowDead hwfΩ.declsWf) halw (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
   have hi :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+    hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+      hbot hak hff hvis
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
-    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
   have hnoVar : PathElem.var ∉ π.projs := by
     cases hr with
     | base hl hread => exact writeRead_no_var (hphysical _ hl)
@@ -65,7 +66,7 @@ theorem physical_view_frameTransport
     rw [hout]
     exact FrameTransport.refl _
   exact ⟨Ω_l, href, hi, hbc, hv, hframe,
-    fun _ _ => href.killCarry_of_outFrames hwfΩ.declsWf hout⟩
+    fun _ _ _ => href.killCarry_of_outFrames hwfΩ.declsWf hout⟩
 
 theorem physical_view_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
@@ -75,7 +76,7 @@ theorem physical_view_framed
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
-    (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
+    (h : PhysicalViewUpdatePlaceResultF D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
@@ -111,7 +112,7 @@ theorem finish_constructor_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
   obtain ⟨η, hr₁, hs₁⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
@@ -131,7 +132,7 @@ theorem finish_constructor_frameTransport
     rw [hout]
     exact (preparation_frameTransport h).outFrames
   exact ⟨Ω_l, h.refinement.trans href, hi, houtputs.trans hbc, hv, hframe,
-    fun _ _ => (h.preparation.killCarry hinv).trans (href.killCarry_of_outFrames hD hout)⟩
+    fun _ _ _ => (h.preparation.killCarry hinv).trans (href.killCarry_of_outFrames hD hout)⟩
 
 theorem finish_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
@@ -185,8 +186,8 @@ theorem refinePlace_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ Ω_l := by
-  rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
+  rcases updateViewPlace_constructionF hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hex hinv hvars hphysical
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared

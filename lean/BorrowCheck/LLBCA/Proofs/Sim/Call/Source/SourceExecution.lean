@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.OuterAvoids
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
 
 
@@ -84,7 +85,7 @@ private theorem source_statement_step
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
       SourceBlockLayoutFor D Δ Γ₀ n b) : SourceStatementLayoutFor D Δ Γ₀ n s := by
-  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ Φ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hb hv hsaved hbc
   have hLc : ∀ Ξc, Γ.live ⊆ (liftContext Γ Ξc σ.applyLft).frozen :=
@@ -94,7 +95,7 @@ private theorem source_statement_step
   have hfixed := preparedCheckingMap_env hρ
     (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
   have hstate (r : BC.Result) (hm : BC.Outcome.state r Ξ Ω_s ∈ Out) :
-      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols
+      SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols
         (liftContext Γ Ξ σ.applyLft) E Out
         (.state r (liftContext Γ Ξ σ.applyLft) E) := by
     apply source_state_result (Ω_s := Ω_s) hρ hinj hagree
@@ -178,9 +179,9 @@ private theorem source_statement_step
         refine ⟨η, η.injective, ?_, hm⟩
         intro s hs
         exact (hη s hs).trans (hagree s hs)
-      have hframe : OutcomeFrame D Δ Γ.live Γ₀ (liftContext Γ Ξ σ.applyLft) E
+      have hframe : OutcomeFrame D Δ Γ.live Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') :=
-        ⟨hout.toOn _, hv', hk _ _ _⟩
+        ⟨hout.toOn _, hv', fun _ => hk _ _ _⟩
       exact sourceNoPrefix ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
@@ -192,7 +193,7 @@ private theorem source_statement_step
           EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
-          OutcomeFrame D Δ Γ.live Γ₀ (liftContext Γ Ξ σ.applyLft) E out by
+          OutcomeFrame D Δ Γ.live Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E out by
         obtain ⟨out, he, hi, hn, hf⟩ := hrun
         exact sourceNoPrefix ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
       cases htarget with
@@ -210,7 +211,7 @@ private theorem source_statement_step
             simp only [Set.mem_singleton_iff, himage]
           refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
             ⟨ν, hinj, hagree, hmem⟩, ?_, hv',
-            Env.KillCarry.of_outFrames_folds hframes (EvalStmt.free_folds heval)⟩
+            fun _ => Env.KillCarry.of_outFrames_folds hframes (EvalStmt.free_folds heval)⟩
           rw [hframes]
           exact .refl _
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -253,7 +254,7 @@ private theorem source_statement_step
                 BC.Statement.rank (BC.Statement.switch p branches fallback) :=
               BC.Statement.blockRank_lt_switch_branch hget
             obtain ⟨out, hebody, hresult⟩ :=
-              hBlocks b hsmall hinj₀ hinj hagree himported
+              hBlocks b hsmall (Φ := Φ) hinj₀ hinj hagree himported
                 (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
                 hsig hw hinv (.inl hb) hv hsaved hbody
             refine sourceNoPrefix ⟨out, .switchBranch
@@ -279,7 +280,7 @@ private theorem source_statement_step
                   rw [hfall]
                   exact BC.Statement.blockRank_lt_switch_fallback p branches b
                 obtain ⟨out, hebody, hresult⟩ :=
-                  hBlocks b hsmall hinj₀ hinj hagree himported
+                  hBlocks b hsmall (Φ := Φ) hinj₀ hinj hagree himported
                     (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
                     hsig hw hinv (.inl hb) hv hsaved hbody
                 refine sourceNoPrefix ⟨out, .switchFallback
@@ -374,7 +375,7 @@ private theorem source_statement_step
               BC.Statement.rank (BC.Statement.switch p branches none) :=
             BC.Statement.blockRank_lt_switch_branch hget_c
           obtain ⟨out, hebody, hresult⟩ :=
-            hBlocks _ hsmall hinj₀ hinj hagree himported
+            hBlocks _ hsmall (Φ := Φ) hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
               hsig hw' hi' (.inl hb') (hvars Γ₀ hv) hsaved' hbody
           have hroot := prepareCheckingMap_prepared hprepared
@@ -403,12 +404,12 @@ private theorem source_statement_step
             · exact BC.PartialMap.getElem?_map_of_getElem? hget_false
           have hwalE : Env.WellFormedAndLive D Δ (liftContext Γ Ξ σ.applyLft) E := by
             simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-          have hkexp : Env.KillCarry D Δ (fun _ => Γ.live) (fun _ => Γ₀.frozen) (liftContext Γ Ξ σ.applyLft) E
+          have hkexp : Env.KillCarry D Δ (fun _ => Γ.live) Φ (liftContext Γ Ξ σ.applyLft) E
               (liftContext Γ Ξ σ.applyLft) (E.expandFn s_r c) :=
             Env.KillCarry.expandFn hD hagreeE fun hr => by
               obtain ⟨_, hwv⟩ := hwalE.toWellFormed.wellFormed_read_hctx hr
               exact hwv.weak hD
-          exact sourceNoPrefix ⟨out, hst, hfinal.prependOn hf' hkexp⟩
+          exact sourceNoPrefix ⟨out, hst, hfinal.prependOn hf' fun _ => hkexp⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
   | «match» p branches =>
@@ -441,7 +442,7 @@ private theorem source_statement_step
               BC.Statement.rank (BC.Statement.match p branches) :=
             BC.Statement.blockRank_lt_match_branch hget
           obtain ⟨out, hebody, hresult⟩ :=
-            hBlocks b hsmall hinj₀ hinj hagree himported
+            hBlocks b hsmall (Φ := Φ) hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
               hsig hw hinv (.inl hb) hv hsaved hbody
           refine sourceNoPrefix ⟨out, evalStmt_match_unhidden
@@ -571,7 +572,7 @@ private theorem source_statement_step
               fun a ha => BC.LftCtx.live_sub_lifetimes _ a
                 ((liftContext_live _ _ _ _).mpr (.inl (hf₀ ha)))
             obtain ⟨out, hebody, hresult⟩ :=
-              hBlocks b hsmall hinj₀ η'.injective hagree' himported
+              hBlocks b hsmall (Φ := Φ) hinj₀ η'.injective hagree' himported
                 (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
                 hsig' hw' hinv₁' (.inr hpend) (hvars Γ₀ hΓ₀ hv) (hsaved.trans hframes.of_lift) hbody
             rw [hΓc] at hebody
@@ -600,7 +601,7 @@ private theorem source_statement_step
                 (fun h => absurd h hγne) (fun _ => hw₁') (.refl rfl) hebody
             rw [hΓc] at hfinal
             exact ⟨Ω₀, out, hr₀, fun h => (h p branches rfl).elim, hst,
-              hfinal.prependOn hframes.of_lift (hk₁ _ _ fun _ => hL)⟩
+              hfinal.prependOn hframes.of_lift fun _ => hk₁ _ _ fun _ => hL⟩
           obtain rfl := hηs hexc
           have hγ : γs c = [] := List.eq_nil_of_length_eq_zero (by
             have h := (hfresh c b hget).1
@@ -638,7 +639,7 @@ private theorem source_statement_step
           rw [hΓc] at hbody
           rw [← hbfixed] at hbody
           obtain ⟨out, hebody, hresult⟩ :=
-            hBlocks b hsmall hinj₀ hn' hagree' himported
+            hBlocks b hsmall (Φ := Φ) hinj₀ hn' hagree' himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
               hsig hw' hi' (.inl (hb'.trans hlayout_a)) hv' (hsaved.trans (hf'.toOn _)) hbody
           have hroot := prepareCheckingMap_prepared hprepared
@@ -652,7 +653,7 @@ private theorem source_statement_step
             · simp only [BC.Statement.subst, substCtorBranches_eq_map]
             · exact BC.PartialMap.getElem?_map_of_getElem? hget
           exact sourceNoPrefix ⟨out, hst,
-            hfinal.prepend hf' (hk' _ fun _ => hL)⟩
+            hfinal.prepend hf' fun _ => hk' _ _ fun _ => hL⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -695,7 +696,7 @@ private theorem source_statement_step
               simp only [id_eq, hbfixed] at hbodyρ
               rw [← hbfixed ν₀] at hbodyρ
               obtain ⟨hstmtLower, hblockLower⟩ := hLower n' (by omega)
-              obtain ⟨out, hebody, hresult⟩ := hblockLower b hinj₀ hn₁ hagree₁ himported
+              obtain ⟨out, hebody, hresult⟩ := hblockLower b (Φ := Φ) hinj₀ hn₁ hagree₁ himported
                 (by simp only [hbsy, Finset.empty_subset]) rfl hp ht hty hf₀ hcs₀
                 hsigf hwρe hi₁ (.inl (hb₁ ▸ BC.Env.LayoutEquivalent.refl _)) hv₁
                 (hsaved.trans (hf₁.toOn _)) hbodyρ
@@ -707,7 +708,7 @@ private theorem source_statement_step
                   have hfinal := SourceResult.recheck himported hroot (hresult₀.lift hlift)
                   refine sourceNoPrefix ⟨out', .loopExit ?_ rfl hleActual hentry
                     hi₁.core.wellFormedAndLive.allLive hebody hlift,
-                    hfinal.prepend hf₁ (hk₁ _ _)⟩
+                    hfinal.prepend hf₁ fun _ => hk₁ _ _⟩
                   simp only [BC.Statement.subst]
               | none =>
                   cases out with
@@ -747,7 +748,7 @@ private theorem source_statement_step
                                       (Ωs.substSymbols ρh) (statementWithSymbols ν₀ (.loop b)) Cloop := by
                                     simpa only [statementWithSymbols, hbfixed] using hloopρ
                                   obtain ⟨E₀', out', -, hE₀', heloop, hloopResult⟩ :=
-                                    hstmtLower (.loop b) hinj₀ hμ hag himported
+                                    hstmtLower (.loop b) (Φ := Φ) hinj₀ hμ hag himported
                                       (by simpa only [statementSymbols, hbsy] using
                                         (Finset.empty_subset ∅ : (∅ : Finset SymbolId) ⊆ ∅))
                                       rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.1
@@ -760,7 +761,7 @@ private theorem source_statement_step
                                   refine sourceNoPrefix ⟨out', .loopContinue ?_ rfl hleActual
                                     hentry hi₁.core.wellFormedAndLive.allLive hebody heloop,
                                     hfinal.prependOn ((hf₁.toOn _).trans hframe.1)
-                                      ((hk₁ _ _).trans hframe.2.2)⟩
+                                      fun hΦ => (hk₁ _ _).trans (hframe.2.2 hΦ)⟩
                                   simp only [BC.Statement.subst]
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
           | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
@@ -795,7 +796,7 @@ private theorem source_statement_step
         exact value_subst_symbols_empty ht.argsSymbolFree
           (((BC.Values.foldl_symbols_eq_empty τs ∅).mp hs₀.1).2 τ₀ h₀)
       obtain ⟨out, he, hi, hn, hframe, -⟩ :=
-        hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+        hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hτsym hty hf hcs hinv hv htarget
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
@@ -831,7 +832,7 @@ private theorem source_statement_step
       simp only [BC.Statement.subst]
       obtain ⟨out, he, hi, hn, hframe⟩ :=
         callPtr_frozen_induction_step hcall
-          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hty hf hcs hinv hv htarget
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
@@ -887,7 +888,7 @@ private theorem source_block_step
       SourceStatementLayoutFor D Δ Γ₀ n s)
     (hBlocks : ∀ tail : BC.Block, BC.Statement.blockRank tail < BC.Statement.blockRank b →
       SourceBlockLayoutFor D Δ Γ₀ n tail) : SourceBlockLayoutFor D Δ Γ₀ n b := by
-  intro Γ Ξ f_d σ saved E₀ ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ Φ f_d σ saved E₀ ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv₀ hb₀ hv₀ hsaved₀ hbc
   have hLc : ∀ Ξc, Γ.live ⊆ (liftContext Γ Ξc σ.applyLft).frozen :=
@@ -900,11 +901,11 @@ private theorem source_block_step
   have hsaved : FrameTransportOn Γ.live saved E.outFrames := hsaved₀.trans (hfpre.toOn _)
   suffices hcore : ∃ out,
       EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols
+      SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols
         (liftContext Γ Ξ σ.applyLft) E Out out by
     obtain ⟨out, he, hresult⟩ := hcore
     exact ⟨out, evalBlock_prepend_reorg hpre he,
-      hresult.prepend hfpre (hkpre _ _)⟩
+      hresult.prepend hfpre fun _ => hkpre _ _⟩
   clear hinv₀ hb₀ hv₀ hsaved₀ hagree' hagree hinj
   cases b with
   | nil =>
@@ -959,7 +960,7 @@ private theorem source_block_step
           simp only [id_eq, hsfixed] at hheadρ
           rw [← hsfixed ν₀] at hheadρ
           obtain ⟨E₂, out, hr₂, -, hehead, hresult⟩ :=
-            hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) hinj₀ hn₁ ha₁ himported
+            hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) (Φ := Φ) hinj₀ hn₁ ha₁ himported
               (by simp only [hs, Finset.empty_subset]) rfl hp₁ ht hty hf₀ hcs₀
               hs₁ hwρ hi₁ hlayout hv₁ (hsaved.trans hf₁.of_lift) hheadρ
           have hresult₀ := hresult.of_checkingFamily saved hD ht.closed hinj₀ hρ.1 hC
@@ -982,7 +983,7 @@ private theorem source_block_step
                 simp only [id_eq, hbfixed] at htailρ
                 rw [← hbfixed ν₀] at htailρ
                 obtain ⟨out', hetail, htailResult⟩ :=
-                  hBlocks tail (BC.Statement.blockRank_lt_blockRank_cons s tail)
+                  hBlocks tail (BC.Statement.blockRank_lt_blockRank_cons s tail) (Φ := Φ)
                     hinj₀ hμ hag himported
                     (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
                     hsig' hwρh hisim.1 (hΩ.imp_right And.right) hframe.2.1
@@ -994,7 +995,7 @@ private theorem source_block_step
                 have hfixed := SourceResult.recheck himported hroot hfinal
                 refine ⟨out', .seqContinue ?_ (hr.trans hr₂) hehead hetail,
                   hfixed.prependOn (hf₁.of_lift.trans hframe.1)
-                    ((hk₁ _ fun _ => hL).trans hframe.2.2)⟩
+                    fun hΦ => (hk₁ _ (fun _ => hL) hΦ).trans (hframe.2.2 hΦ)⟩
                 simp only [BC.Block.subst]
           · have hfinal := SourceResult.recheck himported hroot
               (SourceResult.sequence_exit hresult₀ hunit hexit)

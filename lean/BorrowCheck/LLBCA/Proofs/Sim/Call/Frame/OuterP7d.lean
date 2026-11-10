@@ -34,7 +34,10 @@ variable {D : BC.DeclCtx}
     The result `out` is an LLBCα subtype of `root` that is valid, well formed and linked, and keeps
     its unreserved reserved loans (`Value.ResKept`, as the transport does); its BC view is
     `root`'s (`Write.toBC_through`). Given P37 (b) for the walk and the kill-steps of the residual
-    borrows of the subtyping (`Env.RetargetResidual`, `hres`), the step is a Reorg
+    borrows of the subtyping (`Env.RetargetResidual`, `hres`) and their outer-view kill-steps
+    (`hres3`, as in `Env.SimInvariant.outerSubtypeWalk_v2`: the walk may lower a borrow's view, so
+    the outer class is the step's obligation, `reports/bc3-hcs-design-v17.md` R24.2 (ii)), the
+    step is a Reorg
     keeping `sim_inv` and the BC image: `frozen_kill_steps` of the kept borrows comes from the
     source's (`RetargetedBindings.frozenKillSteps_of_residual`). -/
 theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -48,7 +51,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hresk : root.ResKept out)
+    (hresk : root.ResKept out) (hac : root.ACKept out)
     (hP37b : ∀ P x, t.Crossed P → Read c P x → c.ForgetFreeAlong P →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
     (hres : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -63,7 +66,13 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
           HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
         (α ≠ none →
-          HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some α₀)) ∅ w' τ_p)) :
+          HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some α₀)) ∅ w' τ_p))
+    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
+      α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
+      HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -73,7 +82,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hbindings := RetargetedBindings.updateNamed hwf hget rfl hsub halOut hwfOut hmutOut
-    hsharedOut
+    hsharedOut hac
   have hheq : (Ω.update i out).hidden = Ω.hidden := hbindings.hidden_eq
   have haeq : (Ω.update i out).anchors = Ω.anchors := hbindings.anchors_eq
   have hW : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
@@ -93,8 +102,14 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
       hinv.core.anonDroppable hinv.frozenKillSteps.1
       (fun a ha => by rw [hheq] at ha; exact ha) (Env.curFrame_bindings_length_update _ _ _) hres
-  exact Env.SimInvariant.subtypeNamed_res hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
-    hinit hfks horc hresk
+  have houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω (Ω.update i out) {i} := by
+    intro π' ℓ α₀ α τ_p_0 τ_p w' _ hout hr hnv hα₀ hkres
+    refine ⟨fun hfr hch => hres π' ℓ α₀ α τ_p_0 τ_p w' hr hnv
+      (.inr ⟨hout, fun hm => (Finset.mem_union.mp hm).elim hfr hα₀⟩) hch hkres, ?_⟩
+    rintro a rfl hfr
+    exact hres3 π' ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hα₀ hfr hkres
+  exact Env.SimInvariant.subtypeNamed_resOn hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
+    hinit hfks horc hresk hac houtcls
 
 end BorrowCheck.LLBCA
 

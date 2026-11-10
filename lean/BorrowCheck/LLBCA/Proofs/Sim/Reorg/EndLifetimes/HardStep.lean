@@ -798,7 +798,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     (hnosb : Ω.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω)) :
     CheckedVmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r, hkept_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hkept_r, hac_r⟩ :=
     hinv.restore_virtualMutLoan_at_dead_noHard hread hα₀ hhard
   /- `ReorgEnd-VirtualMutableLoan` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
@@ -923,7 +923,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           (Value.fakeMutLoan α' v_r).AllValidLifetimes (Γ.extend Ω.hidden []) :=
         ⟨trivial, hvalid_r⟩
       exact hwrite.allValid_hidden hinv.allValid hnew
-        (Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf).1
+        (fun _ => hstep.hidden_perm.mem_iff)
     have hvalid₂ := hcleanEnv.allValid hvalid₁
     have hbalanceFirst :=
       Env.hardCount_write_balance
@@ -986,6 +986,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       exact .mutLoan (β := some α) rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
+        (.virtualMutLoan hread hα₀ hsequence hac_r hwrite)
         (fun _ => hlocalTransform) hnewForget
         (fun hΓe => hback.mono (hΓe.ctxLe_empty)) hendable_r (by
           intro hfrozen
@@ -1038,7 +1039,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           (Value.fakeMutLoan α' v_r).AllValidLifetimes (Γ.extend Ω.hidden []) :=
         ⟨(hinv.allValid.read hread).2.1, hvalid_r⟩
       exact hwrite.allValid_hidden hinv.allValid hnew
-        (Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf).1
+        (fun _ => hstep.hidden_perm.mem_iff)
     have hvalid₂ := hcleanEnv.allValid hvalid₁
     have hbalanceFirst :=
       Env.hardCount_write_balance
@@ -1094,6 +1095,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
+        (.virtualMutLoan hread hα₀ hsequence hac_r hwrite)
         (fun _ => hlocalTransform) hnewForget
         (fun hΓe => hback.mono (hΓe.ctxLe_empty)) (fun hold => by
           simpa only [Value.Endable] using
@@ -1204,7 +1206,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
     (¬ Path.Disjoint π_l π_b → CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b) := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hac_r⟩ :=
     hrestored
   /- `ReorgEnd-MutableBorrow-Kill` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
@@ -1592,7 +1594,11 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       have h : Env.AnonDroppable D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) Ω₁ :=
         fun {_} {_} hm hb => hpresB.anonDroppable hm hb
       rwa [hk0] at h
-    obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+    obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep
+      (.cyclicBorrow hborrow hwrite_b hreadInner hwriteInner (fun _ h => h) fun h => by
+        have hd := h.1
+        rw [BC.LftCtx.kill_eq_of_dead hα₀] at hd
+        exact ⟨hd, h.2⟩) hinv.hiddenWf
     have hctx₁ : Env.hctx (Γ.killSet Alpha) Ω₁ = Env.hctx (Γ.killSet Alpha) Ω :=
       id (ReorgEnd.hctx_eq (.single hstep))
     have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live :=
@@ -1800,7 +1806,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       unfold Env.AllValidLifetimes
       simp only [Value.AllValidLifetimes.hctx_iff]
       rw [BC.LftCtx.extend_nil_congr Γ
-        (Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf).1]
+        (fun _ => hstep.hidden_perm.mem_iff)]
       exact hwrite_l.allValid_in hvalid₁ hnew
     have hbalanceBorrow :=
       Env.hardCount_write_balance
@@ -1873,7 +1879,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
-        hstep hvalid₂ htarget₂
+        hstep hac_r hvalid₂ htarget₂
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
       ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv,
       hborrow₂, by
@@ -1933,7 +1939,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       unfold Env.AllValidLifetimes
       simp only [Value.AllValidLifetimes.hctx_iff]
       rw [BC.LftCtx.extend_nil_congr Γ
-        (Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf).1]
+        (fun _ => hstep.hidden_perm.mem_iff)]
       exact hwrite_l.allValid_in hvalid₁ hnew
     have hbalanceBorrow :=
       Env.hardCount_write_balance
@@ -1981,7 +1987,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l
-        hstep hvalid₂ htarget₂
+        hstep hac_r hvalid₂ htarget₂
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
       ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv,
       hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
@@ -2318,7 +2324,11 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
     have h : Env.AnonDroppable D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) Ω₁ :=
       fun {_} {_} hm hb => hpresB.anonDroppable hm hb
     rwa [hk0] at h
-  obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+  obtain ⟨hhidMem, hhw₁⟩ := Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep
+    (.cyclicBorrow hborrow hwrite_b hreadInner hwriteInner (fun _ h => h) fun h => by
+      have hd := h.1
+      rw [BC.LftCtx.kill_eq_of_dead hα₀] at hd
+      exact ⟨hd, h.2⟩) hinv.hiddenWf
   have hctx₁ : Env.hctx (Γ.killSet Alpha) Ω₁ = Env.hctx (Γ.killSet Alpha) Ω :=
     id (ReorgEnd.hctx_eq (.single hstep))
   have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live :=

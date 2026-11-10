@@ -275,6 +275,14 @@ theorem Value.LayoutEquivalent.substSymbols
             ihs βs hβ i (by simpa using hi))
         (fun βs hβ => by simpa only [Value.substSymbols_openBody] using ih βs hβ)
 
+theorem Env.LayoutEquivalent.substSymbols
+    {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (ρ : SymbolId → SymbolId) :
+    LayoutEquivalent D (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+  unfold LayoutEquivalent at *
+  simp only [Env.substSymbols]
+  exact List.forall₂_map_left_iff.mpr (List.forall₂_map_right_iff.mpr
+    (h.imp fun _ _ hp => ⟨hp.1, hp.2.substSymbols ρ⟩))
+
 /-- `LayoutEquivalent.substRec`, for a source whose ADT nodes have their declared
     arities (all its compatibility side conditions are on subterms of the source). -/
 private theorem Value.LayoutEquivalent.substArity

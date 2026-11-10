@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicAnchors
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.KillStepAnchored
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
@@ -22,7 +23,8 @@ that `outer_revealed_covered` gives (`Env.OuterRevealedCoveredAt`): its BC view 
 hence so is the BC view of the written cover, which is below it (Forgettable-Subtype); the
 forgettability is transported back to the value (`transportForgettableBackward`), and
 Forgettable-MutableBorrow gives the kill-step of each mutable borrow below it
-(`Forgettable.killStep_or_blocked`). Proof-only.
+(`Forgettable.killStep_or_pinnedAnchored`, through the anchored folds of an anchor-closed
+context, `Env.AnchorFacts`). Proof-only.
 -/
 
 @[expose] public section
@@ -252,6 +254,12 @@ theorem Env.VarFrozenAt.of_const {Γ₀ : BC.LftCtx} {Ω : Env}
     Env.VarFrozenAt (fun _ => Γ₀.frozen) Ω :=
   fun _ b hb _ _ _ hr => Value.Frozen.mono (Γ := Γ₀) (fun _ ha => ha) (h b hb hr)
 
+/-- `var_frozen` in a context `Γ₀` gives `Env.VarFrozenAt` at every family above `Γ₀.frozen`. -/
+theorem Env.VarFrozenAt.of_base {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env}
+    (h : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hΦ : ∀ k, Γ₀.frozen ⊆ Φ k) : Env.VarFrozenAt Φ Ω :=
+  fun k b hb _ _ _ hr => Value.Frozen.mono (Γ := Γ₀) (fun _ ha => hΦ k ha) (h b hb hr)
+
 /-- **A mutable borrow below a var payload is not tracked**: both its initial and its current
     lifetime are in the caller frozen set of every depth. -/
 theorem Env.VarFrozenAt.mutBorrow_frozen {Φ : Nat → Finset Lifetime} {Ω : Env}
@@ -266,10 +274,18 @@ theorem Env.VarFrozenAt.mutBorrow_frozen {Φ : Nat → Finset Lifetime} {Ω : En
   subst ha
   exact hf.2.1
 
+/-- Proof-only (G-7, `reports/bc3-assess-g7.md` §2): the fold anchors of every binding of `Ω`
+    are closed (`Value.AnchorClosed`) and contained (`Value.AnchorsContained`) in `K`. For a state
+    of the cleanup run and `K = Γ^Ω`, both hold (`Env.anchorClosed_of_mem`, `hidden_wf_end`). -/
+def Env.AnchorFacts (K : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.AnchorClosed K ∧ p.2.AnchorsContained K
+
 /-- Proof-only: the killed form the cover route of `Env.CallerContainerBelow.of_write_core` leaves
     open, for a borrow of a live current lifetime below the moving site (`π'` at depth `k`, in the
-    binding `root` before and `root'` after): below a var payload or an anchored ADT value from its
-    forgettable context, or when the loan given back into lies below a var payload. Only the
+    binding `root` before and `root'` after): below a var payload, or below an anchored fold with
+    a live anchor reached through the content of a pinned mutable borrow below a bottom
+    (`Value.PinnedAnchoredAt`, the residue of `Forgettable.killStep_or_pinnedAnchored`), or when
+    the loan given back into lies below a var payload. Only the
     borrows tracked against the caller frozen set `Φk` of depth `k` ask it
     (`reports/bc3-hcs-design-v17.md` R5.2 (c)): one of their initial and current lifetimes is not
     in `Φk`. -/
@@ -285,7 +301,7 @@ def Env.ContainerKillResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) 
         π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
         Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         ((∃ name, y = .var name d) ∨
-          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)) ∨
+          (Value.PinnedAnchoredAt (Ξ.extend X []) root' Q y ∧ PathElem.bot ∈ Q))) ∨
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
         π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
         ∃ name, y = .var name c)) →
@@ -315,6 +331,7 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
+    (hA : Env.AnchorFacts (Ξ.extend X []) Ω')
     (hkill : Env.ContainerKillResidual D Δ Ξ X Φk k Ω₁ Ω' π')
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {w : Value} (hx : EnvRead (Env.outFrames^[k] Ω') (π' ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -355,7 +372,7 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
   have hlive' : ∀ η ∈ root'.hidden, η ∈ (Ξ.extend X []).live := fun η hη =>
     (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hX η (List.mem_flatMap.mpr ⟨_, hmem', hη⟩)))
   /- From a forgettable node on the path, the kill-step at the current lifetime, or the borrow
-     lies below a var payload or an anchored ADT value. -/
+     lies below a var payload or below a pinned anchored fold with a bottom above it. -/
   have hfrom : ∀ {A B : PathElems} {t : Value} {Α : BC.LftSet} {inside : Bool},
       A ++ B = π'.projs ++ S → Read root' A t → Forgettable D Δ (Ξ.extend X []) Α inside t →
       Read t B (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -364,19 +381,26 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
           π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
           Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
           ((∃ name, y = .var name d) ∨
-            ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) := by
-    intro A B t Α inside hAB hA hft hB
-    rcases Forgettable.killStep_or_blocked hD hft (hwf'.read_at hA hD)
-        (fun η hη => hlive' η (hA.hidden_subset η hη)) (hval'.read hA) hB with
-      hk | ⟨Q, e, R', y, d, rfl, hQ, hyd, hdR, hb⟩
+            (Value.PinnedAnchoredAt (Ξ.extend X []) root' Q y ∧ PathElem.bot ∈ Q)) := by
+    intro A B t Α inside hAB hAt hft hB
+    obtain ⟨hac, hcont⟩ := hA _ hmem'
+    rcases Forgettable.killStep_or_pinnedAnchored hD hwf' hlive' hac hcont hAt
+        (.inl ⟨_, _, hft⟩) hB with
+      hk | ⟨Q, e, R', y, d, hP, hQ, hyd, hdR, hb⟩
     · exact .inl hk
-    · exact .inr ⟨A ++ Q, e, R', y, d, by rw [← hAB]; simp, hA.append hQ, hyd, hdR, hb⟩
+    refine .inr ⟨Q, e, R', y, d, by rw [← hAB, hP], hQ, hyd, hdR, hb.imp_right fun hpin => ⟨hpin, ?_⟩⟩
+    /- outside bottoms, the fold anchors are dead (`hidden_wf_end`), and a pinned anchored fold's
+       anchor is live -/
+    by_contra hbot
+    obtain ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl, hz, -⟩ := hpin
+    have hdead := (hanc'.read hbot hQ).1
+    exact BC.LftDead.not_live hdead hz
   have hcore : HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p ∨
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
         π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
         Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         ((∃ name, y = .var name d) ∨
-          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ)) ∨
+          (Value.PinnedAnchoredAt (Ξ.extend X []) root' Q y ∧ PathElem.bot ∈ Q))) ∨
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y c : Value),
         π'.projs = Q ++ e :: R ∧ Read root Q y ∧ y.childAt e = some c ∧
         ∃ name, y = .var name c) := by
@@ -485,8 +509,9 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
       container, `outer_revealed_covered` (`horc`) gives a cover of the loan with a forgettable
       BC view; the written cover is below it (`Write.subtype_back_le`), hence forgettable
       (Forgettable-Subtype), and so is the cover itself (`transportForgettableBackward`).
-    From a forgettable context, `Forgettable.killStep_or_blocked` gives the kill-step, through the
-    PMB/CMB contents and the unanchored folds on the way; the killed form follows by
+    From a forgettable context, `Forgettable.killStep_or_pinnedAnchored` gives the kill-step,
+    through the PMB/CMB contents and the folds on the way (anchored ones by `Env.AnchorFacts`),
+    up to `Env.ContainerKillResidual`; the killed form follows by
     `HasType.kill_le`, and the live form when the current lifetime is `∅`. -/
 private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Pd : Path → Prop} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value}
@@ -496,37 +521,43 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hdisj : Disjoint F Φk)
-    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
+    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new) (hA : Env.AnchorFacts (Ξ.extend X []) Ω')
     (hkill : Env.ContainerKillResidual D Δ Ξ X Φk k Ω₁ Ω' π')
     (hlive : Env.ContainerLive D Δ Ξ F X Pd (Env.outFrames^[k] Ω') π') :
     Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω') π' := by
   have hle : BC.Ctx.Le (Ξ.extend X []) (Ξ.thaw.extend X []) := BC.Ctx.Le.extend_thaw Ξ X
   intro S ℓ α₀ α τ_p_0 τ_p w _ _ _ _ _ hx hnv hout hF hfr _ _ _ _ _ _ hfold
   have hk : α ≠ none → HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p := fun hα =>
-    Env.killAtView_of_write k hD hf hX hr hw hsub hp hq hcase hkill hx hout hα
+    Env.killAtView_of_write k hD hf hX hr hw hsub hp hq hcase hA hkill hx hout hα
       (.inl (Finset.disjoint_left.mp hdisj hF))
   have hvMB := Env.wellFormed_read_at
     (fun p hp => hf.1 p (Env.mem_bindings_of_mem_iterate_outFrames k hp)) hx hD
   exact ⟨fun ha => hlive S ℓ α₀ α τ_p_0 τ_p w hx hnv hout hF hfr hfold ha,
     fun hα => HasType.mono (hle.kill (some α₀)) (HasType.kill_le (hk hα) hvMB.1)⟩
 
-/-- TODO(selfref): G-7 (anchored) and MB-Keep/OWRAP (live)
-    (`reports/bc3-hcs-design-v17.md` R5.2 (c); `reports/bc3-assess-container-fks.md` §Q5): the
-    facts the cover route leaves open in the cleanup run for a tracked mutable borrow
-    `MB(ℓ, α₀, α, τ_p₀, τ_p, w)` written by a moving step at a position BC does not see, in a
-    frame below the current one, once the var-payload cases are excluded
-    (`Env.CallerContainerBelow.residual_plain`).
-    - **The killed form**, `kill(Ξ ∪ {X, ∅}, α) ⊢ w : τ_p` for a live `α`, below an anchored ADT
-      value from its forgettable context (G-7: `Forgettable.killStep_or_blocked` stops there,
-      CE-A1's `Γ.kill ζ`; the anchored fold lies below a `⊥` whose BC forgettability is in
-      `Γ ∪ {β ≤ H}`). It cannot come from the container's local WF: a stored BC borrow type need
-      not satisfy `π_c ≤ π_p` (CE-CF1).
+/-- TODO(selfref): G-7 PMB residue (anchored) and MB-Keep/OWRAP (live)
+    (`reports/bc3-hcs-design-v17.md` R5.2 (c); `reports/bc3-assess-container-fks.md` §Q5;
+    `reports/bc3-assess-g7.md` §3.1(c), §3.3): the facts the cover route leaves open in the cleanup
+    run for a tracked mutable borrow `MB(ℓ, α₀, α, τ_p₀, τ_p, w)` written by a moving step at a
+    position BC does not see, in a frame below the current one, once the var-payload cases are
+    excluded (`Env.CallerContainerBelow.residual_plain`).
+    - **The killed form**, `kill(Ξ ∪ {X, ∅}, α) ⊢ w : τ_p` for a live `α`, only below an anchored
+      fold with a live anchor reached through the content of a pinned mutable borrow, with a bottom
+      above it (`Value.PinnedAnchoredAt`), in a context where the fold anchors are closed and
+      contained (`Env.AnchorFacts`). Every other anchored fold is crossed by
+      `Forgettable.killStep_or_pinnedAnchored` (`Env.killAtView_of_write`), and outside bottoms
+      the anchors are dead (`Env.CleanupFacts`). Status UNKNOWN: it is the PMB residue of G-7, for
+      which neither a proof nor a counterexample is known (crate G7b refutes only the former
+      statement: there `Ξ` lacks the anchor pair, which `Env.AnchorFacts` now requires, and the
+      fold is not below a pinned mutable borrow).
     - **The plain live form** (`Env.ContainerLive` with nothing pending), `Ξ ∪ {X, ∅} ⊢ w : τ_p`,
       for a dead current lifetime (the kept borrow of MB-Keep: the C2-widened O1) or inside a
-      folded value not hiding `α₀` (OWRAP, live-view folded; depth wraps need `Cross(E)`, R5.3). -/
+      folded value not hiding `α₀` (OWRAP, live-view folded; depth wraps need `Cross(E)`, R5.3).
+      Not G-7; unchanged and not re-audited. -/
 theorem Env.CallerContainerBelow.residual_open {Ξ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
+    (hA : Env.AnchorFacts (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
@@ -540,7 +571,7 @@ theorem Env.CallerContainerBelow.residual_open {Ξ : BC.LftCtx} {F : Finset Life
       (∃ (Q : PathElems) (e : PathElem) (R : PathElems) (y d : Value),
           π'.projs ++ S = Q ++ e :: R ∧ Read root' Q y ∧ y.childAt e = some d ∧
           Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-          ∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) →
+          Value.PinnedAnchoredAt (Ξ.extend X []) root' Q y ∧ PathElem.bot ∈ Q) →
       HasType D Δ ((Ξ.extend X []).kill α) ∅ w τ_p) ∧
       Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π' := by
   sorry
@@ -557,11 +588,12 @@ theorem Env.CallerContainerBelow.residual_plain {Ξ : BC.LftCtx} {F : Finset Lif
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
-    {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k)) :
+    {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k))
+    (hA : Env.AnchorFacts (Ξ.extend X []) Ω') :
     Env.ContainerKillResidual D Δ Ξ X (Φ k) k Ω₁ Ω' π' ∧
       Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π' := by
-  obtain ⟨hopen, hlive⟩ := Env.CallerContainerBelow.residual_open (F := F) k hD hf hX hr hw hsub
-    hp hq hdisj
+  obtain ⟨hopen, hlive⟩ := Env.CallerContainerBelow.residual_open (F := F) k hD hf hA hX hr hw
+    hsub hp hq hdisj
   refine ⟨fun S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr hcase => ?_, hlive⟩
   have hnv : PathElem.var ∉ π'.projs ++ S := fun hm => by
     obtain ⟨⟨b, r⟩, hget, hrb⟩ := Option.map_eq_some_iff.mp hl'
@@ -582,7 +614,8 @@ theorem Env.CallerContainerBelow.residual_plain {Ξ : BC.LftCtx} {F : Finset Lif
   · obtain ⟨name, rfl⟩ := hvar
     obtain rfl := hvarElem hc
     exact absurd (by rw [hQ]; simp) hnv
-  · exact hopen S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr ⟨Q, e, R, y, d, hQ, hy, hc, hd, hadt⟩
+  · exact hopen S ℓ α₀ α τ_p_0 τ_p w root root' hl hl' hrr hα htr
+      ⟨Q, e, R, y, d, hQ, hy, hc, hd, hadt.1, hadt.2⟩
   · obtain ⟨name, rfl⟩ := hvar
     obtain rfl := hvarElem hc
     exact absurd (by rw [hQ]; simp) hnv
@@ -598,10 +631,11 @@ theorem Env.CallerContainerBelow.of_write {Ξ : BC.LftCtx} {F : Finset Lifetime}
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k))
-    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new) :
+    (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new) (hA : Env.AnchorFacts (Ξ.extend X []) Ω') :
     Env.CallerContainerBelow D Δ Ξ.thaw F X (fun _ => False) (Env.outFrames^[k] Ω') π' :=
-  have h := Env.CallerContainerBelow.residual_plain (F := F) k hD hf hX hr hw hsub hp hq hvf hdisj
-  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq hdisj hcase h.1 h.2
+  have h :=
+    Env.CallerContainerBelow.residual_plain (F := F) k hD hf hX hr hw hsub hp hq hvf hdisj hA
+  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq hdisj hcase hA h.1 h.2
 
 /-- **The outer-view clauses below the site of a step's last write** (FKS v2, O3), in the state
     it reaches, at every depth, for the pairs tracked against the caller frozen sets `Φ`: the
@@ -613,14 +647,15 @@ theorem Env.KillCarryBelowV.of_write {Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
     (hX : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC ((Env.hctx Ξ Ω).extend Ω.hidden []) Α new.toBC v_w.toBC)
     (hoff : ∀ k, Env.outOffset k Ω₁ = Env.outOffset k Ω) (hvf : Env.VarFrozenAt Φ Ω')
-    (hcase : Env.MovingWrite D Δ (Env.hctx Ξ Ω) Ω.hidden Ω₁ π_w v_w new) :
+    (hcase : Env.MovingWrite D Δ (Env.hctx Ξ Ω) Ω.hidden Ω₁ π_w v_w new)
+    (hA : Env.AnchorFacts ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω') :
     Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π_w := by
   intro k π' hp hq S ℓ α₀ a τ_p_0 τ_p w hx _ hout htr
   have hp' : π'.pos + Env.outOffset k Ω₁ = π_w.pos := by rw [hoff]; exact hp
   have h := (Env.CallerContainerBelow.residual_plain (F := ∅) k hD hf hX hr hw hsub hp' hq hvf
-    (Finset.disjoint_empty_left _)).1
+    (Finset.disjoint_empty_left _) hA).1
   exact HasType.mono ((BC.Ctx.Le.extend_thaw _ _).kill (some a))
-    (Env.killAtView_of_write k hD hf hX hr hw hsub hp' hq hcase h hx hout (by simp)
+    (Env.killAtView_of_write k hD hf hX hr hw hsub hp' hq hcase hA h hx hout (by simp)
       (htr.imp_right fun h => ⟨a, rfl, h⟩))
 
 end BorrowCheck.LLBCA.Call

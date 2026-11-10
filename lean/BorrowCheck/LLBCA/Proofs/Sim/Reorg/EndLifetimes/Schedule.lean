@@ -895,7 +895,7 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
   have hwfH : Env.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω true :=
     hinv.wellFormed.hctx_self' (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy,
-      v_r, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r⟩ :=
+      v_r, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r, hac_r⟩ :=
     hinv.restore_pinnedMutBorrow_at hborrow hα₀ (fun hl => hfuture hl)
   by_cases hdisj : Path.Disjoint π_l π_b
   case neg =>
@@ -1029,7 +1029,8 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
   have hpres : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω₂) :=
     hinv.preserve_giveBack_dead_of hnosb hborrow (.pinned τ_c) hloan hdisj hα₀ hfacts rfl
-      hwrite_b hsequence hto_r hwf_r hendable_r hlinks_r hα'_l hwrite_l hstep hvalid₂ htarget₂
+      hwrite_b hsequence hto_r hwf_r hendable_r hlinks_r hα'_l hwrite_l hstep hac_r hvalid₂
+      htarget₂
   exact ⟨Ω₂, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     hpres.1, hpres.2, by omega, htarget₂⟩
 
@@ -1080,10 +1081,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             hdead hinnerDead hcurrent hfuture hp_i hf_i hnh hb₀ hb_l
             houterPos hinnerLoanPos hinnerBorrowPos
         case neg =>
-          obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, -, hwLoan, hwBorrow, -, hstrict, htarget⟩ :=
+          obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, -, hac, hwLoan, hwBorrow, -, hstrict,
+              htarget⟩ :=
             hinv.resBorrow_activation_step hloan hborrow hdead hdisj hcurrent
           obtain ⟨hchk, hinv₂, hnosb₂⟩ := hinv.resBorrow_activate_invariant hnosb hloan hborrow
-            hdead hdisj hcurrent hfuture hseq hw hl hto hwLoan hwBorrow
+            hdead hdisj hcurrent hfuture hseq hw hl hto hac hwLoan hwBorrow
           exact ⟨Ω₂, hchk, hinv₂, hnosb₂, hstrict, htarget⟩
       · obtain ⟨Ω', cut, hwrite, hlocal, hto, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.resBorrow_cyclic_step hloan hinner hdead
@@ -1113,7 +1115,29 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hwCut hto hforgetCut
           (Value.AllValidLifetimes.hctx_iff.mp hlCut)
           hcHL hcAD houterWrite
-        obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+        have hcutD : ∀ {Γa : BC.LftCtx}, current.AnchorsDead Γa → cut.AnchorsDead Γa :=
+          hwrite.anchorsDead (by
+            simp only [apply_ite (Value.AnchorsDead _), Value.AnchorsDead, ite_self])
+        have hcontained : Env.ContainedStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' :=
+          .single hloan houterWrite
+            (fun _ h => by
+              simpa only [apply_ite (Value.AnchorsDead _), Value.AnchorsDead,
+                Value.activationCyclicResLoan, Value.reservedFutureView, ite_self] using hcutD h)
+            fun hc => by
+              have hd := hc.1
+              rw [BC.LftCtx.kill_eq_of_dead hdead] at hd
+              have hcrl : cut.AnchorsDead (Env.hctx (Γ.killSet Alpha) Ω) ∧
+                  cut.AnchorsContained (Env.hctx (Γ.killSet Alpha) Ω) :=
+                ⟨hcutD hd, hwrite.anchorsContained hinner
+                  (by simp only [apply_ite (Value.AnchorsContained _), Value.AnchorsContained,
+                    ite_self])
+                  (fun _ _ => by
+                    simp only [apply_ite (Value.AnchorsDead _), Value.AnchorsDead, ite_self])
+                  hc.2⟩
+              simpa only [apply_ite (Value.AnchorsContained _), Value.AnchorsContained,
+                Value.activationCyclicResLoan, Value.reservedFutureView, ite_self] using hcrl
+        obtain ⟨hhidMem, hhw'⟩ :=
+          Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
         have hctx' : Env.hctx (Γ.killSet Alpha) Ω' = Env.hctx (Γ.killSet Alpha) Ω :=
           id (ReorgEnd.hctx_eq (.single hstep))
         have hkillLive : ∀ {a : Lifetime}, BC.LftLive (Γ.killSet Alpha) a →
@@ -1197,14 +1221,29 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have he : w = current := hw.det (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
         subst w
         obtain ⟨cut, v_p, v_f, hwrite, hcut, hseqP, hseqF, htoP, htoF,
-            hwF, hlF, hlinksP, hlinksF, hmass, hcutMass⟩ :=
+            hwF, hlF, hlinksP, hlinksF, hmass, hcutMass, hacP, hacF⟩ :=
           hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent hfuture hdead hreturn
         obtain ⟨Ω', β'_l, hβ, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.cyclicResBorrow_return_step hloan hinner hdead hwrite hseqP hseqF htoF
             (lt_of_le_of_lt hmass hcutMass)
         have hnosb' : Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω) :=
           Env.cyclicResBorrow_return_noHardShrBorrow hloan hwrite hlinksP hlinksF houterWrite hnosb
-        obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+        have hcontained : Env.ContainedStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' :=
+          .single hloan houterWrite
+            (fun _ h => by
+              have h' := hseqF.anchors (hseqP.anchors (hwrite.anchorsDead trivial h))
+              cases vis with
+              | true => exact h'
+              | false => exact h')
+            fun hc => by
+              have hcutD := hwrite.anchorsDead trivial hc.1
+              have hcutC := hwrite.anchorsContained hinner trivial (fun _ _ => trivial) hc.2
+              have hf := (hacF (hacP hcutD).1).2 ((hacP hcutD).2 hcutC)
+              cases vis with
+              | true => exact hf
+              | false => exact hf
+        obtain ⟨hhidMem, hhw'⟩ :=
+          Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
         have hctx' : Env.hctx (Γ.killSet Alpha) Ω' = Env.hctx (Γ.killSet Alpha) Ω :=
           id (ReorgEnd.hctx_eq (.single hstep))
         refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,

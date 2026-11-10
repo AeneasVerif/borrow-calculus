@@ -45,7 +45,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) ⟨i_r, Pi⟩
       (.cons T n τs (T_d.fieldTypes n αs τs (γs.map some))) Ω_r') :
     ∃ (Ω₀ Ω₁ : Env) (θ₁ : BC.Value) (τs₁ : List BC.Value) (υs₀ : List Value) (φ₀ : Bool),
-      Reorg D Δ Γ Ω Γ Ω₀ ∧ Env.SimInvariant D Δ Γ [] Ω₀ ∧
+      Reorg D Δ Γ Ω Γ Ω₀ ∧ Env.SimInvariantFit D Δ Γ Ω₀ ⟨i_l, BC.PathElems.toLLBCA Pi⟩ γs ∧
       Place Γ Ω₀ p .mut (.adt T n false (some (αs, θ₁)) τs₁ υs₀ γs none φ₀)
         ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       Ω₀.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
@@ -116,7 +116,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   -- policy P
   obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hanc₀,
     hvars₀⟩ :=
-    reveal_prepare hinvn hpl₁ hm₁ hu₁ hbot
+    reveal_fit_prepare hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
       Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some (αs, θ₀.substLifetimes ρ))
@@ -131,13 +131,12 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (Ω₀.update i_l out) := .base hl hwv rfl
   have hγh : ∀ a ∈ γs, a ∈ Ω₀.hidden := fun a ha =>
     (place_envRead hpl₀).hidden_subset a (by simp [Value.hidden, ha])
-  have hsub := unfold_bcEnvSubtype hD hinv hinv₀ (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
+  have hsub := unfold_bcEnvSubtype hD hinv hinv₀.core (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
     hpl₀ hm₀ hu₀ hγh hH₁ hw₁
-  have hcc₀ : Ω₀.ClosedCycles := by
-    simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
+  have hcc₀ : Ω₀.ClosedCycles := hinv₀.core.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
   rotate_left
   · refine (rename_caller_frameTransportOn hinv hinjρ (fun a ha => hρΓ a (by
       simp [BC.LftCtx.lifetimes, ha]))).trans ?_

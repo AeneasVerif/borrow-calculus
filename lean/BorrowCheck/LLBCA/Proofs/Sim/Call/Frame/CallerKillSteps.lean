@@ -1561,21 +1561,14 @@ theorem Env.KillStepsCarryV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' Φ : Nat
     (`files/fksv2/bodiesV.diff`). The producers state it on its real body
     (`Env.KillStepsCarryVW.ofReal`); the composite ones (`Env.KillCarry.trans`, …) have real
     twins (`Env.KillStepsCarryV.trans`, …). -/
-@[irreducible] def Env.KillStepsCarryVW (_D : BC.DeclCtx) (_Δ : TyVarCtx)
-    (_L _Φ : Nat → Finset Lifetime) (_Ξ : BC.LftCtx) (_Ω : Env) (_Ξ' : BC.LftCtx) (_Ω' : Env) :
-    Prop := True
-
-/-- `Env.KillStepsCarryVW` under its `True` body (deleted at the flip). -/
-theorem Env.KillStepsCarryVW.intro {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
-    {Ξ : BC.LftCtx} {Ω : Env} {Ξ' : BC.LftCtx} {Ω' : Env} :
-    Env.KillStepsCarryVW D Δ L Φ Ξ Ω Ξ' Ω' := by
-  unfold Env.KillStepsCarryVW; trivial
+abbrev Env.KillStepsCarryVW (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (L Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) :
+    Prop := Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω'
 
 /-- Producers state the outer-view carry on its real body; the flip makes this `id`. -/
 theorem Env.KillStepsCarryVW.ofReal {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω : Env} {Ξ' : BC.LftCtx} {Ω' : Env}
-    (_h : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω') : Env.KillStepsCarryVW D Δ L Φ Ξ Ω Ξ' Ω' :=
-  Env.KillStepsCarryVW.intro
+    (h : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω') : Env.KillStepsCarryVW D Δ L Φ Ξ Ω Ξ' Ω' := h
 
 /-- Proof-only: `Q_k^F(Ω)` (`reports/bc3-assess-frzcarry.md` §2): the initial lifetimes of the
     named bindings of the frames below the current one of `Env.outFrames^[k] Ω` are in `F` or
@@ -1780,16 +1773,14 @@ theorem Env.KillCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Fin
     {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} (h₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ₁ Ω₁)
     (h₂ : Env.KillCarry D Δ L Φ Ξ₁ Ω₁ Ξ₂ Ω₂) : Env.KillCarry D Δ L Φ Ξ Ω Ξ₂ Ω₂ :=
   ⟨fun k F hF h => h₂.1 k F hF (h₁.1 k F hF h), h₁.2.trans h₂.2, h₁.frz.trans h₂.frz,
-    -- FKS v2 flip: `h₁.stepsV.trans h₂.stepsV` (`Env.KillStepsCarryV.trans`)
-    .intro⟩
+    Env.KillStepsCarryV.trans h₁.stepsV h₂.stepsV⟩
 
 /-- A carry for a larger set of kept lifetimes is one for a smaller set. -/
 theorem Env.KillCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' Φ : Nat → Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω') (hL : ∀ k, L' k ⊆ L k) :
     Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' :=
   ⟨fun k F hF => h.1 k F (hF.trans (Finset.sdiff_subset_sdiff (hL k) subset_rfl)), h.2.mono hL, h.frz.mono hL,
-    -- FKS v2 flip: `h.stepsV.mono hL` (`Env.KillStepsCarryV.mono`)
-    .intro⟩
+    Env.KillStepsCarryV.mono h.stepsV hL⟩
 
 /-- **The carry across a change of context keeping the environment**, when the new context
     weakens the old one around the hidden lifetimes. -/

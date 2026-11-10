@@ -31,16 +31,20 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
-    (hseq : subtypeSequence D Δ Γ Α τ τs) (hHL : v.HiddenLive Γ) :
+    (hseq : subtypeSequence D Δ Γ Α τ τs) (hHL : v.HiddenLive Γ)
+    (hAD : v.AnchorsDead Γ) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γ Α true ∧
       v'.AllValidLifetimes Γ' ∧
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
-        v'.hardCount Alpha ≤ v.hardCount Alpha) := by
-  exact (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
-    (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) hHL).2 hΛ₀ hallτs hseq
+        v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+      v.ACKept v' := by
+  obtain ⟨v', hs, he, hw, hv, hc, hkept⟩ := (transportSubtypeBackwardCoreHKept (Γh := Γ') hD hΛ hwf
+    (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto
+    (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) hHL hAD).2 hΛ₀ hallτs hseq
+  exact ⟨v', hs, he, hw, hv.valid, hc, hkept.2.2⟩
 
 /-- `transportSubtypeSequenceBackward`, additionally keeping frozen lifetimes
     under a condition `P` that makes the source frozen up to hidden shared
@@ -59,7 +63,8 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hl : ∀ α, BC.LftLive Γf α → BC.LftLive Γ α)
     (hfrozen : P → v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γf ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γf σ)
-    (hseq : subtypeSequence D Δ Γk Α τ τs) (hHL : v.HiddenLive Γk) :
+    (hseq : subtypeSequence D Δ Γk Α τ τs) (hHL : v.HiddenLive Γk)
+    (hAD : v.AnchorsDead Γk) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γk Α true ∧
@@ -72,10 +77,10 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
   · obtain ⟨hfv, hfτs⟩ := hfrozen hP
     have hH := Value.AllValidLifetimesH.of_erase hfv hvalid
     obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCoreH hD hΛ hwf hH hl
-      hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ) hHL).2 hΛ₀ hfτs hseq
+      hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ) hHL hAD).2 hΛ₀ hfτs hseq
     exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.eraseHidden⟩
-  · obtain ⟨v', hs, he, hw, hv, hc⟩ :=
-      transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq hHL
+  · obtain ⟨v', hs, he, hw, hv, hc, -⟩ :=
+      transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq hHL hAD
     exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP⟩
 
 /-- The no-hard specialization of `transportSubtypeSequenceBackwardFrozen`:
@@ -95,7 +100,8 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hl : ∀ α, BC.LftLive Γf α → BC.LftLive Γ α)
     (hfrozen : P → v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γf ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γf σ)
-    (hseq : subtypeSequence D Δ Γk Α τ τs) (hHL : v.HiddenLive Γk) :
+    (hseq : subtypeSequence D Δ Γk Α τ τs) (hHL : v.HiddenLive Γk)
+    (hAD : v.AnchorsDead Γk) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γk Α true ∧
@@ -105,7 +111,7 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
         v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
       (P → v'.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γf) := by
   obtain ⟨v', hs, he, hw, hv, hc, hf⟩ :=
-    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hallτs hl hfrozen hseq hHL
+    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hallτs hl hfrozen hseq hHL hAD
   have hlive := Value.hardCountIn_eq_zero.mp (Value.hardCountIn_eq_zero_iff_noHard.mpr hnh)
   refine ⟨v', hs, he, hw, hv, ?_, hf⟩
   intro Alpha hdead
@@ -129,14 +135,15 @@ theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
     (hto : v.toBC = τ)
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
-    (hseq : subtypeSequence D Δ Γ Α τ τs) (hHL : v.HiddenLive Γ) :
+    (hseq : subtypeSequence D Δ Γ Α τ τs) (hHL : v.HiddenLive Γ)
+    (hAD : v.AnchorsDead Γ) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
       v'.toBC = latestFuture τ τs ∧
       v'.WellFormed D Δ Γ Α true ∧
       v'.AllValidLifetimes Γ' ∧
       v'.hardCountIn Γ ≤ v.hardCountIn Γ := by
-  obtain ⟨v', hsub, hto', hwf', hvalid', hcount⟩ :=
-    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq hHL
+  obtain ⟨v', hsub, hto', hwf', hvalid', hcount, -⟩ :=
+    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq hHL hAD
   exact ⟨v', hsub, hto', hwf', hvalid', Value.hardCountIn_le_of_forall hcount⟩
 
 end BorrowCheck.LLBCA

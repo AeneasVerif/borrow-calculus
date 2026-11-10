@@ -1059,31 +1059,17 @@ theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hlt, _⟩ := hi
   exact absurd hlt (Nat.not_lt_zero _)
 
-/-! ### FKS v2 (`reports/bc3-spec-fks-v2.md`), proof layer until the flip
+/-! ### FKS v2 (`reports/bc3-spec-fks-v2.md`)
 
 The v2 body of `frozen_kill_steps` (§1.1): the live form also for a live borrow with a hidden
 initial lifetime at a revealable path (`Env.RevealablePath`), and a second conjunct, the
 kill-step at the current lifetime of a borrow outside the current frame whose initial lifetime
 is not hidden and whose current lifetime or initial lifetime is not frozen. It is carried by
-`sim_inv` behind the `True`-bodied alias `Env.FrozenKillSteps2W` until the flip
-(`flipkit/bodiesF.diff`). -/
+`sim_inv` through the alias `Env.FrozenKillSteps2W` (`Env.FrozenKillStepsHeld2`). -/
 
-/-- `frozen_kill_steps`, v2 body (proof layer; `Env.FrozenKillStepsV1` at the flip). -/
-def Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
-      (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
-      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
-    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
-        (α₀ ∈ Ω.hidden.toFinset ∧ Ω.RevealablePath π_b) →
-      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
+/-- `frozen_kill_steps`, v2 body: `Env.FrozenKillSteps` since the flip. -/
+abbrev Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  Env.FrozenKillSteps D Δ Γ Ω
 
 /-- A revealable position, not visible, of one of the `h` held anonymous bindings on top of the
     environment (the held form of `Env.RevealablePath`, Lean-only as
@@ -1146,27 +1132,20 @@ theorem Env.FrozenKillStepsV2.of_v1 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     · exact hR π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hc hx hrv
     · exact absurd (Finset.mem_union_right _ hh) hf
 
-/-- FKS v2 alias of `Env.FrozenKillStepsHeld2`, `True`-bodied until the flip
-    (`flipkit/bodiesF.diff`). -/
-@[irreducible] def Env.FrozenKillSteps2W (_D : BC.DeclCtx) (_Δ : TyVarCtx) (_Γ : LftCtx)
-    (_h : Nat) (_Ω : Env) : Prop := True
+/-- FKS v2 alias of `Env.FrozenKillStepsHeld2` (flipped). -/
+@[reducible] def Env.FrozenKillSteps2W (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
+    (Ω : Env) : Prop :=
+  Env.FrozenKillStepsHeld2 D Δ Γ h Ω
 
-/-- `Env.FrozenKillSteps2W` under its `True` body (deleted at the flip). -/
-theorem Env.FrozenKillSteps2W.intro {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
-    {Ω : Env} : Env.FrozenKillSteps2W D Δ Γ h Ω := by
-  unfold Env.FrozenKillSteps2W; trivial
-
-/-- Producers state FKS v2 on its real body (`Env.FrozenKillStepsHeld2`); the flip makes this
-    `id`. -/
+/-- Producers state FKS v2 on its real body (`Env.FrozenKillStepsHeld2`). -/
 theorem Env.FrozenKillSteps2W.ofReal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
-    {Ω : Env} (_H : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillSteps2W D Δ Γ h Ω :=
-  Env.FrozenKillSteps2W.intro
+    {Ω : Env} (H : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillSteps2W D Δ Γ h Ω :=
+  H
 
-/-- Bridge (FKS v2): consumers read FKS v2 on its real body. False under the `True` body; the flip
-    makes it `id`. -/
+/-- Consumers read FKS v2 on its real body. -/
 theorem Env.FrozenKillSteps2W.real {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
-    {Ω : Env} (_H : Env.FrozenKillSteps2W D Δ Γ h Ω) : Env.FrozenKillStepsHeld2 D Δ Γ h Ω := by
-  sorry
+    {Ω : Env} (H : Env.FrozenKillSteps2W D Δ Γ h Ω) : Env.FrozenKillStepsHeld2 D Δ Γ h Ω :=
+  H
 
 /-- The child of a value at a path element that local well-formedness declares forgettable:
     the content of a bottom, of a cyclic reserved loan, of a virtual mutable loan, and of a

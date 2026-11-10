@@ -1528,7 +1528,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hsub_a : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v_a v_a := Subtype.refl rfl
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω' :=
     sharedLoan_write_preserves
-      hwf hclosed hpl hsub_a (fun h => h) hal_a hmut_a hshared_a
+      hwf hclosed hpl hsub_a (fun h => h) hal_a hmut_a hshared_a (Value.ACKept.refl _)
       hα hfreshΩ hfreshValue rfl hwrite hup
       (fun r hr => ⟨Pi, hreal r hr⟩)
       (hreal_root.bot_not_mem) (hreal_root.var_not_mem)

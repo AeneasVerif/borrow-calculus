@@ -69,6 +69,7 @@ def Value.ContainedClause (K : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (K.kill (some α₀))
   | .pinnedMutBorrow _ α₀ _ _ _ _ v_c => v_c.AnchorsDead (K.kill (some α₀))
   | .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ => v_c.AnchorsDead (K.kill (some α₀))
+  | .virtualMutLoan α₀ _ v _ _ => v.AnchorsDead (K.kill (some α₀))
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.AnchorsDead K
   | .cyclicResLoan _ _ _ _ _ _ _ v_c => v_c.AnchorsDead K
   | _ => True
@@ -86,7 +87,7 @@ theorem Value.AnchorsContained.of_children {K : BC.LftCtx} {v : Value}
   | cyclicMutBorrow _ _ _ _ _ _ _ u => exact ⟨hself, hc .cycle u rfl⟩
   | resLoan _ _ _ _ _ u _ _ _ _ _ => exact ⟨hself, hc .loan u rfl⟩
   | cyclicResLoan _ _ _ _ _ _ _ u => exact ⟨hself, hc .loan u rfl⟩
-  | virtualMutLoan _ _ u _ _ => exact hc .loan u rfl
+  | virtualMutLoan _ _ u _ _ => exact ⟨hself, hc .loan u rfl⟩
   | fakeMutLoan _ u => exact hc .loan u rfl
   | activatedResLoan _ _ _ _ _ u => exact hc .loan u rfl
   | activatedResBorrow _ _ _ _ u => exact hc .loan u rfl
@@ -126,7 +127,8 @@ theorem Read.containedClause {K : BC.LftCtx} {w c : Value} {P : PathElems} (hr :
     (h : w.AnchorsContained K) : c.ContainedClause K := by
   have hc := hr.anchorsContained h
   cases c with
-  | mutBorrow | pinnedMutBorrow | resLoan | cyclicMutBorrow | cyclicResLoan => exact hc.1
+  | mutBorrow | pinnedMutBorrow | resLoan | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+    exact hc.1
   | _ => trivial
 
 /-- A cyclic representation keeps the dead fold anchors when every constructor application read
@@ -192,6 +194,13 @@ theorem CyclicRepr.anchorsContained {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.
       | cyclicResLoan vis ℓ A b β f ts u =>
           simp only [CyclicRepr] at hrel
           exact hrel.2.2.anchorsDead (hcons' .loan u' rfl) hcl
+      | _ => simp [CyclicRepr] at hrel
+  | virtualMutLoan a₀' a' u' f' ts' =>
+      cases c with
+      | virtualMutLoan a₀ a u f ts =>
+          simp only [CyclicRepr] at hrel
+          obtain ⟨rfl, -, -, -, hu⟩ := hrel
+          exact hu.anchorsDead (hcons' .loan u' rfl) hcl
       | _ => simp [CyclicRepr] at hrel
   | _ => trivial
 

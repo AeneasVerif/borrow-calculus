@@ -238,7 +238,7 @@ theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
 theorem scope_directRefine (h : DirectRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
-  | physical hl hs _ hc hw => exact scope_write hw
+  | physical hl hs _ _ hc hw => exact scope_write hw
   | initial hl hr hs hs' hw hc he => exact scope_write he
   | current hl hr ha hs hs' hw hc he => exact scope_write he
   | cyclic hl hr hc hp hob hinit hw => exact scope_write hw

@@ -1825,7 +1825,7 @@ theorem Value.anchorsContained_expandFn (s : SymbolId) (b : Bool) {Γ : LftCtx} 
       exact fun h => ⟨Value.anchorsDead_expandFn s b v h.1, Value.anchorsContained_expandFn s b v h.2⟩
   | .virtualMutLoan _ _ v _ _ => by
       simp only [Value.expandFn, Value.AnchorsContained]
-      exact Value.anchorsContained_expandFn s b v
+      exact fun h => ⟨Value.anchorsDead_expandFn s b v h.1, Value.anchorsContained_expandFn s b v h.2⟩
   | .fakeMutLoan _ v => by
       simp only [Value.expandFn, Value.AnchorsContained]
       exact Value.anchorsContained_expandFn s b v

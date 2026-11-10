@@ -287,15 +287,17 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   · simpa only [Env.consAnonList_nil] using hcheck.hiddenWf hhw
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
-    counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. -/
+    counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
+    residual kill-steps come from `RetargetedBindings.residualKillStepsOn` with `S = {i}`. -/
 theorem DirectRefine.physical_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
     (hsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v v') (hk : v.ResKept v')
-    (hcheck : CheckBinding D Δ Γ Ω i v')
-    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') (hcur : i < Ω.curFrame.bindings.length) :
+    (hac : v.ACKept v') (hcheck : CheckBinding D Δ Γ Ω i v')
+    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') (hcur : i < Ω.curFrame.bindings.length)
+    (hff : v.FoldFieldsKept v') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -316,18 +318,21 @@ theorem DirectRefine.physical_preserves
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
   subst old
   have hbindings :=
-    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
+    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb hac
   have hΩ := hwrite.root_eq hlook
   subst Ω'
   have hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω :=
     id (Env.hctx_congr (fun a => by rw [hhid])
       (fun p => by rw [hbindings.anchors_eq]))
-  exact hbindings.simInvariant_of_sim_hiddenEq_res hwf.declsWf hinv (fun a => by rw [hhid]) hhw' hf
-    (Env.curFrame_bindings_length_update Ω i v')
+  obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hk
+  exact hbindings.simInvariant_of_sim_hiddenEq_resOn hwf.declsWf hinv (fun a => by rw [hhid]) hhw'
+    hf (Env.curFrame_bindings_length_update Ω i v')
     ((by simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered :
       Env.OuterRevealedCovered D Δ Γ Ω).envWrite_of_lt_hctx hwrite hcur
       (fun a => by rw [hhid]) hW)
-    (BindingsResKept.update hget hk)
+    (BindingsResKept.update hget hk) {i} hrest hder
+    (.of_curFrame (Env.curFrame_bindings_length_update Ω i v')
+      fun j hj => (Finset.mem_singleton.mp hj) ▸ hcur)
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -815,8 +820,8 @@ theorem DirectRefine.preserves
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
-  | physical hlook hs hk hc hw hcur =>
-      exact DirectRefine.physical_preserves hinv hlook hs hk hc hw hcur
+  | physical hlook hs hk hac hc hw hcur hff =>
+      exact DirectRefine.physical_preserves hinv hlook hs hk hac hc hw hcur hff
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
@@ -863,10 +868,13 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hhidOut : ∀ root out, Ω.lookup π.pos = some root → Write root π.projs new out →
       out.hidden = root.hidden ∧ out.AnchorsHidden ∧
       Ω.hidden.toFinset ∩ out.toBC.lifetimes = ∅)
-    (hvf : Env.VarPayloadsFrozen Γ Ω) :
+    (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hbotFree : PathElem.bot ∉ π.projs) (hac : old.ACKept new)
+    (hff : old.FoldFieldsKept new)
+    (hvis : ∀ root, Ω.lookup π.pos = some root → root.VisibleAlong π.projs) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
-    hwrite.retargetNamed hwf hfind hread hsub hkept hback hwfNew halNew hmbNew hsbNew
+    hwrite.retargetNamed hwf hfind hread hsub hkept hback hwfNew halNew hmbNew hsbNew hbotFree hac
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -882,13 +890,16 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       change BindingRetargets D Δ Γ Ω Ω.bindings[π.pos]
         (Ω.update π.pos out).bindings[π.pos] at hroot
       rw [hvalue, hvalue'] at hroot
-      obtain ⟨hb, hdrop, hs, hal, hwfOut, hml, hmb, hsb⟩ := hroot
+      obtain ⟨hb, hdrop, hs, hal, hwfOut, hml, hmb, hsb, -⟩ := hroot
       have hnamed := Env.binder_of_findVarPos hfind hget
       have hlt : π.pos < Ω.curFrame.bindings.length := by
         rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
         exact hfind.1
-      refine .step (.physical hlook hs (Write.resKept_of_kept hw (hread root hlook).toRead hres) ?_
-        (.base hlook (.base rfl rfl) rfl) hlt) (.refl rfl)
+      refine .step (.physical hlook hs (Write.resKept_of_kept hw (hread root hlook).toRead hres)
+        (hw.acKept (hread root hlook).toRead hbotFree hac) ?_
+        (.base hlook (.base rfl rfl) rfl) hlt
+        (Write.foldFieldsKept_of_kept hw (hread root hlook).toRead hff
+          fun _ => InvisibleBorrowsAt.not_hiding_of_visible (hvis _ hlook))) (.refl rfl)
       obtain ⟨hh, hanc, hbc⟩ := hhidOut root out hlook hw
       refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, hh, hanc, fun _ _ => hbc, ?_⟩
       · intro hAnon

@@ -13,7 +13,8 @@ named caller binding (`FrameTransport`) and original opaque-payload provenance. 
 frozen views and closed roots come from the simulation invariant before beginning the real
 cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω : Env}
+    {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hsim : Env.SimInvariant D Δ Γ [] Ω)
@@ -28,7 +29,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L, Env.KillCarry D Δ L (fun _ => Γ₀.frozen) (Γ.killSet Alpha) Ω (Γ.killSet Alpha) Ω' := by
+      ((∀ k, Γ₀.frozen ⊆ Φ k) →
+        ∀ L, Env.KillCarry D Δ L Φ (Γ.killSet Alpha) Ω (Γ.killSet Alpha) Ω') := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   /- `outer_frozen` in `Γ^Ω`, as the stored form against the fixed frozen set of `Γ^Ω`
      (`Env.frozenCtx`): `Γ`'s frozen lifetimes survive the kill, the others are hidden. -/
@@ -101,7 +103,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hCbatch hlive).1
   refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif,
     fun p hp => Value.noLifetimeFor.hctx_iff_hctx.mpr (Env.pendingCount_eq_zero_bindings.mp hnf p hp),
-    hclosedf, hvf, hbatchFrame.trans hframe, fun L => ?_⟩
+    hclosedf, hvf, hbatchFrame.trans hframe, fun hΦ L => ?_⟩
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.killSet Alpha) Ω) α (some α₀) := fun _ _ _ _ _ _ hr =>
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
@@ -119,8 +121,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (by simpa only [hctxB] using hchecked) hif hinv.group hFbatch
     (fun a ha => (hfl a ha).imp id (hhb a).mpr) hCbatch
     (by simpa only [hctxB] using horcB.congrX hhb)
-    fun s hs => Env.VarFrozenAt.of_const (checked_cleanup_var_frozen hcBatch hvbatch (hK _)
-      (by simpa only [hctxB] using hs)))
+    fun s hs => Env.VarFrozenAt.of_base (checked_cleanup_var_frozen hcBatch hvbatch (hK _)
+      (by simpa only [hctxB] using hs)) hΦ)
 
 end BorrowCheck.LLBCA.Call
 

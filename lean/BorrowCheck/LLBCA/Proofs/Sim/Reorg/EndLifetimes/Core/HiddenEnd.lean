@@ -235,8 +235,8 @@ theorem BC.LftCtx.endLft_cases (Γ : BC.LftCtx) (α : Option Lifetime) :
   · exact .inr rfl
 
 /-- What one `ReorgEnd` step keeps of `hidden_wf_end`: the hidden list up to a permutation, the
-    lifetimes of the BC views of the named bindings, dead fold anchors and contained fold
-    anchors. -/
+    lifetimes of the BC views of the named bindings and dead fold anchors. The contained fold
+    anchors are kept only by the steps whose subtyped sequences keep them (`Env.ContainedStep`). -/
 structure Env.HiddenEndStep (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop where
   perm : Ω'.hidden.Perm Ω.hidden
   anchorsPerm : Ω'.anchors.Perm Ω.anchors
@@ -245,7 +245,11 @@ structure Env.HiddenEndStep (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop where
   anchors : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead Ξ) →
     (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
     ∀ b v, (b, v) ∈ Ω'.bindings → v.AnchorsDead Ξ
-  contained : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
+
+/-- A step keeps the contained fold anchors in `Ξ`. -/
+def Env.ContainedStep (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead Ξ) →
+    (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
     ∀ b v, (b, v) ∈ Ω'.bindings → v.AnchorsContained Ξ
 
 /-- A step writing one value in place. -/
@@ -253,8 +257,8 @@ theorem Env.HiddenEndStep.single {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {ol
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hh : new.hidden = old.hidden) (ha : new.anchorList.Perm old.anchorList)
     (hsub : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Ξ.kill α) → new.AnchorsDead (Ξ.kill α))
-    (hnc : old.AnchorsContained Ξ → new.AnchorsContained Ξ) : Env.HiddenEndStep Ξ Ω Ω' where
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Ξ.kill α) → new.AnchorsDead (Ξ.kill α)) :
+    Env.HiddenEndStep Ξ Ω Ω' where
   perm := by
     have h := hw.hidden_perm hr
     rw [hh] at h
@@ -266,8 +270,15 @@ theorem Env.HiddenEndStep.single {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {ol
     by_cases hb : PathElem.bot ∈ π.projs
     · exact .inl hb
     · exact .inr (hnd none (hr.anchorsDead_of_not_bot hb hall))) hall
-  contained := fun hallC =>
-    hw.anchorsContained hr (hnc (hr.anchorsContained hallC)) hnd hallC
+
+/-- A step writing one value in place keeps the contained fold anchors when the written value
+    does. -/
+theorem Env.ContainedStep.single {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Ξ.kill α) → new.AnchorsDead (Ξ.kill α))
+    (hnc : old.AnchorsContained Ξ → new.AnchorsContained Ξ) :
+    Env.ContainedStep Ξ Ω Ω' := fun _ hallC =>
+  hw.anchorsContained hr (hnc (hr.anchorsContained hallC)) hnd hallC
 
 /-- A step writing two values, the second one possibly carrying the content dropped by the
     first. -/
@@ -280,9 +291,9 @@ theorem Env.HiddenEndStep.double {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π₀ 
     (hsub₀ : new₀.toBC.lifetimes ⊆ old₀.toBC.lifetimes)
     (hsub₁ : new₁.toBC.lifetimes ⊆ old₁.toBC.lifetimes)
     (hnew₀ : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
-      new₀.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, new₀.AnchorsDead (Ξ.kill α))
+      ∀ α : Option Lifetime, new₀.AnchorsDead (Ξ.kill α))
     (hnew₁ : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
-      new₁.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, new₁.AnchorsDead (Ξ.kill α)) :
+      ∀ α : Option Lifetime, new₁.AnchorsDead (Ξ.kill α)) :
     Env.HiddenEndStep Ξ Ω Ω₂ where
   perm := by
     have e₀ := hw₀.hidden_perm hr₀
@@ -309,10 +320,20 @@ theorem Env.HiddenEndStep.double {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π₀ 
     obtain ⟨v₁, hp₁, hs₁⟩ := hw₁.namedToBC_mono hr₁ hsub₁ x v₂ hp
     obtain ⟨v, hp₀, hs₀⟩ := hw₀.namedToBC_mono hr₀ hsub₀ x v₁ hp₁
     exact ⟨v, hp₀, hs₁.trans hs₀⟩
-  anchors := fun hall hallC => hw₁.anchorsDead (.inr ((hnew₁ hallC).2 none))
-    (hw₀.anchorsDead (.inr ((hnew₀ hallC).2 none)) hall)
-  contained := fun hallC => hw₁.anchorsContained hr₁ (hnew₁ hallC).1
-    (fun α _ => (hnew₁ hallC).2 α)
+  anchors := fun hall hallC => hw₁.anchorsDead (.inr (hnew₁ hallC none))
+    (hw₀.anchorsDead (.inr (hnew₀ hallC none)) hall)
+
+/-- A step writing two values keeps the contained fold anchors when both written values do. -/
+theorem Env.ContainedStep.double {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π₀ π₁ : Path}
+    {old₀ new₀ old₁ new₁ : Value}
+    (hr₀ : EnvRead Ω π₀ old₀) (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
+    (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω₂)
+    (hnew₀ : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
+      new₀.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, new₀.AnchorsDead (Ξ.kill α))
+    (hnew₁ : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
+      new₁.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, new₁.AnchorsDead (Ξ.kill α)) :
+    Env.ContainedStep Ξ Ω Ω₂ := fun _ hallC =>
+  hw₁.anchorsContained hr₁ (hnew₁ hallC).1 (fun α _ => (hnew₁ hallC).2 α)
     (hw₀.anchorsContained hr₀ (hnew₀ hallC).1 (fun α _ => (hnew₀ hallC).2 α) hallC)
 
 /-- The containers whose content a `ReorgEnd` step moves elsewhere: a mutable or pinned mutable
@@ -377,7 +398,7 @@ macro "bcsub" : tactic => `(tactic| (
        Finset.mem_insert, or_false, false_or] at ha ⊢
      first | tauto | aesop))))
 
-/-- The hidden lists, the lifetimes of the named BC views and the dead and contained fold
+/-- The hidden lists, the lifetimes of the named BC views and the dead fold
     anchors across an enlargement of the stored cyclic sets. -/
 theorem Env.HiddenEndStep.of_cyclicSetsEq {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.CyclicSetsEq Ω Ω') : Env.HiddenEndStep Ξ Ω Ω' where
@@ -393,20 +414,73 @@ theorem Env.HiddenEndStep.of_cyclicSetsEq {Ξ : BC.LftCtx} {Ω Ω' : Env}
     obtain ⟨v, hv, he⟩ := h.mem_bindings hp
     rw [← Value.anchorsDead_eraseCyclicSets, he, Value.anchorsDead_eraseCyclicSets]
     exact hall _ _ hv
-  contained := by
-    intro hallC b v' hp
-    obtain ⟨v, hv, he⟩ := h.mem_bindings hp
-    rw [← Value.anchorsContained_eraseCyclicSets, he, Value.anchorsContained_eraseCyclicSets]
-    exact hallC _ _ hv
+
+/-- An enlargement of the stored cyclic sets keeps the contained fold anchors. -/
+theorem Env.ContainedStep.of_cyclicSetsEq {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.CyclicSetsEq Ω Ω') : Env.ContainedStep Ξ Ω Ω' := by
+  intro _ hallC b v' hp
+  obtain ⟨v, hv, he⟩ := h.mem_bindings hp
+  rw [← Value.anchorsContained_eraseCyclicSets, he, Value.anchorsContained_eraseCyclicSets]
+  exact hallC _ _ hv
 
 /-- The content moved by a give-back keeps, through its subtyped sequence, dead fold anchors in
     every `kill(Ξ, α^?)` and its contained fold anchors. -/
 theorem Value.MovedContainer.sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value} {τs : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ v_c τs v_f)
-    (h : v_c.AnchorsDead Ξ ∧ v_c.AnchorsContained Ξ) :
+    (hkeep : v_c.ACKept v_f) (h : v_c.AnchorsDead Ξ ∧ v_c.AnchorsContained Ξ) :
     v_f.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, v_f.AnchorsDead (Ξ.kill α) :=
-  ⟨hseq.anchors.2 h.2, fun α => (hseq.anchors.1 h.1).kill α⟩
+  ⟨(hkeep h.1).2 h.2, fun α => (hseq.anchors h.1).kill α⟩
+
+/-- A give-back (`ReorgEnd-MutableBorrow-Kill`, `-PinnedMutableBorrow-Kill`,
+    `ReorgEnd-CyclicMutableBorrow`, …) keeps the contained fold anchors when its subtyped sequence
+    keeps them: the container `c` at `π_b` becomes `new_b`, and the content `v_c` of `c`, restored
+    to `v_f`, is written as `new_l` at `π_l`. -/
+theorem Env.ContainedStep.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {τs : List BC.Value} {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {c new_b old_l new_l v_c v_f : Value}
+    (hb : EnvRead Ω π_b c) (hw₀ : EnvWrite Ω π_b new_b Ω₁)
+    (hnb : new_b.AnchorsContained Ξ ∧ ∀ α : Option Lifetime, new_b.AnchorsDead (Ξ.kill α))
+    (hl : EnvRead Ω₁ π_l old_l) (hw₁ : EnvWrite Ω₁ π_l new_l Ω₂)
+    (hmove : c.AnchorsContained Ξ → v_c.AnchorsDead Ξ ∧ v_c.AnchorsContained Ξ)
+    (hseq : subtypedValSequence D Δ Γ Α Λ v_c τs v_f) (hkeep : v_c.ACKept v_f)
+    (hnew : ∀ {Γa : BC.LftCtx}, (v_f.AnchorsDead Γa → new_l.AnchorsDead Γa) ∧
+      (v_f.AnchorsContained Γa → new_l.AnchorsContained Γa)) :
+    Env.ContainedStep Ξ Ω Ω₂ :=
+  .double hb hw₀ hl hw₁ (fun _ => hnb) fun hallC =>
+    have h := Value.MovedContainer.sequence hseq hkeep (hmove (hb.anchorsContained hallC))
+    ⟨hnew.2 h.1, fun α => hnew.1 (h.2 α)⟩
+
+/-- `ReorgEnd-VirtualMutableLoan` keeps the contained fold anchors when its subtyped sequence
+    keeps them: the content of the virtual loan has dead fold anchors in `kill(Ξ, α₀) = Ξ`
+    (`anchors_contained`, *Contained fold anchors*). -/
+theorem Env.ContainedStep.virtualMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {τs τs' : List BC.Value} {Ω Ω' : Env} {π : Path}
+    {α₀ α : Lifetime} {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Value}
+    (hr : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) (hα₀ : BC.LftDead Ξ (some α₀))
+    (hseq : subtypedValSequence D Δ Γ Α Λ v τs' v_f) (hkeep : v.ACKept v_f)
+    (hw : EnvWrite Ω π (.fakeMutLoan α' v_f) Ω') : Env.ContainedStep Ξ Ω Ω' :=
+  .single hr hw (fun _ h => hseq.anchors h) fun h => by
+    have hd := h.1
+    rw [BC.LftCtx.kill_eq_of_dead hα₀] at hd
+    exact (hkeep hd).2 h.2
+
+/-- `ReorgEnd-MutableBorrow-Cyclic` and `ReorgEnd-PinnedMutableBorrow-Cyclic` keep the contained
+    fold anchors: the content `v` of the dead borrow `c`, its loan turned into a cyclic one, is
+    written as the content `v'` of the cyclic borrow. -/
+theorem Env.ContainedStep.cyclicBorrow {Ξ : BC.LftCtx} {Ω Ω' : Env} {π_b : Path}
+    {P_l : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {c v v' : Value}
+    (hb : EnvRead Ω π_b c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v') Ω')
+    (hri : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwi : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) v')
+    (hnd : ∀ α : Option Lifetime, c.AnchorsDead (Ξ.kill α) → v.AnchorsDead (Ξ.kill α))
+    (hmove : c.AnchorsContained Ξ → v.AnchorsDead Ξ ∧ v.AnchorsContained Ξ) :
+    Env.ContainedStep Ξ Ω Ω' :=
+  .single hb hw (fun α h => hwi.anchorsDead trivial (hnd α h)) fun h =>
+    ⟨hwi.anchorsDead trivial (hmove h).1,
+      hwi.anchorsContained hri trivial (fun _ _ => trivial) (hmove h).2⟩
 
 /-- **Every `ReorgEnd` step keeps the hidden list up to a permutation, adds no lifetime to the
     BC view of a named binding, and keeps the fold anchors dead and contained, in every context
@@ -420,17 +494,17 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
     | empty => exact .empty
   cases hstep with
   | deadMutBorrow hr hw =>
-      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial) (fun _ => trivial)
+      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | deadShrBorrow hr hw =>
-      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial) (fun _ => trivial)
+      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | shrBorrowKeep hr _ _ hw =>
-      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial) (fun _ => trivial)
+      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | shrBorrowKill hr _ hw =>
-      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial) (fun _ => trivial)
+      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | @shrLoan π vis ℓ α v hr _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases vis <;> bcsub) (fun _ => id) id
-  | mutBorrowKeep hr _ _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id) id
-  | pinnedMutBorrowReset hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id) id
+      exact .single hr hw rfl (.refl _) (by cases vis <;> bcsub) (fun _ => id)
+  | mutBorrowKeep hr _ _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
+  | pinnedMutBorrowReset hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | @mutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f v_src Ω₁ Α_l
       P_src hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       have hto := hseq.toBC_latest
@@ -438,7 +512,7 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       simp only [Value.anchorList] at hA
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_
         (by bcsub) ?_
-        (fun _ => ⟨trivial, fun _ => trivial⟩) (fun hallC => ?_)
+        (fun _ _ => trivial) (fun hallC => ?_)
       · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
       · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
       · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;>
@@ -446,7 +520,8 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       · have hcont := hb.anchorsContained hallC
         have hd : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead (c := .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) (hdK hα₀) hcont
-        have h := Value.MovedContainer.sequence hseq ⟨hd, hcont.2⟩
+        have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
+          fun α => (hseq.anchors hd).kill α
         cases vis_l <;> exact h
   | @virtualMutLoan π_l π_src α₀ α α' v v_f v_src τ_f τs Α_l P_src hr hα₀ hsplit _ _ hseq hw =>
       have hto := hseq.toBC_latest
@@ -454,14 +529,14 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       simp only [Value.anchorList] at hA
       refine .single hr hw (by simp [Value.hidden, hseq.hidden_eq])
         (by simp [Value.anchorList, Value.folds, hA]) ?_
-        (fun _ h => hseq.anchors.1 h) (fun h => hseq.anchors.2 h)
+        (fun _ h => hseq.anchors h)
       simp only [Value.toBC, hto]
       rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> bcsub
-  | fakeMutLoan hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id) id
-  | cyclicMutBorrowKeep hr hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id) id
+  | fakeMutLoan hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
+  | cyclicMutBorrowKeep hr hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hr _ hw =>
       exact .single hr hw rfl (.refl _) (by cases vis <;> bcsub)
-        (fun _ _ => trivial) (fun _ => trivial)
+        (fun _ _ => trivial)
   | @mutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hb hl hα₀
       hsplit hwi hw =>
       have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hb.child_read rfl hl
@@ -475,18 +550,13 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
         simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]
         exact BC.Value.lifetimes_mutBorrow_sub (.inl rfl) hv)
         (fun _ h => hwi.anchorsDead trivial h)
-        (fun h => by
-          have hd := h.1
-          rw [BC.LftCtx.kill_eq_of_dead (hdK hα₀)] at hd
-          exact ⟨hwi.anchorsDead trivial hd,
-            hwi.anchorsContained hri trivial (fun _ _ => trivial) h.2⟩)
   | @pinnedMutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l β_c α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       have hto := hseq.toBC_latest
       have hA := hseq.anchorList_eq
       simp only [Value.anchorList] at hA
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_ (by bcsub) ?_
-        (fun _ => ⟨trivial, fun _ => trivial⟩) (fun hallC => ?_)
+        (fun _ _ => trivial) (fun hallC => ?_)
       · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
       · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
       · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;>
@@ -494,7 +564,8 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       · have hcont := hb.anchorsContained hallC
         have hd : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead (c := .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) (hdK hα₀) hcont
-        have h := Value.MovedContainer.sequence hseq ⟨hd, hcont.2⟩
+        have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
+          fun α => (hseq.anchors hd).kill α
         cases vis_l <;> exact h
   | @pinnedMutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l β_c α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hb hl
       hα₀ hsplit hwi hw =>
@@ -504,11 +575,6 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       have ha : v'_c.anchorList.Perm v_c.anchorList :=
         hwi.anchorList_perm fun r hr => by rw [Read.det hr hri]; exact .refl _
       exact .single hb hw hh ha (by bcsub) (fun _ h => hwi.anchorsDead trivial h)
-        (fun h => by
-          have hd := h.1
-          rw [BC.LftCtx.kill_eq_of_dead (hdK hα₀)] at hd
-          exact ⟨hwi.anchorsDead trivial hd,
-            hwi.anchorsContained hri trivial (fun _ _ => trivial) h.2⟩)
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hw₀ _ _ hseq hw₁ =>
       have hto := hseq.toBC_latest
@@ -516,16 +582,17 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       simp only [Value.anchorList] at hA
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_
         (by bcsub) ?_
-        (fun _ => ⟨trivial, fun _ => trivial⟩) (fun hallC => ?_)
+        (fun _ _ => trivial) (fun hallC => ?_)
       · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
       · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
       · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;> bcsub
       · have hcont := hb.anchorsContained hallC
-        have h := Value.MovedContainer.sequence hseq hcont
+        have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
+          fun α => (hseq.anchors hcont.1).kill α
         cases vis_l <;> exact h
   | @resBorrowKeep π res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs hr _ _ hw =>
       exact .single hr hw rfl (.refl _) (by cases res <;> bcsub)
-        (fun _ _ => trivial) (fun _ => trivial)
+        (fun _ _ => trivial)
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l
       τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
       hl hb hα₀ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
@@ -542,17 +609,16 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       · cases res_l <;> cases vis <;> cases β_l <;> bcsub
       · cases res_b <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;> bcsub
       · cases res_l <;> cases vis <;> cases β_l <;>
-          simp [Value.AnchorsDead, Value.AnchorsContained]
+          simp [Value.AnchorsDead]
       · have hcont := hl.anchorsContained hallC
         have hd₀ : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead
             (c := .resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) (hdK hα₀) hcont
-        obtain ⟨hc, hd⟩ := Value.MovedContainer.sequence hseq ⟨hd₀, hcont.2⟩
-        have hmb : (Value.mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p).AnchorsContained K :=
-          ⟨(hd none).kill _, hc⟩
+        have hd : ∀ α : Option Lifetime, v_p.AnchorsDead (K.kill α) :=
+          fun α => (hseq.anchors hd₀).kill α
         cases res_b
-        · exact ⟨hmb, hd⟩
-        · exact ⟨hmb, hd⟩
+        · exact hd
+        · exact hd
   | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l hl hrb hα₀ hvb hv'b hwi
       hβ' hvis' hvl hv'l hv''l hw =>
@@ -566,7 +632,7 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
         hwi.toBC_lifetimes_mono hrb (by cases res_b <;> bcsub)
       have hwd : ∀ {K : BC.LftCtx}, v_c.AnchorsDead K → v'_c.AnchorsDead K :=
         fun hc => hwi.anchorsDead (by cases res_b <;> trivial) hc
-      refine .single hl hw ?_ ?_ ?_ ?_ ?_
+      refine .single hl hw ?_ ?_ ?_ ?_
       · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.hidden, hh]
       · cases res_l <;> cases vis <;> cases β_l <;> simpa [Value.anchorList, Value.folds] using ha
       · cases res_l <;> cases vis <;> cases β_l <;>
@@ -581,27 +647,18 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       · intro _ hc
         have hc' : v'_c.AnchorsDead _ := hwd hc
         cases res_l <;> cases vis <;> cases β_l <;> simpa [Value.AnchorsDead] using hc'
-      · intro hc
-        have hd := hc.1
-        rw [BC.LftCtx.kill_eq_of_dead (hdK hα₀)] at hd
-        have hcrl : v'_c.AnchorsDead K ∧ v'_c.AnchorsContained K :=
-          ⟨hwd hd, hwi.anchorsContained hrb (by cases res_b <;> trivial) (fun _ _ => by
-            cases res_b <;> trivial) hc.2⟩
-        cases res_l <;> cases vis <;> cases β_l <;>
-          simpa [Value.AnchorsContained] using hcrl
   | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
       P_src Α_b hl hb hdisj _ _ hseq hw₀ hw₁ =>
       have hto := hseq.toBC_latest
       have hA := hseq.anchorList_eq
       simp only [Value.anchorList] at hA
       refine .double hl hw₀ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ ?_ ?_ (by cases vis <;> bcsub) ?_
-        (fun _ => ⟨trivial, fun _ => trivial⟩) (fun hallC => ?_)
+        (fun _ _ => trivial) (fun hallC => ?_)
       · simp [Value.hidden, hseq.hidden_eq]
       · simp [Value.anchorList, Value.folds, hA]
       · simp only [Value.toBC, hto]
         bcsub
-      · obtain ⟨hc, hd⟩ := Value.MovedContainer.sequence hseq (hl.anchorsContained hallC)
-        exact ⟨⟨(hd none).kill _, hc⟩, hd⟩
+      · exact fun α => (hseq.anchors (hl.anchorsContained hallC).1).kill α
   | @cyclicResBorrowMutReturn π_l π_src Pi_b vis ℓ Α_c β₀ β_l β_b β'_l τ_f τ_b_0 τ_b τ_p τs τs'
       v_c v'_c v_p v_f v'_f v_src P_src Α_l hl hrb hβ₀ hwi hseq₁ _ _ hseq₂ hβ' hv'f hw =>
       subst hβ' hv'f
@@ -613,7 +670,7 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       have hA₁ := hseq₁.anchorList_eq
       have hA₂ := hseq₂.anchorList_eq
       simp only [Value.anchorList] at ha hA₁ hA₂
-      refine .single hl hw ?_ ?_ ?_ ?_ ?_
+      refine .single hl hw ?_ ?_ ?_ ?_
       · cases vis <;> simp [Value.hidden, hseq₂.hidden_eq, hseq₁.hidden_eq, hh]
       · cases vis <;> simpa [Value.anchorList, Value.folds, hA₁, hA₂] using ha
       · cases vis
@@ -623,24 +680,20 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
           rcases BC.LftCtx.endLft_cases Ξ (some β_l) with h | h <;>
             simp only [Value.toBC, hto, h] <;> bcsub
       · intro _ hc
-        have hc' := hseq₂.anchors.1 (hseq₁.anchors.1 (hwi.anchorsDead trivial hc))
+        have hc' := hseq₂.anchors (hseq₁.anchors (hwi.anchorsDead trivial hc))
         cases vis <;> simpa [Value.AnchorsDead] using hc'
-      · intro hc
-        have hc' := hseq₂.anchors.2 (hseq₁.anchors.2
-          (hwi.anchorsContained hrb trivial (fun _ _ => trivial) hc.2))
-        cases vis <;> simpa [Value.AnchorsContained] using hc'
   | cyclicResBorrowKeep hr _ _ hw =>
-      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial) (fun _ => trivial)
+      exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
       subst hα hβ
-      refine .single hr hw rfl (.refl _) ?_ (fun _ => id) id
+      refine .single hr hw rfl (.refl _) ?_ (fun _ => id)
       rcases BC.LftCtx.endLft_cases Ξ α with h | h <;> rw [h] <;>
         rcases BC.LftCtx.endLft_cases Ξ β with h' | h' <;> rw [h'] <;> bcsub
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr _ _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases res <;> cases vis <;> bcsub) (fun _ => id) id
+      exact .single hr hw rfl (.refl _) (by cases res <;> cases vis <;> bcsub) (fun _ => id)
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
-      refine .single hr hw rfl (.refl _) ?_ (fun _ => id) id
+      refine .single hr hw rfl (.refl _) ?_ (fun _ => id)
       rcases BC.LftCtx.endLft_cases Ξ α with h | h <;> rw [h] <;>
         rcases BC.LftCtx.endLft_cases Ξ β with h' | h' <;> rw [h'] <;> bcsub
   | enlargeCyclicSets h => exact .of_cyclicSetsEq h.cyclicSetsEq
@@ -650,10 +703,12 @@ theorem DirectReorgEnd.hidden_perm {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lft
     (hstep : DirectReorgEnd D Δ Ξ Ω Ω') : Ω'.hidden.Perm Ω.hidden :=
   (DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hstep).perm
 
-/-- A step keeping the hidden list up to a permutation keeps `hidden_wf_end`. -/
+/-- A step keeping the hidden list up to a permutation and the contained fold anchors keeps
+    `hidden_wf_end`. -/
 theorem Env.HiddenEndStep.hiddenWfEnd {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (h : Env.HiddenWfEnd Γ Alpha Ω)
-    (hs : Env.HiddenEndStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω') :
+    (hs : Env.HiddenEndStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω')
+    (hc : Env.ContainedStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω') :
     (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧ Env.HiddenWfEnd Γ Alpha Ω' := by
   have hmem : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun _ => hs.perm.mem_iff
   obtain ⟨hnd, hdisj, hnamed, hanc, hcont⟩ := h
@@ -672,25 +727,7 @@ theorem Env.HiddenEndStep.hiddenWfEnd {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff)]
     exact hs.anchors hanc hcont
   · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff)]
-    exact hs.contained hcont
-
-/-- The runtime steps of `Reorg-EndLifetimes`, run in `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`, keep the
-    hidden lifetimes (as a set) and `hidden_wf_end(Γ, Α, Ω)`, whose fold anchors live in
-    `kill(Γ, Α)^Ω`. -/
-theorem Env.HiddenWfEnd.reorgEnd_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hstep : ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω')
-    (h : Env.HiddenWfEnd Γ Alpha Ω) :
-    (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧ Env.HiddenWfEnd Γ Alpha Ω' := by
-  induction hstep with
-  | refl => exact ⟨fun _ => Iff.rfl, h⟩
-  | tail _ hlast ih =>
-      obtain ⟨hmem₁, h₁⟩ := ih
-      have hK : ∀ x, x ∈ (Env.hctx (Γ.killSet Alpha) _).live ↔
-          x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live := fun x => by
-        rw [Env.hctx_live_iff, BC.LftCtx.extend_nil_congr (Γ.killSet Alpha) hmem₁]
-      obtain ⟨hmem₂, h₂⟩ := (DirectReorgEnd.hiddenEndStep hK hlast).hiddenWfEnd h₁
-      exact ⟨fun a => (hmem₂ a).trans (hmem₁ a), h₂⟩
+    exact hc hanc hcont
 
 /-- **P5.** A step keeping the hidden lifetimes and the anchor pairs up to permutation keeps
     `Γ^Ω`. -/

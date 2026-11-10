@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.BC.Proofs.SymbolsEnding
 public import BorrowCheck.BC.Proofs.SymbolsCompat
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FoldPassFramed
 
 
 /-!
@@ -341,13 +342,14 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       ∃ Ω₁, Reorg D Δ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ ∧
         Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
         Env.DeadVisiblePinnedP A Ω₁ ∧ Ω₁.hidden = Ω.hidden ∧
-        ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := by
+        (∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors) ∧
+        Call.Env.FoldPassFramed Ω Ω₁ ∧ Ω₁.outFrames = Ω.outFrames := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro Ω hn hinv hend
   by_cases hdone : Env.DeadVisiblePinnedP A Ω
-  · exact ⟨Ω, .refl, hinv, rfl, hdone, rfl, fun _ => Iff.rfl⟩
+  · exact ⟨Ω, .refl, hinv, rfl, hdone, rfl, fun _ => Iff.rfl, .refl _, rfl⟩
   · simp only [Env.DeadVisiblePinnedP, not_forall, not_not] at hdone
     obtain ⟨π, ℓ, α₀, τ_p_0, τ_p, v_c, hr, hvis, hcur, hγ⟩ := hdone
     obtain ⟨x, root, hget, hva⟩ := hvis
@@ -403,9 +405,13 @@ theorem fold_hide_pins_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
     have hhid₁ : (Ω.update π.pos out).hidden = Ω.hidden :=
       EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
     have hanc₁ := hw.anchors_iff_of_folds hr (by simp [Value.folds])
-    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hdvp, hhid₂, hanc₂⟩ :=
+    have hfr₁ : Call.Env.FoldPassFramed Ω (Ω.update π.pos out) :=
+      Call.Env.FoldPassFramed.of_write hget hrr hwv (fun h => absurd hlt (by omega))
+        (Value.VisibleAlong.var_not_mem _ hva) (fun _ _ _ h => Read.pinned_var h)
+    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hdvp, hhid₂, hanc₂, hfr₂, hout₂⟩ :=
       ih _ (hn ▸ hlt') _ rfl hinv₁ (hto₁ ▸ hend)
     exact ⟨Ω₁, hr₁.trans hr₂, hinv₂, hto₂.trans hto₁, hdvp, hhid₂.trans hhid₁,
-      fun p => (hanc₂ p).trans (hanc₁ p)⟩
+      fun p => (hanc₂ p).trans (hanc₁ p), hfr₁.trans hfr₂,
+      hout₂.trans (Env.outFrames_update_of_lt Ω _ _ hlt)⟩
 
 end BorrowCheck.LLBCA

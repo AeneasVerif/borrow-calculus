@@ -74,7 +74,7 @@ theorem DirectRefine.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
       Ω.bindings Ω'.bindings := by
   cases h with
-  | physical hlook _ _ hcheck hw =>
+  | physical hlook _ _ _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact CheckBinding.forall₂_hidden hcheck
   | initial hlook _ _ _ _ hcheck hw =>
@@ -176,7 +176,7 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
   exact FrameTransport.dropDeadHidden Ω.outFrames
 
 theorem reorganization_endLifetimes_frameTransport_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -185,18 +185,20 @@ theorem reorganization_endLifetimes_frameTransport_of
       (Env.hctx (Γ.killSet Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
+          → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
+    Env.EndPinsExitCarry.of_alias hR1'
 
 theorem reorganization_endLifetimes_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -210,9 +212,11 @@ theorem reorganization_endLifetimes_frameTransport
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
+          → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
+    (Endable.visibleHiddenProtIfHard (Env.SimInvariant.endable_of_toBC
+      (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall))
 
 end BorrowCheck.LLBCA.Call

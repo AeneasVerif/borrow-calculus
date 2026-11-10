@@ -155,6 +155,65 @@ theorem Values.anchorsHidden_eraseTypes :
         Values.anchorsHidden_eraseTypes vs]
 end
 
+mutual
+theorem Value.anchorsDead_eraseTypes (Γ : BC.LftCtx) :
+    ∀ v : Value, v.eraseTypes.AnchorsDead Γ ↔ v.AnchorsDead Γ
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .bot (some _) _
+  | .fnPtr .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .activatedResBorrow ..
+  | .activatedResLoan .. | .adt _ _ false _ _ _ _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsDead]
+  | .mutBorrow _ _ _ _ _ c | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ c | .box c
+  | .ifThenElse _ _ c _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsDead, Value.anchorsDead_eraseTypes Γ c]
+  | .tuple vs | .adt _ _ true _ _ vs _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsDead, Values.anchorsDead_eraseTypes Γ vs]
+
+theorem Values.anchorsDead_eraseTypes (Γ : BC.LftCtx) :
+    ∀ vs : List Value, Values.AnchorsDead Γ (Values.eraseTypes vs) ↔ Values.AnchorsDead Γ vs
+  | [] => Iff.rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.AnchorsDead, Value.anchorsDead_eraseTypes Γ v,
+        Values.anchorsDead_eraseTypes Γ vs]
+end
+
+mutual
+theorem Value.anchorsContained_eraseTypes (Γ : BC.LftCtx) :
+    ∀ v : Value, v.eraseTypes.AnchorsContained Γ ↔ v.AnchorsContained Γ
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _
+  | .fnPtr .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .activatedResBorrow ..
+  | .activatedResLoan .. | .adt _ _ false _ _ _ _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsContained]
+  | .fakeMutLoan _ c | .shrLoan _ _ _ c | .box c | .ifThenElse _ _ c _ _ | .bot (some c) _ => by
+      simp only [Value.eraseTypes, Value.AnchorsContained, Value.anchorsContained_eraseTypes Γ c]
+  | .mutBorrow _ α₀ _ _ _ c | .virtualMutLoan α₀ _ c _ _ | .resLoan _ _ α₀ _ _ c _ _ _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsContained,
+        Value.anchorsDead_eraseTypes (Γ.kill (some α₀)) c, Value.anchorsContained_eraseTypes Γ c]
+  | .cyclicResLoan _ _ _ _ _ _ _ c => by
+      simp only [Value.eraseTypes, Value.AnchorsContained, Value.anchorsDead_eraseTypes Γ c,
+        Value.anchorsContained_eraseTypes Γ c]
+  | .tuple vs | .adt _ _ true _ _ vs _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsContained, Values.anchorsContained_eraseTypes Γ vs]
+
+theorem Values.anchorsContained_eraseTypes (Γ : BC.LftCtx) :
+    ∀ vs : List Value,
+      Values.AnchorsContained Γ (Values.eraseTypes vs) ↔ Values.AnchorsContained Γ vs
+  | [] => Iff.rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.AnchorsContained, Value.anchorsContained_eraseTypes Γ v,
+        Values.anchorsContained_eraseTypes Γ vs]
+end
+
+/-- Two values with the same erasure keep each other's dead and contained fold anchors. -/
+theorem Value.acKept_of_eraseTypes {v w : Value} (h : w.eraseTypes = v.eraseTypes) :
+    v.ACKept w := fun {Γa} hd =>
+  ⟨(Value.anchorsDead_eraseTypes Γa w).1
+      (h ▸ (Value.anchorsDead_eraseTypes Γa v).2 hd),
+    fun hc => (Value.anchorsContained_eraseTypes Γa w).1
+      (h ▸ (Value.anchorsContained_eraseTypes Γa v).2 hc)⟩
+
 theorem Value.eraseTypes_eq_var {v : Value} {n : String} {x : Value}
     (h : v.eraseTypes = .var n x) : v = .var n x := by
   cases v with
@@ -732,17 +791,71 @@ private theorem forall_mem_snoc {P : BC.Value → Prop} {τs : List BC.Value} {b
   · rw [List.mem_singleton.mp h]
     exact hb
 
+/-- Proof-only: every node read in `w` is read at the same path in `v`, with a layout-equivalent
+    BC view (`reports/bc3-hcs-design-v17.md` R19.2: the stored types of a restored value are
+    layout-equivalent to the source's). -/
+def Value.PathLE (D : BC.DeclCtx) (v w : Value) : Prop :=
+  ∀ P x', Read w P x' → ∃ x, Read v P x ∧ BC.Value.LayoutEquivalent D x.toBC x'.toBC
+
+/-- Proof-only: the children of `v` and `w` are related by `Value.PathLE`. -/
+def Value.ChildLE (D : BC.DeclCtx) (v w : Value) : Prop :=
+  ∀ e, Option.Rel (Value.PathLE D) (v.childAt e) (w.childAt e)
+
+theorem Value.PathLE.refl (D : BC.DeclCtx) (v : Value) : Value.PathLE D v v :=
+  fun _ x' h => ⟨x', h, .refl rfl⟩
+
+theorem Value.ChildLE.refl (D : BC.DeclCtx) (v : Value) : Value.ChildLE D v v := fun e => by
+  cases v.childAt e with
+  | none => exact .none
+  | some c => exact .some (Value.PathLE.refl D c)
+
+/-- `Value.PathLE` from the views and the children. -/
+theorem Value.PathLE.of_childLE {D : BC.DeclCtx} {v w : Value}
+    (hr : BC.Value.LayoutEquivalent D v.toBC w.toBC) (hc : Value.ChildLE D v w) :
+    Value.PathLE D v w := by
+  intro P x' h
+  cases P with
+  | nil =>
+      obtain rfl := Read.det h (.base rfl rfl)
+      exact ⟨v, .base rfl rfl, hr⟩
+  | cons e P =>
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp h
+      have hrel := hc e
+      rw [hc'] at hrel
+      cases hv : v.childAt e with
+      | none =>
+          rw [hv] at hrel
+          cases hrel
+      | some c =>
+          rw [hv] at hrel
+          cases hrel with
+          | some hpl =>
+              obtain ⟨x, hx, hle⟩ := hpl P x' hr'
+              exact ⟨x, Read.cons_iff.mpr ⟨c, hv, hx⟩, hle⟩
+
+theorem Value.PathLE.of_le {D : BC.DeclCtx} {c w : Value} {u : BC.Value}
+    (hle : BC.Value.LayoutEquivalent D c.toBC u) (hto : w.toBC = u) (hch : Value.ChildLE D c w) :
+    Value.PathLE D c w := by
+  subst hto
+  exact Value.PathLE.of_childLE hle hch
+
+theorem Value.ChildLE.of_childAt_eq {D : BC.DeclCtx} {v w : Value}
+    (h : ∀ e, w.childAt e = v.childAt e) : Value.ChildLE D v w := fun e => by
+  rw [h e]
+  exact Value.ChildLE.refl D v e
+
 /-- Proof-only: `w` is `v` with its view restored to `u`: an LLBCα subtype of `v` at every loan
-    set, of view `u`, valid, and equal to `v` up to its stored BC types. -/
+    set, of view `u`, valid, equal to `v` up to its stored BC types, which are layout-equivalent
+    to `v`'s (`Value.ChildLE`). -/
 def Value.Relaid (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet) (v : Value)
     (u : BC.Value) (w : Value) : Prop :=
   (∀ Λ, Subtype D Δ Γ Α Λ v w) ∧ w.toBC = u ∧ w.AllValidLifetimes Γ ∧
-    w.eraseTypes = v.eraseTypes
+    w.eraseTypes = v.eraseTypes ∧ Value.ChildLE D v w
 
 theorem Value.Relaid.keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v : Value} {u : BC.Value} (hu : u = v.toBC) (hval : v.AllValidLifetimes Γ) :
     Value.Relaid D Δ Γ Α v u v :=
-  ⟨fun _ => .refl rfl, hu.symm, hval, rfl⟩
+  ⟨fun _ => .refl rfl, hu.symm, hval, rfl, Value.ChildLE.refl D v⟩
 
 /-- **Restoring the layout annotations of a value.** A well-formed valid value whose view is
     layout-equivalent to `u` is related to a value of view `u` (`Value.Relaid`). -/
@@ -784,7 +897,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           obtain ⟨ws, hlenw, hws⟩ := exists_list_of_index hex
           refine ⟨.tuple ws, fun Λ => .tuple rfl rfl hlenw.symm fun i hi =>
               (hws i (hlenw ▸ hi)).1 _, ?_,
-            Values.allValidLifetimes_of_get fun i hi => (hws i hi).2.2.1, ?_⟩
+            Values.allValidLifetimes_of_get fun i hi => (hws i hi).2.2.1, ?_, ?_⟩
           · simp only [Value.toBC, BC.Value.tuple.injEq]
             apply List.ext_getElem (by simp only [List.length_map, hlenw, hlen'])
             intro i h₁ h₂
@@ -794,7 +907,20 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             apply List.ext_getElem (by simp only [List.length_map, hlenw])
             intro i h₁ h₂
             simp only [List.getElem_map]
-            exact (hws i (by simpa only [List.length_map] using h₁)).2.2.2
+            exact (hws i (by simpa only [List.length_map] using h₁)).2.2.2.1
+          · intro e
+            cases e with
+            | field i =>
+                show Option.Rel _ vs[i]? ws[i]?
+                by_cases hi : i < ws.length
+                · have hi' : i < vs.length := hlenw ▸ hi
+                  rw [List.getElem?_eq_getElem hi', List.getElem?_eq_getElem hi]
+                  have hli := hs i (by simpa only [List.length_map] using hi')
+                  simp only [List.getElem_map] at hli
+                  exact .some (Value.PathLE.of_le hli (hws i hi).2.1 (hws i hi).2.2.2.2)
+                · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+                  exact .none
+            | _ => exact .none
       | mutLoan vis ℓ α₀ α τ_f τs =>
           obtain ⟨hα, hdead, hseq, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -807,7 +933,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
             refine ⟨fun Λ => .mutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
-                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
+                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -824,14 +951,18 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           obtain ⟨-, -, -, hwfc, hwfp⟩ := hwf
           simp only [Value.toBC] at hle
           obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
-          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+          obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
             ih (sizeOf c) (by simp at hsize; omega) c rfl _ c' hwfc hval.2.2.2.2 hc
           have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
           exact ⟨.mutBorrow ℓ α₀ α τ_p_0 p' w,
             fun Λ => .mutBorrow rfl rfl (BC.LftLe.refl rfl) hsub (hsw _),
             by simp only [Value.toBC, hto],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1, hvw⟩,
-            by simp only [Value.eraseTypes, hew]⟩
+            by simp only [Value.eraseTypes, hew],
+            fun e => by
+              cases e with
+              | deref => exact .some (Value.PathLE.of_le hc hto hch)
+              | _ => exact .none⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           obtain ⟨-, -, hwfp, hwfc, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -843,7 +974,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.1, hval.2.2.2.1,
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           obtain ⟨hdead, -, hseq, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -856,7 +988,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
             refine ⟨fun Λ => .cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
-                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
+                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -880,7 +1013,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               hval.2.2.2.2.1, (hc.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
           obtain ⟨-, -, -, -, hwfp, hwfc, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -892,7 +1026,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1, hval.2.2.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | virtualMutLoan α₀ α c τ_f τs =>
           obtain ⟨-, -, hty, hseq, hforget, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -906,14 +1041,19 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC, latestFuture_snoc],
             ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
               forall_mem_snoc hval.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | fakeMutLoan α c =>
           simp only [Value.toBC] at hle
           obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
-          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+          obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
             ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwf hval.2 hb
           exact ⟨.fakeMutLoan α w, fun Λ => .fakeMutLoan rfl rfl (BC.LftLe.refl rfl) (hsw _),
-            by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩, by simp only [Value.eraseTypes, hew]⟩
+            by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩, by simp only [Value.eraseTypes, hew],
+                                                           fun e => by
+                                                             cases e with
+                                                             | loan => exact .some (Value.PathLE.of_le hb hto hch)
+                                                             | _ => exact .none⟩
       | shrLoan vis ℓ α c =>
           obtain ⟨hhide, hwfc⟩ := hwf
           have hguard : vis = false → BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ := by
@@ -925,20 +1065,28 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           | true =>
               simp only [Value.toBC] at hle
               obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_shrLoan hle
-              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+              obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
                 ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwfc hval.2 hb
               exact ⟨.shrLoan true ℓ α w,
                 fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) hguard (hsw _),
                 by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩,
-                by simp only [Value.eraseTypes, hew]⟩
+                by simp only [Value.eraseTypes, hew],
+                fun e => by
+                  cases e with
+                  | loan => exact .some (Value.PathLE.of_le hb hto hch)
+                  | _ => exact .none⟩
           | false =>
               simp only [Value.toBC] at hle
-              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+              obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
                 ih (sizeOf c) (by simp at hsize; omega) c rfl _ u hwfc hval.2 hle
               exact ⟨.shrLoan false ℓ α w,
                 fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) hguard (hsw _),
                 by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩,
-                by simp only [Value.eraseTypes, hew]⟩
+                by simp only [Value.eraseTypes, hew],
+                fun e => by
+                  cases e with
+                  | loan => exact .some (Value.PathLE.of_le hle hto hch)
+                  | _ => exact .none⟩
       | shrBorrow ℓ α₀ τ₀ α τ =>
           obtain ⟨-, -, -, hwft⟩ := hwf
           simp only [Value.toBC] at hle
@@ -948,7 +1096,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             fun Λ => .shrBorrow rfl rfl (BC.LftLe.refl rfl) hsub,
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hb.allValidLifetimes Γ).mp hval.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | deadShrBorrow α τ₀ τ =>
           obtain ⟨-, hwft, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -958,7 +1107,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             fun Λ => .deadShrBorrow rfl rfl (BC.LftLe.refl rfl) hsub,
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, (hb.allValidLifetimes Γ).mp hval.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
           obtain ⟨-, -, -, hdead, hseq, -, -, hwfp, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwfp hwfs
@@ -977,7 +1127,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
               (List.prefix_append _ _) (hseq.snoc hsb) hsf hdead, rfl,
               ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1, hval.2.2.2.2.2.1,
                 (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2.2.1,
-                forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+                forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
+                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
           cases res with
           | true =>
               simp only [Value.toBC] at hle
@@ -1006,7 +1157,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               (hf.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           obtain ⟨-, -, -, -, hseq, hwff, hwfp, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwfp hwfs
@@ -1023,7 +1175,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC, latestFuture_snoc],
             ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, (hf.allValidLifetimes Γ).mp hval.2.2.2.2.1,
               hval.2.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs =>
           obtain ⟨-, -, -, hwfc, -, -, hseq, hres, hvis, hwfp, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -1033,7 +1186,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           | true =>
               simp only [Value.toBC] at hle
               obtain ⟨p', c', b, rfl, hp, hc, hb⟩ := BC.Value.LayoutEquivalent.inv_resLoan hle
-              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+              obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
                 ih (sizeOf c) (by simp at hsize; omega) c rfl _ c' hwfc hval.2.2.2.2.1 hc
               have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅
                 .regular).2
@@ -1047,7 +1200,11 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hvw,
                   (hp.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2.1,
                   forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-                by simp only [Value.eraseTypes, hew]⟩
+                by simp only [Value.eraseTypes, hew],
+                fun e => by
+                  cases e with
+                  | loan => exact .some (Value.PathLE.of_le hc hto hch)
+                  | _ => exact .none⟩
           | false =>
               have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp (.refl rfl)).2 Γ ∅
                 .regular).1
@@ -1064,7 +1221,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1,
                     hval.2.2.2.2.2.1, hval.2.2.2.2.2.2.1,
                     forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-                  rfl⟩
+                  rfl, Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
               cases vis with
               | true =>
                   simp only [Value.toBC] at hle
@@ -1093,7 +1250,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1,
               (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c =>
           obtain ⟨-, hdead, hseq, -, -, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -1107,7 +1265,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             refine ⟨fun Λ => .cyclicResLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
                 hval.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-              rfl⟩
+              rfl, Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -1123,10 +1281,14 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
       | box c =>
           simp only [Value.toBC] at hle
           obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_box hle
-          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+          obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
             ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwf hval hb
           exact ⟨.box w, fun Λ => .box rfl rfl (hsw _), by simp only [Value.toBC, hto], hvw,
-            by simp only [Value.eraseTypes, hew]⟩
+            by simp only [Value.eraseTypes, hew],
+            fun e => by
+              cases e with
+              | deref => exact .some (Value.PathLE.of_le hb hto hch)
+              | _ => exact .none⟩
       | adt T k cons αs τs vs ηs ζ φ =>
           obtain ⟨T_d, hT, hconsNone, hαlen, hτlen, hk, hconsT, hconsF, hvslen, hcompat, hhas,
             hwfs, hwfτs⟩ := hwf
@@ -1156,7 +1318,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun Λ => .adt rfl rfl hconsNone hconsNone hlτ hcτ (fun _ _ _ _ h => nomatch h)
                   (fun h => absurd rfl h) rfl rfl (fun h => absurd rfl h) hlenf.symm
                   (fun i hi => (hfs i (hlenf ▸ hi)).1 _) (fun h => nomatch h), ?_,
-                ⟨hval.1, Values.allValidLifetimes_of_get fun i hi => (hfs i hi).2.2.1⟩, ?_⟩
+                ⟨hval.1, Values.allValidLifetimes_of_get fun i hi => (hfs i hi).2.2.1⟩, ?_, ?_⟩
               · simp only [Value.toBC, BC.Value.cons.injEq, true_and]
                 apply List.ext_getElem (by simp only [List.length_map, hlenf, hlen'])
                 intro i h₁ h₂
@@ -1167,7 +1329,20 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 apply List.ext_getElem (by simp only [List.length_map, hlenf])
                 intro i h₁ h₂
                 simp only [List.getElem_map]
-                exact (hfs i (by simpa only [List.length_map] using h₁)).2.2.2
+                exact (hfs i (by simpa only [List.length_map] using h₁)).2.2.2.1
+              · intro e
+                cases e with
+                | field i =>
+                    show Option.Rel _ vs[i]? fs[i]?
+                    by_cases hi : i < fs.length
+                    · have hi' : i < vs.length := hlenf ▸ hi
+                      rw [List.getElem?_eq_getElem hi', List.getElem?_eq_getElem hi]
+                      have hli := hs i (by simpa only [List.length_map] using hi')
+                      simp only [List.getElem_map] at hli
+                      exact .some (Value.PathLE.of_le hli (hfs i hi).2.1 (hfs i hi).2.2.2.2)
+                    · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+                      exact .none
+                | _ => exact .none
           | false =>
               obtain ⟨⟨αs', θ'⟩, rfl⟩ := Option.ne_none_iff_exists'.mp
                 (fun h => Bool.false_ne_true (hconsNone.mpr h))
@@ -1218,7 +1393,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   (fun _ => ⟨T_d, αs', θ', rfl, fun h => absurd h (by decide), hT,
                     (hαlen αs' θ' rfl).1, hk, (hconsF rfl).1, hfield⟩),
                 by simp only [Value.toBC], ⟨hval.1, fun τ hτ => ?_, hval.2.2.1, hval.2.2.2⟩,
-                by simp only [Value.eraseTypes]⟩
+                by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
               obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
               exact ((hs j (hlen ▸ hj)).allValidLifetimes Γ).mp
                 (hval.2.1 _ (List.getElem_mem _))
@@ -1232,12 +1408,14 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           cases o with
           | none =>
               exact ⟨.bot none b, fun Λ => .botBotEmpty rfl rfl hcompat,
-                by simp only [Value.toBC], trivial, by simp only [Value.eraseTypes]⟩
+                by simp only [Value.toBC], trivial, by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
           | some c =>
               obtain ⟨hforget, hct, -, -⟩ := hwf
               exact ⟨.bot (some c) b, fun Λ => .botBotValue rfl rfl hcompat (.refl rfl) hforget
                   (BC.Compat.trans hct hcompat),
-                by simp only [Value.toBC], hval, by simp only [Value.eraseTypes]⟩
+                by simp only [Value.toBC], hval, by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
           obtain ⟨f_d, -, -, n₀, C₀, τs_fn, τ'', -, -, hwffn, -, -, -, -, -, -, -, -,
             m, C, τs', τ', rfl⟩ := hwf
@@ -1247,32 +1425,41 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           exact ⟨.fnPtr f τs (.fnPtr m C ts' t') τ_fn_0,
             fun Λ => .fnPtr rfl rfl rfl hsub, by simp only [Value.toBC],
             ⟨hval.1, (hle.allValidLifetimes Γ).mp hval.2.1, hval.2.2⟩,
-            by simp only [Value.eraseTypes]⟩
+            by simp only [Value.eraseTypes],
+            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
       | ifThenElse s b c τ_i_0 τ =>
           obtain ⟨hwfc, hwft, -⟩ := hwf
           cases b with
           | true =>
               simp only [Value.toBC] at hle
               obtain ⟨x, y, rfl, hx, hy⟩ := BC.Value.LayoutEquivalent.inv_ifThenElse hle
-              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+              obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
                 ih (sizeOf c) (by simp at hsize; omega) c rfl _ x hwfc hval.1 hx
               have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hy).2 Γ Α
                 .regular).1
               exact ⟨.ifThenElse s true w τ_i_0 y, fun Λ => .ifThenElse rfl rfl (hsw _) hsub,
                 by simp only [Value.toBC, hto, if_true],
                 ⟨hvw, hval.2.1, (hy.allValidLifetimes Γ).mp hval.2.2⟩,
-                by simp only [Value.eraseTypes, hew]⟩
+                by simp only [Value.eraseTypes, hew],
+                fun e => by
+                  cases e with
+                  | ifThenElse => exact .some (Value.PathLE.of_le hx hto hch)
+                  | _ => exact .none⟩
           | false =>
               simp only [Value.toBC] at hle
               obtain ⟨x, y, rfl, hx, hy⟩ := BC.Value.LayoutEquivalent.inv_ifThenElse hle
-              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+              obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
                 ih (sizeOf c) (by simp at hsize; omega) c rfl _ y hwfc hval.1 hy
               have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hx).2 Γ Α
                 .regular).1
               exact ⟨.ifThenElse s false w τ_i_0 x, fun Λ => .ifThenElse rfl rfl (hsw _) hsub,
                 by simp only [Value.toBC, hto]; rfl,
                 ⟨hvw, hval.2.1, (hx.allValidLifetimes Γ).mp hval.2.2⟩,
-                by simp only [Value.eraseTypes, hew]⟩
+                by simp only [Value.eraseTypes, hew],
+                fun e => by
+                  cases e with
+                  | ifThenElse => exact .some (Value.PathLE.of_le hy hto hch)
+                  | _ => exact .none⟩
 
 /-- **A value retargeted to a layout-equivalent view.** Everything a binding retargeting asks of
     its target, in the strict mode, together with the facts the retargeting keeps: initial
@@ -1287,15 +1474,16 @@ theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       t.SharedBorrowLinked D Δ Γ Ω ∧ t.initLfts = v.initLfts ∧ t.hidden = v.hidden ∧
       (v.AnchorsHidden → t.AnchorsHidden) ∧
       (∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x)) ∧
-      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ t = w.strictView := by
-  obtain ⟨w, hs, hto, hvw, hew⟩ := Value.relayout hD v Α u hwf hval hle
+      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ t = w.strictView ∧ Value.PathLE D v w := by
+  obtain ⟨w, hs, hto, hvw, hew, hch⟩ := Value.relayout hD v Α u hwf hval hle
   have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅) hHL
   obtain ⟨hstrict, hsv⟩ := Value.strictify hD hwP hvw ((hs ∅).strictIslands hwf.strictIslands)
   have hsub : ∀ Λ, Subtype D Δ Γ Α Λ v w.strictView :=
     fun Λ => .transRule (hs Λ) (hsv (Λ ∪ v.loanSet))
   obtain ⟨hmb', hsb'⟩ := (hsub ∅).linked hmb hsb
   refine ⟨w.strictView, hsub, (Value.strictView_toBC w).trans hto, Value.strictView_allLive hvw,
-    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_, w, hew, rfl⟩
+    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_, w, hew, rfl,
+    Value.PathLE.of_le hle hto hch⟩
   · rw [Value.initLfts_strictView, ← Value.initLfts_eraseTypes w, hew,
       Value.initLfts_eraseTypes]
   · rw [Value.hidden_strictView, ← Value.hidden_eraseTypes w, hew, Value.hidden_eraseTypes]

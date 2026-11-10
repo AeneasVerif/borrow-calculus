@@ -1441,7 +1441,7 @@ private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
     hwfv,
     hwfv.mutLoanLinked (hD := hwf.declsWf),
     hwf.mutBorrowLinked_hctx_of_envRead hread,
-    hwf.sharedBorrowLinked_hctx_of_envRead hread⟩
+    hwf.sharedBorrowLinked_hctx_of_envRead hread, Value.ACKept.refl _⟩
 
 private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
@@ -1489,7 +1489,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes (Env.hctx Γ Ω) out)
     (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) (hac : old.ACKept out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
   let pre := Ω.bindings.take i
@@ -1506,7 +1506,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
   have htargetRel :
       BindingRetargets D Δ Γ Ω (b, old) (b, out) := by
     exact ⟨rfl, fun hAnon _ => hforget hAnon, hsub, halOut, hwfOut,
-      hwfOut.mutLoanLinked (hD := hwf.declsWf), hmutOut, hsharedOut⟩
+      hwfOut.mutLoanLinked (hD := hwf.declsWf), hmutOut, hsharedOut, hac⟩
   have htail :
       RetargetedBindings D Δ Γ Ω
         (Ω.loanSet ∪ out.loanSet) tail tail := by
@@ -1591,10 +1591,10 @@ theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes (Env.hctx Γ Ω) out)
     (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) (hac : old.ACKept out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
-  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut
+  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut hac
   intro hAnon
   rw [hb] at hAnon
   cases hAnon
@@ -1620,6 +1620,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hal_l : Value.AllValidLifetimes (Env.hctx Γ Ω) v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hac_l : v_a.ACKept v_l)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1694,6 +1695,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               hshared_l
           exact RetargetedBindings.updateNamed hwf hget hb
             hrootSub halOut hwfOut hmutOut hsharedOut
+            (hwriteValue.acKept hreadA.toRead hnoBot hac_l)
 
 theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -1716,6 +1718,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hal_l : Value.AllValidLifetimes (Env.hctx Γ Ω) v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hac_l : v_a.ACKept v_l)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1792,6 +1795,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
           have hbindings :=
             RetargetedBindings.updateNamed hwf hget hb
               hrootSub halOut hwfOut hmutOut hsharedOut
+              (hwriteValue.acKept hreadA.toRead hnoBot hac_l)
           have hhidΩ : (Ω.update i out).hidden = Ω.hidden :=
             EnvWrite.hidden_eq (.base hlook hwriteValue rfl) (EnvRead.base hlook hreadA.toRead)
               (by simpa only [Value.hidden] using hhid_l)

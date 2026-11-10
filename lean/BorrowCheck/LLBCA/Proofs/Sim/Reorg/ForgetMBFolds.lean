@@ -347,7 +347,7 @@ theorem ForgetRel.foldValue (hLC : ForgetLeafClosed Leaf) {ΓL : BC.LftCtx} {ζ 
     (h : ForgetRel D Δ Γk Leaf w u) (hf : BC.Fold D Δ.toBC Γk γs u u')
     (hle : BC.Ctx.Le Γk (ΓL.kill ζ))
     (hleaf : ∀ T n x τs vs ηs ζ' φ, Leaf (.adt T n false x τs vs ηs ζ' φ)) :
-    ∃ w', FoldValue D Δ ΓL ζ γs w w' ∧ ForgetRel D Δ Γk Leaf w' u' := by
+    ∃ w', FoldValue D Δ ΓL ζ γs w w' ∧ ForgetRel D Δ Γk Leaf w' u' ∧ w'.toBC = u' := by
   cases hf with
   | @cons T T_d n αs' τs τs' fields τf hv₀ hv₁ hT hn hlenα hlenτ hcompat hlenγ hnd hτf hlenυ
       hsub =>
@@ -368,7 +368,8 @@ theorem ForgetRel.foldValue (hLC : ForgetLeafClosed Leaf) {ΓL : BC.LftCtx} {ζ 
       rw [bind_pure_ofOpt]
     have hl := ForgetRel.leaf (D := D) (Δ := Δ) (Γk := Γk)
       (hleaf T n (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs ζ ζ.isSome)
-    rwa [he] at hl
+    rw [he] at hl
+    exact ⟨hl, he⟩
 
 /-! ### The LLBCα fold sequence -/
 
@@ -459,21 +460,23 @@ theorem forget_fold_sequence (hLC : ForgetLeafClosed Leaf)
       BC.Write τs[k] Pis[k] υs'[k] τs[k + 1])
     {v₀ : Value} (h0 : ForgetRel D Δ Γk Leaf v₀ (τs[0]'(by omega))) :
     ∃ n' Pis' γss' vs us us' vN, ForgetSteps D Δ ΓL β v₀ vN n' Pis' γss' vs us us' ∧
-      γss'.flatten = γss.flatten ∧ ForgetRel D Δ Γk Leaf vN (τs[n]'(by omega)) := by
+      γss'.flatten = γss.flatten ∧ ForgetRel D Δ Γk Leaf vN (τs[n]'(by omega)) ∧
+      ∀ u' ∈ us', ∃ υ ∈ υs', u'.toBC = υ := by
   suffices key : ∀ m (hm : m ≤ n), ∃ n' Pis' γss' vs us us' vN,
       ForgetSteps D Δ ΓL β v₀ vN n' Pis' γss' vs us us' ∧
-      γss'.flatten = (γss.take m).flatten ∧ ForgetRel D Δ Γk Leaf vN (τs[m]'(by omega)) by
-    obtain ⟨n', Pis', γss', vs, us, us', vN, h, hfl, hrel⟩ := key n le_rfl
-    refine ⟨n', Pis', γss', vs, us, us', vN, h, ?_, hrel⟩
+      γss'.flatten = (γss.take m).flatten ∧ ForgetRel D Δ Γk Leaf vN (τs[m]'(by omega)) ∧
+      ∀ u' ∈ us', ∃ υ ∈ υs', u'.toBC = υ by
+    obtain ⟨n', Pis', γss', vs, us, us', vN, h, hfl, hrel, hhd⟩ := key n le_rfl
+    refine ⟨n', Pis', γss', vs, us, us', vN, h, ?_, hrel, hhd⟩
     rw [hfl, List.take_of_length_le (by omega)]
   intro m
   induction m with
   | zero =>
       intro _
-      exact ⟨0, [], [], [v₀], [], [], v₀, ForgetSteps.nil v₀, by simp, h0⟩
+      exact ⟨0, [], [], [v₀], [], [], v₀, ForgetSteps.nil v₀, by simp, h0, by simp⟩
   | succ m ih =>
       intro hm
-      obtain ⟨n', Pis', γss', vs, us, us', vN, hs, hfl, hrel⟩ := ih (by omega)
+      obtain ⟨n', Pis', γss', vs, us, us', vN, hs, hfl, hrel, hhd⟩ := ih (by omega)
       obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps m (by omega)
       obtain ⟨w, hfpL, hrdL, hw, hwb, hkeep⟩ := hrel.focus hLC hfp hrd
       have htake : (γss.take (m + 1)).flatten = (γss.take m).flatten ++ γss[m]'(by omega) := by
@@ -481,14 +484,20 @@ theorem forget_fold_sequence (hLC : ForgetLeafClosed Leaf)
           Option.toList_some, List.flatten_append, List.flatten_singleton]
       by_cases hγ : γss[m]'(by omega) = []
       · rw [hγ] at hfold
-        refine ⟨n', Pis', γss', vs, us, us', vN, hs, ?_, hkeep _ _ (hw.skipFold hLC hfold) hwr⟩
+        refine ⟨n', Pis', γss', vs, us, us', vN, hs, ?_, hkeep _ _ (hw.skipFold hLC hfold) hwr,
+          hhd⟩
         rw [htake, hγ, List.append_nil, hfl]
-      · obtain ⟨w', hfv, hw'⟩ := hw.foldValue hLC hfold hle hleaf
+      · obtain ⟨w', hfv, hw', hto⟩ := hw.foldValue hLC hfold hle hleaf
         obtain ⟨vN', hW, hrel'⟩ := hwb w' _ _ hw' hwr
         refine ⟨n' + 1, Pis' ++ [BC.PathElems.toLLBCA Pis[m]], γss' ++ [γss[m]], vs ++ [vN'],
-          us ++ [w], us' ++ [w'], vN', hs.snoc hfpL hrdL hfv hW hγ, ?_, hrel'⟩
-        rw [htake, List.flatten_append, hfl]
-        simp
+          us ++ [w], us' ++ [w'], vN', hs.snoc hfpL hrdL hfv hW hγ, ?_, hrel', ?_⟩
+        · rw [htake, List.flatten_append, hfl]
+          simp
+        · intro u' hu'
+          rcases List.mem_append.mp hu' with hu' | hu'
+          · exact hhd u' hu'
+          · rw [List.mem_singleton.mp hu']
+            exact ⟨_, List.getElem_mem _, hto⟩
 
 /-! ### The leaves: positions of the source environment, and folded values -/
 

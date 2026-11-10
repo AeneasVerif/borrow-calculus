@@ -1038,12 +1038,20 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
               exact hal P₁ e₁ P₂ u'' hP hu'' ((Write.head_cons hW).1 _ |>.mpr hblk')
           obtain ⟨γ, hγs, hγc⟩ := hlost α₀ (hp2₀ _ ℓ α₀ α τ0 τp w hr₀ hpin₀ hah) hnp
           exact hfree γ hγs (.inr hγc)
+  have hv1 := hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn) hwf'.consHidesNothing
+  have hO₀ : Env.FksOuter D Δ (hideBase Γ γs) Ω := by
+    have h := hinv.fks2.outer
+    simpa only [Env.consAnonList_nil] using h
+  have hO : Env.FksOuter D Δ (Γ.killSet γs.toFinset) (Ω.update π.pos root') :=
+    hO₀.of_outer_eq hw.curFrame_bindings_length
+      (fun i hi => hw.bindings_getElem?_ne (by omega)) (fun a ha => (hmemH a).mpr (.inl ha))
+      hWK hfrK
+  have hheld : Env.FrozenKillStepsHeld2 D Δ (Γ.killSet γs.toFinset) 0 (Ω.update π.pos root') :=
+    .of_v1_zero hv1 (hp2'.revealLive hwf'.consHidesNothing) hO
   exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimV (hvf := hvf') ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
-    hpinK, hlinks',
-    Env.frozenKillStepsHeld_zero.mpr (hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn)
-      hwf'.consHidesNothing),
+    hpinK, hlinks', Env.frozenKillStepsHeld_zero.mpr hv1,
     horc, hac', Env.HiddenPinned2W.ofReal hp2',
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
-      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.intro⟩⟩
+      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩⟩
 
 end BorrowCheck.LLBCA

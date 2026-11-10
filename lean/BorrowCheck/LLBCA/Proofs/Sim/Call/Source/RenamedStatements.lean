@@ -256,7 +256,7 @@ private theorem Value.LayoutEquivalent.cons_right' {D : DeclCtx} {v : Value} {T 
   | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | bot hv hw | ifThenElse hv hw
   | fnPtr hv hw => cases hw
 
-private theorem Value.LayoutEquivalent.mutBorrow_right' {D : DeclCtx} {v : Value}
+theorem Value.LayoutEquivalent.mutBorrow_right' {D : DeclCtx} {v : Value}
     {α : Option LftVar} {p c : Value} (h : LayoutEquivalent D v (.mutBorrow α p c)) :
     ∃ p' c', v = .mutBorrow α p' c' ∧ LayoutEquivalent D p' p ∧ LayoutEquivalent D c' c := by
   cases h with
@@ -330,7 +330,7 @@ private theorem FoldPath.layoutEquivalent {D : DeclCtx} {τ : Value} {P : PathEl
 /-- The fold chain of Reorg-Forget-MutableBorrow, replayed from a layout-equivalent
     borrowed value: the first `m` folds, with the same paths, hidden lifetimes and folded
     types. -/
-private theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed) {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)}
     {τs υs υs' : List Value} {τ_a : Value}
     (hlenPi : Pis.length = n) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)

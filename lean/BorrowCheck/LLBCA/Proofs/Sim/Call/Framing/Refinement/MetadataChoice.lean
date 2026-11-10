@@ -257,12 +257,38 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
   have hv := Env.wellFormed_read_at hwf hr'
   exact ⟨hn.2.2, (hv.2.2.2.1.weak hD).toBCWF, hv.2.2.2.2⟩
 
+/-- **Explicit hypothesis: the End-exit pins carry the caller kill steps** (design v17,
+    Revision 18: TRUE; to be discharged by w3's `Env.KillCarry.endPinsExit`). Policy P's pins at
+    the End exit (`end_pins_framed`, i.e. `end_pins_exit`) with, in addition, `Env.KillCarry` of
+    the caller frames across them, for every tracked family `L` bounded by `F`. Under the stage-7
+    alias it is `Env.EndPinsExitCarry.of_alias`, its only remaining alias consumer. -/
+def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F : Finset Lifetime)
+    (Γ : BC.LftCtx) : Prop :=
+  ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
+    (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
+    ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
+      FrameTransport Ω.outFrames Ω₁.outFrames ∧
+      (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ F) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁
+
+/-- `Env.EndPinsExitCarry` under the stage-7 alias (`end_pins_aux`, outer frames kept). -/
+theorem Env.EndPinsExitCarry.of_alias {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {F : Finset Lifetime} {Γ : BC.LftCtx} : Env.EndPinsExitCarry D Δ Γ₀ F Γ := by
+  intro Ω hpend hpre hvars
+  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hanc, hvar⟩ := end_pins_aux _ Ω rfl hpend hpre
+  exact ⟨Ω₁, hr, hs, hto, FrameTransport.of_outFrames_eq hout,
+    binding_var_frozen_iff.mpr fun hx => binding_var_frozen_iff.mp hvars (hvar hx),
+    fun _ _ _ => Env.KillCarry.of_outFrames_eq hout (fun a ha => by rwa [hhid] at ha)
+      fun p hp => hanc.mem_iff.mpr hp⟩
+
 /-- Actual lifetime-ending realization with caller-image preservation. The BC view and the
 initial lifetimes of every named caller binding are kept by the runtime cleanup, by the metadata
 ending (chosen to keep them, `select_metadata_named_outer`) and by the functional dead-hidden
-cleanup. -/
+cleanup. The caller kill-steps are carried outside the per-depth frozen sets `Φ` of the run
+(above the base frozen set). The pin premises need R1′ when a root is not endable (`hR1'`,
+`Env.VisibleHiddenProtIfHard`, `reports/bc3-audit-r1.md` §2.4). -/
 theorem reorganization_endLifetimes_caller_framed_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -271,14 +297,16 @@ theorem reorganization_endLifetimes_caller_framed_of
       (Env.hctx (Γ.killSet Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hX : Env.EndPinsExitCarry D Δ Γ₀ Γ.frozen (Γ.endLifetimes Alpha))
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.endLifetimes Alpha) Ω' := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
+          → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' := by
   have hi := hinv.toReorgInvariantOf hgroup hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have houter : Env.OuterFrozen Γ Ω := by
@@ -311,26 +339,49 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
       BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
     fun _ hα => BC.LftDead.mem hα
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, -, hwft, hwkc, -, -⟩ :=
-    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hp'
-      (hif.pinnedLinks_endLifetimes hmetadata)
-      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosedf hmetadata)
-      (hif.anchorsContained_finish hmetadata)
-      (Env.VarPayloadsFrozen.mono hv' (fun a ha => by
-          change a ∈ (Γ.killSet Alpha).frozen
-          rw [hgroup.killSet_frozen]
-          exact hf ha))
+  /- `Env.postPhaseWrap` carries `KillCarry` only for the arrival-restricted `L` (depth `k`:
+     `Env.OuterBelowBot` on `outFrames^[k] Ω'.dropDeadHidden`), while this lemma's conclusion
+     tracks every `L ⊆ Γ.frozen` outside the per-depth frozen sets `Φ`. What is claimed instead is
+     that *some* walk carries the unrestricted implication carry. With `Φ k` the lifetimes present
+     when the frames read at depth `k` became outer (design v17 R21.1, built by `ExecutionStep`),
+     the tracked borrows of the outer frames are the arrivals: crate A's caller-born `E` of
+     `bc3-assess-g17.md` is untracked, and crate B's wrap is in the current frame. -/
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, hwkc⟩ :
+      ∃ Ω_w, Reorg D Δ (Γ.endLifetimes Alpha) Ω' (Γ.endLifetimes Alpha) Ω_w ∧
+        Env.SimInvariantPending D Δ (Γ.endLifetimes Alpha) Ω_w ∧ Ω_w.toBC = Ω'.toBC ∧
+        (∀ Γ₀ : BC.LftCtx, (∀ b ∈ Ω'.bindings, ∀ {P name w},
+            Read b.2 P (.var name w) → w.Frozen Γ₀) →
+          ∀ b ∈ Ω_w.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        (Env.EndPinPremises D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden →
+          Env.EndPinPremises D Δ (Γ.endLifetimes Alpha) Ω_w) ∧
+        FrameTransport Ω'.dropDeadHidden.outFrames Ω_w.outFrames ∧
+        ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+          Env.KillCarry D Δ L Φ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden
+            (Γ.endLifetimes Alpha) Ω_w := by
+    /- TODO(selfref): PARKED — FALSE as a Lean proposition (free `Φ`; crate C361), believed
+       TRUE for the simulation's `Φ`; known false-statement debt, to be replaced by a vetted
+       restatement (design v17 R18.5′–R24; `reports/bc3-swap-l7l8-aliases.md` Rounds 64–69).
+       U-21 (non-RL routes; proof-side plan in bc3-assess-u21.md §5 item 2:
+       fold_hidden_not_visible, outermost-⊥ wrap, NORM+PIN before wrap). Claim: the post-phase
+       wrap walk of `Env.postPhaseWrap` can be chosen so that, besides its proved conclusions used
+       here, it carries `KillCarry L Φ` from `Ω'.dropDeadHidden` for every `L ⊆ Γ.frozen`. With
+       `Φ` the per-depth sets built by `ExecutionStep` (design v17 R21.1), crate C361's `E` is
+       untracked. Caveat: `Φ` is a parameter here, constrained only by `Γ₀.frozen ⊆ Φ k`; at
+       `Φ = fun _ => Γ₀.frozen` the statement is C361's counterexample, so it is believed TRUE
+       only for the simulation's `Φ` (`reports/bc3-swap-l7l8-aliases.md` Round 66). -/
+    sorry
   have hvout := hvw Γ₀ hv'
-  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hanc₁, hv₁⟩ :=
-    end_pins_framed hpend
-      (hpreW (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata)) hvout
+  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hv₁, hkc₁⟩ :=
+    hX Ω_w hpend
+      (hpreW (hendable.endPinPremises hinv hgroup hend hchecked hif hmetadata hw' hhw' hto'
+        hR1'))
+      hvout
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
       hsteps hnone hclosedf hmetadata)
   refine ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto'), hv₁,
-    (hframe.trans hmetaFrame).trans ?_, fun L hL => ?_⟩
-  · rw [hout₁]
+    (hframe.trans hmetaFrame).trans ?_, fun L hL hΦ => ?_⟩
+  · refine FrameTransport.trans ?_ hout₁
     refine FrameTransport.trans ?_ hwft
     rw [dropDeadHidden_outFrames Ω']
     exact FrameTransport.dropDeadHidden Ω'.outFrames
@@ -339,16 +390,15 @@ theorem reorganization_endLifetimes_caller_framed_of
       hif.wellFormed.bindingsWf
     have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf.not_live
-    have hctx : Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω (Γ.killSet Alpha) Ω :=
+    have hctx : Env.KillCarry D Δ L Φ Γ Ω (Γ.killSet Alpha) Ω :=
       Env.KillCarry.of_ctxLe (BC.Ctx.Le.killSet_self Γ Alpha) hX
         fun x hx hl => by
           cases (BC.Ctx.Le.killSet_self Γ Alpha).2 x (hX x hx) with
           | mem hn => exact hn hl
-    exact ((hctx.trans (hkf L)).trans
+    exact ((hctx.trans (hkf hΦ L)).trans
       (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun k _ ha =>
         hgroup.frozen_live (hL k ha))).trans
       ((Env.KillCarry.dropDeadHidden Ω').trans
-        ((hwkc L _ hL).trans (Env.KillCarry.of_outFrames_eq hout₁
-          (fun a ha => by rwa [hhid₁] at ha) fun p hp => hanc₁.mem_iff.mpr hp)))
+        ((hwkc L hL hΦ).trans (hkc₁ L _ hL)))
 
 end BorrowCheck.LLBCA.Call

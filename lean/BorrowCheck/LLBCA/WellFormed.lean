@@ -417,7 +417,7 @@ def Values.AnchorsDead (Γ : LftCtx) : List Value → Prop
 end
 
 mutual
-/-- `anchors_contained(Γ, v)`: the fold anchors in the content of an MB, PMB or RL are dead in
+/-- `anchors_contained(Γ, v)`: the fold anchors in the content of an MB, PMB, RL or VML are dead in
     `kill(Γ, α₀)`, and those in the content of a CMB or CRL are dead in `Γ`, recursively,
     including below bottoms and in ADT fields (`doc/Proofs/llbca.typ`, § Self-referential
     values, *Contained fold anchors*). -/
@@ -432,7 +432,7 @@ def Value.AnchorsContained (Γ : LftCtx) : Value → Prop
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.AnchorsDead Γ ∧ v_c.AnchorsContained Γ
   | .pinnedMutBorrow _ α₀ _ _ _ _ v_c => v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
-  | .virtualMutLoan _ _ v _ _ => v.AnchorsContained Γ
+  | .virtualMutLoan α₀ _ v _ _ => v.AnchorsDead (Γ.kill (some α₀)) ∧ v.AnchorsContained Γ
   | .fakeMutLoan _ v => v.AnchorsContained Γ
   | .shrLoan _ _ _ v => v.AnchorsContained Γ
   | .shrBorrow .. => True

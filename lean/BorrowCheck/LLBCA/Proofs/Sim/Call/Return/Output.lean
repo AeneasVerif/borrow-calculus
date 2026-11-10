@@ -162,26 +162,30 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (fun a ha ht => hhw.not_live a ha (BC.Value.lifetimes_allLive hvalid a ht))
       hwt.toBC hc₀ ((BorrowCheck.BC.Subtype.closed_iff hwf.declsWf (htoEq ▸ hsub)).mp hc₀)
       (htoEq ▸ hsub)
-  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hresk⟩ :=
-    BorrowCheck.LLBCA.BC.Subtype.retargetValueRes hsubH (Ω := Ω) rfl
+  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hresk, hac, hff⟩ :=
+    BorrowCheck.LLBCA.BC.Subtype.retargetValueResFfk hsubH (Ω := Ω) rfl
       (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_of_envRead hread)) hwt
       (hwf.mutBorrowLinked_hctx_of_envRead hread)
       (hwf.sharedBorrowLinked_hctx_of_envRead hread) hread.loanSet_subset
       (BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftLive.hctx h) hvalid)
       hwf.declsWf (hread.hiddenLive_hctx _)
-  have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
+      (hhw.2.2.2 _ _ (List.mem_of_getElem? hget)).anchorsDead
+  have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb hac
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
     hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
-  have hinv' := hb.simInvariant_of_sim_res hwf.declsWf hinv hhid' hval hhw'
+  obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hresk
+  have hinv' := hb.simInvariant_of_sim_resOn hwf.declsWf hinv hhid' hval hhw'
     (fun x v' hp => ⟨v', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp, subset_rfl⟩)
     (Env.curFrame_bindings_length_update Ω i out)
     (Env.OuterRevealedCovered.envWrite_of_lt_hctx (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
       (.base hlook (.base rfl rfl) rfl) hi (fun a => by
-        simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk)
+        simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk) {i} hrest hder
+    (.of_curFrame (Env.curFrame_bindings_length_update Ω i out)
+      fun j hj => (Finset.mem_singleton.mp hj) ▸ hi)
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=

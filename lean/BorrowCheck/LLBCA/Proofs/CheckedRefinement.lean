@@ -64,14 +64,18 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- A subtyping of a binding of the current frame only: at an outer binding, Subtype-Adt could
       raise a field of a folded value above every forgettable view, breaking
       `outer_revealed_covered` (`reports/bc3-assess-orc-subtype.md` §2.1). The subtyping keeps
-      every unreserved reserved loan unreserved (`Value.ResKept`). -/
+      every unreserved reserved loan unreserved (`Value.ResKept`), the contained fold
+      anchors (`Value.ACKept`), and the fields of the folded values hiding a lifetime
+      (`Value.FoldFieldsKept`). -/
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
       Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v v' →
       v.ResKept v' →
+      v.ACKept v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       i < Ω.curFrame.bindings.length →
+      v.FoldFieldsKept v' →
       DirectRefine D Δ Γ Ω Ω'
   | initial : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
