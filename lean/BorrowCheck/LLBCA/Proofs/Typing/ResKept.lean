@@ -186,6 +186,83 @@ theorem Value.resKept_strictView : ∀ (v : Value), v.ResKept v.strictView := by
       | shrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
           simpa only [Value.strictView] using hr
 
+mutual
+/-- The strict view keeps the dead fold anchors. -/
+theorem Value.anchorsDead_strictView {Γa : BC.LftCtx} :
+    ∀ (v : Value), v.AnchorsDead Γa → v.strictView.AnchorsDead Γa
+  | .tuple vs, h => by
+      simp only [Value.strictView, Value.AnchorsDead] at h ⊢
+      exact Values.anchorsDead_strictView vs h
+  | .adt _ _ _ _ _ vs _ _ _, h => by
+      simp only [Value.strictView, Value.AnchorsDead] at h ⊢
+      exact ⟨h.1, Values.anchorsDead_strictView vs h.2⟩
+  | .shrLoan vis _ α c, h => by
+      cases vis <;> cases α <;> simp only [Value.strictView, Value.AnchorsDead] at h ⊢ <;>
+        exact Value.anchorsDead_strictView c h
+  | .bot w _, _ => by cases w <;> simp only [Value.strictView, Value.AnchorsDead]
+  | .mutBorrow _ _ _ _ _ c, h | .box c, h | .virtualMutLoan _ _ c _ _, h
+  | .fakeMutLoan _ c, h | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h | .ifThenElse _ _ c _ _, h => by
+      simp only [Value.strictView, Value.AnchorsDead] at h ⊢
+      exact Value.anchorsDead_strictView c h
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadMutBorrow _ _ _ _ _ (some _), _
+  | .deadShrBorrow _ _ _ none, _ | .deadShrBorrow _ _ _ (some _), _ => by
+      simp only [Value.strictView, Value.AnchorsDead]
+  | .lit .., h | .var .., h | .mutLoan .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h
+  | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h | .fnPtr .., h => by
+      simpa only [Value.strictView] using h
+
+theorem Values.anchorsDead_strictView {Γa : BC.LftCtx} :
+    ∀ (vs : List Value), Values.AnchorsDead Γa vs → Values.AnchorsDead Γa (Values.strictView vs)
+  | [], _ => trivial
+  | v :: vs, h => ⟨Value.anchorsDead_strictView v h.1, Values.anchorsDead_strictView vs h.2⟩
+end
+
+mutual
+/-- The strict view keeps the contained fold anchors. -/
+theorem Value.anchorsContained_strictView {Γa : BC.LftCtx} :
+    ∀ (v : Value), v.AnchorsContained Γa → v.strictView.AnchorsContained Γa
+  | .tuple vs, h | .adt _ _ _ _ _ vs _ _ _, h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact Values.anchorsContained_strictView vs h
+  | .shrLoan vis _ α c, h => by
+      cases vis <;> cases α <;> simp only [Value.strictView, Value.AnchorsContained] at h ⊢ <;>
+        exact Value.anchorsContained_strictView c h
+  | .bot none _, _ => by simp only [Value.strictView, Value.AnchorsContained]
+  | .bot (some c) _, h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact Value.anchorsContained_strictView c h
+  | .mutBorrow _ _ _ _ _ c, h | .virtualMutLoan _ _ c _ _, h
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact ⟨Value.anchorsDead_strictView c h.1, Value.anchorsContained_strictView c h.2⟩
+  | .box c, h | .fakeMutLoan _ c, h | .activatedResLoan _ _ _ _ _ c, h
+  | .activatedResBorrow _ _ _ _ c, h | .ifThenElse _ _ c _ _, h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact Value.anchorsContained_strictView c h
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadShrBorrow _ _ _ none, _ => by
+      simp only [Value.strictView, Value.AnchorsContained]
+  | .deadMutBorrow _ _ _ _ _ (some c), h | .deadShrBorrow _ _ _ (some c), h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact Value.anchorsContained_strictView c h
+  | .lit .., h | .var .., h | .mutLoan .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h
+  | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h | .fnPtr .., h => by
+      simpa only [Value.strictView] using h
+
+theorem Values.anchorsContained_strictView {Γa : BC.LftCtx} :
+    ∀ (vs : List Value), Values.AnchorsContained Γa vs →
+      Values.AnchorsContained Γa (Values.strictView vs)
+  | [], _ => trivial
+  | v :: vs, h =>
+      ⟨Value.anchorsContained_strictView v h.1, Values.anchorsContained_strictView vs h.2⟩
+end
+
+/-- The strict view keeps the dead and contained fold anchors. -/
+theorem Value.acKept_strictView (v : Value) : v.ACKept v.strictView := fun hd =>
+  ⟨v.anchorsDead_strictView hd, v.anchorsContained_strictView⟩
+
 theorem Values.resFalseLoans_set_perm {x y : Value} {R N : List LoanId}
     (he : (x.resFalseLoans ++ R).Perm (y.resFalseLoans ++ N)) :
     ∀ {vs : List Value} {k : Nat}, vs[k]? = some y →

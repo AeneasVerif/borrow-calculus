@@ -277,6 +277,14 @@ theorem Ty.LayoutEquivalent.substSymbolicIds
             ihs βs hβ i (by simpa using hi))
         (fun βs hβ => by simpa only [Ty.substSymbolicIds_openBody] using ih βs hβ)
 
+theorem Env.LayoutEquivalent.substSymbols
+    {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (ρ : SymbolicId → SymbolicId) :
+    LayoutEquivalent D (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ) := by
+  unfold LayoutEquivalent at *
+  simp only [Env.substSymbolicIds]
+  exact List.forall₂_map_left_iff.mpr (List.forall₂_map_right_iff.mpr
+    (h.imp fun _ _ hp => ⟨hp.1, hp.2.substSymbolicIds ρ⟩))
+
 theorem Ty.LayoutEquivalent.substLifetimesRec
     {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty} (hD : D.WellFormed)
     (h : LayoutEquivalent D v w) (ρ : Lifetime → Lifetime)

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 
 @[expose] public section
 
@@ -8,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 /-- One binding retargeted by `Reorg-Subtype`. The subtyping step and the facts about the target
     are stated in `Env.hctx Γ Ω`, where the environment subtyping and the simulation
-    invariant run, as is droppability of an anonymous binding. -/
+    invariant run, as is droppability of an anonymous binding. The subtyping keeps the contained
+    fold anchors. -/
 def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (source target : Binder × Value) : Prop :=
   source.1 = target.1 ∧
@@ -25,7 +27,10 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ target.2 ∧
   target.2.MutLoanLinked D Δ (Env.hctx Γ Ω) ∧
   target.2.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
-  target.2.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω
+  target.2.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+  /- The subtyping keeps the contained fold anchors: not every subtyping derivation does
+     (`Subtype.anchors`), the transport's do (`Value.ACKept`). -/
+  source.2.ACKept target.2
 
 inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Finset LoanId →

@@ -510,9 +510,8 @@ theorem Env.KillStepsOutside.outFrames_of_write {Δ : TyVarCtx} {Γ : BC.LftCtx}
     keeps these facts (the moving rules writing into the caller's frames, MB-Keep included) keeps
     `Env.KillStepsOutside`. -/
 theorem Env.KillStepsOutside.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : Finset Lifetime}
-    {X : List Lifetime} {E : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
+    {X : List Lifetime} {E : Env} {ad : Bool} (hD : D.WellFormed)
     (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅ ad)
-    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ (Γ.extend X []).live)
     (hanon : Env.AnonDroppable D Δ (Γ.extend X []) E)
     (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -533,7 +532,7 @@ theorem Env.KillStepsOutside.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : Fins
     exact hfr
   have hres' := fun π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆ =>
     hres π_b ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hout hF hfr h₁ h₂ h₀ h₃ h₄ h₅ h₆
-  rcases Env.killStep_or_typedContainer hD hwfb hval hlive hanon hr hnv hfrK with hk |
+  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv hfrK with hk |
     ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
   · obtain ⟨Α, hv⟩ : ∃ Α, (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α true := by
       cases hr with
@@ -563,9 +562,8 @@ theorem Env.KillStepsOutside.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : Fins
     `Env.KillStepsOutside.mutBorrowKeep` follows from the kill-step at the current lifetime,
     dead in `K`, under the state facts of `Env.KillStepsOutside.of_state` (up to its residual). -/
 theorem Env.KillStepsOutside.keep_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X : List Lifetime} {E : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
+    {X : List Lifetime} {E : Env} {ad : Bool} (hD : D.WellFormed)
     (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅ ad)
-    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ (Γ.extend X []).live)
     (hanon : Env.AnonDroppable D Δ (Γ.extend X []) E) {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
@@ -579,19 +577,18 @@ theorem Env.KillStepsOutside.keep_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hfrK : α₀ ∉ (Γ.extend X []).frozen := by
     rw [BC.LftCtx.extend_nil_frozen]
     exact hfr
-  rcases Env.killStep_or_typedContainer hD hwfb hval hlive hanon hr hnv hfrK with hk |
+  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv hfrK with hk |
     ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
   · unfold HasType at hk ⊢
     exact hk.mono (BC.Ctx.Le.kill_dead hd)
   · exact hres π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆
 
-/-- **`Env.KillStepsOutside.of_state` for the caller's frames of a callee state**: the valid
-    lifetimes and the liveness of the hidden lifetimes come from the callee's own state (`Ω`'s
-    bindings valid in some `Γv`, `X = hidden(Ω)`); the well-formedness and droppability of the
-    caller's bindings in `K = Γ ∪ {X, ∅}` are the remaining premises. -/
+/-- **`Env.KillStepsOutside.of_state` for the caller's frames of a callee state**: the liveness
+    of the hidden lifetimes comes from the callee's own state (`X = hidden(Ω)`); the
+    well-formedness and droppability of the caller's bindings in `K = Γ ∪ {X, ∅}` are the
+    remaining premises. -/
 theorem Env.KillStepsOutside.outFrames_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {F : Finset Lifetime} {Ω : Env} {ad : Bool} {Γv : BC.LftCtx} (hD : D.WellFormed)
-    (hval : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv)
+    {F : Finset Lifetime} {Ω : Env} {ad : Bool} (hD : D.WellFormed)
     (hwfb : ∀ p ∈ Ω.outFrames.bindings, p.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ ad)
     (hanon : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω.outFrames)
     (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -608,7 +605,6 @@ theorem Env.KillStepsOutside.outFrames_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).killOpt (some α₀)) ∅ w τ_p)) :
     Env.KillStepsOutside D Δ Γ F Ω.hidden Ω.outFrames :=
   Env.KillStepsOutside.of_state hD hwfb
-    (fun p hp => hval p (Env.mem_bindings_of_mem_outFrames hp))
     (fun η hη => by
       obtain ⟨p, hp, hη'⟩ := List.mem_flatMap.mp hη
       exact (BC.LftCtx.extend_nil_live _ _ η).2

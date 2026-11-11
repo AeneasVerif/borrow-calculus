@@ -171,7 +171,7 @@ theorem _root_.BorrowCheck.LLBCA.DirectRefine.anchors_iff {D : BC.DeclCtx} {Δ :
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
     ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := by
   cases h with
-  | physical hlook hsub _ hcheck hw =>
+  | physical hlook hsub _ _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact Env.anchors_update_iff hlook fun p => by rw [Subtype.anchorList_eq hsub]
   | initial hlook hread _ _ hwrite hcheck hw =>
@@ -228,7 +228,7 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
     id (Env.hctx_congr (fun x => by rw [h.hidden_eq]) (h.anchors_iff hwf.declsWf))
   cases h with
-  | physical hlook hsub _ hc hw hcur =>
+  | physical hlook hsub _ _ hc hw hcur =>
       have hΩ := hw.root_eq hlook
       subst hΩ
       exact Env.RevealCarry.of_outFrames_eq (update_outFrames_current _ _ _ hcur)

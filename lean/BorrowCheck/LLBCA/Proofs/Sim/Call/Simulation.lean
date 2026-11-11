@@ -32,7 +32,7 @@ theorem call_simulation
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ :=
     hi.varFrozen
   obtain ⟨out, he, ho, -⟩ :=
-    call_frozen_induction_step hD hbchk (n := n) (protectedSymbols := ∅)
+    call_frozen_induction_step hD hbchk (n := n) (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf
       (fun _ h => h) (fun _ h => h) hi hv hbc
@@ -54,7 +54,7 @@ theorem callPtr_simulation
   simp only [statementWithSymbolicIds, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=
     callPtr_frozen_induction_step (call_frozen_induction_step hD hbchk) (n := n)
-      (protectedSymbols := ∅)
+      (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf
       (fun _ h => h) (fun _ h => h) hi hv hbc

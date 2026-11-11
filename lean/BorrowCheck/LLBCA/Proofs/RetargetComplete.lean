@@ -33,9 +33,9 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Ty.ValidLifetimes Γ τ' →
-      D.WellFormed → v.HiddenLive Γ →
+      D.WellFormed → v.HiddenLive Γ → v.AnchorsDead Γ →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
-  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL
+  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL hAD
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Ty.ValidLifetimes Γ σ := by
     intro σ hσ
@@ -43,7 +43,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
-      hHL
+      hHL hAD
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
@@ -62,8 +62,10 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
 
 /-- `BC.Subtype.retargetValue`, with the unreserved reserved loans of the source kept in the
     target (`Value.ResKept`): the transport never reserves again an unreserved loan, and the
-    strict view keeps them. -/
-theorem BC.Subtype.retargetValueRes {Δ : TyVarCtx}
+    strict view keeps them; with the contained fold anchors kept (`Value.ACKept`); and with the
+    fields of the folded values hiding a lifetime kept, up to their strict view
+    (`Value.FoldFieldsKept`, `reports/bc3-hcs-design-v17.md` R19.1). -/
+theorem BC.Subtype.retargetValueResFfk {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
@@ -74,7 +76,7 @@ theorem BC.Subtype.retargetValueRes {Δ : TyVarCtx}
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Ty.ValidLifetimes Γ τ' →
-      D.WellFormed → v.HiddenLive Γ →
+      D.WellFormed → v.HiddenLive Γ → v.AnchorsDead Γ →
       ∃ target : Value,
         Subtype D Δ Γ Α Λ v target ∧
         target.toBC = τ' ∧
@@ -83,23 +85,23 @@ theorem BC.Subtype.retargetValueRes {Δ : TyVarCtx}
         target.MutLoanLinked D Δ Γ ∧
         target.MutBorrowLinked D Δ Γ Ω ∧
         target.SharedBorrowLinked D Δ Γ Ω ∧
-        v.ResKept target := by
-  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL
+        v.ResKept target ∧ v.ACKept target ∧ v.FoldFieldsKept target := by
+  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL hAD
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Ty.ValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
-  obtain ⟨w, hsteps, he, hw, hl, hcount, hres⟩ :=
+  obtain ⟨w, hsteps, he, hw, hl, hcount, hres, hac, hff⟩ :=
     transportLiveSubtypeSequenceBackwardRes hD (Finset.Subset.refl Λ) hvalid hwt hto hal
-      htargets hseq hHL
+      htargets hseq hHL hAD
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
-      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hres⟩
+      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hres, hac, hff.toFoldFieldsKept⟩
   | false =>
       have hislands := hsu.strictIslands hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
@@ -107,7 +109,35 @@ theorem BC.Subtype.retargetValueRes {Δ : TyVarCtx}
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
-        hstrict, hstrict.mutLoanLinked, hmb, hsb, hres.trans w.resKept_strictView⟩
+        hstrict, hstrict.mutLoanLinked, hmb, hsb, hres.trans w.resKept_strictView,
+        hac.trans w.acKept_strictView, hff.strictView⟩
+
+/-- `BC.Subtype.retargetValueResFfk` without the fold fields. -/
+theorem BC.Subtype.retargetValueResAnchors {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Ty}
+    (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
+    ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
+      (v.toBC = τ) →
+      Value.AllValidLifetimes Γ v →
+      Value.WellFormed D Δ Γ Α v allowDead →
+      v.MutBorrowLinked D Δ Γ Ω →
+      v.SharedBorrowLinked D Δ Γ Ω →
+      v.loanSet ⊆ Λ →
+      BC.Ty.ValidLifetimes Γ τ' →
+      D.WellFormed → v.HiddenLive Γ → v.AnchorsDead Γ →
+      ∃ target : Value,
+        Subtype D Δ Γ Α Λ v target ∧
+        target.toBC = τ' ∧
+        Value.AllValidLifetimes Γ target ∧
+        Value.WellFormed D Δ Γ Α target allowDead ∧
+        target.MutLoanLinked D Δ Γ ∧
+        target.MutBorrowLinked D Δ Γ Ω ∧
+        target.SharedBorrowLinked D Δ Γ Ω ∧
+        v.ResKept target ∧ v.ACKept target := by
+  intro Ω Λ v hto hal hwt hmutb hshared hvalid hal' hD hHL hAD
+  obtain ⟨target, hs, ht, hl, hw, hml, hmb, hsb, hres, hac, -⟩ :=
+    BC.Subtype.retargetValueResFfk hsub hto hal hwt hmutb hshared hvalid hal' hD hHL hAD
+  exact ⟨target, hs, ht, hl, hw, hml, hmb, hsb, hres, hac⟩
 
 end BorrowCheck.LLBCA
 

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreValue
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreKill
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreRevealed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
@@ -155,7 +156,8 @@ def KeptBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     q'.2.hidden = q.2.hidden ∧ q'.2.toBC.lifetimes = q.2.toBC.lifetimes ∧
     q'.2.initLfts = q.2.initLfts ∧ (q.2.AnchorsHidden → q'.2.AnchorsHidden) ∧
     (∀ {P name x}, Read q'.2 P (.var name x) → ∃ P', Read q.2 P' (.var name x)) ∧
-    ∃ w : Value, w.eraseTypes = q.2.eraseTypes ∧ (q'.2 = w ∨ q'.2 = w.strictView)
+    ∃ w : Value, w.eraseTypes = q.2.eraseTypes ∧ (q'.2 = w ∨ q'.2 = w.strictView) ∧
+      Value.PathLE D q.2 w
 
 mutual
 /-- Erasing the stored types keeps the unreserved reserved loans. -/
@@ -191,7 +193,7 @@ end
     its strict view (`Value.resKept_strictView`). -/
 theorem KeptBinding.resKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {q q' : Binder × Value} (h : KeptBinding D Δ Γ Ω q q') : q.2.ResKept q'.2 := by
-  obtain ⟨w, hw, hq⟩ := h.2.2.2.2.2.2.2.2
+  obtain ⟨w, hw, hq, -⟩ := h.2.2.2.2.2.2.2.2
   have hk : q.2.ResKept w := fun r hr => by
     rw [← Value.resFalseLoans_eraseTypes w, hw, Value.resFalseLoans_eraseTypes]
     exact hr
@@ -228,8 +230,9 @@ theorem KeptBinding.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     KeptBinding D Δ Γ Ω q q := by
   obtain ⟨hwt, hal, hmb, hsb⟩ := binding_facts hinv hq
   exact ⟨rfl, ⟨rfl, fun _ h => h, .refl rfl, hal, hwt,
-      hwt.mutLoanLinked (hD := hinv.core.wellFormedAndLive.declsWf), hmb, hsb⟩,
-    fun _ => .refl rfl, rfl, rfl, rfl, id, fun hr => ⟨_, hr⟩, q.2, rfl, .inl rfl⟩
+      hwt.mutLoanLinked (hD := hinv.core.wellFormedAndLive.declsWf), hmb, hsb, Value.ACKept.refl _⟩,
+    fun _ => .refl rfl, rfl, rfl, rfl, id, fun hr => ⟨_, hr⟩, q.2, rfl, .inl rfl,
+    Value.PathLE.refl D q.2⟩
 
 /-- Proof-only: `q'` is the binding `q` of an outer frame, restored to the view of its saved
     binding `p`. -/
@@ -250,10 +253,13 @@ theorem exists_restoredBinding {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
       fun h => absurd rfl h⟩
   · obtain ⟨hview, hinit⟩ := hpq.2 (hpq.1 ▸ hb)
     have hle := hview.layoutEquivalent hD hwt.bcWellFormed.toBC_layout
-    obtain ⟨t, hs, hto, hvt, hwt', hml, hmb', hsb', hi, hh, ha, hvar, w, hew, ht⟩ :=
+    obtain ⟨t, hs, hto, hvt, hwt', hml, hmb', hsb', hi, hh, ha, hvar, w, hew, ht, hpl⟩ :=
       Value.restoreLayout hD hwt hal hmb hsb hle (binding_hiddenLive hq Γ)
-    refine ⟨(b, t), ⟨rfl, ⟨rfl, fun h => absurd h hb, hs _, hvt, hwt', hml, hmb', hsb'⟩, hs, hh,
-      ?_, hi, ha, hvar, w, hew, .inr ht⟩, ⟨hpq.1, fun _ => ⟨ViewImage.of_eq hto, hi.trans hinit⟩⟩,
+    have hac : v.ACKept t := by
+      rw [ht]
+      exact Value.ACKept.trans (Value.acKept_of_eraseTypes hew) w.acKept_strictView
+    refine ⟨(b, t), ⟨rfl, ⟨rfl, fun h => absurd h hb, hs _, hvt, hwt', hml, hmb', hsb', hac⟩, hs, hh,
+      ?_, hi, ha, hvar, w, hew, .inr ht, hpl⟩, ⟨hpq.1, fun _ => ⟨ViewImage.of_eq hto, hi.trans hinit⟩⟩,
       fun _ => hto⟩
     simp only
     rw [hto]
@@ -309,6 +315,18 @@ private theorem forall₂_exists_left {A B : Type} {R : A → B → Prop} {xs : 
         exact ⟨x, List.mem_cons_self .., hxy⟩
       · obtain ⟨z, hz, hr⟩ := ih ht
         exact ⟨z, List.mem_cons_of_mem _ hz, hr⟩
+
+private theorem forall₂_getElem? {A B : Type} {R : A → B → Prop} :
+    ∀ {xs : List A} {ys : List B}, List.Forall₂ R xs ys →
+      ∀ {i : Nat} {x : A} {y : B}, xs[i]? = some x → ys[i]? = some y → R x y
+  | _, _, .nil, _, _, _, h, _ => by simp at h
+  | _, _, .cons hh _, 0, _, _, hx, hy => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hx hy
+      subst hx hy
+      exact hh
+  | _, _, .cons _ ht, i + 1, _, _, hx, hy => by
+      simp only [List.getElem?_cons_succ] at hx hy
+      exact forall₂_getElem? ht hx hy
 
 private theorem retargetedBindings_of_kept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} : ∀ {xs ys : List (Binder × Value)},
@@ -415,7 +433,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       have hq' : (BC.Binder.named x, q.2) ∈ Ω.outFrames.bindings := by
         have hb : q = (BC.Binder.named x, q.2) := Prod.ext hk.1.symm rfl
         exact hb ▸ hq
-      obtain ⟨w, hew, hr'⟩ := hk.2.2.2.2.2.2.2.2
+      obtain ⟨w, hew, hr', -⟩ := hk.2.2.2.2.2.2.2.2
       have hw := ((hinv.outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ Ω).revealedCovered
         hq').of_eraseTypes hew.symm
       simp only [Env.hctx_congr (Γ := Γ) (Ω₁ := Ω') (Ω₂ := Ω) (fun a => by rw [hhid])
@@ -426,10 +444,28 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact hr' ▸ hw
       · change r' = w.strictView at hr'
         exact hr' ▸ hw.strictView
+    have hkeptAt : ∀ {i : Nat} {q q' : Binder × Value}, Ω.bindings[i]? = some q →
+        Ω'.bindings[i]? = some q' → KeptBinding D Δ Γ Ω q q' :=
+      fun hq hq' => forall₂_getElem? hkept hq hq'
+    have hlen : Ω'.bindings.length = Ω.bindings.length := hkept.length_eq.symm
+    have hrest : ∀ i ∉ Finset.range Ω.bindings.length, Ω'.bindings[i]? = Ω.bindings[i]? := by
+      intro i hi
+      have hi' : Ω.bindings.length ≤ i := by simpa using hi
+      rw [List.getElem?_eq_none_iff.mpr hi', List.getElem?_eq_none_iff.mpr (hlen ▸ hi')]
+    have hder : ∀ i ∈ Finset.range Ω.bindings.length, ∀ q q', Ω.bindings[i]? = some q →
+        Ω'.bindings[i]? = some q' → q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2 := by
+      intro i _ q q' hq hq'
+      have hk := hkeptAt hq hq'
+      obtain ⟨w, hew, hr', -⟩ := hk.2.2.2.2.2.2.2.2
+      exact ⟨Value.FoldFieldsKept.of_eraseTypes hew hr', hk.resKept⟩
+    have houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω'
+        (Finset.range Ω.bindings.length) :=
+      RetargetedBindings.OuterClassKillStepsOn.of_layout hbindings hinv (by rw [hcur'])
+        fun i _ b v v' hq hq' => (hkeptAt hq hq').2.2.2.2.2.2.2.2
     have hinv' : Env.SimInvariant D Δ Γ [] Ω' :=
-      RetargetedBindings.simInvariant_of_sim_hiddenEq_res hD hinv (fun a => by rw [hhid]) hhidden'
-        hfrozen (by rw [hcur'])
-        horc hbindings (hkept.imp fun _ _ h => h.resKept)
+      RetargetedBindings.simInvariant_of_sim_hiddenEq_resOn hD hinv (fun a => by rw [hhid])
+        hhidden' hfrozen (by rw [hcur']) horc hbindings (hkept.imp fun _ _ h => h.resKept)
+        (Finset.range Ω.bindings.length) hrest hder houtcls
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
         hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩
@@ -445,7 +481,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       rw [hout'] at hmem
       obtain ⟨q, hq, hk⟩ := forall₂_exists_left hbE hmem
       have hb : q = (BC.Binder.named x, q.2) := Prod.ext hk.1.symm rfl
-      obtain ⟨w, hew, hr'⟩ := hk.2.2.2.2.2.2.2.2
+      obtain ⟨w, hew, hr', -⟩ := hk.2.2.2.2.2.2.2.2
       exact ⟨q.2, w, hb ▸ hq, hew, hr'⟩
     · intro Γ₀ hvars b hb P name w hr
       obtain ⟨q, hq, hk⟩ := forall₂_exists_left hkept hb

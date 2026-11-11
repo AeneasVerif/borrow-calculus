@@ -20,7 +20,8 @@ open private envSubtype_substSymbolicIds bindings_toBCWithSymbolicIds_wellFormed
 
 /-- The original framed reorganization guarantees, with a selected result map
     retaining the imported and continuation namespace. -/
-def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
+def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
+    (Φ : Nat → Finset Lifetime) (Γ : BC.LftCtx)
     (Ω : Env) (Γ' : BC.LftCtx) (Ω_r' : BC.Env)
     (ν₀ : SymbolicId → SymbolicId) (support : Finset SymbolicId) : Prop :=
   ∃ (Ω' : Env) (ν' : SymbolicId → SymbolicId),
@@ -29,7 +30,8 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.Lft
     Ω'.toBCWithSymbolicIds ν' = Ω_r' ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
     FrameTransportOn Γ.frozen Ω.outFrames Ω'.outFrames ∧
-    ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ Ω Γ' Ω'
+    ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+      Env.KillCarry D Δ L Φ Γ Ω Γ' Ω'
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolicId → SymbolicId}
     (hν : Function.Injective ν) (S : Finset SymbolicId) :
@@ -41,16 +43,16 @@ theorem runtime_namespace_permutation (E : Env) {ν : SymbolicId → SymbolicId}
     fun s hs => hη s (Finset.mem_union_right _ hs)⟩
 
 theorem PreparedReorgFrameResult.rebase
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {E_r : BC.Env} {ν₀ ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
-    (h : PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν S)
+    (h : PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ' E_r ν S)
     (ha : NamespaceAgrees S ν₀ ν) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν₀ S := by
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ' E_r ν₀ S := by
   obtain ⟨E', ν', hr, hi, hn, ha', hb, hv, hf, hk⟩ := h
   exact ⟨E', ν', hr, hi, hn, fun s hs => (ha' s hs).trans (ha s hs), hb, hv, hf, hk⟩
 
 theorem runtime_fresh_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
     {p : BC.Place} {π : BC.Path} {l : BC.Literal.Ty} {s : SymbolicId} {E_r : BC.Env}
     (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
@@ -59,7 +61,7 @@ theorem runtime_fresh_framed
     (hfresh : s ∉ (E.toBCWithSymbolicIds ν).symbolicIds)
     (havoid : s ∉ S.image ν)
     (hw : BC.Env.Write (E.toBCWithSymbolicIds ν) π (.symbolic s l) E_r) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E Γ E_r ν S := by
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ E_r ν S := by
   have hVU : E.toBC.symbolicIds ∪ S ⊆ E.symbolicIds ∪ S :=
     Finset.union_subset_union E.toBC_symbolicIds_subset (Finset.Subset.refl _)
   have hs : s ∉ (E.toBC.symbolicIds ∪ S).image ν := by
@@ -99,19 +101,44 @@ theorem runtime_fresh_framed
   refine ⟨E', ν', .single (.freshSymbolic hphysical hp htag hwrite rfl), hi', hν',
     fun a ha => hfix a (Finset.mem_union_right _ ha),
     envWrite_toBCWithSymbolicIds (hp.findVarPos_of_closed hi.closedCycles) ha' hwrite hw' hm hu,
-    hv', ?_, fun _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
+    hv', ?_, fun _ _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
       (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff⟩
   rw [hout]
   exact .refl _
 
+/-- `runtime_subtype_framed` in the pulled-back form: a BC subtyping step of `Ω.toBC` to the
+    pull-back of `E_r` along a namespace permutation `η`. -/
+theorem runtime_subtype_framed_pullback
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+    {E : Env} {ν₀ : SymbolicId → SymbolicId} {E_r : BC.Env}
+    (S : Finset SymbolicId) (η : Equiv.Perm SymbolicId) (hagree : NamespaceAgrees S ν₀ η)
+    (hi : Env.SimInvariant D Δ Γ [] E)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hs₀ : BC.Env.Subtype D Δ.toBC Γ E.toBC (E_r.substSymbolicIds η.symm))
+    (hl₀ : BC.Env.ValidLifetimes Γ (E_r.substSymbolicIds η.symm)) :
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ E_r ν₀ S := by
+  have hD := hi.core.wellFormedAndLive.declsWf
+  obtain ⟨bs, hr, hs', hi', hb⟩ :=
+    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ hD
+  have hout : (E.withCurFrame bs).outFrames = E.outFrames :=
+    congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame E bs)
+  refine ⟨E.withCurFrame bs, η,
+    .single (.subtype rfl hs' hi'.core.wellFormedAndLive.allLive), hi', η.injective,
+    hagree, (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..),
+    envSubtype_preserves_var_frozen hs' hv, ?_,
+    fun _ _ _ => Env.KillCarry.of_outFrames_eq hout (fun a ha => by
+      rwa [EnvSubtype.hidden_eq hs'] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hr]⟩
+  rw [hout]
+  exact .refl _
+
 theorem runtime_subtype_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {ν : SymbolicId → SymbolicId} {E_r : BC.Env}
     (S : Finset SymbolicId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hs : BC.Env.Subtype D Δ.toBC Γ (E.toBCWithSymbolicIds ν) E_r)
     (hl : BC.Env.ValidLifetimes Γ E_r) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E Γ E_r ν S := by
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ E_r ν S := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hs
   have hD := hi.core.wellFormedAndLive.declsWf
@@ -124,21 +151,10 @@ theorem runtime_subtype_framed
     obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
     exact (allValidLifetimes_substSymbolicIds η.symm Γ q.2).mpr (hl q.1 q.2 hq)
-  obtain ⟨bs, hr, hs', hi', hb⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ hD
-  have hout : (E.withCurFrame bs).outFrames = E.outFrames :=
-    congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame E bs)
-  refine ⟨E.withCurFrame bs, η,
-    .single (.subtype rfl hs' hi'.core.wellFormedAndLive.allLive), hi', η.injective,
-    hagree, (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..),
-    envSubtype_preserves_var_frozen hs' hv, ?_,
-    fun _ _ => Env.KillCarry.of_outFrames_eq hout (fun a ha => by
-      rwa [EnvSubtype.hidden_eq hs'] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hr]⟩
-  rw [hout]
-  exact .refl _
+  exact runtime_subtype_framed_pullback S η hagree hi hv hs₀ hl₀
 
 theorem runtime_conditional_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {ν : SymbolicId → SymbolicId} {E_r : BC.Env}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolicId} {τ τ' : BC.Ty}
     (S : Finset SymbolicId) (b : Bool)
@@ -150,7 +166,7 @@ theorem runtime_conditional_framed
     (ht : τ'.WellFormed D Δ.toBC)
     (hw : BC.Env.Write (E.toBCWithSymbolicIds ν) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) E_r) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E Γ E_r ν S := by
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ E_r ν S := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hg ha hw
   have hg₀ := hg.substSymbolicIds η.symm
@@ -197,7 +213,7 @@ theorem runtime_conditional_framed
     (mutable_place_current hi.core.wellFormedAndLive.toWellFormed hi.closedCycles hp) hwrite
   refine ⟨E', η, ?_, hi', η.injective, hagree,
     (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..), hv', ?_,
-    fun _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
+    fun _ _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
       (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff⟩
   · cases b with
     | false => exact .single (.addIfThenElseFalse hpflag hp hc₀ hl₀ ht₀ hwrite rfl)
@@ -206,7 +222,7 @@ theorem runtime_conditional_framed
     exact .refl _
 
 theorem runtime_lifetime_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {ν : SymbolicId → SymbolicId} {ρ : Lifetime → Lifetime}
     (S : Finset SymbolicId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -215,18 +231,18 @@ theorem runtime_lifetime_framed
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α) (hρH : ∀ a ∈ E.hidden, ρ a ∉ Γ.frozen)
     (hstep : DirectReorg D Δ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ))
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-        → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.substLifetimes ρ)
+        → Env.KillCarry D Δ L Φ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E (Γ.substLifetimes ρ)
       ((E.toBCWithSymbolicIds ν).substLifetimes ρ) ν S := by
   have hb : (E.substLifetimes ρ).toBCWithSymbolicIds ν = (E.toBCWithSymbolicIds ν).substLifetimes ρ := by
     rw [Env.toBCWithSymbolicIds, Env.toBC_substLifetimes]
     exact env_substSymbolicIds_substLifetimes ν ρ E.toBC
   exact ⟨E.substLifetimes ρ, ν, .single hstep, hsim,
     hν, fun _ _ => rfl, hb, rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hv,
-    rename_outFrames_frameTransportOn hi hfixed hρH, hk⟩
+    rename_outFrames_frameTransportOn hi hfixed hρH, fun L hL _ => hk L hL⟩
 
 theorem runtime_end_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E : Env} {ν : SymbolicId → SymbolicId} {E_r : BC.Env} {Alpha : Finset Lifetime}
     (S : Finset SymbolicId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -234,7 +250,7 @@ theorem runtime_end_framed
     (hg : BC.NoOutliveFrozen Γ Alpha)
     (hl : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) (E.toBCWithSymbolicIds ν))
     (he : BC.Env.EndLifetimes D (Γ.kill Alpha) (E.toBCWithSymbolicIds ν) E_r) :
-    PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.endLifetimes Alpha) E_r ν S := by
+    PreparedReorgFrameResult D Δ Γ₀ Φ Γ E (Γ.endLifetimes Alpha) E_r ν S := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hl he
   have hD := hi.core.wellFormedAndLive.declsWf

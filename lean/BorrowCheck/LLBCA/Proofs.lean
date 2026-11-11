@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.Typing.PGuard
 public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldsEraseTypes
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets

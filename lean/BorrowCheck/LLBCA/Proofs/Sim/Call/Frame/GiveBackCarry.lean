@@ -403,8 +403,7 @@ theorem Env.CallerKillSteps.iterate_write {Γ : BC.LftCtx} {F : Finset Lifetime}
     kill-steps track initial lifetimes that may be frozen, so the var payloads (frozen) are not
     excluded. -/
 theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
-    {Γv : BC.LftCtx} (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
-    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
+    (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
     (hlive : ∀ η ∈ E.hidden, η ∈ K.live) (hanon : Env.AnonDroppable D Δ K E)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead E π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ E.VisiblePath π) :
@@ -439,7 +438,7 @@ theorem Env.killStep_or_container {K : BC.LftCtx} {E : Env} {ad : Bool}
           P = π_y.projs ++ e :: R := by
     intro Q R c Α inside hQ hf hR hP
     obtain ⟨Α', hwfc⟩ := hwfr.read hQ hD
-    rcases Forgettable.killStep_or_blocked hD hf hwfc (hlv hQ) ((hval _ hmem).read hQ) hR with
+    rcases Forgettable.killStep_or_blocked hD (.inl ⟨_, _, hf⟩) hwfc (hlv hQ) hR with
       hk | ⟨Q', e, R', y, d, rfl, hy, hyd, hdR, ⟨name, rfl⟩ |
         ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl⟩⟩
     · exact .inl hk
@@ -522,9 +521,7 @@ theorem Env.CallerKillStepsBelowP.plain {Γ : BC.LftCtx} {F : Finset Lifetime}
     `Env.CallerContainerBelow`. -/
 theorem Env.CallerKillStepsBelowP.of_state {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Pd : Path → Prop} {K : BC.LftCtx} {E : Env} {π : Path} {ad : Bool}
-    {Γv : BC.LftCtx}
     (hD : D.WellFormed) (hwfb : ∀ p ∈ E.bindings, p.2.WellFormed D Δ K ∅ ad)
-    (hval : ∀ p ∈ E.bindings, p.2.AllValidLifetimes Γv)
     (hlive : ∀ η ∈ E.hidden, η ∈ K.live) (hanon : Env.AnonDroppable D Δ K E)
     (hle : BC.Ctx.Le K (Γ.extend X []))
     (hres : Env.CallerContainerBelow D Δ Γ F X Pd E π) :
@@ -532,7 +529,7 @@ theorem Env.CallerKillStepsBelowP.of_state {Γ : BC.LftCtx} {F : Finset Lifetime
   intro S ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   have hres' := fun π_y y e c R h₁ h₂ h₃ h₄ h₅ h₆ =>
     hres S ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hout hF hfr h₁ h₂ h₃ h₄ h₅ h₆ hfold
-  rcases Env.killStep_or_container hD hwfb hval hlive hanon hr hnv with hk |
+  rcases Env.killStep_or_container hD hwfb hlive hanon hr hnv with hk |
     ⟨π_y, y, e, c, R, h₁, h₂, h₃, h₄, h₅, h₆⟩
   · obtain ⟨Α, hv⟩ : ∃ Α, (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α true := by
       cases hr with
@@ -594,10 +591,9 @@ theorem Env.CallerKillStepsBelowP.of_facts {Ξ : BC.LftCtx} {F : Finset Lifetime
     (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω) (hX : ∀ a ∈ Ω.hidden, a ∈ X)
     (hres : Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω) π) :
     Env.CallerKillStepsBelowP D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω) π := by
-  obtain ⟨hwfb, hanon, -, Γv, hval⟩ := hf
+  obtain ⟨hwfb, hanon, -⟩ := hf
   exact Env.CallerKillStepsBelowP.of_state hD
     (fun p hp => hwfb p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
-    (fun p hp => hval p (Env.mem_bindings_of_mem_iterate_outFrames k hp))
     (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
       (Or.inr (hX η (Env.mem_hidden_of_mem_iterate_outFrames k hη))))
     (fun hp hb => hanon (Env.mem_bindings_of_mem_iterate_outFrames k hp) hb)

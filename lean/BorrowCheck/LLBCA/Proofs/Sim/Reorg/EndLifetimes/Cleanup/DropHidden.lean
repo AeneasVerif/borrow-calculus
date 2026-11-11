@@ -334,6 +334,61 @@ theorem Values.anchorsHidden_dropDeadHidden :
       ⟨Value.anchorsHidden_dropDeadHidden v h.1, Values.anchorsHidden_dropDeadHidden vs h.2⟩
 end
 
+mutual
+theorem Value.anchorsDead_dropDeadHidden {Γ : BC.LftCtx} :
+    ∀ (v : Value), v.AnchorsDead Γ → v.dropDeadHidden.AnchorsDead Γ
+  | .lit .., h | .fnPtr .., h | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h
+  | .var .., h | .mutLoan .., h | .pinnedMutBorrow .., h
+  | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .shrBorrow .., h
+  | .bot none _, h => h
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadMutBorrow _ _ _ _ _ (some _), _
+  | .deadShrBorrow _ _ _ none, _ | .deadShrBorrow _ _ _ (some _), _ => trivial
+  | .bot (some _) _, _ => trivial
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h | .activatedResLoan _ _ _ _ _ c, h
+  | .activatedResBorrow _ _ _ _ c, h | .mutBorrow _ _ _ _ _ c, h | .virtualMutLoan _ _ c _ _, h
+  | .fakeMutLoan _ c, h | .shrLoan false _ none c, h | .shrLoan false _ (some _) c, h
+  | .shrLoan true _ _ c, h | .box c, h | .ifThenElse _ _ c _ _, h =>
+      Value.anchorsDead_dropDeadHidden c h
+  | .tuple vs, h => Values.anchorsDead_dropDeadHidden vs h
+  | .adt _ _ _ _ _ vs _ _ _, h => ⟨h.1, Values.anchorsDead_dropDeadHidden vs h.2⟩
+
+theorem Values.anchorsDead_dropDeadHidden {Γ : BC.LftCtx} :
+    ∀ (vs : List Value), Values.AnchorsDead Γ vs →
+      Values.AnchorsDead Γ (Values.dropDeadHidden vs)
+  | [], h => h
+  | v :: vs, h =>
+      ⟨Value.anchorsDead_dropDeadHidden v h.1, Values.anchorsDead_dropDeadHidden vs h.2⟩
+end
+
+mutual
+theorem Value.anchorsContained_dropDeadHidden {Γ : BC.LftCtx} :
+    ∀ (v : Value), v.AnchorsContained Γ → v.dropDeadHidden.AnchorsContained Γ
+  | .lit .., h | .fnPtr .., h | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h
+  | .var .., h | .mutLoan .., h | .pinnedMutBorrow .., h
+  | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .shrBorrow .., h
+  | .bot none _, h | .deadMutBorrow _ _ _ _ _ none, h | .deadShrBorrow _ _ _ none, h => h
+  | .deadMutBorrow _ _ _ _ _ (some c), h | .deadShrBorrow _ _ _ (some c), h =>
+      Value.anchorsContained_dropDeadHidden c h
+  | .bot (some c) _, h => Value.anchorsContained_dropDeadHidden c h
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h | .mutBorrow _ _ _ _ _ c, h | .virtualMutLoan _ _ c _ _, h =>
+      ⟨Value.anchorsDead_dropDeadHidden c h.1, Value.anchorsContained_dropDeadHidden c h.2⟩
+  | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h | .fakeMutLoan _ c, h
+  | .shrLoan false _ none c, h | .shrLoan false _ (some _) c, h | .shrLoan true _ _ c, h
+  | .box c, h | .ifThenElse _ _ c _ _, h => Value.anchorsContained_dropDeadHidden c h
+  | .tuple vs, h | .adt _ _ _ _ _ vs _ _ _, h => Values.anchorsContained_dropDeadHidden vs h
+
+theorem Values.anchorsContained_dropDeadHidden {Γ : BC.LftCtx} :
+    ∀ (vs : List Value), Values.AnchorsContained Γ vs →
+      Values.AnchorsContained Γ (Values.dropDeadHidden vs)
+  | [], h => h
+  | v :: vs, h =>
+      ⟨Value.anchorsContained_dropDeadHidden v h.1, Values.anchorsContained_dropDeadHidden vs h.2⟩
+end
+
+/-- Dropping the dead hidden shared loans keeps the dead and contained fold anchors. -/
+theorem Value.acKept_dropDeadHidden (v : Value) : v.ACKept v.dropDeadHidden := fun hd =>
+  ⟨v.anchorsDead_dropDeadHidden hd, v.anchorsContained_dropDeadHidden⟩
+
 theorem Env.hidden_dropDeadHidden (Ω : Env) : Ω.dropDeadHidden.hidden = Ω.hidden := by
   unfold Env.hidden
   rw [Env.bindings_dropDeadHidden]
@@ -1507,7 +1562,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           Subtype.dropDeadHidden v hwt_v,
           Value.AllValidLifetimes.dropDeadHidden hal_v,
           hwt_out, hwt_out.mutLoanLinked (hD := hwf.declsWf),
-          hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden⟩
+          hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden, v.acKept_dropDeadHidden⟩
         (Subtype.dropDeadHidden v hwt_v)
         (ih (pre ++ [(b, v)]) _ hbindings_tail)
 
@@ -1587,7 +1642,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     (hhidden : Env.HiddenWf Γ Ω)
     (hfrozen : Env.OuterFrozen Γ Ω) (hpinned : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
-    (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω.dropDeadHidden)
+    (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
     (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
     (haa : Env.AnchorsAcyclic Ω) :
@@ -1603,7 +1658,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
-      hpinned.dropDeadHidden hpl hfks horc hac hvf haa,
+      hpinned.dropDeadHidden hpl hfks horc hhidden.2.2.2 hac hvf haa,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

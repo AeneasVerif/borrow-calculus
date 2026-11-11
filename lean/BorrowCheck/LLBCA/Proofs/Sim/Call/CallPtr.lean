@@ -13,6 +13,7 @@ public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.FieldLive
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.BC.Proofs.FreshBelowKill
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
@@ -30,7 +31,7 @@ namespace BorrowCheck.LLBCA.Call
 def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
   ∀ {n : Nat},
     (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
-    ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {op : BC.Operand}
+    ∀ {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env} {p : BC.Place} {op : BC.Operand}
       {αs : List Lifetime} {ops : List BC.Operand} {ν : SymbolicId → SymbolicId}
       {protectedSymbols : Finset SymbolicId} {Out : Set BC.Outcome},
     Function.Injective ν →
@@ -42,7 +43,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
-      OutcomeFrame D Δ Γ.frozen Γ₀ Γ Ω out
+      OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -943,8 +944,10 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     the BC image, at `Γ.freshBelow γ`, under an injective symbol map `ν'`; the
     final image is taken under a permutation agreeing with `ν'` on the symbolic ids
     of `S`. Ending `γ` before widening means that the endability premise
-    concerns the environment produced by the call itself. -/
-theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {γ : Lifetime}
+    concerns the environment produced by the call itself, and so does R1′ under a non-endable
+    root (`hR1'`, `Env.VisibleHiddenProtIfHard`), which the pin premises of the End need. -/
+theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {γ : Lifetime}
     {Ω'' : Env} {ν' : SymbolicId → SymbolicId} {Ω' : BC.Env} (S : Finset SymbolicId)
     (hinj' : Function.Injective ν')
     (hfresh : Γ.fresh γ) (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -952,13 +955,14 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     (hwiden : BC.Env.Subtype D Δ.toBC (Γ.freshBelow γ) (Ω''.toBCWithSymbolicIds ν') Ω')
     (hvalid : BC.Env.ValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hL1 : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω'') Ω'') :
+    (hL1 : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω'') Ω'')
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω'') :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolicId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbolicIds η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
       (∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen)
-          → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) (Γ.freshBelow γ) Ω'' Γ Ω_fin := by
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen) →
+          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ L Φ (Γ.freshBelow γ) Ω'' Γ Ω_fin := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbolicIds ∪ S)
   have hinput : Ω''.toBCWithSymbolicIds η = Ω''.toBCWithSymbolicIds ν' :=
@@ -981,6 +985,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe, hke⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.noOutliveFrozen_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
+      (by rw [hk]; exact hR1')
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hre hie hke
   have hsubΓ : BC.Env.Subtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbolicIds η.symm) := by
@@ -1010,11 +1015,11 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive)
   refine ⟨Ω_e.withCurFrame bs, hre.trans hrw, hiw,
     ⟨η, fun s hs => hη s (Finset.mem_union_right _ hs), ?_⟩, ?_,
-    envSubtype_preserves_var_frozen hs hve, fun L hL => ?_⟩
+    envSubtype_preserves_var_frozen hs hve, fun L hL hΦ => ?_⟩
   · simp only [Env.toBCWithSymbolicIds, hb, env_substSymbolicIds_perm_symm]
   · rw [hout]
     exact hfe
-  · exact (hke L hL).trans (Env.KillCarry.of_outFrames_eq hout (fun a ha => by
+  · exact (hke L hL hΦ).trans (Env.KillCarry.of_outFrames_eq hout (fun a ha => by
       rwa [EnvSubtype.hidden_eq hs] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hrb])
 
 
@@ -1211,7 +1216,7 @@ private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value}
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  intro n hLower Γ Φ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
   cases hbc with
   | callPtr he hΩs0 hop0 hαlen hαlive0 hτs'0 hτout hC hsat hlivek0 hliveout hmops hmτs0
       hlenτs' hυs0 hops0 hargs0 hacc0 hforget hcompat hwrite0 hOut =>
@@ -1357,7 +1362,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               (τs_v.map (BC.Ty.substLifetimes ρ))[j]? = some (τ.substLifetimes ρ) :=
             fun j τ h => by rw [List.getElem?_map, h]; rfl
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
-            hcall hLower (Γ := Γ.freshBelow γ) (protectedSymbols := protectedSymbols) hinj
+            hcall hLower (Γ := Γ.freshBelow γ) (Φ := Φ) (protectedSymbols := protectedSymbols) hinj
               hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall
           have hγlive : BC.LftLive (Γ.freshBelow γ) γ := Finset.mem_insert_self _ _
           cases he_c with
@@ -1450,7 +1455,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 exact hwidenFn (himgr ▸ image_bindings_wellFormedF hir.core.wellFormedAndLive ν')
               obtain ⟨hframeR, hvarsR, hkc_c⟩ := hframe_c
               obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin, hkfin⟩ :=
-                callPtr_return protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
+                callPtr_return (Φ := Φ) protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
                   (by
                     /- every named binding of the caller's frame has no hard head dead in `Γ`,
                        except for the binding receiving the output, which is covered by the
@@ -1809,6 +1814,20 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       cases hT
                       obtain rfl := Read.det hr hwr.readback
                       exact hwcov)
+                  (by
+                    /- TODO(selfref): G-19 (`reports/bc3-assess-g19.md` §3,
+                       `reports/bc3-audit-r1.md` §2.4). R1′ at the fresh-lifetime End when a named
+                       root of the caller's frame is not endable: every mutable borrow at a
+                       visible path of a named caller binding with a hidden initial lifetime has
+                       it protected in `Γ = kill(Γ.freshBelow γ, {γ})`. TRUE, argued (g19 §3):
+                       (a) a leaving hidden `η` is callee-born; (b) callee-born mutable borrows
+                       reach caller named memory only through the output, and pre-call caller
+                       borrows keep a frozen witness (`Env.outerProt_persist`); (c) output
+                       borrows are protected without `γ` (the all-live `τ_out`, `freshBelow`'s
+                       orientation). Missing: the carry of (b) through the callee run (of the
+                       `KillCarry` kind); `sim_inv` alone does not give it
+                       (`reports/bc3-migrate-P3.md` Round 86). -/
+                    sorry)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
                 .callPtrBodyReturn (σ := BC.Subst.ofRenaming ρc θ) (ρ_σ := ρc) (θ := θ) (ρ := ρ)
@@ -1837,7 +1856,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   rcases Finset.mem_insert.mp hl with rfl | hl
                   · exact hγX hx
                   · exact hX x hx hl
-                have hpre_k : Env.KillCarry D Δ (fun _ => Γ.frozen) (fun _ => Γ₀.frozen) Γ Ω (Γ.freshBelow γ) (Ωl 1) :=
+                have hpre_k : Env.KillCarry D Δ (fun _ => Γ.frozen) Φ Γ Ω (Γ.freshBelow γ) (Ωl 1) :=
                   ((Env.KillCarry.addLive hi hfresh hγX).trans
                     (Env.KillCarry.of_ctxLe (Ξ := Γ.addLive γ) (Ξ' := Γ.freshBelow γ)
                       ⟨fun _ hc => .assum (Finset.mem_union_left _ hc), fun _ hx => .dead rfl hx⟩
@@ -1848,7 +1867,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     (Env.anchors_mem_of_folds fun f hf => by
                       simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using
                         EvalOp.folds_mem heop f hf))
-                exact (hpre_k.trans hkc_c).trans (hkfin _ fun _ => Finset.Subset.refl _)
+                exact fun hΦ => (hpre_k.trans (hkc_c hΦ)).trans
+                  (hkfin _ (fun _ => Finset.Subset.refl _) hΦ)
               rw [← hframes₁]
               exact hframeR.trans (hframefin.toOn _)
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
@@ -1859,32 +1879,26 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
   | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
       cases he
 
-/-- **G-9: the `End {γ}` of a call through a function pointer need not write the outer frames**
-    (`reports/bc3-hcs-design-v17.md` §5 G-9). If every binding of the outer frames is weakly
-    well formed with its lifetimes valid in the context of the step (for `End {γ}` at
-    `Γ.freshBelow γ`: no outer binding mentions the fresh `γ`, the `FunPost` argument), then any
-    lifetime-ending step `Ω → Ω'` has a twin `Ω → Ω'_c` that ends the current frame as `Ω'` does
-    and keeps every outer frame verbatim (`Value.EndLifetimes.refl_of_valid`). -/
-theorem CallPtr.no_outer_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hD : D.WellFormed) (h : Env.EndLifetimes D Γ Ω Ω')
-    (hout : ∀ p ∈ Ω.afterCurFrame.bindings,
-      p.2.WeakWellFormed D Δ ∧ p.2.AllValidLifetimes (Env.hctx Γ Ω)) :
-    Env.EndLifetimes D Γ Ω (Ω.withCurFrame Ω'.curFrame.bindings) ∧
-      (Ω.withCurFrame Ω'.curFrame.bindings).afterCurFrame = Ω.afterCurFrame ∧
-      (Ω.withCurFrame Ω'.curFrame.bindings).curFrame.bindings = Ω'.curFrame.bindings := by
-  obtain ⟨hfr, hb⟩ := h
-  have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length :=
-    (Env.curFrame_bindings_length_of_frames hfr).symm
-  refine ⟨⟨(Env.frames_withCurFrame Ω _ hlen).symm, ?_⟩, Env.afterCurFrame_withCurFrame Ω _,
-    Env.curFrame_bindings_withCurFrame Ω _⟩
-  rw [Env.bindings_withCurFrame]
-  rw [Env.bindings_eq_curFrame_append Ω, Env.bindings_eq_curFrame_append Ω'] at hb
-  rw [Env.bindings_eq_curFrame_append Ω]
-  have hcur := List.forall₂_take Ω.curFrame.bindings.length hb
-  rw [List.take_left' rfl, List.take_left' hlen] at hcur
-  refine List.rel_append hcur (List.forall₂_same.mpr fun p hp => ⟨rfl, ?_⟩)
-  obtain ⟨hw, hl⟩ := hout p hp
-  exact Value.EndLifetimes.refl_of_valid hD hw hl
+/-- Proof-only (design v17.8 R8.2, G-9): **outer validity** at one point. Every binding outside
+    the current frame is weakly well formed and valid in the hidden extension of `Γ₀`. Not
+    carried through a callee body (Reorg-Unfold's global rename breaks it, Round 52); design
+    v17.10 R10.2 carries `Env.OuterAvoids` instead and reads validity off `SimInvariant`. -/
+def Env.OuterValidIn (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.afterCurFrame.bindings,
+    p.2.WeakWellFormed D Δ ∧ p.2.AllValidLifetimes (Env.hctx Γ₀ Ω)
+
+/-- **Outer validity at entry** (design v17.8 R8.2, "Entry"): the simulation invariant at the
+    caller context `Γ₀` gives every binding, outer ones included, weak well-formedness and
+    validity in `Γ₀^Ω`. -/
+theorem Env.OuterValidIn.of_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Ω : Env} (hi : Env.SimInvariant D Δ Γ₀ [] Ω) : Env.OuterValidIn D Δ Γ₀ Ω := by
+  have hwf := hi.core.wellFormedAndLive
+  simp only [Env.consAnonList_nil] at hwf
+  intro p hp
+  have hmem : p ∈ Ω.bindings := by
+    rw [Env.bindings_eq_curFrame_append]
+    exact List.mem_append_right _ hp
+  exact ⟨(hwf.bindingsWf p hmem).weak hwf.declsWf, hwf.allLive p hmem⟩
 
 end BorrowCheck.LLBCA.Call
 

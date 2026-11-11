@@ -63,7 +63,7 @@ theorem source_match_folded
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbolicIds η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
           FrameTransport E.outFrames E'.outFrames ∧
-          ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L (fun _ => Γ₀.frozen) Γ E Γ E' := by
+          ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ E Γ E' := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha
   have ha₀ := ha.substSymbolicIds η.symm

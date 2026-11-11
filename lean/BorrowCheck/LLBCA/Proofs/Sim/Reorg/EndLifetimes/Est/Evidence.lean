@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.EstBelow
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.SubtypeDescent
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorClosed
 
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Pending
@@ -2322,33 +2323,103 @@ theorem Value.EndableEvidence.adt_field {Δ : TyVarCtx}
           exact .source rfl
             (BCValueEndableSource_foldedAdt_field hD hle hwf rfl hsimple hi hsrc hτlc)
 
+/-- The field context `Γ_f ∪ {η⃗, ζ ≤ η⃗}` of a folded value is below `K` when `Γ_f` is and `K`
+    derives the anchor pairs: the extension adds no constraint `K` does not derive and kills
+    nothing. -/
+theorem BC.Ctx.Le.extend_anchor_le {Γf K : BC.LftCtx} {ηs : List Lifetime} {ζ : Option Lifetime}
+    (hle : BC.Ctx.Le Γf K)
+    (hpairs : ∀ z η, ζ = some z → η ∈ ηs → BC.LftLe K (some z) (some η)) :
+    BC.Ctx.Le (Γf.extend ηs (ζ.toList.flatMap fun ζ => ηs.map fun η =>
+      (⟨some ζ, some η⟩ : BC.LftOptConstraint))) K := by
+  rw [BC.LftCtx.extend_eq_extendPre_of_longer (BC.anchorConstraints_longer ζ ηs)]
+  refine ⟨fun ⟨u, w⟩ hc => ?_, fun x hx => hle.2 x fun hl => hx ?_⟩
+  · rcases BC.LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨c, hc, hu, hw⟩, -, -⟩
+    · exact hle.1 _ hc
+    · simp only [List.mem_flatMap, List.mem_map, Option.mem_toList] at hc
+      obtain ⟨z, rfl, η, hη, rfl⟩ := hc
+      cases hu
+      cases hw
+      exact hpairs u w rfl hη
+  · exact BC.LftCtx.mem_extendPre_live.mpr (.inl hl)
+
+/-- A field of a folded value with forgettability evidence, when the context derives its anchor
+    pairs (G-7, `reports/bc3-migrate-P2.md` Round 68 §4): Forgettable-Adt's field context lies
+    below `kill(Γ, Α)` (`BC.Ctx.Le.extend_anchor_le`). In particular below a bottom, whose content is
+    forgettable in the anchor-closed `Γ^Ω`. -/
+theorem Value.EndableEvidence.adt_field_forgettable {Δ : TyVarCtx}
+    {Γ Γv Γf : BC.LftCtx} {Alpha : Finset Lifetime} {Αf : BC.LftSet} {inside : Bool}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {i : Nat}
+    (hle : BC.Ctx.Le Γf (Γ.kill Alpha))
+    (hf : Forgettable D Δ Γf Αf inside (.adt T n cons αs τs vs ηs ζ φ))
+    (hpairs : ∀ z η, ζ = some z → η ∈ ηs → BC.LftLe (Γ.kill Alpha) (some z) (some η))
+    (hi : i < vs.length) :
+    vs[i].EndableEvidence D Δ Γ Γv Alpha := by
+  cases hf with
+  | adt hv _ _ _ _ _ _ hΓh hfields =>
+      cases hv
+      subst hΓh
+      exact .forgettable rfl (BC.Ctx.Le.extend_anchor_le hle hpairs) (hfields i hi)
+  | _ => simp_all
+
 /-- TODO(selfref): P9. A field of a folded ADT value with existential lifetimes or an anchor
-    inherits its endable evidence. Two independent gaps:
-    * Anchor. The fields are typed in `kill(Γ_w, ζ^?)` and forgettable in
-      `Γ_f ∪ {η⃗, ζ^? ≤ η⃗}`; lowering either to `K = kill(Γ, Α)`, where `η⃗` is dead, needs `ζ^?`
-      dead in `K` (`kill` of `η` kills every `ζ ≤ η`). Outside bottoms `anchors_dead` gives it,
-      but the read may cross a bottom (evidence `forgettable`), and below
-      `⊥(MB(ℓ, β₀, β, …, v))` the anchor of `v` is `β`, live while `β₀` is.
-    * Existentials. For the `endable`/`source` forms the field type is
-      `T_d.field_types n α⃗ τ⃗ η⃗` with `η⃗` dead in `K`. `BCValueChildSources` only covers
-      `ctorExists n = []`: `BCValueInstForgettable` needs its lifetime arguments not dead
-      (`InstArgs.not_dead`, used for the pending borrow heads), and substituting the
-      `Forgettable-MutableBorrow` premise at a dead existential needs the declared lifetime
-      constraints at `α⃗` in `K` (`LftSubstOk`), which `endable` (`¬ adt_lft_pending`) does not give.
-    Missing: an invariant giving the anchor ordering (or deadness) in the context of the
-    evidence, e.g. evidence indexed by `K ∪ {η⃗, ζ ≤ η⃗}` up to the consumer in `Ξh` (Q5). -/
+    inherits its endable evidence, when the anchor `ζ^?` is dead in `K = kill(Γ, Α)`, or the fold
+    is forgettable in no context below `K` (a live anchor with LLBCα forgettability is
+    `Value.EndableEvidence.adt_field_forgettable`'s case, G-7; see
+    `Value.EndableEvidence.readOf`). Status by disjunct (`reports/bc3-audit-pinpass.md` §3):
+    * `ζ^?` dead in `K`: TRUE-candidate. The fields are typed in `kill(Γ_w, ζ^?) ≤ K`, which
+      excludes the audit's counterexample (a live anchor `z`, with `&a T ≤ &z T` holding only in
+      `kill(K, z)`). The existentials remain open, with no counterexample known: for the
+      `endable`/`source` forms the field type is `T_d.field_types n α⃗ τ⃗ η⃗` with `η⃗` dead in `K`,
+      and `BCValueChildSources` only covers `ctorExists n = []` (`BCValueInstForgettable` needs
+      its lifetime arguments not dead, `InstArgs.not_dead`; substituting the
+      `Forgettable-MutableBorrow` premise at a dead existential needs the declared constraints at
+      `α⃗` in `K`, `LftSubstOk`); for the `forgettable` form, a live `ζ` of `Γ_f` adds `ζ ≤ η⃗`,
+      which `K` does not derive.
+    * `ζ^?` live in `K`, no forgettability: FALSE as stated (the audit's counterexample, with
+      `η⃗` live and `ζ ≤ η⃗` in `K`: a field `MB(ℓ, d, d, &z T, &z T, SB(a))`, `d` and `a` dead,
+      typed only in `kill(K, z)`). Off bottoms `anchors_dead` excludes it, and below a bottom
+      the bottom's forgettability in `Γ^Ω` reaches the fold along forgettability steps (G-7); the
+      residue is a live-anchored fold below the content of a pinned mutable borrow (initial
+      lifetime live) or a var payload, below a bottom (`reports/bc3-migrate-P2.md` Round 68 §2,
+      `Value.PinnedAnchoredAt`).
+    Missing: the endable source of a declared field type at dead existentials, and per-read
+    anchor facts (`anchors_dead`, the bottom's forgettability) at the callers of
+    `Value.EndableEvidence.readOf`, which only assume `Env.WellFormed`. -/
 theorem Value.EndableEvidence.adt_field_selfref {Δ : TyVarCtx}
     {Γ Γv Γw : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {i : Nat} {Α : BC.LftSet}
-    (_hD : D.WellFormed) (_hle : BC.Ctx.Le Γw (Γ.kill Alpha))
-    (_hwf : (Value.adt T n cons αs τs vs ηs ζ φ).WellFormed D Δ Γw Α true)
-    (_hvalid : (Value.adt T n cons αs τs vs ηs ζ φ).AllValidLifetimes Γv)
-    (_he : (Value.adt T n cons αs τs vs ηs ζ φ).EndableEvidence D Δ Γ Γv Alpha)
-    (_hfold : ¬ (ηs = [] ∧ ζ = none)) (_hi : i < vs.length) :
+    (hD : D.WellFormed) (hle : BC.Ctx.Le Γw (Γ.kill Alpha))
+    (hwf : (Value.adt T n cons αs τs vs ηs ζ φ).WellFormed D Δ Γw Α true)
+    (hvalid : (Value.adt T n cons αs τs vs ηs ζ φ).AllValidLifetimes Γv)
+    (he : (Value.adt T n cons αs τs vs ηs ζ φ).EndableEvidence D Δ Γ Γv Alpha)
+    (hfold : ¬ (ηs = [] ∧ ζ = none))
+    (hζ : BC.LftDead (Γ.kill Alpha) ζ ∨ ¬ ∃ (Αf : BC.LftSet) (inside : Bool) (Γf : BC.LftCtx),
+      BC.Ctx.Le Γf (Γ.kill Alpha) ∧ Forgettable D Δ Γf Αf inside (.adt T n cons αs τs vs ηs ζ φ))
+    (hi : i < vs.length) :
     vs[i].EndableEvidence D Δ Γ Γv Alpha := by
   sorry
+
+/-- The anchor pairs of a fold read from `Ω` whose anchor is live in `K` are derived by `K` when
+    `Γ^Ω ≤ K` (`Env.anchorClosed_of_mem`). -/
+theorem EnvRead.anchor_lftLe {Ω : Env} {K : BC.LftCtx} (hcl : BC.Ctx.Le (Env.hctx K Ω) K)
+    {π : Path} {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (henv : EnvRead Ω π (.adt T n cons αs τs vs ηs ζ φ)) (hζ : ¬ BC.LftDead K ζ) :
+    ∀ z η, ζ = some z → η ∈ ηs → BC.LftLe K (some z) (some η) := by
+  rintro z η rfl hη
+  have hz : z ∈ K.live := by
+    by_contra hn
+    exact hζ (.dead rfl hn)
+  cases henv with
+  | base hlook hread =>
+      obtain ⟨b, hm⟩ := Env.mem_bindings_of_lookup hlook
+      have hac := (Env.anchorClosed_of_mem (Γ := K) hm).read hread
+      exact hcl.1 _ (hac ηs z (by simp [Value.folds])
+        ((Env.hctx_live_mem_iff _ _ _).2 (.inl hz)) η hη)
 
 /-! ### Carrying the endable evidence down a read
 
@@ -2757,7 +2828,16 @@ theorem Value.EndableEvidence.readOf {Δ : TyVarCtx}
       rw [← hget]
       by_cases hsimple : ηs = [] ∧ ζ = none
       · exact Value.EndableEvidence.adt_field hDw hle hwf hvalid hevidence hsimple hi
-      · exact Value.EndableEvidence.adt_field_selfref hDw hle hwf hvalid hevidence hsimple hi
+      by_cases hforg : ¬ BC.LftDead (Γ.kill Alpha) ζ ∧
+          ∃ (Αf : BC.LftSet) (inside : Bool) (Γf : BC.LftCtx), BC.Ctx.Le Γf (Γ.kill Alpha) ∧
+            Forgettable D Δ Γf Αf inside (.adt T n consFlag αs τs values ηs ζ φ)
+      · obtain ⟨hlive, Αf, inside, Γf, hle', hf⟩ := hforg
+        exact Value.EndableEvidence.adt_field_forgettable hle' hf
+          (henv.anchor_lftLe hcl hlive) hi
+      · refine Value.EndableEvidence.adt_field_selfref hDw hle hwf hvalid hevidence hsimple ?_ hi
+        by_cases hd : BC.LftDead (Γ.kill Alpha) ζ
+        · exact .inl hd
+        · exact .inr fun h => hforg ⟨hd, h⟩
 
 /-- `Value.EndableEvidence.readOf` from the phase invariant. -/
 theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}

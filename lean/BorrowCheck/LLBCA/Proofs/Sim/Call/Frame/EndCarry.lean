@@ -144,6 +144,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ (Env.hctx Ξ Ω) Ω true)
     (htgt : Env.CleanupFacts D Δ (Env.hctx Ξ Ω) Ω')
+    (hcont : ∀ p ∈ Ω'.bindings, p.2.AnchorsContained (Env.hctx Ξ Ω))
     (hstep : DirectReorgEnd D Δ (Env.hctx Ξ Ω) Ω Ω')
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     {Γs : BC.LftCtx} {Alpha : Finset Lifetime} (hΞ : Ξ = Γs.kill Alpha)
@@ -170,6 +171,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
   have htgt' : Env.CleanupFacts D Δ ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω' := by
     rw [hext]
     exact htgt
+  /- the fold anchors of the state reached are closed in the run context `Γ^Ω`, which is `Γ^Ω'`
+     (`Env.anchorClosed_of_mem`), and contained there (`hidden_wf_end`) -/
+  have hA : Env.AnchorFacts ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω' := by
+    rw [hext]
+    intro p hp
+    refine ⟨?_, hcont p hp⟩
+    rw [hK]
+    exact Env.anchorClosed_of_mem (b := p.1) hp
   /- a give-back into a loan covered by the run's `outer_revealed_covered`, in the run context -/
   have coverOf : ∀ {Ω₀ : Env} {π : Path} {n : Value},
       Env.OuterRevealedCoveredAt D Δ Ξ Ω.hidden (Env.hctx Ξ Ω) Ω₀ →
@@ -206,7 +215,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       (Env.CallerContainerBelow.of_write k hD htgt' hhid hr₁ hw
         (fun Α => by rw [hext]; exact (hsub Α).mono (Env.hctx_thaw_le Ξ Ω))
         (by rw [hoff]; exact hp) hq hvf (Finset.disjoint_of_subset_left hF Finset.sdiff_disjoint)
-        hcase)
+        hcase hA)
   have hth := Env.hctx_le_thaw Ξ Ω
   have hleW : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') := by
     simp only [ReorgEnd.hctx_eq (D := D) (Δ := Δ) (Relation.ReflTransGen.single hstep)]
@@ -303,7 +312,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       Env.MovingWrite D Δ (Env.hctx Ξ Ω) Ω.hidden Ω₁ π_w v_w new →
       Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π_w :=
     fun _ _ _ _ hr₁ hw hsub hoff hcase => Env.KillCarryBelowV.of_write hD htgt' hhid hr₁ hw
-      (fun Α => by rw [hext]; exact (hsub Α).mono (Env.hctx_thaw_le Ξ Ω)) hoff hvf hcase
+      (fun Α => by rw [hext]; exact (hsub Α).mono (Env.hctx_thaw_le Ξ Ω)) hoff hvf hcase hA
   /- a node of no children, not a mutable borrow, has no mutable borrow below it -/
   have leafSrc : ∀ {nv : Value}, (∀ e, nv.childAt e = none) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, nv ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) → nv.MutBorrowsSourced :=
@@ -508,7 +517,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         have h' : π'.projs.length = (π'.projs ++ e :: S).length :=
           congrArg (fun p : Path => p.projs.length) h
         simp at h'
-      have hcb := (Env.CallerContainerBelow.residual_open (F := F) k hD htgt' hhid hr hw (fun _ => by
+      have hcb := (Env.CallerContainerBelow.residual_open (F := F) k hD htgt' hA hhid hr hw (fun _ => by
           rw [hext]
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) hp' hq'
@@ -1194,6 +1203,14 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
       hri.allValid⟩
   have hfinF : Env.CleanupFacts D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω' :=
     facts Ω' ⟨Γs, Alpha, Ω_r, (id (ReorgEnd.hctx_eq hsteps.toReorgEnd)).symm, hfin⟩
+  /- the contained fold anchors of a state of the run (`hidden_wf_end`) -/
+  have contained : ∀ s : Env, (∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
+      Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γ₀.kill A₀) s ∧
+        Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s) →
+      ∀ p ∈ s.bindings, p.2.AnchorsContained (Env.hctx (Γs.kill Alpha) Ω) := by
+    rintro s ⟨Γ₀, A₀, Ω_r, heq, hri⟩ p hp
+    rw [heq]
+    exact hri.hiddenWf.2.2.2.2 p.1 p.2 hp
   suffices key : ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) s Ω' →
       ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
       Env.hctx (Γs.kill Alpha) s = Env.hctx (Γs.kill Alpha) Ω →
@@ -1221,13 +1238,17 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
         rcases Relation.ReflTransGen.cases_head hrest with rfl | ⟨c, ⟨-, -, -, hnext⟩, -⟩
         · exact hfinF
         · exact facts t hnext
-      rw [← hKs] at hwf hstep htgt
+      have hcont : ∀ p ∈ t.bindings, p.2.AnchorsContained (Env.hctx (Γs.kill Alpha) Ω) := by
+        rcases Relation.ReflTransGen.cases_head hrest with rfl | ⟨c, ⟨-, -, -, hnext⟩, -⟩
+        · exact contained t ⟨Γs, Alpha, Ω_r, (id (ReorgEnd.hctx_eq hsteps.toReorgEnd)).symm, hfin⟩
+        · exact contained t hnext
+      rw [← hKs] at hwf hstep htgt hcont
       have horcs' : Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) s.hidden
           (Env.hctx (Γs.kill Alpha) s) s := by
         rw [hKs]
         exact horcs.congrX hh
-      exact (Env.KillCarry.reorgEndStep hwf htgt hstep (fun a ha => (hhs a).mp ha) rfl hgroup hFs
-        (fun a ha => (hfl a ha).imp id fun h => (hh a).mpr h) hCs horcs' (hvf t hpret)).trans
+      exact (Env.KillCarry.reorgEndStep hwf htgt hcont hstep (fun a ha => (hhs a).mp ha) rfl hgroup
+        hFs (fun a ha => (hfl a ha).imp id fun h => (hh a).mpr h) hCs horcs' (hvf t hpret)).trans
         (ih hpret hKt (fun a => (hhs a).trans (hh a)) hFt hCt horct)
 
 /-- **The carry across the batch of hard shared borrows**: each step is

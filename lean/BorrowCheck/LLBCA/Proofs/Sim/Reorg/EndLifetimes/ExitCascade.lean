@@ -1,0 +1,340 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterProt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNorm
+
+/-!
+# The LOWER/NORM cascade and the PIN of the live pass at the End exit
+
+One live step of P-NP at the End exit (design v17 R16.5, R17.1–R17.2) runs LOWERs and NORMs at
+depth below folded values (`Env.LowerStepAtDepthF`, `Env.NormStepAtDepthF`), then PINs the borrow
+it left dead and invisible. Each LOWER or NORM writes, inside the field of a folded value, a node
+with the same children (`Env.ExitCascadeStep`); it keeps the FKS-free part of `sim_inv`, the pin
+premises, the BC view, the outer frames up to `Call.FrameTransport`, the hidden lifetimes, the
+anchor pairs, the variable payloads and the measure (`Env.ExitCascadeStep.facts`,
+`Env.exitCascade_chain`). The PIN of an invisible dead borrow takes its premise from FKS v1's
+dead clause (`Env.exitLivePin`). Proof-side.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+/-- The spine of a write below folded values enters no `⊥`. -/
+theorem Value.FoldedSpineAlong.bot_not_mem : ∀ {v : Value} {P : PathElems},
+    v.FoldedSpineAlong P → PathElem.bot ∉ P
+  | _, [], _ => by simp
+  | .box _, .deref :: _, h | .mutBorrow _ _ _ _ _ _, .deref :: _, h
+  | .fakeMutLoan _ _, .loan :: _, h | .shrLoan _ _ _ _, .loan :: _, h
+  | .resLoan true _ _ _ _ _ _ _ _ _ _, .loan :: _, h
+  | .activatedResLoan _ _ _ _ _ _, .loan :: _, h
+  | .activatedResBorrow _ _ _ _ _, .loan :: _, h
+  | .ifThenElse _ _ _ _ _, .ifThenElse :: _, h => by
+      simp only [List.mem_cons, reduceCtorEq, false_or]
+      exact Value.FoldedSpineAlong.bot_not_mem (v := _) h
+  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h => by
+      obtain ⟨w, -, hw⟩ := h
+      simp only [List.mem_cons, reduceCtorEq, false_or]
+      exact Value.FoldedSpineAlong.bot_not_mem hw
+
+/-- A write producing a variable value below its root crosses that variable value. -/
+theorem Write.var_head {u n : Value} {e : PathElem} {S : PathElems} {name : String} {w : Value}
+    (h : Write u (e :: S) n (.var name w)) : e = .var := by
+  cases h with
+  | var _ hP _ _ =>
+      injection hP
+  | _ => simp_all
+
+/-- **The write of a LOWER or a NORM at depth**: in the named binding `i`, inside the field `k`
+    of the folded value read at `Q` along a folded spine, the node `old` at the loan spine `P` is
+    replaced by a non-variable node `new` with the same children and the same measure. It keeps
+    the outer frames up to `Call.FrameTransport` (the binding keeps its BC view and its initial
+    lifetimes), the variable payloads and the number of mutable borrows. -/
+theorem Env.exitCascade_writeAt {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {K K' : Value} {e₀ : PathElem} {act : Bool} {P : PathElems}
+    {c old new f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q K) (hwK : Write root Q K' out) (hctK : K.IsContentContainer)
+    (hctK' : K'.IsContentContainer) (he₀ : e₀ ≠ .var ∧ e₀ ≠ .bot)
+    (hKc : K.childAt e₀ = some c) (hwK₁ : Write K (e₀ :: P) new K') (hwK₀ : Write K [e₀] f' K')
+    (hP : c.LoanSpineAlong act P) (hrc : Read c P old)
+    (hc : ∀ e, old.childAt e = new.childAt e) (hnv : ∀ name u, new ≠ .var name u)
+    (hom : new.openMbCount = old.openMbCount) :
+    Call.FrameTransport Ω.outFrames (Ω.update i out).outFrames ∧
+      (∀ {ρ : Path} {name : String} {w : Value},
+        EnvRead (Ω.update i out) ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
+      (Ω.update i out).openMbCount = Ω.openMbCount := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwAll : Write root (Q ++ e₀ :: P) new out := Write.append hrK hwK₁ hwK
+  have hrAll : Read root (Q ++ e₀ :: P) old :=
+    hrK.append (Read.cons_iff.mpr ⟨c, hKc, hrc⟩)
+  have hPf : c.FoldedSpineAlong P := Value.LoanSpineAlong.foldedSpine P hP
+  have hvar : PathElem.var ∉ Q ++ e₀ :: P := by
+    simp only [List.mem_append, List.mem_cons, not_or]
+    exact ⟨hQ.var_not_mem, Ne.symm he₀.1, hPf.var_not_mem⟩
+  have hbot : PathElem.bot ∉ Q ++ e₀ :: P := by
+    simp only [List.mem_append, List.mem_cons, not_or]
+    exact ⟨hQ.bot_not_mem, Ne.symm he₀.2, hPf.bot_not_mem⟩
+  have hwe : Write root (Q ++ [e₀]) f' out := Write.append hrK hwK₀ hwK
+  have hto : out.toBC = root.toBC := Write.toBC_through hwe hrK hctK
+  have hin : out.initLfts = root.initLfts :=
+    Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
+      Value.IsContentContainer.initLfts_eq hctK'])
+  refine ⟨(Call.FrameTransport.of_update hl hto hin).outFrames, fun {ρ name w} hx => ?_, ?_⟩
+  · have hew : EnvWrite Ω ⟨i, Q ++ e₀ :: P⟩ new (Ω.update i out) := .base hl hwAll rfl
+    rcases hew.read_cases hx with ⟨-, hx₀⟩ | ⟨S, rfl, hn⟩ | ⟨S, hS, hSne, u, -, hwu⟩
+    · exact hx₀
+    · cases S with
+      | nil => exact absurd (hn.det (.base rfl rfl)).symm (hnv name w)
+      | cons e S =>
+          obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hn
+          exact .base hl (hrAll.append (Read.cons_iff.mpr ⟨c, (hc e).trans hce, hcs⟩))
+    · exfalso
+      cases S with
+      | nil => exact hSne rfl
+      | cons e S =>
+          have he := Write.var_head hwu
+          subst he
+          apply hvar
+          have hp := congrArg Path.projs hS
+          simp only [Path.append_projs] at hp
+          rw [hp]
+          simp
+  · have h := hwAll.openMbCount_add hrAll hbot
+    exact Env.openMbCount_update_eq hget (by omega)
+
+/-- **The write of a LOWER or a NORM at depth**: in the named binding `i`, inside the field `k`
+    of the folded value read at `Q` along a folded spine, the node `old` at the loan spine `P` is
+    replaced by a non-variable node `new` with the same children and the same measure
+    (`Env.exitCascade_writeAt`, the folded value as the container). -/
+theorem Env.exitCascade_write {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
+    (hk : k < vs.length) {act : Bool} {P : PathElems} {old new f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false h τs (vs.set k f') ηs ζ φ) out)
+    (hP : vs[k].LoanSpineAlong act P) (hrc : Read vs[k] P old) (hwP : Write vs[k] P new f')
+    (hc : ∀ e, old.childAt e = new.childAt e) (hnv : ∀ name u, new ≠ .var name u)
+    (hom : new.openMbCount = old.openMbCount) :
+    Call.FrameTransport Ω.outFrames (Ω.update i out).outFrames ∧
+      (∀ {ρ : Path} {name : String} {w : Value},
+        EnvRead (Ω.update i out) ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
+      (Ω.update i out).openMbCount = Ω.openMbCount :=
+  Env.exitCascade_writeAt hget hQ hrK hwK (by simp [Value.IsContentContainer])
+    (by simp [Value.IsContentContainer]) ⟨by simp, by simp⟩ (by simp [Value.childAt, hk])
+    (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP)
+    (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hP hrc hc hnv hom
+
+/-- **A write of a container with no visible child keeps the pin premises** when it keeps its
+    BC view, the hidden lifetimes and the anchor pairs: below the container nothing is visible,
+    and a mutable borrow above it keeps the BC view of its content. -/
+theorem Env.EndPinPremises.containerWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value} {Q : PathElems} {K K' : Value}
+    (hpre : Env.EndPinPremises D Δ Γ Ω) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrK : Read root Q K) (hwK : Write root Q K' out) (hKto : K'.toBC = K.toBC)
+    (hKv : ∀ e, K'.visibleChildAt e = none)
+    (hhid : (Ω.update i out).hidden = Ω.hidden) (hanc : (Ω.update i out).anchors = Ω.anchors) :
+    Env.EndPinPremises D Δ Γ (Ω.update i out) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hew : EnvWrite Ω ⟨i, Q⟩ K' (Ω.update i out) := .base hl hwK rfl
+  have hW : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hhid]) (fun q => by rw [hanc])
+  have hprot : Env.prot Γ (Ω.update i out) = Env.prot Γ Ω :=
+    Env.prot_congr_perm rfl (fun q => by rw [hanc])
+  have hout' : ∀ ρ : Path, ((Ω.update i out).OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ) := by
+    intro ρ
+    unfold Env.OutsideCurFrame
+    rw [Env.curFrame_bindings_length_update]
+  intro ρ ℓ' a₀ p₀ p w hx hvisρ hcurρ ha hnp
+  rw [hhid] at ha
+  rw [hprot] at hnp
+  rw [hW]
+  have hcur₀ : ¬ Ω.OutsideCurFrame ρ := fun h => hcurρ ((hout' ρ).mpr h)
+  by_cases hbelow : ∃ (e : PathElem) (S : PathElems), ρ = (⟨i, Q⟩ : Path) ++ (e :: S)
+  · exfalso
+    obtain ⟨e, S, rfl⟩ := hbelow
+    have hva := ((hew.visiblePath_append (e :: S)).mp hvisρ).2
+    obtain ⟨c, hce, -⟩ := Value.visibleAlong_cons.mp hva
+    rw [hKv] at hce
+    cases hce
+  simp only [not_exists] at hbelow
+  have hvis₀ : Ω.VisiblePath ρ := (hew.visiblePath_iff ρ hbelow).mp hvisρ
+  rcases hew.read_cases hx with ⟨-, hx₀⟩ | ⟨S, rfl, hn⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
+  · exact hpre hx₀ hvis₀ hcur₀ ha hnp
+  · cases S with
+    | nil =>
+        have h0 := hKv .deref
+        rw [← hn.det (.base rfl rfl)] at h0
+        simp [Value.visibleChildAt] at h0
+    | cons e S => exact absurd rfl (hbelow e S)
+  · cases S with
+    | nil => exact absurd rfl hSne
+    | cons e S =>
+        obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwy
+        have hpos : ρ.pos = i := (congrArg Path.pos hS).symm
+        have hproj : Q = ρ.projs ++ .deref :: S := by
+          have hp := congrArg Path.projs hS
+          simpa only [Path.append_projs] using hp
+        have hread₀ : Read w₀ S K := by
+          cases hy with
+          | base hly hry =>
+              rw [hpos, hl] at hly
+              cases hly
+              have hm := hrK
+              rw [hproj] at hm
+              obtain ⟨m, hm₁, hm₂⟩ := hm.split
+              have := hm₁.det hry
+              subst this
+              obtain ⟨c, hce, hcs⟩ := Read.cons_iff.mp hm₂
+              simp only [Value.childAt, Option.some.injEq] at hce
+              subst hce
+              exact hcs
+        have hto₀ : w.toBC = w₀.toBC := hw₀.toBC_congr hread₀ hKto
+        rw [hto₀]
+        exact hpre hy hvis₀ hcur₀ ha hnp
+
+/-- **A write of a folded value at a folded spine keeps the pin premises** when it keeps the
+    hidden lifetimes and the anchor pairs (`Env.EndPinPremises.containerWrite`). -/
+theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value} {Q : PathElems} {T : String} {n : Nat}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool}
+    (hpre : Env.EndPinPremises D Δ Γ Ω) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false h τs vs' ηs ζ φ) out)
+    (hhid : (Ω.update i out).hidden = Ω.hidden) (hanc : (Ω.update i out).anchors = Ω.anchors) :
+    Env.EndPinPremises D Δ Γ (Ω.update i out) := by
+  have hKto : (Value.adt T n false h τs vs' ηs ζ φ).toBC =
+      (Value.adt T n false h τs vs ηs ζ φ).toBC := by
+    rcases h with _ | ⟨αs, θ₀⟩
+    · simp only [Value.toBC]
+    · simp only [Value.toBC]
+  exact hpre.containerWrite hget hrK hwK hKto (fun e => by simp [Value.visibleChildAt]) hhid hanc
+
+/-- **One step of the live cascade** (design v17 R16.5, R17.2, R24.3): a LOWER or a NORM at depth
+    below a folded value, or a NORM through an activated reserved node (`Env.ActNormStep`), in any
+    named binding. -/
+def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthF D Δ Γ i Ω Ω' ∨
+    Env.ActNormStep D Δ Γ i Ω Ω'
+
+/-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
+    `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
+    `Env.NormStepAtDepthF.simInvariantCore_outer`), the pin premises, the BC view, the outer frames
+    up to `Call.FrameTransport`, the hidden lifetimes, the anchor pairs, the variable payloads and
+    the number of mutable borrows. -/
+theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+    (h : Env.ExitCascadeStep D Δ Γ Ω Ω') :
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantCore D Δ Γ Ω' ∧ Env.EndPinPremises D Δ Γ Ω' ∧
+      Ω'.toBC = Ω.toBC ∧ Call.FrameTransport Ω.outFrames Ω'.outFrames ∧ Ω'.hidden = Ω.hidden ∧
+      Ω'.anchors = Ω.anchors ∧
+      (∀ {ρ : Path} {name : String} {w : Value},
+        EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
+      Ω'.openMbCount = Ω.openMbCount := by
+  obtain ⟨i, hL | hN | hA⟩ := h
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hL.simInvariantCore_outer hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -,
+      rfl⟩ := hL
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => (Value.childAt_adt_header e).symm) (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hN.simInvariantCore_outer hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => (Value.childAt_mutBorrow_view e).symm) (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hA.simInvariantCore_outer hinv
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hQ, hrK, hwK, hs,
+      hc, -, hP, hrc, hwP, -, -, -, rfl⟩ := hA
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+      ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hP hrc
+      (fun e => (Value.childAt_mutBorrow_view e).symm) (fun _ _ he => by cases he) rfl
+    have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+
+/-- **The live cascade keeps everything but `frozen_kill_steps`** (`Env.ExitCascadeStep.facts`,
+    along a sequence of steps). -/
+theorem Env.exitCascade_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    (h : Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁)
+    (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω) :
+    Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariantCore D Δ Γ Ω₁ ∧ Env.EndPinPremises D Δ Γ Ω₁ ∧
+      Ω₁.toBC = Ω.toBC ∧ Call.FrameTransport Ω.outFrames Ω₁.outFrames ∧ Ω₁.hidden = Ω.hidden ∧
+      Ω₁.anchors = Ω.anchors ∧
+      (∀ {ρ : Path} {name : String} {w : Value},
+        EnvRead Ω₁ ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
+      Ω₁.openMbCount = Ω.openMbCount := by
+  induction h with
+  | refl => exact ⟨.refl, hinv, hpre, rfl, Call.FrameTransport.refl _, rfl, rfl, id, rfl⟩
+  | tail _ hs ih =>
+      obtain ⟨hr, hcore, hpre', hto, hft, hhid, hanc, hvar, hom⟩ := ih
+      obtain ⟨hr', hcore', hpre'', hto', hft', hhid', hanc', hvar', hom'⟩ :=
+        Env.ExitCascadeStep.facts hcore hpre' hs
+      exact ⟨hr.trans hr', hcore', hpre'', hto'.trans hto, hft.trans hft', hhid'.trans hhid,
+        hanc'.trans hanc, fun hx => hvar (hvar' hx), hom'.trans hom⟩
+
+/-- **PIN of the live step** (design v17 R17.2): an invisible dead mutable borrow at a pin path of
+    a named binding, in any frame, with a hidden, unprotected initial lifetime, is pinned with the
+    premise from FKS v1's dead clause (`Env.SimInvariantPending.pinPremise_invisibleDead`; after
+    NORM this is R17.4's full form). The pin keeps `sim_inv` with pins pending, the pin premises,
+    the BC view, the outer frames up to `Call.FrameTransport`, the hidden lifetimes, the anchor
+    pairs and the variable payloads, and removes a mutable borrow. -/
+theorem Env.exitLivePin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+    {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {v_c : Value} (hget : Ω.bindings[π.pos]? = some (.named x, root))
+    (hrr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
+    (hnv : ¬ root.VisibleAlong π.projs) (hα₀ : α₀ ∈ Ω.hidden) (hnp : α₀ ∉ Env.prot Γ Ω) :
+    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
+      Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
+      Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
+      Ω'.hidden = Ω.hidden ∧ Ω'.anchors.Perm Ω.anchors ∧
+      (∀ {ρ : Path} {name : String} {w : Value},
+        EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
+      Ω'.openMbCount < Ω.openMbCount := by
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+  have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hrr
+  have hnvis : ¬ Ω.VisiblePath π := by
+    rintro ⟨x', root', hget', hva⟩
+    rw [hget] at hget'
+    cases hget'
+    exact hnv hva
+  have hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=
+    hinv.pinPremise_invisibleDead hr hnvis hα₀ hnp
+  obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
+  have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
+      (Ω.update π.pos out) := .base hl hwv rfl
+  obtain ⟨hr₁, hinv₁, hto₁⟩ :=
+    hinv.pinDeadMutBorrow hget hrr hpa hsub hw (.inr hnv)
+      (fun π_b ℓ' a₀ p₀ p w hrb hvb ha hnp => by
+        obtain ⟨hcb, -⟩ := hinv.hiddenPinnedPending π_b _ hrb hvb a₀
+          (by simp [Value.ownInitLfts]) ha hnp
+        exact hpre hrb hvb hcb ha hnp)
+  have hhid₁ : (Ω.update π.pos out).hidden = Ω.hidden :=
+    EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
+  have hanc₁ : (Ω.update π.pos out).anchors.Perm Ω.anchors :=
+    EnvWrite.anchors_perm_of_anchorList_eq hw hr
+      (by simp only [Value.anchorList, Value.folds])
+  refine ⟨Ω.update π.pos out, hr₁, hinv₁, hpre.pin hget hrr hpa hw, hto₁,
+    (Call.FrameTransport.of_envWrite_invisible hw hnvis).outFrames, hhid₁, hanc₁,
+    fun hx => ?_, EnvWrite.openMbCount_pin hget hrr hpa hw⟩
+  rcases EnvWrite.keepPin_read_back hl hrr hpa hw pin_childAt hx with ⟨_, he⟩ | hx₀ |
+    ⟨e, S, y, -, -, -, hwy, hy⟩
+  · cases he
+  · exact hx₀
+  · rw [hwy.pinSpineHead_eq (by simp)] at hy
+    simp [Value.pinSpineHead] at hy
+
+end BorrowCheck.LLBCA
+
+end

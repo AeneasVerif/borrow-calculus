@@ -37,6 +37,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
+    (hcontained : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
     (htransform :
       old.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
           (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) true →
@@ -84,7 +85,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω') := by
   have hD := hinv.wellFormed.declsWf
-  obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+  obtain ⟨hhidMem, hhw'⟩ :=
+    Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
   have hX' : ∀ x ∈ Ω'.hidden, x ∉ (Γ.kill Alpha).live :=
     fun x hx => hX x ((hhidMem x).1 hx)

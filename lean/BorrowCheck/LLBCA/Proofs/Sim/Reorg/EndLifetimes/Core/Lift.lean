@@ -25,7 +25,7 @@ private theorem bc_endings (hD : D.WellFormed) (Ξ : BC.LftCtx) {Δ : BC.TyVarCt
 
 mutual
 
-private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
+theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
     (Ξ : BC.LftCtx) (v : Value) (hwf : v.WeakWellFormed D Δ) :
     ∃ v', v.EndLifetimes D Ξ v' := by
   cases v with

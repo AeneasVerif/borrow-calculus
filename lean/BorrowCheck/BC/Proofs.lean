@@ -25,6 +25,7 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.SigRename
 public import BorrowCheck.BC.Proofs.EndRename
 public import BorrowCheck.BC.Proofs.EndCongr
+public import BorrowCheck.BC.Proofs.EndDeadSubtype
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.WFReopen
@@ -39,6 +40,11 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.BC.Proofs.EndSource
 public import BorrowCheck.BC.Proofs.BotRegion
+public import BorrowCheck.BC.Proofs.StructPathInv
+public import BorrowCheck.BC.Proofs.ForgetDescend
+public import BorrowCheck.BC.Proofs.ReplaceBotPre
+public import BorrowCheck.BC.Proofs.LoanSnapshot
+public import BorrowCheck.BC.Proofs.FreshBelowKill
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.MoveTransport
 public import BorrowCheck.BC.Proofs.CopyTransport

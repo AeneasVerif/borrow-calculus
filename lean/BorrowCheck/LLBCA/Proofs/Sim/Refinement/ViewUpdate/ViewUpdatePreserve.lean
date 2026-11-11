@@ -1137,7 +1137,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π))
     (halNew : new.AllValidLifetimes (Env.hctx Γ Ω))
     (hmbNew : new.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hbotFree : PathElem.bot ∉ π.projs) (hac : old.ACKept new) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -1161,12 +1162,15 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hsbOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) hsbNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
-        hs halOut hwfOut hmbOut hsbOut
+        hs halOut hwfOut hmbOut hsbOut (hw.acKept hr.toRead hbotFree hac)
 
-/-- Full preservation for the particular physical replacement selected below a
-    named current-frame root, including every global linkage and counted
-    acyclicity obligation. -/
-theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+/-- Full preservation for the particular physical replacement selected below a named current-frame
+    root, including every global linkage and counted acyclicity obligation, for a replacement
+    keeping the fields of the folded values hiding a lifetime (`Value.FoldFieldsKept`) at a
+    position visible in its root: the residual kill-steps come from
+    `RetargetedBindings.residualKillStepsOn` with `S = {π.pos}`
+    (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii-c)). -/
+theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1181,7 +1185,10 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (halNew : new.AllValidLifetimes (Env.hctx Γ Ω))
     (hmbNew : new.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsbNew : new.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (hbotFree : PathElem.bot ∉ π.projs) (hac : old.ACKept new)
+    (hff : old.FoldFieldsKept new)
+    (hvis : ∀ root, Ω.lookup π.pos = some root → root.VisibleAlong π.projs) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -1189,7 +1196,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
   have hbindings := hwrite.retargetNamed hwf hfind hread hsub hkept hback hwfNew halNew hmbNew
-    hsbNew
+    hsbNew hbotFree hac
   have hlt : π.pos < Ω.curFrame.bindings.length := by
     rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
     exact hfind.1
@@ -1230,12 +1237,26 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         simp only at hr
         subst r
         exact BindingsResKept.update hget (Write.resKept_of_kept hw (hread _ hlook).toRead hres)
-  exact hbindings.simInvariant_of_sim_res hwf.declsWf hinv hhid' hval hhw' hf
+  obtain ⟨hrest, hder⟩ : (∀ j ∉ ({π.pos} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]?) ∧
+      ∀ j ∈ ({π.pos} : Finset Nat), ∀ q q', Ω.bindings[j]? = some q →
+        Ω'.bindings[j]? = some q' → q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2 := by
+    cases hwrite with
+    | base hlook hw hΩ =>
+        subst Ω'
+        obtain ⟨⟨b, r⟩, hget, hr⟩ := Option.map_eq_some_iff.mp hlook
+        simp only at hr
+        subst r
+        exact Env.update_residualOn hget
+          (Write.foldFieldsKept_of_kept hw (hread _ hlook).toRead hff
+            fun _ => InvisibleBorrowsAt.not_hiding_of_visible (hvis _ hlook))
+          (Write.resKept_of_kept hw (hread _ hlook).toRead hres)
+  exact hbindings.simInvariant_of_sim_resOn hwf.declsWf hinv hhid' hval hhw' hf
     hwrite.curFrame_bindings_length
     (hinv.outerRevealedCovered.envWrite_of_lt_hctx hwrite hlt (fun a => by
       simp only [Env.consAnonList_nil, heq])
       (by simpa only [Env.consAnonList_nil] using hbindings.hctx_eq))
-    hresB
+    hresB {π.pos} hrest hder
+    (.of_curFrame hwrite.curFrame_bindings_length fun j hj => (Finset.mem_singleton.mp hj) ▸ hlt)
 
 end BorrowCheck.LLBCA
 

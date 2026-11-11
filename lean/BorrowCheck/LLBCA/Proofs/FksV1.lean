@@ -7,9 +7,9 @@ public import BorrowCheck.LLBCA.Reorganization
 
 A proof-layer copy of the current body of `Env.FrozenKillSteps` (`reports/bc3-spec-fks-v2.md`
 §2). Every proof use reads `Env.FrozenKillStepsV1` (renamed by `fksv2/rename.sh`), so that the
-flip (`flipkit/bodiesF.diff`) replaces the definition-layer body by the v2 one without touching
-the proofs. Before the flip the two are the same (`Env.frozenKillStepsV1_iff`). This file is
-excluded from the rename. Proof-only.
+flip (`flipkit/bodiesF.diff`) replaced the definition-layer body by the v2 one without touching
+the proofs; the v2 body implies it (`Env.FrozenKillStepsV2.v1`). This file is excluded from the
+rename. Proof-only.
 -/
 
 @[expose] public section
@@ -26,11 +26,6 @@ def Env.FrozenKillStepsV1 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω 
     (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
     (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
     (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)
-
-/-- Before the flip, the v1 body is `frozen_kill_steps`. -/
-theorem Env.frozenKillStepsV1_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} :
-    Env.FrozenKillStepsV1 D Δ Γ Ω ↔ Env.FrozenKillSteps D Δ Γ Ω :=
-  Iff.rfl
 
 end BorrowCheck.LLBCA
 

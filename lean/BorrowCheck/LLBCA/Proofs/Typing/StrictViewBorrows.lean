@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
   strict source) moves no mutable borrow: every mutable borrow of the strict view is a mutable
   borrow of the source with the same loan, initial and current lifetimes, promises, and the same
   BC view of its content, at a position of the same visibility. This is the `Value.strictify`
-  half of the "invisible positions untouched" fact behind `RetargetedBindings.residualKillSteps`
+  half of the "invisible positions untouched" fact behind `RetargetedBindings.residualKillStepsOn`
   (`reports/bc3-r10w1-frames.md`, Round 12).
 -/
 
@@ -24,7 +24,7 @@ private theorem strictView_map (vs : List Value) :
 
 /-- The children of a strict view are those of the source, each either cleaned up or kept, and
     so are the children BC sees. -/
-private theorem Value.strictView_children (v : Value)
+theorem Value.strictView_children (v : Value)
     (hv : ∀ ℓ u, v ≠ .shrLoan false ℓ none u) :
     ∃ f : Value → Value, (∀ c, f c = c.strictView ∨ f c = c) ∧
       (∀ e, v.strictView.childAt e = (v.childAt e).map f) ∧

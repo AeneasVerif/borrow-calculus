@@ -124,7 +124,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf Γ Ω)
     (hf : Env.OuterFrozen Γ Ω) (hp : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
-    (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω.dropDeadHidden)
+    (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω.dropDeadHidden)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
@@ -139,20 +139,22 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
     hretarget.simInvariantPending_of_permissiveV2 hw.declsWf hw hd hc hacyc
       (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden
-      hp.dropDeadHidden hpl hfks horc hac (Env.VarPayloadsFrozen.mono hvars hΓ₀) haa.real,
+      hp.dropDeadHidden hpl hfks horc hhw.2.2.2 hac (Env.VarPayloadsFrozen.mono hvars hΓ₀)
+      haa.real,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
-/-- Policy P's pins after the closing drop (`end_pins_aux`) keep the original opaque
-provenance, the outer frames and the hidden lifetimes. -/
+/-- Policy P's pins after the closing drop (`end_pins_exit`) keep the original opaque
+provenance, the outer frames up to `Call.FrameTransport` and the hidden lifetimes. -/
 theorem end_pins_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     (hpend : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-      Ω₁.outFrames = Ω.outFrames ∧ Ω₁.hidden = Ω.hidden ∧ Ω₁.anchors.Perm Ω.anchors ∧
+      Call.FrameTransport Ω.outFrames Ω₁.outFrames ∧ Ω₁.hidden = Ω.hidden ∧
+      Ω₁.anchors.Perm Ω.anchors ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hanc, hvar⟩ := end_pins_aux _ Ω rfl hpend hpre
+  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hanc, hvar⟩ := end_pins_exit _ Ω rfl hpend hpre
   exact ⟨Ω₁, hr, hs, hto, hout, hhid, hanc,
     binding_var_frozen_iff.mpr fun hx => binding_var_frozen_iff.mp hvars (hvar hx)⟩
 

@@ -289,6 +289,21 @@ def Value.FoldsKept (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     (∀ β ∈ Α, inside = true ∨ BC.LftDead Γe β ∨ ∃ γ ∈ Αe, BC.LftLe Γe β γ) →
     v.FoldsOk D Δ Γe Αe inside → v'.FoldsOk D Δ Γe Αe inside
 
+/-- `v'` keeps the dead fold anchors of `v`, and its contained fold anchors wherever `v` has dead
+    fold anchors. A derivation built by the transport (`transportSubtypeSequenceBackward`) has
+    this property, but not every subtyping derivation (`Subtype.anchors`): Subtype-Bot-Bot-Value
+    may wrap a Subtype-VirtualMutableLoan-Right below a bottom. So it is threaded from the
+    transport to the steps writing its result. -/
+def Value.ACKept (v v' : Value) : Prop :=
+  ∀ {Γa : BC.LftCtx}, v.AnchorsDead Γa →
+    v'.AnchorsDead Γa ∧ (v.AnchorsContained Γa → v'.AnchorsContained Γa)
+
+theorem Value.ACKept.refl (v : Value) : v.ACKept v := fun hd => ⟨hd, id⟩
+
+theorem Value.ACKept.trans {v₀ v₁ v₂ : Value} (h₀ : v₀.ACKept v₁) (h₁ : v₁.ACKept v₂) :
+    v₀.ACKept v₂ := fun hd =>
+  ⟨(h₁ (h₀ hd).1).1, fun hc => (h₁ (h₀ hd).1).2 ((h₀ hd).2 hc)⟩
+
 theorem Value.FoldsKept.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (v : Value) : v.FoldsKept D Δ Γ Α v :=
   fun _ _ _ _ _ _ h => h

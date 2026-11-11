@@ -50,13 +50,13 @@ theorem Env.SimInvariant.outerSubtypeWalk_v2 {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
       HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)
-    (hR : Env.RetargetRevealLive D Δ Γ (Ω.update i out)) :
+    (hR : Env.RetargetRevealLive D Δ Γ (Ω.update i out)) (hac : root.ACKept out) :
     Env.SimInvariant D Δ Γ [] (Ω.update i out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   have hbindings := RetargetedBindings.updateNamed hwf hget rfl hsub halOut hwfOut hmutOut
-    hsharedOut
+    hsharedOut hac
   have hv2 : Env.FrozenKillStepsV2 D Δ Γ Ω := by
     have h := hinv.frozenKillSteps2.real
     simpa only [Env.consAnonList_nil] using h.1

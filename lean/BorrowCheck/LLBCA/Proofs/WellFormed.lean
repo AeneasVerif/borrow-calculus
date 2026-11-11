@@ -192,19 +192,6 @@ theorem BC.Ctx.Le.extend_anchor {Γ Γ' : LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (`Γ^Ω`), where no field context of a folded value revives a lifetime. -/
 def Value.HiddenLive (Γ : LftCtx) (v : Value) : Prop := ∀ η ∈ v.hidden, η ∈ Γ.live
 
-/-- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §§1–3, 7). **False in general.** Supplies
-    the premise `Value.HiddenLive Γ v` (every hidden lifetime of `v` live in `Γ`) at the call
-    sites that do not thread it yet; each such site calls it explicitly. The premise holds in
-    `Γ^Ω` for a value read in `Ω` (`EnvRead.hidden_subset`); the remaining
-    callers are generic lemmas whose own callers have not been restated with it. -/
-theorem Value.HiddenLive.unthreaded (Γ : LftCtx) (v : Value) : v.HiddenLive Γ := sorry
-
-/-- TODO(selfref): P8 (`reports/bc3-p8-route.md`, §3). **False in general.** Supplies the
-    premise `Value.AnchorsDead Γ v` of `transportForgettableBackward` at the call sites that do
-    not thread it yet; it comes from `hidden_wf_end` (End phase) or `anchors_hidden` (stable
-    states) where the value is read in the environment. -/
-theorem Value.AnchorsDead.unthreaded (Γ : LftCtx) (v : Value) : v.AnchorsDead Γ := sorry
-
 /-- The field context `Γ ∪ {η⃗, ζ ≤ η⃗}` of a folded value whose hidden lifetimes are live in `Γ`
     and whose anchor is dead in `Γ` is `Γ` itself. -/
 theorem BC.LftCtx.extend_anchor_eq_of_live {Γ : LftCtx} {ηs : List Lifetime}

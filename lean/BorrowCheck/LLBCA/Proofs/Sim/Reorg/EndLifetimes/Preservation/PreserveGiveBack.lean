@@ -527,12 +527,31 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂)
+    (hac : current.ACKept restored)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω₂) := by
   have hD : D.WellFormed := hinv.wellFormed.declsWf
-  obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+  have hcontained : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂ :=
+    .giveBack hborrow hwrite_b ⟨trivial, fun _ => trivial⟩
+      ((EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan) hwrite_l
+      (fun hc => by
+        cases hb with
+        | mutBorrow α =>
+            have h := hc.1
+            rw [BC.LftCtx.kill_eq_of_dead hα₀] at h
+            exact ⟨h, hc.2⟩
+        | pinned τ_c' =>
+            have h := hc.1
+            rw [BC.LftCtx.kill_eq_of_dead hα₀] at h
+            exact ⟨h, hc.2⟩)
+      hsequence hac (by
+        cases vis with
+        | true => exact ⟨id, id⟩
+        | false => exact ⟨id, id⟩)
+  obtain ⟨hhidMem, hhw'⟩ :=
+    Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
   have hctx : Env.hctx (Γ.kill Alpha) Ω₂ = Env.hctx (Γ.kill Alpha) Ω :=
     id (ReorgEnd.hctx_eq (.single hstep))
@@ -779,6 +798,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂)
+    (hac : current.ACKept restored)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
@@ -787,7 +807,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (Env.giveBack_mutBorrow_facts hinv.wellFormed.declsWf hinv.wellFormed.bindingsWf hinv.allValid
       hborrow hαPending htoCurrent htoCore)
     htoCore hwrite_b hsequence htoRestored hrestoredWf hrestoredEndable hlinks hα_l hwrite_l
-    hstep hvalid₂ hend₂
+    hstep hac hvalid₂ hend₂
 
 end BorrowCheck.LLBCA
 

@@ -5075,7 +5075,8 @@ every value strictly above it along $pi$ converts, through $#tobc($dot$)$, the c
 $pi$ enters. So a visible path enters no content of a bottom, of a VML, ARB, ARL, CMB, PMB or CRL, of
 a type-variable value or of a reserved loan with $#kw("res") = #llfalse$, and no field of a folded
 ADT value. A path is _visible up to folded values_ when the same holds, except that it may enter
-fields of folded ADT values.
+fields of folded ADT values. A path is _revealable_ when it is visible up to folded values, except
+that it may also enter the content of an ARB.
 
 *Initial lifetimes that BC sees:* $#pinitlfts($v$)$ collects the initial lifetimes of the borrows
 and loans of $v$ at the positions that $#tobc($v$)$ converts, except those of pinned mutable
@@ -5134,14 +5135,16 @@ a live one that becomes visible when a folded value not hiding $alpha_0$ is unfo
 prefix of $pi_b$, visible in $Omega$ up to folded values, reads a value
 $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha^?$), theta_0)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
 with $alpha_0 in.not {#ov($eta$)}$ and the rest of $pi_b$ is a field $k$ followed by a visible
-position of $upsilon_k$), since BC sees it as dead. A live one
+position of $upsilon_k$), since BC sees it as dead, and a live one with a hidden initial lifetime
+at a revealable path, which BC may also expose by activating an ARB. A live one
 that lies inside a folded value hiding $alpha_0$ (a strict prefix of $pi_b$ reads a value
 $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha^?$), theta_0)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
 with $alpha_0$ or a lifetime of $#pchain($Omega$, $alpha_0$)$ in ${#ov($eta$)}$) is exempt, as BC may fold it with a current that does not satisfy
-its promise:
+its promise. A live one outside the current frame whose initial lifetime is not hidden and whose
+current lifetime $alpha$ or initial lifetime is not frozen keeps its kill-step at $alpha$:
 $
   & #pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
-    forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. \
+    (forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. \
   & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $w$)$)
     and pi_b "is not visible in" Omega \
   & quad and (alpha_0 in {#phidden($Omega$)} without #pprot($Gamma$, $Omega$)
@@ -5150,10 +5153,17 @@ $
     "or a lifetime of" #pchain($Omega$, $alpha_0$)) \
   & quad arrow.r.double
     ((alpha^? = emptyset or pi_b "is visible in a folded value of" Omega
-      "whose path is visible in" Omega "up to folded values and which does not hide" alpha_0)
+      "whose path is visible in" Omega "up to folded values and which does not hide" alpha_0 \
+  & quad quad quad or (alpha_0 in {#phidden($Omega$)} and pi_b "is revealable in" Omega))
       arrow.r.double #phas_type($cal(D)$, $Delta$, $#lhext($Gamma$, $Omega$)$, $emptyset$, $w$, $tau_p$)) \
   & quad quad and (alpha^? != emptyset arrow.r.double
-      #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))
+      #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))) \
+  & and (forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. \
+  & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
+    and pi_b "is not visible in" Omega and pi_b "lies outside the current frame" \
+  & quad and alpha_0 in.not {#phidden($Omega$)}
+    and (alpha in.not Gamma.#kw("frozen") or alpha_0 in.not Gamma.#kw("frozen"))
+    arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ are conjuncts of the simulation invariant.
@@ -5199,7 +5209,7 @@ $
 $
 the other values requiring it of their child values.
 
-*Contained fold anchors:* the fold anchors in the content of an MB, PMB or RL are dead once its
+*Contained fold anchors:* the fold anchors in the content of an MB, PMB, RL or VML are dead once its
 initial lifetime is killed, and those in the content of a CMB or CRL are dead:
 $
   #panchorscontained($Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
@@ -5209,6 +5219,8 @@ $
   #panchorscontained($Gamma$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
       $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)
     &::= #panchorsdead($#lkill($Gamma$, $alpha_0$)$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
+  #panchorscontained($Gamma$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    &::= #panchorsdead($#lkill($Gamma$, $alpha_0$)$, $v$) and #panchorscontained($Gamma$, $v$) \
   #panchorscontained($Gamma$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)
     &::= #panchorsdead($Gamma$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
   #panchorscontained($Gamma$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
@@ -5586,7 +5598,7 @@ optional values, and environments.
   ) <fig-llbca-refinement>
 ]
 
-In the proofs' checked refinement $#jcheckedrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$, a subtyping step $v <: v'$ rewrites only a binding $i$ of the current frame: $i < |#ebindings($#ecurframe($Omega$)$)|$; every step keeps the type-variable payloads of the rewritten binding $v'$ frozen in $Gamma$: $forall pi thin a thin w. thin #jreadty($v'$, $pi$, $#avvar($a$, $w$)$) arrow.r.double #pvaluefrozen($Gamma$, $w$)$; and the step keeps unreserved every reserved loan of $v$ with $#kw("res") = #kw("false")$: its loan is the loan of a reserved loan of $v'$ with $#kw("res") = #kw("false")$.
+In the proofs' checked refinement $#jcheckedrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$, a subtyping step $v <: v'$ rewrites only a binding $i$ of the current frame: $i < |#ebindings($#ecurframe($Omega$)$)|$; every step keeps the type-variable payloads of the rewritten binding $v'$ frozen in $Gamma$: $forall pi thin a thin w. thin #jreadty($v'$, $pi$, $#avvar($a$, $w$)$) arrow.r.double #pvaluefrozen($Gamma$, $w$)$; and the step keeps unreserved every reserved loan of $v$ with $#kw("res") = #kw("false")$: its loan is the loan of a reserved loan of $v'$ with $#kw("res") = #kw("false")$; and the step keeps the fold anchors of $v$: $forall Gamma'. thin #panchorsdead($Gamma'$, $v$) arrow.r.double #panchorsdead($Gamma'$, $v'$) and (#panchorscontained($Gamma'$, $v$) arrow.r.double #panchorscontained($Gamma'$, $v'$))$; and the step keeps the folded fields of $v$: if $#jreadty($v'$, $Pi'$, $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha'^?$), theta'_0)^?$, $#ov($tau'$)$, $#ov($upsilon'$)$, $#ov($eta$)$, $zeta'^?$, $phi'$)$)$ and $#ov($eta$) != []$, then $#jreadty($v$, $Pi$, $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha^?$), theta_0)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $zeta^?$, $phi$)$)$ for some $Pi$ with $#ov($upsilon'$) = #ov($upsilon$)$ or $#ov($upsilon'$) = #box[#raw("strict_view")$(#ov($upsilon$))$]$, and every lifetime in the hidden lifetimes of a folded value read in $v$ at a strict prefix of $Pi$ is in those of a folded value read in $v'$ at a strict prefix of $Pi'$.
 
 = Statement evaluation <sec-llbca-statements>
 

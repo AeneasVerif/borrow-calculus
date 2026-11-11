@@ -7,26 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
-/-- A physical current whose BC image lowers a retained CRL current remains
-    forgettable. The forgettability index is inert at `inside = true`, so the
-    current may be well formed at any index. -/
-theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {allowDead allowTarget : Bool}
-    (h : Env.WellFormed D Δ Γ Ω allowDead)
-    {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α_w : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Ty} {τ_s : List BC.Ty} {source target : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
-    (hw : target.WellFormed D Δ Γ Α_w allowTarget)
-    {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
-    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
-    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ) :
-    Forgettable D Δ Γ ∅ true target := by
-  obtain ⟨Α, hloan⟩ := h.wellFormed_read_hctx hr
-  have hf := (hloan.2.2.2.2.1.toBC hloan.2.2.2.1).mono hcl
-  exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
-    (BC.Forgettable.of_subtypeRecCS hs hf)
-
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/
 structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where

@@ -174,6 +174,166 @@ theorem foldPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.FoldPath �
       simp only [BC.Ty.substSymbolicIds]
       exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
 
+/-- Proof-only: the premises of a BC Reorg-Fold step hiding `γ⃗` (`BC.DirectReorg.fold`),
+    kept apart so that a transported step is still known to be a fold. -/
+def BCFoldStep (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Ω : BC.Env)
+    (γs : List Lifetime) (Γ' : BC.LftCtx) (Ω' : BC.Env) : Prop :=
+  ∃ (p : BC.Place) (π : BC.Path) (τ τ' : BC.Ty),
+    BC.Env.PlaceProj Γ Ω p .mut τ π ∧ BC.Fold D Δ Γ γs τ τ' ∧ γs.toFinset ⊆ Γ.live ∧
+    γs.toFinset ∩ Γ.frozen = ∅ ∧
+    (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+      c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) ∧
+    (γs ≠ [] → BC.Env.Endable D Δ Γ Ω) ∧ BC.Env.Write Ω π τ' Ω' ∧ Γ' = Γ.kill γs.toFinset ∧
+    BC.Env.ValidLifetimes Γ' Ω'
+
+theorem BCFoldStep.toDirectReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' : BC.Env} {γs : List Lifetime} (h : BCFoldStep D Δ Γ Ω γs Γ' Ω') :
+    BC.DirectReorg D Δ Γ Ω Γ' Ω' :=
+  let ⟨_, _, _, _, ha, hf, hl, hfr, hc, he, hw, hΓ, hv⟩ := h
+  .fold ha hf hl hfr hc he hw hΓ hv
+
+/-- A Reorg-Fold step under a symbol renaming. -/
+theorem BCFoldStep.renameSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' : BC.Env} {γs : List Lifetime} (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BCFoldStep D Δ Γ Ω γs Γ' Ω') :
+    BCFoldStep D Δ Γ (Ω.substSymbolicIds ρ) γs Γ' (Ω'.substSymbolicIds ρ) := by
+  obtain ⟨_, _, _, _, ha, hf, hl, hfr, hc, he, hwr, hΓ, hv⟩ := h
+  exact ⟨_, _, _, _, ha.substSymbolicIds ρ, fold_substSymbols hD hf (envAccess_wellFormed hw ha) ρ,
+    hl, hfr, hc,
+    fun hne => (he hne).substSymbolicIdsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1) ρ,
+    hwr.substSymbolicIds ρ, hΓ, env_allValid_substSymbolicIds ρ hv⟩
+
+/-- Proof-only: the premises of a BC Reorg-Forget-MutableBorrow step hiding `H`
+    (`BC.DirectReorg.forgetMutBorrow`), kept apart so that a transported step is still known to
+    be a forget. -/
+inductive BCForgetStep (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Ω : BC.Env)
+    (H : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : BC.Env) : Prop
+  | intro {p : BC.Place} {π : BC.Path} {β : Lifetime} {τ_p τ_c : BC.Ty} {n : Nat}
+      {Pis : List BC.PathElems} {γss : List (List Lifetime)} {τs υs υs' : List BC.Ty} :
+      BC.Env.PlaceProj Γ Ω p .mut (.mutBorrow (some β) τ_p τ_c) π →
+      (hlenPi : Pis.length = γss.length) →
+      (hlenγ : γss.length = n) →
+      (hlenτ : τs.length = n + 1) →
+      (hlenυ : υs.length = n) →
+      (hlenυ' : υs'.length = n) →
+      τs[0] = τ_c →
+      H = γss.flatten.toFinset →
+      (∀ k (hk : k < n),
+        BC.FoldPath τs[k] Pis[k] ∧
+        BC.Ty.Read τs[k] Pis[k] υs[k] ∧
+        BC.Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
+        BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
+      γss.flatten.Nodup →
+      H ⊆ Γ.live →
+      H ∩ Γ.frozen = ∅ →
+      β ∉ H →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      H ∩ (τs[n].lifetimes ∪ τ_p.lifetimes) = ∅ →
+      (H ≠ ∅ → BC.Env.Endable D Δ Γ Ω) →
+      BC.Subtype D Δ (Γ.killOpt (some β)) ∅ τs[n] τ_p →
+      BC.Forgettable D Δ (Γ.extendConstraints (H.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint))))
+        ∅ true τ_c →
+      BC.Env.Write Ω π (.bot (.mutBorrow (some β) τ_p τ_c)) Ω' →
+      Γ' = Γ.kill H →
+      BC.Env.ValidLifetimes Γ' Ω' →
+      BCForgetStep D Δ Γ Ω H Γ' Ω'
+
+theorem BCForgetStep.toDirectReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' : BC.Env} {H : Finset Lifetime} (h : BCForgetStep D Δ Γ Ω H Γ' Ω') :
+    BC.DirectReorg D Δ Γ Ω Γ' Ω' := by
+  obtain ⟨ha, hlenPi, hlenγ, hlenτ, hlenυ, hlenυ', h0, hH, hsteps, hnd, hl, hfr, hβ, hc, hlif,
+    he, hsub, hforg, hw, hΓ, hv⟩ := h
+  exact .forgetMutBorrow ha hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hsteps hnd hl hfr hβ hc hlif he
+    hsub hforg hw hΓ hv
+
+/-- A Reorg-Forget-MutableBorrow step under a symbol renaming, up to layout equivalence:
+    renaming does not reach the content of the new bottom. -/
+theorem BCForgetStep.renameSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' : BC.Env} {H : Finset Lifetime} (ρ : SymbolicId → SymbolicId) (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (h : BCForgetStep D Δ Γ Ω H Γ' Ω') :
+    ∃ Ω_r, BCForgetStep D Δ Γ (Ω.substSymbolicIds ρ) H Γ' Ω_r ∧
+      BC.Env.LayoutEquivalent D Ω_r (Ω'.substSymbolicIds ρ) := by
+  obtain @⟨p, π, β, τ_p, τ_c, n, Pis, γss, τs, υs, υs', ha, hlenPi, hlenγ, hlenτ, hlenυ, hlenυ',
+    hτ0, hH, hsteps, hnd, hHlive, hHfr, hβ, hcons, hHlif, hend', hsub, hforg, hwrite, hΓ,
+    hvalid⟩ := h
+  have hwa := envAccess_wellFormed hw ha
+  obtain ⟨-, hwp, hwc, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwa
+  have hchain : ∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D Δ := by
+    intro k
+    induction k with
+    | zero => intro _; simpa only [hτ0] using hwc
+    | succ k ih =>
+        intro hk
+        obtain ⟨-, hrd, hfold, hwr⟩ := hsteps k (by omega)
+        have hwk := ih (by omega)
+        have hwυ := read_wellFormed hrd hwk
+        exact write_wellFormed hD hwr hrd hwk (fold_compat hD hfold hwυ.2 hwυ.1)
+  have ha' := ha.substSymbolicIds ρ
+  simp only [BC.Ty.substSymbolicIds] at ha'
+  have hw' := hwrite.substSymbolicIds ρ
+  simp only [BC.Ty.substSymbolicIds] at hw'
+  have hcomp : BC.Compat D (.mutBorrow (some β) (τ_p.substSymbolicIds ρ) (τ_c.substSymbolicIds ρ))
+      (.mutBorrow (some β) τ_p τ_c) := by
+    simpa only [BC.Ty.substSymbolicIds] using (hwa.compat_substSymbolicIds ρ).symm
+  obtain ⟨Ω_r, hwrite', hr⟩ :=
+    (BC.Env.LayoutEquivalent.refl (Ω.substSymbolicIds ρ)).write (.bot rfl rfl hcomp) hw'
+  have hwn := hchain n le_rfl
+  refine ⟨Ω_r, .intro (τs := τs.map (BC.Ty.substSymbolicIds ρ))
+    (υs := υs.map (BC.Ty.substSymbolicIds ρ)) (υs' := υs'.map (BC.Ty.substSymbolicIds ρ))
+    ha' hlenPi hlenγ (by simpa only [List.length_map] using hlenτ)
+    (by simpa only [List.length_map] using hlenυ)
+    (by simpa only [List.length_map] using hlenυ') ?_ hH ?_ hnd hHlive hHfr hβ hcons ?_
+    (fun hne => (hend' hne).substSymbolicIdsRec hD (fun p hp => (hw p hp).toL)
+      (fun p hp => (hw p hp).1) ρ) ?_ ?_ hwrite' hΓ (hr.allValidLifetimes
+      (env_allValid_substSymbolicIds ρ hvalid)), hr⟩
+  · simp only [List.getElem_map, hτ0]
+  · intro k hk
+    obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
+    have hwυ := read_wellFormed hrd (hchain k (by omega))
+    simp only [List.getElem_map]
+    exact ⟨foldPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ,
+      fold_substSymbols hD hfold hwυ ρ, hwr.substSymbolicIds ρ⟩
+  · simpa only [List.getElem_map, value_lifetimes_substSymbols] using hHlif
+  · simpa only [List.getElem_map] using
+      hsub.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ) hwn.toL hwn.closed
+        hwp.closed
+  · exact hforg.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ) hwc.toL hwc.closed
+
+/-- **Reorg-Forget-MutableBorrow along a layout equivalence** (as
+    `BC.DirectReorg.layoutEquivalent`, keeping the step a forget): the kill-step chain is replayed
+    from the layout-equivalent borrowed content (`BC.forget_chain_layoutEquivalent`), the
+    kill-step subtyping and the forgettability are taken along the equivalence, and the result
+    is layout-equivalent to the step's result. -/
+theorem BCForgetStep.layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' Ω_a : BC.Env} {H : Finset Lifetime} (hD : D.WellFormed)
+    (hr : BC.Env.LayoutEquivalent D Ω_a Ω)
+    (hwa : ∀ q ∈ Ω_a.bindings, q.2.WellFormedV D Δ) (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedV D Δ)
+    (h : BCForgetStep D Δ Γ Ω H Γ' Ω') :
+    ∃ Ω_a', BCForgetStep D Δ Γ Ω_a H Γ' Ω_a' ∧ BC.Env.LayoutEquivalent D Ω_a' Ω' := by
+  obtain ⟨ha, hlenPi, hlenγ, hlenτ, hlenυ, hlenυ', hτ0, hH, hsteps, hnd, hHlive, hHfr, hβ, hcons,
+    hHlif, hend, hsub, hforg, hwrite, hΓ, hvalid⟩ := h
+  obtain ⟨v, ha', hv⟩ := hr.access ha
+  obtain ⟨τ_p_a, τ_c_a, rfl, hp, hc⟩ := hv.mutBorrow_right'
+  have hwv := envAccess_wellFormed hwa ha'
+  have hwτ := envAccess_wellFormed hw ha
+  obtain ⟨-, hwpa, hwca, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwv
+  obtain ⟨-, hwp, hwc, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwτ
+  subst hτ0
+  obtain ⟨τs_a, υs_a, hlτa, hlυa, h0, hrel, hsteps'⟩ :=
+    BC.forget_chain_layoutEquivalent hD (hlenPi.trans hlenγ) hlenγ hlenτ hlenυ hlenυ' hsteps
+      hwc hwca hc _ le_rfl
+  obtain ⟨hreln, hwan, hwn⟩ := hrel _ le_rfl
+  have hsub' := BC.Subtype.trans (hreln.subtypeV hD Δ _ ∅ hwan hwn).1
+    (BC.Subtype.trans hsub (hp.subtypeV hD Δ _ ∅ hwpa hwp).2)
+  have hlif := hHlif
+  rw [← BC.Ty.LayoutEquivalent.lifetimes_eq hreln,
+    ← BC.Ty.LayoutEquivalent.lifetimes_eq hp] at hlif
+  have hforg' := hc.symm.forgettableV hD hwc hwca hforg
+  obtain ⟨Ω_a', hwrite', hr'⟩ := hr.write (.bot rfl rfl (hv.compatV hD hwv.2 hwτ)) hwrite
+  exact ⟨Ω_a', .intro ha' hlenPi hlenγ hlτa hlυa hlenυ' h0 hH hsteps' hnd hHlive
+    hHfr hβ hcons hlif (fun h => hr.symm.endable hD hw hwa (hend h)) hsub' hforg' hwrite'
+    hΓ (hr'.allValidLifetimes hvalid), hr'⟩
+
 /-- A reorganization step under a symbol renaming, up to layout equivalence: renaming does
     not reach the type arguments of a constructor application (Reorg-Unfold) nor the content
     of a bottom (Reorg-Forget-MutableBorrow). -/
@@ -204,49 +364,11 @@ theorem directReorg_renameSymbolicIds
         (unfold_cons_rename_layout ρ hD hd (by omega) hwa.toL hwa.closed)
         (hwrite.substSymbolicIds ρ)
       exact ⟨Ω_r, .unfold ha' hd hone hfresh hΓ hwrite', hr⟩
-  | @forgetMutBorrow p π β τ_p τ_c n Pis γss τs υs υs' H ha hlenPi hlenγ hlenτ hlenυ hlenυ'
-      hτ0 hH hsteps hnd hHlive hHfr hβ hcons hHlif hend' hsub hforg hwrite hΓ hvalid =>
-      have hwa := envAccess_wellFormed hw ha
-      obtain ⟨-, hwp, hwc, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwa
-      have hchain : ∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D Δ := by
-        intro k
-        induction k with
-        | zero => intro _; simpa only [hτ0] using hwc
-        | succ k ih =>
-            intro hk
-            obtain ⟨-, hrd, hfold, hwr⟩ := hsteps k (by omega)
-            have hwk := ih (by omega)
-            have hwυ := read_wellFormed hrd hwk
-            exact write_wellFormed hD hwr hrd hwk (fold_compat hD hfold hwυ.2 hwυ.1)
-      have ha' := ha.substSymbolicIds ρ
-      simp only [BC.Ty.substSymbolicIds] at ha'
-      have hw' := hwrite.substSymbolicIds ρ
-      simp only [BC.Ty.substSymbolicIds] at hw'
-      have hcomp : BC.Compat D (.mutBorrow (some β) (τ_p.substSymbolicIds ρ) (τ_c.substSymbolicIds ρ))
-          (.mutBorrow (some β) τ_p τ_c) := by
-        simpa only [BC.Ty.substSymbolicIds] using (hwa.compat_substSymbolicIds ρ).symm
-      obtain ⟨Ω_r, hwrite', hr⟩ :=
-        (BC.Env.LayoutEquivalent.refl (Ω.substSymbolicIds ρ)).write (.bot rfl rfl hcomp) hw'
-      have hwn := hchain n le_rfl
-      refine ⟨Ω_r, .forgetMutBorrow (τs := τs.map (BC.Ty.substSymbolicIds ρ))
-        (υs := υs.map (BC.Ty.substSymbolicIds ρ)) (υs' := υs'.map (BC.Ty.substSymbolicIds ρ))
-        ha' hlenPi hlenγ (by simpa only [List.length_map] using hlenτ)
-        (by simpa only [List.length_map] using hlenυ)
-        (by simpa only [List.length_map] using hlenυ') ?_ hH ?_ hnd hHlive hHfr hβ hcons ?_
-        (fun hne => hend (hend' hne)) ?_ ?_ hwrite' hΓ (hr.allValidLifetimes
-          (env_allValid_substSymbolicIds ρ hvalid)), hr⟩
-      · simp only [List.getElem_map, hτ0]
-      · intro k hk
-        obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
-        have hwυ := read_wellFormed hrd (hchain k (by omega))
-        simp only [List.getElem_map]
-        exact ⟨foldPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ,
-          fold_substSymbols hD hfold hwυ ρ, hwr.substSymbolicIds ρ⟩
-      · simpa only [List.getElem_map, value_lifetimes_substSymbols] using hHlif
-      · simpa only [List.getElem_map] using
-          hsub.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ) hwn.toL hwn.closed
-            hwp.closed
-      · exact hforg.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond ρ) hwc.toL hwc.closed
+  | forgetMutBorrow ha hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hHlive hHfr hβ hcons
+      hHlif hend' hsub hforg hwrite hΓ hvalid =>
+      obtain ⟨Ω_r, h', hr⟩ := (BCForgetStep.intro ha hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps
+        hnd hHlive hHfr hβ hcons hHlif hend' hsub hforg hwrite hΓ hvalid).renameSymbols ρ hD hw
+      exact ⟨Ω_r, h'.toDirectReorg, hr⟩
   | @freshSymbolic s p π l hf ha hwrite hΓ =>
       apply hexact
       refine .freshSymbolic (s := ρ s) (p := p) (π := π) (τ_lit := l) ?_ ?_ ?_ hΓ
@@ -600,6 +722,433 @@ theorem lftMorphism_extendConstraints {f : Lifetime → Lifetime} {Ξ Γt : BC.L
       subst hE
       exact .deadLe (hdead hd)
 
+/-- The fold case of `callee_directReorg`, as a `BCFoldStep`: Reorg-Fold of a callee body
+    instantiated at its call, hiding the instantiated `γ⃗`. -/
+theorem callee_foldStep
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
+    {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolicId → SymbolicId}
+    {p : BC.Place} {π : BC.Path} {τ τ' : BC.Ty} {γs : List Lifetime}
+    (hD : D.WellFormed)
+    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (ha : BC.Env.PlaceProj Ξ Ω p .mut τ π) (hfold : BC.Fold D f_d.tyVarCtx Ξ γs τ τ')
+    (hlive : γs.toFinset ⊆ Ξ.live) (hfr : γs.toFinset ∩ Ξ.frozen = ∅)
+    (hcon : ∀ c ∈ Ξ.constraints, c.shorter ≠ c.longer →
+      c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset)
+    (hend' : γs ≠ [] → BC.Env.Endable D f_d.tyVarCtx Ξ Ω) (hwrite : BC.Env.Write Ω π τ' Ω')
+    (hvalid : BC.Env.ValidLifetimes (Ξ.kill γs.toFinset) Ω') :
+    BCFoldStep D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbolicIds θ))
+      (γs.map σ.lft) (liftContext Γ (Ξ.kill γs.toFinset) σ.applyLft)
+      (substEnv σ (Ω'.substSymbolicIds θ)) := by
+  have hm := liftContext_source_morphism hσlft hfresh
+    (fun α ha => Ξ.frozenLive (hsig α ha))
+  have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
+    intro a ha
+    change a ∈ f_d.typeVars at ha
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+    exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
+  have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
+    intro a
+    by_cases ha : a ∈ f_d.typeVars
+    · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+      exact (hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))).closed
+    · have : σ.ty a = .var a := hfallback a ha
+      rw [this]
+      trivial
+  have hfrz := directReorg_frozen_eq (.fold ha hfold hlive hfr hcon hend' hwrite rfl hvalid)
+  have hsep : ∀ γ β, γ ∉ f_d.lifetimes → σ.applyLft γ = σ.applyLft β → γ = β := by
+    intro γ β hγ he
+    by_cases hb : β ∈ f_d.lifetimes
+    · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
+      have hmem := List.mem_of_getElem?
+        (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
+      exact absurd (he ▸ hmem) (hfresh.2 γ hγ).2.1
+    · exact hfresh.1 γ β hγ hb he
+  have hnotsig : ∀ γ ∈ γs, γ ∉ f_d.lifetimes := by
+    intro γ hγ hs
+    have hm : γ ∈ γs.toFinset ∩ Ξ.frozen :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hsig γ hs⟩
+    rw [hfr] at hm
+    exact Finset.notMem_empty γ hm
+  have hγnd : γs.Nodup := by
+    cases hfold with
+    | cons _ _ _ _ _ _ _ _ hnd _ _ _ => exact hnd
+  have hnd' : (γs.map σ.lft).Nodup :=
+    hγnd.map_on (fun x hx y hy he => hsep x y (hnotsig x hx) he)
+  have hwτ := envAccess_wellFormed hwΩ ha
+  have hfσ := fold_subst (Γ' := liftContext Γ Ξ σ.applyLft) hD f_d.typeVars.toFinset hm
+    (type_variable_forget_support f_d) (type_variable_names_support f_d)
+    (callee_type_variable_forgettable hD hσty hw hl hf
+      (fun _ hc => liftContext_caller_constraint hc))
+    (callee_type_variable_wellFormed hσty hw) htypes hcl hnd'
+    (fold_substSymbols hD hfold hwτ θ) (hwτ.substSymbolicIds θ)
+  have hgroup : BC.NoOutliveFrozen Ξ γs.toFinset := by
+    intro α hα
+    apply (Ξ.kill γs.toFinset).frozenLive
+    rw [hfrz]
+    exact hα
+  have hctx : liftContext Γ (Ξ.kill γs.toFinset) σ.applyLft =
+      (liftContext Γ Ξ σ.applyLft).kill (γs.map σ.lft).toFinset := by
+    rw [← liftContext_killSet hσlft hfresh hsig hgroup]
+    congr 1
+    ext x
+    simp [BC.RenSubst.applyLft]
+  have ha' := envAccess_subst_lift hm (ha.substSymbolicIds θ)
+  simp only [substCapa] at ha'
+  refine ⟨_, _, _, _, ha', hfσ, ?_, ?_, ?_, ?_,
+    envWrite_subst (σ := σ) (hwrite.substSymbolicIds θ), hctx, ?_⟩
+  · intro x hx
+    obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx)
+    exact (liftContext_live _ _ _ _).mpr
+      (Or.inr ⟨γ, hlive (List.mem_toFinset.mpr hγ), rfl⟩)
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+    obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx₁)
+    change σ.applyLft γ ∈ Γ.live ∪ Ξ.frozen.image σ.applyLft at hx₂
+    rcases Finset.mem_union.mp hx₂ with hx₂ | hx₂
+    · exact (hfresh.2 γ (hnotsig γ hγ)).1 hx₂
+    · obtain ⟨β, hβ, he⟩ := Finset.mem_image.mp hx₂
+      obtain rfl := hsep γ β (hnotsig γ hγ) he.symm
+      have hm : γ ∈ γs.toFinset ∩ Ξ.frozen :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hβ⟩
+      rw [hfr] at hm
+      exact Finset.notMem_empty γ hm
+  · have hnot : ∀ (x : Lifetime), x ∈ Γ.live → x ∉ (γs.map σ.lft).toFinset := by
+      intro x hx hm
+      obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
+      exact (hfresh.2 γ (hnotsig γ hγ)).1 hx
+    have himg : ∀ δ, δ ∉ γs.toFinset → σ.applyLft δ ∉ (γs.map σ.lft).toFinset := by
+      intro δ hδ hm
+      obtain ⟨γ, hγ, he⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
+      obtain rfl := hsep γ δ (hnotsig γ hγ) he
+      exact hδ (List.mem_toFinset.mpr hγ)
+    intro c hc hne
+    change c ∈ Γ.constraints ∪
+      Ξ.constraints.image (BC.LftConstraint.substLifetimes σ.applyLft) at hc
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact ⟨hnot _ (Γ.liveValid c hc).1, hnot _ (Γ.liveValid c hc).2⟩
+    · obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
+      have hne' : d.shorter ≠ d.longer := fun he => hne (by
+        simp only [BC.LftConstraint.substLifetimes, he])
+      obtain ⟨hs, hl'⟩ := hcon d hd hne'
+      exact ⟨himg _ hs, himg _ hl'⟩
+  · intro hne
+    have hne₀ : γs ≠ [] := fun he => hne (by rw [he, List.map_nil])
+    have hgroup₀ : BC.NoOutliveFrozen Ξ ∅ := by
+      intro α hα
+      rw [lftCtx_killSet_empty]
+      exact Ξ.frozenLive hα
+    intro x τ hq
+    obtain ⟨r, hr, hre⟩ := List.mem_map.mp hq
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
+    have heu := (hend' hne₀ u.1 u.2 hu).substSymbolicIdsRec hD (hwΩ u hu).toL (hwΩ u hu).1 θ
+    have he' := callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup₀ hw hl
+      heargs hf ((hwΩ u hu).substSymbolicIds θ).toWF.toLayout
+      (by rw [lftCtx_killSet_empty]; exact heu)
+    rw [Finset.image_empty, lftCtx_killSet_empty] at he'
+    exact he'
+  · intro x τ hq
+    obtain ⟨r, hr, hre⟩ := List.mem_map.mp hq
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
+    exact callee_allValid_subst hσty hfallback hcl hl
+      ((allValidLifetimes_substSymbolicIds θ _ _).mpr (hvalid u.1 u.2 hu))
+
+/-- The forget case of `callee_directReorg`, as a `BCForgetStep`: Reorg-Forget-MutableBorrow
+    of a callee body instantiated at its call, hiding the instantiated `H`, up to layout
+    equivalence (the substitution does not reach the content of the new bottom). -/
+theorem callee_forgetStep
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
+    {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolicId → SymbolicId}
+    {p : BC.Place} {π : BC.Path} {β : Lifetime} {τ_p τ_c : BC.Ty} {n : Nat}
+    {Pis : List BC.PathElems} {γss : List (List Lifetime)} {κs υs υs' : List BC.Ty}
+    {H : Finset Lifetime}
+    (hD : D.WellFormed)
+    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (ha : BC.Env.PlaceProj Ξ Ω p .mut (.mutBorrow (some β) τ_p τ_c) π)
+    (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : κs.length = n + 1)
+    (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (hτ0 : κs[0] = τ_c)
+    (hH : H = γss.flatten.toFinset)
+    (hsteps : ∀ k (hk : k < n),
+      BC.FoldPath κs[k] Pis[k] ∧
+      BC.Ty.Read κs[k] Pis[k] υs[k] ∧
+      BC.Fold D f_d.tyVarCtx (Ξ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
+      BC.Ty.Write κs[k] Pis[k] υs'[k] κs[k + 1])
+    (hnd : γss.flatten.Nodup) (hHlive : H ⊆ Ξ.live) (hHfr : H ∩ Ξ.frozen = ∅) (hβ : β ∉ H)
+    (hcons : ∀ c ∈ Ξ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H)
+    (hHlif : H ∩ (κs[n].lifetimes ∪ τ_p.lifetimes) = ∅)
+    (hend' : H ≠ ∅ → BC.Env.Endable D f_d.tyVarCtx Ξ Ω)
+    (hsub : BC.Subtype D f_d.tyVarCtx (Ξ.killOpt (some β)) ∅ κs[n] τ_p)
+    (hforg : BC.Forgettable D f_d.tyVarCtx
+      (Ξ.extendConstraints (H.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint)))) ∅ true τ_c)
+    (hwrite : BC.Env.Write Ω π (.bot (.mutBorrow (some β) τ_p τ_c)) Ω')
+    (hvalid : BC.Env.ValidLifetimes (Ξ.kill H) Ω') :
+    ∃ Ω_r, BCForgetStep D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbolicIds θ))
+      (γss.map (List.map σ.lft)).flatten.toFinset (liftContext Γ (Ξ.kill H) σ.applyLft) Ω_r ∧
+      BC.Env.LayoutEquivalent D Ω_r (substEnv σ (Ω'.substSymbolicIds θ)) := by
+  have hm := liftContext_source_morphism hσlft hfresh
+    (fun α ha => Ξ.frozenLive (hsig α ha))
+  have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
+    intro a ha
+    change a ∈ f_d.typeVars at ha
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+    exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
+  have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
+    intro a
+    by_cases ha : a ∈ f_d.typeVars
+    · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+      exact (hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))).closed
+    · have : σ.ty a = .var a := hfallback a ha
+      rw [this]
+      trivial
+  have hfrz := directReorg_frozen_eq (.forgetMutBorrow ha hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH
+    hsteps hnd hHlive hHfr hβ hcons hHlif hend' hsub hforg hwrite rfl hvalid)
+  subst hH
+  let S : BC.Ty → BC.Ty := fun v => (v.substSymbolicIds θ).subst σ
+  let Γt := liftContext Γ Ξ σ.applyLft
+  have hsep : ∀ γ β, γ ∉ f_d.lifetimes → σ.applyLft γ = σ.applyLft β → γ = β := by
+    intro γ β hγ he
+    by_cases hb : β ∈ f_d.lifetimes
+    · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
+      have hmem := List.mem_of_getElem?
+        (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
+      exact absurd (he ▸ hmem) (hfresh.2 γ hγ).2.1
+    · exact hfresh.1 γ β hγ hb he
+  have hnotsig : ∀ γ ∈ γss.flatten, γ ∉ f_d.lifetimes := by
+    intro γ hγ hs
+    have hm' : γ ∈ γss.flatten.toFinset ∩ Ξ.frozen :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hsig γ hs⟩
+    rw [hHfr] at hm'
+    exact Finset.notMem_empty γ hm'
+  have hflat : (γss.map (List.map σ.lft)).flatten = γss.flatten.map σ.lft := by
+    rw [List.map_flatten]
+  have hmemH : ∀ {x}, x ∈ (γss.map (List.map σ.lft)).flatten.toFinset →
+      ∃ γ ∈ γss.flatten, σ.applyLft γ = x := by
+    intro x hx
+    rw [hflat, List.mem_toFinset] at hx
+    exact List.mem_map.mp hx
+  have hwa := envAccess_wellFormed hwΩ ha
+  obtain ⟨-, hwp, hwc, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwa
+  have hchain : ∀ k (hk : k ≤ n), (κs[k]'(by omega)).WellFormedV D f_d.tyVarCtx := by
+    intro k
+    induction k with
+    | zero => intro _; simpa only [hτ0] using hwc
+    | succ k ih =>
+        intro hk
+        obtain ⟨-, hrd, hfold, hwr⟩ := hsteps k (by omega)
+        have hwk := ih (by omega)
+        have hwυ := read_wellFormed hrd hwk
+        exact write_wellFormed hD hwr hrd hwk (fold_compat hD hfold hwυ.2 hwυ.1)
+  have hwn := hchain n le_rfl
+  have hlive : ∀ α ∈ Ξ.live, σ.applyLft α ∈ Γt.live :=
+    fun α hα => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, hα, rfl⟩)
+  have hmk : FrozenForget.LftMorphism (Option.map σ.applyLft) (Ξ.killOpt (some β))
+      (Γt.killOpt (some (σ.applyLft β))) := hm.kill (some β)
+  have hvarsK := callee_type_variable_forgettable hD hσty hw hl hf
+    (fun _ hc => (BC.Ctx.Le.kill_self Γt (some (σ.applyLft β))).lftLe
+      (liftContext_caller_constraint hc))
+  have hgroup : BC.NoOutliveFrozen Ξ γss.flatten.toFinset := by
+    intro α hα
+    apply (Ξ.kill γss.flatten.toFinset).frozenLive
+    rw [hfrz]
+    exact hα
+  have hctx : liftContext Γ (Ξ.kill γss.flatten.toFinset) σ.applyLft =
+      Γt.kill (γss.map (List.map σ.lft)).flatten.toFinset := by
+    rw [← liftContext_killSet hσlft hfresh hsig hgroup]
+    congr 1
+    ext x
+    rw [hflat]
+    simp only [BC.RenSubst.applyLft, Finset.mem_image, List.mem_toFinset, List.mem_map,
+      List.mem_flatten]
+  have ha' := envAccess_subst_lift hm (ha.substSymbolicIds θ)
+  simp only [BC.Ty.substSymbolicIds, BC.Ty.subst, substCapa] at ha'
+  have hw' := envWrite_subst (σ := σ) (hwrite.substSymbolicIds θ)
+  simp only [BC.Ty.substSymbolicIds, BC.Ty.subst] at hw'
+  have hcomp : BC.Compat D
+      ((BC.Ty.mutBorrow (some β) τ_p τ_c).substSymbolicIds θ |>.subst σ)
+      ((BC.Ty.mutBorrow (some β) τ_p τ_c).subst σ) :=
+    compat_subst_of_closed hD hcl (hwa.substSymbolicIds θ).toWF.arityOk
+      (hwa.compat_substSymbolicIds θ).symm
+  simp only [BC.Ty.substSymbolicIds, BC.Ty.subst] at hcomp
+  obtain ⟨Ω_r, hwrite', hr⟩ :=
+    (BC.Env.LayoutEquivalent.refl _).write (.bot rfl rfl hcomp) hw'
+  have hC : ∀ c ∈ γss.flatten.toFinset.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint)),
+      c.longer ∈ Ξ.live := by
+    intro c hc
+    obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hc
+    exact hHlive hγ
+  have hmE := lftMorphism_extendConstraints hm hlive hC
+  have hCeq : (γss.flatten.toFinset.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint))).image
+      (fun c => (⟨σ.applyLft c.shorter, σ.applyLft c.longer⟩ : BC.LftConstraint)) =
+      (γss.map (List.map σ.lft)).flatten.toFinset.image
+        (fun γ => (⟨σ.applyLft β, γ⟩ : BC.LftConstraint)) := by
+    ext c
+    simp only [Finset.mem_image, List.mem_toFinset, hflat, List.mem_map]
+    constructor
+    · rintro ⟨_, ⟨γ, hγ, rfl⟩, rfl⟩
+      exact ⟨σ.lft γ, ⟨γ, hγ, rfl⟩, rfl⟩
+    · rintro ⟨_, ⟨γ, hγ, rfl⟩, rfl⟩
+      exact ⟨⟨β, γ⟩, ⟨γ, hγ, rfl⟩, rfl⟩
+  rw [hCeq] at hmE
+  have hC' : ∀ c ∈ (γss.map (List.map σ.lft)).flatten.toFinset.image
+      (fun γ => (⟨σ.applyLft β, γ⟩ : BC.LftConstraint)), c.longer ∈ Γt.live := by
+    intro c hc
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hc
+    obtain ⟨γ, hγ, rfl⟩ := hmemH hx
+    exact hlive γ (hHlive (List.mem_toFinset.mpr hγ))
+  have hvarsE := callee_type_variable_forgettable hD hσty hw hl hf
+    (fun _ hc => (ctxLe_extendConstraints hC').lftLe (liftContext_caller_constraint hc))
+  have hty : ∀ a, (σ.ty a).ValidLifetimes Γ := callee_type_variable_allValid hσty hfallback hl
+  have hcase : ∀ {v : BC.Ty} {γ : Lifetime}, v.WellFormedV D f_d.tyVarCtx →
+      γ ∈ γss.flatten → σ.applyLft γ ∈ (S v).lifetimes → γ ∈ v.lifetimes := by
+    intro v γ hv hγ hm'
+    rcases mem_lifetimes_subst hcl hty hm' with ⟨y, hy, he⟩ | hl'
+    · rw [value_lifetimes_substSymbols] at hy
+      obtain rfl := hsep γ y (hnotsig γ hγ) he.symm
+      exact hy
+    · exact absurd hl' (hfresh.2 γ (hnotsig γ hγ)).1
+  refine ⟨Ω_r, .intro (τs := κs.map S) (υs := υs.map S) (υs' := υs'.map S)
+    (γss := γss.map (List.map σ.lft))
+    ha' (by simpa only [List.length_map] using hlenPi)
+    (by simpa only [List.length_map] using hlenγ) (by simpa only [List.length_map] using hlenτ)
+    (by simpa only [List.length_map] using hlenυ)
+    (by simpa only [List.length_map] using hlenυ') ?_ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+    hwrite' hctx ?_, hr⟩
+  · simp only [List.getElem_map, hτ0, S]
+  · intro k hk
+    obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
+    have hwυ := read_wellFormed hrd (hchain k (by omega))
+    have hk' : k < γss.length := by omega
+    have hndk : (γss[k].map σ.lft).Nodup := by
+      have hn₀ := (List.nodup_flatten.mp hnd).1 _ (List.getElem_mem hk')
+      exact hn₀.map_on fun x hx y hy he => hsep x y
+        (hnotsig x (List.mem_flatten.mpr ⟨_, List.getElem_mem hk', hx⟩)) he
+    have hfσ := fold_subst (Γ' := Γt.killOpt (some (σ.applyLft β))) hD f_d.typeVars.toFinset
+      hmk (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsK
+      (callee_type_variable_wellFormed hσty hw) htypes hcl hndk
+      (fold_substSymbols hD hfold hwυ θ) (hwυ.substSymbolicIds θ)
+    simp only [List.getElem_map]
+    exact ⟨foldPath_subst (foldPath_substSymbols hfp θ) σ, read_subst (hrd.substSymbolicIds θ),
+      hfσ, write_subst (hwr.substSymbolicIds θ)⟩
+  · rw [hflat]
+    exact hnd.map_on fun x hx y _ he => hsep x y (hnotsig x hx) he
+  · intro x hx
+    obtain ⟨γ, hγ, rfl⟩ := hmemH hx
+    exact hlive γ (hHlive (List.mem_toFinset.mpr hγ))
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+    obtain ⟨γ, hγ, rfl⟩ := hmemH hx₁
+    change σ.applyLft γ ∈ Γ.live ∪ Ξ.frozen.image σ.applyLft at hx₂
+    rcases Finset.mem_union.mp hx₂ with hx₂ | hx₂
+    · exact (hfresh.2 γ (hnotsig γ hγ)).1 hx₂
+    · obtain ⟨β', hβ', he⟩ := Finset.mem_image.mp hx₂
+      obtain rfl := hsep γ β' (hnotsig γ hγ) he.symm
+      have hm' : γ ∈ γss.flatten.toFinset ∩ Ξ.frozen :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hβ'⟩
+      rw [hHfr] at hm'
+      exact Finset.notMem_empty γ hm'
+  · intro hmem
+    obtain ⟨γ, hγ, he⟩ := hmemH hmem
+    exact hβ (hsep γ β (hnotsig γ hγ) he ▸ List.mem_toFinset.mpr hγ)
+  · have hnot : ∀ (x : Lifetime), x ∈ Γ.live →
+        x ∉ (γss.map (List.map σ.lft)).flatten.toFinset := by
+      intro x hx hm'
+      obtain ⟨γ, hγ, rfl⟩ := hmemH hm'
+      exact (hfresh.2 γ (hnotsig γ hγ)).1 hx
+    have himg : ∀ δ, δ ∉ γss.flatten.toFinset →
+        σ.applyLft δ ∉ (γss.map (List.map σ.lft)).flatten.toFinset := by
+      intro δ hδ hm'
+      obtain ⟨γ, hγ, he⟩ := hmemH hm'
+      obtain rfl := hsep γ δ (hnotsig γ hγ) he
+      exact hδ (List.mem_toFinset.mpr hγ)
+    intro c hc hne
+    change c ∈ Γ.constraints ∪
+      Ξ.constraints.image (BC.LftConstraint.substLifetimes σ.applyLft) at hc
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact ⟨hnot _ (Γ.liveValid c hc).1, hnot _ (Γ.liveValid c hc).2⟩
+    · obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
+      have hne' : d.shorter ≠ d.longer := fun he => hne (by
+        simp only [BC.LftConstraint.substLifetimes, he])
+      obtain ⟨hs, hl'⟩ := hcons d hd hne'
+      exact ⟨himg _ hs, himg _ hl'⟩
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+    obtain ⟨γ, hγ, rfl⟩ := hmemH hx₁
+    have hγH : γ ∈ γss.flatten.toFinset := List.mem_toFinset.mpr hγ
+    rcases Finset.mem_union.mp hx₂ with h | h
+    · have h' := hcase hwn hγ (by simpa only [List.getElem_map] using h)
+      exact Finset.notMem_empty γ
+        (hHlif ▸ Finset.mem_inter.mpr ⟨hγH, Finset.mem_union_left _ h'⟩)
+    · have h' := hcase hwp hγ h
+      exact Finset.notMem_empty γ
+        (hHlif ▸ Finset.mem_inter.mpr ⟨hγH, Finset.mem_union_right _ h'⟩)
+  · intro hne
+    have hne₀ : γss.flatten.toFinset ≠ ∅ := fun he => hne (by
+      apply Finset.eq_empty_of_forall_notMem
+      intro x hx
+      obtain ⟨γ, hγ, -⟩ := hmemH hx
+      exact Finset.notMem_empty γ (he ▸ List.mem_toFinset.mpr hγ))
+    have hgroup₀ : BC.NoOutliveFrozen Ξ ∅ := by
+      intro α hα
+      rw [lftCtx_killSet_empty]
+      exact Ξ.frozenLive hα
+    intro x τ hq
+    obtain ⟨r, hr', hre⟩ := List.mem_map.mp hq
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
+    have heu := (hend' hne₀ u.1 u.2 hu).substSymbolicIdsRec hD (hwΩ u hu).toL (hwΩ u hu).1 θ
+    have he' := callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup₀ hw hl
+      heargs hf ((hwΩ u hu).substSymbolicIds θ).toWF.toLayout
+      (by rw [lftCtx_killSet_empty]; exact heu)
+    rw [Finset.image_empty, lftCtx_killSet_empty] at he'
+    exact he'
+  · have hs := subtype_subst hD f_d.typeVars.toFinset hmk
+      (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsK
+      (callee_type_variable_wellFormed hσty hw) htypes (hwn.substSymbolicIds θ).toWF.toLayout
+      (hsub.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond θ) hwn.toL hwn.closed
+        hwp.closed)
+    simp only [Finset.image_empty] at hs
+    simp only [List.getElem_map]
+    exact hs
+  · have hfo := forgettable_subst hD f_d.typeVars.toFinset hmE
+      (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsE
+      (callee_type_variable_wellFormed hσty hw) htypes (hwc.substSymbolicIds θ).toWF.toLayout
+      (hforg.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond θ) hwc.toL hwc.closed)
+    simp only [Finset.image_empty] at hfo
+    exact hfo
+  · refine hr.allValidLifetimes ?_
+    intro x τ hq
+    obtain ⟨r, hr', hre⟩ := List.mem_map.mp hq
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
+    exact callee_allValid_subst hσty hfallback hcl hl
+      ((allValidLifetimes_substSymbolicIds θ _ _).mpr (hvalid u.1 u.2 hu))
+
 /-- Range avoidance supplies the FreshSymbolic premise which raw callee
     substitution lacks. The CALL auxiliary operates after checking renaming;
     lifetime-only SubstFresh is not a symbol-freshness premise. -/
@@ -662,332 +1211,17 @@ theorem callee_directReorg
       simp [BC.Ty.fullLifetimes] at hx
   have hfrz := directReorg_frozen_eq h
   cases h with
-  | @forgetMutBorrow p π β τ_p τ_c n Pis γss τs υs υs' H ha hlenPi hlenγ hlenτ hlenυ hlenυ'
+  | @forgetMutBorrow p π β τ_p τ_c n Pis γss κs υs υs' H ha hlenPi hlenγ hlenτ hlenυ hlenυ'
       hτ0 hH hsteps hnd hHlive hHfr hβ hcons hHlif hend' hsub hforg hwrite hΓ hvalid =>
       subst Ξ'
-      subst hH
-      let S : BC.Ty → BC.Ty := fun v => (v.substSymbolicIds θ).subst σ
-      let Γt := liftContext Γ Ξ σ.applyLft
-      have hsep : ∀ γ β, γ ∉ f_d.lifetimes → σ.applyLft γ = σ.applyLft β → γ = β := by
-        intro γ β hγ he
-        by_cases hb : β ∈ f_d.lifetimes
-        · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
-          have hmem := List.mem_of_getElem?
-            (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
-          exact absurd (he ▸ hmem) (hfresh.2 γ hγ).2.1
-        · exact hfresh.1 γ β hγ hb he
-      have hnotsig : ∀ γ ∈ γss.flatten, γ ∉ f_d.lifetimes := by
-        intro γ hγ hs
-        have hm' : γ ∈ γss.flatten.toFinset ∩ Ξ.frozen :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hsig γ hs⟩
-        rw [hHfr] at hm'
-        exact Finset.notMem_empty γ hm'
-      have hflat : (γss.map (List.map σ.lft)).flatten = γss.flatten.map σ.lft := by
-        rw [List.map_flatten]
-      have hmemH : ∀ {x}, x ∈ (γss.map (List.map σ.lft)).flatten.toFinset →
-          ∃ γ ∈ γss.flatten, σ.applyLft γ = x := by
-        intro x hx
-        rw [hflat, List.mem_toFinset] at hx
-        exact List.mem_map.mp hx
-      have hwa := envAccess_wellFormed hwΩ ha
-      obtain ⟨-, hwp, hwc, -⟩ := BC.Ty.WellFormedV.mutBorrow_iff.mp hwa
-      have hchain : ∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D f_d.tyVarCtx := by
-        intro k
-        induction k with
-        | zero => intro _; simpa only [hτ0] using hwc
-        | succ k ih =>
-            intro hk
-            obtain ⟨-, hrd, hfold, hwr⟩ := hsteps k (by omega)
-            have hwk := ih (by omega)
-            have hwυ := read_wellFormed hrd hwk
-            exact write_wellFormed hD hwr hrd hwk (fold_compat hD hfold hwυ.2 hwυ.1)
-      have hwn := hchain n le_rfl
-      have hlive : ∀ α ∈ Ξ.live, σ.applyLft α ∈ Γt.live :=
-        fun α hα => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, hα, rfl⟩)
-      have hmk : FrozenForget.LftMorphism (Option.map σ.applyLft) (Ξ.killOpt (some β))
-          (Γt.killOpt (some (σ.applyLft β))) := hm.kill (some β)
-      have hvarsK := callee_type_variable_forgettable hD hσty hw hl hf
-        (fun _ hc => (BC.Ctx.Le.kill_self Γt (some (σ.applyLft β))).lftLe
-          (liftContext_caller_constraint hc))
-      have hgroup : BC.NoOutliveFrozen Ξ γss.flatten.toFinset := by
-        intro α hα
-        apply (Ξ.kill γss.flatten.toFinset).frozenLive
-        rw [hfrz]
-        exact hα
-      have hctx : liftContext Γ (Ξ.kill γss.flatten.toFinset) σ.applyLft =
-          Γt.kill (γss.map (List.map σ.lft)).flatten.toFinset := by
-        rw [← liftContext_killSet hσlft hfresh hsig hgroup]
-        congr 1
-        ext x
-        rw [hflat]
-        simp only [BC.RenSubst.applyLft, Finset.mem_image, List.mem_toFinset, List.mem_map,
-          List.mem_flatten]
-      have ha' := envAccess_subst_lift hm (ha.substSymbolicIds θ)
-      simp only [BC.Ty.substSymbolicIds, BC.Ty.subst, substCapa] at ha'
-      have hw' := envWrite_subst (σ := σ) (hwrite.substSymbolicIds θ)
-      simp only [BC.Ty.substSymbolicIds, BC.Ty.subst] at hw'
-      have hcomp : BC.Compat D
-          ((BC.Ty.mutBorrow (some β) τ_p τ_c).substSymbolicIds θ |>.subst σ)
-          ((BC.Ty.mutBorrow (some β) τ_p τ_c).subst σ) :=
-        compat_subst_of_closed hD hcl (hwa.substSymbolicIds θ).toWF.arityOk
-          (hwa.compat_substSymbolicIds θ).symm
-      simp only [BC.Ty.substSymbolicIds, BC.Ty.subst] at hcomp
-      obtain ⟨Ω_r, hwrite', hr⟩ :=
-        (BC.Env.LayoutEquivalent.refl _).write (.bot rfl rfl hcomp) hw'
-      have hC : ∀ c ∈ γss.flatten.toFinset.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint)),
-          c.longer ∈ Ξ.live := by
-        intro c hc
-        obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hc
-        exact hHlive hγ
-      have hmE := lftMorphism_extendConstraints hm hlive hC
-      have hCeq : (γss.flatten.toFinset.image (fun γ => (⟨β, γ⟩ : BC.LftConstraint))).image
-          (fun c => (⟨σ.applyLft c.shorter, σ.applyLft c.longer⟩ : BC.LftConstraint)) =
-          (γss.map (List.map σ.lft)).flatten.toFinset.image
-            (fun γ => (⟨σ.applyLft β, γ⟩ : BC.LftConstraint)) := by
-        ext c
-        simp only [Finset.mem_image, List.mem_toFinset, hflat, List.mem_map]
-        constructor
-        · rintro ⟨_, ⟨γ, hγ, rfl⟩, rfl⟩
-          exact ⟨σ.lft γ, ⟨γ, hγ, rfl⟩, rfl⟩
-        · rintro ⟨_, ⟨γ, hγ, rfl⟩, rfl⟩
-          exact ⟨⟨β, γ⟩, ⟨γ, hγ, rfl⟩, rfl⟩
-      rw [hCeq] at hmE
-      have hC' : ∀ c ∈ (γss.map (List.map σ.lft)).flatten.toFinset.image
-          (fun γ => (⟨σ.applyLft β, γ⟩ : BC.LftConstraint)), c.longer ∈ Γt.live := by
-        intro c hc
-        obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hc
-        obtain ⟨γ, hγ, rfl⟩ := hmemH hx
-        exact hlive γ (hHlive (List.mem_toFinset.mpr hγ))
-      have hvarsE := callee_type_variable_forgettable hD hσty hw hl hf
-        (fun _ hc => (ctxLe_extendConstraints hC').lftLe (liftContext_caller_constraint hc))
-      have hty : ∀ a, (σ.ty a).ValidLifetimes Γ := callee_type_variable_allValid hσty hfallback hl
-      have hcase : ∀ {v : BC.Ty} {γ : Lifetime}, v.WellFormedV D f_d.tyVarCtx →
-          γ ∈ γss.flatten → σ.applyLft γ ∈ (S v).lifetimes → γ ∈ v.lifetimes := by
-        intro v γ hv hγ hm'
-        rcases mem_lifetimes_subst hcl hty hm' with ⟨y, hy, he⟩ | hl'
-        · rw [value_lifetimes_substSymbols] at hy
-          obtain rfl := hsep γ y (hnotsig γ hγ) he.symm
-          exact hy
-        · exact absurd hl' (hfresh.2 γ (hnotsig γ hγ)).1
-      refine ⟨Ω_r, .forgetMutBorrow (τs := τs.map S) (υs := υs.map S) (υs' := υs'.map S)
-        (γss := γss.map (List.map σ.lft))
-        ha' (by simpa only [List.length_map] using hlenPi)
-        (by simpa only [List.length_map] using hlenγ) (by simpa only [List.length_map] using hlenτ)
-        (by simpa only [List.length_map] using hlenυ)
-        (by simpa only [List.length_map] using hlenυ') ?_ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-        hwrite' hctx ?_, hr⟩
-      · simp only [List.getElem_map, hτ0, S]
-      · intro k hk
-        obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
-        have hwυ := read_wellFormed hrd (hchain k (by omega))
-        have hk' : k < γss.length := by omega
-        have hndk : (γss[k].map σ.lft).Nodup := by
-          have hn₀ := (List.nodup_flatten.mp hnd).1 _ (List.getElem_mem hk')
-          exact hn₀.map_on fun x hx y hy he => hsep x y
-            (hnotsig x (List.mem_flatten.mpr ⟨_, List.getElem_mem hk', hx⟩)) he
-        have hfσ := fold_subst (Γ' := Γt.killOpt (some (σ.applyLft β))) hD f_d.typeVars.toFinset
-          hmk (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsK
-          (callee_type_variable_wellFormed hσty hw) htypes hcl hndk
-          (fold_substSymbols hD hfold hwυ θ) (hwυ.substSymbolicIds θ)
-        simp only [List.getElem_map]
-        exact ⟨foldPath_subst (foldPath_substSymbols hfp θ) σ, read_subst (hrd.substSymbolicIds θ),
-          hfσ, write_subst (hwr.substSymbolicIds θ)⟩
-      · rw [hflat]
-        exact hnd.map_on fun x hx y _ he => hsep x y (hnotsig x hx) he
-      · intro x hx
-        obtain ⟨γ, hγ, rfl⟩ := hmemH hx
-        exact hlive γ (hHlive (List.mem_toFinset.mpr hγ))
-      · apply Finset.eq_empty_of_forall_notMem
-        intro x hx
-        obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
-        obtain ⟨γ, hγ, rfl⟩ := hmemH hx₁
-        change σ.applyLft γ ∈ Γ.live ∪ Ξ.frozen.image σ.applyLft at hx₂
-        rcases Finset.mem_union.mp hx₂ with hx₂ | hx₂
-        · exact (hfresh.2 γ (hnotsig γ hγ)).1 hx₂
-        · obtain ⟨β', hβ', he⟩ := Finset.mem_image.mp hx₂
-          obtain rfl := hsep γ β' (hnotsig γ hγ) he.symm
-          have hm' : γ ∈ γss.flatten.toFinset ∩ Ξ.frozen :=
-            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hβ'⟩
-          rw [hHfr] at hm'
-          exact Finset.notMem_empty γ hm'
-      · intro hmem
-        obtain ⟨γ, hγ, he⟩ := hmemH hmem
-        exact hβ (hsep γ β (hnotsig γ hγ) he ▸ List.mem_toFinset.mpr hγ)
-      · have hnot : ∀ (x : Lifetime), x ∈ Γ.live →
-            x ∉ (γss.map (List.map σ.lft)).flatten.toFinset := by
-          intro x hx hm'
-          obtain ⟨γ, hγ, rfl⟩ := hmemH hm'
-          exact (hfresh.2 γ (hnotsig γ hγ)).1 hx
-        have himg : ∀ δ, δ ∉ γss.flatten.toFinset →
-            σ.applyLft δ ∉ (γss.map (List.map σ.lft)).flatten.toFinset := by
-          intro δ hδ hm'
-          obtain ⟨γ, hγ, he⟩ := hmemH hm'
-          obtain rfl := hsep γ δ (hnotsig γ hγ) he
-          exact hδ (List.mem_toFinset.mpr hγ)
-        intro c hc hne
-        change c ∈ Γ.constraints ∪
-          Ξ.constraints.image (BC.LftConstraint.substLifetimes σ.applyLft) at hc
-        rcases Finset.mem_union.mp hc with hc | hc
-        · exact ⟨hnot _ (Γ.liveValid c hc).1, hnot _ (Γ.liveValid c hc).2⟩
-        · obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
-          have hne' : d.shorter ≠ d.longer := fun he => hne (by
-            simp only [BC.LftConstraint.substLifetimes, he])
-          obtain ⟨hs, hl'⟩ := hcons d hd hne'
-          exact ⟨himg _ hs, himg _ hl'⟩
-      · apply Finset.eq_empty_of_forall_notMem
-        intro x hx
-        obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
-        obtain ⟨γ, hγ, rfl⟩ := hmemH hx₁
-        have hγH : γ ∈ γss.flatten.toFinset := List.mem_toFinset.mpr hγ
-        rcases Finset.mem_union.mp hx₂ with h | h
-        · have h' := hcase hwn hγ (by simpa only [List.getElem_map] using h)
-          exact Finset.notMem_empty γ
-            (hHlif ▸ Finset.mem_inter.mpr ⟨hγH, Finset.mem_union_left _ h'⟩)
-        · have h' := hcase hwp hγ h
-          exact Finset.notMem_empty γ
-            (hHlif ▸ Finset.mem_inter.mpr ⟨hγH, Finset.mem_union_right _ h'⟩)
-      · intro hne
-        have hne₀ : γss.flatten.toFinset ≠ ∅ := fun he => hne (by
-          apply Finset.eq_empty_of_forall_notMem
-          intro x hx
-          obtain ⟨γ, hγ, -⟩ := hmemH hx
-          exact Finset.notMem_empty γ (he ▸ List.mem_toFinset.mpr hγ))
-        have hgroup₀ : BC.NoOutliveFrozen Ξ ∅ := by
-          intro α hα
-          rw [lftCtx_killSet_empty]
-          exact Ξ.frozenLive hα
-        intro x τ hq
-        obtain ⟨r, hr', hre⟩ := List.mem_map.mp hq
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr'
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
-        have heu := (hend' hne₀ u.1 u.2 hu).substSymbolicIdsRec hD (hwΩ u hu).toL (hwΩ u hu).1 θ
-        have he' := callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup₀ hw hl
-          heargs hf ((hwΩ u hu).substSymbolicIds θ).toWF.toLayout
-          (by rw [lftCtx_killSet_empty]; exact heu)
-        rw [Finset.image_empty, lftCtx_killSet_empty] at he'
-        exact he'
-      · have hs := subtype_subst hD f_d.typeVars.toFinset hmk
-          (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsK
-          (callee_type_variable_wellFormed hσty hw) htypes (hwn.substSymbolicIds θ).toWF.toLayout
-          (hsub.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond θ) hwn.toL hwn.closed
-            hwp.closed)
-        simp only [Finset.image_empty] at hs
-        simp only [List.getElem_map]
-        exact hs
-      · have hfo := forgettable_subst hD f_d.typeVars.toFinset hmE
-          (type_variable_forget_support f_d) (type_variable_names_support f_d) hvarsE
-          (callee_type_variable_wellFormed hσty hw) htypes (hwc.substSymbolicIds θ).toWF.toLayout
-          (hforg.substSymbolicIds_of_compatRec hD (compat_substSymbolicIds_cond θ) hwc.toL hwc.closed)
-        simp only [Finset.image_empty] at hfo
-        exact hfo
-      · refine hr.allValidLifetimes ?_
-        intro x τ hq
-        obtain ⟨r, hr', hre⟩ := List.mem_map.mp hq
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr'
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
-        exact callee_allValid_subst hσty hfallback hcl hl
-          ((allValidLifetimes_substSymbolicIds θ _ _).mpr (hvalid u.1 u.2 hu))
+      obtain ⟨Ω_r, h', hr⟩ := callee_forgetStep hD hσlft hσty hfallback hfresh hsig hw hl heargs
+        hf hwΩ ha hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hHlive hHfr hβ hcons hHlif
+        hend' hsub hforg hwrite hvalid
+      exact ⟨Ω_r, h'.toDirectReorg, hr⟩
   | @fold p π τ τ' γs ha hfold hlive hfr hcon hend' hwrite hΓ hvalid =>
       subst Ξ'
-      apply hexact
-      have hsep : ∀ γ β, γ ∉ f_d.lifetimes → σ.applyLft γ = σ.applyLft β → γ = β := by
-        intro γ β hγ he
-        by_cases hb : β ∈ f_d.lifetimes
-        · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
-          have hmem := List.mem_of_getElem?
-            (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
-          exact absurd (he ▸ hmem) (hfresh.2 γ hγ).2.1
-        · exact hfresh.1 γ β hγ hb he
-      have hnotsig : ∀ γ ∈ γs, γ ∉ f_d.lifetimes := by
-        intro γ hγ hs
-        have hm : γ ∈ γs.toFinset ∩ Ξ.frozen :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hsig γ hs⟩
-        rw [hfr] at hm
-        exact Finset.notMem_empty γ hm
-      have hγnd : γs.Nodup := by
-        cases hfold with
-        | cons _ _ _ _ _ _ _ _ hnd _ _ _ => exact hnd
-      have hnd' : (γs.map σ.lft).Nodup :=
-        hγnd.map_on (fun x hx y hy he => hsep x y (hnotsig x hx) he)
-      have hwτ := envAccess_wellFormed hwΩ ha
-      have hfσ := fold_subst (Γ' := liftContext Γ Ξ σ.applyLft) hD f_d.typeVars.toFinset hm
-        (type_variable_forget_support f_d) (type_variable_names_support f_d)
-        (callee_type_variable_forgettable hD hσty hw hl hf
-          (fun _ hc => liftContext_caller_constraint hc))
-        (callee_type_variable_wellFormed hσty hw) htypes hcl hnd'
-        (fold_substSymbols hD hfold hwτ θ) (hwτ.substSymbolicIds θ)
-      have hgroup : BC.NoOutliveFrozen Ξ γs.toFinset := by
-        intro α hα
-        apply (Ξ.kill γs.toFinset).frozenLive
-        rw [hfrz]
-        exact hα
-      have hctx : liftContext Γ (Ξ.kill γs.toFinset) σ.applyLft =
-          (liftContext Γ Ξ σ.applyLft).kill (γs.map σ.lft).toFinset := by
-        rw [← liftContext_killSet hσlft hfresh hsig hgroup]
-        congr 1
-        ext x
-        simp [BC.RenSubst.applyLft]
-      have ha' := envAccess_subst_lift hm (ha.substSymbolicIds θ)
-      simp only [substCapa] at ha'
-      refine .fold ha' hfσ ?_ ?_ ?_ ?_ (envWrite_subst (σ := σ) (hwrite.substSymbolicIds θ)) hctx ?_
-      · intro x hx
-        obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx)
-        exact (liftContext_live _ _ _ _).mpr
-          (Or.inr ⟨γ, hlive (List.mem_toFinset.mpr hγ), rfl⟩)
-      · apply Finset.eq_empty_of_forall_notMem
-        intro x hx
-        obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
-        obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx₁)
-        change σ.applyLft γ ∈ Γ.live ∪ Ξ.frozen.image σ.applyLft at hx₂
-        rcases Finset.mem_union.mp hx₂ with hx₂ | hx₂
-        · exact (hfresh.2 γ (hnotsig γ hγ)).1 hx₂
-        · obtain ⟨β, hβ, he⟩ := Finset.mem_image.mp hx₂
-          obtain rfl := hsep γ β (hnotsig γ hγ) he.symm
-          have hm : γ ∈ γs.toFinset ∩ Ξ.frozen :=
-            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hβ⟩
-          rw [hfr] at hm
-          exact Finset.notMem_empty γ hm
-      · have hnot : ∀ (x : Lifetime), x ∈ Γ.live → x ∉ (γs.map σ.lft).toFinset := by
-          intro x hx hm
-          obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
-          exact (hfresh.2 γ (hnotsig γ hγ)).1 hx
-        have himg : ∀ δ, δ ∉ γs.toFinset → σ.applyLft δ ∉ (γs.map σ.lft).toFinset := by
-          intro δ hδ hm
-          obtain ⟨γ, hγ, he⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
-          obtain rfl := hsep γ δ (hnotsig γ hγ) he
-          exact hδ (List.mem_toFinset.mpr hγ)
-        intro c hc hne
-        change c ∈ Γ.constraints ∪
-          Ξ.constraints.image (BC.LftConstraint.substLifetimes σ.applyLft) at hc
-        rcases Finset.mem_union.mp hc with hc | hc
-        · exact ⟨hnot _ (Γ.liveValid c hc).1, hnot _ (Γ.liveValid c hc).2⟩
-        · obtain ⟨d, hd, rfl⟩ := Finset.mem_image.mp hc
-          have hne' : d.shorter ≠ d.longer := fun he => hne (by
-            simp only [BC.LftConstraint.substLifetimes, he])
-          obtain ⟨hs, hl'⟩ := hcon d hd hne'
-          exact ⟨himg _ hs, himg _ hl'⟩
-      · intro hne
-        have hne₀ : γs ≠ [] := fun he => hne (by rw [he, List.map_nil])
-        have hgroup₀ : BC.NoOutliveFrozen Ξ ∅ := by
-          intro α hα
-          rw [lftCtx_killSet_empty]
-          exact Ξ.frozenLive hα
-        intro x τ hq
-        obtain ⟨r, hr, hre⟩ := List.mem_map.mp hq
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
-        have heu := (hend' hne₀ u.1 u.2 hu).substSymbolicIdsRec hD (hwΩ u hu).toL (hwΩ u hu).1 θ
-        have he' := callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup₀ hw hl
-          heargs hf ((hwΩ u hu).substSymbolicIds θ).toWF.toLayout
-          (by rw [lftCtx_killSet_empty]; exact heu)
-        rw [Finset.image_empty, lftCtx_killSet_empty] at he'
-        exact he'
-      · intro x τ hq
-        obtain ⟨r, hr, hre⟩ := List.mem_map.mp hq
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hr
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hre
-        exact callee_allValid_subst hσty hfallback hcl hl
-          ((allValidLifetimes_substSymbolicIds θ _ _).mpr (hvalid u.1 u.2 hu))
+      exact hexact (callee_foldStep hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hwΩ ha hfold
+        hlive hfr hcon hend' hwrite hvalid).toDirectReorg
   | @unfold p π T αs τs T_d γs ha hd hone hfreshγ hΓ hwrite =>
       subst Ξ'
       have hn : 0 < T_d.constructors.length := by omega

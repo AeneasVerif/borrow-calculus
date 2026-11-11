@@ -205,6 +205,150 @@ theorem SubtypeTF.bot_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
   | adtStructAdt _ _ h1 => simp only [hw, reduceCtorEq] at h1
   | fnPtr _ h1 => simp only [hw, reduceCtorEq] at h1
 
+/-- `SubtypeTF.bot_inv` keeping the side conditions of the loan rules (Dead-Left, Subsumed). -/
+theorem SubtypeTF.bot_inv_side {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v w A : Ty} (h : SubtypeTF D Δ Γ Α v w) (hw : w = .bot A) :
+    Forgettable D Δ Γ Α false v ∨ v = w ∨
+      (∃ (β : Option Lifetime) (τ : Ty), v = .mutLoan β τ ∧ LftDead Γ β ∧
+        SubtypeTF D Δ Γ Α τ w) ∨
+      (∃ (β : Option Lifetime) (τ : Ty), v = .shrLoan β τ ∧
+        (LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) ∧ SubtypeTF D Δ Γ Α τ w) ∨
+      (∃ s t, v = .symbolic s t) ∨ (∃ a p c b f, v = .resLoan a p c b f) ∨
+      (∃ a p b f, v = .resBorrow a p b f) := by
+  cases h with
+  | refl e => exact .inr (.inl e)
+  | literalValue _ h1 =>
+      rw [hw] at h1
+      rename_i l
+      cases l with
+      | _ => simp [Literal.Val.toType] at h1
+  | symbolicElim _ h1 => simp only [hw, reduceCtorEq] at h1
+  | symbolicSubtype _ h1 => simp only [hw, reduceCtorEq] at h1
+  | ifThenElse _ h1 => simp only [hw, reduceCtorEq] at h1
+  | symbolicLeft h0 => exact .inr (.inr (.inr (.inr (.inl ⟨_, _, h0⟩))))
+  | mutBorrow _ h1 => simp only [hw, reduceCtorEq] at h1
+  | shrBorrow _ h1 => simp only [hw, reduceCtorEq] at h1
+  | mutLoan _ h1 => simp only [hw, reduceCtorEq] at h1
+  | shrLoan _ h1 => simp only [hw, reduceCtorEq] at h1
+  | resLoan _ h1 => simp only [hw, reduceCtorEq] at h1
+  | resBorrow _ h1 => simp only [hw, reduceCtorEq] at h1
+  | resLoanLeft h0 => exact .inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, h0⟩)))))
+  | resBorrowLeft h0 => exact .inr (.inr (.inr (.inr (.inr (.inr ⟨_, _, _, _, h0⟩)))))
+  | resLoanRight h1 => simp only [hw, reduceCtorEq] at h1
+  | resBorrowRight h1 => simp only [hw, reduceCtorEq] at h1
+  | shrLoanSubsumed h0 h1 hβ hle hi =>
+      subst h1
+      exact .inr (.inr (.inr (.inl ⟨_, _, h0, .inr ⟨_, hβ, hle⟩, hi⟩)))
+  | box _ h1 => simp only [hw, reduceCtorEq] at h1
+  | tuple _ h1 => simp only [hw, reduceCtorEq] at h1
+  | bot h0 _ hf => subst h0; exact .inl hf
+  | mutBorrowDeadRight h1 => simp only [hw, reduceCtorEq] at h1
+  | shrBorrowDeadRight h1 => simp only [hw, reduceCtorEq] at h1
+  | mutLoanDeadLeft h0 h1 hd hi =>
+      subst h1
+      exact .inr (.inr (.inl ⟨_, _, h0, hd, hi⟩))
+  | shrLoanDeadLeft h0 h1 hd hi =>
+      subst h1
+      exact .inr (.inr (.inr (.inl ⟨_, _, h0, .inl hd, hi⟩)))
+  | mutLoanRightForget _ h1 => simp only [hw, reduceCtorEq] at h1
+  | mutLoanRight _ h1 => simp only [hw, reduceCtorEq] at h1
+  | shrLoanRight _ h1 => simp only [hw, reduceCtorEq] at h1
+  | adt _ h1 => simp only [hw, reduceCtorEq] at h1
+  | cons _ h1 => simp only [hw, reduceCtorEq] at h1
+  | consAdt _ _ h1 => simp only [hw, reduceCtorEq] at h1
+  | adtStruct _ _ h1 => simp only [hw, reduceCtorEq] at h1
+  | adtStructAdt _ _ h1 => simp only [hw, reduceCtorEq] at h1
+  | fnPtr _ h1 => simp only [hw, reduceCtorEq] at h1
+
+/-- **A node reaching a mutable borrow along `ForgetAt` below a `⊥` is forgettable** (deep D1):
+    the dead or subsumed loans crossed on the way are forgettable by their side conditions. -/
+theorem SubtypeTF.forgettable_of_forgetAt {D : DeclCtx} {Δ : TyVarCtx} {σ m : Ty}
+    (hσ : Ty.ForgetAt σ m) (hmb : ∃ β p c, m = .mutBorrow β p c) :
+    ∀ {Γ : LftCtx} {Α : LftSet} {A : Ty}, SubtypeTF D Δ Γ Α σ (.bot A) →
+      Forgettable D Δ Γ Α false σ := by
+  induction hσ with
+  | nil =>
+      intro Γ Α A h
+      obtain ⟨β, p, c, rfl⟩ := hmb
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | box _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | tuple _ _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | cons _ _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | mutBorrow _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | mutLoan _ ih =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, hd, hτ⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+        exact .mutLoan rfl (ih hmb hτ) (.inr hd)
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | shrLoan _ ih =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, hs, hτ⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+        refine .shrLoanOld rfl ((ih hmb hτ).retargetOr (.inr (LftSet.Retarget.of_mem_or_dead
+          fun γ hγ => .inl (Finset.mem_insert_of_mem hγ)))) (.inr hs)
+      · cases he
+      · cases he
+      · cases he
+
 /-- The heads crossed by `ForgetAt`: boxes, tuples, constructor values, mutable borrows, mutable
     and shared loans. -/
 def Ty.ForgetShape : Ty → Prop
@@ -294,6 +438,127 @@ theorem Ty.ForgetAt.wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
   | mutBorrow _ ih => exact fun hw => ih (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1
   | mutLoan _ ih => exact fun hw => ih (Ty.WellFormed.mutLoan_iff.mp hw).1
   | shrLoan _ ih => exact fun hw => ih (Ty.WellFormed.shrLoan_iff.mp hw).1
+
+/-- The enclosing-shared-loan index reached along a structural path of a BC value (filtered at each
+    mutable borrow, as in Subtype-MutableBorrow). -/
+noncomputable def Ty.alphaS (Γ : LftCtx) : LftSet → Ty → PathElems → LftSet
+  | Α, .box τ, .deref :: P => Ty.alphaS Γ Α τ P
+  | Α, .mutBorrow α _ τ_c, .deref :: P => Ty.alphaS Γ (LftSet.filterLe Γ (LftVar.toFree? α) Α) τ_c P
+  | Α, .tuple τs, .field i :: P =>
+      match τs[i]? with
+      | some τ => Ty.alphaS Γ Α τ P
+      | none => Α
+  | Α, .cons _ _ _ υs, .field k :: P =>
+      match υs[k]? with
+      | some υ => Ty.alphaS Γ Α υ P
+      | none => Α
+  | Α, _, _ => Α
+
+/-- **`SubtypeTF.at_bot` at the tracked index**: the source node at a `⊥` of the target is below
+    that `⊥` at the index reached along the structural path (`Value.alphaS`), when no mutable
+    borrow of the target crossed by the path is dead (`Ty.PathLive`). -/
+theorem SubtypeTF.at_bot_alpha {D : DeclCtx} {Δ : TyVarCtx} :
+    ∀ {σ Q u}, Ty.StructAt σ Q u →
+      ∀ {Γ : LftCtx} {Α : LftSet} {τ A : Ty}, SubtypeTF D Δ Γ Α σ τ →
+        Ty.StructAt τ Q (.bot A) → Ty.PathLive Γ τ Q →
+          SubtypeTF D Δ Γ (Ty.alphaS Γ Α σ Q) u (.bot A) := by
+  intro σ Q u hσ
+  induction hσ with
+  | nil =>
+      intro Γ Α τ A h hτ _
+      cases hτ
+      simpa only [Ty.alphaS] using h
+  | @box τ₀ u P _ ih =>
+      intro Γ Α τ A h hτ hl
+      simp only [Ty.alphaS]
+      cases hτ with
+      | @box τ₁ _ _ hτ₁ =>
+          have hl₁ : Ty.PathLive Γ τ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl
+          cases h with
+          | refl he => cases he; exact ih (.refl rfl) hτ₁ hl₁
+          | box h0 h1 hc => cases h0; cases h1; exact ih hc hτ₁ hl₁
+          | _ => simp only [reduceCtorEq] at *
+      | mutBorrow =>
+          cases h with
+          | mutBorrowDeadRight _ _ _ _ hc' => exact absurd hc'.toShape (by simp [Ty.shape])
+          | _ => simp only [reduceCtorEq] at *
+  | @mutBorrow α τ_p τ_c u P _ ih =>
+      intro Γ Α τ A h hτ hl
+      simp only [Ty.alphaS]
+      cases hτ with
+      | mutBorrow hτ₁ =>
+          simp only [Ty.PathLive] at hl
+          obtain ⟨hβ, hl₁⟩ := hl
+          cases h with
+          | refl he =>
+              injection he with e1 e2 e3
+              subst e1 e2 e3
+              exact ih (.refl rfl) hτ₁ hl₁
+          | mutBorrow h0 h1 _ _ hcur _ =>
+              simp only [Ty.mutBorrow.injEq] at h0 h1
+              obtain ⟨rfl, rfl, rfl⟩ := h0
+              obtain ⟨e2, rfl, rfl⟩ := h1
+              rw [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+              exact ih hcur hτ₁ hl₁
+          | mutBorrowDeadRight h1 hd _ _ _ =>
+              simp only [Ty.mutBorrow.injEq] at h1
+              exact absurd hd (hβ _ h1.1.symm)
+          | _ => simp only [reduceCtorEq] at *
+      | box =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
+  | @tuple τs i τ₀ u P hget _ ih =>
+      intro Γ Α τ A h hτ hl
+      simp only [Ty.alphaS, hget]
+      cases hτ with
+      | @tuple τs' _ τ₁ _ _ hget' hτ₁ =>
+          have hl₁ : Ty.PathLive Γ τ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl τ₁ (by simp [hget'])
+          cases h with
+          | refl he =>
+              cases he
+              rw [hget] at hget'; cases hget'
+              exact ih (.refl rfl) hτ₁ hl₁
+          | tuple h0 h1 hlen hall =>
+              cases h0; cases h1
+              have hi : i < τs.length := (List.getElem?_eq_some_iff.mp hget).1
+              have e₀ : τs[i] = τ₀ := (List.getElem?_eq_some_iff.mp hget).2
+              have e₁ : τs'[i]'(hlen ▸ hi) = τ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              have h₁ := hall i hi
+              rw [e₀, e₁] at h₁
+              exact ih h₁ hτ₁ hl₁
+          | _ => simp only [reduceCtorEq] at *
+      | cons =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
+  | @cons T n τs υs k υ u P hget _ ih =>
+      intro Γ Α τ A h hτ hl
+      simp only [Ty.alphaS, hget]
+      cases hτ with
+      | @cons _ _ τs' υs' _ υ₁ _ _ hget' hτ₁ =>
+          have hl₁ : Ty.PathLive Γ υ₁ P := by
+            simp only [Ty.PathLive] at hl
+            exact hl υ₁ (by simp [hget'])
+          cases h with
+          | refl he =>
+              cases he
+              rw [hget] at hget'; cases hget'
+              exact ih (.refl rfl) hτ₁ hl₁
+          | cons h0 h1 _ _ hlen hall _ =>
+              cases h0; cases h1
+              have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
+              have e₀ : υs[k] = υ := (List.getElem?_eq_some_iff.mp hget).2
+              have e₁ : υs'[k]'(hlen ▸ hk) = υ₁ := (List.getElem?_eq_some_iff.mp hget').2
+              have h₁ := hall k hk
+              rw [e₀, e₁] at h₁
+              exact ih h₁ hτ₁ hl₁
+          | _ => simp only [reduceCtorEq] at *
+      | tuple =>
+          cases h with
+          | _ => simp only [reduceCtorEq] at *
 
 /-- **The source node at a `⊥` of the target is below that `⊥`** along a structural path of both
     sides (trans-free form, at some index), when no mutable borrow of the target crossed by the

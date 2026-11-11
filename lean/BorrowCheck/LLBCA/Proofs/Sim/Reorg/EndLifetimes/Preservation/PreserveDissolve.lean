@@ -374,6 +374,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂)
+    (hac : v_c.ACKept restored)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     /- **The one lifetime-ending step whose preservation of the *outer frames
        are frozen* invariant is not available locally.** Unlike
@@ -390,7 +391,14 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω₂) := by
   have hD : D.WellFormed := hinv.wellFormed.declsWf
-  obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+  have hcontained : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂ :=
+    .giveBack hborrow hwrite_b ⟨trivial, fun _ => trivial⟩
+      ((EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan) hwrite_l id hsequence hac (by
+        cases vis with
+        | true => exact ⟨id, id⟩
+        | false => exact ⟨id, id⟩)
+  obtain ⟨hhidMem, hhw'⟩ :=
+    Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
   have hctx : Env.hctx (Γ.kill Alpha) Ω₂ = Env.hctx (Γ.kill Alpha) Ω :=
     id (ReorgEnd.hctx_eq (.single hstep))

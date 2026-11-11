@@ -36,7 +36,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
       (BC.LftSet.filterLe (Env.hctx (Γ.kill Alpha) Ω) (some β₀) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_b)) true)
     (hl : returned.AllValidLifetimes (Γ.extend Ω.hidden []))
     (hto : returned.toBC = latestFuture p_b ts_b)
-
+    (hac : current.ACKept returned)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -76,7 +76,29 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
   have hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂ :=
     .resBorrowActivate hloan hborrow hdead hdisj hsrc houter
       hs rfl rfl rfl rfl rfl rfl rfl hwLoan hwBorrow
-  obtain ⟨hhidMem, hhw₂⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx (.single hstep) hinv.hiddenWf
+  have hcontained : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω₂ :=
+    .double hloan hwLoan hb₁ hwBorrow
+      (fun _ => ⟨by
+          simp only [apply_ite (Value.AnchorsContained _), Value.AnchorsContained,
+            Value.activationMutLoan, Value.reservedFutureView, ite_self],
+        fun _ => by
+          simp only [apply_ite (Value.AnchorsDead _), Value.AnchorsDead,
+            Value.activationMutLoan, Value.reservedFutureView, ite_self]⟩)
+      fun hallC => by
+        have h := hloan.anchorsContained hallC
+        have hd := h.1
+        rw [BC.LftCtx.kill_eq_of_dead hdead] at hd
+        have hrd := hs.anchors hd
+        have hmb : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b returned).AnchorsContained
+              (Env.hctx (Γ.kill Alpha) Ω) ∧
+            ∀ α : Option Lifetime, (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b returned).AnchorsDead
+              ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) :=
+          ⟨⟨hrd.kill _, (hac hd).2 h.2⟩, fun α => hrd.kill α⟩
+        cases res_b with
+        | true => exact hmb
+        | false => exact hmb
+  obtain ⟨hhidMem, hhw₂⟩ :=
+    Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
   have hctx₂ : Env.hctx (Γ.kill Alpha) Ω₂ = Env.hctx (Γ.kill Alpha) Ω :=
     id (ReorgEnd.hctx_eq (.single hstep))
   have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live :=
@@ -201,7 +223,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hw : returned.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (BC.LftSet.filterLe (Env.hctx (Γ.kill Alpha) Ω) (some β₀) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_b)) true)
     (hl : returned.AllValidLifetimes (Γ.extend Ω.hidden []))
-    (hto : returned.toBC = latestFuture p_b ts_b)
+    (hto : returned.toBC = latestFuture p_b ts_b) (hac : current.ACKept returned)
     (hmass : returned.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ≤ current.hardCountIn (Env.hctx (Γ.kill Alpha) Ω))
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
@@ -218,7 +240,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   classical
   have hD := hinv.wellFormed.declsWf
   obtain ⟨hchk, hinv₂, hnosb₂⟩ := hinv.resBorrow_activate_invariant hnosb hloan hborrow hdead
-    hdisj hcurrent hfuture hs hw hl hto hwLoan hwBorrow
+    hdisj hcurrent hfuture hs hw hl hto hac hwLoan hwBorrow
   refine ⟨hchk, hinv₂, hnosb₂, ?_⟩
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   have hbalanceL := Env.hardCount_write_balance (Γ := Env.hctx (Γ.kill Alpha) Ω) hloan hwLoan
@@ -311,7 +333,9 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       (BC.LftSet.filterLe (Env.hctx (Γ.kill Alpha) Ω) (some β₀) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_b))
       current.toBC (p_b :: ts_b) :=
     ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := hrCurrent.hiddenLive_hctx _) hD
+  obtain ⟨returned, hs, ht, hw, hl, hc, -, hac⟩ :=
+    transportNoHardSubtypeSequenceBackwardRes (hHL := hrCurrent.hiddenLive_hctx _) hD
+    (hAD := hloan.resLoan_anchorsDead hinv.hiddenWf.2.2.2.2 hdead)
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by
@@ -330,7 +354,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hnosb
-    hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto
+    hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto hac
     (Value.hardCountIn_le_of_forall hc) hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
     subtypedValSequence.links hD hcurWfA hs (hrCurrent.hiddenLive_hctx _), hwL, hwB, hsteps, hi, hn, hm⟩

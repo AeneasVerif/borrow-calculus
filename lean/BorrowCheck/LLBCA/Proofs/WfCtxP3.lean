@@ -188,11 +188,16 @@ theorem Value.AnchorsDead.hctx_iff_hctx {Γ : LftCtx} {Ω : Env} {v : Value} :
     v.AnchorsDead (Env.hctx Γ Ω) ↔ v.AnchorsDead (Env.hctx Γ Ω) := by
   rfl
 
-/-- `Env.HiddenWfEnd.reorgEnd_selfref` for runtime steps deciding deadness in `kill(Γ, Α)^Ω`: its
-    proof only reads the live lifetimes of the step context. -/
+/-- The runtime steps of `Reorg-EndLifetimes` deciding deadness in `kill(Γ, Α)^Ω` keep the hidden
+    lifetimes (as a set) and `hidden_wf_end(Γ, Α, Ω)`, when each step keeps the contained fold
+    anchors: the steps are drawn from a relation `R` of `ReorgEnd` steps keeping them. Its proof only
+    reads the live lifetimes of the step context. -/
 theorem Env.HiddenWfEnd.reorgEnd_selfref_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hstep : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
+    {Alpha : Finset Lifetime} {Ω Ω' : Env} {R : Env → Env → Prop}
+    (hR : ∀ {Ω₁ Ω₂ : Env}, R Ω₁ Ω₂ → DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω₁ Ω₂ ∧
+      ∀ K : BC.LftCtx, (∀ x, x ∈ K.live ↔ x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) →
+        Env.ContainedStep K Ω₁ Ω₂)
+    (hstep : Relation.ReflTransGen R Ω Ω')
     (h : Env.HiddenWfEnd Γ Alpha Ω) :
     (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧ Env.HiddenWfEnd Γ Alpha Ω' := by
   induction hstep with
@@ -202,8 +207,18 @@ theorem Env.HiddenWfEnd.reorgEnd_selfref_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {
       have hK : ∀ x, x ∈ (Env.hctx (Γ.kill Alpha) Ω₁).live ↔
           x ∈ (Env.hctx (Γ.kill Alpha) Ω).live := fun x => by
         simp only [Env.hctx_live_iff, BC.LftCtx.extend_nil_congr (Γ.kill Alpha) hmem₁]
-      obtain ⟨hmem₂, h₂⟩ := (DirectReorgEnd.hiddenEndStep hK hlast).hiddenWfEnd h₁
+      obtain ⟨hdir, hc⟩ := hR hlast
+      obtain ⟨hmem₂, h₂⟩ := (DirectReorgEnd.hiddenEndStep hK hdir).hiddenWfEnd h₁ (hc _ hK)
       exact ⟨fun a => (hmem₂ a).trans (hmem₁ a), h₂⟩
+
+/-- `Env.HiddenWfEnd.reorgEnd_selfref_hctx` for one step. -/
+theorem Env.HiddenWfEnd.directReorgEnd_selfref_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
+    (hc : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
+    (h : Env.HiddenWfEnd Γ Alpha Ω) :
+    (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧ Env.HiddenWfEnd Γ Alpha Ω' :=
+  (DirectReorgEnd.hiddenEndStep (fun _ => Iff.rfl) hstep).hiddenWfEnd h hc
 
 /-! ### BC endability across `Env.hctx`
 

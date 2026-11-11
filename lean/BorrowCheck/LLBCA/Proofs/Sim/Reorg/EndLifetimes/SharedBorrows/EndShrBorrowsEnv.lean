@@ -2060,8 +2060,14 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact hinv.cyclicResPairsUnderVar hloan hborrow),
     (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
       (Ξ := Env.hctx (Γ.kill Alpha) Ω) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic,
-    (Env.HiddenWfEnd.reorgEnd_selfref_hctx
-      (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω) hinv.hiddenWf).2,
+    (Env.HiddenWfEnd.reorgEnd_selfref_hctx (D := D) (Δ := Δ)
+      (R := DirectShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω))
+      (fun hs => by
+        cases hs with
+        | kill hr hd hw =>
+            exact ⟨.shrBorrowKill hr hd hw,
+              fun _ _ => .single hr hw (fun _ _ => trivial) (fun _ => trivial)⟩)
+      (Env.endHardShrBorrows_shr (Ξ := Ξh) hdead Ω) hinv.hiddenWf).2,
     by
       apply Env.PinnedLinksAt.toPinnedLinks_hctx
       simp only [hW'']
