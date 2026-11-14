@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.LinkedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.Strictify
@@ -261,7 +262,9 @@ theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x)
       | some c =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => rfl
-  | _ =>
+  | lit | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan | fakeMutLoan
+  | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan
+  | box | fnPtr | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse => rfl
 
@@ -271,19 +274,22 @@ theorem Value.childAt_eraseTypes_container {v : Value} (hc : v.IsContentContaine
   cases v with
   | adt T n cons =>
       cases cons with
-      | false => cases e with | _ => rfl
+      | false => cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
       | true => simp [Value.IsContentContainer] at hc
   | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
-      cases e with | _ => rfl
+      cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
   | _ => simp [Value.IsContentContainer] at hc
 
 /-- The erasure keeps the typed containers. -/
 theorem Value.isContentContainer_eraseTypes (v : Value) :
     v.eraseTypes.IsContentContainer ↔ v.IsContentContainer := by
   cases v with
-  | adt T n cons => cases cons with | _ => simp [Value.eraseTypes, Value.IsContentContainer]
-  | bot o => cases o with | _ => simp [Value.eraseTypes, Value.IsContentContainer]
-  | _ => simp [Value.eraseTypes, Value.IsContentContainer]
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes, Value.IsContentContainer]
+  | bot o => cases o with | none | some => simp [Value.eraseTypes, Value.IsContentContainer]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.eraseTypes, Value.IsContentContainer]
 
 /-- **A `var` payload of a value is one of every value with the same erasure.** -/
 theorem Read.var_of_eraseTypes {n : String} {x : Value} :
@@ -920,7 +926,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   exact .some (Value.PathLE.of_le hli (hws i hi).2.1 (hws i hi).2.2.2.2)
                 · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
                   exact .none
-            | _ => exact .none
+            | deref | loan | bot | var | cycle | ifThenElse => exact .none
       | mutLoan vis ℓ α₀ α τ_f τs =>
           obtain ⟨hα, hdead, hseq, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -934,7 +940,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             refine ⟨fun Λ => .mutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
                 forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
-                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+                Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -962,7 +968,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             fun e => by
               cases e with
               | deref => exact .some (Value.PathLE.of_le hc hto hch)
-              | _ => exact .none⟩
+              | loan | bot | var | cycle | field | ifThenElse => exact .none⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           obtain ⟨-, -, hwfp, hwfc, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -975,7 +981,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.1, hval.2.2.2.1,
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           obtain ⟨hdead, -, hseq, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -989,7 +995,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             refine ⟨fun Λ => .cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
                 forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
-                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+                Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -1014,7 +1020,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               hval.2.2.2.2.1, (hc.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
           obtain ⟨-, -, -, -, hwfp, hwfc, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -1027,7 +1033,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1, hval.2.2.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | virtualMutLoan α₀ α c τ_f τs =>
           obtain ⟨-, -, hty, hseq, hforget, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -1042,7 +1048,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
               forall_mem_snoc hval.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | fakeMutLoan α c =>
           simp only [Value.toBC] at hle
           obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
@@ -1053,7 +1059,8 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                                                            fun e => by
                                                              cases e with
                                                              | loan => exact .some (Value.PathLE.of_le hb hto hch)
-                                                             | _ => exact .none⟩
+                                                             | deref | bot | var | cycle
+                                                             | field | ifThenElse => exact .none⟩
       | shrLoan vis ℓ α c =>
           obtain ⟨hhide, hwfc⟩ := hwf
           have hguard : vis = false → BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ := by
@@ -1074,7 +1081,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun e => by
                   cases e with
                   | loan => exact .some (Value.PathLE.of_le hb hto hch)
-                  | _ => exact .none⟩
+                  | deref | bot | var | cycle | field | ifThenElse => exact .none⟩
           | false =>
               simp only [Value.toBC] at hle
               obtain ⟨w, hsw, hto, hvw, hew, hch⟩ :=
@@ -1086,7 +1093,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun e => by
                   cases e with
                   | loan => exact .some (Value.PathLE.of_le hle hto hch)
-                  | _ => exact .none⟩
+                  | deref | bot | var | cycle | field | ifThenElse => exact .none⟩
       | shrBorrow ℓ α₀ τ₀ α τ =>
           obtain ⟨-, -, -, hwft⟩ := hwf
           simp only [Value.toBC] at hle
@@ -1097,7 +1104,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, hval.2.2.1, (hb.allValidLifetimes Γ).mp hval.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | deadShrBorrow α τ₀ τ =>
           obtain ⟨-, hwft, -⟩ := hwf
           simp only [Value.toBC] at hle
@@ -1108,7 +1115,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             by simp only [Value.toBC],
             ⟨hval.1, hval.2.1, (hb.allValidLifetimes Γ).mp hval.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
           obtain ⟨-, -, -, hdead, hseq, -, -, hwfp, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwfp hwfs
@@ -1128,7 +1135,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
               ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1, hval.2.2.2.2.2.1,
                 (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2.2.1,
                 forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl,
-                Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+                Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
           cases res with
           | true =>
               simp only [Value.toBC] at hle
@@ -1158,7 +1165,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
               (hf.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           obtain ⟨-, -, -, -, hseq, hwff, hwfp, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwfp hwfs
@@ -1176,7 +1183,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, (hf.allValidLifetimes Γ).mp hval.2.2.2.2.1,
               hval.2.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs =>
           obtain ⟨-, -, -, hwfc, -, -, hseq, hres, hvis, hwfp, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -1204,7 +1211,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun e => by
                   cases e with
                   | loan => exact .some (Value.PathLE.of_le hc hto hch)
-                  | _ => exact .none⟩
+                  | deref | bot | var | cycle | field | ifThenElse => exact .none⟩
           | false =>
               have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp (.refl rfl)).2 Γ ∅
                 .regular).1
@@ -1221,7 +1228,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1,
                     hval.2.2.2.2.2.1, hval.2.2.2.2.2.2.1,
                     forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-                  rfl, Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+                  rfl, Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
               cases vis with
               | true =>
                   simp only [Value.toBC] at hle
@@ -1251,7 +1258,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
               (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1,
               (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c =>
           obtain ⟨-, hdead, hseq, -, -, hwff, hwfs⟩ := hwf
           have hwfL := latestFuture_wf hwff hwfs
@@ -1265,7 +1272,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             refine ⟨fun Λ => .cyclicResLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
               (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
                 hval.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
-              rfl, Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+              rfl, Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
           cases vis with
           | true =>
               simp only [Value.toBC] at hle
@@ -1288,7 +1295,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             fun e => by
               cases e with
               | deref => exact .some (Value.PathLE.of_le hb hto hch)
-              | _ => exact .none⟩
+              | loan | bot | var | cycle | field | ifThenElse => exact .none⟩
       | adt T k cons αs τs vs ηs ζ φ =>
           obtain ⟨T_d, hT, hconsNone, hαlen, hτlen, hk, hconsT, hconsF, hvslen, hcompat, hhas,
             hwfs, hwfτs⟩ := hwf
@@ -1342,7 +1349,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                       exact .some (Value.PathLE.of_le hli (hfs i hi).2.1 (hfs i hi).2.2.2.2)
                     · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
                       exact .none
-                | _ => exact .none
+                | deref | loan | bot | var | cycle | ifThenElse => exact .none
           | false =>
               obtain ⟨⟨αs', θ'⟩, rfl⟩ := Option.ne_none_iff_exists'.mp
                 (fun h => Bool.false_ne_true (hconsNone.mpr h))
@@ -1394,7 +1401,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                     (hαlen αs' θ' rfl).1, hk, (hconsF rfl).1, hfield⟩),
                 by simp only [Value.toBC], ⟨hval.1, fun τ hτ => ?_, hval.2.2.1, hval.2.2.2⟩,
                 by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
               obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
               exact ((hs j (hlen ▸ hj)).allValidLifetimes Γ).mp
                 (hval.2.1 _ (List.getElem_mem _))
@@ -1409,13 +1416,13 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
           | none =>
               exact ⟨.bot none b, fun Λ => .botBotEmpty rfl rfl hcompat,
                 by simp only [Value.toBC], trivial, by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
           | some c =>
               obtain ⟨hforget, hct, -, -⟩ := hwf
               exact ⟨.bot (some c) b, fun Λ => .botBotValue rfl rfl hcompat (.refl rfl) hforget
                   (BC.Compat.trans hct hcompat),
                 by simp only [Value.toBC], hval, by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
           obtain ⟨f_d, -, -, n₀, C₀, τs_fn, τ'', -, -, hwffn, -, -, -, -, -, -, -, -,
             m, C, τs', τ', rfl⟩ := hwf
@@ -1426,7 +1433,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
             fun Λ => .fnPtr rfl rfl rfl hsub, by simp only [Value.toBC],
             ⟨hval.1, (hle.allValidLifetimes Γ).mp hval.2.1, hval.2.2⟩,
             by simp only [Value.eraseTypes],
-            Value.ChildLE.of_childAt_eq fun e => by cases e with | _ => rfl⟩
+            Value.ChildLE.of_childAt_eq (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
       | ifThenElse s b c τ_i_0 τ =>
           obtain ⟨hwfc, hwft, -⟩ := hwf
           cases b with
@@ -1444,7 +1451,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun e => by
                   cases e with
                   | ifThenElse => exact .some (Value.PathLE.of_le hx hto hch)
-                  | _ => exact .none⟩
+                  | deref | loan | bot | var | cycle | field => exact .none⟩
           | false =>
               simp only [Value.toBC] at hle
               obtain ⟨x, y, rfl, hx, hy⟩ := BC.Value.LayoutEquivalent.inv_ifThenElse hle
@@ -1459,7 +1466,7 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                 fun e => by
                   cases e with
                   | ifThenElse => exact .some (Value.PathLE.of_le hy hto hch)
-                  | _ => exact .none⟩
+                  | deref | loan | bot | var | cycle | field => exact .none⟩
 
 /-- **A value retargeted to a layout-equivalent view.** Everything a binding retargeting asks of
     its target, in the strict mode, together with the facts the retargeting keeps: initial

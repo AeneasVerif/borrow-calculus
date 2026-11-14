@@ -116,7 +116,7 @@ theorem Value.initLfts_eraseHiddenLoanLifetimes :
       simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
         Values.initLfts_eraseHiddenLoanLifetimes vs]
   | .adt _ _ cons _ _ vs _ _ _ => by
-      cases cons <;> simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
+      cases cons with | false | true => simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
         Values.initLfts_eraseHiddenLoanLifetimes vs]
 
 theorem Values.initLfts_eraseHiddenLoanLifetimes :

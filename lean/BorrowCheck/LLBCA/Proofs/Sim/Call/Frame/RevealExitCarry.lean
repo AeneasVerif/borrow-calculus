@@ -144,8 +144,8 @@ theorem Env.RevealPayload.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {G : B
           fun R₁ R₂ w hR hw => hcorr.read_prefix_fwd hR hw⟩
   have hfsY : y.forgetSourceAt e = none := by
     cases y with
-    | adt T n cons => cases e <;> rfl
-    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
+    | adt T n cons => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl
     | _ => simp [Value.IsContentContainer] at hct₀
   have hfree₀ : r.ForgetFreeAlong (Q₀₀ ++ e :: R₀) := by
     refine hfreeY.append fun w hw => ?_

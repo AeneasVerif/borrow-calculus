@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableRename
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -59,8 +60,10 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₁.outFrames ∧
-      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-          → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁ := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+          → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁) ∧
+      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
+        Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -115,8 +118,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     rw [symbols_lifetimes_commute, substSymbols_perm_symm]
   -- policy P
   obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hanc₀,
-    hvars₀⟩ :=
-    reveal_fit_prepare hinvn hpl₁ hm₁ hu₁ hbot
+    hvars₀, hk₀, hdo₀, hdoK₀, hdoV₀⟩ :=
+    reveal_fit_prepare_kitO hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
       Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some (αs, θ₀.substLifetimes ρ))
@@ -136,7 +139,16 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   have hcc₀ : Ω₀.ClosedCycles := hinv₀.core.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_, ?_, ?_⟩
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
+    ?_, ?_, ?_, ?_⟩
+  rotate_right
+  · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`
+       (`Env.TrackedUncrossable.substLifetimes_fix`); policy P keeps the outer frames, and the
+       plain unfold writes in the current frame -/
+    intro L Φ hL hP3
+    have h₁ := hP3.substLifetimes_fix (σ := ρ) hinjρ fun k a ha =>
+      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))
+    exact (h₁.of_outFrames_eq hout₀).of_outFrames_eq (write_outFrames_current hcur hw₁)
   rotate_left
   · refine (rename_caller_frameTransportOn hinv hinjρ (fun a ha => hρΓ a (by
       simp [BC.LftCtx.lifetimes, ha]))).trans ?_
@@ -166,7 +178,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
         (Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live
           (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_)
           fun _ _ h _ => .inl (hanc₁.mem_iff.mpr h))
-        fun _ hp => hanc₁.mem_iff.mpr hp)
+        (fun _ hp => hanc₁.mem_iff.mpr hp) fun _ _ _ _ _ _ _ _ _ ha hn => absurd (hY _ ha) hn)
     rcases hx with hx | hx
     · rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hx with h | h
       · exact .inl h

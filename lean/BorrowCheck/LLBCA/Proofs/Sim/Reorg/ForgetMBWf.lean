@@ -362,7 +362,10 @@ theorem EnvWrite.forget_read_fwd
 theorem Value.notStruct_of_head {x : Value} (h : x.mutableSpineHead = false) : x.NotStruct := by
   cases x with
   | box | tuple | adt => simp [Value.mutableSpineHead] at h
-  | _ => trivial
+  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | bot | fnPtr | ifThenElse => trivial
 
 /-- A strict ancestor of the forgotten borrow, rewritten by the forget, has its spine head set. -/
 theorem forget_ancestor_head {root : Value}

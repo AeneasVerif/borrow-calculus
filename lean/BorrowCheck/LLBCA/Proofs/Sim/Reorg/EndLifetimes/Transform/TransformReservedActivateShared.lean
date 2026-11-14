@@ -437,8 +437,10 @@ theorem Env.activateReserved_wellFormed
     cases res with
     | false =>
         cases vis with
-        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
-        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
+        | true =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
     | true => simp only [↓reduceIte, Value.toBC]
   have hloanViews : ∀ {Γ' b t}, BC.Ctx.Le Γ Γ' → BC.LftLe Γ' (some β₀) b →
       t ∈ f_l :: ts_l →
@@ -452,8 +454,13 @@ theorem Env.activateReserved_wellFormed
   have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
     (by
       intro η hη
-      cases res <;> cases vis <;> cases β_l <;>
-        simp [Value.hidden, Value.activationMutLoan, Value.reservedFutureView] at hη)
+      cases res with
+      | false | true =>
+        cases vis with
+        | false | true =>
+          cases β_l with
+          | none | some =>
+            simp [Value.hidden, Value.activationMutLoan, Value.reservedFutureView] at hη)
   have hcurHL : current.HiddenLive Γ := fun η hη =>
     Env.live_of_hctx_eq hcl (hloan.hidden_subset η hη)
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ returned t := by

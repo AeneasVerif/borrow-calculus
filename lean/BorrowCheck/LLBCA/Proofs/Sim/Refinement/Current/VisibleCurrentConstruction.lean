@@ -337,7 +337,10 @@ theorem EnvWrite.visible_currentRefine
       have hinit : out.initLfts ⊆ root.initLfts := fun a ha => by
         rwa [hw.initLfts_congr hrd (by simp only [Value.initLfts])] at ha
       refine .step (.cyclic hlook hrel ?_ hpairs hob hinit
-        (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+        (.base hlook (.base rfl rfl) rfl)
+        (Write.spineFixed hw fun _ hr' => by
+          cases hrd.det hr'
+          exact Value.SpineFixed.shrBorrow_leaf)) (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget

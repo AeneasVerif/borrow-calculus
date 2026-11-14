@@ -4,18 +4,21 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterWrap
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 
 /-!
-# `sim_inv` across a Reorg-Subtype at one binding of the current frame
+# `sim_inv` across a Reorg-Subtype at one binding
 
 The common `sim_inv` step of NORM and WRAP (`reports/bc3-hcs-design-v17.md` §3.0): a retargeting
-that rewrites one named binding of the current frame, keeping its BC view, the hidden lifetimes and
-the unreserved loans, keeps `sim_inv` (`RetargetedBindings.simInvariant_of_sim_hiddenEq_res`; the
-outer frames, hence `outer_revealed_covered`, are untouched).
+that rewrites one named binding, in any frame, keeping its BC view, the hidden lifetimes and the
+unreserved loans, keeps `sim_inv`.
 
 R10.4 split: each step lemma first produces `Env.RetargetFacts` from the FKS-free part of the source
 (`Env.SimInvariantCore`); `Env.RetargetFacts.simInvariantCore` (core part, no FKS) and
-`Env.RetargetFacts.simInvariant` (full FKS wrapper) then conclude.
+`Env.RetargetFacts.simInvariantKept` (full FKS) then conclude. In an outer frame the latter needs
+the outer-class kill-steps of the rewritten binding: the pass steps give their write path, the
+borrows off it are kept (`Env.update_keptFrom_pass`), and the positions it crosses are the residue
+`Env.RetargetFacts.passCrossed_TODO` (`reports/bc3-w1-r3.md` tasks 2′, 2″).
 -/
 
 @[expose] public section
@@ -39,6 +42,9 @@ structure Env.RetargetFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
   curLen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   orc : Env.OuterRevealedCovered D Δ Γ Ω'
   res : BindingsResKept Ω.bindings Ω'.bindings
+  one : ∃ i : Nat, ∀ j : Nat, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?
+  /-- The target is a one-binding update of the source (so it has the source's frame structure). -/
+  upd : ∃ (k : Nat) (v : Value), Ω' = Ω.update k v
 
 /-- **The FKS-free part of `sim_inv` across a retarget** (R10.4, core part): it needs only the
     FKS-free part of the source. -/
@@ -66,15 +72,461 @@ theorem Env.RetargetFacts.simInvariantCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       hinv.anchorsContained, h.bindings.varFrozen hinv.varFrozen,
     hinv.anchorsAcyclic.of_anchors_eq h.bindings.anchors_eq⟩
 
-/-- **`sim_inv` across a retarget** (R10.4, full FKS wrapper):
-    `RetargetedBindings.simInvariant_of_sim_hiddenEq_res`. -/
-theorem Env.RetargetFacts.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+/-- **`sim_inv` across a retarget re-deriving one binding `i`, given the outer-class kill-steps
+    of `i` and `outer_prot_forms` of the target** (`reports/bc3-hcs-design-v17.md` R24.2): the residual kill-steps are
+    `RetargetedBindings.residualKillStepsOnFH` on `S = {i}`, with the G-7 discharge
+    `RetargetedBindings.forgetContextKillSteps'`. -/
+theorem Env.RetargetFacts.simInvariantOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' {i})
+    (hdo : Env.OuterProtForms D Δ Γ Ω')
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+      Env.CoreSimInvariant.p3FieldsTODO)
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
+      Env.CoreSimInvariant.killStepFieldsTODO) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  exact RetargetedBindings.simInvariant_of_sim_hiddenEq_res hwf.declsWf hinv
-    (fun a => by rw [h.hidden]) h.hiddenWf h.out h.curLen h.orc h.bindings h.res
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
+    (show Env.HiddenWf Γ Ω from hinv.hiddenWf) h.bindings
+  have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
+  have hresS : ∀ j ∈ ({i} : Finset Nat), ∀ q q', Ω.bindings[j]? = some q →
+      Ω'.bindings[j]? = some q' → q.2.ResKept q'.2 :=
+    fun _ _ _ _ hq hq' => List.Forall₂.rel_of_getElem? h.res hq hq'
+  exact h.bindings.simInvariant_of_sim_resCoreO hD hinv (fun a ha => h.hidden ▸ ha) hval
+    h.hiddenWf h.out h.curLen h.orc h.res
+    (h.bindings.residualKillStepsOnFH {i} hinv h.curLen hrest' hresS houtcls
+      (RetargetedBindings.forgetContextKillSteps' hD h.bindings hinv)) hdo hp3f hksf
+
+/-- `Env.RetargetFacts.simInvariantOn` without the P3D and outer kill-step fields (F6″ D6): no
+    bridge. -/
+theorem Env.RetargetFacts.simInvariantOnNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
+    {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' {i})
+    (hdo : Env.OuterProtForms D Δ Γ Ω') :
+    Env.SimInvariantNoP3 D Δ Γ [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
+    (show Env.HiddenWf Γ Ω from hinv.hiddenWf) h.bindings
+  have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
+  have hresS : ∀ j ∈ ({i} : Finset Nat), ∀ q q', Ω.bindings[j]? = some q →
+      Ω'.bindings[j]? = some q' → q.2.ResKept q'.2 :=
+    fun _ _ _ _ hq hq' => List.Forall₂.rel_of_getElem? h.res hq hq'
+  exact h.bindings.simInvariant_of_sim_resCoreONoP3 hD hinv (fun a ha => h.hidden ▸ ha) hval
+    h.hiddenWf h.out h.curLen h.orc h.res
+    (h.bindings.residualKillStepsOnFH {i} hinv h.curLen hrest' hresS houtcls
+      (RetargetedBindings.forgetContextKillSteps' hD h.bindings hinv)) hdo
+
+
+/-- **`Env.KeptFrom` from environment-level facts**: a borrow of the target at `π'` stands for
+    the source borrow at `π₀` (same binding) with the same content view, when `π₀` is invisible in
+    the source, its folded ancestors hiding a lifetime are ancestors of `π'`, and the live-form
+    clause at `π'` is one at `π₀`. -/
+theorem Env.KeptFrom.of_env {Ω Ω' : Env} {π' π₀ : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value} (hpos : π₀.pos = π'.pos)
+    (hb : ∃ b v v', Ω.bindings[π'.pos]? = some (b, v) ∧ Ω'.bindings[π'.pos]? = some (b, v'))
+    (hr : EnvRead Ω π₀ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ Ω.VisiblePath π₀)
+    (hw : w.toBC = τ_c) (hH : ∀ a, Ω.InsideFoldedHiding π₀ a → Ω'.InsideFoldedHiding π' a)
+    (hN : Ω'.InsideFoldedNotHiding π' α₀ → α = none ∨ Ω.InsideFoldedNotHiding π₀ α₀) :
+    Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, τ_c⟩ := by
+  obtain ⟨b, v, v', hsrc, htgt⟩ := hb
+  have hsrc₀ : Ω.bindings[π₀.pos]? = some (b, v) := by rw [hpos]; exact hsrc
+  have hrP : Read v π₀.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl hrd =>
+        simp only [Env.lookup, hsrc₀, Option.map_some, Option.some.injEq] at hl
+        subst hl
+        exact hrd
+  refine ⟨b, v, v', hsrc, htgt, π₀.projs, w, hrP, ?_, hw, fun a ha => ?_, fun hn => ?_⟩
+  · cases b with
+    | anon => exact .inl rfl
+    | named x => exact .inr fun hv => hnv ⟨x, v, hsrc₀, hv⟩
+  · obtain ⟨b', v'', h', ha'⟩ :=
+      Env.insideFoldedHiding_iff_along.mp (hH a (Env.insideFoldedHiding_iff_along.mpr
+        ⟨b, v, hsrc₀, ha⟩))
+    rw [htgt, Option.some.injEq, Prod.mk.injEq] at h'
+    obtain ⟨-, rfl⟩ := h'
+    exact ha'
+  · rcases hN hn with h | h
+    · exact .inl h
+    · obtain ⟨x, v₀, h₀, hal⟩ := Env.insideFoldedNotHiding_iff_along.mp h
+      rw [hsrc₀, Option.some.injEq, Prod.mk.injEq] at h₀
+      obtain ⟨-, rfl⟩ := h₀
+      exact .inr hal
+
+/-- **Write-local `Env.KeptFrom`, off the write path** (`reports/bc3-w1-r3.md` task 2′): a borrow
+    of the state a write at `π` reaches, at a position not strictly below `π` where the source has
+    the same borrow, is kept from it: the write keeps the visibility, the folded ancestors hiding a
+    lifetime and the live-form clause of every such position (`EnvWrite.visiblePath_iff`,
+    `EnvWrite.insideFoldedHiding_iff`, `EnvWrite.insideFoldedNotHiding_iff`). -/
+theorem EnvWrite.keptFrom_off {Ω Ω' : Env} {π q : Path} {nt : Value} (hw : EnvWrite Ω π nt Ω')
+    (hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S))
+    (hb : ∃ b v v', Ω.bindings[q.pos]? = some (b, v) ∧ Ω'.bindings[q.pos]? = some (b, v'))
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hr : EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ Ω'.VisiblePath q) :
+    Env.KeptFrom Ω Ω' q ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
+  Env.KeptFrom.of_env rfl hb hr (fun h => hnv ((hw.visiblePath_iff q hq).mpr h)) rfl
+    (fun _ h => (hw.insideFoldedHiding_iff q hq).mpr h)
+    (fun h => .inr ((hw.insideFoldedNotHiding_iff q hq).mp h))
+
+/-- **Write-local `Env.KeptFrom`, strictly below the written node**: a borrow below the node
+    written at `π` is the source's at the same position when the new node has the old node's
+    children along the path (`hread`) and the write transports the folded ancestors hiding a
+    lifetime (`hH`) and back-transports the live-form clause (`hN`) there; `hinvis` is the
+    invisibility of the source position. Instances: `Value.SameShape` (NORM,
+    `EnvWrite.keptFrom_belowSameShape`) and `Value.SameFold` (LOWER,
+    `EnvWrite.keptFrom_belowSameFold`, `Reorg/R3LowerPass.lean`). -/
+theorem EnvWrite.keptFrom_below {Ω Ω' : Env} {π : Path} {old nt : Value}
+    (hr₀ : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') {e : PathElem} {S : PathElems}
+    (hread : ∀ {x : Value}, Read nt (e :: S) x → Read old (e :: S) x)
+    (hH : ∀ a, Ω.InsideFoldedHiding (π ++ (e :: S)) a → Ω'.InsideFoldedHiding (π ++ (e :: S)) a)
+    (hN : ∀ a, Ω'.InsideFoldedNotHiding (π ++ (e :: S)) a →
+      Ω.InsideFoldedNotHiding (π ++ (e :: S)) a)
+    (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hr : EnvRead Ω' (π ++ (e :: S)) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hinvis : ¬ Ω.VisiblePath (π ++ (e :: S))) :
+    Env.KeptFrom Ω Ω' (π ++ (e :: S)) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ := by
+  obtain ⟨u, hu, hus⟩ := EnvRead.split hr
+  obtain rfl := EnvRead.det hu hw.read_written
+  exact Env.KeptFrom.of_env rfl hb (EnvRead.append hr₀ (hread hus)) hinvis rfl hH
+    (fun h => .inr (hN α₀ h))
+
+/-- `EnvWrite.keptFrom_below` for a node written with the same shape (NORM's node:
+    `Value.SameShape`; `EnvWrite.insideFoldedHiding_below`,
+    `EnvWrite.insideFoldedNotHiding_below`). -/
+theorem EnvWrite.keptFrom_belowSameShape {Ω Ω' : Env} {π : Path} {old nt : Value}
+    (hr₀ : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') (hs : old.SameShape nt) {e : PathElem}
+    {S : PathElems}
+    (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hr : EnvRead Ω' (π ++ (e :: S)) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hinvis : ¬ Ω.VisiblePath (π ++ (e :: S))) :
+    Env.KeptFrom Ω Ω' (π ++ (e :: S)) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
+  EnvWrite.keptFrom_below hr₀ hw hs.read.mp
+    (fun _ h => (hw.insideFoldedHiding_below hr₀ hs e S).mpr h)
+    (fun _ h => hw.insideFoldedNotHiding_below hr₀ hs e S h) hb hr hinvis
+
+/-- **Write-local `Env.KeptFrom`, below a ⊥ inserted over the written node** (WRAP's node): a
+    borrow below the new `⊥` is the source's one `⊥` shallower, with its folded ancestors hiding a
+    lifetime kept, and inside no folded value not hiding a lifetime
+    (`EnvWrite.insertBot_back`). -/
+theorem EnvWrite.keptFrom_insertBot {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Value}
+    (hr₀ : EnvRead Ω π c) (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') {T' : PathElems}
+    (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hr : EnvRead Ω (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hinvis : ¬ Ω.VisiblePath (π ++ T')) :
+    Env.KeptFrom Ω Ω' (π ++ (PathElem.bot :: T')) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
+  Env.KeptFrom.of_env (π₀ := π ++ T') rfl hb hr hinvis rfl
+    (fun _ h => Call.EnvWrite.insideFoldedHiding_insertBot hr₀ hw h)
+    (fun h => absurd h (Call.EnvWrite.not_insideFoldedNotHiding_insertBot hw T' α₀))
+
+/-- **`sim_inv` across a retarget re-deriving one binding `i`, the borrows of `i` off the
+    positions `C` being kept** (`hkept`): the outer-class kill-steps of a kept borrow transport
+    (`RetargetedBindings.outerClass_of_keptFrom1`), those at `C` are `hres` (for the pass steps, the
+    residue `Env.RetargetFacts.passCrossed_TODO`); both are vacuous in the current frame.
+    `outer_prot_forms` likewise: a kept subject has the source's form
+    (`Env.OuterProtForms.form_of_keptFrom`), a residual one at `C` is the second half of `hres`. -/
+theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?) (C : PathElems → Prop)
+    (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i → ¬ C π'.projs →
+      Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
+    (hres : Ω.curFrame.bindings.length ≤ i →
+      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+        (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+        EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+        α₀ ∉ Ω'.hidden.toFinset →
+        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+        (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
+          (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
+              HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
+            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+        (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+          HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) ∧
+      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+        π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+        EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+        ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
+        α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+        HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) :
+    Env.SimInvariant D Δ Γ [] Ω' := by
+  have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
+  have hop : Env.OuterProtForms D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerProtForms
+  have hA : Ω'.anchors = Ω.anchors := h.bindings.anchors_eq
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
+      fun j hj => hrest j fun he => by
+        subst he
+        omega
+    have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [h.hidden]
+    have hA' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hA]
+    have hoF : Ω'.outFrames = Ω.outFrames := by
+      obtain ⟨k, v, hk⟩ := h.upd
+      subst hk
+      exact Env.outFrames_update_of_rest_kst hi hrest
+    /- `outer_prot_forms` and the kill-step kit: the outer bindings are unchanged -/
+    exact h.simInvariantOn hinv hrest (.of_curFrame h.curLen fun j hj =>
+      (Finset.mem_singleton.mp hj) ▸ hi) (hop.of_outerSame h.curLen hout hH hA')
+      (hp3f := fun hc => ⟨(Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded, .nil _ _⟩)
+      (hksf := fun _ => Env.SimKitKS.of_outerSame hinv h.curLen hout hH hA')
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
+    rw [h.bindings.hctx_eq]
+    exact BC.Ctx.Le.refl _
+  /- `outer_prot_forms`: a kept subject has the source's form, a residual one at `C` is the second
+    half of `hres` -/
+  have hdo : Env.OuterProtForms D Δ Γ Ω' :=
+    h.bindings.outerProtForms_of_residualOn hD
+      (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
+      hinv.core.anonDroppable hop (fun a ha => h.hidden ▸ ha) h.curLen {i} hrest'
+      fun π' ℓ α₀ τ_p_0 τ_p w' hpos hr hex hout hnv hh hp hfz hkres => by
+        have hpi : π'.pos = i := Finset.mem_singleton.mp hpos
+        by_cases hC : C π'.projs
+        · exact (hres (Nat.le_of_not_lt hi)).2 π' ℓ α₀ τ_p_0 τ_p w' hpi hC hout hr hnv hex hh hp
+            hfz hkres
+        · exact hop.form_of_keptFrom (fun a ha => h.hidden ▸ ha) hA hle h.curLen hex hout hh hp
+            hfz (hkept π' ℓ α₀ none τ_p_0 τ_p w' hpi hC hout hr hnv)
+  refine h.simInvariantOn hinv hrest
+    (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos hout hr hnv hα₀ hkres => ?_) hdo
+  have hpi : π'.pos = i := Finset.mem_singleton.mp hpos
+  by_cases hC : C π'.projs
+  · exact (hres (Nat.le_of_not_lt hi)).1 π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ hkres
+  · exact RetargetedBindings.outerClass_of_keptFrom1 h.bindings hinv h.curLen hout hα₀
+      (hkept π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv)
+
+/-- **`Env.RetargetFacts.simInvariantKept` without the P3D and outer kill-step fields** (F6″ D6,
+    `reports/bc3-design-f6b.md` §9.1): the state of the landing realization pass; no bridge. -/
+theorem Env.RetargetFacts.simInvariantKeptNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
+    {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?) (C : PathElems → Prop)
+    (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i → ¬ C π'.projs →
+      Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
+    (hres : Ω.curFrame.bindings.length ≤ i →
+      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+        (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+        EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+        α₀ ∉ Ω'.hidden.toFinset →
+        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+        (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
+          (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
+              HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
+            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+        (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+          HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) ∧
+      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+        π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+        EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+        ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
+        α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+        HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) :
+    Env.SimInvariantNoP3 D Δ Γ [] Ω' := by
+  have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
+  have hop : Env.OuterProtForms D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerProtForms
+  have hA : Ω'.anchors = Ω.anchors := h.bindings.anchors_eq
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
+      fun j hj => hrest j fun he => by
+        subst he
+        omega
+    have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [h.hidden]
+    have hA' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hA]
+    /- `outer_prot_forms`: the outer bindings are unchanged -/
+    exact h.simInvariantOnNoP3 hinv hrest (.of_curFrame h.curLen fun j hj =>
+      (Finset.mem_singleton.mp hj) ▸ hi) (hop.of_outerSame h.curLen hout hH hA')
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
+    rw [h.bindings.hctx_eq]
+    exact BC.Ctx.Le.refl _
+  /- `outer_prot_forms`: a kept subject has the source's form, a residual one at `C` is the second
+    half of `hres` -/
+  have hdo : Env.OuterProtForms D Δ Γ Ω' :=
+    h.bindings.outerProtForms_of_residualOn hD
+      (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
+      hinv.core.anonDroppable hop (fun a ha => h.hidden ▸ ha) h.curLen {i} hrest'
+      fun π' ℓ α₀ τ_p_0 τ_p w' hpos hr hex hout hnv hh hp hfz hkres => by
+        have hpi : π'.pos = i := Finset.mem_singleton.mp hpos
+        by_cases hC : C π'.projs
+        · exact (hres (Nat.le_of_not_lt hi)).2 π' ℓ α₀ τ_p_0 τ_p w' hpi hC hout hr hnv hex hh hp
+            hfz hkres
+        · exact hop.form_of_keptFrom (fun a ha => h.hidden ▸ ha) hA hle h.curLen hex hout hh hp
+            hfz (hkept π' ℓ α₀ none τ_p_0 τ_p w' hpi hC hout hr hnv)
+  refine h.simInvariantOnNoP3 hinv hrest
+    (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos hout hr hnv hα₀ hkres => ?_) hdo
+  have hpi : π'.pos = i := Finset.mem_singleton.mp hpos
+  by_cases hC : C π'.projs
+  · exact (hres (Nat.le_of_not_lt hi)).1 π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ hkres
+  · exact RetargetedBindings.outerClass_of_keptFrom1 h.bindings hinv h.curLen hout hα₀
+      (hkept π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv)
+
+
+/-- The positions crossed by a write at `Pw`, the written position included: `q` is a prefix of
+    `Pw`. The residue of the pass steps (`Env.RetargetFacts.passCrossed_TODO`). -/
+def Env.PassCrossedAt (Pw q : PathElems) : Prop := ∃ S, Pw = q ++ S
+
+/-- A path strictly below the field `e₀` of a folded value read at `Q` is invisible. -/
+theorem Env.not_visiblePath_below_folded {Ω : Env} {i : Nat} {x : String} {root : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems} {T : String} {n : Nat}
+    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} (hK : Read root Q (.adt T n false αs τs vs ηs ζ φ))
+    (e₀ : PathElem) (R : PathElems) : ¬ Ω.VisiblePath ⟨i, Q ++ e₀ :: R⟩ := by
+  rintro ⟨y, v, hv, hvis⟩
+  change Ω.bindings[i]? = _ at hv
+  rw [hget, Option.some.injEq, Prod.mk.injEq] at hv
+  obtain ⟨-, rfl⟩ := hv
+  exact Value.VisibleAlong.not_cross_folded hvis hK
+
+/-- The binding of a one-binding update keeps its binder. -/
+theorem Env.update_sameBinder {Ω : Env} {i : Nat} {b : BC.Binder} {root : Value}
+    (hget : Ω.bindings[i]? = some (b, root)) (out : Value) :
+    ∃ b v v', Ω.bindings[i]? = some (b, v) ∧ (Ω.update i out).bindings[i]? = some (b, v') :=
+  ⟨b, root, out, hget, by
+    rw [Env.bindings_update Ω i out hget]
+    exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1⟩
+
+/-- The bindings other than `i` of a one-binding update are unchanged. -/
+theorem Env.update_rest {Ω : Env} {i : Nat} {b : BC.Binder} {root : Value}
+    (hget : Ω.bindings[i]? = some (b, root)) (out : Value) :
+    ∀ j, j ≠ i → (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => by
+  rw [Env.bindings_update Ω i out hget]
+  exact List.getElem?_set_ne fun h => hj h.symm
+
+/-- **The kept borrows of a one-binding pass write** (`reports/bc3-w1-r3.md` task 2′): the
+    binding `i` of `Ω` is rewritten by a write at `Pw` (the node `u` becomes `u'`). Every borrow of
+    `i` in the target at a position not crossed by `Pw` (`Env.PassCrossedAt`) is kept from the
+    source: off the write path by `EnvWrite.keptFrom_off`, strictly below the written node by
+    `hbelow`, which may instead leave the position to the residue `Cb`. -/
+theorem Env.update_keptFrom_pass {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) {Pw : PathElems} {u' : Value}
+    (hw : Write root Pw u' out) (Cb : PathElems → Prop)
+    (hbelow : ∀ (e : PathElem) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w' : Value), ¬ Cb (Pw ++ e :: S) →
+      EnvRead (Ω.update i out) ⟨i, Pw ++ e :: S⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      Env.KeptFrom Ω (Ω.update i out) ⟨i, Pw ++ e :: S⟩ ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩) :
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (w' : Value), π'.pos = i → ¬ (Env.PassCrossedAt Pw π'.projs ∨ Cb π'.projs) →
+      (Ω.update i out).OutsideCurFrame π' →
+      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).VisiblePath π' →
+      Env.KeptFrom Ω (Ω.update i out) π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ := by
+  intro π' ℓ α₀ α τ_p_0 τ_p w' hpi hC _ hr hnv
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hew : EnvWrite Ω ⟨i, Pw⟩ u' (Ω.update i out) := .base hl hw rfl
+  obtain ⟨p, q⟩ := π'
+  change p = i at hpi
+  subst hpi
+  have hb := Env.update_sameBinder hget out
+  rcases EnvWrite.read_cases hew hr with ⟨hd, hrsrc⟩ | ⟨S, hS, hrS⟩ | ⟨S, hS, -, -⟩
+  · refine EnvWrite.keptFrom_off hew (fun e S he => hd.1 ?_) hb hrsrc hnv
+    rw [he]
+    exact ⟨rfl, List.prefix_append _ _⟩
+  · cases S with
+    | nil =>
+        refine absurd (.inl ⟨[], ?_⟩) hC
+        have h' : q = Pw ++ [] := congrArg Path.projs hS
+        simp [h']
+    | cons e S =>
+        have h' : q = Pw ++ e :: S := congrArg Path.projs hS
+        subst h'
+        exact hbelow e S ℓ α₀ α τ_p_0 τ_p w' (fun h => hC (.inr h)) hr
+  · exact absurd (.inl ⟨S, congrArg Path.projs hS⟩) hC
+
+/-- NORM's node keeps its shape: a mutable borrow whose current lifetime changes. -/
+theorem Value.SameShape.mutBorrowView (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
+    (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).SameShape (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  visible e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  upToFolded e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  notFolded _ _ _ _ _ _ _ _ := ⟨Value.noConfusion, Value.noConfusion⟩
+
+/-- TODO(selfref) G-1 outer residue of the pass steps (`reports/bc3-w1-r3.md` tasks 2′, 2″;
+    `reports/bc3-migrate-P2.md` Round 66 §1–2). A pass step rewrites the outer named binding `i`
+    (`hi`) by a write at `Pw = Q ++ .field k :: P` inside the field `k` of a folded value `K` read
+    at `Q` (the new field `f'`), the new field re-checking against `K`'s field type (`hre`). The
+    borrows of `i` off `Pw`, and below the written node for the WRAP/NORM/LOWER nodes, are kept
+    (`Env.update_keptFrom_pass`); this residue is the outer-class kill-steps
+    (`RetargetedBindings.OuterClassKillStepsOn`: FKS v1's outer clause and FKS v2's outer view) of
+    the residual invisible borrows with a non-hidden initial lifetime at the positions crossed by
+    `Pw` (`Env.PassCrossedAt`: the borrows `M_a` crossed strictly above the written node, whose
+    content's view changes, and the written node itself, a borrow only for NORM), and, when
+    `below`, strictly below the written node (the generic leaf step, which does not record the
+    fold and visibility data of its node).
+    Verdict: UNKNOWN. Neither a proof nor a counterexample is known. The kill-step of a dead
+    crossed `M_a` asks `Γ^Ω ⊢ w'_a : τ_p` of its new content, and the source only gives it for the
+    old content. A ⊥ written below `M_a` (WRAP) is below `τ_p` only where `τ_p` has a ⊥, and an
+    `∅` current lifetime (NORM) only where `τ_p`'s lifetime is dead. The re-check `hre` types the
+    new field against `K`'s declared field type, in `kill(Γ^Ω, ζ)`, which may constrain the promises
+    on the path but is not known to give either. Instances: `Env.SimInvariant.wrapAtDepthF_outer`,
+    `Env.NormStepAtDepthF.simInvariant_outer` (this file), `Env.LeafStepAtDepthF.simInvariant_outer`
+    (`Reorg/FoldLeafStep.lean`, `below = true`), `Env.LowerStepAtDepthF.simInvariant_outer`
+    (`Reorg/R3LowerPass.lean`).
+    Second conjunct (round 21, `reports/bc3-w2-r21.md` Part 3): the same residual borrows when dead
+    with a hidden and protected initial lifetime, not frozen-reached, owe the form of
+    `outer_prot_forms`, `Γ^Ω ⊢ w' : τ_p`. Verdict: UNKNOWN, for the same reason (the new content of
+    a crossed `M_a` is typed only through `hre`). -/
+theorem Env.RetargetFacts.passCrossed_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {u' f' : Value}
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwP : Write vs[k] P u' f')
+    (hre : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k])
+    (below : Bool) :
+    (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (w' : Value), π'.pos = i →
+      (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
+        (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
+      (Ω.update i out).OutsideCurFrame π' →
+      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).VisiblePath π' → α₀ ∉ (Ω.update i out).hidden.toFinset →
+      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+      (α₀ ∉ Γ.frozen → (¬ (Ω.update i out).InsideFoldedHidingChain π' α₀) →
+        (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
+            HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some α₀)) ∅ w' τ_p)) ∧
+      (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+        HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p)) ∧
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i →
+      (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
+        (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
+      (Ω.update i out).OutsideCurFrame π' →
+      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).VisiblePath π' → ¬ (Ω.update i out).InsideFoldedHidingChain π' α₀ →
+      α₀ ∈ (Ω.update i out).hidden.toFinset → α₀ ∈ Env.prot Γ (Ω.update i out) →
+      α₀ ∉ Γ.frozen ∪ Env.frz Γ (Ω.update i out) →
+      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+      HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p := by
+  sorry
 
 /-- `Env.RetargetFacts` of a one-binding update keeping the BC view of the binding, from its
     outer-binding and `outer_revealed_covered` parts. -/
@@ -90,7 +542,9 @@ theorem Env.RetargetFacts.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) :
     Env.RetargetFacts D Δ Γ Ω (Ω.update i out) := by
   refine ⟨hb, hhid, ?_, hout, Env.curFrame_bindings_length_update Ω i out, horc,
-    BindingsResKept.update hget hres⟩
+    BindingsResKept.update hget hres, ⟨i, fun j hj => by
+      rw [Env.bindings_update Ω i out hget]
+      exact List.getElem?_set_ne fun h => hj h.symm⟩, ⟨i, out, rfl⟩⟩
   refine (hb.hiddenWf_selfref hhw).2.2 fun y v' hm a hav hah => ?_
   rw [Env.bindings_update Ω i out hget] at hm
   rcases List.mem_or_eq_of_mem_set hm with hm | hm
@@ -210,9 +664,9 @@ theorem Write.resKept_normAtDepth {root out f' w : Value} {Q P : PathElems} {T :
 
 /-- Boxes keep their walk shape. -/
 theorem Value.walkShape_box (w w' : Value) : (Value.box w).WalkShape (.box w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -222,9 +676,9 @@ theorem Value.walkShape_box (w w' : Value) : (Value.box w).WalkShape (.box w') w
 theorem Value.walkShape_mutBorrow (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p_0 τ_p : BC.Value) (w w' : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WalkShape (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -242,8 +696,8 @@ theorem Value.walkShape_tuple {vs : List Value} {i : Nat} (hi : i < vs.length) (
           simp [hi]
         · simp [List.getElem?_set_ne (Ne.symm hji)]
     | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -263,8 +717,8 @@ theorem Value.walkShape_adt {T : String} {n : Nat} {h : Option AdtHeader} {τs :
           simp [hi]
         · simp [List.getElem?_set_ne (Ne.symm hji)]
     | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -501,9 +955,9 @@ theorem Value.WalkTree.WrapGood.spineGood {v v' : Value} {t : Value.WalkTree v v
 /-- Fake mutable loans keep their walk shape. -/
 theorem Value.walkShape_fakeMutLoan (α : Option Lifetime) (w w' : Value) :
     (Value.fakeMutLoan α w).WalkShape (.fakeMutLoan α w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -512,9 +966,9 @@ theorem Value.walkShape_fakeMutLoan (α : Option Lifetime) (w w' : Value) :
 /-- Shared loans keep their walk shape. -/
 theorem Value.walkShape_shrLoan (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (w w' : Value) :
     (Value.shrLoan vis ℓ α w).WalkShape (.shrLoan vis ℓ α w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -526,9 +980,9 @@ theorem Value.walkShape_resLoan (ℓ : LoanId) (α₀ : Lifetime) (α : Option L
     (τs : List BC.Value) (w w' : Value) :
     (Value.resLoan true ℓ α₀ α τ_p w vis β₀ β τ_f τs).WalkShape
       (.resLoan true ℓ α₀ α τ_p w' vis β₀ β τ_f τs) where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -538,9 +992,9 @@ theorem Value.walkShape_resLoan (ℓ : LoanId) (α₀ : Lifetime) (α : Option L
 theorem Value.walkShape_ifThenElse (s : SymbolId) (b : Bool) (τ_i_0 τ : BC.Value)
     (w w' : Value) :
     (Value.ifThenElse s b w τ_i_0 τ).WalkShape (.ifThenElse s b w' τ_i_0 τ) where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -550,9 +1004,9 @@ theorem Value.walkShape_ifThenElse (s : SymbolId) (b : Bool) (τ_i_0 τ : BC.Val
 theorem Value.walkShape_activatedResBorrow (α : Option Lifetime) (τ_p : BC.Value)
     (β : Option Lifetime) (τ_f : BC.Value) (w w' : Value) :
     (Value.activatedResBorrow α τ_p β τ_f w).WalkShape (.activatedResBorrow α τ_p β τ_f w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -563,9 +1017,9 @@ theorem Value.walkShape_activatedResLoan (α : Option Lifetime) (τ_p τ_c : BC.
     (β : Option Lifetime) (τ_f : BC.Value) (w w' : Value) :
     (Value.activatedResLoan α τ_p τ_c β τ_f w).WalkShape
       (.activatedResLoan α τ_p τ_c β τ_f w') where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := subset_rfl
   ctor := rfl
   fold := rfl
@@ -1015,7 +1469,39 @@ theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).hidden = Ω.hidden ∧
       (Ω.update i out).anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outer hinv.toCore hk hget hQ hrK hwK hwfK hP hrc hwP hbot hcA hcwf hforg hcomp hτb hP37
-  exact ⟨hr, hf.simInvariant hinv, hto, hf.hidden, ha⟩
+  /- the write path `Q ++ .field k :: P` (`reports/bc3-w1-r3.md` task 2′): the borrows off it
+     and below the new `⊥` are kept; the residue is at the crossed positions -/
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwAll : Write root (Q ++ .field k :: P) (.bot (some c) τ_b) out :=
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hr₀ : EnvRead Ω ⟨i, Q ++ .field k :: P⟩ c :=
+    .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.bot (some c) τ_b) (Ω.update i out) :=
+    .base hl hwAll rfl
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
+    (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
+      (false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
+    (Env.update_keptFrom_pass hget hwAll
+      (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
+      fun e S _ _ _ _ _ _ _ hrd => ?_)
+    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP
+      (Env.wrapAtDepth_fieldRecheck hwfΩ.declsWf hk hwfK hP hrc hwP hbot hcA) false),
+    hto, hf.hidden, ha⟩
+  obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
+  obtain rfl := EnvRead.det hu hew.read_written
+  obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hus
+  cases e with
+  | bot =>
+      simp only [Value.childAt, Option.some.injEq] at hd
+      subst hd
+      refine EnvWrite.keptFrom_insertBot hr₀ hew (Env.update_sameBinder hget out)
+        (EnvRead.append hr₀ hdS) ?_
+      have hn := Env.not_visiblePath_below_folded hget hrK (.field k) (P ++ S)
+      change ¬ Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ S⟩
+      simpa only [List.append_assoc, List.cons_append] using hn
+  | var | deref | loan | cycle | field _ | ifThenElse => simp [Value.childAt] at hd
 
 /-- **Outer WRAP keeps the FKS-free part of `sim_inv`** (R10.4, core part of
     `Env.SimInvariant.wrapAtDepthF_outer`). -/
@@ -1054,9 +1540,9 @@ theorem Env.SimInvariantCore.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.walkShape_mutBorrow_view (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
     (τ_p_0 τ_p : BC.Value) (w : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WalkShape (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
-  keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
+  child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -1114,12 +1600,16 @@ theorem Env.RetargetFacts.normStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     (let ⟨⟨t₀, ht₀⟩⟩ := Value.walkTree_norm ℓ α₀ α τ_p_0 τ_p w; ⟨⟨t₀, ht₀.spineGood⟩⟩)
     P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hinv.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hKc hwe t (fun P' y hcr hy hff a ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a)
-    · exact hP37 P' S y hS hy hff a ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_normAtDepth hk hrK hwK hrc hwP) horc, hto, ha⟩
 
@@ -1131,7 +1621,30 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.normStepAtDepthF hinv.toCore h
-  exact ⟨hr, hf.simInvariant hinv, hto, hf.hidden, ha⟩
+  /- the write path `Q ++ .field k :: P` (`reports/bc3-w1-r3.md` task 2′): the borrows off it
+     and below the normalised borrow are kept; the residue is at the crossed positions and at
+     the normalised borrow itself -/
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+    f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, hre, rfl⟩ := h
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwAll : Write root (Q ++ .field k :: P) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out :=
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hr₀ : EnvRead Ω ⟨i, Q ++ .field k :: P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+    .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
+      (Ω.update i out) := .base hl hwAll rfl
+  refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
+    (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
+      (false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
+    (Env.update_keptFrom_pass hget hwAll
+      (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
+      fun e S _ _ _ _ _ _ _ hrd => ?_)
+    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false), hto, hf.hidden, ha⟩
+  refine EnvWrite.keptFrom_belowSameShape hr₀ hew
+    (Value.SameShape.mutBorrowView ℓ α₀ α none τ_p_0 τ_p w) (Env.update_sameBinder hget out) hrd ?_
+  have hn := Env.not_visiblePath_below_folded hget hrK (.field k) (P ++ e :: S)
+  change ¬ Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩
+  simpa only [List.append_assoc, List.cons_append] using hn
 
 /-- **NORM keeps the FKS-free part of `sim_inv` in any frame** (R10.4, core part of
     `Env.NormStepAtDepthF.simInvariant_outer`). -/

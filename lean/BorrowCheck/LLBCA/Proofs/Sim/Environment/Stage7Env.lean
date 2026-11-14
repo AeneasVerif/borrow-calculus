@@ -10,11 +10,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 # Stage-7 conjuncts across simulation steps
 
 Proof-only. Transports of `hidden_pinned`'s conjunct 2 (`Env.HiddenPinned2`, L7.2) and of
-`anchors_acyclic` (`Env.AnchorsAcyclic`, L10), stated on the real bodies, with their alias forms
-(`….ofReal` / `….real`, made `id` by `files/flipkit/bodies7.diff`).
+`anchors_acyclic` (`Env.AnchorsAcyclic`, L10), stated on the real bodies, with their alias forms.
+The aliases `Env.HiddenPinned2W` and `Env.AnchorsAcyclicW` are reducible to the real bodies, and
+`….ofReal` / `….real` are the identity.
 
-A step preserves L7.2 when every unpinned mutable borrow of the target at a position pinnable for
-its hidden initial lifetime comes from one of the source at a pinnable position
+A step preserves L7.2 when every mutable borrow of the target at a position pinnable for its
+hidden initial lifetime comes from one of the source at a pinnable position
 (`Env.HiddenPinned2.transport`), the hidden lifetimes only shrink and the protected ones only grow.
 -/
 
@@ -127,7 +128,7 @@ theorem Value.pinBlocks_resLoan {H : Lifetime → Prop} {res vis : Bool} {ℓ : 
     {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
     {τs : List BC.Value} :
     (Value.resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs).PinBlocks H ↔ res = false := by
-  cases res <;> simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  cases res with | false | true => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- Writing strictly below a value keeps its head: whether it blocks pinning, and its mutable
     borrow signature. -/
@@ -136,10 +137,17 @@ theorem Write.head_cons {old new r : Value} {e : PathElem} {S : PathElems}
     (∀ H, r.PinBlocks H ↔ old.PinBlocks H) ∧
       (∀ ℓ α₀ α τ_p_0 τ_p w', r = .mutBorrow ℓ α₀ α τ_p_0 τ_p w' →
         ∃ w, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
-  cases hw <;> (try (rename_i h; cases h)) <;> subst_vars <;>
-    first
-    | (simp_all [Value.pinBlocks_resLoan]; done)
-    | simp_all [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  cases hw with
+  | base | resLoan =>
+    (try (rename_i h; cases h))
+    subst_vars
+    simp_all [Value.pinBlocks_resLoan]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
+    | fieldTuple | fieldAdt | ifThenElse =>
+    (try (rename_i h; cases h))
+    subst_vars
+    simp_all [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- A write keeps the binder at every position: a named binding of the target is one of the
     source, with the same value off the written position. -/
@@ -611,14 +619,17 @@ theorem Env.mem_prot_of_chain_live {Γ' : BC.LftCtx} {Ω Ω' : Env} {α₀ η : 
 theorem Value.PinBlocks.of_imp {H H' : Lifetime → Prop} (hH : ∀ η, H η → H' η) {u : Value}
     (h : u.PinBlocks H) : u.PinBlocks H' := by
   cases u with
-  | bot w τ => cases w <;> trivial
+  | bot w τ =>
+      cases w with | none | some => trivial
   | resLoan res =>
       cases res
       · trivial
       · obtain ⟨η, h1, h2⟩ := h
         exact ⟨η, h1, hH η h2⟩
   | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan => trivial
-  | _ =>
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
+    | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+    | activatedResLoan | box | adt | fnPtr | ifThenElse =>
       obtain ⟨η, h1, h2⟩ := h
       exact ⟨η, h1, hH η h2⟩
 

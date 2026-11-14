@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableEval
 
 /-!
 # The kill-step carry across an rvalue
@@ -23,12 +24,38 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
     id (EnvWrite.hctx_eq hw hr (by simp only [Value.folds]))
-  refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_,
-    Env.FrzCarry.of_write hr hw (by simp [Value.initLfts])
-      (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _)),
-    .ofReal fun k Z F _ _ hk => ?_⟩
-  rotate_right
-  · -- the outer-view kill-steps: the wrap keeps the borrows and their BC views
+  have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
+    refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_,
+      Env.FrzCarry.of_write hr hw (by simp [Value.initLfts])
+        (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _)),
+      .ofReal fun k Z F _ _ hk => ?_⟩
+    rotate_right
+    · -- the outer-view kill-steps: the wrap keeps the borrows and their BC views
+      have hk' := hk
+      rw [← hW] at hk'
+      rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
+      · rw [heq]
+        exact hk'
+      · refine hk'.wrap (e₀ := .loan) hr' hw' ?_ rfl (fun h => by cases h)
+          (.inr (by simp [Value.toBC]))
+        intro e c
+        cases e with
+        | loan => simp [Value.childAt, eq_comm]
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt]
+    swap
+    · have hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') := hW ▸ BC.Ctx.Le.refl _
+      rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
+      · rw [heq]
+        exact hk.mono hle (Finset.Subset.refl _)
+      · refine (Env.RevealPayload.envWrite hr' hw' fun root root' hl hrd hwr =>
+          hk.insert (e₀ := .loan) hl hrd hwr (fun e c hc => ?_) rfl
+            (by simp [Value.IsContentContainer]) (by simp [Value.hardInitLfts])
+            (by simp [Value.toBC])).mono hle (Finset.Subset.refl _)
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            exact ⟨rfl, hc.symm⟩
+        | _ => simp [Value.childAt] at hc
     have hk' := hk
     rw [← hW] at hk'
     rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
@@ -40,31 +67,7 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
       cases e with
       | loan => simp [Value.childAt, eq_comm]
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt]
-  swap
-  · have hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') := hW ▸ BC.Ctx.Le.refl _
-    rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
-    · rw [heq]
-      exact hk.mono hle (Finset.Subset.refl _)
-    · refine (Env.RevealPayload.envWrite hr' hw' fun root root' hl hrd hwr =>
-        hk.insert (e₀ := .loan) hl hrd hwr (fun e c hc => ?_) rfl
-          (by simp [Value.IsContentContainer]) (by simp [Value.hardInitLfts])
-          (by simp [Value.toBC])).mono hle (Finset.Subset.refl _)
-      cases e with
-      | loan =>
-          simp only [Value.childAt, Option.some.injEq] at hc
-          exact ⟨rfl, hc.symm⟩
-      | _ => simp [Value.childAt] at hc
-  have hk' := hk
-  rw [← hW] at hk'
-  rcases EnvWrite.iterate_outFrames hr hw k with heq | ⟨π', hr', hw'⟩
-  · rw [heq]
-    exact hk'
-  · refine hk'.wrap (e₀ := .loan) hr' hw' ?_ rfl (fun h => by cases h)
-      (.inr (by simp [Value.toBC]))
-    intro e c
-    cases e with
-    | loan => simp [Value.childAt, eq_comm]
-    | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt]
+  exact Env.KillCarry.ofOld hold (Env.OuterFormsCarry.touch_TODO (.hiddenWrap hr hw))
 
 /-- **An rvalue adds no hidden lifetime.** -/
 theorem EvalRv.hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -255,8 +258,9 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst hv
       have hk₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ _ :=
         Env.KillCarry.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)
+      have hra := hpe.read_at_output (envRead_enterSharedLoan hl)
       have hk₂ : Env.KillCarry D Δ L Φ Ξ _ Ξ _ :=
-        Env.KillCarry.hiddenWrap (hpe.read_at_output (envRead_enterSharedLoan hl)) hwrite
+        Env.KillCarry.hiddenWrap hra hwrite
       exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by
         simp only [Env.folds_consAnon, Value.folds, List.nil_append])
   | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
@@ -264,11 +268,47 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
       have hk₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ _ :=
         Env.KillCarry.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)
+      have hra := hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))
       have hk₂ : Env.KillCarry D Δ L Φ Ξ _ Ξ _ :=
-        Env.KillCarry.hiddenWrap
-          (hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))) hwrite
+        Env.KillCarry.hiddenWrap hra hwrite
       exact (hk₁.trans hk₂).trans (Env.KillCarry.of_outFrames_folds rfl fun f => by
         simp only [Env.folds_consAnon, Value.folds, List.nil_append])
+  | op he | resBorrow he | mutBorrow he | boolNot he | binOpArith he | binOpCmp he
+  | binOpBoolCmp he | intNot he | intNeg he | binOpBit he | binOpBoolBit he | binOpShift he
+  | intCast he | boolCast he | new he | fnPtr he => cases he
+
+/-- **P3 across an rvalue evaluation keeping the outer frames** (the twin of
+    `EvalRv.killCarry_of_outFrames`; round 19, `reports/bc3-w1-r19.md` part 3). -/
+theorem EvalRv.trackedUncrossable_of_outFrames {D : BC.DeclCtx} {Ω Ω' : Env} {v : Value}
+    (hout : Ω'.outFrames = Ω.outFrames) (L Φ : Nat → Finset Lifetime)
+    (h : Env.TrackedUncrossable D L Φ Ω) :
+    Env.TrackedUncrossable D L Φ (Env.consAnon v Ω') :=
+  h.of_outFrames_eq ((Env.outFrames_consAnonList [v] Ω').trans hout)
+
+/-- **P3 across a shared borrow** (the twin of `EvalRv.killCarry_shrBorrow`): a fresh shared
+    loan is written in the current frame; a reborrow through a borrow or a loan enlarges the
+    cyclic sets (`Env.TrackedUncrossable.of_cyclicSetsEq`) and inserts the hidden wrap
+    (`Env.TrackedUncrossable.hiddenWrap`). -/
+theorem EvalRv.trackedUncrossable_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {p : BC.Place} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
+    (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω (.shrBorrow p) v Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossable D L Φ Ω) :
+    Env.TrackedUncrossable D L Φ (Env.consAnon v Ω') := by
+  cases h with
+  | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
+      exact EvalRv.trackedUncrossable_of_outFrames
+        (write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite) L Φ hP3
+  | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
+      subst hv
+      have hra := hpe.read_at_output (envRead_enterSharedLoan hl)
+      exact EvalRv.trackedUncrossable_of_outFrames rfl L Φ
+        ((hP3.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)).hiddenWrap hra hwrite)
+  | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
+      subst hv
+      have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
+      have hra := hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))
+      exact EvalRv.trackedUncrossable_of_outFrames rfl L Φ
+        ((hP3.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)).hiddenWrap hra hwrite)
   | op he | resBorrow he | mutBorrow he | boolNot he | binOpArith he | binOpCmp he
   | binOpBoolCmp he | intNot he | intNeg he | binOpBit he | binOpBoolBit he | binOpShift he
   | intCast he | boolCast he | new he | fnPtr he => cases he

@@ -16,7 +16,7 @@ theorem callee_body_simulation
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
-  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
+  source_block_with_frozen_calls hD (call_frozen_induction_step_prot hD hbchk) n
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
@@ -53,7 +53,7 @@ theorem callPtr_simulation
   have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
   simp only [statementWithSymbols, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=
-    callPtr_frozen_induction_step (call_frozen_induction_step hD hbchk) (n := n)
+    callPtr_frozen_induction_step (call_frozen_induction_step_prot hD hbchk) (n := n)
       (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf

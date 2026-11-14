@@ -124,7 +124,10 @@ private theorem Env.giveBack_mutBorrow_facts {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC ∧
     (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes
-      (Γv.extend Ω.hidden []) := by
+      (Γv.extend Ω.hidden []) ∧
+    (∀ {Γe : BC.LftCtx}, BC.Ctx.Le Ξ Γe → ∀ {Α : BC.LftSet} {inside : Bool},
+      Forgettable D Δ Γe Α inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) →
+      Forgettable D Δ Γe Α inside (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)) := by
   have hk0 : Ξ.killSet ∅ = Ξ := BC.LftCtx.killSet_empty Ξ
   have hborrowWf := Env.wellFormed_read_at hbindings hborrow hD
   have hcurrentCompat :
@@ -174,7 +177,11 @@ private theorem Env.giveBack_mutBorrow_facts {Δ : TyVarCtx}
       (Γv.extend Ω.hidden []) :=
     ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, htoCore ▸ Value.sharedCore_allLive hcurVal,
       htoCurrent ▸ toBC_allLive (hborrowWf.2.2.2.1.weak hD) hcurVal rfl⟩
-  exact ⟨hdeadWf, hdeadEnd, hborrowBack, hdeadVal⟩
+  refine ⟨hdeadWf, hdeadEnd, hborrowBack, hdeadVal, fun hle _ _ hf => ?_⟩
+  -- Forgettable-DeadMutableBorrow keeps the subtyping half of Forgettable-MutableBorrow
+  have hsub := (Forgettable.mutBorrow_inv hf).1
+  rw [BC.LftCtx.kill_eq_of_dead (hle.lftDead hαPending), htoCurrent] at hsub
+  exact .deadMutBorrow rfl (by rwa [BC.LftCtx.kill_eq_of_dead .empty])
 
 /-- The facts on the dead borrow written by `ReorgEnd-PinnedMutableBorrow-Kill`: as for
     `Env.giveBack_mutBorrow_facts`, with the pinned content type `τ_c` (BC already sees the pinned
@@ -196,7 +203,11 @@ theorem Env.giveBack_pinnedMutBorrow_facts {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).toBC
       (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current).toBC ∧
     (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).AllValidLifetimes
-      (Γv.extend Ω.hidden []) := by
+      (Γv.extend Ω.hidden []) ∧
+    (∀ {Γe : BC.LftCtx}, BC.Ctx.Le Ξ Γe → ∀ {Α : BC.LftSet} {inside : Bool},
+      Forgettable D Δ Γe Α inside (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current) →
+      Forgettable D Δ Γe Α inside
+        (.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c)) := by
   have hw := Env.wellFormed_read_at hbindings hborrow hD
   have hcoreWf : BC.Value.WellFormed D Δ.toBC (current.sharedCore D) :=
     (hw.2.2.2.1.weak hD).sharedCore_wf hD
@@ -206,13 +217,17 @@ theorem Env.giveBack_pinnedMutBorrow_facts {Δ : TyVarCtx}
   have hdead : BC.LftDead Ξ β_c := hw.2.2.2.2.2.2
   refine ⟨⟨hw.2.1, .empty, hw.2.2.2.2.1, hw.2.2.2.2.2.1, hw.1, hcoreShared, hcoreWf⟩, ?_, ?_,
     ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, Value.sharedCore_allLive hbval.2.2.2.2.2,
-      hbval.2.2.2.2.1⟩⟩
+      hbval.2.2.2.2.1⟩, fun hle _ _ hf => ?_⟩
   · intro holdEnd
     simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at holdEnd ⊢
     obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp holdEnd
     exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hdead, hc⟩
   · simpa only [Value.toBC] using
       BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl)
+  · -- Forgettable-DeadMutableBorrow keeps the subtyping half of Forgettable-PinnedMutableBorrow
+    have hsub := (Forgettable.pinnedMutBorrow_inv hf).1
+    rw [BC.LftCtx.kill_eq_of_dead (hle.lftDead hdead)] at hsub
+    exact .deadMutBorrow rfl (by rwa [BC.LftCtx.kill_eq_of_dead .empty])
 
 /-- The content of a given-back borrow read during Reorg-EndLifetimes has its hidden lifetimes
     live and its fold anchors dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}` once the borrow's initial
@@ -260,6 +275,9 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC b.toBC)
     (hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes
       (Γv.extend Ω.hidden []))
+    (hdeadForget : ∀ {Γe : BC.LftCtx}, BC.Ctx.Le Ξ Γe → ∀ {Α : BC.LftSet} {inside : Bool},
+      Forgettable D Δ Γe Α inside b →
+      Forgettable D Δ Γe Α inside (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c))
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (htoRestored :
@@ -300,10 +318,7 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
         subst hmt
         rw [hk0]
         exact fun _ => hdeadWf)
-      (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
-        (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
-        (by rw [hk0]; exact hborrowBack) (fun _ h => by simp [Value.hidden] at h)
-        (by simp [Value.AnchorsDead]) hf)
+      (fun {_} hΓe {_} {_} _ hf => hdeadForget hΓe.ctxLe_empty hf)
       (by rw [hk0]; exact hdeadEnd) (fun _ => hdeadNoHard)
       (fun _ _ => hdeadNoHard.hardCovered) hborrowBack (fun _ _ => hdeadNoHard.hardCovered)
       (by rw [hk0]; exact hborrowFrozen₀)
@@ -503,7 +518,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet Alpha) Ω) ∅
         (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC b.toBC ∧
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes
-        (Γ.extend Ω.hidden []))
+        (Γ.extend Ω.hidden []) ∧
+      (∀ {Γe : BC.LftCtx}, BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) Γe →
+        ∀ {Α : BC.LftSet} {inside : Bool}, Forgettable D Δ Γe Α inside b →
+        Forgettable D Δ Γe Α inside (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)))
     (htoCore : (current.sharedCore D) = τ_c_0)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
@@ -569,7 +587,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       (Γ.extend Ω.hidden []) := by
     have h := hvalid₂.read hwrite_l.read_written
     rwa [BC.LftCtx.extend_nil_congr Γ hhidMem] at h
-  obtain ⟨hdeadWf, hdeadEnd, hdata_b, hdeadVal⟩ := hfacts
+  obtain ⟨hdeadWf, hdeadEnd, hdata_b, hdeadVal, hdeadForget⟩ := hfacts
   obtain ⟨hcurHL, hcurAD⟩ := hb.content_fold hborrow hinv.hiddenWf hα₀
   have hrestoredHL : restored.HiddenLive (Env.hctx (Γ.killSet Alpha) Ω) := by
     intro η hη
@@ -578,7 +596,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
   obtain ⟨hbindings₁, hbindings₂, hallΞ₂, hdropΞ₂, hdata_l⟩ :=
     Env.preserve_giveBack_local_dead hD hinv.wellFormed.bindingsWf hinv.endableOrNoHardΞ
       hinv.anonDroppable hinv.allValid
-      hborrow hb hloan hdisj hα₀ hdeadWf hdeadEnd hdata_b hdeadVal hwrite_b htoRestored
+      hborrow hb hloan hdisj hα₀ hdeadWf hdeadEnd hdata_b hdeadVal hdeadForget hwrite_b htoRestored
       hrestoredWf hrestoredHL (hsequence.anchorsDead hcurAD) hrestoredEndable hα_l hwrite_l hnewVal hliveΞ
   have hsourceWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hloanWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
@@ -638,7 +656,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
   have htargetSharedUnique : restored.SharedLoanUnique :=
     hsequence.sharedLoanUnique hsourceSharedUnique
   have hreserved := Env.returnReservedTransport (edge := .deref)
-    hborrow hloan (by cases hb <;> rfl) hb.childAt
+    hborrow hloan (by cases hb with | mutBorrow | pinned => rfl) hb.childAt
     rfl (fun e => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -724,9 +742,13 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       ((hinv.varFrozen.mono hinv.group.killSet_frozen.symm.subset).envRead_no_var hloan
         (fun hf => hα₀k.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
       (by simp only [Call.varPayloads])
-      (by cases hb <;> cases vis <;>
-          simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
-            using Call.sequence_varPayloads hsequence)) ⟨hinv.group, hendable₂,
+      (by
+        cases hb with
+        | mutBorrow | pinned =>
+          cases vis with
+          | false | true =>
+            simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
+              using Call.sequence_varPayloads hsequence)) ⟨hinv.group, hendable₂,
     hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hdrop₂,
     Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
@@ -735,10 +757,14 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       ((hinv.varFrozen.mono hinv.group.killSet_frozen.symm.subset).envRead_no_var hloan
         (fun hf => hα₀k.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
       (by simp only [Call.varPayloads]) (by simp only [Call.varPayloads])
-      (by cases hb <;> cases vis <;>
-          simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
-            using Call.sequence_varPayloads hsequence),
-    Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow (by cases hb <;> rfl) hloan rfl
+      (by
+        cases hb with
+        | mutBorrow | pinned =>
+          cases vis with
+          | false | true =>
+            simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
+              using Call.sequence_varPayloads hsequence),
+    Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow (by cases hb with | mutBorrow | pinned => rfl) hloan rfl
       hdisj.symm
       hwrite_b hsequence hwrite_l, hhw',
     by

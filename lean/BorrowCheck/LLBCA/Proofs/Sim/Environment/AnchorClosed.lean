@@ -72,6 +72,16 @@ theorem Env.anchorClosed_of_mem {Γ : BC.LftCtx} {Ω : Env} {b : Binder} {v : Va
   refine Env.hctx_has_anchor (Env.mem_anchors.mpr ⟨ηs, ?_, hη⟩) hz
   exact List.mem_flatMap.mpr ⟨(b, v), hm, hf⟩
 
+/-- A value read in `Ω` is anchor-closed in `Γ^Ω`. -/
+theorem EnvRead.anchorClosed {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+    (hr : EnvRead Ω π v) : v.AnchorClosed (Env.hctx Γ Ω) := by
+  cases hr with
+  | base hl hinner =>
+      obtain ⟨⟨b, r⟩, hget, hv⟩ := Option.map_eq_some_iff.mp hl
+      simp only at hv
+      subst hv
+      exact (Env.anchorClosed_of_mem (List.mem_of_getElem? hget)).read hinner
+
 /-- **The field context of an anchored fold is the context** (G-7, `reports/bc3-assess-g7.md`
     §2): for an anchor-closed fold whose hidden lifetimes are live, Forgettable-Adt's field context
     `K ∪ {η⃗, ζ ≤ η⃗}` is `K`. With `K = Γ^Ω` and a fold of a binding of `Ω`, both premises hold

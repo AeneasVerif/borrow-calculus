@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
@@ -11,6 +12,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
 public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2OtherBinding
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
 
 @[expose] public section
 
@@ -267,8 +272,8 @@ private theorem Env.selfrefFields_retag {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hvis : Ω.VisiblePath π) {h : Nat}
     (hsel : Ω.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     Ω'.HiddenPinned Γ ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' :=
-  Env.selfrefFields_replaceLeaf hr hw hvis (fun e => by cases e with | _ => rfl)
-    (fun e => by cases e with | _ => rfl) (fun he => by cases he) (fun he => by cases he)
+  Env.selfrefFields_replaceLeaf hr hw hvis (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+    (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun he => by cases he) (fun he => by cases he)
     (fun he => by cases he) rfl (by simp [Value.initLfts]) hsel
 
 /-- Introducing a globally fresh physical symbol at a leading named literal
@@ -293,7 +298,46 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hvf₀ : Env.VarPayloadsFrozen Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ := by
       simpa [Env.consAnonList] using hinv.varFrozen
     simpa [Env.consAnonList] using hvf₀.write hw (by simp) (by simp [Call.varPayloads])
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
+  have hwf' := freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht
+  have hL72 : Env.HiddenPinned2 Γ ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
+    hinv.hiddenPinned2.real.write hw
+      (Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ h => by cases h))
+      (fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])]; exact Iff.rfl)
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hob : Env.OtherBindingStep Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ 0 :=
+    ⟨fun j hj => by
+        cases j with
+        | zero => exact absurd rfl hj
+        | succ j => simp [Env.bindings],
+      fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])],
+      hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]),
+      EnvWrite.hctx_eq hw hr (by simp [Value.folds]),
+      by simp [Env.curFrame]⟩
+  have hi0 : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      ¬ EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ ⟨0, P⟩
+        (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
+    intro P ℓ α₀ τ_p_0 τ_p w hr'
+    obtain ⟨b, u, hb, hrd⟩ := EnvRead.iff_bindings.mp hr'
+    simp [Env.bindings] at hb
+    obtain ⟨-, rfl⟩ := hb
+    exact absurd (Read.leaf_eq (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) hrd) (by simp)
+  -- TU and the kill-step kit: a retag in the current frame, keeping `hidden` and the anchors
+  have hoF := EnvWrite.outFrames_of_lt_kst hw (by simp [Env.curFrame, Env.bindings])
+  have hks : Env.SimKitKS D Δ Γ [] ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
+    Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF)
+      (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil,
+          hw.hidden_eq hr (by simp only [Value.hidden])])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  refine Env.SimInvariant.PreFlip.toSimO (hvf := hvf)
+    (hks := hks) (hhl := .nil D _)
+    (hdo := .of_deadFormsOuter (hinv.deadFormsOuter.of_otherBinding hob hi0))
+    (hk := hinv.kitB.leafWrite hw hr ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (by simp [Value.folds]) (fun he => by cases he)
+      (Value.PhiFoldExists.of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun he => by cases he)))
+    ⟨⟨hwf', ?_,
     (hinv.core.outerFrozen.stored.envWrite hr hw
       (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])).toOuterFrozen
       (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
@@ -308,15 +352,11 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp [Value.anchorList, Value.folds])
       trivial
       (fun _ _ => trivial),
-    Env.HiddenPinned2W.ofReal (hinv.hiddenPinned2.real.write hw
-      (Read.no_mutBorrow_of_leaf (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ h => by cases h))
-      (fun a => by
-        rw [Env.consAnonList_nil, Env.consAnonList_nil, hw.hidden_eq hr (by simp only [Value.hidden])])
-      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))),
+    Env.HiddenPinned2W.ofReal hL72,
     Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
     Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf hr hw
-      ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩ (fun e => by cases e with | _ => rfl)
+      ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩ (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun he => by cases he) rfl)⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
@@ -983,11 +1023,51 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsel := Env.selfrefFields_retag (.base hl hread) hew
         (Env.visiblePath_of_mutable hfind hm hu hn)
         ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
+      have hwf' := freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
+        (hm root hl) hw hm' hb htag (hu root hl) hn ht
+      have hL72 : Env.HiddenPinned2 Γ (Ω.update π.pos out) :=
+        hinv.hiddenPinned2.real.write hew
+          (Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (fun _ _ _ _ _ _ h => by cases h))
+          (fun a => by
+            rw [hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])]; exact Iff.rfl)
+          (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]))
+      /- The stored E2 conjuncts: the retagged leaf holds no mutable borrow, so every subject is
+         the source's (`Env.e2Corr_writeLeaf_w2`). -/
+      have hkB : Env.SimKitB D Δ Γ (Env.consAnonList [] (Ω.update π.pos out)) :=
+        hinv.kitB.leafWrite hew (.base hl hread)
+          (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+          (by simp [Value.folds]) (fun he => by cases he)
+          (Value.PhiFoldExists.of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (fun he => by cases he))
+      have hHw : ∀ a, a ∈ (Ω.update π.pos out).hidden ↔ a ∈ Ω.hidden := fun a => by
+        rw [hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])]
+      have hAw := hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds])
+      have hkh : Env.SimKitH D Δ Γ [] (Ω.update π.pos out) := by
+        obtain ⟨xr, rr, hgetr, hvr⟩ := Env.visiblePath_of_mutable hfind hm hu hn
+        have hrr : rr = root := by
+          have h₁ : Ω.lookup π.pos = some rr := by simp [Env.lookup, hgetr]
+          exact Option.some.inj (h₁.symm.trans hl)
+        subst hrr
+        exact Env.SimKitH.of_relocate (held := []) (held' := []) hinv.deadFormsOuter hkB hHw hAw
+          (Env.e2Corr_writeLeaf_w2 hgetr (Env.lt_curFrame_length_of_findVarPos hfind) hw hvr
+            (fun S ℓ α₀ τ_p_0 τ_p w => Read.no_mutBorrow_of_leaf (nt := .lit (some (t, true)) lv)
+              (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ h => by cases h)
+              S ℓ α₀ none τ_p_0 τ_p w)
+            (Env.chain_congr_perm hHw hAw))
+      have hoF := EnvWrite.outFrames_of_lt_kst hew (Env.lt_curFrame_length_of_findVarPos hfind)
       refine ⟨Ω.update π.pos out, hew,
-        Env.SimInvariant.PreFlip.toSimV (hvf := by
+        Env.SimInvariant.PreFlip.toSimB (hkh := hkh)
+          (hhl := .nil D _)
+          (hks := Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF) hHw hAw) (hvf := by
           have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
           simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
-            (by simp [Call.varPayloads])) ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
+            (by simp [Call.varPayloads]))
+          (hk := hinv.kitB.leafWrite hew (.base hl hread)
+            (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (by simp [Value.folds]) (fun he => by cases he)
+            (Value.PhiFoldExists.of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+              (fun he => by cases he))) ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
           hinv.outerRevealedCovered.envWrite_of_lt_hctx hew
             (Env.lt_curFrame_length_of_findVarPos hfind)
             (fun a => by
@@ -1002,23 +1082,16 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
                 hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
             (by simp [Value.anchorList, Value.folds])
             trivial (fun _ _ => trivial),
-          Env.HiddenPinned2W.ofReal (hinv.hiddenPinned2.real.write hew
-            (Read.no_mutBorrow_of_leaf (fun e => by cases e <;> rfl)
-              (fun _ _ _ _ _ _ h => by cases h))
-            (fun a => by
-              rw [Env.consAnonList_nil, Env.consAnonList_nil,
-                hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
-            (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]))),
+          Env.HiddenPinned2W.ofReal hL72,
           Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
             (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]) q).mp
               hq),
           Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf (.base hl hread) hew
-            (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | _ => rfl)
+            (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
             (fun he => by cases he) rfl)⟩⟩
       rotate_left 5
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
-      · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
-          (hm root hl) hw hm' hb htag (hu root hl) hn ht
+      · exact hwf'
       · rw [Env.consAnonList_nil,
           (EnvWrite.hctx_eq hew (.base hl hread) (by simp [Value.folds]))]
         intro b v hmem hbanon
@@ -1499,6 +1572,27 @@ private theorem namespaceRegression_read {π : Path} {v : Value}
       · exact Or.inr (Or.inr (Or.inl (read_leaf (by intro e; simp [Value.childAt]) hr).2))
       · exact Or.inr (Or.inr (Or.inr (read_leaf (by intro e; simp [Value.childAt]) hr).2))
 
+/-- The invariant kit of the fixture: it reads no mutable borrow, pinned mutable borrow nor
+    `φ`-fold. -/
+private theorem namespaceRegression_kit :
+    Env.SimKitH BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] namespaceRegressionEnv := by
+  refine Env.SimKitH.of_noReads (fun hr => ?_) (fun hr => ?_) (fun hr => ?_)
+  · rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  · rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  · rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+
 private theorem namespaceRegression_invariant :
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
       namespaceRegressionEnv := by
@@ -1596,21 +1690,86 @@ private theorem namespaceRegression_invariant :
   have hlinks : Env.PinnedLinks .empty .empty .empty
       (Env.consAnonList [] namespaceRegressionEnv) := by
     intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
-    rcases namespaceRegression_read hr with h | h | h | h <;> cases h
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
   have hfks : Env.FrozenKillStepsV1 .empty .empty .empty
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
-    rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
-      rcases namespaceRegression_read hr with h | h | h | h <;> cases h)
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  -- the fixture has no mutable borrow and no mutable loan: TU, `loans_landed`, F-OUT2, P2-K
+  have hnmb : ∀ π ℓ α₀ α τ_p_0 τ_p w,
+      ¬ EnvRead namespaceRegressionEnv π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    intro π ℓ α₀ α τ_p_0 τ_p w hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnml : ∀ π vis ℓ α₀ α τ_f τs,
+      ¬ EnvRead namespaceRegressionEnv π (.mutLoan vis ℓ α₀ α τ_f τs) := by
+    intro π vis ℓ α₀ α τ_f τs hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnvml : ∀ π α₀ α v τ_f τs,
+      ¬ EnvRead namespaceRegressionEnv π (.virtualMutLoan α₀ α v τ_f τs) := by
+    intro π α₀ α v τ_f τs hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnrl : ∀ π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs,
+      ¬ EnvRead namespaceRegressionEnv π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by
+    intro π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hncrl : ∀ π vis ℓ Α_c β₀ β τ_f τs v_c,
+      ¬ EnvRead namespaceRegressionEnv π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) := by
+    intro π vis ℓ Α_c β₀ β τ_f τs v_c hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  refine Env.SimInvariant.PreFlip.toSimH (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
+      rcases namespaceRegression_read hr with h | h | h | h
+      · cases h
+      · cases h
+      · cases h
+      · cases h)
+    (hkh := namespaceRegression_kit)
+    (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
+    (hpl := Env.SimKitPL.of_noMutBorrow hnmb)
+    (hks := Env.SimKitKS.of_noMutBorrow hnmb)
     ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
-      rcases namespaceRegression_read hr with h | h | h | h <;> cases h),
+      rcases namespaceRegression_read hr with h | h | h | h
+      · cases h
+      · cases h
+      · cases h
+      · cases h),
     Env.AnchorsAcyclicW.ofReal (Env.AnchorsAcyclic.of_hidden_nil (by
       simp [namespaceRegressionEnv, Env.consAnonList, Env.hidden, Env.bindings, Value.hidden])),
     Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.of_noMutBorrow fun hr => by
-      rcases namespaceRegression_read hr with h | h | h | h <;> cases h)⟩
+      rcases namespaceRegression_read hr with h | h | h | h
+      · cases h
+      · cases h
+      · cases h
+      · cases h)⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1662,7 +1821,10 @@ private theorem namespaceRegression_invariant :
         (BC.Binder.named "visible", Value.lit (some (⟨1⟩, true)) ⟨false, .bool true⟩),
         (BC.Binder.anon, Value.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)] := hm
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm'
-    rcases hm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> trivial
+    rcases hm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · trivial
+    · trivial
+    · trivial
 
 /-- A nested mutable-place regression with visible support `{2}`, a hidden
     physical ID `0` whose source image is the requested fresh BC ID `1`, and

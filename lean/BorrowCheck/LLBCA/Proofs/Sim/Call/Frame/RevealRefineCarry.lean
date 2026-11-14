@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealEndCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
@@ -166,35 +167,6 @@ theorem Env.RevealPayload.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γh : B
   · obtain ⟨R₁', hR₁'⟩ := hle
     exact hbelow R₁' (by rw [← hR₁']; simp)
 
-/-- A checked refinement step keeps the anchor pairs (the proof of `DirectRefine.hctx_eq`). -/
-theorem _root_.BorrowCheck.LLBCA.DirectRefine.anchors_iff {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
-    ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := by
-  cases h with
-  | physical hlook hsub _ _ hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact Env.anchors_update_iff hlook fun p => by rw [Subtype.anchorList_eq hsub]
-  | initial hlook hread _ _ hwrite hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact Env.anchors_update_iff hlook fun p => (hwrite.anchorList_perm fun r hr => by
-        rw [Read.det hr hread]; exact .refl _).mem_iff
-  | current hlook hspine _ _ _ hwrite hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact Env.anchors_update_iff hlook fun p => (hwrite.anchorList_perm fun r hr => by
-        rw [Read.det hr hspine.read_target]; exact .refl _).mem_iff
-  | cyclic hlook hrel hcheck _ _ _ hw =>
-      rw [hw.root_eq hlook]
-      obtain ⟨-, -, -, hwfv, -⟩ := id hcheck
-      exact Env.anchors_update_iff hlook (hrel.anchorList_iff hD hwfv)
-
-/-- A checked refinement keeps the anchor pairs. -/
-theorem _root_.BorrowCheck.LLBCA.Refine.anchors_iff {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
-    ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := by
-  induction h with
-  | refl he => rw [he]; exact fun _ => Iff.rfl
-  | step hd _ ih => exact fun p => (ih p).trans (hd.anchors_iff hD p)
-
 /-- **The carry across a rewrite of one root**, given the step on the frames at its depth. -/
 theorem Env.RevealCarry.of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {i : Nat} {v v' : Value} (hlook : Ω.lookup i = some v)
@@ -238,14 +210,14 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
   | initial hlook hr _ _ hw hc hroot =>
       refine Env.RevealCarry.of_root hlook hroot hW
         fun F E j hl hk => hk.write_leaf hl hr hw (fun _ => .refl (by simp [Value.toBC]))
-          (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           fun _ ⟨a, ha, _⟩ => by simp [Value.hardInitLfts] at ha
   | current hlook hspine _ _ _ hw hc hroot =>
       refine Env.RevealCarry.of_root hlook hroot hW
         fun F E j hl hk => hk.write_offContainers hl hspine.read_target hw
           (fun Q y hQ hy => hspine.not_isContentContainer (by simp [Value.IsContentContainer]) hQ hy)
-          ⟨by simp [Value.IsContentContainer], fun e => by cases e with | _ => rfl⟩
-          (fun e => by cases e with | _ => rfl)
+          ⟨by simp [Value.IsContentContainer], (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)⟩
+          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
   | @cyclic i v v' hlook hrel hc _ hob _ hroot =>
       obtain ⟨⟨b, old⟩, hget, hold⟩ := Option.map_eq_some_iff.mp hlook
       simp only at hold

@@ -75,12 +75,37 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     simp [wrapperLLBCAEnv, LLBCA.Env.hidden, LLBCA.Env.bindings, LLBCA.Value.hidden]
   suffices hpre : LLBCA.Env.SimInvariant.PreFlip D LLBCA.TyVarCtx.empty BC.LftCtx.empty []
       wrapperLLBCAEnv by
-    refine ⟨hpre.core, hpre.closedCycles, hpre.borrowDepAcyclic, hpre.hiddenWf, hpre.hiddenPinned,
+    refine LLBCA.Env.SimInvariant.Base.toSimB ⟨hpre.core, hpre.closedCycles, hpre.borrowDepAcyclic, hpre.hiddenWf, hpre.hiddenPinned,
       hpre.pinnedLinks, hpre.frozenKillSteps, hpre.outerRevealedCovered, hpre.anchorsContained, ?_,
       hpre.hiddenPinned2, hpre.anchorsAcyclic,
       LLBCA.Env.FrozenKillSteps2W.ofReal (.of_noMutBorrow fun hr => by
         rw [LLBCA.Env.consAnonList_nil] at hr
         cases wrapperLLBCAEnv_read hr)⟩
+      ⟨(fun _ _ _ _ _ _ _ _ hr => by
+        rw [LLBCA.Env.consAnonList_nil] at hr
+        cases wrapperLLBCAEnv_read hr),
+      (fun hr => by
+        rw [LLBCA.Env.consAnonList_nil] at hr
+        cases wrapperLLBCAEnv_read hr)⟩
+      (hpl := LLBCA.Env.SimKitPL.of_noMutBorrow
+        (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
+      (hp3 := LLBCA.Env.SimKitP3.of_noMutBorrowLoan
+        (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
+        (fun _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
+        (fun _ _ _ _ _ _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
+        (fun _ _ _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
+      (hks := LLBCA.Env.SimKitKS.of_noMutBorrow
+        (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
+      (hkh := LLBCA.Env.SimKitH.of_noReads
+        (fun hr => by
+          rw [LLBCA.Env.consAnonList_nil] at hr
+          cases wrapperLLBCAEnv_read hr)
+        (fun hr => by
+          rw [LLBCA.Env.consAnonList_nil] at hr
+          cases wrapperLLBCAEnv_read hr)
+        (fun hr => by
+          rw [LLBCA.Env.consAnonList_nil] at hr
+          cases wrapperLLBCAEnv_read hr))
     -- `var_frozen`: the wrapper environment holds no `.var` node.
     intro b hb P name w hr
     simp only [LLBCA.Env.consAnonList_nil, wrapperLLBCAEnv, LLBCA.Env.bindings,

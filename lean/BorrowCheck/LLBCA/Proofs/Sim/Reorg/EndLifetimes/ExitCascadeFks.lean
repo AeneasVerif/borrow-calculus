@@ -23,14 +23,15 @@ above a lowered or normed node and the normed borrow itself. Proof-side.
 
 namespace BorrowCheck.LLBCA
 
-/-- Two nodes with the same children, entered the same way by the visible, the visible up to
-    folded and the revealable paths, and folded, when either is, with the same fields and hidden
-    lifetimes: a step of the live cascade writes one in place of the other. -/
+/-- Two nodes with the same children, the new one entered by the visible, the visible up to
+    folded and the revealable paths only where the old one is, and folded, when either is, with
+    the same fields and hidden lifetimes: a step of the live cascade writes one in place of the
+    other (a demotion, `Env.DemoteStepAtDepthF`, closes the paths through a reserved loan). -/
 structure Value.SameFold (old new : Value) : Prop where
   child : ∀ e, new.childAt e = old.childAt e
-  visible : ∀ e, new.visibleChildAt e = old.visibleChildAt e
-  upToFolded : ∀ e, new.upToFoldedChildAt e = old.upToFoldedChildAt e
-  revealable : ∀ e, new.revealableChildAt e = old.revealableChildAt e
+  visible : ∀ e c, new.visibleChildAt e = some c → old.visibleChildAt e = some c
+  upToFolded : ∀ e c, new.upToFoldedChildAt e = some c → old.upToFoldedChildAt e = some c
+  revealable : ∀ e c, new.revealableChildAt e = some c → old.revealableChildAt e = some c
   foldNew : ∀ T n αs τs υs ηs ζ φ, new = .adt T n false αs τs υs ηs ζ φ →
     ∃ T' n' αs' τs' ζ' φ', old = .adt T' n' false αs' τs' υs ηs ζ' φ'
   foldOld : ∀ T n αs τs υs ηs ζ φ, old = .adt T n false αs τs υs ηs ζ φ →
@@ -40,10 +41,10 @@ structure Value.SameFold (old new : Value) : Prop where
 theorem Value.SameFold.mutBorrow (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
     (τ_p_0 τ_p : BC.Value) (w : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).SameFold (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
-  child e := by cases e with | _ => rfl
-  visible e := by cases e with | _ => rfl
-  upToFolded e := by cases e with | _ => rfl
-  revealable e := by cases e with | _ => rfl
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  upToFolded e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
   foldNew _ _ _ _ _ _ _ _ h := by cases h
   foldOld _ _ _ _ _ _ _ _ h := by cases h
 
@@ -52,10 +53,10 @@ theorem Value.SameFold.adtHeader (T : String) (n : Nat) (cons : Bool) (h h' : Op
     (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
     (φ : Bool) :
     (Value.adt T n cons h τs vs ηs ζ φ).SameFold (.adt T n cons h' τs vs ηs ζ φ) where
-  child e := by cases e with | _ => rfl
-  visible e := by cases e with | _ => cases cons with | _ => rfl
-  upToFolded e := by cases e with | _ => rfl
-  revealable e := by cases e with | _ => rfl
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => cases cons with | false | true => exact h
+  upToFolded e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
   foldNew _ _ _ _ _ _ _ _ he := by
     simp only [Value.adt.injEq] at he
     obtain ⟨rfl, rfl, rfl, -, rfl, rfl, rfl, rfl, rfl⟩ := he
@@ -65,23 +66,53 @@ theorem Value.SameFold.adtHeader (T : String) (n : Nat) (cons : Bool) (h h' : Op
     obtain ⟨rfl, rfl, rfl, -, rfl, rfl, rfl, rfl, rfl⟩ := he
     exact ⟨_, _, _, _, _, _, rfl⟩
 
+/-- ActLOWER's node: an activated reserved loan whose future type changes. -/
+theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Value)
+    (β : Option Lifetime) (τ_f τ'_f : BC.Value) (w : Value) :
+    (Value.activatedResLoan α τ_p τ_c β τ_f w).SameFold
+      (.activatedResLoan α τ_p τ_c β τ'_f w) where
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  upToFolded e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  foldNew _ _ _ _ _ _ _ _ h := by cases h
+  foldOld _ _ _ _ _ _ _ _ h := by cases h
+
+/-- P-DEMOTE's node: a reserved loan with a current demoted; no path enters the demoted node
+    but by its child. -/
+theorem Value.SameFold.demote (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p : BC.Value) (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+    (τ_f : BC.Value) (τs : List BC.Value) :
+    (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).SameFold
+      (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs) where
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | _ => simp [Value.visibleChildAt] at h
+  upToFolded e _ h := by cases e with | _ => simp [Value.upToFoldedChildAt] at h
+  revealable e _ h := by
+    cases e with | _ => simp [Value.revealableChildAt, Value.upToFoldedChildAt] at h
+  foldNew _ _ _ _ _ _ _ _ h := by cases h
+  foldOld _ _ _ _ _ _ _ _ h := by cases h
+
 theorem Value.SameFold.read {old new : Value} (h : old.SameFold new) {e : PathElem}
     {S : PathElems} {x : Value} : Read new (e :: S) x ↔ Read old (e :: S) x := by
   rw [Read.cons_iff, Read.cons_iff, h.child e]
 
 theorem Value.SameFold.visibleAlong {old new : Value} (h : old.SameFold new) {e : PathElem}
-    {S : PathElems} : new.VisibleAlong (e :: S) ↔ old.VisibleAlong (e :: S) := by
-  rw [Value.visibleAlong_cons, Value.visibleAlong_cons, h.visible e]
+    {S : PathElems} (hv : new.VisibleAlong (e :: S)) : old.VisibleAlong (e :: S) := by
+  obtain ⟨c, hc, hcs⟩ := Value.visibleAlong_cons.mp hv
+  exact Value.visibleAlong_cons.mpr ⟨c, h.visible e c hc, hcs⟩
 
 theorem Value.SameFold.visibleAlongUpToFolded {old new : Value} (h : old.SameFold new)
-    {e : PathElem} {S : PathElems} :
-    new.VisibleAlongUpToFolded (e :: S) ↔ old.VisibleAlongUpToFolded (e :: S) := by
-  rw [Value.visibleAlongUpToFolded_cons, Value.visibleAlongUpToFolded_cons, h.upToFolded e]
+    {e : PathElem} {S : PathElems} (hv : new.VisibleAlongUpToFolded (e :: S)) :
+    old.VisibleAlongUpToFolded (e :: S) := by
+  obtain ⟨c, hc, hcs⟩ := Value.visibleAlongUpToFolded_cons.mp hv
+  exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, h.upToFolded e c hc, hcs⟩
 
 theorem Value.SameFold.revealableAlong {old new : Value} (h : old.SameFold new)
-    {e : PathElem} {S : PathElems} :
-    new.RevealableAlong (e :: S) ↔ old.RevealableAlong (e :: S) := by
-  rw [Value.revealableAlong_cons, Value.revealableAlong_cons, h.revealable e]
+    {e : PathElem} {S : PathElems} (hv : new.RevealableAlong (e :: S)) :
+    old.RevealableAlong (e :: S) := by
+  obtain ⟨c, hc, hcs⟩ := Value.revealableAlong_cons.mp hv
+  exact Value.revealableAlong_cons.mpr ⟨c, h.revealable e c hc, hcs⟩
 
 private theorem Path.ne_append_cons' (π : Path) (e : PathElem) (S : PathElems) :
     π ≠ π ++ (e :: S) := by
@@ -165,7 +196,7 @@ theorem EnvWrite.insideFoldedNotHiding_below_sameFold {Ω Ω' : Env} {π : Path}
         have hvsrc : Ω.VisiblePathUpToFolded ⟨fp, πP ++ e :: a''⟩ := by
           have h₁ := (hw.visiblePathUpToFolded_append (e :: a'')).mp hvf
           exact (hr.visiblePathUpToFolded_append (e :: a'')).mpr
-            ⟨h₁.1, hs.visibleAlongUpToFolded.mp h₁.2⟩
+            ⟨h₁.1, hs.visibleAlongUpToFolded h₁.2⟩
         exact ⟨⟨fp, πP ++ e :: a''⟩, k, S₀, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl,
           by simp, hvsrc, hrsrc, hη, hυ, hvυ⟩
   · cases c' with
@@ -205,7 +236,7 @@ theorem EnvWrite.insideFoldedNotHiding_below_sameFold {Ω Ω' : Env} {π : Path}
                 have h₁ := (hwυ.readback.visibleAlong_append (e :: S)).mp hvυ
                 exact (hrold.visibleAlong_append (e :: S)).mpr
                   ⟨(hwυ.visibleAlong_iff c'' (fun e' S' h => by simp at h)).mp h₁.1,
-                    hs.visibleAlong.mp h₁.2⟩
+                    hs.visibleAlong h₁.2⟩
               exact ⟨⟨fp, Q⟩, k, c'' ++ e :: S, T, n, αs, τs, υs', ηs, ζ, φ, υ_f, rfl,
                 by simp, (hw.visiblePathUpToFolded_iff ⟨fp, Q⟩ (fun e' S' h => by
                   have h' : Q = Q ++ PathElem.field k :: c'' ++ e' :: S' :=
@@ -236,7 +267,7 @@ theorem EnvWrite.revealablePath_below_sameFold {Ω Ω' : Env} {π : Path} {old n
   obtain ⟨h₁, h₂⟩ := (hW.readback.revealableAlong_append (e :: S)).mp hrv
   have h₁' : r.RevealableAlong π.projs :=
     (hW.revealableAlong_iff π.projs (fun e' S' h' => by simp at h')).mp h₁
-  exact ⟨x, r, hb, (hrr.revealableAlong_append (e :: S)).mpr ⟨h₁', hs.revealableAlong.mp h₂⟩⟩
+  exact ⟨x, r, hb, (hrr.revealableAlong_append (e :: S)).mpr ⟨h₁', hs.revealableAlong h₂⟩⟩
 
 /-- A write at depth below a folded value, seen from the binding: the node `c` at
     `Q ++ .field k :: P` is replaced by `nv`. -/
@@ -267,16 +298,18 @@ structure Env.CascadePos (Ω Ω' : Env) : Prop where
   hide : ∀ q β, Ω.InsideFoldedHiding q β → Ω'.InsideFoldedHiding q β
   notHide : ∀ q β, Ω'.InsideFoldedNotHiding q β → Ω.InsideFoldedNotHiding q β
   revealable : ∀ q, Ω'.RevealablePath q → Ω.RevealablePath q
+  hideBack : ∀ q β, Ω'.InsideFoldedHiding q β → Ω.InsideFoldedHiding q β
 
 theorem Env.CascadePos.refl (Ω : Env) : Env.CascadePos Ω Ω :=
-  ⟨rfl, rfl, rfl, fun _ h => h, fun _ _ h => h, fun _ _ h => h, fun _ h => h⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, fun _ _ h => h, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 theorem Env.CascadePos.trans {Ω Ω' Ω'' : Env} (h : Env.CascadePos Ω Ω')
     (h' : Env.CascadePos Ω' Ω'') : Env.CascadePos Ω Ω'' :=
   ⟨h'.hidden.trans h.hidden, h'.anchors.trans h.anchors, h'.curLen.trans h.curLen,
     fun q hn => h.invisible q (h'.invisible q hn), fun q β hi => h'.hide q β (h.hide q β hi),
     fun q β hi => h.notHide q β (h'.notHide q β hi),
-    fun q hi => h.revealable q (h'.revealable q hi)⟩
+    fun q hi => h.revealable q (h'.revealable q hi),
+    fun q β hi => h.hideBack q β (h'.hideBack q β hi)⟩
 
 /-- **A write of a node with the same fold data, below which nothing is visible**, keeps the
     positions (`Env.CascadePos`), given the hidden lifetimes and the anchor pairs. -/
@@ -287,7 +320,7 @@ theorem Env.CascadePos.ofWrite {Ω Ω' : Env} {π : Path} {old new : Value}
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, hE⟩ := hw
     rw [hE, Env.curFrame_bindings_length_update]
-  refine ⟨hh, ha, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_⟩
+  refine ⟨hh, ha, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
   · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
     · obtain ⟨e, S, rfl⟩ := hb
       exact fun _ => hbelow e S
@@ -304,6 +337,10 @@ theorem Env.CascadePos.ofWrite {Ω Ω' : Env} {π : Path} {old new : Value}
     · obtain ⟨e, S, rfl⟩ := hb
       exact hw.revealablePath_below_sameFold hr hs e S
     · exact (hw.revealablePath_iff q fun e S h => hb ⟨e, S, h⟩).mp
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact (hw.insideFoldedHiding_below_sameFold hr hs e S).mp
+    · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
 
 /-- **A step of the live cascade keeps the positions** (`Env.CascadePos`): its node is written
     below a folded value, where nothing is visible, with the same fold data. -/
@@ -331,7 +368,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       hΩ⟩ := hL
@@ -354,13 +391,19 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
     rw [Value.actStored_visibleChildAt hs] at hd
     cases hd
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
+      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
+    exact key hk hget hrK hwK hrc hwP (Value.SameFold.arlFuture _ _ _ _ _ _ _) hΩ
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
+      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm
+    exact key hk hget hrK hwK hrc hwP (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) hΩ
 
 /-- The `frozen_kill_steps` clauses (v2, no held binding) at one mutable borrow: the main clause
     (`Env.FksMain`) and the outer-view clause (`Env.FksOuter`). -/
 def Env.FksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (q : Path)
     (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value) (w : Value) : Prop :=
   (¬ Ω.VisiblePath q → Env.FksSubject Γ Ω q α₀ →
-      (α = none ∨ ¬ Ω.InsideFoldedHidingChain q α₀) →
+      (¬ Ω.InsideFoldedHidingChain q α₀) →
       ((α = none ∨ Env.FksLivePremise 0 Ω q α₀) → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
         (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
     ∀ a, α = some a → ¬ Ω.VisiblePath q → Ω.OutsideCurFrame q → α₀ ∉ Ω.hidden.toFinset →
@@ -384,21 +427,38 @@ private theorem Env.fksHasType_of_toBC' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ 
   rw [he]
   exact ht
 
-/-- **`frozen_kill_steps` (v2, hence v1) at the end of a cascade, with pins pending**: a borrow
-    kept from the start inherits its clauses from the start's `frozen_kill_steps`, the positions
-    being kept (`Env.CascadePos`); the others are the fresh kill-steps (`Env.FksFresh`). No form
-    of L7.2 is read. -/
-theorem Env.FrozenKillStepsHeld2.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω₁ : Env} (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) (hp : Env.CascadePos Ω Ω₁)
+/-- What a kept position keeps from the target of a step back to its source: invisibility, the
+    folded ancestors hiding a lifetime (forward), the folded ancestors not hiding one and
+    revealability (backward). -/
+def Env.PosKept (Ω Ω' : Env) (q : Path) : Prop :=
+  (¬ Ω'.VisiblePath q → ¬ Ω.VisiblePath q) ∧
+    (∀ β, Ω.InsideFoldedHiding q β → Ω'.InsideFoldedHiding q β) ∧
+    (∀ β, Ω'.InsideFoldedNotHiding q β → Ω.InsideFoldedNotHiding q β) ∧
+    (Ω'.RevealablePath q → Ω.RevealablePath q)
+
+theorem Env.CascadePos.posKept {Ω Ω' : Env} (hp : Env.CascadePos Ω Ω') (q : Path) :
+    Env.PosKept Ω Ω' q :=
+  ⟨hp.invisible q, hp.hide q, hp.notHide q, hp.revealable q⟩
+
+/-- **`frozen_kill_steps` (v2, hence v1) after a step keeping the hidden lifetimes, the anchor
+    pairs and the current frame, with pins pending**: a borrow kept from the start (same position,
+    signature and BC view of its content) inherits its clauses when its position is kept
+    (`Env.PosKept`); the others are the fresh kill-steps (`Env.FksFresh`). -/
+theorem Env.FrozenKillStepsHeld2.keptOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ : Env} (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) (hhid : Ω₁.hidden = Ω.hidden)
+    (hanc : Ω₁.anchors = Ω.anchors)
+    (hlen : Ω₁.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hpos : ∀ q ℓ α₀ α τ0 τp w w₀, EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ0 τp w) →
+      EnvRead Ω q (.mutBorrow ℓ α₀ α τ0 τp w₀) → Env.PosKept Ω Ω₁ q)
     (hfr : Env.FksFresh D Δ Γ Ω Ω₁) : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω₁ := by
   have hK : Env.hctx Γ Ω₁ = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
-  have hP : Env.prot Γ Ω₁ = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hp.anchors]
+    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+  have hP : Env.prot Γ Ω₁ = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hanc]
   have hch : ∀ a, Env.chain Ω a = Env.chain Ω₁ a :=
-    Env.chain_congr_perm (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
+    Env.chain_congr_perm (fun x => by rw [hhid]) fun q => by rw [hanc]
   have hout : ∀ q, Ω₁.OutsideCurFrame q → Ω.OutsideCurFrame q := fun q h => by
     unfold Env.OutsideCurFrame at h ⊢
-    rw [← hp.curLen]
+    rw [← hlen]
     exact h
   have hM := hf.main
   have hO := hf.outer
@@ -406,26 +466,37 @@ theorem Env.FrozenKillStepsHeld2.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (fun q ℓ α₀ a τ0 τp w ⟨hr, hnv, ho, hh, hfz⟩ => ?_)
   · by_cases hk : ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ α τ0 τp w₀) ∧ w.toBC = w₀.toBC
     · obtain ⟨w₀, hr₀, he⟩ := hk
-      have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hp.hidden hP hp.curLen rfl hc
-      have hx₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain q α₀ :=
-        hx.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.transport
-          (fun η hη => (hch α₀) ▸ hη) (hp.hide q) hi)
-      obtain ⟨h₁, h₂⟩ := hM q ℓ α₀ α τ0 τp w₀ hr₀ (hp.invisible q hnv) hc₀ hx₀
+      obtain ⟨hpi, hph, hpn, hpr⟩ := hpos q ℓ α₀ α τ0 τp w w₀ hr hr₀
+      have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hhid hP hlen rfl hc
+      have hx₀ : ¬ Ω.InsideFoldedHidingChain q α₀ :=
+        fun hi => hx (Env.InsideFoldedHidingChain.transport
+          (fun η hη => (hch α₀) ▸ hη) (hph) hi)
+      obtain ⟨h₁, h₂⟩ := hM q ℓ α₀ α τ0 τp w₀ hr₀ (hpi hnv) hc₀ hx₀
       rw [hK]
       refine ⟨fun hl => Env.fksHasType_of_toBC' he (h₁ (hl.imp_right fun hl' => ?_)),
         fun hα => Env.fksHasType_of_toBC' he (h₂ hα)⟩
       rcases hl' with hl' | hl' | ⟨hh, hl' | hl'⟩
-      · exact .inl (hp.notHide q α₀ hl')
+      · exact .inl (hpn α₀ hl')
       · exact absurd hl' Env.not_insideFoldedNotHidingHeld_zero
-      · exact .inr (.inr ⟨by rwa [hp.hidden] at hh, .inl (hp.revealable q hl')⟩)
+      · exact .inr (.inr ⟨by rwa [hhid] at hh, .inl (hpr hl')⟩)
       · exact absurd hl' Env.not_revealablePathHeld_zero
     · exact (hfr q ℓ α₀ α τ0 τp w hr hk).1 hnv hc hx
   · by_cases hk : ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) ∧ w.toBC = w₀.toBC
     · obtain ⟨w₀, hr₀, he⟩ := hk
+      obtain ⟨hpi, -, -, -⟩ := hpos q ℓ α₀ (some a) τ0 τp w w₀ hr hr₀
       rw [hK]
       exact Env.fksHasType_of_toBC' he (hO q ℓ α₀ a τ0 τp w₀
-        ⟨hr₀, hp.invisible q hnv, hout q ho, by rwa [hp.hidden] at hh, hfz⟩)
+        ⟨hr₀, hpi hnv, hout q ho, by rwa [hhid] at hh, hfz⟩)
     · exact (hfr q ℓ α₀ (some a) τ0 τp w hr hk).2 a rfl hnv ho hh hfz
+
+/-- **`frozen_kill_steps` (v2, hence v1) at the end of a cascade, with pins pending**: a borrow
+    kept from the start inherits its clauses from the start's `frozen_kill_steps`, the positions
+    being kept (`Env.CascadePos`); the others are the fresh kill-steps (`Env.FksFresh`). No form
+    of L7.2 is read. -/
+theorem Env.FrozenKillStepsHeld2.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ : Env} (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) (hp : Env.CascadePos Ω Ω₁)
+    (hfr : Env.FksFresh D Δ Γ Ω Ω₁) : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω₁ :=
+  hf.keptOn hp.hidden hp.anchors hp.curLen (fun q _ _ _ _ _ _ _ _ _ => hp.posKept q) hfr
 
 /-- **The kill-steps at a kept borrow are kept along a cascade**: the clauses at a mutable borrow
     of `Ω` give those at the borrow of `Ω'` at the same position with the same signature and the
@@ -442,8 +513,8 @@ theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   obtain ⟨h₁, h₂⟩ := h
   refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hfz => ?_⟩
   · have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hp.hidden hP hp.curLen rfl hc
-    have hx₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain q α₀ :=
-      hx.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.transport
+    have hx₀ : ¬ Ω.InsideFoldedHidingChain q α₀ :=
+      fun hi => hx (Env.InsideFoldedHidingChain.transport
         (fun η hη => (hch α₀) ▸ hη) (hp.hide q) hi)
     obtain ⟨h₁, h₂⟩ := h₁ (hp.invisible q hnv) hc₀ hx₀
     rw [hK]
@@ -461,6 +532,67 @@ theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     rw [hK]
     exact Env.fksHasType_of_toBC' he (h₂ a ha (hp.invisible q hnv) hout
       (by rwa [hp.hidden] at hh) hfz)
+
+/-- **The kill-steps at a crossed borrow** (the fresh kill-steps of a step at a borrow whose
+    content the step rewrote, `reports/bc3-w3-carry-run554.md` Checkpoint 6): the clauses at a
+    mutable borrow of `Ω` give those at the borrow of `Ω'` at the same position with the same
+    signature and a new content `w`, when the step transfers the content's form at each clause
+    context (`Γ^Ω`, and its kills at `α₀` and at the view): the stored form plus the step's
+    crossing premise. -/
+theorem Env.FksAt.crossed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hp : Env.CascadePos Ω Ω') {q : Path} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p : BC.Value} {w w₀ : Value}
+    (htr : ∀ Θ, (Θ = Env.hctx Γ Ω ∨ Θ = (Env.hctx Γ Ω).kill (some α₀) ∨
+        ∃ a, α = some a ∧ Θ = (Env.hctx Γ Ω).kill (some a)) →
+      HasType D Δ Θ ∅ w₀ τ_p → HasType D Δ Θ ∅ w τ_p)
+    (h : Env.FksAt D Δ Γ Ω q α₀ α τ_p w₀) : Env.FksAt D Δ Γ Ω' q α₀ α τ_p w := by
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hp.anchors]
+  have hch : ∀ a, Env.chain Ω a = Env.chain Ω' a :=
+    Env.chain_congr_perm (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
+  obtain ⟨h₁, h₂⟩ := h
+  refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hfz => ?_⟩
+  · have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hp.hidden hP hp.curLen rfl hc
+    have hx₀ : ¬ Ω.InsideFoldedHidingChain q α₀ :=
+      fun hi => hx (Env.InsideFoldedHidingChain.transport
+        (fun η hη => (hch α₀) ▸ hη) (hp.hide q) hi)
+    obtain ⟨h₁, h₂⟩ := h₁ (hp.invisible q hnv) hc₀ hx₀
+    rw [hK]
+    refine ⟨fun hl => htr _ (.inl rfl) (h₁ (hl.imp_right fun hl' => ?_)),
+      fun hα => htr _ (.inr (.inl rfl)) (h₂ hα)⟩
+    rcases hl' with hl' | hl' | ⟨hh, hl' | hl'⟩
+    · exact .inl (hp.notHide q α₀ hl')
+    · exact absurd hl' Env.not_insideFoldedNotHidingHeld_zero
+    · exact .inr (.inr ⟨by rwa [hp.hidden] at hh, .inl (hp.revealable q hl')⟩)
+    · exact absurd hl' Env.not_revealablePathHeld_zero
+  · have hout : Ω.OutsideCurFrame q := by
+      unfold Env.OutsideCurFrame at ho ⊢
+      rw [← hp.curLen]
+      exact ho
+    rw [hK]
+    exact htr _ (.inr (.inr ⟨a, ha, rfl⟩)) (h₂ a ha (hp.invisible q hnv) hout
+      (by rwa [hp.hidden] at hh) hfz)
+
+/-- **No kill-step is asked of a crossed borrow of the current frame that is no FKS subject**
+    (its initial lifetime frozen, or hidden and protected): both clauses of `Env.FksAt` are
+    vacuous. -/
+theorem Env.FksAt.of_nonSubject_cur {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {w : Value}
+    (hns : ¬ Env.FksSubject Γ Ω q α₀) (hcur : ¬ Ω.OutsideCurFrame q) :
+    Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
+  ⟨fun _ hc _ => absurd hc hns, fun _ _ _ ho _ _ => absurd ho hcur⟩
+
+/-- **No kill-step is asked of a crossed borrow that is no FKS subject, with a frozen initial
+    lifetime and a frozen (or no) view**, in any frame. -/
+theorem Env.FksAt.of_nonSubject_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {w : Value}
+    (hns : ¬ Env.FksSubject Γ Ω q α₀) (hf : α₀ ∈ Γ.frozen)
+    (ha : ∀ a, α = some a → a ∈ Γ.frozen) : Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
+  ⟨fun _ hc _ => absurd hc hns, fun a hα _ _ _ hfz => by
+    rcases hfz with hn | hn
+    · exact absurd (ha a hα) hn
+    · exact absurd hf hn⟩
 
 theorem Env.FksFresh.refl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Env.FksFresh D Δ Γ Ω Ω :=

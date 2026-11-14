@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 
 @[expose] public section
 
@@ -287,46 +288,6 @@ private theorem Value.EndLifetimes.read
       exact ⟨r', Read.cons_iff.mpr
         ⟨child', hchild', hinner'⟩, hendResult⟩
 
-private theorem List.Forall₂.getElem?_right
-    {R : α → β → Prop} {xs : List α} {ys : List β}
-    (h : List.Forall₂ R xs ys)
-    {i : Nat} {x : α}
-    (hx : xs[i]? = some x) :
-    ∃ y, ys[i]? = some y ∧ R x y := by
-  induction h generalizing i with
-  | nil => simp at hx
-  | cons hxy htail ih =>
-      cases i with
-      | zero =>
-          simp only [List.getElem?_cons_zero,
-            Option.some.injEq] at hx
-          subst x
-          exact ⟨_, by simp, hxy⟩
-      | succ i =>
-          simp only [List.getElem?_cons_succ] at hx
-          obtain ⟨y, hy, hrel⟩ := ih hx
-          exact ⟨y, by simpa using hy, hrel⟩
-
-private theorem List.Forall₂.getElem?_left
-    {R : α → β → Prop} {xs : List α} {ys : List β}
-    (h : List.Forall₂ R xs ys)
-    {i : Nat} {y : β}
-    (hy : ys[i]? = some y) :
-    ∃ x, xs[i]? = some x ∧ R x y := by
-  induction h generalizing i with
-  | nil => simp at hy
-  | cons hxy htail ih =>
-      cases i with
-      | zero =>
-          simp only [List.getElem?_cons_zero,
-            Option.some.injEq] at hy
-          subst y
-          exact ⟨_, by simp, hxy⟩
-      | succ i =>
-          simp only [List.getElem?_cons_succ] at hy
-          obtain ⟨x, hx, hrel⟩ := ih hy
-          exact ⟨x, by simpa using hx, hrel⟩
-
 private theorem List.Forall₂.of_get
     {R : α → β → Prop} {xs : List α} {ys : List β}
     (hlen : xs.length = ys.length)
@@ -370,7 +331,7 @@ private theorem Env.EndLifetimes.read
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p', hp', hrel⟩ :=
-            List.Forall₂.getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2 hp
+            List.Forall₂.exists_of_getElem?_left (Env.EndLifetimes.iff_hctx.mp hend).2 hp
           obtain ⟨root', hread', hv⟩ :=
             hrel.2.read hvalue
           refine ⟨root', .base ?_ hread', hv⟩
@@ -659,7 +620,7 @@ theorem Env.EndLifetimes.read_right
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p, hp, hrel⟩ :=
-            List.Forall₂.getElem?_left (Env.EndLifetimes.iff_hctx.mp hend).2 hp'
+            List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2 hp'
           obtain ⟨root, hread, hv⟩ :=
             hrel.2.read_right hvalue
           refine ⟨root, .base ?_ hread, hv⟩
@@ -2790,6 +2751,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
       | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
   | activatedResLoan hs ht hp hc hf hi ih =>
+      rename_i v_l v'_l α β τ_p τ'_p τ_c τ'_c τ_f τ'_f
       intro Γ₀ Γ₁ hctx hH Α inside hforget hnone hwf hww hvv hΑ
       subst_vars
       simp only [Value.WeakWellFormed] at hww
@@ -2797,13 +2759,14 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
       | ifThenElse hv => cases hv
-      | activatedResLoan hv hbc hfi =>
+      | activatedResLoan hv hsub hfi =>
           cases hv
           refine .activatedResLoan rfl ?_ (ih hctx hH hfi hnone.2.2 hwf.2 (by ww_close) hvv.2.2.1 hΑ)
-          exact Forgettable.endLifetimesCtx_alphaRecL hD hctx hΑ hbc
-            (by simpa only [Value.toBC] using hwf.1)
-            (.resLoan rfl rfl (BC.endLifetime_eq_self' hnone.1).symm
-              (BC.endLifetime_eq_self' hnone.2.1).symm hp hc hf)
+          have hkill := hctx.kill α
+          rw [BC.endLifetime_eq_self' hnone.1] at hkill
+          exact Subtype.endLifetimesCtx_alphaRecL hD hkill hΑempty hsub
+            (BC.Value.WellFormedLayout.resLoan_iff.mp
+              (by simpa only [Value.toBC] using hwf.1)).2.2.2.1 hc hp
       | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -2914,15 +2877,12 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | deadMutBorrow hv hbc =>
+      | deadMutBorrow hv hsub =>
           cases hv
-          have hwfmb :
-              BC.Value.WellFormed D Δ.toBC (BC.Value.mutBorrow α τ_p τ_c) :=
-            BC.Value.WellFormed.mutBorrow_iff.mpr
-              ⟨hwf.1, hwf.2.1, hwf.2.2.1, by simp [BC.LftVar.ClosedIn]⟩
+          have hkill := hctx.kill α
+          rw [BC.endLifetime_eq_self' hnone] at hkill
           exact .deadMutBorrow rfl
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc hwfmb
-              (BC.Value.EndLifetimes.mutBorrow_valid hnone hp hc))
+            (Subtype.endLifetimesCtx_alphaRec hD hkill hΑempty hsub hwf.2.2.1 hc hp)
       | _ => simp only [reduceCtorEq] at *
   | cyclicMutLoan hsource htarget hf hlen hs =>
       rename_i vis ℓ α τ_f τ'_f τs τs'
@@ -2950,13 +2910,13 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | cyclicMutBorrow hv hsub hbc =>
+      | cyclicMutBorrow hv hsub hinner =>
           cases hv
           exact .cyclicMutBorrow rfl
             (Subtype.endLifetimesCtx_alphaRec hD hctx hΑempty hsub
               hwf.2.2.1 hc hp)
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑempty hbc.change_alpha_inside
-              hwf.2.2.1 hc).change_alpha_inside
+            (ih hctx hH hinner.change_alpha_inside hnone.2 hwf.2.2.2.1 (by ww_close)
+              hvv.2.2.2.2.2.2 hΑempty).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | pinnedMutBorrow hsource htarget hp₀ hp hc hcurrent ih =>
       rename_i current current' ℓ α₀ β τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c
@@ -2966,15 +2926,15 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | pinnedMutBorrow hv hsub hbc =>
+      | pinnedMutBorrow hv hsub hinner =>
           cases hv
           have hkill := hctx.kill β
           rw [BC.endLifetime_eq_self' hnone.2.1] at hkill
           exact .pinnedMutBorrow rfl
             (Subtype.endLifetimesCtx_alphaRec hD hkill hΑempty hsub
               hwf.2.2.1 hc hp)
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑempty hbc.change_alpha_inside
-              hwf.2.2.1 hc).change_alpha_inside
+            (ih hctx hH hinner.change_alpha_inside hnone.2.2 hwf.2.2.2 (by ww_close)
+              hvv.2.2.2.2.2 hΑempty).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
@@ -5221,8 +5181,9 @@ private theorem Env.HiddenWfEnd.endLifetimes {Γ : BC.LftCtx} {Alpha : Finset Li
       Value.EndLifetimes D (Env.hctx (Γ.killSet Alpha) Ω) v v' := by
     intro b' v' hm
     obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
-    obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.getElem?_left (Env.EndLifetimes.iff_hctx.mp hend).2
-      (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
+    obtain ⟨⟨b, v⟩, hx, hrel⟩ :=
+      List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2
+        (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
     obtain ⟨hb, hv⟩ := hrel
     simp only at hb
     subst hb
@@ -5294,10 +5255,10 @@ theorem Env.ReorgInvariant.pinnedLinks_endLifetimes {Δ : TyVarCtx}
     only enclosing justifier is a *dead* one, which the strict mode rejects
     (wave `z20` §3.2 machine-checked the counterexample). The exit obligation is
     therefore discharged in two steps: this theorem produces the permissive
-    invariant, and `reorganization_endLifetimes_sim` appends one further
+    invariant, and the End's exit (`Call.reorganization_endLifetimes_frameTransport`) appends one further
     `Reorg-Subtype` step that **drops** every hidden shared loan of the dead
     lifetime `∅` (`Env.dropDeadHidden_simPending`), then policy P's pins
-    (`end_pins_aux`). `toBC`'s hidden-SL case erases a
+    (`Env.KillCarry.endPinsExitOF`). `toBC`'s hidden-SL case erases a
     hidden loan outright, so that step leaves `Ω.toBC` unchanged. -/
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -5354,7 +5315,7 @@ theorem Env.ReorgInvariant.anchorsContained_finish {Δ : TyVarCtx}
     Env.AnchorsContained (Γ.endLifetimes Alpha) Ω' := by
   intro b' v' hm
   obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
-  obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.getElem?_left hend.2
+  obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.exists_of_getElem?_right hend.2
     (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
   obtain ⟨-, hv⟩ := hrel
   change v'.AnchorsContained (Env.hctx (Γ.killSet Alpha) Ω')
@@ -5419,7 +5380,10 @@ theorem Value.EndLifetimes.initLfts_eq {Ξ : BC.LftCtx} {v v' : Value}
   | resLoan hs ht _ _ _ _ _ ih =>
       subst hs ht
       simp only [Value.initLfts, ih]
-  | _ =>
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
+    | box | botNone | botSome | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fnPtr | ifThenElse =>
       subst_vars
       simp_all only [Value.initLfts]
 

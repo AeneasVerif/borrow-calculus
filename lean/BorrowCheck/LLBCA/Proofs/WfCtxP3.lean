@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2Core
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
@@ -30,14 +31,6 @@ theorem Env.hctx_hctx_of_hctx_eq (Γ : LftCtx) {Ω₀ Ω : Env}
     (h : Env.hctx (Env.hctx Γ Ω₀) Ω = Env.hctx (Env.hctx Γ Ω₀) Ω₀) :
     Env.hctx (Env.hctx Γ Ω₀) Ω = Env.hctx Γ Ω₀ :=
   (id h).trans (Env.hctx_idem Γ Ω₀)
-
-/-- **I8** (same environment). `Env.hctx` is monotone in the context, when the hidden lifetimes
-    are live in neither (twin: `Env.hctx_le` with `BC.Ctx.Le.extend_nil_mono` and the anchor pairs
-    kept). -/
-theorem Env.hctx_le_mono {Γ Γ' : LftCtx} {Ω : Env} (h : BC.Ctx.Le Γ Γ')
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) :
-    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) := by
-  exact Env.hctx_le (BC.Ctx.Le.extend_nil_mono h hX hX') fun _ _ hp _ => .inl hp
 
 /-- A context equal to its `Env.hctx` derives the constraints of the latter
     (body-independent). -/

@@ -24,7 +24,7 @@ def ReservedShell.wrap : ReservedShell → Value → Value
 
 theorem ReservedShell.hidden_wrap (s : ReservedShell) (v : Value) :
     (s.wrap v).hidden = v.hidden := by
-  cases s <;> rfl
+  cases s with | loan | cyclicLoan | activatedLoan | activatedBorrow => rfl
 
 theorem ReservedShell.hiddenLive_wrap {Γ : BC.LftCtx} (s : ReservedShell) {v w : Value}
     (h : v.HiddenLive Γ → w.HiddenLive Γ) (hl : (s.wrap v).HiddenLive Γ) :

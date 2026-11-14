@@ -214,7 +214,9 @@ theorem PlaceEval.noShrDeref_writeRead
       exact ⟨.deref :: Q, by simpa [List.append_assoc] using hq, .derefMutBorrow rfl rfl hr⟩
   | derefPinnedMutBorrow hv hP ha hi ih =>
       subst hk
-      rcases ha with he | ⟨γ, he, -⟩ <;> cases he
+      rcases ha with he | ⟨γ, he, -⟩
+      · cases he
+      · cases he
   | derefMutBorrowDerefCapa hv hP he ha hi ih =>
       subst hk
       cases he

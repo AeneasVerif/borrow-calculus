@@ -80,7 +80,7 @@ private theorem sourceNoPrefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 The CALL interface can recurse only on strictly smaller runtime fuel. -/
 private theorem source_statement_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStepProt D Δ Γ₀)
     (hLower : ∀ m, m < n → SourceStatementLayoutAt D Δ Γ₀ m ∧ SourceBlockLayoutAt D Δ Γ₀ m)
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
@@ -517,7 +517,7 @@ private theorem source_statement_step
             subst hcc'
             have hfl := ht.reveal Ξ _ (γs c') hsig (hfresh c' b hget)
             obtain ⟨Ω₀, Ω₁, θ₁, τs₁, υs₀, φ₀, hr₀, -, hpl₀, hm₀, -, hw₁, hinv₁, hsub, hall,
-              hvars, hframes, hk₁⟩ := reveal_sim_framed hD hinv hacc_m hdecl hc' hpl hm hu hbot hnd
+              hvars, hframes, hk₁, -⟩ := reveal_sim_framed hD hinv hacc_m hdecl hc' hpl hm hu hbot hnd
                 (hlenη ▸ hfl) hwrite_r
             have hγΓ : ∀ γ ∈ (γs c').map σ.applyLft, γ ∉ (liftContext Γ Ξ σ.applyLft).lifetimes := by
               intro γ hγ hΓm
@@ -1005,7 +1005,7 @@ private theorem source_block_step
             simp only [BC.Block.subst]
 
 private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStepProt D Δ Γ₀) (n : Nat) :
     SourceStatementLayoutAt D Δ Γ₀ n ∧ SourceBlockLayoutAt D Δ Γ₀ n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -1037,7 +1037,7 @@ theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen n).2
 
 theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStepProt D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
   SourceBlockLayoutAt.exact (source_at_with_calls hD hcall n).2
 

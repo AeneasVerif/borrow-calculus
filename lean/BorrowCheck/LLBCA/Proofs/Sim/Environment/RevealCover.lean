@@ -48,7 +48,12 @@ def Value.foldHidden : Value → List Lifetime
 
 theorem Value.foldHidden_subset {v : Value} {a : Lifetime} (h : a ∈ v.foldHidden) :
     a ∈ v.hidden := by
-  cases v <;> simp_all [Value.foldHidden, Value.hidden]
+  cases v with
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    simp_all [Value.foldHidden, Value.hidden]
 
 /-- Proof-only: no fold on the path `P` from `v` (the last node excepted) has a member of `U`
     among its own existential lifetimes. -/
@@ -79,97 +84,190 @@ theorem Value.headCover_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     HeadCover D Δ.toBC Ξ U x'.toBC ∨ ∃ n, x = .var n x' := by
   have bw : ∀ {v : Value} {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Ξ Α ad →
       v.toBC.WellFormed D Δ.toBC := fun h => h.toBC.toWF h.toBC_closed
-  cases x <;> cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-  case var.var n v =>
-    subst hc
-    exact .inr ⟨n, rfl⟩
-  case tuple.field vs i =>
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    exact .inl (Cover.headCover hD hfree (hU _ (List.mem_map_of_mem (List.mem_of_getElem? hc))))
-  case mutBorrow.deref =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    exact .inl (Cover.headCover hD hfree hU)
-  case cyclicMutBorrow.cycle =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    obtain ⟨-, -, hty, hwv, -⟩ := hwf
-    exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) hU))
-  case pinnedMutBorrow.deref =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    obtain ⟨-, -, hty, hwv, -⟩ := hwf
-    exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) hU))
-  case virtualMutLoan.loan => simp [Value.forgetSourceAt] at hfs
-  case fakeMutLoan.loan =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    exact .inl hU.2
-  case shrLoan.loan vis _ _ _ =>
-    subst hc
-    cases vis
-    · simp only [Value.toBC] at hH
-      exact .inl hH
-    · simp only [Value.toBC, HeadCover.Unpacked] at hU
-      exact .inl hU
-  case activatedResBorrow.loan =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    obtain ⟨-, hwv, hty⟩ := hwf
-    exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) (.head (.mutBorrow hU.2))))
-  case resLoan.loan res _ _ _ _ _ _ _ _ _ _ =>
-    subst hc
-    cases res
-    · simp [Value.forgetSourceAt] at hfs
-    · simp only [Value.toBC, HeadCover.Unpacked] at hU
-      exact .inl (Cover.headCover hD hfree hU.2.1)
-  case activatedResLoan.loan =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    obtain ⟨-, -, hwv, hty⟩ := hwf
-    exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) (.head (.mutLoan hU.1 hU.2.2))))
-  case cyclicResLoan.loan => simp [Value.forgetSourceAt] at hfs
-  case box.deref =>
-    subst hc
-    simp only [Value.toBC, HeadCover.Unpacked] at hU
-    exact .inl (Cover.headCover hD hfree hU)
-  case adt.field T n cons αs τs vs ηs ζ φ f =>
-    have hmem : x' ∈ vs := List.mem_of_getElem? hc
-    obtain ⟨T_d, hd, hcons, -, -, -, -, -, hrest⟩ := hwf
-    cases cons with
-    | true =>
-        simp only [Value.toBC, HeadCover.Unpacked] at hU
-        exact .inl (Cover.headCover hD hfree (hU _ (List.mem_map_of_mem hmem)))
-    | false =>
-        cases αs with
-        | none => simp at hcons
-        | some hdr =>
-            obtain ⟨αs, θ₀⟩ := hdr
-            simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hrest
-            obtain ⟨hlen, -, hty, hvs, -⟩ := hrest
-            obtain ⟨hζ, -⟩ := hah
-            subst hζ
-            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
-            simp only [Value.toBC, HeadCover.Unpacked] at hU
-            have hγ : ∀ u ∈ U, some u ∉ ηs.map some := by
-              simp only [List.mem_map, Option.some.injEq, exists_eq_right]
-              exact fun u hu h => hhid u hu (by simpa [Value.foldHidden] using h)
-            have hkf : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
-            exact .inl (Cover.headCover hD hfree (.sub (hty trivial k hk hkf) (bw (hvs.get k hk))
-              (hU T_d hd n _ hγ _ (by
-                convert List.getElem_mem hkf using 2
-                exact toFree?_coe_list αs))))
-  case bot.bot o _ =>
-    cases o
-    · simp at hc
-    · simp [Value.forgetSourceAt] at hfs
-  case ifThenElse.ifThenElse b _ _ _ =>
-    subst hc
-    cases b
-    · simp only [Value.toBC, Bool.false_eq_true, if_false, HeadCover.Unpacked] at hU
-      exact .inl (Cover.headCover hD hfree hU.2)
-    · simp only [Value.toBC, if_true, HeadCover.Unpacked] at hU
-      exact .inl (Cover.headCover hD hfree hU.1)
+  cases x with
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+    | cyclicResBorrow | fnPtr =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+  | var =>
+      cases e with
+      | deref | loan | bot | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          rename_i n v
+          subst hc
+          exact .inr ⟨n, rfl⟩
+  | tuple =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          rename_i vs i
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          exact .inl (Cover.headCover hD hfree (hU _ (List.mem_map_of_mem (List.mem_of_getElem? hc))))
+  | mutBorrow =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          exact .inl (Cover.headCover hD hfree hU)
+  | cyclicMutBorrow =>
+      cases e with
+      | deref | loan | bot | var | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | cycle =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          obtain ⟨-, -, hty, hwv, -⟩ := hwf
+          exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) hU))
+  | pinnedMutBorrow =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          obtain ⟨-, -, hty, hwv, -⟩ := hwf
+          exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) hU))
+  | virtualMutLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          simp [Value.forgetSourceAt] at hfs
+  | fakeMutLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          exact .inl hU.2
+  | shrLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          rename_i vis _ _ _
+          subst hc
+          cases vis
+          · simp only [Value.toBC] at hH
+            exact .inl hH
+          · simp only [Value.toBC, HeadCover.Unpacked] at hU
+            exact .inl hU
+  | activatedResBorrow =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          obtain ⟨-, hwv, hty⟩ := hwf
+          exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) (.head (.mutBorrow hU.2))))
+  | resLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          rename_i res _ _ _ _ _ _ _ _ _ _
+          subst hc
+          cases res
+          · simp [Value.forgetSourceAt] at hfs
+          · simp only [Value.toBC, HeadCover.Unpacked] at hU
+            exact .inl (Cover.headCover hD hfree hU.2.1)
+  | activatedResLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          obtain ⟨-, -, hwv, hty⟩ := hwf
+          exact .inl (Cover.headCover hD hfree (.sub hty (bw hwv) (.head (.mutLoan hU.1 hU.2.2))))
+  | cyclicResLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          simp [Value.forgetSourceAt] at hfs
+  | box =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          exact .inl (Cover.headCover hD hfree hU)
+  | adt =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          rename_i T n cons αs τs vs ηs ζ φ f
+          have hmem : x' ∈ vs := List.mem_of_getElem? hc
+          obtain ⟨T_d, hd, hcons, -, -, -, -, -, hrest⟩ := hwf
+          cases cons with
+          | true =>
+              simp only [Value.toBC, HeadCover.Unpacked] at hU
+              exact .inl (Cover.headCover hD hfree (hU _ (List.mem_map_of_mem hmem)))
+          | false =>
+              cases αs with
+              | none => simp at hcons
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
+                  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hrest
+                  obtain ⟨hlen, -, hty, hvs, -⟩ := hrest
+                  obtain ⟨hζ, -⟩ := hah
+                  subst hζ
+                  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+                  simp only [Value.toBC, HeadCover.Unpacked] at hU
+                  have hγ : ∀ u ∈ U, some u ∉ ηs.map some := by
+                    simp only [List.mem_map, Option.some.injEq, exists_eq_right]
+                    exact fun u hu h => hhid u hu (by simpa [Value.foldHidden] using h)
+                  have hkf : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+                  exact .inl (Cover.headCover hD hfree (.sub (hty trivial k hk hkf) (bw (hvs.get k hk))
+                    (hU T_d hd n _ hγ _ (by
+                      convert List.getElem_mem hkf using 2
+                      exact toFree?_coe_list αs))))
+  | bot =>
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot =>
+          simp only [Value.childAt] at hc
+          rename_i o _
+          cases o
+          · simp at hc
+          · simp [Value.forgetSourceAt] at hfs
+  | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field => simp only [Value.childAt, reduceCtorEq] at hc
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          rename_i b _ _ _
+          subst hc
+          cases b
+          · simp only [Value.toBC, Bool.false_eq_true, if_false, HeadCover.Unpacked] at hU
+            exact .inl (Cover.headCover hD hfree hU.2)
+          · simp only [Value.toBC, if_true, HeadCover.Unpacked] at hU
+            exact .inl (Cover.headCover hD hfree hU.1)
 
 theorem Values.AnchorsHidden.of_getElem? :
     ∀ {vs : List Value} {i : Nat} {x : Value}, Values.AnchorsHidden vs → vs[i]? = some x →
@@ -187,20 +285,141 @@ theorem Values.AnchorsHidden.of_getElem? :
 /-- Anchors stay hidden at a child that is not a forgettability source. -/
 theorem Value.AnchorsHidden.child {x x' : Value} {e : PathElem} (h : x.AnchorsHidden)
     (hfs : x.forgetSourceAt e = none) (hc : x.childAt e = some x') : x'.AnchorsHidden := by
-  cases x <;> cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-  case tuple.field =>
-    simp only [Value.AnchorsHidden] at h
-    exact Values.AnchorsHidden.of_getElem? h hc
-  case adt.field =>
-    simp only [Value.AnchorsHidden] at h
-    exact Values.AnchorsHidden.of_getElem? h.2 hc
-  case bot.bot o _ =>
-    cases o
-    · simp at hc
-    · simp [Value.forgetSourceAt] at hfs
-  all_goals
-    subst hc
-    simpa only [Value.AnchorsHidden] using h
+  cases x with
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+    | cyclicResBorrow | fnPtr =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+  | var =>
+      cases e with
+      | deref | loan | bot | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | tuple =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          simp only [Value.AnchorsHidden] at h
+          exact Values.AnchorsHidden.of_getElem? h hc
+  | mutBorrow =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | cyclicMutBorrow =>
+      cases e with
+      | deref | loan | bot | var | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | cycle =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | pinnedMutBorrow =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | virtualMutLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | fakeMutLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | shrLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | activatedResBorrow =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | resLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | activatedResLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | cyclicResLoan =>
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | box =>
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
+  | adt =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          simp only [Value.AnchorsHidden] at h
+          exact Values.AnchorsHidden.of_getElem? h.2 hc
+  | bot =>
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot =>
+          simp only [Value.childAt] at hc
+          rename_i o _
+          cases o
+          · simp at hc
+          · simp [Value.forgetSourceAt] at hfs
+  | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field => simp only [Value.childAt, reduceCtorEq] at hc
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          simpa only [Value.AnchorsHidden] using h
 
 /-- The hard initial lifetimes of a node with frozen lifetimes are frozen. -/
 theorem Value.hardInitLfts_frozen {Γ : BC.LftCtx} {u : Value} (h : u.Frozen Γ) :

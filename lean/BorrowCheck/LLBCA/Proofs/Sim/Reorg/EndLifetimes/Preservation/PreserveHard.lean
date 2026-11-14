@@ -68,7 +68,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnewNoHard : old.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω) →
       new.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω))
     (hnewCovered : old.HardHeadLive (Env.hctx (Γ.killSet Alpha) Ω) →
-      (∀ e c, old.childAt e = some c →
+      (∀ e c, old.childAt e = some c → old.forgetSourceAt e = none →
         c.HardCovered D Δ
           (Env.hctx (Γ.killSet Alpha) Ω)) →
       new.HardCovered D Δ

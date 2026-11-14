@@ -96,7 +96,7 @@ theorem Value.ReplaceAt.compat {D : DeclCtx} {Δ : TyVarCtx} :
 
 /-- The prefix transfer at paths shorter than `n` (the induction hypothesis of
     `SubtypeTF.replaceBot_pre`). -/
-private def ReplaceBotPreBelow (D : DeclCtx) (Δ : TyVarCtx) (u τ_b : Value) (n : Nat) : Prop :=
+def ReplaceBotPreBelow (D : DeclCtx) (Δ : TyVarCtx) (u τ_b : Value) (n : Nat) : Prop :=
   ∀ {σ : Value} {P : PathElems} {σ' : Value}, P.length < n →
     Value.ReplaceAt σ P u (.bot τ_b) σ' → σ.WellFormed D Δ → Value.BotPromisesAlong D τ_b σ P →
     ∀ {Γ : LftCtx} {Α : LftSet} {τ : Value}, SubtypeTF D Δ Γ Α σ τ → τ.WellFormed D Δ →
@@ -104,7 +104,7 @@ private def ReplaceBotPreBelow (D : DeclCtx) (Δ : TyVarCtx) (u τ_b : Value) (n
 
 /-- **Forgettability survives a structural replacement by `⊥`**, given the prefix transfer at
     every crossed mutable borrow (whose current must stay below its promise). -/
-private theorem Forgettable.replaceBot_aux {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+theorem Forgettable.replaceBot_aux {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {u τ_b : Value} {n : Nat} (hS : ReplaceBotPreBelow D Δ u τ_b n) :
     ∀ {σ P u' w σ'}, Value.ReplaceAt σ P u' w σ' → u' = u → w = .bot τ_b → P.length ≤ n →
       σ.WellFormed D Δ → Value.BotPromisesAlong D τ_b σ P →

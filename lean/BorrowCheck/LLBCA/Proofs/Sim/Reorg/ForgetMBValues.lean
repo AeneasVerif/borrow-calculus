@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2Core
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Overwritable
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
@@ -270,28 +271,6 @@ theorem Forgettable.inv_tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       injection htarget with hvs
       subst hvs
       exact hcomponents
-  | _ => contradiction
-
-/-- Forgettability of an ADT value: the premises of Forgettable-Adt. -/
-theorem Forgettable.inv_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool}
-    (h : Forgettable D Δ Γ Α inside (.adt T n cons αs? τs vs ηs ζ φ)) :
-    ∃ T_d, D.HasTypeDecl T T_d ∧ (cons = true ↔ αs? = none) ∧
-      T_d.typeVars.length = τs.length ∧ n < T_d.constructors.length ∧
-      vs.length = (T_d.ctor n).fields.length ∧
-      (cons = false ∧ φ = false →
-        ∃ αs θ₀, αs? = some (αs, θ₀) ∧ T_d.lifetimes.length = αs.length ∧
-          BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) ∧
-      ∀ k (hk : k < vs.length), Forgettable D Δ (Γ.extend ηs
-        (ζ.toList.flatMap fun ζ => ηs.map fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)))
-        Α inside vs[k] := by
-  cases h with
-  | adt htarget hd hshape hlenτ hn hlenvs hclause hΓh hfields =>
-      injection htarget with hT hn' hc ha hτ hvs hη hζ hφ
-      subst hT hn' hc ha hτ hvs hη hζ hφ hΓh
-      exact ⟨_, hd, hshape, hlenτ, hn, hlenvs, hclause, hfields⟩
   | _ => contradiction
 
 /-- Forgettability inside a borrow moves along a write at a fold path of a well-formed value. -/

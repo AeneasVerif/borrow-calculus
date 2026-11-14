@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
 public import BorrowCheck.LLBCA.Proofs.PinsPendingHctx
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHTransports
 
 /-!
 # `sim_inv` with pins pending
@@ -113,21 +114,25 @@ theorem Env.SimInvariant.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     h.pinnedLinks, h.frozenKillSteps.1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen,
     h.anchorsAcyclic, h.frozenKillSteps2⟩
 
-/-- `sim_inv` once `hidden_pinned` holds again. -/
-theorem Env.SimInvariantPending.toSimInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ) :
+/-- `sim_inv` once `hidden_pinned` holds again, with L7.2 supplied on its real body, the kit
+    conjuncts `pmb_anchors_hidden`, `phi_fold_exists` (`Env.SimKitB`, `hk`)
+    and the E2 family (`hkh`; its one producer, Reorg-PinDeadMutableBorrow
+    `Env.SimInvariant.pinDeadMutBorrow`, supplies it explicitly). R27.26 §4, route (K). -/
+theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
+    (hp2 : Env.HiddenPinned2 Γ Ω) (hk : Env.SimKitB D Δ Γ Ω)
+    (hkh : Env.SimKitH D Δ Γ [] Ω)
+    (hp3 : Env.SimKitP3 D Γ [] Ω :=
+      ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, .nil _ _⟩)
+    (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
-    h.varFrozen, Env.HiddenPinned2W.intro, h.anchorsAcyclic, h.frozenKillSteps2⟩
-
-/-- `sim_inv` once `hidden_pinned` holds again, with L7.2 supplied on its real body. -/
-theorem Env.SimInvariantPending.toSimInvariant2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
-    (hp2 : Env.HiddenPinned2 Γ Ω) : Env.SimInvariant D Δ Γ [] Ω :=
-  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
-    Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
-    h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2⟩
+    h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
+    hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
+    Env.HeldHiddenWf.nil _, hpl.promiseLanded, hp3.loansLanded, hks.outerProtKillForms,
+    hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/
@@ -199,8 +204,8 @@ theorem Env.HiddenPinnedPending.outerPinned {Ω : Env} (hp : Ω.HiddenPinnedPend
 
 /-- **`outer_frozen` and `hidden_pinned` at the outer frames across a step from a `sim_inv`
     source** (`Env.OuterPinned.outerFacts`). -/
-theorem Env.SimInvariant.outerFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+theorem Env.SimInvariantNoP3.outerFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
     (hout : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
       ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
@@ -210,6 +215,16 @@ theorem Env.SimInvariant.outerFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   have hpin : Ω.HiddenPinned Γ := by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned
   exact hpin.outerPinned.outerFacts hfz hhw hhid ha hout
+
+/-- `Env.SimInvariantNoP3.outerFacts` from a `sim_inv` state. -/
+theorem Env.SimInvariant.outerFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
+    (hout : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts) :
+    Env.OuterFrozen Γ Ω' ∧ Env.OuterPinned Γ Ω' :=
+  hinv.toNoP3.outerFacts hhid ha hout
 
 /-- **`hidden_pinned` up to the pending pins holds statelessly** (`reports/bc3-assess-fks-phase.md`
     §2.3): in a well-formed, valid environment satisfying `hidden_wf` and `hidden_pinned` at the

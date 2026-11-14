@@ -126,6 +126,33 @@ theorem HideCtx.mem_kill_constraints (h : HideCtx Γ γs) {c : BC.LftConstraint}
     · exact hs ((h.below (Γ.liveValid c hc).1).mp ⟨γ, hγ, hb⟩)
     · exact hl ((h.below (Γ.liveValid c hc).2).mp ⟨γ, hγ, hb⟩)
 
+/-- BC endability only depends on the lifetime context up to equivalence. -/
+theorem BC.Value.Endable.of_ctxLe {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.LftCtx}
+    (h₁ : BC.Ctx.Le Γ Γ') (h₂ : BC.Ctx.Le Γ' Γ) {τ : BC.Value}
+    (h : τ.Endable D Δ Γ) : τ.Endable D Δ Γ' := by
+  induction h with
+  | lit hv => exact .lit hv
+  | var hv => exact .var hv
+  | tuple hv _ ih => exact .tuple hv ih
+  | mutBorrow hv hd _ ih => exact .mutBorrow hv (fun hd' => (hd (h₂.lftDead hd')).mono h₁) ih
+  | shrBorrow hv => exact .shrBorrow hv
+  | mutLoan hv _ ih => exact .mutLoan hv ih
+  | shrLoan hv _ ih => exact .shrLoan hv ih
+  | resBorrow hv _ hd ih => exact .resBorrow hv ih (fun hd' => (hd (h₂.lftDead hd')).mono h₁)
+  | resLoan hv _ _ hd ihc ihf =>
+      exact .resLoan hv ihc ihf (fun hd' => (hd (h₂.lftDead hd')).mono h₁)
+  | box hv _ ih => exact .box hv ih
+  | bot hv => exact .bot hv
+  | fnPtr hv => exact .fnPtr hv
+  | adtPending hv hd hp hf =>
+      obtain ⟨i, hi, hdi⟩ := hp
+      exact .adtPending hv hd ⟨i, hi, h₁.lftDead hdi⟩ (hf.mono h₁)
+  | adt hv hd hnp _ ih =>
+      exact .adt hv hd (fun ⟨i, hi, hdi⟩ => hnp ⟨i, hi, h₂.lftDead hdi⟩) ih
+  | cons hv _ ih => exact .cons hv ih
+  | symbolic hv => exact .symbolic hv
+  | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+
 /-- `Γ₀ = kill(Γ, γ⃗) ∪ {γ⃗, ∅}`: `Γ` without the reflexive constraints on `γ⃗`. -/
 noncomputable def hideBase (Γ : BC.LftCtx) (γs : List Lifetime) : BC.LftCtx :=
   (Γ.killSet γs.toFinset).extend γs []

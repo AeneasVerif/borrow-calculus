@@ -1,0 +1,1370 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitPhase
+
+/-!
+# The carry of a chain walk step (R-WALKCARRY, chain kind; round 39)
+
+`reports/bc3-inv-walkcarry.md` §1.1 column (C), `reports/bc3-inv-wrapraise.md` §3.1. A chain step
+(`Value.RaiseWrap.step` at the anchor) writes, in field `k` of the anchor `K`, a raised inner fold
+`K₁'` at a loan-spine path `R`; the raise is recursive down to a ⊥ or VML leaf, and raises the
+headers of the inner folds. This file proves, by induction on the raise:
+
+* the LLBCα subtyping `K ≤ K'` (Subtype-Adt folded→folded with the header premise, and
+  `Subtype.write_spine` at each `R`; `Value.WellFormed.raiseField_subtype`);
+* validity (fix W1), linkage, fold anchors and unreserved loans of `K'`;
+* the walk tree `K ⇝ K'` crossing only the full path's nodes or nodes without a hard initial
+  lifetime (`Value.walkTree_writeAt_spineS`, a copy of `Value.walkTree_writeAt_spine` with a leaf
+  walk crossing a path of its own);
+* the correspondence of the mutable borrows of `K'` with those of `K` (`Value.MbCorr`): same
+  content off the full path and below the leaf, the crossed ones on the full path, the folds
+  above them kept with their hidden lifetimes;
+
+and, at the environment level, the `frozen_kill_steps` and pin-premise transports
+(`Env.FrozenKillStepsPreWrap.chainAt`, `Env.EndPinPremises.chainAt`) and the carry of the chain
+kind (`Env.PostWalkStepC.carry`). Proof-only.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+variable {D : BC.DeclCtx}
+
+/-! ### Reads through raised fold headers -/
+
+/-- A read strictly below a folded value does not see its header. -/
+theorem Read.adt_header {T : String} {n : Nat} {c : Bool} {h h' : Option AdtHeader}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {e : PathElem} {S : PathElems} {x : Value}
+    (hr : Read (.adt T n c h' τs' vs ηs ζ φ) (e :: S) x) :
+    Read (.adt T n c h τs vs ηs ζ φ) (e :: S) x := by
+  obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+  refine Read.cons_iff.mpr ⟨d, ?_, hdr⟩
+  cases e with
+  | field j => exact hd
+  | _ => simp [Value.childAt] at hd
+
+/-- **A write keeps the folds strictly above the written node**, with their hidden lifetimes. -/
+theorem Write.adt_prefix {v v' nv : Value} {a S : PathElems} {e : PathElem}
+    (hw : Write v (a ++ e :: S) nv v') {T : String} {n : Nat} {h : Option AdtHeader}
+    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (ha : Read v a (.adt T n false h τs υs ηs ζ φ)) :
+    ∃ υs', Read v' a (.adt T n false h τs υs' ηs ζ φ) := by
+  obtain ⟨x, x', hx, hwx, hwa⟩ := Write.split hw
+  obtain rfl := Read.det hx ha
+  cases hwx with
+  | fieldAdt hv _ _ hout _ =>
+      cases hv
+      subst hout
+      exact ⟨_, hwa.readback⟩
+  | base hp _ => cases hp
+  | var hv | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
+  | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | ifThenElse hv => cases hv
+
+/-! ### The facts of a raise -/
+
+/-- The read of a field. -/
+theorem Read.adtField_pwc {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) :
+    Read (Value.adt T n c h τs vs ηs ζ φ) [.field k] vs[k] :=
+  Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩
+
+/-- A field's loans are loans of its folded value. -/
+theorem Value.loanSet_field_subset {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) :
+    vs[k].loanSet ⊆ (Value.adt T n c h τs vs ηs ζ φ).loanSet := by
+  have hr : Read (Value.adt T n c h τs vs ηs ζ φ) [.field k] vs[k] :=
+    Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩
+  exact Read.loanSet_subset hr
+
+/-- **Subtype-Adt for a raise of a folded value**: its header raised (BC header subtyping,
+    argumentwise compatible), its field `k` rewritten into a subtype, the target well formed (the
+    raise's re-check, W2). -/
+theorem Value.WellFormed.raiseField_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
+    (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α)
+    (hwf' : (Value.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α)
+    (hhdr : BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
+      (.adt T (αs.map BC.LftVar.ofOpt) τs'))
+    (hcmp : ∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j])
+    (hsub : ∀ Λ', Λ ⊆ Λ' → Subtype D Δ Γ Α Λ' vs[k] f') :
+    Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ) := by
+  obtain ⟨T_d, hT, -, -, hτs, -, -, -, -, -, -, -, -⟩ := hwf
+  obtain ⟨T_d', hT', -, hhd', hτs', hn', -, hc2', -, -, hty', -, -⟩ := hwf'
+  obtain rfl := hT.unique hT'
+  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hty'
+  have hlτ : τs.length = τs'.length := hτs.trans hτs'.symm
+  refine .adt rfl rfl (by simp) (by simp) hlτ (fun j hj => hcmp j hj (by omega))
+    (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
+    (by simp) (fun j hj => ?_)
+    (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, (hhd' αs θ₀ rfl).1, hn', (hc2' rfl).1,
+      fun τf hτf j hj hj' => by subst hτf; exact hty' trivial j hj hj'⟩)
+  · cases h
+    cases h'
+    refine ⟨rfl, ?_⟩
+    simpa [List.map_eq_flatMap] using hhdr.mono_alpha (Finset.empty_subset Α)
+  · by_cases hjk : j = k
+    · subst hjk
+      simp only [List.getElem_set_self]
+      exact hsub _ (Finset.subset_union_left.trans Finset.subset_union_left)
+    · rw [List.getElem_set_ne (Ne.symm hjk)]
+      exact .refl rfl
+
+/-! ### The de-reservation leaf (F6″ §9.3.1) -/
+
+section ResFlip
+
+variable {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+  {v_c : Value} {vis : Bool} {τs_l : List BC.Value}
+
+/-- The de-reserved loan has the children of the reservation. -/
+theorem Value.resFlip_childAt (e : PathElem) :
+    (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).childAt e =
+      (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).childAt e := by
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+/-- De-reservation keeps the validity of the lifetimes. -/
+theorem Value.resFlip_allValid {Γ : BC.LftCtx}
+    (h : (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).AllValidLifetimes Γ) :
+    (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).AllValidLifetimes Γ := by
+  obtain ⟨h₁, -, h₃, h₄, h₅, h₆, h₇, h₈⟩ := h
+  exact ⟨h₁, trivial, h₃, h₄, h₅, h₆, h₇, h₈⟩
+
+/-- De-reservation keeps the unreserved loans (and adds its own). -/
+theorem Value.resFlip_resKept :
+    (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).ResKept
+      (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) := fun r hr => by
+  simp only [Value.resFalseLoans, if_true, List.nil_append] at hr
+  simp only [Value.resFalseLoans, Bool.false_eq_true, if_false, List.singleton_append,
+    List.mem_cons]
+  exact .inr hr
+
+/-- De-reservation keeps the fold anchors (a reserved loan's are its content's). -/
+theorem Value.resFlip_anchors {Γa : BC.LftCtx} :
+    ((Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).AnchorsDead Γa →
+      (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).AnchorsDead Γa) ∧
+    ((Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).AnchorsContained Γa →
+      (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).AnchorsContained Γa) :=
+  ⟨fun h => h, fun h => h⟩
+
+/-- **The walk of a de-reservation**: the `RL(false)` is a forgettability-source endpoint whose
+    hard initial lifetime `β₀` the reservation has. -/
+theorem Value.resFlip_walkTreeF {F : Value → Prop} :
+    Nonempty {t : Value.WalkTreeF F (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l)
+      (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) // t.SpineGoodF []} :=
+  ⟨⟨.stop (.inr ⟨.loan, v_c, rfl⟩) (fun a ha => by
+      simp only [Value.hardInitLfts, Bool.false_eq_true, if_false, Finset.mem_singleton] at ha
+      subst ha
+      simp [Value.hardInitLfts]),
+    fun P' x hcr _ => by
+      cases hcr
+      exact .inr ⟨[], rfl⟩⟩⟩
+
+end ResFlip
+
+/-! ### The ARL-wrap leaf (F6″ ARL-WRAP, round 46) -/
+
+/-- The validity of an ARL wrapping a valid node. -/
+theorem Value.arl_allValid {Γ : BC.LftCtx} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value}
+    {N : Value} (hvl : BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.AllValidLifetimes Γ ∧
+      τ_c'.AllValidLifetimes Γ ∧ X.AllValidLifetimes Γ) (hN : N.AllValidLifetimes Γ) :
+    (Value.activatedResLoan α' τ_p' τ_c' β' X N).AllValidLifetimes Γ := by
+  obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hvl
+  simp only [Value.AllValidLifetimes]
+  exact ⟨h₁, h₂, hN, h₃, h₄, h₅⟩
+
+/-- **The walk of an ARL wrap**: `wrapARL` over the unchanged node; it crosses only the ARL. -/
+theorem Value.arl_walkTreeF {F : Value → Prop} (α' : Option Lifetime) (τ_p' τ_c' : BC.Value)
+    (β' : Option Lifetime) (X : BC.Value) (N : Value) :
+    Nonempty {t : Value.WalkTreeF F N (.activatedResLoan α' τ_p' τ_c' β' X N) //
+      t.SpineGoodF []} :=
+  ⟨⟨.wrapARL α' τ_p' τ_c' β' X (.same _), fun P' x hcr hx => by
+    cases hcr with
+    | wrapARL hcr' => exact (Value.WalkTreeF.not_crossed_same hcr').elim
+    | wrapARLSelf => exact .inr ⟨[], rfl⟩⟩⟩
+
+
+/-- **A raise is an LLBCα subtyping** (induction: Subtype-Adt at each raised fold, the field by
+    `Subtype.write_spine` over the leaf's Subtype-Bot or Subtype-VirtualMutableLoan-Right, or over
+    the inner raise). -/
+theorem Value.RaiseWrap.subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFormed)
+    {Α : BC.LftSet} {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    ∀ Λ, K.loanSet ⊆ Λ → Subtype D Δ Γ Α Λ K K' := by
+  induction h with
+  | leafBot hk hhdr hcmp _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
+      intro Λ hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrc hwP
+          ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
+          fun Λ'' _ => Subtype.bot_wrap hforg hcomp Λ''
+  | leafVml hk hhdr hcmp _ hwfK hP hrN hwP _ hρ hforg hwfK' =>
+      intro Λ hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrN hwP
+          ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
+          fun Λ'' _ =>
+            .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg (BC.Subtype.refl' _) trivial
+  | leafRes hk hhdr hcmp _ hwfK hP hrc hwP hsub hwfK' =>
+      intro Λ hΛ
+      have hΛk := (Value.loanSet_field_subset hk).trans hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrc hwP (hΛk.trans hΛ')
+          fun Λ'' hΛ'' => hsub Λ'' ((hΛk.trans hΛ').trans hΛ'')
+  | leafArl hk hhdr hcmp _ hwfK hP hrN hwP hsub _ hwfK' =>
+      intro Λ hΛ
+      have hΛk := (Value.loanSet_field_subset hk).trans hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrN hwP (hΛk.trans hΛ')
+          fun Λ'' hΛ'' => hsub Λ'' ((hΛk.trans hΛ').trans hΛ'')
+  | step hk hhdr hcmp _ hwfK hR hrK₁ _ hwR hwfK' _ ih =>
+      intro Λ hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrK₁ hwR
+          ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
+          fun Λ'' hΛ'' => ih Λ'' ((Read.loanSet_subset hrK₁).trans
+            ((Value.loanSet_field_subset hk).trans (hΛ.trans (hΛ'.trans hΛ''))))
+
+/-- **A raise keeps the validity of the lifetimes** (fix W1: the raised arguments are valid). -/
+theorem Value.RaiseWrap.allValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf} (hD : D.WellFormed)
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    K.AllValidLifetimes Γ → K'.AllValidLifetimes Γ := by
+  induction h with
+  | leafBot hk _ _ hval _ _ hrc hwP =>
+      rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
+      have hf := vav_getElem_pwc ha₅ _ hk
+      exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwP (by
+        simp only [Value.AllValidLifetimes]; exact hf.read hrc)) ha₅ _⟩
+  | leafVml hk _ _ hval hwfK _ hrN hwP _ hρ =>
+      rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
+      have hf := vav_getElem_pwc ha₅ _ hk
+      exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwP (by
+        simp only [Value.AllValidLifetimes]
+        exact ⟨hρ, hρ, hf.read hrN,
+          toBC_allLive (((hwfK.foldedField hk).1.weak hD).read hrN) (hf.read hrN) rfl,
+          fun _ h => by cases h⟩)) ha₅ _⟩
+  | leafRes hk _ _ hval _ _ hrc hwP =>
+      rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
+      have hf := vav_getElem_pwc ha₅ _ hk
+      exact ⟨ha₁, hval, ha₃, ha₄,
+        vav_set_pwc (hf.write hwP (Value.resFlip_allValid (hf.read hrc))) ha₅ _⟩
+  | leafArl hk _ _ hval _ _ hrN hwP _ hvl =>
+      rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
+      have hf := vav_getElem_pwc ha₅ _ hk
+      exact ⟨ha₁, hval, ha₃, ha₄,
+        vav_set_pwc (hf.write hwP (Value.arl_allValid hvl (hf.read hrN))) ha₅ _⟩
+  | step hk _ _ hval _ _ hrK₁ _ hwR _ _ ih =>
+      rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
+      have hf := vav_getElem_pwc ha₅ _ hk
+      exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwR (ih (hf.read hrK₁))) ha₅ _⟩
+
+section Linked
+
+variable {Δ : TyVarCtx} {Γ' : BC.LftCtx} {Ω : Env}
+
+/-- Linkage of the mutable borrows read below a node. -/
+theorem Value.MutBorrowLinked.below {v w : Value} {R : PathElems}
+    (hv : v.MutBorrowLinked D Δ Γ' Ω) (hr : Read v R w) : w.MutBorrowLinked D Δ Γ' Ω :=
+  fun hr' => hv (hr.append hr')
+
+/-- Linkage of the shared borrows read below a node. -/
+theorem Value.SharedBorrowLinked.below {v w : Value} {R : PathElems}
+    (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hr : Read v R w) : w.SharedBorrowLinked D Δ Γ' Ω :=
+  fun hr' => hv (hr.append hr')
+
+/-- The mutable borrows of a raised folded value with a rewritten field are its own or the new
+    field's. -/
+theorem Value.MutBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
+    (hK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).MutBorrowLinked D Δ Γ' Ω)
+    (hf : f'.MutBorrowLinked D Δ Γ' Ω) :
+    (Value.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ).MutBorrowLinked D Δ Γ' Ω :=
+  fun {Q _ _ _ _ _ _} hr => by
+    cases Q with
+    | nil => cases Read.det hr (.base rfl rfl)
+    | cons e Q =>
+        rcases Read.of_replaceFoldedField hk (Read.adt_header (τs := τs) hr)
+            (fun _ _ _ _ _ _ _ _ _ h => by cases h) with ⟨Q', hQ'⟩ | ⟨R, hR⟩
+        · exact hK hQ'
+        · exact hf hR
+
+/-- The shared borrows of a raised folded value with a rewritten field are its own or the new
+    field's. -/
+theorem Value.SharedBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
+    (hK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).SharedBorrowLinked D Δ Γ' Ω)
+    (hf : f'.SharedBorrowLinked D Δ Γ' Ω) :
+    (Value.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ).SharedBorrowLinked
+      D Δ Γ' Ω :=
+  fun {Q _ _ _ _ _} hr => by
+    cases Q with
+    | nil => cases Read.det hr (.base rfl rfl)
+    | cons e Q =>
+        rcases Read.of_replaceFoldedField hk (Read.adt_header (τs := τs) hr)
+            (fun _ _ _ _ _ _ _ _ _ h => by cases h) with ⟨Q', hQ'⟩ | ⟨R, hR⟩
+        · exact hK hQ'
+        · exact hf hR
+
+/-- The mutable borrows below a ⊥ over a node of `v` are read in `v`. -/
+theorem Value.MutBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Value}
+    (hv : v.MutBorrowLinked D Δ Γ' Ω) (hrc : Read v P c) :
+    (Value.bot (some c) τ_b).MutBorrowLinked D Δ Γ' Ω := fun hr => by
+  obtain ⟨R, hR⟩ := Read.of_botSome hr (fun _ _ h => by cases h)
+  exact hv (hrc.append hR)
+
+/-- The shared borrows below a ⊥ over a node of `v` are read in `v`. -/
+theorem Value.SharedBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Value}
+    (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hrc : Read v P c) :
+    (Value.bot (some c) τ_b).SharedBorrowLinked D Δ Γ' Ω := fun hr => by
+  obtain ⟨R, hR⟩ := Read.of_botSome hr (fun _ _ h => by cases h)
+  exact hv (hrc.append hR)
+
+/-- The mutable borrows below a VML over a node of `v` are read in `v`. -/
+theorem Value.MutBorrowLinked.vml_of_read {v N : Value} {P : PathElems} {ρ ρ' : Lifetime}
+    {τ : BC.Value} {l : List BC.Value} (hv : v.MutBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
+    (Value.virtualMutLoan ρ ρ' N τ l).MutBorrowLinked D Δ Γ' Ω := fun hr => by
+  obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
+  exact hv (hrN.append hR)
+
+/-- The shared borrows below a VML over a node of `v` are read in `v`. -/
+theorem Value.SharedBorrowLinked.vml_of_read {v N : Value} {P : PathElems} {ρ ρ' : Lifetime}
+    {τ : BC.Value} {l : List BC.Value} (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
+    (Value.virtualMutLoan ρ ρ' N τ l).SharedBorrowLinked D Δ Γ' Ω := fun hr => by
+  obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
+  exact hv (hrN.append hR)
+
+/-- The mutable borrows below an ARL over a node of `v` are read in `v`. -/
+theorem Value.MutBorrowLinked.arl_of_read {v N : Value} {P : PathElems}
+    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} (hv : v.MutBorrowLinked D Δ Γ' Ω)
+    (hrN : Read v P N) :
+    (Value.activatedResLoan α' τ_p' τ_c' β' X N).MutBorrowLinked D Δ Γ' Ω :=
+  fun {Q _ _ _ _ _ _} hr => by
+    cases Q with
+    | nil => cases Read.det hr (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨d, hd, hr'⟩ := Read.cons_iff.mp hr
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hd
+            subst hd
+            exact hv (hrN.append hr')
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+
+/-- The shared borrows below an ARL over a node of `v` are read in `v`. -/
+theorem Value.SharedBorrowLinked.arl_of_read {v N : Value} {P : PathElems}
+    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} (hv : v.SharedBorrowLinked D Δ Γ' Ω)
+    (hrN : Read v P N) :
+    (Value.activatedResLoan α' τ_p' τ_c' β' X N).SharedBorrowLinked D Δ Γ' Ω :=
+  fun {Q _ _ _ _ _} hr => by
+    cases Q with
+    | nil => cases Read.det hr (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨d, hd, hr'⟩ := Read.cons_iff.mp hr
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hd
+            subst hd
+            exact hv (hrN.append hr')
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+
+/-- **A raise keeps the linkage of the mutable borrows**: the new nodes are folds, a ⊥ or a VML,
+    whose borrows are read below the source's. -/
+theorem Value.RaiseWrap.mutBorrowLinked {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    K.MutBorrowLinked D Δ Γ' Ω → K'.MutBorrowLinked D Δ Γ' Ω := by
+  induction h with
+  | leafBot hk _ _ _ _ _ hrc hwP =>
+      intro hK
+      have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.MutBorrowLinked.raiseField hk hK
+      apply hwP.mutBorrowLinked hf
+      exact Value.MutBorrowLinked.bot_of_read hf hrc
+  | leafVml hk _ _ _ _ _ hrN hwP =>
+      intro hK
+      have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.MutBorrowLinked.raiseField hk hK
+      apply hwP.mutBorrowLinked hf
+      exact Value.MutBorrowLinked.vml_of_read hf hrN
+  | leafRes hk _ _ _ _ _ hrc hwP =>
+      intro hK
+      have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.MutBorrowLinked.raiseField hk hK
+      apply hwP.mutBorrowLinked hf
+      exact Value.mutBorrowLinked_sameChildren (fun e => Value.resFlip_childAt e)
+        (fun _ _ _ _ _ _ h => by cases h) (hf.below hrc)
+  | leafArl hk _ _ _ _ _ hrN hwP =>
+      intro hK
+      have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.MutBorrowLinked.raiseField hk hK
+      apply hwP.mutBorrowLinked hf
+      exact Value.MutBorrowLinked.arl_of_read hf hrN
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+      intro hK
+      have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.MutBorrowLinked.raiseField hk hK
+      apply hwR.mutBorrowLinked hf
+      exact ih (hf.below hrK₁)
+
+/-- **A raise keeps the linkage of the shared borrows.** -/
+theorem Value.RaiseWrap.sharedBorrowLinked {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    K.SharedBorrowLinked D Δ Γ' Ω → K'.SharedBorrowLinked D Δ Γ' Ω := by
+  induction h with
+  | leafBot hk _ _ _ _ _ hrc hwP =>
+      intro hK
+      have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.SharedBorrowLinked.raiseField hk hK
+      apply hwP.sharedBorrowLinked hf
+      exact Value.SharedBorrowLinked.bot_of_read hf hrc
+  | leafVml hk _ _ _ _ _ hrN hwP =>
+      intro hK
+      have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.SharedBorrowLinked.raiseField hk hK
+      apply hwP.sharedBorrowLinked hf
+      exact Value.SharedBorrowLinked.vml_of_read hf hrN
+  | leafRes hk _ _ _ _ _ hrc hwP =>
+      intro hK
+      have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.SharedBorrowLinked.raiseField hk hK
+      apply hwP.sharedBorrowLinked hf
+      exact Value.sharedBorrowLinked_sameChildren (fun e => Value.resFlip_childAt e)
+        (fun _ _ _ _ _ h => by cases h) (hf.below hrc)
+  | leafArl hk _ _ _ _ _ hrN hwP =>
+      intro hK
+      have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.SharedBorrowLinked.raiseField hk hK
+      apply hwP.sharedBorrowLinked hf
+      exact Value.SharedBorrowLinked.arl_of_read hf hrN
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+      intro hK
+      have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
+      apply Value.SharedBorrowLinked.raiseField hk hK
+      apply hwR.sharedBorrowLinked hf
+      exact ih (hf.below hrK₁)
+
+end Linked
+
+/-- A field step followed by a loan-spine path and a `⊥`-free path is `⊥`-free. -/
+theorem Value.LoanSpineAlong.botFree_field {v : Value} {R R' : PathElems}
+    (hR : v.LoanSpineAlong false R) (k : Nat) (hb : PathElem.bot ∉ R') :
+    PathElem.bot ∉ [PathElem.field k] ++ (R ++ R') := by
+  simp only [List.singleton_append, List.mem_cons, reduceCtorEq, false_or, List.mem_append,
+    not_or]
+  exact ⟨(Value.LoanSpineAlong.foldedSpine _ hR).bot_not_mem', hb⟩
+
+/-- **A raise keeps the dead and contained fold anchors**, given that the nodes read in the source
+    along `⊥`-free paths have dead anchors (`hidden_wf`, for the content of a VML leaf). -/
+theorem Value.RaiseWrap.anchors {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    (∀ R x, Read K R x → PathElem.bot ∉ R → ∀ Γa : BC.LftCtx, x.AnchorsDead Γa) →
+    ∀ {Γa : BC.LftCtx}, (K.AnchorsDead Γa → K'.AnchorsDead Γa) ∧
+      (K.AnchorsContained Γa → K'.AnchorsContained Γa) := by
+  induction h with
+  | leafBot hk _ _ _ _ _ hrc hwP =>
+      intro _ Γa
+      exact Value.anchors_setField hk (hwP.anchors_of_anchors hrc ⟨fun _ => trivial, id⟩)
+  | leafVml hk _ _ _ _ hP hrN hwP =>
+      intro hAD Γa
+      have hN := hAD _ _ ((Read.adtField_pwc hk).append (hrN.append (.base rfl rfl)))
+        (Value.LoanSpineAlong.botFree_field hP _ (List.not_mem_nil))
+      exact Value.anchors_setField hk
+        (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc' => ⟨hN _, hc'⟩⟩)
+  | leafRes hk _ _ _ _ _ hrc hwP =>
+      intro _ Γa
+      exact Value.anchors_setField hk (hwP.anchors_of_anchors hrc Value.resFlip_anchors)
+  | leafArl hk _ _ _ _ _ hrN hwP =>
+      intro _ Γa
+      exact Value.anchors_setField hk (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc => hc⟩)
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ ih =>
+      intro hAD Γa
+      exact Value.anchors_setField hk (hwR.anchors_of_anchors hrK₁
+        (ih fun R x hr hb => hAD _ x ((Read.adtField_pwc hk).append (hrK₁.append hr))
+          (Value.LoanSpineAlong.botFree_field hR _ hb)))
+
+/-- A raise of a folded value with a rewritten field keeps the unreserved loans if the field
+    does (folded headers carry no loan). -/
+theorem Value.ResKept.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
+    (hf : vs[k].ResKept f') :
+    (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).ResKept
+      (.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ) := by
+  have h : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).ResKept
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) :=
+    Write.resKept_of_kept (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl))
+      (Read.adtField_pwc hk) hf
+  exact h
+
+/-- **A raise keeps the unreserved loans** (a ⊥ or a VML keeps those of its content). -/
+theorem Value.RaiseWrap.resKept {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) : K.ResKept K' := by
+  induction h with
+  | leafBot hk _ _ _ _ _ hrc hwP =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrc fun r hr' => by
+        simpa [Value.resFalseLoans] using hr')
+  | leafVml hk _ _ _ _ _ hrN hwP =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrN fun r hr' => by
+        simpa [Value.resFalseLoans] using hr')
+  | leafRes hk _ _ _ _ _ hrc hwP =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrc Value.resFlip_resKept)
+  | leafArl hk _ _ _ _ _ hrN hwP =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrN fun r hr' => by
+        simpa [Value.resFalseLoans] using hr')
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwR hrK₁ ih)
+
+/-! ### The walk tree of a raise -/
+
+/-- Folded values keep their walk shape across a header raise and a field update. -/
+theorem Value.walkShape_raise {T : String} {n : Nat} {h : Option AdtHeader}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {i : Nat} (hi : i < vs.length) (u : Value) :
+    (Value.adt T n false h τs vs ηs ζ φ).WalkShape (.adt T n false h τs' (vs.set i u) ηs ζ φ) where
+  child e := by
+    cases e with
+    | field j =>
+        simp only [Value.childAt]
+        by_cases hji : j = i
+        · subst hji
+          simp [hi]
+        · simp [List.getElem?_set_ne (Ne.symm hji)]
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt]
+  source e := by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
+  hard := by simp [Value.hardInitLfts]
+  ctor := rfl
+  fold := rfl
+  init := rfl
+
+/-- The walk of a raised folded value whose field `i` is walked: the crossed nodes are the fold
+    (no hard initial lifetime) and the field walk's, one `field i` down. -/
+theorem Value.walkTree_raise {T : String} {n : Nat} {h : Option AdtHeader}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {i : Nat} {u vi : Value} {Pf : PathElems} {F : Value → Prop}
+    (hu : vs[i]? = some u) (t : {t : Value.WalkTreeF F u vi // t.SpineGoodF Pf}) :
+    Nonempty {t : Value.WalkTreeF F (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs' (vs.set i vi) ηs ζ φ) // t.SpineGoodF (.field i :: Pf)} := by
+  obtain ⟨t, ht⟩ := t
+  have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hu).1
+  refine ⟨⟨.node (Value.walkShape_raise hi _) (fun e c c' _ hc hc' => by
+    cases e with
+    | field j =>
+        have hc2 : vs[j]? = some c := hc
+        exact if hj : j = i then
+          have h1 : u = c := Option.some.inj (hu.symm.trans (hj ▸ hc2))
+          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+          have h2 : vi = c' := Option.some.inj
+            ((List.getElem?_set_self hi).symm.trans (hj ▸ hc3))
+          h1 ▸ h2 ▸ t
+        else
+          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+          have h3 : c = c' := Option.some.inj (hc2.symm.trans
+            ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+          h3 ▸ .same c
+    | var | deref | loan | cycle | bot | ifThenElse =>
+        exact absurd hc (by simp [Value.childAt])), fun P' x hcr hx => ?_⟩⟩
+  cases hcr with
+  | node =>
+      cases Read.det hx (.base rfl rfl)
+      exact .inl (by simp [Value.hardInitLfts])
+  | @child _ _ _ _ e₁ c₁ c₁' _ hc₁ hc₁' P₁ hcr₁ =>
+      obtain ⟨d, hd, hdx⟩ := Read.cons_iff.mp hx
+      have hdc : c₁ = d := Option.some.inj (hc₁.symm.trans hd)
+      subst hdc
+      cases e₁ with
+      | field j =>
+          have hc2 : vs[j]? = some c₁ := hc₁
+          dsimp only at hcr₁
+          by_cases hj : j = i
+          · subst hj
+            have e1 : u = c₁ := Option.some.inj (hu.symm.trans hc2)
+            have hc3 : (vs.set j vi)[j]? = some c₁' := hc₁'
+            have e2 : vi = c₁' := Option.some.inj
+              ((List.getElem?_set_self hi).symm.trans hc3)
+            subst e1 e2
+            rw [dif_pos rfl] at hcr₁
+            exact (ht P₁ x hcr₁ hdx).imp_right
+              fun ⟨S, hS⟩ => ⟨S, by simp only [List.cons_append, hS]⟩
+          · rw [dif_neg hj] at hcr₁
+            have hc3 : (vs.set i vi)[j]? = some c₁' := hc₁'
+            have e3 : c₁ = c₁' := Option.some.inj (hc2.symm.trans
+              ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+            subst e3
+            exact (Value.WalkTreeF.not_crossed_same hcr₁).elim
+      | var | deref | loan | cycle | bot | ifThenElse => exact absurd hc₁ (by simp [Value.childAt])
+
+/-- **The walk tree of a raise** (round 42, with fresh endpoints): its crossed nodes lie on the
+    written path or have no hard initial lifetime; a VML leaf is a fresh forgettability-source
+    endpoint (`Value.WalkTreeF.stopFresh`), given `F` of it (`hF`). -/
+theorem Value.RaiseWrap.walkTreeF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf} {F : Value → Prop}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
+    (∀ ρ, lf = .vml ρ → F (lf.node c)) →
+      Nonempty {t : Value.WalkTreeF F K K' // t.SpineGoodF P} := by
+  induction h with
+  | @leafBot _ _ _ _ _ _ _ _ _ _ _ _ hk _ c _ τ_b _ _ _ _ _ hP hrc hwP =>
+      intro _
+      have hleaf : Nonempty {t : Value.WalkTreeF F c (.bot (some c) τ_b) // t.SpineGoodF []} :=
+        ⟨⟨.wrapBot _ (.same _), fun P' x hcr hx => by
+          cases hcr with
+          | wrapBot hcr' => exact (Value.WalkTreeF.not_crossed_same hcr').elim
+          | wrapBotSelf => exact .inr ⟨[], rfl⟩⟩⟩
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrc hwP
+      rw [List.append_nil] at t
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+  | @leafVml _ _ _ _ _ _ _ _ _ _ _ _ hk _ N _ ρ _ _ _ _ hP hrN hwP =>
+      intro hF
+      have hleaf : Nonempty {t : Value.WalkTreeF F N (.virtualMutLoan ρ ρ N N.toBC []) //
+          t.SpineGoodF []} :=
+        ⟨⟨.stopFresh (.inr ⟨.loan, N, by simp [Value.forgetSourceAt]⟩) (hF ρ rfl),
+          fun _ _ hcr _ => nomatch hcr⟩⟩
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrN hwP
+      rw [List.append_nil] at t
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+  | leafRes hk _ _ _ _ hP hrc hwP =>
+      intro _
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS Value.resFlip_walkTreeF _ hP hrc hwP
+      rw [List.append_nil] at t
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+  | leafArl hk _ _ _ _ hP hrN hwP =>
+      intro _
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS (Value.arl_walkTreeF _ _ _ _ _ _) _ hP hrN hwP
+      rw [List.append_nil] at t
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ ih =>
+      intro hF
+      obtain ⟨t₁⟩ := ih hF
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS ⟨t₁⟩ _ hR hrK₁ hwR
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+
+/-- **The walk tree of a raise with a ⊥ leaf** (`Value.RaiseWrap.walkTreeF` with no fresh
+    endpoint). -/
+theorem Value.RaiseWrap.walkTree {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) (hb : ∃ τ_b, lf = .bot τ_b) :
+    Nonempty {t : Value.WalkTree K K' // t.SpineGoodF P} :=
+  h.walkTreeF fun ρ hρ => by
+    obtain ⟨τ_b, rfl⟩ := hb
+    cases hρ
+
+/-! ### The mutable borrows of a raise -/
+
+/-- Proof-only: **the folds above a pre-state position are kept above its post-state image**: a
+    folded value read at a strict prefix `a` of `S₀` in `v`, hiding `ηs`, has a counterpart read in
+    `v'` at a strict prefix of `S'`, folded and hiding the same `ηs`. -/
+def Value.FoldCorr (v v' : Value) (S₀ S' : PathElems) : Prop :=
+  ∀ (a : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    (ζ : Option Lifetime) (φ : Bool),
+    S₀ = a ++ e :: S → Read v a (.adt Tau n false αs τs υs ηs ζ φ) →
+    ∃ (a' : PathElems) (e' : PathElem) (S'' : PathElems) (αs' : Option AdtHeader)
+      (τs' : List BC.Value) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
+      S' = a' ++ e' :: S'' ∧ Read v' a' (.adt Tau n false αs' τs' υs' ηs ζ' φ')
+
+/-- Proof-only: **the correspondence of the mutable borrows of `v'` with those of `v`** across a
+    rewrite along `P`: every mutable borrow of `v'` is one of `v` (same loan, lifetimes and
+    promises), with its folds kept above it (`Value.FoldCorr`), and the same content unless it is
+    crossed by `P` (then at the same position). -/
+def Value.MbCorr (v v' : Value) (P : PathElems) : Prop :=
+  ∀ (S' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w' : Value), Read v' S' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+    ∃ (S₀ : PathElems) (w : Value), Read v S₀ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+      Value.FoldCorr v v' S₀ S' ∧ (w' = w ∨ (S₀ = S' ∧ ∃ P₂, P = S' ++ .deref :: P₂))
+
+/-- A write keeps a fold read at a position the written path does not lie under. -/
+theorem Write.fold_kept {v v' nv : Value} {R a : PathElems} (hw : Write v R nv v')
+    (hnR : ¬ R <+: a) {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
+    {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (ha : Read v a (.adt Tau n false αs τs υs ηs ζ φ)) :
+    ∃ υs', Read v' a (.adt Tau n false αs τs υs' ηs ζ φ) := by
+  by_cases haR : a <+: R
+  · obtain ⟨c, rfl⟩ := haR
+    cases c with
+    | nil => exact absurd (by simp) hnR
+    | cons e₁ rest => exact Write.adt_prefix hw ha
+  · exact ⟨υs, (Write.read_disjoint_value hw ⟨hnR, haR⟩).mpr ha⟩
+
+/-- **The leaf of a raise**: a node `nd` whose only child, at `e₀`, is the wrapped node `c` (a ⊥
+    or a VML over `c`): the mutable borrows of `nd` are those of `c`, one `e₀` down. -/
+theorem Value.MbCorr.leaf {c nd : Value} {e₀ : PathElem} (hc : nd.childAt e₀ = some c)
+    (hnd : ∀ e' x, nd.childAt e' = some x → e' = e₀)
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, nd ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
+    Value.MbCorr c nd [] := by
+  intro S' ℓ α₀ α τ_p_0 τ_p w' hx
+  cases S' with
+  | nil => exact absurd (Read.det hx (.base rfl rfl)) (hmb _ _ _ _ _ _).symm
+  | cons e T =>
+      obtain ⟨d, hd, hdT⟩ := Read.cons_iff.mp hx
+      have he := hnd e d hd
+      rw [← he] at hc
+      obtain rfl : c = d := Option.some.inj (hc.symm.trans hd)
+      refine ⟨T, w', hdT, fun a e₁ S _ _ _ _ _ _ _ _ hS ha => ?_, .inl rfl⟩
+      exact ⟨e :: a, e₁, S, _, _, _, _, _, by rw [hS]; rfl, Read.cons_iff.mpr ⟨c, hc, ha⟩⟩
+
+/-- The mutable borrows of a node with the same children as `c` (neither a mutable borrow nor
+    replacing a fold) are `c`'s. -/
+theorem Value.MbCorr.sameChildren {c nd : Value} (hch : ∀ e, nd.childAt e = c.childAt e)
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, nd ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hadt : ∀ T n h τs υs ηs ζ φ, c ≠ .adt T n false h τs υs ηs ζ φ) :
+    Value.MbCorr c nd [] := by
+  intro S' ℓ α₀ α τ_p_0 τ_p w' hx
+  cases S' with
+  | nil => exact absurd (Read.det hx (.base rfl rfl)) (hmb _ _ _ _ _ _).symm
+  | cons e T =>
+      obtain ⟨d, hd, hdT⟩ := Read.cons_iff.mp hx
+      refine ⟨e :: T, w', Read.cons_iff.mpr ⟨d, (hch e) ▸ hd, hdT⟩,
+        fun a e₁ S _ _ _ _ _ _ _ _ hS ha => ?_, .inl rfl⟩
+      cases a with
+      | nil => exact absurd (Read.det ha (.base rfl rfl)) (hadt _ _ _ _ _ _ _ _).symm
+      | cons e' a' =>
+          obtain ⟨d', hd', ha'⟩ := Read.cons_iff.mp ha
+          exact ⟨e' :: a', e₁, S, _, _, _, _, _, hS,
+            Read.cons_iff.mpr ⟨d', (hch e').trans hd', ha'⟩⟩
+
+/-- **The mutable borrows across a write along `R` of a node in correspondence.** -/
+theorem Value.MbCorr.write {v v' old nv : Value} {R P₁ Pr : PathElems} (hw : Write v R nv v')
+    (hr : Read v R old) (hc : Value.MbCorr old nv P₁) (hPr : Pr = R ++ P₁) :
+    Value.MbCorr v v' Pr := by
+  subst hPr
+  intro S' ℓ α₀ α τ_p_0 τ_p w' hx
+  rcases write_read_cases hw hx with ⟨hd, hrS⟩ | ⟨suf, rfl, hsuf⟩ |
+    ⟨suf, hRS, hne, mid, hmid, hwm⟩
+  · refine ⟨S', w', hrS, fun a e S _ _ _ _ _ _ _ _ hS ha => ?_, .inl rfl⟩
+    have hnR : ¬ R <+: a := fun h' => hd.1 (h'.trans ⟨e :: S, hS.symm⟩)
+    obtain ⟨υs', h'⟩ := Write.fold_kept hw hnR ha
+    exact ⟨a, e, S, _, _, _, _, _, hS, h'⟩
+  · obtain ⟨S₀', w, hr₀, hf₀, hcase⟩ := hc suf ℓ α₀ α τ_p_0 τ_p w' hsuf
+    refine ⟨R ++ S₀', w, hr.append hr₀, fun a e S _ _ _ _ _ _ _ _ hS ha => ?_, ?_⟩
+    · rcases List.append_eq_append_iff.mp hS with ⟨a₁, rfl, hS₁⟩ | ⟨c₁, hRa, hS₁⟩
+      · obtain ⟨x, hx₁, hx₂⟩ := Read.split ha
+        obtain rfl := Read.det hx₁ hr
+        obtain ⟨a'', e', S'', _, _, _, _, _, hsuf', hr''⟩ := hf₀ a₁ e S _ _ _ _ _ _ _ _ hS₁ hx₂
+        exact ⟨R ++ a'', e', S'', _, _, _, _, _, by rw [hsuf']; simp, hw.readback.append hr''⟩
+      · cases c₁ with
+        | nil =>
+            simp only [List.append_nil] at hRa
+            subst hRa
+            obtain rfl := Read.det ha hr
+            obtain ⟨a'', e', S'', _, _, _, _, _, hsuf', hr''⟩ :=
+              hf₀ [] e S _ _ _ _ _ _ _ _ (by simpa using hS₁.symm) (.base rfl rfl)
+            exact ⟨R ++ a'', e', S'', _, _, _, _, _, by rw [hsuf']; simp,
+              hw.readback.append hr''⟩
+        | cons e₁ rest =>
+            subst hRa
+            obtain ⟨υs', h'⟩ := Write.adt_prefix hw ha
+            exact ⟨a, e₁, rest ++ suf, _, _, _, _, _, by simp, h'⟩
+    · rcases hcase with rfl | ⟨rfl, P₂, hP⟩
+      · exact .inl rfl
+      · exact .inr ⟨rfl, P₂, by rw [hP]; simp⟩
+  · subst hRS
+    cases suf with
+    | nil => exact absurd rfl hne
+    | cons e₁ rest =>
+        cases hwm with
+        | derefMutBorrow hv hp ho hw' =>
+            subst hv
+            simp only [List.cons.injEq] at hp
+            obtain ⟨rfl, rfl⟩ := hp
+            injection ho with h1 h2 h3 h4 h5 h6
+            subst h1 h2 h3 h4 h5 h6
+            refine ⟨S', _, hmid, fun a e S _ _ _ _ _ _ _ _ hS ha => ?_,
+              .inr ⟨rfl, rest ++ P₁, by simp⟩⟩
+            subst hS
+            obtain ⟨υs', h'⟩ := Write.adt_prefix (S := S ++ .deref :: rest) (by simpa using hw) ha
+            exact ⟨a, e, S, _, _, _, _, _, rfl, h'⟩
+        | base hp _ => cases hp
+        | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
+        | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
+        | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+            simp_all
+
+/-- **The mutable borrows of a raised folded value with a rewritten field.** -/
+theorem Value.MbCorr.raiseField {T : String} {n : Nat} {h : Option AdtHeader}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {k : Nat} {f' : Value} {Pf : PathElems} (hk : k < vs.length)
+    (hc : Value.MbCorr vs[k] f' Pf) :
+    Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs' (vs.set k f') ηs ζ φ)
+      (.field k :: Pf) := by
+  have hroot : ∀ (S'' : PathElems) (e : PathElem),
+      ∃ (a' : PathElems) (e' : PathElem) (S₁ : PathElems) (αs' : Option AdtHeader)
+        (τs₁ : List BC.Value) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
+        e :: S'' = a' ++ e' :: S₁ ∧
+        Read (.adt T n false h τs' (vs.set k f') ηs ζ φ) a'
+          (.adt T n false αs' τs₁ υs' ηs ζ' φ') :=
+    fun S'' e => ⟨[], e, S'', _, _, _, _, _, rfl, .base rfl rfl⟩
+  intro S' ℓ α₀ α τ_p_0 τ_p w' hx
+  cases S' with
+  | nil => cases Read.det hx (.base rfl rfl)
+  | cons e T' =>
+      obtain ⟨d, hd, hdT⟩ := Read.cons_iff.mp hx
+      cases e with
+      | field j =>
+          simp only [Value.childAt] at hd
+          by_cases hjk : j = k
+          · subst hjk
+            rw [List.getElem?_set_self hk, Option.some.injEq] at hd
+            subst hd
+            obtain ⟨S₀, w, hr₀, hf₀, hcase⟩ := hc T' ℓ α₀ α τ_p_0 τ_p w' hdT
+            refine ⟨.field j :: S₀, w, (Read.adtField_pwc hk).append hr₀,
+              fun a e S _ _ _ _ _ _ _ _ hS ha => ?_, ?_⟩
+            · cases a with
+              | nil =>
+                  cases Read.det ha (.base rfl rfl)
+                  exact hroot T' _
+              | cons e₀ a₁ =>
+                  simp only [List.cons_append, List.cons.injEq] at hS
+                  obtain ⟨rfl, hS₁⟩ := hS
+                  obtain ⟨d₀, hd₀, hd₀a⟩ := Read.cons_iff.mp ha
+                  simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hd₀
+                  subst hd₀
+                  obtain ⟨a'', e', S'', _, _, _, _, _, hT', hr''⟩ :=
+                    hf₀ a₁ e S _ _ _ _ _ _ _ _ hS₁ hd₀a
+                  exact ⟨.field j :: a'', e', S'', _, _, _, _, _, by rw [hT']; rfl,
+                    Read.cons_iff.mpr ⟨f', by simp [Value.childAt, hk], hr''⟩⟩
+            · rcases hcase with rfl | ⟨rfl, P₂, hP⟩
+              · exact .inl rfl
+              · exact .inr ⟨rfl, P₂, by rw [hP]; rfl⟩
+          · rw [List.getElem?_set_ne (Ne.symm hjk)] at hd
+            refine ⟨.field j :: T', w', Read.cons_iff.mpr ⟨d, hd, hdT⟩,
+              fun a e S _ _ _ _ _ _ _ _ hS ha => ?_, .inl rfl⟩
+            cases a with
+            | nil =>
+                cases Read.det ha (.base rfl rfl)
+                exact hroot T' _
+            | cons e₀ a₁ =>
+                simp only [List.cons_append, List.cons.injEq] at hS
+                obtain ⟨rfl, hS₁⟩ := hS
+                obtain ⟨d₀, hd₀, hd₀a⟩ := Read.cons_iff.mp ha
+                exact ⟨.field j :: a₁, e, S, _, _, _, _, _, by rw [hS₁]; rfl,
+                  Read.cons_iff.mpr ⟨d₀, by
+                    simp only [Value.childAt, List.getElem?_set_ne (Ne.symm hjk)]
+                    exact hd₀, hd₀a⟩⟩
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+
+/-- **The mutable borrows of a raise** correspond to those of the source (`Value.MbCorr`). -/
+theorem Value.RaiseWrap.mbCorr {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
+    (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) : Value.MbCorr K K' P := by
+  induction h with
+  | leafBot hk _ _ _ _ _ hrc hwP =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwP hrc
+        (Value.MbCorr.leaf (e₀ := .bot) rfl
+          (fun e' x h => by
+            cases e' with
+            | bot => rfl
+            | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+          (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
+  | leafVml hk _ _ _ _ _ hrN hwP =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwP hrN
+        (Value.MbCorr.leaf (e₀ := .loan) rfl
+          (fun e' x h => by
+            cases e' with
+            | loan => rfl
+            | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
+          (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
+  | leafRes hk _ _ _ _ _ hrc hwP =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwP hrc
+        (Value.MbCorr.sameChildren (fun e => Value.resFlip_childAt e)
+          (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h))
+        (List.append_nil _).symm)
+  | leafArl hk _ _ _ _ _ hrN hwP =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwP hrN
+        (Value.MbCorr.leaf (e₀ := .loan) rfl
+          (fun e' x h => by
+            cases e' with
+            | loan => rfl
+            | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
+          (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwR hrK₁ ih rfl)
+
+/-! ### The environment: positions across the rewrite of a folded value -/
+
+theorem Path.ne_append_cons_self_pwc (π : Path) (e : PathElem) (S : PathElems) :
+    π ≠ π ++ (e :: S) := by
+  intro h
+  have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs h
+  have := congrArg List.length h'
+  simp at this
+
+/-- A strict prefix of a position is not below it. -/
+theorem Path.not_below_of_prefix_pwc {π q : Path} {S : PathElems} (hπ : π = q ++ S) :
+    ∀ (e : PathElem) (S' : PathElems), q ≠ π ++ (e :: S') := by
+  intro e S' hq
+  have := congrArg (fun π : Path => π.projs.length) hq
+  subst hπ
+  change q.projs.length = (q.projs ++ S ++ e :: S').length at this
+  simp only [List.length_append, List.length_cons] at this
+  omega
+
+/-- A mutable borrow strictly above a rewritten folded value: its content is rewritten into one
+    with the same BC view (the folded value's view is kept). -/
+theorem Env.contentAbove_toBC {Ω : Env} {p : Nat} {Q : PathElems} {K K' : Value}
+    (hr : EnvRead Ω ⟨p, Q⟩ K) (hto : K'.toBC = K.toBC) {q : Path} {S : PathElems}
+    (hπ : (⟨p, Q⟩ : Path) = q ++ S) (hne : S ≠ []) {old : Value} (hold : EnvRead Ω q old)
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    (hwo : Write old S K' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
+    ∃ w, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ w'.toBC = w.toBC := by
+  obtain ⟨qp, qP⟩ := q
+  have hpos : p = qp := congrArg Path.pos hπ
+  have hQ : Q = qP ++ S := congrArg Path.projs hπ
+  subst hpos hQ
+  cases S with
+  | nil => exact absurd rfl hne
+  | cons e₁ rest =>
+      cases hwo with
+      | derefMutBorrow hv hp ho hw' =>
+          subst hv
+          simp only [List.cons.injEq] at hp
+          obtain ⟨rfl, rfl⟩ := hp
+          injection ho with h1 h2 h3 h4 h5 h6
+          subst h1 h2 h3 h4 h5 h6
+          refine ⟨_, rfl, ?_⟩
+          obtain ⟨m, hm, hmr⟩ := EnvRead.split (π₀ := qP) (π₁ := .deref :: rest) hr
+          obtain rfl := EnvRead.det hm hold
+          obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hmr
+          simp only [Value.childAt, Option.some.injEq] at hd
+          subst hd
+          exact Write.toBC_congr hw' hdr hto
+      | base hp _ => cases hp
+      | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
+      | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
+      | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+          simp_all
+
+/-- **The pre-wrap `frozen_kill_steps` across the rewrite of a folded value in correspondence**
+    (`Value.MbCorr`; the chain twin of `Env.FrozenKillStepsPreWrap.wrapAt`): a borrow below the
+    rewritten value is one of the source inside the same folds (same content, or crossed by the
+    written path with the crossing fact `hcross`); a borrow above it has a content with the same
+    BC view; the others are untouched. -/
+theorem Env.FrozenKillStepsPreWrap.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {p : Nat} {Q P : PathElems} {T : String} {n : Nat} {h : Option AdtHeader}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {K' : Value} (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ)) (hw : EnvWrite Ω ⟨p, Q⟩ K' Ω')
+    (hto : K'.toBC = (Value.adt T n false h τs vs ηs ζ φ).toBC)
+    (hcorr : Value.MbCorr (.adt T n false h τs vs ηs ζ φ) K' P)
+    (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors)
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read (.adt T n false h τs vs ηs ζ φ) P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+    Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
+  obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
+  rw [hK]
+  rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
+    ⟨S, hπ, hne, old, hold, hwo⟩
+  · have hq : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
+      fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
+    have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    exact hfks q ℓ α₀ α τ_p_0 τ_p w' ⟨hrE, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hc, hex₀⟩
+  · obtain ⟨S₀, w, hr₀, hf₀, hcase⟩ := hcorr S ℓ α₀ α τ_p_0 τ_p w' hS
+    have hx₀ : EnvRead Ω ((⟨p, Q⟩ : Path) ++ S₀) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+      EnvRead.append hr hr₀
+    have hnv₀ : ¬ Ω.VisiblePath ((⟨p, Q⟩ : Path) ++ S₀) := by
+      cases S₀ with
+      | nil => cases Read.det hr₀ (.base rfl rfl)
+      | cons e T₀ =>
+          obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hr₀
+          cases e with
+          | field j => exact Call.Env.not_visiblePath_field hr j T₀
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+    have hIFH : ∀ β, Ω.InsideFoldedHiding ((⟨p, Q⟩ : Path) ++ S₀) β →
+        Ω'.InsideFoldedHiding ((⟨p, Q⟩ : Path) ++ S) β := by
+      intro β hi
+      rcases hi.append_cases hr with hi' | ⟨a, e, S₁, r, hS₀, hra, Tau, n', αs', τs', υs', ηs',
+          ζ', φ', rfl, hβ⟩
+      · exact ((EnvWrite.insideFoldedHiding_iff hw _
+          (Path.ne_append_cons_self_pwc _)).mpr hi').append S
+      · obtain ⟨a', e', S'', _, _, _, _, _, hS', hr'⟩ :=
+          hf₀ a e S₁ _ _ _ _ _ _ _ _ hS₀ hra
+        rw [hS']
+        exact Env.InsideFoldedHiding.of_read hw.read_written hr'
+          ⟨_, _, _, _, _, _, _, _, rfl, hβ⟩
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
+    obtain ⟨hl, hkl⟩ := hfks _ ℓ α₀ α τ_p_0 τ_p w
+      ⟨hx₀, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hc, hex₀⟩
+    rcases hcase with rfl | ⟨rfl, P₂, hP⟩
+    · exact ⟨hl, hkl⟩
+    · have htr := hcross S₀ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr₀ hS
+        (Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc)
+      exact ⟨fun h0 => htr _ (BC.Ctx.Le.refl _) (hl h0),
+        fun h0 => htr _ (BC.Ctx.Le.kill_self _ _) (hkl h0)⟩
+  · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne hold hwo
+    have hq := Path.not_below_of_prefix_pwc hπ
+    have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    obtain ⟨hl, hkl⟩ :=
+      hfks q ℓ α₀ α τ_p_0 τ_p w ⟨hold, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hc, hex₀⟩
+    refine ⟨fun h0 => ?_, fun h0 => ?_⟩
+    · have ht := hl h0
+      unfold HasType at ht ⊢
+      rw [hto']
+      exact ht
+    · have ht := hkl h0
+      unfold HasType at ht ⊢
+      rw [hto']
+      exact ht
+
+/-- **The pin premises across the rewrite of a folded value** (the chain twin of
+    `Env.EndPinPremises.wrapAt`): a visible mutable borrow is not below the folded value; above it
+    its content keeps its BC view. -/
+theorem Env.EndPinPremises.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {p : Nat} {Q : PathElems} {K K' : Value}
+    (hpre : Env.EndPinPremises D Δ Γ Ω) (hr : EnvRead Ω ⟨p, Q⟩ K)
+    (hw : EnvWrite Ω ⟨p, Q⟩ K' Ω') (hto : K'.toBC = K.toBC)
+    (hKv : ∀ e, K'.visibleChildAt e = none)
+    (hKmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) :
+    Env.EndPinPremises D Δ Γ Ω' := by
+  have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+    obtain ⟨-, -, hE⟩ := hw
+    rw [hE, Env.curFrame_bindings_length_update]
+  have hP' : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [ha]
+  intro q ℓ α₀ τ_p_0 τ_p w' hx hvis hcur hα hnp
+  rw [hK]
+  have hcur₀ : ¬ Ω.OutsideCurFrame q := by
+    unfold Env.OutsideCurFrame at hcur ⊢
+    rw [hlen] at hcur
+    exact hcur
+  rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
+    ⟨S, hπ, hne, old, hold, hwo⟩
+  · have hq : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
+      fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
+    exact hpre hrE ((EnvWrite.visiblePath_iff hw q hq).mp hvis) hcur₀ (hh ▸ hα) (hP' ▸ hnp)
+  · exfalso
+    cases S with
+    | nil => exact hKmb _ _ _ _ _ _ (Read.det hS (.base rfl rfl)).symm
+    | cons e T₀ =>
+        obtain ⟨x, v, hv, hvisv⟩ := hvis
+        obtain ⟨hl, hrd⟩ := hw.read_written
+        change Ω'.bindings[p]? = _ at hv
+        have hl' : Ω'.lookup p = some v := by simp [Env.lookup, hv]
+        obtain rfl := Option.some.inj (hl'.symm.trans hl)
+        change v.VisibleAlong (Q ++ e :: T₀) at hvisv
+        obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp
+          ((Read.visibleAlong_append hrd _).mp hvisv).2
+        rw [hKv] at hd
+        cases hd
+  · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne hold hwo
+    have hq := Path.not_below_of_prefix_pwc hπ
+    have hpw := hpre hold ((EnvWrite.visiblePath_iff hw q hq).mp hvis) hcur₀ (hh ▸ hα)
+      (hP' ▸ hnp)
+    rw [hto']
+    exact hpw
+
+/-! ### The carry of a chain step -/
+
+/-- **The carry of a walk step rewriting the field `k` of its anchor along `Pw`** (the common part
+    of kinds (C) and (R) of R-WALKCARRY, `reports/bc3-inv-walkcarry.md` §1.1 column (C)):
+    `Env.fieldRewrite_carryO` with the field facts (subtyping, validity, linkage, anchors,
+    unreserved loans), the `frozen_kill_steps` and pin premises by
+    `Env.FrozenKillStepsPreWrap.chainAt` / `Env.EndPinPremises.chainAt` through the correspondence
+    of the mutable borrows (`hmc`), the payloads by the subtyping of the anchor.
+    `outer_revealed_covered`: along the walk tree of the field (`htree`) by
+    `Env.OuterRevealedCovered.walkF`, P37 (b) from `Env.WalkSpineOk`. -/
+theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {Pw : PathElems} {f' : Value}
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: Pw))
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
+      (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
+      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
+    (hmb : vs[k].MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
+      f'.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hsb : vs[k].SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
+      f'.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
+      (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
+    (hres : vs[k].ResKept f')
+    (htree : Nonempty {t : Value.WalkTreeF
+      (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) vs[k] f' // t.SpineGoodF Pw})
+    (hmc : Value.MbCorr vs[k] f' Pw)
+    (hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: Pw)) :
+    Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
+  have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
+      (Ω.update i out) := .base hl hwK rfl
+  have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
+    simp [Value.IsContentContainer]
+  have hKc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).childAt (.field k) =
+      some vs[k] := by simp [Value.childAt, hk]
+  have hwe : Write root (Q ++ [.field k]) f' out :=
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hwK
+  have horcF : (Ω.update i out).outFrames ≠ Ω.outFrames → (Ω.update i out).hidden = Ω.hidden →
+      Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω →
+      Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    obtain ⟨⟨t, ht⟩⟩ := htree
+    intro ho hh hK
+    refine Env.OuterRevealedCovered.walkF hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
+      hctK hKc hwe t (fun P' y hc hy hff a ha => ?_) (fun _ h => h) (fun a => by rw [hh]) hK
+    rcases ht P' y hc hy with h0 | ⟨S, hS⟩
+    · rw [h0] at ha
+      exact absurd ha (Finset.notMem_empty a)
+    · exact hspine (Env.curLen_le_of_outFrames_ne ho) (.field k :: P') S y
+        (by rw [hS]; rfl)
+        (Read.cons_iff.mpr ⟨vs[k], hKc, hy⟩)
+        ⟨by simp [Value.forgetSourceAt], fun c' hc' => by
+          rw [hKc, Option.some.injEq] at hc'
+          subst hc'
+          exact hff⟩ a ha
+  obtain ⟨hr, hcore, hto, hh, ha, hK, hFT⟩ := Env.fieldRewrite_carryO hinv hk hget hQ hrK hwK
+    hwfK hwfK' hsubf half hmb hsb hanc hres horcF
+  have hKv : ∀ e, (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).visibleChildAt e
+      = none := fun e => by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.visibleChildAt]
+  have hsubK := Value.WellFormed.raiseField_subtype hk hwfK hwfK' (BC.Subtype.refl' _)
+    (fun _ _ _ => BC.Compat.refl rfl) hsubf
+  exact ⟨hr, hcore,
+    hfks.chainAt hrE hwE (Value.toBC_wrapFoldedField k f') (Value.MbCorr.raiseField hk hmc) hK
+      hh ha
+      (fun P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
+        hcr P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS)))),
+    hto, hh, ha,
+    fun Γ₀ hvf => hvf.write_samePayloads hrE hwE (fun hm => hQ.var_not_mem hm)
+      (Call.subtype_varPayloads hsubK),
+    fun hpre => hpre.chainAt hrE hwE (Value.toBC_wrapFoldedField k f') hKv
+      (fun _ _ _ _ _ _ h => by cases h) hK hh ha, hFT⟩
+
+/-- **The carry of a chain** (kind (C) of R-WALKCARRY, `reports/bc3-inv-walkcarry.md` §1.1 column
+    (C)): `Env.fieldWalk_carry` with the field facts of the raise (subtyping, validity — W1 —,
+    linkage, anchors, unreserved loans, the correspondence of the mutable borrows
+    `Value.RaiseWrap.mbCorr`). `outer_revealed_covered`: along the raise's walk tree
+    (`Value.RaiseWrap.walkTreeF`, a VML leaf a fresh endpoint whose `ρ` is frozen or hidden,
+    `Env.WalkLeafVmlAt`; round 42, formerly the residue `walkChainVmlOrc`). -/
+theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    {L : Value → PathElems → Value.WrapLeaf → Prop} (h : Env.PostWalkStepC D Δ Γ Tr Ω Ω' L) :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', c, lf,
+    -, hlf, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁, hrw, hwR, hspine, rfl⟩ := h
+  have hwff := (hwfK.foldedField hk).1
+  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
+    Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true) hwff hrK₁ hwR hΛ'
+      fun Λ'' hΛ'' => hrw.subtype hD Λ'' ((Read.loanSet_subset hrK₁).trans (hΛ'.trans hΛ''))
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hAD₁ : ∀ R' y, Read K₁ R' y → PathElem.bot ∉ R' → ∀ Γa : BC.LftCtx, y.AnchorsDead Γa :=
+    fun R' y hy hb _ => Read.anchorsDead_of_binding hinv.hiddenWf hmem
+      (hrK.append ((Read.adtField_pwc hk).append (hrK₁.append hy)))
+      (by
+        intro hm
+        rcases List.mem_append.mp hm with hm | hm
+        · exact hQ.bot_not_mem' hm
+        · exact Value.LoanSpineAlong.botFree_field hR k hb hm)
+  obtain ⟨t₁⟩ := hrw.walkTreeF
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) fun ρ hρ a ha => by
+      subst hρ
+      simp only [Value.WrapLeaf.node, Value.hardInitLfts, Finset.mem_singleton] at ha
+      subst ha
+      exact (hlf a rfl).imp_right fun h => h.1
+  exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
+    (fun hmbf => hwR.mutBorrowLinked hmbf (hrw.mutBorrowLinked (hmbf.below hrK₁)))
+    (fun hsbf => hwR.sharedBorrowLinked hsbf (hrw.sharedBorrowLinked (hsbf.below hrK₁)))
+    (hwR.anchors_of_anchors hrK₁ (hrw.anchors hAD₁)) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
+    (Value.walkTree_writeAt_spineS ⟨t₁⟩ R hR hrK₁ hwR)
+    (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) hspine
+
+/-- **The carry of a de-reservation at the anchor** (kind (R), F6″ §9.3.1):
+    `Env.fieldWalk_carry` with the leaf's facts — the flip keeps the children, the validity, the
+    fold anchors and the unreserved loans, and its walk stops at the `RL(false)`, a
+    forgettability source with `RL(true)`'s hard initial lifetime `β₀`. -/
+theorem Env.PostWalkStepR.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepR D Δ Γ Tr Ω Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p, v_c, vis,
+    β₀, β, τ_f, τs_l, f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrc, hwP, hsub, hspine,
+    rfl⟩ := h
+  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
+    Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) (hwfK.foldedField hk).1
+      hrc hwP hΛ' fun Λ'' hΛ'' => hsub Λ'' (hΛ'.trans hΛ'')
+  obtain ⟨t⟩ := Value.walkTree_writeAt_spineS
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    Value.resFlip_walkTreeF P hP hrc hwP
+  rw [List.append_nil] at t
+  exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwP (Value.resFlip_allValid (hv.read hrc)))
+    (fun hmbf => hwP.mutBorrowLinked hmbf (Value.mutBorrowLinked_sameChildren
+      (fun e => Value.resFlip_childAt e) (fun _ _ _ _ _ _ h => by cases h) (hmbf.below hrc)))
+    (fun hsbf => hwP.sharedBorrowLinked hsbf (Value.sharedBorrowLinked_sameChildren
+      (fun e => Value.resFlip_childAt e) (fun _ _ _ _ _ h => by cases h) (hsbf.below hrc)))
+    (hwP.anchors_of_anchors hrc Value.resFlip_anchors)
+    (Write.resKept_of_kept hwP hrc Value.resFlip_resKept) ⟨t⟩
+    (Value.MbCorr.write hwP hrc
+      (Value.MbCorr.sameChildren (fun e => Value.resFlip_childAt e)
+        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h))
+      (List.append_nil _).symm) hspine
+
+/-- **The carry of an ARL wrap at the anchor** (kind (A), F6″ ARL-WRAP): `Env.fieldWalk_carry`
+    with the leaf's facts — the ARL's only child is the wrapped node, its anchors are its
+    content's, and its walk is `wrapARL`. -/
+theorem Env.PostWalkStepA.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepA D Δ Γ Tr Ω Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, α', β', τ_p', τ_c', X,
+    f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hsub, hvl, hspine, -, rfl⟩ := h
+  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
+    Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) (hwfK.foldedField hk).1
+      hrN hwP hΛ' fun Λ'' hΛ'' => hsub Λ'' (hΛ'.trans hΛ'')
+  obtain ⟨t⟩ := Value.walkTree_writeAt_spineS
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    (Value.arl_walkTreeF α' τ_p' τ_c' β' X N) P hP hrN hwP
+  rw [List.append_nil] at t
+  exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwP (Value.arl_allValid hvl (hv.read hrN)))
+    (fun hmbf => hwP.mutBorrowLinked hmbf (Value.MutBorrowLinked.arl_of_read hmbf hrN))
+    (fun hsbf => hwP.sharedBorrowLinked hsbf (Value.SharedBorrowLinked.arl_of_read hsbf hrN))
+    (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc => hc⟩)
+    (Write.resKept_of_kept hwP hrN fun r hr' => by simpa [Value.resFalseLoans] using hr') ⟨t⟩
+    (Value.MbCorr.write hwP hrN
+      (Value.MbCorr.leaf (e₀ := .loan) rfl
+        (fun e' x h => by
+          cases e' with
+          | loan => rfl
+          | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm) hspine
+
+/-- **The kinds of a walk step**: a ⊥ leaf at the anchor (B), a VML leaf at the anchor (V), a
+    chain (C), a de-reservation at the anchor (R, F6″) or an ARL wrap there (A, round 46). -/
+theorem Env.PostWalkStep.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
+    Env.PostWalkStepB D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepV D Δ Γ Tr Ω Ω' ∨
+      Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
+      Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
+    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h
+  cases hrw with
+  | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
+      refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
+        hcr.field hk, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrc, hwP, hforg, hcomp,
+        fun hge P'' S y hPS hy hff => hspine hge (.field _ :: P'') S y (by rw [hPS]; rfl)
+          (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hy⟩)
+          ⟨by simp [Value.forgetSourceAt], fun c' hc' => by
+            simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
+            subst hc'
+            exact hff⟩, rfl⟩
+  | leafVml hk _ _ _ hwfK hP hrN hwP _ hρ hforg hwfK' =>
+      refine .inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
+        hcr.field hk, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hρ, hforg, ?_,
+        fun hge P'' S y hPS hy hff => hspine hge (.field _ :: P'') S y (by rw [hPS]; rfl)
+          (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hy⟩)
+          ⟨by simp [Value.forgetSourceAt], fun c' hc' => by
+            simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
+            subst hc'
+            exact hff⟩, rfl⟩)
+      simpa [Env.WalkLeafOk] using hleaf
+  | leafRes hk _ _ _ hwfK hP hrc hwP hsub hwfK' =>
+      exact .inr (.inr (.inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _,
+        _, _, _, _, _, _, _, _, _, _, _, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrc, hwP, hsub,
+        hspine, rfl⟩)))
+  | leafArl hk _ _ _ hwfK hP hrN hwP hsub hvl hwfK' hN =>
+      exact .inr (.inr (.inr (.inr ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _,
+        _, _, _, _, _, _, _, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hsub, hvl,
+        hspine, hN, rfl⟩)))
+  | step hk _ _ _ hwfK hR hrK₁ hin hwR hwfK' =>
+      refine .inr (.inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, _, _,
+        _, _, c, lf, trivial, fun ρ hρ => ?_, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁, hin,
+        hwR, hspine, rfl⟩))
+      subst hρ
+      exact hleaf
+
+/-- **A walk step carries the FKS-free part of `sim_inv` and the pre-wrap `frozen_kill_steps`**
+    (`Env.PostWalkCarry`), by its kind (`Env.PostWalkStep.kinds`): a ⊥ leaf at the anchor's field
+    (`Env.PostWalkStepB.carry`), a VML leaf there (`Env.PostWalkStepV.carry`), a chain
+    (`Env.PostWalkStepC.carry`), a de-reservation there (`Env.PostWalkStepR.carry`) or an ARL
+    wrap there (`Env.PostWalkStepA.carry`). -/
+theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  rcases h.kinds with hB | hV | hC | hR | hA
+  · exact hB.carry hinv hfks
+  · exact hV.carry hinv hfks
+  · exact hC.carry hinv hfks
+  · exact hR.carry hinv hfks
+  · exact hA.carry hinv hfks
+
+/-- **The walk** carries `Env.PostWalkCarry` from its start to its end. -/
+theorem Env.postWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω_w : Env} (hwalk : Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω Ω_w)
+    (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) :
+    Env.PostWalkCarry D Δ Γ Ω Ω_w := by
+  induction hwalk with
+  | refl =>
+      exact ⟨.refl, hinv, hfks, rfl, rfl, rfl, fun _ h => h, id, Call.FrameTransport.refl _⟩
+  | tail _ hstep ih =>
+      obtain ⟨hr₁, hinv₁, hfks₁, ht₁, hh₁, ha₁, hv₁, hp₁, hF₁⟩ := ih
+      obtain ⟨hr₂, hinv₂, hfks₂, ht₂, hh₂, ha₂, hv₂, hp₂, hF₂⟩ := hstep.carry hinv₁ hfks₁
+      exact ⟨hr₁.trans hr₂, hinv₂, hfks₂, ht₂.trans ht₁, hh₂.trans hh₁, ha₂.trans ha₁,
+        fun Γ₀ h => hv₂ Γ₀ (hv₁ Γ₀ h), fun h => hp₂ (hp₁ h), hF₁.trans hF₂⟩
+
+end BorrowCheck.LLBCA
+
+end

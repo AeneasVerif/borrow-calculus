@@ -2,12 +2,15 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 import all BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
 
 @[expose] public section
 
@@ -44,12 +47,41 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     ((show Env.FrozenKillStepsHeld2 D Δ Γ (0 + 1) (Env.consAnon (.lit q lv) Ω) from
       h.frozenKillSteps2.real).of_consAnon rfl).consAnon_of_noMutBorrow rfl
       fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl
+  have hkS : Env.SimKitH D Δ Γ [.lit q lv] Ω := h.kitH
+  have hp3 : Env.SimKitP3 D Γ [.lit none lv'] Ω :=
+    h.kitP3_tuD.shift_tuD (fun a => by rw [hhid]) (fun p hp => (hanc7 p).mpr hp)
+      (.of_hardFree fun k v hk => by
+        cases k with
+        | zero =>
+            simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+            subst hk
+            exact Value.lit_not_hardLoanAt
+        | succ k => simp at hk)
+  have hks : Env.SimKitKS D Δ Γ [.lit none lv'] Ω :=
+    h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
+  have hhidS := h.hiddenWf.2.1
+  have hhid0 : (Env.consAnonList [] Ω).hidden = (Env.consAnonList [Value.lit q lv] Ω).hidden := by
+    simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
+  have hanc0 : ∀ p, p ∈ (Env.consAnonList [] Ω).anchors ↔
+      p ∈ (Env.consAnonList [Value.lit q lv] Ω).anchors := fun p => by
+    simp only [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]
+    simp
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   have hself := Env.selfrefFields_replace_lit (lv' := lv') ⟨hpin, hlinks, hfks⟩
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using
       wf_tail_loanFree hw (by simp [Value.loans]) (by simp [Value.hidden])
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ?_
+  -- route (K): pop the literal, push the new one (no mutable borrow, no hidden lifetime)
+  have hk0 : Env.SimKitH D Δ Γ [] Ω :=
+    hkS.popPlain rfl
+  have hkT : Env.SimKitH D Δ Γ [Value.lit none lv'] Ω :=
+    hk0.pushPlain rfl (fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl)
+      (.of_leaf (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h))
+      (Value.PmbAnchorsHidden.of_leafNode (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ _ h => by cases h))
+  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
+    (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
+      (by simp [Value.toBC, Literal.toBC, BC.Value.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
     id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
@@ -306,11 +338,14 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [List.mem_singleton] at hu
     subst hu
     refine Value.Pinned2In.of_children (fun _ _ _ _ _ _ h => by cases h) fun e c hc => ?_
-    cases e <;> simp [Value.childAt] at hc
-    subst hc
-    exact Value.Pinned2In.congr (hp2 _ (List.mem_singleton_self _))
-      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
-      (fun q => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+    cases e with
+    | deref =>
+        simp [Value.childAt] at hc
+        subst hc
+        exact Value.Pinned2In.congr (hp2 _ (List.mem_singleton_self _))
+          (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+          (fun q => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+    | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt] at hc
   have hheld : Env.HeldPinned Γ [Value.box v] Ω' := by
     have hh : (Env.consAnonList [Value.box v] Ω').hidden = (Env.consAnonList [v] Ω').hidden := by
       simp only [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
@@ -331,13 +366,55 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hf2 : Env.FrozenKillStepsHeld2 D Δ Γ 1 (Env.consAnon (.box v) Ω') :=
     (show Env.FrozenKillStepsHeld2 D Δ Γ 1 (Env.consAnon v Ω') from
       hi.frozenKillSteps2.real).consAnon_box
+  have hkV : Env.SimKitB D Δ Γ (Env.consAnon v Ω') := hi.kitB
+  have hhhV := hi.hiddenWfHeld
+  have hkhV : Env.SimKitH D Δ Γ [v] Ω' := hi.kitH
+  have hhB : ∀ a, a ∈ (Env.consAnonList [Value.box v] Ω').hidden ↔
+      a ∈ (Env.consAnonList [v] Ω').hidden := fun a => by
+    simp only [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
+  /- The boxed held value's loans are landed below its box (`Value.LandedAt.cons`). -/
+  have hp3 : Env.SimKitP3 D Γ [Value.box v] Ω' :=
+    hi.kitP3_tuD.shift_tuD hhB (fun p hp => (hanc7 p).mpr hp)
+      (.of_landed hhB (fun p hp => (hanc7 p).mpr hp) fun k w P α₀ hk hl hh => by
+        cases k with
+        | zero =>
+            simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+            subst hk
+            cases P with
+            | nil =>
+                rcases Value.LandSubjectAt.nil_cases hl with ⟨_, _, _, _, _, h⟩ |
+                    ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+                · cases h
+                · cases h
+                · cases h
+                · simp [Value.SoftNode] at h
+            | cons e P =>
+                obtain ⟨c, hc, hl'⟩ := Value.LandSubjectAt.cons_exists hl
+                cases e with
+                | deref =>
+                    simp only [Value.childAt, Option.some.injEq] at hc
+                    subst hc
+                    exact (hi.heldLoansLanded 0 v P α₀ rfl hl' hh).cons rfl fun _ => Iff.rfl
+                | _ => simp [Value.childAt] at hc
+        | succ k => simp at hk)
+  have hks : Env.SimKitKS D Δ Γ [Value.box v] Ω' := hi.kitKS_tuD.shift_tuD hhB hanc7
   obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
+  have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
+    hkV.wrapTop (e₀ := .deref) ⟨fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt, eq_comm],
+        rfl⟩ (fun _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun a => by simp [Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.anchors_consAnon, Value.anchorList, Value.folds])
+  /- The kit of the target (no bridge): the box wraps the held value (`Env.SimKitH.wrapHead_cE2`). -/
+  have hkhT : Env.SimKitH D Δ Γ [Value.box v] Ω' :=
+    hkhV.wrapHead_cE2 hkT
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
   have hhw' : Env.HiddenWf Γ (Env.consAnon (.box v) Ω') :=
     Env.HiddenWf.consAnon_congr (v := v) (by simpa [Env.consAnonList] using hhw)
       (by simp only [Value.hidden]) id
   refine ⟨Ω', .box v, .new rfl he rfl,
-    ⟨⟨?_, by
+    Env.SimInvariant.Base.toSimB ⟨⟨?_, by
       have hW : Env.hctx Γ (Env.consAnonList [v.box] Ω') = Env.hctx Γ (Env.consAnonList [v] Ω') :=
         id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
       simp only [hW]; exact @hanon,
@@ -357,7 +434,13 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa [Value.anchorList, Value.folds] using hpu)
         (fun _ h => h.1),
       Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf,
-      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩,
+      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hp3 := hp3) (hks := hks)
+      (hhh := hhhV.of_hidden
+        (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
+        (fun u hu a ha => ⟨v, List.mem_singleton_self _, by
+          simp only [List.mem_singleton] at hu
+          subst hu
+          simpa only [Value.toBC, BC.Value.lifetimes] using ha⟩)),
     hb, ?_, hout, ?_, hheld, hheld2⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hw
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList

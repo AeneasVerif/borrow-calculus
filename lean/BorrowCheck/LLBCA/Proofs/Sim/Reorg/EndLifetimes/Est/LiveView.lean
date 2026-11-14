@@ -44,11 +44,12 @@ theorem BCValueEndableSource.killStep_or_live {Δ : TyVarCtx} {Γ Γv : BC.LftCt
       (BCValueDeadBorrow.toKSDead
         (endable_live_deadBorrow hD ((BC.Subtype.wellFormedL_iff hD hs).mp hw.toL) htc he hl))
   · exact .inl (BC.Forgettable.mutBorrow_inv hD hw hf).1
-  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hforget, hwff, hvalf, hnef, rfl⟩ :=
+  · obtain ⟨T_b, Γd, hsh, αs, τs, Α_d, inside, f, hargs, hforget, hwff, hvalf, hnef, rfl⟩ :=
       hinst
     have htc := (hs.closed_iff hD).mp hτl
     exact BC.SubtypeTF.killStep_or_live hD hw _ (hs.toTransFreeRec hD hw hτl htc)
-      (BCValueDeadBorrow.toKSDead (instForgettable_deadBorrow hD hargs hforget hwff hvalf hnef))
+      (BCValueDeadBorrow.toKSDead
+        (instForgettable_deadBorrow hD hsh.nodup hsh.liveSub hargs hforget hwff hvalf hnef))
 
 /-- **The live-view kill-step below an anonymous root or an endable named current-frame root**:
     a mutable borrow there has its kill-step at its view in `Ξh`, or a live lifetime `b ≤ α`. -/

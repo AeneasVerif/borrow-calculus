@@ -45,7 +45,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
-    ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω₂ ∧
+    ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω₂ ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω₂ ∧
     Ω₂.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω₂) := by
   classical
@@ -233,7 +233,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
-    ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω₂ ∧
+    ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω₂ ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω₂ ∧
     Ω₂.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω₂) ∧
     Ω₂.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) := by
@@ -315,7 +315,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
             (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
         else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂ ∧
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω₂ ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω₂ ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω₂) ∧
       Ω₂.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) := by
@@ -400,7 +400,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
     (hinnerLoanPos : π_i.pos ≠ π_l.pos)
     (hinnerBorrowPos : π_i.pos ≠ π_b.pos) :
     ∃ Ω_n,
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_n ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω_n ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_n ∧
       Ω_n.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω_n) ∧
       Ω_n.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) ∧
@@ -459,7 +459,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
     (hinnerLoanPos : π_i.pos ≠ π_l.pos)
     (hinnerBorrowPos : π_i.pos ≠ π_b.pos) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       Ω'.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) ∧

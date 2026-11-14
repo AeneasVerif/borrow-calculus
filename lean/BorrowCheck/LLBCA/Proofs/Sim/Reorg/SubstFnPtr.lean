@@ -70,7 +70,9 @@ private theorem ofOpt_map_rename' (σ : Lifetime → Lifetime) (αs : List (Opti
       (αs.map (Option.map σ)).map BC.LftVar.ofOpt := by
   simp only [List.map_map]
   refine List.map_congr_left (fun a _ => ?_)
-  rcases a with _ | a <;> rfl
+  rcases a with _ | a
+  · rfl
+  · rfl
 
 /-- **An instantiated signature renames to an instantiated signature**, the bound
     lifetimes `γ⃗` becoming their images `γ⃗'`, provided `γ⃗'` is fresh for the renamed

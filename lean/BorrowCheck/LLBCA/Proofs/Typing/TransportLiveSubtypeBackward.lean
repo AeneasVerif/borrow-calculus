@@ -633,6 +633,9 @@ local macro "folds_kept_trivial" : tactic => `(tactic| (refine ⟨?_, ?_, ?_, ?_
   | exact Value.FoldsKept.of_target fun _ _ _ => trivial
   | exact Value.FoldsKept.of_target fun _ _ _ h => by cases h
   | exact fun _ _ _ _ _ _ h => h
+  | exact fun _ _ _ _ _ _ h => by
+      simp only [Value.FoldsOk] at h ⊢
+      exact h.change_alpha_inside
   | exact fun _ h => h
   | (intro r hr; simp only [Value.resFalseLoans, Values.resFalseLoans, List.mem_append,
       List.not_mem_nil, List.mem_cons, ite_true, ite_false, Bool.false_eq_true, or_false,

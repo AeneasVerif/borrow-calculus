@@ -13,9 +13,8 @@ Transport lemmas for `hidden_pinned` conjunct 2 (L7.2, `Env.HiddenPinned2`) and
 - against the real bodies (proved);
 - against the stage-7 aliases `Env.HiddenPinned2W` and `Env.AnchorsAcyclicW`.
 
-The alias lemmas hold under either body of the aliases. Under the `True` bodies the goal is
-`True`; after the flip S7d (`bodies7.diff`) the aliases unfold to the real bodies and the real
-lemmas apply. So the producers that use them survive the flip unchanged. Proof-only.
+The aliases are reducible to the real bodies, and `….ofReal` / `….real` are the identity, so the
+alias lemmas are the real lemmas. Proof-only.
 -/
 
 @[expose] public section
@@ -39,18 +38,25 @@ theorem Value.PinBlocks.mono {H H' : Lifetime → Prop} {w : Value} (hb : w.PinB
     fun ⟨η, hη, hη'⟩ => ⟨η, hη, hH η hη'⟩
   cases w with
   | resLoan res =>
-      cases res <;> simp only [Value.PinBlocks] at hb ⊢
-      all_goals exact hmono hb
-  | _ =>
+      cases res with
+      | false => simp only [Value.PinBlocks]
+      | true =>
+          simp only [Value.PinBlocks] at hb ⊢
+          exact hmono hb
+  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+      simp only [Value.PinBlocks]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
+  | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+  | activatedResLoan | box | adt | fnPtr | ifThenElse =>
       simp only [Value.PinBlocks] at hb ⊢
-      all_goals exact hmono hb
+      exact hmono hb
 
 /-- A reserved loan blocks pinning exactly when it is no longer reserved. -/
 @[simp] theorem Value.PinBlocks.resLoan_iff {H : Lifetime → Prop} {res : Bool} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool}
     {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
     (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).PinBlocks H ↔ res = false := by
-  cases res <;> simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  cases res with | false | true => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- Pinnability for fewer lifetimes: a path pinnable for `H'` is pinnable for every `H ⊆ H'`. -/
 theorem Value.PinnableAlong.mono {H H' : Lifetime → Prop} {v : Value} {P : PathElems}
@@ -61,11 +67,18 @@ theorem Value.PinnableAlong.mono {H H' : Lifetime → Prop} {v : Value} {P : Pat
     intro w hb
     cases w with
     | resLoan res =>
-        cases res <;> simp only [Value.PinBlocks] at hb ⊢
-        all_goals exact hmono hb
-    | _ =>
+        cases res with
+        | false => simp only [Value.PinBlocks]
+        | true =>
+            simp only [Value.PinBlocks] at hb ⊢
+            exact hmono hb
+    | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+        simp only [Value.PinBlocks]
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
+    | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+    | activatedResLoan | box | adt | fnPtr | ifThenElse =>
         simp only [Value.PinBlocks] at hb ⊢
-        all_goals exact hmono hb
+        exact hmono hb
   exact fun P₁ e P₂ w hP hr hb => h P₁ e P₂ w hP hr (key w hb)
 
 /-- **L7.2 for an environment whose named bindings are named bindings of a source satisfying it**,
@@ -203,7 +216,7 @@ theorem Value.not_read_mutBorrow_bot {τ : BC.Value} {P : PathElems} {ℓ : Loan
   | nil => cases Read.det h (.base rfl rfl)
   | cons e P =>
       obtain ⟨c, hc, -⟩ := Read.cons_iff.mp h
-      cases e <;> simp [Value.childAt] at hc
+      cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- A named binding of an update by a value holding no mutable borrow is a named binding of the
     source, or holds no mutable borrow. -/
@@ -242,18 +255,28 @@ theorem Env.AnchorsAcyclicW.stack {held held' : List Value} {Ω : Env}
     pinning. -/
 theorem Write.pinBlocks_iff {old nt r : Value} {e : PathElem} {S : PathElems}
     {H : Lifetime → Prop} (h : Write old (e :: S) nt r) : r.PinBlocks H ↔ old.PinBlocks H := by
-  cases h <;> subst_vars <;>
-    first
-    | exact absurd ‹e :: S = []› (List.cons_ne_nil _ _)
-    | simp only [Value.PinBlocks.resLoan_iff]
-    | simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  cases h with
+  | base =>
+      subst_vars
+      exact absurd ‹e :: S = []› (List.cons_ne_nil _ _)
+  | resLoan =>
+      subst_vars
+      simp only [Value.PinBlocks.resLoan_iff]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+  | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
+  | fieldTuple | fieldAdt | ifThenElse =>
+      subst_vars
+      simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- A write below a mutable borrow keeps it a mutable borrow with the same fields. -/
 theorem Write.eq_mutBorrow {old nt : Value} {e : PathElem} {S : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
     (h : Write old (e :: S) nt (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w₀, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
-  cases h <;> simp_all
+  cases h with
+  | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+  | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | fieldTuple | fieldAdt | ifThenElse => simp_all
 
 /-- **A pinnable mutable borrow after a write of a value holding none** was a pinnable mutable
     borrow with the same initial lifetime before it, for fewer pinning lifetimes. -/

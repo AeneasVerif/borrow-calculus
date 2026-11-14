@@ -87,18 +87,30 @@ theorem Value.forgetBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt e
     (hf : y.forgetChildAt e = none) : (∃ name, y = .var name c) ∨ y.IsTypedContainer := by
   cases y with
   | var name v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | var => ?_
+      simp [Value.childAt] at hc
       exact .inl ⟨name, by rw [hc]⟩
   | adt T n cons αs τs vs ηs ζ φ =>
       right
       cases ζ with
       | none =>
-          cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.childAt, Value.forgetChildAt]
       | some z => exact .inr rfl
   | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => exact .inr trivial
   | bot o τ =>
-      cases o <;> cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
-  | _ => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp_all [Value.childAt, Value.forgetChildAt]
+  | _ =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.childAt, Value.forgetChildAt]
 
 theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt e = some c)
     (hv : y.visibleChildAt e = none) :
@@ -109,37 +121,63 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
       (∃ τ, y = .bot (some c) τ) := by
   cases y with
   | var name v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | var => ?_
+      simp [Value.childAt] at hc
       exact .inl ⟨name, by rw [hc]⟩
   | adt T n cons αs τs vs ηs ζ φ =>
       cases cons with
       | false => exact .inr (.inl (.inl rfl))
-      | true => cases e <;> simp_all [Value.childAt, Value.visibleChildAt]
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.childAt, Value.visibleChildAt]
   | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
       exact .inr (.inl trivial)
   | virtualMutLoan α₀ α v τ_f τs =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | loan => ?_
+      simp [Value.childAt] at hc
       subst hc
       exact .inr (.inr (.inl ⟨_, _, _, _, rfl⟩))
   | resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       cases res with
-      | true => cases e <;> simp_all [Value.childAt, Value.visibleChildAt]
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.childAt, Value.visibleChildAt]
       | false =>
-          cases e <;> simp [Value.childAt] at hc
+          cases e with
+          | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+          | loan => ?_
+          simp [Value.childAt] at hc
           subst hc
           exact .inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, rfl⟩)))
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | loan => ?_
+      simp [Value.childAt] at hc
       subst hc
       exact .inr (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, rfl⟩))))
   | bot o τ =>
       cases o with
-      | none => cases e <;> simp [Value.childAt] at hc
+      | none =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
       | some v =>
-          cases e <;> simp [Value.childAt] at hc
+          cases e with
+          | deref | loan | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+          | bot => ?_
+          simp [Value.childAt] at hc
           subst hc
           exact .inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))
-  | _ => cases e <;> simp_all [Value.childAt, Value.visibleChildAt]
+  | _ =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.childAt, Value.visibleChildAt]
 
 /-- The children forgettability does not reach, in detail. -/
 theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt e = some c)
@@ -151,23 +189,42 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
         y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ e = .cycle) := by
   cases y with
   | var name v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | var => ?_
+      simp [Value.childAt] at hc
       exact .inl ⟨name, by rw [hc]⟩
   | adt T n cons αs τs vs ηs ζ φ =>
       cases ζ with
-      | none => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+      | none =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.childAt, Value.forgetChildAt]
       | some z => exact .inr (.inl ⟨T, n, cons, αs, τs, vs, ηs, z, φ, rfl⟩)
   | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | deref => ?_
+      simp [Value.childAt] at hc
       subst hc
       exact .inr (.inr (.inl ⟨ℓ, α₀, β_c, τ_p_0, τ_p, τ_c, rfl, rfl⟩))
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      cases e <;> simp [Value.childAt] at hc
+      cases e with
+      | deref | loan | bot | var | field | ifThenElse => simp [Value.childAt] at hc
+      | cycle => ?_
+      simp [Value.childAt] at hc
       subst hc
       exact .inr (.inr (.inr ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩))
   | bot o τ =>
-      cases o <;> cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
-  | _ => cases e <;> simp_all [Value.childAt, Value.forgetChildAt]
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp_all [Value.childAt, Value.forgetChildAt]
+  | _ =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.childAt, Value.forgetChildAt]
 
 /-- `Read.forgetAlong_cover`, recording that the prefix follows forgettability steps. -/
 theorem Read.forgetAlong_cover' : ∀ {P : PathElems} {v x : Value}, Read v P x →
@@ -204,32 +261,6 @@ theorem Forgettable.forgetAlong_read {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
       obtain ⟨Α'', inside', hfd⟩ := hf.forgetChild hd hwf hlive
       exact Forgettable.forgetAlong_read hD hfd (hwf.read_at hr1)
         (fun η hη => hlive η (hr1.hidden_subset η hη)) hdQ hrd
-
-theorem Forgettable.pinnedMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
-    (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v)) :
-    BC.Forgettable D Δ.toBC K ∅ true τ_c := by
-  generalize hy : Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v = y at h
-  cases h with
-  | pinnedMutBorrow ht _ hbc =>
-      rw [← hy] at ht
-      cases ht
-      exact hbc.change_alpha_inside
-  | _ => subst_vars; simp_all
-
-theorem Forgettable.cyclicMutBorrow_bc {Δ : TyVarCtx} {K : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
-    (h : Forgettable D Δ K Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
-    BC.Forgettable D Δ.toBC K ∅ true τ_c := by
-  generalize hy : Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v = y at h
-  cases h with
-  | cyclicMutBorrow ht _ hbc =>
-      rw [← hy] at ht
-      cases ht
-      exact hbc.change_alpha_inside
-  | _ => subst_vars; simp_all
 
 /-- **Where the forgettability of a value comes from** (proof-only;
     `reports/bc3-hcs-design-v17.md` R14.2): LLBCα forgettability, or a BC view below a forgettable
@@ -270,10 +301,8 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
             ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
         · exact absurd rfl (hnv name)
         · exact absurd rfl (hna T n cons αs τs υs ηs z φ)
-        · obtain ⟨-, -, hty', -⟩ := hwf
-          exact .inr ⟨τ_c, hf.pinnedMutBorrow_bc, hty'⟩
-        · obtain ⟨-, -, hty', -⟩ := hwf
-          exact .inr ⟨τ_c, hf.cyclicMutBorrow_bc, hty'⟩
+        · exact .inl ⟨∅, true, hf.pinnedMutBorrow_content⟩
+        · exact .inl ⟨∅, true, hf.cyclicMutBorrow_content⟩
   · have hbc := BC.Forgettable.of_subtypeRecCS hty hfτ
     cases hfs : y.forgetSourceAt e
     case some d' =>

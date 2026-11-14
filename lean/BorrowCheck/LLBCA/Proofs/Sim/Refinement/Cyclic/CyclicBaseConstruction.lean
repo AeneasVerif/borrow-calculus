@@ -278,7 +278,10 @@ theorem Write.rebase_cyclicBase_forgettable
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | pinnedMutBorrow hv hsub hforg => cases hv; exact .pinnedMutBorrow rfl hsub hforg
+      | pinnedMutBorrow hv hsub hforg =>
+          cases hv
+          exact .pinnedMutBorrow rfl hsub (ih (hread.after_child rfl) hs hsource.2.2.2.1
+            htarget.2.2.2.1 (by simpa only [Value.hidden] using hhid) hforg rfl)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -320,7 +323,10 @@ theorem Write.rebase_cyclicBase_forgettable
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | cyclicMutBorrow hv ht hf => cases hv; exact .cyclicMutBorrow rfl ht hf
+      | cyclicMutBorrow hv ht hf =>
+          cases hv
+          exact .cyclicMutBorrow rfl ht (ih (hread.after_child rfl) hs hsource.2.2.2.1
+            htarget.2.2.2.1 (by simpa only [Value.hidden] using hhid) hf rfl)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv

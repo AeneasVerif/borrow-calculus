@@ -134,7 +134,9 @@ theorem Write.hardInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     (h : Write y (e :: S) nv x) : x.hardInitLfts = y.hardInitLfts := by
   cases h with
   | base hP _ => cases hP
-  | _ => simp_all [Value.hardInitLfts]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.hardInitLfts]
 
 /-- A write strictly below a node keeps it a typed container or not. -/
 theorem Write.isContentContainer_cons {y nv x : Value} {e : PathElem} {S : PathElems}
@@ -143,8 +145,10 @@ theorem Write.isContentContainer_cons {y nv x : Value} {e : PathElem} {S : PathE
   | base hP _ => cases hP
   | @fieldAdt _ _ _ _ _ _ _ cons =>
       subst_vars
-      cases cons with | _ => simp only [Value.IsContentContainer]
-  | _ => simp_all [Value.IsContentContainer]
+      cases cons with | false | true => simp only [Value.IsContentContainer]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | fieldTuple | ifThenElse => simp_all [Value.IsContentContainer]
 
 /-- A write strictly below a node keeps its forgettability sources. -/
 theorem Write.forgetSourceAt_none_cons {y nv x : Value} {e : PathElem} {S : PathElems}
@@ -154,8 +158,14 @@ theorem Write.forgetSourceAt_none_cons {y nv x : Value} {e : PathElem} {S : Path
   | base hP _ => cases hP
   | @resLoan _ _ _ _ _ res _ _ _ _ _ _ _ _ _ _ _ hv _ hout _ =>
       subst hv hout
-      cases res with | _ => cases e' with | _ => simp [Value.forgetSourceAt]
-  | _ => subst_vars; cases e' with | _ => simp [Value.forgetSourceAt]
+      cases res with
+      | false | true =>
+          cases e' with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.forgetSourceAt]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
+    | fieldTuple | fieldAdt | ifThenElse =>
+      subst_vars; cases e' with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.forgetSourceAt]
 
 /-- A write strictly below a mutable borrow leaves a mutable borrow. -/
 theorem Write.mutBorrow_cons {y nv x : Value} {e : PathElem} {S : PathElems}

@@ -17,6 +17,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHTransports
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
 
 @[expose] public section
 
@@ -959,7 +963,70 @@ theorem assign_sim_realization_core_of_namespace
                         hcons.2 hreadBorrow.pushAnon_to_consAnon
                       exact ⟨π_l, vis, β_l, f, fs, c,
                         hloan.consAnon_to_pushAnon, hpre⟩
-                  refine Env.SimInvariant.PreFlip.toSimV (hvf := by
+                  have hp2T := hpin2 hinv₁ hQ₁ hlook_dest hread_dest.toRead hwrite_new
+                  have hkT : Env.SimKitB D Δ Γ
+                      (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)) :=
+                    Env.SimKitB.swapPlace (Ω := Ω₁) (π := ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+                      hinv₁.kitB
+                      (.base hlook_dest hread_dest.toRead) (EnvWrite.base hlook_new hwrite_new rfl)
+                      hvisDest
+                      (Env.mem_hidden_swap hlook_dest hread_dest.toRead hwrite_new)
+                      (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon]
+                        exact (h.flatMap_right _).mem_iff)
+                  have hdoT : Env.OuterProtForms D Δ Γ
+                      (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)) :=
+                    Env.OuterProtForms.of_outFrames (Ω := Env.consAnonList [v_rv] Ω₁)
+                      hinv₁.outerProtForms
+                      (by
+                        change ((Ω₁.update i_l out_new).pushAnon v_dest).curFrame.bindings.length =
+                          (Env.consAnon v_rv Ω₁).curFrame.bindings.length
+                        simp [Env.curFrame_bindings_length_update])
+                      (by
+                        change ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames.bindings =
+                          (Env.consAnonList [v_rv] Ω₁).outFrames.bindings
+                        rw [Env.outFrames_consAnonList]
+                        have h1 : ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames =
+                            (Ω₁.update i_l out_new).outFrames :=
+                          Env.outFrames_consAnonList [v_dest] _
+                        rw [h1]
+                        exact Env.outFrames_write_place
+                          (.base hfind hlook_dest hpe) hclosed₁.tail_consAnon
+                          (EnvWrite.base hlook_new hwrite_new rfl))
+                      (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
+                      (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
+                        exact (h.flatMap_right _).mem_iff)
+                  have hoFE :
+                      (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)).outFrames =
+                        (Env.consAnonList [v_rv] Ω₁).outFrames := by
+                    change ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames = _
+                    rw [Env.outFrames_consAnonList]
+                    have h1 : ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames =
+                        (Ω₁.update i_l out_new).outFrames :=
+                      Env.outFrames_consAnonList [v_dest] _
+                    rw [h1]
+                    exact Env.outFrames_write_place_env
+                      (.base hfind hlook_dest hpe) hclosed₁.tail_consAnon
+                      (EnvWrite.base hlook_new hwrite_new rfl)
+                  have hksT : Env.SimKitKS D Δ Γ [] ((Ω₁.update i_l out_new).pushAnon v_dest) :=
+                    Env.SimKitKS.of_outFramesB hinv₁ (congrArg Env.bindings hoFE)
+                      (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
+                      (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
+                        exact (h.flatMap_right _).mem_iff)
+                  refine Env.SimInvariant.PreFlip.toSimO (hk := hkT) (hdo := hdoT)
+                    (hks := hksT) (hhl := .nil D _)
+                    (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)
                       (BC.PathElems.var_not_mem_toLLBCA _) hvf₁.top
@@ -1029,7 +1096,7 @@ theorem assign_sim_realization_core_of_namespace
                         rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]) hW,
                     Env.AnchorsContained.assign hinv₁.anchorsContained hinv₁.hiddenWf hlook_dest
                       hread_dest.toRead hwrite_new,
-                      hpin2 hinv₁ hQ₁ hlook_dest hread_dest.toRead hwrite_new,
+                      hp2T,
                       hinv₁.anchorsAcyclic.of_folds_subset fun f hf => by
                         have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                         have e1 : ((Ω₁.update i_l out_new).pushAnon v_dest).folds =

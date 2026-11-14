@@ -132,32 +132,32 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | deadShrBorrow hr hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).1
       exact leafR hr hw (fun _ => by
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | shrBorrowKeep hr hd _ hw =>
       exact leafR hr hw (fun _ => by
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | shrBorrowKill hr hd hw =>
       have hle := (Env.wellFormed_read_at hwfb hr hwf.declsWf).1
       exact leafR hr hw (fun _ => by
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe (BC.LftDead.leDead hd hle)) (.refl rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | @shrLoan π vis ℓ α v hr _ hw =>
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           cases vis with
           | true =>
@@ -165,10 +165,10 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
               exact .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
           | false => simp only [Value.toBC]; exact .refl rfl
   | mutBorrowKeep hr hd _ hw =>
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-          (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+          (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
         (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
         (by simp [Value.hardInitLfts]) (fun h => absurd rfl (h _ _ _ _ _ _)) fun _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
@@ -183,7 +183,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.refl rfl) (.refl rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
-            (fun e => by cases e <;> rfl)))
+            (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
         (hfnd (hold (by simp [Value.initLfts])) hα₀).elim
       have hs₀ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
@@ -194,7 +194,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
       exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
-          (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀))
@@ -205,12 +205,12 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have h₁ := horc.envWrite hF hC hb hw₀ fun root root' hlk hrd hwr _ _ => by
         by_cases hvis : root.VisibleAlong π_b.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
-            ⟨by simp [Value.IsContentContainer], fun e => by cases e <;> rfl⟩
+            ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
         · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
               simp only [Value.toBC]
               exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
-              (fun e => by cases e <;> rfl)))
+              (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
           simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
@@ -225,7 +225,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
       exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
-          (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd))
@@ -236,12 +236,12 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have h₁ := horc.envWrite hF hC hb hw₀ fun root root' hlk hrd hwr _ _ => by
         by_cases hvis : root.VisibleAlong π_b.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
-            ⟨by simp [Value.IsContentContainer], fun e => by cases e <;> rfl⟩
+            ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
         · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
-              (fun e => by cases e <;> rfl)))
+              (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
           simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
@@ -275,7 +275,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
                 simp [Value.mutBorrowId] at hid
             | cons e S' =>
                 obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hS'
-                cases e <;> simp [Value.childAt] at hd
+                cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt] at hd
           · cases S' with
             | nil => exact hS'ne rfl
             | cons e₁ S' =>
@@ -292,7 +292,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_cyclicMutLoan_le hseq.toBC_latest
       exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
-          (fun e => by cases e <;> rfl) (by simp [Value.IsContentContainer])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobC) hleW
   | virtualMutLoan hl hd hsplit _ _ hseq hw =>
@@ -319,13 +319,21 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       refine h.cyclicConvert hlk hrd hwr (.inl fun x r hm hr'' hvis => ?_)
         (hrd.append (Read.cons_iff.mpr ⟨v_c, rfl, hcv⟩)) hwi
         (hth.lftLe (lftLe_of_live_or_dead hsplit)) (.derefMutBorrow rfl rfl rfl (.base rfl rfl))
-        rfl rfl (fun e d hd' => by cases e <;> simp [Value.childAt] at hd' ⊢; exact hd'.symm) rfl
+        rfl rfl (fun e d hd' => by
+          cases e with
+          | cycle =>
+              simp [Value.childAt] at hd' ⊢
+              exact hd'.symm
+          | deref | loan | bot | var | field | ifThenElse => simp [Value.childAt] at hd' ⊢) rfl
         (by simp [Value.hardInitLfts]) (fun Α => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (.refl rfl))
       have hm₀ := Env.mem_outFrames_of_iterate k hm
-      rcases hr'' with hr'' | hr'' <;>
-        exact hfnd ((Finset.union_subset_union (hr''.toBC_lifetimes_subset hvis)
+      rcases hr'' with hr'' | hr''
+      · exact hfnd ((Finset.union_subset_union (hr''.toBC_lifetimes_subset hvis)
+          (hr''.initLfts_subset hvis)).trans (hF x r hm₀)
+          (Finset.mem_union_right _ (by simp [Value.initLfts]))) hα₀
+      · exact hfnd ((Finset.union_subset_union (hr''.toBC_lifetimes_subset hvis)
           (hr''.initLfts_subset hvis)).trans (hF x r hm₀)
           (Finset.mem_union_right _ (by simp [Value.initLfts]))) hα₀
   | @pinnedMutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hb hl
@@ -343,33 +351,38 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         (.inr ⟨by simp [Value.IsContentContainer], by simp [Value.IsContentContainer]⟩)
         (hrd.append (Read.cons_iff.mpr ⟨v_c, rfl, hcv⟩)) hwi
         (hth.lftLe (lftLe_of_live_or_dead hsplit)) (.pinnedMutBorrow rfl rfl rfl (.base rfl rfl))
-        rfl rfl (fun e d hd' => by cases e <;> simp [Value.childAt] at hd' ⊢; exact hd'.symm) rfl
+        rfl rfl (fun e d hd' => by
+          cases e with
+          | cycle =>
+              simp [Value.childAt] at hd' ⊢
+              exact hd'.symm
+          | deref | loan | bot | var | field | ifThenElse => simp [Value.childAt] at hd' ⊢) rfl
         (by simp [Value.hardInitLfts]) (fun Α => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.refl rfl) (.refl rfl))
   | fakeMutLoan hr _ hw =>
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
           exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
   | cyclicMutBorrowKeep hr hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.1
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
   | pinnedMutBorrowReset hr _ hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.2.2.2.2.2
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
@@ -381,7 +394,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
               exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
           | false => simp only [Value.toBC]; exact .refl rfl)
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | @resBorrowKeep π res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs hr hd _ hw =>
       exact leafR hr hw (fun _ => by
           cases res with
@@ -389,14 +402,14 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
               simp only [Value.toBC]
               exact .resBorrow (α := some α) (α' := some α) (β := none) (β' := β)
                 (τ_p := latestFuture τ_p τs) (τ'_p := latestFuture τ_p τs) (τ_f := τ_f)
-                (τ'_f := τ_f) rfl (by cases β <;> rfl) (.refl rfl) (.deadLe hd)
+                (τ'_f := τ_f) rfl (by cases β with | none | some => rfl) (.refl rfl) (.deadLe hd)
                 (.refl rfl) (.refl rfl)
           | false =>
               simp only [Value.toBC]
               exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
-            (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+            (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
       hl hb hd hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
@@ -405,21 +418,55 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => hfnd
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
         refine horc.write_cover hlk hrd hwr hP (fun Α => ?_) ?_
-        · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.toBC] <;> exact .refl rfl
+        · cases res_l with
+          | false | true =>
+              cases vis with
+              | false | true =>
+                  cases β_l with
+                  | none | some =>
+                      simp [Value.toBC]
+                      exact .refl rfl
         · cases res_l with
           | true =>
               exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
                 (by simp [Value.hardInitLfts]) (hdnf hd)
           | false =>
               refine hnew_of_hardWithin (fun _ _ _ _ _ _ hne => by cases hne) ?_
-              cases vis <;> cases β_l <;>
-                simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
-                  Option.isNone_none, Option.isSome_none, Option.isNone_some, Option.isSome_some,
-                  Option.getD_none, Option.getD_some] <;>
-                exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
-                  cases e <;> simp [Value.childAt] at hc <;> subst hc <;>
-                    exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
-                      cases e <;> simp [Value.childAt] at hc
+              cases vis with
+              | false =>
+                  cases β_l with
+                  | none | some =>
+                      simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
+                        Option.isNone_none, Option.isSome_none, Option.isNone_some,
+                        Option.isSome_some, Option.getD_none, Option.getD_some]
+                      exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
+                        cases e with
+                        | deref | loan | cycle | bot | var | field | ifThenElse =>
+                            simp [Value.childAt] at hc
+              | true =>
+                  cases β_l with
+                  | none =>
+                      simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
+                        Option.isNone_none, Option.isSome_none, Option.getD_none]
+                      exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
+                        cases e with
+                        | loan =>
+                            simp only [Value.childAt, Option.some.injEq] at hc
+                            subst hc
+                            exact .of_children (by simp [Value.hardInitLfts]) rfl
+                              fun e c hc _ => by
+                                cases e with
+                                | deref | loan | cycle | bot | var | field | ifThenElse =>
+                                    simp [Value.childAt] at hc
+                        | deref | cycle | bot | var | field | ifThenElse =>
+                            simp [Value.childAt] at hc
+                  | some =>
+                      simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
+                        Option.isNone_some, Option.isSome_some, Option.getD_some]
+                      exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
+                        cases e with
+                        | deref | loan | cycle | bot | var | field | ifThenElse =>
+                            simp [Value.childAt] at hc
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₀ fun _ _ hold _ =>
         (hfnd (hold (by simp [Value.initLfts])) hd).elim
       obtain ⟨heq₀, hno₀⟩ := Value.resActivate_loan
@@ -450,11 +497,15 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have h₁ := horc.envWrite hF hC hl hw₀ fun root root' hlk hrd hwr _ _ => by
         by_cases hvis : root.VisibleAlong π_l.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
-            ⟨by simp [Value.IsContentContainer], fun e => by cases e <;> rfl⟩
+            ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
         · exact horc.write_cover hlk hrd hwr hvis
-            (fun Α => by cases vis <;> simp only [Value.toBC] <;> exact .refl rfl)
+            (fun Α => by
+              cases vis with
+              | false | true =>
+                  simp only [Value.toBC]
+                  exact .refl rfl)
             (hnew_of_hardWithin (fun _ _ _ _ _ _ hne => by cases hne)
-              (.of_leaf (by simp [Value.hardInitLfts]) rfl (fun e => by cases e <;> rfl)))
+              (.of_leaf (by simp [Value.hardInitLfts]) rfl (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₀ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
           cases vis with
@@ -486,7 +537,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       exact Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
           h.envWrite_hardIn hr' hw' (fun _ => .refl Value.cyclicResLoan_mutLoan)
             (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
-              (by simp [Value.IsContentContainer]) (fun e => by cases e <;> rfl))
+              (by simp [Value.IsContentContainer]) (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl))
             (fun _ _ _ _ _ _ h => by cases h))
           ((hw₀.read_disjoint hdisj).mpr hb) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobB) hleW
@@ -505,36 +556,40 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
           exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
-            (fun e => by cases e <;> rfl)) (fun _ _ _ _ _ _ h => by cases h)
+            (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)) (fun _ _ _ _ _ _ h => by cases h)
   | activatedResBorrow hr hα hβ hw =>
       subst hα hβ
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
           exact .resBorrow rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).1
             (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
             (.refl rfl) (.refl rfl)
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr hd _ hw =>
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> cases res <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => cases res with | false | true => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> cases res <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => cases res with | false | true => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           cases res with
-          | false => cases vis <;> simp only [Value.toBC] <;> exact .refl rfl
+          | false =>
+              cases vis with
+              | false | true =>
+                  simp only [Value.toBC]
+                  exact .refl rfl
           | true =>
               simp only [Value.toBC]
               exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl)
                 (.refl rfl)
   | activatedResLoan hr hα hβ hw =>
       subst hα hβ
-      exact swapR hr hw (fun e => by cases e <;> rfl)
-            (fun e c => by cases e <;> simp [Value.visibleChildAt])
+      exact swapR hr hw (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+            (fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt])
           (by simp [Value.IsContentContainer])
-          (fun e => by cases e <;> simp [Value.forgetSourceAt])
+          (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt])
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
           exact .resLoan rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
@@ -542,7 +597,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
             (.refl rfl) (.refl rfl) (.refl rfl)
   | enlargeCyclicSets he =>
       exact (Env.KillCarry.of_cyclicSetsEq (D := D) (Δ := Δ) (L := L) (Φ := fun _ => ∅) (Ξ := Ξ)
-        he.cyclicSetsEq).reveal
+        he.cyclicSetsEq).reveal.mono fun _ a ha => Finset.mem_sdiff.mpr ⟨ha, Finset.notMem_empty a⟩
 
 /-- **The carried covers across a checked cleanup run** (`RevealCarry.endStep` over the run), in
     the run's context `Env.hctx (Γs.killSet Alpha) Ω`: the run cover of each step is the previous

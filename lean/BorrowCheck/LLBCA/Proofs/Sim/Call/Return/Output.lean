@@ -1,12 +1,18 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Cleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryKit
 
 @[expose] public section
 
@@ -178,14 +184,24 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
     hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
   obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hresk
-  have hinv' := hb.simInvariant_of_sim_resOn hwf.declsWf hinv hhid' hval hhw'
+  /- `outer_prot_forms` at the target: the rewritten binding is of the current frame, so the outer
+     frames are unchanged (w2's `…_resOnO`, `reports/bc3-w2-r21.md` Part 3.3) -/
+  have hdo : Env.OuterProtForms D Δ Γ (Ω.update i out) :=
+    Env.OuterProtForms.of_outerSame
+      (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
+      (Env.curFrame_bindings_length_update Ω i out)
+      (fun j hj => hrest j fun hm => by
+        rw [Finset.mem_singleton.mp hm] at hj
+        omega)
+      (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
+  have hinv' := hb.simInvariant_of_sim_resOnO hwf.declsWf hinv hhid' hval hhw'
     (fun x v' hp => ⟨v', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp, subset_rfl⟩)
     (Env.curFrame_bindings_length_update Ω i out)
     (Env.OuterRevealedCovered.envWrite_of_lt_hctx (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
       (.base hlook (.base rfl rfl) rfl) hi (fun a => by
         simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i out)
-      fun j hj => (Finset.mem_singleton.mp hj) ▸ hi)
+      fun j hj => (Finset.mem_singleton.mp hj) ▸ hi) hdo
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -215,6 +231,61 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi⟩ :=
     widen_named_root_resolved hinv hlookup hsub hvalid
   exact ⟨i, j, old, out, Ω', hg, hp, ht, hs, ht', hw, he, hi⟩
+
+/-- **The promise kit after moving a named binding of the current frame out to the held stack**
+    (K11″ K-KIT, the return's output move): the binding becomes `⊥` (no mutable borrow), the other
+    named bindings stay, outside the current frame if they were; the moved value's promises are
+    those of the named binding (hidden subjects); the hidden lifetimes and anchor pairs are kept. -/
+theorem Env.SimKitPL.moveOut_pk {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String}
+    {out : Value} {τ : BC.Value} (h : Env.PromiseLandedInv D Γ (Env.consAnonList [] Ω))
+    (hb : Ω.bindings[i]? = some (.named x, out))
+    (hH : ∀ a, a ∈ (Env.consAnonList [out] (Ω.update i (.bot none τ))).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Env.consAnonList [out] (Ω.update i (.bot none τ))).anchors ↔
+      p ∈ Ω.anchors) :
+    Env.SimKitPL D Γ [out] (Ω.update i (.bot none τ)) := by
+  have hC : ∀ a, Env.chain (Env.consAnonList [] Ω) a ⊆
+      Env.chain (Env.consAnonList [out] (Ω.update i (.bot none τ))) a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbu := Env.bindings_update Ω i (.bot none τ) hb
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hb).1
+  refine ⟨fun j y root S ℓ α₀ α τ_p_0 τ_p w X a hbj hr hsub hexp hl ha => ?_,
+    fun k v S ℓ α₀ α τ_p_0 τ_p w X a hk hr hsub hexp hl ha => ?_⟩
+  · cases j with
+    | zero => simp [Env.consAnonList, Env.bindings_consAnon] at hbj
+    | succ j =>
+        simp only [Env.consAnonList, Env.bindings_consAnon, List.getElem?_cons_succ, hbu] at hbj
+        by_cases hji : j = i
+        · subst hji
+          rw [List.getElem?_set_self hlt] at hbj
+          simp only [Option.some.injEq, Prod.mk.injEq] at hbj
+          obtain ⟨-, rfl⟩ := hbj
+          exact absurd hr Read.bot_none_not_mutBorrow_pk
+        · rw [List.getElem?_set_ne (Ne.symm hji)] at hbj
+          refine (h j y root S ℓ α₀ α τ_p_0 τ_p w X a hbj hr ?_ hexp hl ?_).of_chain (hC a)
+          · rcases hsub with (hh | ⟨b, hbα, hbh⟩) | ⟨hj, h'⟩
+            · exact .inl (.inl ((hH _).mp hh))
+            · exact .inl (.inr ⟨b, hbα, (hH _).mp hbh⟩)
+            · refine .inr ⟨?_, h'⟩
+              simp only [Env.consAnonList, Env.curFrame_consAnon, Env.bindings_consAnon,
+                List.length_cons, Env.curFrame_bindings_length_update] at hj ⊢
+              omega
+          · rcases ha with hh | ⟨hj, hf⟩
+            · exact .inl ((hH _).mp hh)
+            · refine .inr ⟨?_, hf⟩
+              simp only [Env.consAnonList, Env.curFrame_consAnon, Env.bindings_consAnon,
+                List.length_cons, Env.curFrame_bindings_length_update] at hj ⊢
+              omega
+  · cases k with
+    | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+        subst hk
+        have hsub' : Env.PromiseSubject Γ (Env.consAnonList [] Ω) i α₀ α := by
+          rcases hsub with hh | ⟨b, hbα, hbh⟩
+          · exact .inl (.inl ((hH _).mp hh))
+          · exact .inl (.inr ⟨b, hbα, (hH _).mp hbh⟩)
+        exact (h i x _ S ℓ α₀ α τ_p_0 τ_p w X a hb hr hsub' hexp hl
+          (.inl ((hH a).mp ha))).of_chain (hC a)
+    | succ k => simp at hk
 
 /-- Move this exact named root, retaining it in the held prefix until the
 caller's destination write. The runtime and BC positions need not coincide. -/
@@ -289,8 +360,73 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa only [Env.consAnonList_nil] using hinv.varFrozen
     have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
       (hvf₀.update hlook (by simp [Call.varPayloads])).consAnon (hvf₀.read hr)
-    refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ?_
-    refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
+    have hp2T : Env.HiddenPinned2W Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      (show Env.HiddenPinned2W Γ Ω by simpa only [Env.consAnonList_nil] using
+        hinv.hiddenPinned2).of_named
+        (fun x root hm => by
+          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq,
+            reduceCtorEq, false_and, false_or] at hm
+          exact Env.named_of_update (fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot) hm)
+        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
+        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mpr ha)
+        (fun p hp => (Env.anchors_movePlace hr hwr rfl p).mpr hp) subset_rfl
+    have hwfT : Env.WellFormedAndLive D Δ Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp)
+    have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      Env.SimKitB.movePush (Ω₀ := Ω) (u := out) (by simpa only [Env.consAnonList_nil] using hinv.kitB)
+        hr hwr hvis (Env.mem_hidden_movePlace hr hwr rfl rfl)
+        (Env.anchors_movePlace hr hwr rfl) (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
+        (fun _ _ _ _ _ _ _ h => by cases h)
+        (fun _ _ _ _ _ _ _ _ h => by cases h) (.inl rfl)
+    /- The kit of the target (no bridge): `dead_forms` is state-local (the held output is a named
+       binding of the source, so it names no hidden lifetime, `hidden_wf`); the subjects of
+       `dead_forms_outer` and `pinned_dead_forms` are those of the source
+       (`Env.e2Corr_writeHead_cE2`). -/
+    obtain ⟨xr, rootr, hbr, -⟩ := id hvis
+    have hrr : rootr = out := by
+      have h₁ : Ω.lookup i = some rootr := by simp [Env.lookup, hbr]
+      exact Option.some.inj (h₁.symm.trans hlook)
+    rw [hrr] at hbr
+    have hHm := Env.mem_hidden_movePlace hr hwr rfl rfl
+    have hAm := Env.anchors_movePlace hr hwr rfl
+    have hcorr := Env.e2Corr_writeHead_cE2 (E := Ω) (o := 0) (h' := out) (P := [])
+      (fun j => rfl) rfl hbr (Env.lt_curFrame_length_of_findVarPos hfind) (.base rfl rfl)
+      (Value.visibleAlong_nil _) (fun α₀ => Env.chain_congr_perm hHm hAm α₀)
+      ⟨i, _, out, [], hbr, .base rfl rfl, Value.visibleAlong_nil _⟩
+      (.inr fun _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
+    have hE2 := Env.DeadFormsOuter.of_perm_w2 (Γ := Γ) (D := D) (Δ := Δ)
+      (by simpa only [Env.consAnonList_nil] using hinv.deadFormsOuter) hHm hAm hcorr
+    have hhwT : Env.HiddenWf Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) := by
+      simpa only [Env.consAnonList] using
+        hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
+          (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
+          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes])
+    have hp3 : Env.SimKitP3 D Γ [out] (Ω.update i (.bot none τ)) :=
+      Env.SimKitP3.of_sameNamed_tuD (held := []) hinv.kitP3_tuD
+        (Env.SameNamedTuD.moveOut_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm
+        (fun p hp => (hAm p).mpr hp)
+        /- The output is the moved named binding: its hidden-lifetime loans are landed there. -/
+        (.of_landed (E := Env.consAnonList [] Ω) hHm (fun p hp => (hAm p).mpr hp)
+          fun k w P α₀ hk hl hh => by
+            cases k with
+            | zero =>
+                simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+                subst hk
+                exact hinv.loansLanded i xr out P α₀
+                  (by simpa only [Env.consAnonList_nil] using hbr) hl (.inl hh)
+            | succ k => simp at hk)
+    have hks : Env.SimKitKS D Δ Γ [out] (Ω.update i (.bot none τ)) :=
+      Env.SimKitKS.of_outer_tuD (held := []) hinv.kitKS_tuD
+        (Env.outer_consAnon_update_nil_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm hAm
+    refine Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT)
+      (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩) (hp3 := hp3)
+      (hks := hks)
+      (hpl := Env.SimKitPL.moveOut_pk hinv.promiseLanded
+        (by simpa only [Env.consAnonList_nil] using hbr) hHm hAm)
+      (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
+        (fun a ha => Or.inr (BC.EnvAccess.not_mem_hidden (held := []) hinv.hiddenWf hacc a
+          (hto ▸ ha)))) ?_
+    refine ⟨⟨hwfT,
       by
         rw [show Env.consAnonList [out] (Ω.update i (Value.bot none τ)) =
           Env.consAnon out (Ω.update i (Value.bot none τ)) from rfl,
@@ -299,11 +435,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Env.OuterFramesFrozen.movePlace (Ω := Ω) hinv.core.outerFrozen.stored hpl hclosed
         hwr).toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_movePlace Γ hr hwr rfl))⟩,
       ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr,
-      by simpa only [Env.consAnonList] using
-        hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
-          (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
-          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, hhwT,
       hsel.1, hsel.2.1, hsel.2.2,
       (show Env.OuterRevealedCovered D Δ Γ Ω by
           simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered).of_outFrames_hctx
@@ -316,15 +448,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (id (Env.hctx_movePlace Γ hr hwr rfl)),
       Env.AnchorsContained.moveOut (show Env.AnchorsContained Γ Ω from hinv.anchorsContained)
         hr hwr trivial (fun _ => trivial) (Env.mem_hidden_movePlace hr hwr rfl rfl),
-      (show Env.HiddenPinned2W Γ Ω by simpa only [Env.consAnonList_nil] using
-        hinv.hiddenPinned2).of_named
-        (fun x root hm => by
-          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq,
-            reduceCtorEq, false_and, false_or] at hm
-          exact Env.named_of_update (fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot) hm)
-        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
-        (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mpr ha)
-        (fun p hp => (Env.anchors_movePlace hr hwr rfl p).mpr hp) subset_rfl,
+      hp2T,
       (show Env.AnchorsAcyclicW Ω by simpa only [Env.consAnonList_nil] using
         hinv.anchorsAcyclic).of_anchors fun p hp => (Env.anchors_movePlace hr hwr rfl p).mp hp,
       Env.FrozenKillSteps2W.ofReal (by

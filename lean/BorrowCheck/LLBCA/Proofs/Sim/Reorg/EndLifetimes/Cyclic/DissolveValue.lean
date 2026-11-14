@@ -561,7 +561,7 @@ theorem Value.DissolveSide.shrLoan {Γ : LftCtx} {ℓ₀ : LoanId}
   · refine Or.inr (Or.inr (Or.inr ⟨Γa, ?_⟩))
     intro Q A vis' α τ'_f τ's hread γ hγ
     have h' := h (.shrLoan rfl rfl hread) γ hγ
-    cases vis <;> simpa only [Value.alphaAt] using h'
+    cases vis with | false | true => simpa only [Value.alphaAt] using h'
 
 /-! ## 4 — the rewriting preserves frozenness
 
@@ -1000,6 +1000,15 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       Forgettable D Δ Γf Α' inside w → w.AllValidLifetimes Γv →
       DissolveFieldCtx Γ Γf → (∀ η ∈ w.hidden, η ∈ Γ.live) →
       Forgettable D Δ Γf Α' inside (Value.dissolveAt ℓ₀ v_f w))
+    (ihfT : ∀ m, m < n →
+      ∀ {w : Value} {Γf : LftCtx} {Α_w Α' : BC.LftSet} {inside : Bool},
+      w.WellFormed D Δ Γ Α_w true →
+      Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_w w →
+      Value.DissolveSide Γf ℓ₀ Α_l Α' inside w →
+      sizeOf w = m →
+      Forgettable D Δ Γf Α' inside w → w.AllValidLifetimes Γv →
+      DissolveFieldCtx Γ Γf → (∀ η ∈ w.hidden, η ∈ Γ.live) →
+      Forgettable D Δ Γf Α' inside (Value.dissolveAt ℓ₀ v_f w))
     {v : Value} (hsize : sizeOf v = n)
     {Γf : LftCtx} {Α_w Α : BC.LftSet} {inside : Bool}
     (hwf : v.WellFormed D Δ Γ Α_w allowDead)
@@ -1016,9 +1025,16 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (fun hr => hunique (.ifThenElse rfl rfl hr))
           (hside.step (fun _ _ hr => .ifThenElse rfl rfl hr) fun _ _ => rfl) rfl hc hval.1 hΓf
           (hidden_live_of_read hhid (.ifThenElse rfl rfl (.base rfl rfl)))) ht
-  | pinnedMutBorrow hv hs hc =>
+  | @pinnedMutBorrow _ _ _ _ inner ℓ α₀ β_c τ_p_0 τ_p τ_c hv hs hc =>
       subst hv
-      exact .pinnedMutBorrow rfl hs hc
+      have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
+          (BC.LftSet.filterLe Γ (some α₀) Α_w) inner :=
+        fun hread => hunique (.pinnedMutBorrow rfl rfl hread)
+      simp only [Value.dissolveAt]
+      exact .pinnedMutBorrow rfl hs
+        (ihfT (sizeOf inner) (by simp at hsize; omega) hwf.2.2.2.1 hocc
+          (Value.DissolveSide.inside rfl) rfl hc hval.2.2.2.2.2 hΓf
+          (hidden_live_of_read hhid (.pinnedMutBorrow rfl rfl (.base rfl rfl))))
   | @resLoan _ Α inside source current res vis ℓ a₀ b₀ α β p f ss hv hty hc hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
@@ -1155,12 +1171,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       subst hv
       by_cases hℓ : ℓ = ℓ₀
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
-        refine .deadMutBorrow rfl ?_
-        exact BC.Forgettable.mutBorrow rfl
-          (hsub.mono (BC.Ctx.Le.kill_self Γf none))
-          hbc.change_alpha_inside
+        exact .deadMutBorrow rfl (hsub.mono (BC.Ctx.Le.kill_self Γf none))
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
-        exact .cyclicMutBorrow rfl hsub hbc
+        have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c inner :=
+          fun hread => hunique (.cyclicMutBorrow rfl rfl hread)
+        exact .cyclicMutBorrow rfl hsub
+          (ihfT (sizeOf inner) (by simp at hsize; omega) hwf.2.2.2.1 hocc
+            (Value.DissolveSide.inside rfl) rfl hbc hval.2.2.2.2.2.2 hΓf
+            (hidden_live_of_read hhid (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
   | @virtualMutLoan _ _ _ _ inner β₀ β τ'_f τ's hv hbc hinner =>
       subst hv
       simp only [Value.dissolveAt]
@@ -1740,7 +1758,18 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           Forgettable D Δ Γf Α' inside (Value.dissolveAt ℓ₀ v_f w) := by
         intro m hm w Γf Α_w Α' inside hwf' huniq' hside' hsz hf hval' hΓf' hhid'
         exact ihfGen m hm hmode hwf' huniq' hside' hsz hf hval' hΓf' hhid'
-      exact Value.forgettable_dissolveAt_step hD (hdata.mono_mode hmode) hvf ihw ihf
+      have ihfT : ∀ m, m < n →
+          ∀ {w : Value} {Γf : LftCtx} {Α_w Α' : BC.LftSet} {inside : Bool},
+          w.WellFormed D Δ Γ Α_w true →
+          Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_w w →
+          Value.DissolveSide Γf ℓ₀ Α_l Α' inside w →
+          sizeOf w = m →
+          Forgettable D Δ Γf Α' inside w → w.AllValidLifetimes Γv →
+          DissolveFieldCtx Γ Γf → (∀ η ∈ w.hidden, η ∈ Γ.live) →
+          Forgettable D Δ Γf Α' inside (Value.dissolveAt ℓ₀ v_f w) := by
+        intro m hm w Γf Α_w Α' inside hwf' huniq' hside' hsz hf hval' hΓf' hhid'
+        exact ihfGen m hm (fun _ => rfl) hwf' huniq' hside' hsz hf hval' hΓf' hhid'
+      exact Value.forgettable_dissolveAt_step hD (hdata.mono_mode hmode) hvf ihw ihf ihfT
         hsize hwf hunique hside hf hval hΓf hhid
 
 /-- `Value.dissolveAt_wellFormed`, the mutable half of the bundle. -/

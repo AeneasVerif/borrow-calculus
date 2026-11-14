@@ -18,10 +18,17 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndPins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterProt
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLive
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TcK
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 public import BorrowCheck.BC.Proofs.EndableEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedExit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DyingLoans
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitPhase
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlDeadRegion
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PathInversionDemote
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PdfPending
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PdfStateNested
 
 @[expose] public section
 
@@ -185,8 +192,8 @@ theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `frozen_kill_steps` by `ReorgEnd.frozenKillSteps`, `outer_frozen` and the absence of outer
     cycle entries by `Env.OuterFrozen.reorgEnd_exit_cycleFree`. -/
 theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) :
+    {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r Ω₀_r : BC.Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hri₀ : Env.ReorgInvariant D Δ Γ Alpha Ω₀_r Ω) :
     ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) s →
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r s → Env.PhaseOuterFacts D Δ Γ Alpha s := by
@@ -199,8 +206,9 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
     ((Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hs.toReorgEnd)
   exact ⟨(ReorgEnd.frozenKillSteps hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri
-      Env.SourceAt.empty (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω)
-        hs hri ∅)).outer,
+      hri₀.sourceAt_endableRoots_batch
+      (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri _
+        (fun hm he => Env.mem_endableRootPos hm he))).outer,
     hof, hcf, hinv.outerContentCovered hgroup (.inr ⟨Ω'_r, hs, hri⟩)⟩
 
 /-- `var_frozen` across the metadata ending that closes the End phase: a frozen payload's
@@ -236,7 +244,13 @@ local closedness of each Var payload, which is maintained during cleanup;
 whole-environment closedness is re-established later.
 
 The phase exits at the permissive mode; the closing drop of the hidden shared loans at `∅`
-(`Env.dropDeadHidden_simPending`) and policy P's pins (`end_pins_exit`) are left to the callers. -/
+(`Env.dropDeadHidden_simPending`) and policy P's pins (`Env.KillCarry.endPinsExitOF`) are left to the
+callers (`Call.reorganization_endLifetimes_frameTransport(_of)`).
+At the regular entry (BC's `endable(kill(Γ, Α), Ω)`), `pinned_dead_forms` holds at the post-End
+state up to the named residues of the phase-end discharge
+(`Env.ReorgInvariant.pinnedDeadForms_endExit`, R27.26 §1.1). This fact is not consumed:
+`pinned_dead_forms` is no stored conjunct of `sim_inv` but derived from it at every state
+(`Env.SimInvariant.pinnedDeadForms`, `PinnedFromFks.lean`), so the exit needs no carry of it. -/
 theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -258,6 +272,8 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
         Env.OuterCurKillSteps D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) ∧
       Env.OuterRevealedCovered D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden ∧
       Ω'.toBC = Ω'_r ∧
+      (BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC → Env.PdfResidues D Δ Γ Alpha Ω Ω' →
+        Env.PinnedDeadForms D Δ (Γ.endLifetimes Alpha) Ω') ∧
       ∃ Ω_f, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
           (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f ∧
         Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f ∧ Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' := by
@@ -289,7 +305,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
   /- **Phase 2** — the hard obligations. -/
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard, hhardNoShr, hnoHard⟩ :=
     hreorgInvBatch.runHard_checked (by rw [hctxB]; exact hbatchNoShr)
-      (by rw [hctxB]; exact hinv.phaseOuterFacts_batch hgroup)
+      (by rw [hctxB]; exact hinv.phaseOuterFacts_batch hgroup hreorgInv)
   have hctxH : Env.hctx (Γ.killSet Alpha) Ω_h = Ξ :=
     (id (ReorgEnd.hctx_eq hhardSteps.toReorgEnd)).trans hctxB
   rw [hctxB] at hhardSteps hnoHard
@@ -404,70 +420,46 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     (hinv.outerFrozenPinned_exit hgroup hendingSteps hnoneFin hendLift).2,
     hreorgInvFin.pinnedLinks_endLifetimes hendLift,
     Env.FrozenKillStepsPreWrap.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hcheckedSteps
-      hreorgInvFin hendLift hsrc,
+      hreorgInvFin hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩),
     fun hmove => Env.OuterCurKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω)
       hcheckedSteps hreorgInvFin hendLift hmove,
     (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin
       hclosedFin hendLift,
-    hto, Ω_f, hcheckedSteps, hreorgInvFin, hendLift⟩
+    hto,
+    fun hall hres => hreorgInv.pinnedDeadForms_endExit hinv.pinnedDeadForms hinv.hiddenWf
+      hendingSteps hendLift hall hinv'.toWellFormed hhw' hto hres,
+    Ω_f, hcheckedSteps, hreorgInvFin, hendLift⟩
 
-/-- TODO(selfref): V9 residual (`reports/bc3-cea2mb.md` §3.2 V9, §4; design v17.1 §3.4, lemma 23;
-    `reports/bc3-audit-r1.md` §2). The premise of policy P's pin at one visible dead mutable
-    borrow of the current frame with a hidden, unprotected initial lifetime after the
-    lifetime-ending phase entered with the relaxed endability `Env.EndableOrNoHard` (the
-    fresh-lifetime end of Eval-CallPtr-Body-Return), when its root is the End image of an entry
-    root that is not endable but `Value.NoHardPendingIn` or `Value.HardCovered` (`hhard`), under
-    R1′ at the entry (`hR1'`, `Env.VisibleHiddenProt`). Endable entry roots are closed in
-    `Env.EndableOrNoHard.endPinPremises`.
-    * **Visible at the entry (closed).** If the entry root `v` has a mutable borrow with the same
-      initial lifetime at a visible path, R1′ protects that lifetime at the entry in
-      `kill(Γ, Α)`, and the protection survives the phase (`Env.VisibleHiddenProt.prot_exit`),
-      against `hnp`. Without `hR1'` the statement is false: CE-A1-MB at a regular End
-      (`reports/bc3-audit-r1.md` §2.3).
-    * **Made visible by the phase (open).** The initial lifetime is on no visible borrow of
-      the entry root. Missing: for a `HardCovered` root, the decomposition of the endable source
-      (`endable_source(latest(τ_f, τ_s))`) of each dying hard head down to the nested dead
-      mutable borrow that the give-back exposes (extending
-      `BCValueEndableSource_pending_mutBorrow`, `Schedule.lean`, which only handles the root);
-      for a `NoHardPendingIn` root, which receives no mutable-loan give-back, the rows of a cyclic
-      dissolve into a visible CML (V6) and of a reserved-borrow activation (V7).
-    TRUE, argued: an open obligation, not a counterexample (`reports/bc3-assess-v9.md` §2–§3;
-    `reports/bc3-audit-r1.md` §2.4: "case 3 … UNKNOWN, argued TRUE"; the audit's counterexample
-    is a case-2 instance, which `hR1'` excludes). -/
+/-- **V9 under a non-endable root** (`reports/bc3-cea2mb.md` §3.2 V9, design v17.1 §3.4, lemma 23;
+    `reports/bc3-inv-g19.md` §3, `reports/bc3-w1-v9-hdying.md`): the premise of policy P's pin at
+    one visible dead mutable borrow of the current frame with a hidden, unprotected initial lifetime
+    after the lifetime-ending phase entered with the relaxed endability `Env.EndableOrNoHard` (the
+    fresh-lifetime end of Eval-CallPtr-Body-Return) holds vacuously: no such borrow exists. Along
+    the phase, every node at a visible path of a named binding of the current frame keeps the node
+    facts `DyingNodeOK` (`Env.NodesOK.dead_prot_exit`), established at the entry by R1′ (`hR1'`,
+    `Env.VisibleHiddenProt`) for the mutable borrows, `closed_cycles` for the cyclic nodes and
+    `hdying` (`DyingLoanOK`) for the loans and reserved nodes whose initial lifetime dies: such a
+    loan gives back a value whose visible borrows have live current views. Without `hR1'` the
+    statement is false: CE-A1-MB at a regular End (`reports/bc3-audit-r1.md` §2.3). -/
 theorem Env.EndableOrNoHard.endPinPremise_hard {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env} {Ω'_r : BC.Env}
+    {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hri : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
     (hmeta : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
-    (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true)
-    (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω') (hto : Ω'.toBC = Ω'_r)
-    {x : String} {root v : Value} {pos : Nat}
+    {x : String} {root : Value} {pos : Nat}
     (hget : Ω'.dropDeadHidden.curFrame.bindings[pos]? = some (.named x, root))
-    (hv : (.named x, v) ∈ Ω.curFrame.bindings)
-    (hvEnd : BC.Value.EndLifetimes D (Γ.killSet Alpha) v.toBC root.toBC)
-    (hhard : v.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω) ∨
-      v.HardCovered D Δ (Env.hctx (Γ.killSet Alpha) Ω))
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (hrr : Read root P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hva : root.VisibleAlong P)
     (hα₀ : α₀ ∈ Ω'.dropDeadHidden.hidden)
     (hnp : α₀ ∉ Env.prot (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
-    (hR1' : Env.VisibleHiddenProt (Γ.killSet Alpha) Ω) :
+    (hR1' : Env.VisibleHiddenProt (Γ.killSet Alpha) Ω)
+    (hdying : Env.NodesOK (DyingLoanOK D (Env.hctx (Γ.killSet Alpha) Ω).live Ω.hidden
+      (Env.prot (Γ.killSet Alpha) Ω)) Ω) :
     BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) ∅ v_c.toBC τ_p := by
-  by_cases hentry : ∃ (P₀ : PathElems) (ℓ₀ : LoanId) (α : Option Lifetime) (σ_0 σ : BC.Value)
-      (w₀ : Value), v.VisibleAlong P₀ ∧ Read v P₀ (.mutBorrow ℓ₀ α₀ α σ_0 σ w₀)
-  · obtain ⟨P₀, ℓ₀, α, σ_0, σ, w₀, hva₀, hr₀⟩ := hentry
-    have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-        BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-      fun _ hα => BC.LftDead.mem hα
-    exact absurd (hR1'.prot_exit (Env.endHardShrBorrows_shr hdeadΞ Ω) hsteps hmeta hv hva₀ hr₀
-      hα₀) hnp
-  · sorry
+  have hcc : Ω.ClosedCycles := by simpa only [Env.consAnonList_nil] using hinv.closedCycles
+  exact absurd (Env.NodesOK.dead_prot_exit (Env.NodesOK.entry hR1' hcc hdying) hsteps hmeta hget
+    hva hrr hα₀) hnp
 
 /-- **V9**: the premises of policy P's pins (P-NP, design v17.1 §3.4) after the lifetime-ending
     phase entered with the relaxed endability `Env.EndableOrNoHard` (the fresh-lifetime end of
@@ -477,21 +469,18 @@ theorem Env.EndableOrNoHard.endPinPremise_hard {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `endable` of the entry root survives the End (`BC.Value.Endable.endLifetimes`), and its dead
     clause is the premise (`Env.endPinPremise_of_root`); the other roots are
     `Env.EndableOrNoHard.endPinPremise_hard`, under R1′ (`hR1'`, needed only when some root is
-    not endable). -/
+    not endable) and `hdying` (`Env.DyingLoansIfHard`, likewise). -/
 theorem Env.EndableOrNoHard.endPinPremises {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hri : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
     (hmeta : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true)
     (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω') (hto : Ω'.toBC = Ω'_r)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω)
+    (hdying : Env.DyingLoansIfHard D Δ (Γ.killSet Alpha) Ω) :
     Env.EndPinPremises D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀ hnp
   have hD : D.WellFormed := hw.declsWf
@@ -548,85 +537,41 @@ theorem Env.EndableOrNoHard.endPinPremises {Δ : TyVarCtx} {Γ : BC.LftCtx}
         have hτe := hendv.toBC hwv
         have hendr := BC.Value.Endable.endLifetimes hD hE hτe ((hwv.weak hD).toBCWF)
         exact Env.endPinPremise_of_root hD hwfr hdisj hendr hrr hva
-      · exact Env.EndableOrNoHard.endPinPremise_hard hinv hgroup hendable hend hsteps hri hmeta
-          hw hhw hto hcurget hmv hE ((hendable hmv).resolve_left hendv) hrr hva hα₀ hnp
-          (hR1' ⟨y, v, hmv, hendv⟩)
+      · exact Env.EndableOrNoHard.endPinPremise_hard hinv hsteps hmeta hcurget hrr hva hα₀ hnp
+          (hR1' ⟨y, v, hmv, hendv⟩) (hdying ⟨y, v, hmv, hendv⟩)
 
-/-- The lifetime-ending phase (`reorganization_endLifetimes_phase`) closed by the drop of the
-    hidden shared loans at `∅`, from the relaxed endability of the fresh-lifetime end of
-    Eval-CallPtr-Body-Return, then policy P's pins (CE-A2-MB, `reports/bc3-cea2mb.md`), whose
-    premises are `Env.EndableOrNoHard.endPinPremises` (V9), under R1′ when a root is not endable
-    (`hR1'`, `Env.VisibleHiddenProtIfHard`). -/
-theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
+/-- **BC's `endable` of the End images of the LLBCα-endable entry roots** (B20 plumbing,
+    `reports/bc3-w3-i3i5.md` §I3.1): after BC's End `Ω.toBC ⇝ Ω'_r`, every binding of `Ω'_r` named
+    `x` such that every current-frame entry binding named `x` is LLBCα-endable in `kill(Γ, Α)` is
+    BC-endable in `end(Γ, Α)` (`Value.Endable.toBC`, `BC.Value.Endable.endLifetimes`). -/
+theorem Env.ExitEndable.of_endableEntryRoots {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω₁ : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
-      Ω'.toBC = Ω'_r := by
-  obtain ⟨Ω', hreorg, hwf', hdrop', hclosed', hacyc', hhw', hfrozen', hpinned', hpl', -, -, horc',
-      hto, Ω_f, hchecked, hri, hmeta⟩ :=
-    reorganization_endLifetimes_phase hinv hgroup hendable hend
-  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
-  obtain ⟨Ω_w, hwrap, hpend, htow, -, hpre, -⟩ :=
-    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hri hmeta hwf' hdrop'
-      hclosed' hacyc' hhw' hfrozen' hpinned' hpl' horc' (hri.anchorsContained_finish hmeta)
-      (hri.varFrozen_endLifetimes hgroup hmeta)
-  obtain ⟨Ω₁, hpins, hsim, hto₁, -⟩ := end_pins_exit _ Ω_w rfl hpend
-    (hpre (hendable.endPinPremises hinv hgroup hend hchecked hri hmeta hwf' hhw' hto hR1'))
-  exact ⟨Ω₁, (hreorg.trans hwrap).trans hpins, hsim, by rw [hto₁, htow, hto]⟩
-
-/-- The regular entry: BC's own `Reorg-EndLifetimes` premise makes every named
-    binding endable. After the phase and its closing drop, policy P pins every visible dead
-    mutable borrow of the current frame with a hidden initial lifetime (CE-A2-MB,
-    `reports/bc3-cea2mb.md`), with the premise of BC's `endable(kill(Γ, Α), Ω)` carried through
-    End (`BC.Endable.endLifetimes`). -/
-theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
-      Ω'.toBC = Ω'_r := by
-  have hwf := hinv.core.wellFormedAndLive
-  have hD := hwf.declsWf
-  obtain ⟨Ω', hreorg, hwf', hdrop', hclosed', hacyc', hhw', hfrozen', hpinned', hpl', -, -, horc',
-      hto, Ω_f, hchecked, hri, hmeta⟩ :=
-    reorganization_endLifetimes_phase hinv hgroup
-      (hinv.endableOrNoHard_of_toBC hgroup hall) hend
-  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
-  obtain ⟨Ω'', hdropStep, hpend, hto'', -⟩ :=
-    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hri hmeta hwf' hdrop'
-      hclosed' hacyc' hhw' hfrozen' hpinned' hpl' horc' (hri.anchorsContained_finish hmeta)
-      (hri.varFrozen_endLifetimes hgroup hmeta)
-  have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
-    intro p hp
-    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
-    have hv := ((hwf.bindingsWf (b, v) (Env.mem_bindings_of_mem_curFrame hm)).weak hD).toBCWF
-    cases b with
-    | anon => simp at he
-    | named x =>
-        simp only [Option.some.injEq] at he
-        exact he ▸ hv
-  have hallEnd : BC.Endable D Δ.toBC (Γ.endLifetimes Alpha) Ω''.toBC := by
-    rw [hto'', hto]
-    exact BC.Endable.endLifetimes hD hall hwfBC hend
-  obtain ⟨Ω₁, hpins, hsim, hto₁, -⟩ := end_pins_exit _ Ω'' rfl hpend (hpend.endPinPremises hallEnd)
-  exact ⟨Ω₁, (hreorg.trans hdropStep).trans hpins, hsim, by rw [hto₁, hto'', hto]⟩
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) (hto : Ω₁.toBC = Ω'_r) :
+    Env.ExitEndable D Δ (Γ.endLifetimes Alpha)
+      (fun x => ∀ v, (BC.Binder.named x, v) ∈ Ω.curFrame.bindings →
+        v.Endable D Δ (Γ.killSet Alpha)) Ω₁ := by
+  intro x τ hm hx
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  rw [hto] at hm
+  obtain ⟨i, hi, hgi⟩ := List.getElem_of_mem hm
+  obtain ⟨hlen, hpt⟩ := List.forall₂_iff_get.mp hend
+  have hi₀ : i < Ω.toBC.bindings.length := hlen ▸ hi
+  obtain ⟨hxy, hE⟩ := hpt i hi₀ hi
+  simp only [List.get_eq_getElem, hgi] at hxy hE
+  have hmemE : Ω.toBC.bindings[i] ∈ Ω.toBC.bindings := List.getElem_mem hi₀
+  generalize Ω.toBC.bindings[i] = q at hxy hE hmemE
+  simp only [Env.toBC, bindingsToBC] at hmemE
+  obtain ⟨⟨b, v⟩, hmv, hev⟩ := List.mem_filterMap.mp hmemE
+  cases b with
+  | anon => simp at hev
+  | named y =>
+      simp only [Option.some.injEq] at hev
+      subst hev
+      obtain rfl : y = x := hxy
+      have hwv := hinv.core.wellFormedAndLive.bindingsWf (.named y, v)
+        (Env.mem_bindings_of_mem_curFrame hmv)
+      exact BC.Value.Endable.endLifetimes hD hE ((hx v hmv).toBC hwv) ((hwv.weak hD).toBCWF)
 
 end BorrowCheck.LLBCA
 

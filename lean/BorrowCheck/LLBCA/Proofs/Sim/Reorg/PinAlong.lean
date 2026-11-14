@@ -217,9 +217,19 @@ theorem Value.PinnableAlong.pinAlong {H : Lifetime → Prop} :
       | resLoan res =>
           cases res with
           | false => exact (hnb (by simp [Value.PinBlocks])).elim
-          | true => cases e <;> simp_all [Value.childAt, Value.pinChildAt]
-      | var => cases e <;> simp_all [Value.childAt]
-      | _ => cases e <;> simp_all [Value.childAt, Value.pinChildAt]
+          | true =>
+              cases e with
+              | deref | loan | bot | var | cycle | field | ifThenElse =>
+                simp_all [Value.childAt, Value.pinChildAt]
+      | var =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt]
+      | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
+        | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+        | cyclicResBorrow | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.childAt, Value.pinChildAt]
 
 theorem Write.pinSpineHead_eq {v w new : Value} {P : PathElems}
     (h : Write v P new w) (hne : P ≠ []) :

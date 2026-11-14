@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Unfold
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealInit
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePhysical
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillStepTransports
 
 /-!
 # The fit step of policy P before a reveal
@@ -69,9 +71,9 @@ theorem fields_hidden_of_declared {Γ : BC.LftCtx} {X : List Lifetime} (hD : D.W
     binding `v'` of source `v`: every mutable borrow of `v'` with `α = ∅` inside a folded value
     hiding its initial lifetime `α₀` or a lifetime of `α₀`'s chain, with `α₀` hidden and
     unprotected, is kept from `v` (same signature, same BC view of the content, folded ancestors
-    hiding a lifetime transported), or satisfies its kill-step. This is the only use of
-    `Value.FoldFieldsKept` in `RetargetedBindings.residualKillStepsOn`
-    (`Value.FoldFieldsKept.deadHidingKillSteps`). Such a borrow is not a pin target (it is not
+    hiding a lifetime transported), or satisfies its kill-step
+    (`Value.FoldFieldsKept.deadHidingKillSteps`; `RetargetedBindings.residualKillStepsOn` no
+    longer needs it, such a borrow being exempt there). Such a borrow is not a pin target (it is not
     `PinnableAlong` for `α₀`'s chain), so L7.2 says nothing about it; the kill-step is the PIN
     premise of `Reorg-PinDeadMutableBorrow`. -/
 def Value.DeadHidingKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω' : Env)
@@ -106,22 +108,6 @@ theorem Value.FoldFieldsKept.deadHidingKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx
     {v v' : Value} (hff : v.FoldFieldsKept v') : Value.DeadHidingKillSteps D Δ Γ Ω' v v' :=
   fun _ _ _ _ _ _ _ hr hh _ _ => .inl (hff.origin hh hr)
 
-private theorem forall₂_getElem?_target {α β : Type} {R : α → β → Prop}
-    {l₁ : List α} {l₂ : List β} (h : List.Forall₂ R l₁ l₂) :
-    ∀ {i : Nat} {b : β}, l₂[i]? = some b → ∃ a, l₁[i]? = some a ∧ R a b := by
-  induction h with
-  | nil => simp
-  | cons hhead _ ih =>
-      intro i b hb
-      cases i with
-      | zero =>
-          simp only [List.getElem?_cons_zero, Option.some.injEq] at hb
-          subst hb
-          exact ⟨_, rfl, hhead⟩
-      | succ i =>
-          simp only [List.getElem?_cons_succ] at hb ⊢
-          exact ih hb
-
 /-- **`RetargetedBindings.residualKillStepsOn` with the folded-fields premise weakened** to the
     one place it is used: `hder`'s `Value.FoldFieldsKept` is replaced by
     `Value.DeadHidingKillSteps` (`horig`), which a re-derivation that rewrites the fields of a
@@ -146,7 +132,7 @@ theorem RetargetedBindings.residualKillStepsOnOrigin {Δ : TyVarCtx} {Γ : BC.Lf
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       (¬ E π' α₀ → (α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
           (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
-        (α = none ∨ ¬ Ω'.InsideFoldedHidingChain π' α₀) →
+        (¬ Ω'.InsideFoldedHidingChain π' α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
           (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
@@ -182,13 +168,13 @@ theorem RetargetedBindings.residualKillStepsOnOrigin {Δ : TyVarCtx} {Γ : BC.Lf
         subst hv
         exact ⟨b, v', htgt, hrd⟩
   obtain ⟨⟨b₀, v⟩, hsrc, hb, -, hsub, -, hwf', -⟩ :=
-    forall₂_getElem?_target hbindings.forall₂ htgt
+    List.Forall₂.exists_of_getElem?_right hbindings.forall₂ htgt
   simp only at hb
   subst hb
   have hfromKept : Env.KeptFrom Ω Ω' ⟨pos, P'⟩ ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
           (Ω'.OutsideCurFrame ⟨pos, P'⟩ ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
-        (α = none ∨ ¬ Ω'.InsideFoldedHidingChain ⟨pos, P'⟩ α₀) →
+        (¬ Ω'.InsideFoldedHidingChain ⟨pos, P'⟩ α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding ⟨pos, P'⟩ α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
           (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) :=
@@ -248,10 +234,10 @@ theorem RetargetedBindings.residualKillStepsOnOrigin {Δ : TyVarCtx} {Γ : BC.Lf
     simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2.real
   have hcons' : ∀ b v, (b, v) ∈ Ω'.bindings → v.ConsHidesNothing := fun b v hm => by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
-    obtain ⟨_, _, hret⟩ := forall₂_getElem?_target hbindings.forall₂ hi
+    obtain ⟨_, _, hret⟩ := List.Forall₂.exists_of_getElem?_right hbindings.forall₂ hi
     exact hret.2.2.2.2.1.consHidesNothing hD
   have hnoIFNH : α ≠ none → ¬ Ω'.InsideFoldedNotHiding ⟨pos, P'⟩ α₀ := fun hα hin =>
-    absurd hsubj (hp2.not_subject hr (hin.pinnable_of_not_exempt hcons' (hex.resolve_left hα)))
+    absurd hsubj (hp2.not_subject hr (hin.pinnable_of_not_exempt hcons' hex))
   have hα₀ : α₀ ∈ Ω.hidden := by
     rw [← hbindings.hidden_eq]
     exact List.mem_toFinset.mp (Finset.mem_sdiff.mp hsubj).1
@@ -337,7 +323,7 @@ theorem RetargetedBindings.residualKillStepsOnOrigin {Δ : TyVarCtx} {Γ : BC.Lf
       rcases hff P' ℓ α₀ a τ_p_0 τ_p w' hrd hE hh ha hsubj with ⟨P, w, hrP, hwP, hHP⟩ | hk
       · exact hkeptAt P w hrP hwP hHP
       · exact ⟨fun _ => hk, fun h => absurd rfl h⟩
-    · refine absurd (Env.InsideFoldedHidingChain.iff_exists.mpr ?_) (hex.resolve_left hα)
+    · refine absurd (Env.InsideFoldedHidingChain.iff_exists.mpr ?_) hex
       rcases ha with rfl | hη
       · exact .inl (Env.insideFoldedHiding_iff_along.mpr ⟨b₀, v', htgt, hh⟩)
       · exact .inr ⟨a, hη, Env.insideFoldedHiding_iff_along.mpr ⟨b₀, v', htgt, hh⟩⟩
@@ -404,7 +390,7 @@ theorem RetargetedBindings.frozenKillStepsFit_of_residual {Δ : TyVarCtx}
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
       (α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
         (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
-      (α = none ∨ ¬ Ω'.InsideFoldedHidingChain π' α₀) →
+      (¬ Ω'.InsideFoldedHidingChain π' α₀) →
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
           HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
@@ -485,7 +471,7 @@ theorem Env.FrozenKillStepsV1.below {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.FrozenKillStepsV1 D Δ Γ Ω) (π : Path) : Env.FrozenKillStepsBelow D Δ Γ Ω π :=
   fun S => h (π ++ S)
 
-/-- `Env.SimInvariant.subtypeNamed_of` ending in `Env.SimInvariantFit`: `frozen_kill_steps` of
+/-- `Env.SimInvariant.subtypeNamed_ofG` ending in `Env.SimInvariantFit`: `frozen_kill_steps` of
     the result is needed only outside the fit-exempt positions (`Env.FitExempt`,
     `reports/bc3-hcs-design-v17.md` R25.2), and is concluded there only. -/
 theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -506,7 +492,7 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hO : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
       Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariantFit D Δ Γ (Ω.update i out) π γs ∧
-      (Ω.update i out).toBC = Ω.toBC := by
+      (Ω.update i out).toBC = Ω.toBC ∧ Env.SimKitB D Δ Γ (Ω.update i out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
@@ -570,8 +556,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     rcases hl with hl | hl | ⟨hh, hrv⟩
     · exact h₁ (.inl hl)
     · exact h₁ (.inr hl)
-    · rcases hx with rfl | hx
-      · exact h₁ (.inl rfl)
+    · by_cases hα : α = none
+      · exact h₁ (.inl hα)
       rcases hc with hc | ⟨-, hf⟩
       · exact hR π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hc hx hrv
       · exact absurd (Finset.mem_union_right _ hh) hf
@@ -584,7 +570,28 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       hinv.varFrozen.update hl fun w hw => (Call.subtype_varPayloads hsub) ▸ hw,
       hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq⟩,
       hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings⟩,
-    Env.toBC_update_of_toBC hl hto⟩
+    Env.toBC_update_of_toBC hl hto,
+    Env.SimKitB.updateNamed hinv hbindings⟩
+
+/-- **A pin path enters no node at which the forgettability transfer of a write is read**
+    (`Value.KeptStop`: a reserved loan no longer reserved, a virtual bottom; `Value.pinChildAt`
+    enters neither). So the reveal fit needs no `Value.ForgetKept`
+    (`WriteRead.subtype_write_guarded`). -/
+theorem Value.PinAlong.keptFreeAlong : ∀ {v : Value} {P : PathElems}, v.PinAlong P →
+    v.KeptFreeAlong P
+  | _, [], _ => trivial
+  | v, e :: P, h => by
+      obtain ⟨c, hc, hp⟩ := Value.pinAlong_cons.mp h
+      have hch := Value.pinChildAt_childAt hc
+      refine ⟨fun hs => ?_, fun c' hc' => ?_⟩
+      · unfold Value.KeptStop at hs
+        split at hs
+        next => simp [Value.pinChildAt] at hc
+        next => simp [Value.pinChildAt] at hc
+        next => exact hs
+      · rw [hch] at hc'
+        cases hc'
+        exact Value.PinAlong.keptFreeAlong hp
 
 /-- `Env.SimInvariant.subtypeAt` ending in `Env.SimInvariantFit`: `frozen_kill_steps` of the
     result is given (from the retargeting) only outside the fit-exempt positions. -/
@@ -596,7 +603,6 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     (hw : Write root π.projs new out)
     (hsub : Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) Ω.loanSet old new)
-    (hkept : old.ForgetKept D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) new)
     (hnv : Value.AllValidLifetimes (Env.hctx Γ Ω) new)
     (hto : new.toBC = old.toBC)
     (hnode : old.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root π.projs) →
@@ -611,7 +617,8 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       (Ω.update π.pos out).toBC = Ω.toBC ∧
       Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet root out ∧
       Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω ∧ (Ω.update π.pos out).hidden = Ω.hidden ∧
-      (∀ q, q ∈ (Ω.update π.pos out).anchors ↔ q ∈ Ω.anchors) := by
+      (∀ q, q ∈ (Ω.update π.pos out).anchors ↔ q ∈ Ω.anchors) ∧
+      Env.SimKitB D Δ Γ (Ω.update π.pos out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -620,8 +627,8 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
   have hrval : root.AllValidLifetimes (Env.hctx Γ Ω) :=
     Value.AllValidLifetimes.hctx_iff.mpr (Value.AllValidLifetimes.hctx_iff.mp (hwf.allLive _ hmem₀))
   have hrsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet root out :=
-    hwr.subtype_write hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub hkept
-      (fun _ _ => by rw [hto]; exact .refl rfl) hrval
+    hwr.subtype_write_guarded hD hnv hw hrwf (Env.loanSet_subset_of_mem_bindings hmem₀) hsub
+      (fun h => absurd (hpa.keptFreeAlong) h) (fun _ _ => by rw [hto]; exact .refl rfl) hrval
       (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr
         ((BC.LftCtx.extend_nil_live Γ Ω.hidden η).mp (Env.hiddenLive_of_lookup hl Γ η hη)))
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
@@ -664,14 +671,14 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     exact List.getElem?_set_ne fun h => hj (Finset.mem_singleton.mpr h.symm)
   have hbindings := RetargetedBindings.updateNamed hwf hget rfl hrsub (hrval.write hw hnv) hwfOut
     hmb hsb hacOut
-  obtain ⟨h₁, h₂, h₃⟩ := hinv.subtypeNamedFit hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto hrinit
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := hinv.subtypeNamedFit hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto hrinit
     (hfks hbindings) horc (fun hb => hb.hiddenPinned2_res hinv hresB)
     (fun hb => hb.outerView_of_residual hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
       hinv.core.anonDroppable hv2 hcur'
       (hb.residualOuterKillStepsOn {π.pos} hinv hcur' hrest houtcls)) hacOut
   exact ⟨h₁, h₂, h₃, hrsub, hW, hheq,
-    Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq])⟩
+    Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq]), h₄⟩
 
 /-- **The fit step.** A Reorg-Subtype inside the folded value at a writable pin path, fitting
     its fields to the declared field types, keeps `sim_inv` and the BC view, and leaves no
@@ -1346,7 +1353,8 @@ private theorem fit_mutRead_write_new {w old new out : Value}
 /-- **The fit of policy P before a reveal** (`reports/bc3-hcs-design-v17.md` §3.7, lemma 10;
     Revision 25): a Reorg-Subtype inside the folded value at the mutable place `p` fitting its
     fields to the declared field types (`Value.fitFoldedAdt`). It keeps the context and the BC
-    view, and ends in `Env.SimInvariantFit`: `frozen_kill_steps` of the re-derived binding is G-1
+    view, and ends in `Env.SimInvariantFit` (with `outer_prot_forms`: the outer frames are
+    unchanged): `frozen_kill_steps` of the re-derived binding is G-1
     outside `Env.FitExempt` (`Env.FrozenKillStepsV1.of_updateFitExempt`), whose dead kill-steps
     inside folded values hiding their initial lifetime are kept by the fit
     (`Value.fitWrite_deadHiding`). -/
@@ -1368,7 +1376,9 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
       (∀ Γ₀ : BC.LftCtx,
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
-        ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
+      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
   have hcore := hinv.toCore
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -1396,17 +1406,15 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hnwf := Value.WellFormed.read_pinAlong hrd hrwf hpa
   have hnwf₀ := hnwf
   obtain ⟨T_d, hT, -⟩ := hnwf₀
-  obtain ⟨υs', hsubN, hfitO, halO, hwfO, hfkN, hresN, hacN, hlenO, hffO⟩ :=
+  obtain ⟨υs', hsubN, hfitO, halO, hwfO, -, hresN, hacN, hlenO, hffO⟩ :=
     Value.fitFoldedAdt hD hwf (BC.Ctx.Le.refl _) hT hrE hnwf (hwf.allLive_read_hctx hrE)
       (hrE.hiddenLive_hctx Γ) (hrE.anchorsDead_of_hiddenWf hhw hbot)
   obtain ⟨out, hw⟩ := read_write_exists hrd (.adt T n false (some (αs, θ₀)) τs υs' γs none φ)
   have hto' : (Value.adt T n false (some (αs, θ₀)) τs υs' γs none φ).toBC =
       (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).toBC := by
     simp only [Value.toBC]
-  have hkept := Value.ForgetKept.of_foldsKept hD hfkN (fun _ _ => by rw [hto']; exact .refl rfl)
-    hnwf (hwfO.to_allowDead) halO (fun η hη => (hrE.hiddenLive_hctx Γ) η (hsubN.hidden_subset η hη))
-  obtain ⟨hr, hinv', hto, hrsub, hW, hheq, hanc⟩ :=
-    hinv.subtypeAtFit hget hwr hpa hw hsubN hkept halO hto' (fun _ => hwfO)
+  obtain ⟨hr, hinv', hto, hrsub, hW, hheq, hanc, hkit⟩ :=
+    hinv.subtypeAtFit hget hwr hpa hw hsubN halO hto' (fun _ => hwfO)
       (by simp [Value.initLfts]) (γs := γs)
       (fun hbd => Env.FrozenKillStepsV1.of_updateFitExempt hD hinv hget hcur hbd π γs
         (Value.fitWrite_deadHiding hrd hw hur hlenO hffO)
@@ -1417,7 +1425,22 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hl' : (Ω.update π.pos out).lookup π.pos = some out := Env.lookup_update_self hl
   refine ⟨Ω.update π.pos out, υs', hr, hinv', hto, ?_, ?_, ?_, ?_,
     Env.outFrames_update_of_lt Ω π.pos out hcur, fun a ha => by rwa [hheq] at ha,
-    fun q hq => (hanc q).mpr hq, ?_⟩
+    fun q hq => (hanc q).mpr hq, ?_, hkit,
+    Env.OuterProtForms.of_outerSame (Ω' := Ω.update π.pos out)
+      (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
+      (Env.curFrame_bindings_length_update Ω π.pos out)
+      (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
+      (fun a => by rw [hheq]) hanc,
+    Env.OuterProtKillForms.of_outerSame (Ω' := Ω.update π.pos out)
+      (by simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms)
+      (Env.curFrame_bindings_length_update Ω π.pos out)
+      (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
+      (fun a => by rw [hheq]) hanc,
+    Env.FksViewKillProt.of_outerSame (Ω' := Ω.update π.pos out)
+      (by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt)
+      (Env.curFrame_bindings_length_update Ω π.pos out)
+      (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
+      (fun a => by rw [hheq]) hanc⟩
   · cases hp with
     | @base i v hf hlv hpe =>
         obtain ⟨Q, v', hπ, hwv, hpe'⟩ := hpe.write_end (Ω' := Ω.update π.pos out)
@@ -1465,6 +1488,61 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     · exact hvf b hbm hrv
     · exact Call.subtype_preserves_var_frozen hrsub (hvf _ hmem₀) hrv
 
+/-- `reveal_fit_prepare_kit` with `outer_prot_forms`, its live half (F-OUT2) and the gate G₂ of
+    `frozen_kill_steps` (P2-K) at the fit state (the fit rewrites one binding of the current frame,
+    keeping the hidden lifetimes and the anchor pairs). -/
+theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value}
+    {τs : List BC.Value} {υs : List Value} {γs : List Lifetime} {φ : Bool}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)
+    (hm : Ω.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
+    (hu : Ω.UnfoldedPath π) (hbot : PathElem.bot ∉ π.projs) :
+    ∃ (Ω' : Env) (υs' : List Value) (φ' : Bool),
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantFit D Δ Γ Ω' π γs ∧ Ω'.toBC = Ω.toBC ∧
+      Place Γ Ω' p .mut (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') π ∧
+      Ω'.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') ∧
+      Ω'.UnfoldedPath π ∧
+      (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
+      (∀ υ ∈ υs', ∀ a ∈ υ.initLfts, a ∈ Ω'.hidden →
+        a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω') ∧
+      Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+      (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
+      (∀ Γ₀ : BC.LftCtx,
+        (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
+      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
+  obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK,
+      hdoV⟩ :
+      ∃ (Ω' : Env) (υs' : List Value) (φ' : Bool),
+        Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantFit D Δ Γ Ω' π γs ∧ Ω'.toBC = Ω.toBC ∧
+        Place Γ Ω' p .mut (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') π ∧
+        Ω'.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') ∧
+        Ω'.UnfoldedPath π ∧
+        (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
+        Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+        (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
+        (∀ Γ₀ : BC.LftCtx,
+          (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
+          ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
+        Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
+    by_cases hH : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs
+    · exact ⟨Ω, υs, φ, .refl, hinv.toFit π γs, rfl, hp, hm, hu, hH, rfl, fun _ h => h,
+        fun _ h => h, fun _ h => h, hinv.kitB,
+        by simpa only [Env.consAnonList_nil] using hinv.outerProtForms,
+        by simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms,
+        by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt⟩
+    · obtain ⟨Ω', υs', hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars, hkit, hdo, hdoK,
+        hdoV⟩ := reveal_fit_construct hinv hp hm hu hbot
+      exact ⟨Ω', υs', φ, hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars, hkit, hdo,
+        hdoK, hdoV⟩
+  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH,
+    reveal_initLfts hinv' hp' hm' hu' hbot hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK, hdoV⟩
+
+
 /-- **Policy P before a reveal** (Reorg-Unfold, Eval-Match-Adt), fused with the unfold
     (`reports/bc3-hcs-design-v17.md`, Revision 25): the folded value about to be unfolded at a
     mutable place is brought, by reorganizations that keep the context and the BC view, to a
@@ -1474,6 +1552,33 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     reorganized environment satisfies `sim_inv` except FKS at the positions the fit itself may
     kill (`Env.SimInvariantFit`, `Env.FitExempt`), which the unfold makes vacuous. The header of
     the folded value and the path are kept. -/
+theorem reveal_fit_prepare_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Value}
+    {τs : List BC.Value} {υs : List Value} {γs : List Lifetime} {φ : Bool}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)
+    (hm : Ω.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
+    (hu : Ω.UnfoldedPath π) (hbot : PathElem.bot ∉ π.projs) :
+    ∃ (Ω' : Env) (υs' : List Value) (φ' : Bool),
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantFit D Δ Γ Ω' π γs ∧ Ω'.toBC = Ω.toBC ∧
+      Place Γ Ω' p .mut (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') π ∧
+      Ω'.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') ∧
+      Ω'.UnfoldedPath π ∧
+      (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
+      (∀ υ ∈ υs', ∀ a ∈ υ.initLfts, a ∈ Ω'.hidden →
+        a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω') ∧
+      Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+      (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
+      (∀ Γ₀ : BC.LftCtx,
+        (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.SimKitB D Δ Γ Ω' := by
+  obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit, -, -,
+    -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
+  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit⟩
+
+/-- See `reveal_fit_prepare_kit`. -/
 theorem reveal_fit_prepare {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Value}
@@ -1495,26 +1600,9 @@ theorem reveal_fit_prepare {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (∀ Γ₀ : BC.LftCtx,
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hout, hhid, hanc, hvars⟩ :
-      ∃ (Ω' : Env) (υs' : List Value) (φ' : Bool),
-        Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantFit D Δ Γ Ω' π γs ∧ Ω'.toBC = Ω.toBC ∧
-        Place Γ Ω' p .mut (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') π ∧
-        Ω'.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') ∧
-        Ω'.UnfoldedPath π ∧
-        (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
-        Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
-        (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
-        (∀ Γ₀ : BC.LftCtx,
-          (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
-          ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-    by_cases hH : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs
-    · exact ⟨Ω, υs, φ, .refl, hinv.toFit π γs, rfl, hp, hm, hu, hH, rfl, fun _ h => h,
-        fun _ h => h, fun _ h => h⟩
-    · obtain ⟨Ω', υs', hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars⟩ :=
-        reveal_fit_construct hinv hp hm hu hbot
-      exact ⟨Ω', υs', φ, hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars⟩
-  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH,
-    reveal_initLfts hinv' hp' hm' hu' hbot hH, hout, hhid, hanc, hvars⟩
+  obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hI, hout, hhid, hanc, hvars, -⟩ :=
+    reveal_fit_prepare_kit hinv hp hm hu hbot
+  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hI, hout, hhid, hanc, hvars⟩
 
 end BorrowCheck.LLBCA
 

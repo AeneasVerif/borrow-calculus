@@ -534,9 +534,9 @@ theorem BCValueEndableSource.mono_valid {Δ : TyVarCtx} {Γ Γv Γv' : BC.LftCtx
   rcases h with ⟨Α, τ', hs, he, hl⟩ | hf | ⟨Α, τ', hs, hi⟩
   · exact .inl ⟨Α, τ', hs, he, hl.mono hmap⟩
   · exact .inr (.inl hf)
-  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, ⟨h1, h2, h3, h4, h5, h6, h7⟩, hforget, hwff,
+  · obtain ⟨T_b, Γd, hsh, αs, τs, Α_d, inside, f, ⟨h1, h2, h3, h4, h5, h6, h7⟩, hforget, hwff,
       hvalf, hnef, hτeq⟩ := hi
-    refine .inr (.inr ⟨Α, τ', hs, T, T_d, hc, αs, τs, Α_d, inside, f, hd,
+    refine .inr (.inr ⟨Α, τ', hs, T_b, Γd, hsh, αs, τs, Α_d, inside, f,
       ⟨h1, h2, h3, h4, fun α hα => ?_, fun v hv => (h6 v hv).mono hmap, h7⟩, hforget, hwff, hvalf,
       hnef, hτeq⟩)
     have := h5 α hα
@@ -551,6 +551,7 @@ theorem Env.killStep_of_rootEvidence {Γ Γv Ξ : BC.LftCtx} {Alpha : Finset Lif
     (hK : Γ.killSet Alpha = Ξ) (hwfK : Env.WellFormed D Δ Ξ u true)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (hcl : Env.hctx Ξ u = Ξ)
     (hval : ∀ p ∈ u.bindings, p.2.AllValidLifetimes Γv)
+    (hAD : ∀ p ∈ u.bindings, p.2.AnchorsDead Ξ) (hhv : ∀ η ∈ u.hidden, BC.LftLive Γv η)
     {pos : Nat} {b : BC.Binder} {root : Value} (hget : u.bindings[pos]? = some (b, root))
     (hev : root.EndableEvidence D Δ Γ Γv Alpha)
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
@@ -566,8 +567,11 @@ theorem Env.killStep_of_rootEvidence {Γ Γv Ξ : BC.LftCtx} {Alpha : Finset Lif
   have hrootRead : EnvRead u ⟨pos, []⟩ root := .base hlook (.base rfl rfl)
   have henvT : EnvRead u ⟨pos, P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := .base hlook hr
   have hw := Env.wellFormed_read_at hwfb henvT hD
+  have hclK : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) u) (Γ.killSet Alpha) := by
+    rw [hcl]; exact BC.Ctx.Le.refl _
+  have hmode := Env.readMode hwfK hclK (by rw [hcl]) (fun b v hm => hAD (b, v) hm)
   have hev' := Value.EndableEvidence.readOf hwfK hgroup (BC.Ctx.Le.refl _) (subset_refl _)
-    (by rw [hcl]; exact BC.Ctx.Le.refl _) hrootRead (hwfb _ hmem)
+    hclK hmode (fun η hη => hcl ▸ Env.hidden_not_dead_hctx η hη) hhv hrootRead (hwfb _ hmem)
     (hval _ hmem) hev hr
   rcases hev'.forgettable_or_source hD hw ((hval _ hmem).read hr) with
     ⟨Αf, inside, Γf, hle', hf⟩ | hs
@@ -581,6 +585,41 @@ theorem Env.killStep_of_rootEvidence {Γ Γv Ξ : BC.LftCtx} {Alpha : Finset Lif
       (by simpa only [Value.toBC] using (hw.weak hD).toBCWF)
       (by simpa only [Value.toBC] using (hw.weak hD).toBC_closed)
       (by simpa only [Value.toBC] using hs)
+
+
+/-- The positions of the named roots of the current frame of `Ω` endable in `Ξ` (LLBCα
+    `Value.Endable`): at a regular End every named root, at the relaxed End of
+    Eval-CallPtr-Body-Return the endable entry roots. -/
+def Env.endableRootPos (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Ω : Env) : Set Nat :=
+  {pos | ∃ x v, Ω.curFrame.bindings[pos]? = some (.named x, v) ∧ v.Endable D Δ Ξ}
+
+/-- The endable named roots are in `Env.endableRootPos`. -/
+theorem Env.mem_endableRootPos {Ξ : BC.LftCtx} {Ω : Env} {pos : Nat} {x : String} {v : Value}
+    (hm : Ω.curFrame.bindings[pos]? = some (.named x, v)) (he : v.Endable D Δ Ξ) :
+    pos ∈ Env.endableRootPos D Δ Ξ Ω :=
+  ⟨x, v, hm, he⟩
+
+/-- **The endable source of the endable named roots after the batch of hard shared borrows**
+    (`Env.ReorgInvariant.sourceAt_of_endable` at the entry, `Env.SourceAt.endHardShrBorrows`):
+    the evidence `ReorgEnd.frozenKillSteps` reads for the named roots of `S`, at
+    `S = Env.endableRootPos`. -/
+theorem Env.ReorgInvariant.sourceAt_endableRoots_batch {Ω : Env} {Ω'_r : BC.Env}
+    (hri : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
+    Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden))
+      (Env.endableRootPos D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) := by
+  have h₀ : Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden))
+      (Env.endableRootPos D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω) Ω := by
+    refine hri.sourceAt_of_endable ?_
+    intro pos x v hS hm
+    obtain ⟨x', v', hm', hend⟩ := hS
+    rw [hm] at hm'
+    cases hm'
+    exact hend
+  intro pos x v hS hm
+  exact Env.SourceAt.endHardShrBorrows hri.killSet_hidden
+    (fun p hp => ⟨∅, hri.wellFormed.bindingsWf p (Env.mem_bindings_of_mem_curFrame hp)⟩)
+    (fun _ hα => BC.LftDead.mem hα) h₀ hS hm
 
 end
 

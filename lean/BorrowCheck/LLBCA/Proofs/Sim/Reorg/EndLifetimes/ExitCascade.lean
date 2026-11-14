@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterProt
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNorm
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitDemote
 
 /-!
 # The LOWER/NORM cascade and the PIN of the live pass at the End exit
@@ -101,6 +102,9 @@ theorem Env.exitCascade_writeAt {Ω : Env} {i : Nat} {x : String} {root out : Va
           rw [hp]
           simp
   · have h := hwAll.openMbCount_add hrAll hbot
+      ((Value.FoldedSpineAlong.noVml hQ).append hrK
+        (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; exact (show False from hctK)) hKc
+          (Value.FoldedSpineAlong.noVml hPf)))
     exact Env.openMbCount_update_eq hget (by omega)
 
 /-- **The write of a LOWER or a NORM at depth**: in the named binding `i`, inside the field `k`
@@ -212,12 +216,16 @@ theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     · simp only [Value.toBC]
   exact hpre.containerWrite hget hrK hwK hKto (fun e => by simp [Value.visibleChildAt]) hhid hanc
 
-/-- **One step of the live cascade** (design v17 R16.5, R17.2, R24.3): a LOWER or a NORM at depth
-    below a folded value, or a NORM through an activated reserved node (`Env.ActNormStep`), in any
-    named binding. -/
+/-- **One step of the live cascade** (design v17 R16.5, R17.2, R24.3; KI-d, R27.14,
+    `reports/bc3-inv-exitlive-outer.md` §5.1): a LOWER (dead ↦ `∅`) or a NORM at depth below a
+    folded value, a NORM through an activated reserved node (`Env.ActNormStep`), a re-choice of
+    the future type of an activated reserved loan below a folded value (`Env.ActLowerStep`), or a
+    demotion of a reserved loan below a folded value (P-DEMOTE, `Env.DemoteStepAtDepthF`), in any
+    named binding. Every step keeps the measure; the terminal WRAP is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthF D Δ Γ i Ω Ω' ∨
-    Env.ActNormStep D Δ Γ i Ω Ω'
+    Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
+    Env.DemoteStepAtDepthF D Δ Γ i Ω Ω'
 
 /-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
     `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
@@ -233,7 +241,7 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
       Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨i, hL | hN | hA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hL.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -,
@@ -262,6 +270,18 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       | _ => simp [Value.actStored] at hs
     exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
       hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAL.simInvariantCore_outer hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
+      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, -, rfl⟩ := hAL
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hDm.simInvariantCore_outer hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
+      vis, τ_f, τs_f, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
 
 /-- **The live cascade keeps everything but `frozen_kill_steps`** (`Env.ExitCascadeStep.facts`,
     along a sequence of steps). -/
@@ -285,23 +305,29 @@ theorem Env.exitCascade_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
 
 /-- **PIN of the live step** (design v17 R17.2): an invisible dead mutable borrow at a pin path of
     a named binding, in any frame, with a hidden, unprotected initial lifetime, is pinned with the
-    premise from FKS v1's dead clause (`Env.SimInvariantPending.pinPremise_invisibleDead`; after
-    NORM this is R17.4's full form). The pin keeps `sim_inv` with pins pending, the pin premises,
+    premise from FKS v1's dead clause, outside folded values hiding its chain (R27.16 §1: the
+    pinned borrows are the cascade's targets, which are pinnable;
+    `Env.SimInvariantPending.pinPremise_invisibleDead`; after NORM this is R17.4's full form). The pin keeps `sim_inv` with pins pending, the pin premises,
     the BC view, the outer frames up to `Call.FrameTransport`, the hidden lifetimes, the anchor
-    pairs and the variable payloads, and removes a mutable borrow. -/
+    pairs and the variable payloads, removes a mutable borrow, and carries the caller kill-steps
+    (`Call.Env.KillCarry.pin`). Round 41 (PIN-E of `reports/bc3-inv-d2pp.md` §2): or with the
+    pin premise given (`hpin`'s right disjunct). -/
 theorem Env.exitLivePin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {v_c : Value} (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hrr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
-    (hnv : ¬ root.VisibleAlong π.projs) (hα₀ : α₀ ∈ Ω.hidden) (hnp : α₀ ∉ Env.prot Γ Ω) :
+    (hnv : ¬ root.VisibleAlong π.projs)
+    (hpin : (α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain π α₀) ∨
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
       Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors.Perm Ω.anchors ∧
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
-      Ω'.openMbCount < Ω.openMbCount := by
+      Ω'.openMbCount < Ω.openMbCount ∧ (∀ K : Env → Prop, Env.PinStable Γ K → K Ω → K Ω') ∧
+      ∀ (L Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx), Call.Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hrr
   have hnvis : ¬ Ω.VisiblePath π := by
@@ -309,8 +335,10 @@ theorem Env.exitLivePin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     rw [hget] at hget'
     cases hget'
     exact hnv hva
-  have hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=
-    hinv.pinPremise_invisibleDead hr hnvis hα₀ hnp
+  have hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p := by
+    rcases hpin with ⟨hα₀, hnp, hx⟩ | hsub
+    · exact hinv.pinPremise_invisibleDead hr hnvis hα₀ hnp hx
+    · exact hsub
   obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
   have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
       (Ω.update π.pos out) := .base hl hwv rfl
@@ -327,7 +355,12 @@ theorem Env.exitLivePin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       (by simp only [Value.anchorList, Value.folds])
   refine ⟨Ω.update π.pos out, hr₁, hinv₁, hpre.pin hget hrr hpa hw, hto₁,
     (Call.FrameTransport.of_envWrite_invisible hw hnvis).outFrames, hhid₁, hanc₁,
-    fun hx => ?_, EnvWrite.openMbCount_pin hget hrr hpa hw⟩
+    fun hx => ?_, EnvWrite.openMbCount_pin hget hrr hpa hw,
+    fun K hK hk => hK hinv.hiddenWf hget hrr hpa hw hk,
+    fun L Φ Ξ => Call.Env.KillCarry.pin hr hw (fun b r hg => by
+      rw [hget] at hg
+      cases hg
+      exact hnv) hhid₁ (fun q => hanc₁.mem_iff)⟩
   rcases EnvWrite.keepPin_read_back hl hrr hpa hw pin_childAt hx with ⟨_, he⟩ | hx₀ |
     ⟨e, S, y, -, -, -, hwy, hy⟩
   · cases he

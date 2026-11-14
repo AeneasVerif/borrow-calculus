@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
@@ -154,6 +155,10 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hp2₀ := hinv.hiddenPinned2
   have hacy₀ := hinv.anchorsAcyclic
   have hf2₀ := hinv.frozenKillSteps2.real
+  have hkS := hinv.kitH
+  have hhhS := hinv.hiddenWfHeld
+  have hp3S := hinv.kitP3_tuD
+  have hksS := hinv.kitKS_tuD
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -170,7 +175,17 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid7 : ∀ a, a ∈ (Env.consAnonList (out :: held) Ω).hidden ↔
       a ∈ (Env.consAnonList held Ω).hidden := fun a => by
     simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil, List.nil_append]
-  have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω :=
+  have hp3 : Env.SimKitP3 D Γ (out :: held) Ω :=
+    hp3S.shift_tuD hhid7 (fun p hp => (hanc7 p).mpr hp)
+      (hp3S.heldLoansLanded.push_hardFree (Copy.not_hardLoanAt hcopied) hhid7
+        fun p hp => (hanc7 p).mpr hp)
+  have hks : Env.SimKitKS D Δ Γ (out :: held) Ω := hksS.shift_tuD hhid7 hanc7
+  -- route (K): the copy reads no mutable borrow and hides nothing
+  have hkT : Env.SimKitH D Δ Γ (out :: held) Ω :=
+    hkS.pushPlain hcopied.hidden_nil (fun hr => hcopied.noMutOrCyclicBorrow hr rfl)
+      (hcopied.phiFoldExists ((Env.phiFoldExists_iff_in.mp hkS.phiFoldExists).envRead hr))
+      (fun _ _ _ _ _ _ _ _ hr _ => absurd hr hcopied.noPinnedMutBorrow)
+  have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := Env.SimInvariant.Base.toSimH
     ⟨⟨by simpa [Env.consAnonList] using hout,
       by
         rw [show Env.consAnonList (out :: held) Ω = Env.consAnon out (Env.consAnonList held Ω)
@@ -195,7 +210,10 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
-        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hp3 := hp3) (hks := hks)
+    (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
+      (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
+        (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))
   have hcopiedH : Copy D Δ (Env.hctx Γ (Env.consAnonList held Ω)) v out :=
     copy_mono (Env.hctx_le_hctx Γ _)
       (fun x hx => (Env.hctx_live_iff Γ _ x).mpr

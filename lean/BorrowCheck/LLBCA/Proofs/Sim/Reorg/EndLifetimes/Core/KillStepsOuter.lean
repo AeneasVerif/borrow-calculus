@@ -172,8 +172,11 @@ private theorem sameShape_leaf' {old new : Value} (hc : ∀ e, new.childAt e = o
   ⟨hc, hv, hf, fun T n αs τs υs ηs ζ φ => ⟨hn T n αs τs υs ηs ζ φ, ho T n αs τs υs ηs ζ φ⟩⟩
 
 local macro "leaf_shape" : term =>
-  `(sameShape_leaf' (fun e => by cases e <;> rfl) (fun e => by cases e <;> rfl)
-      (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
+  `(sameShape_leaf'
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun))
 
 /-- ReorgEnd-DeadMutableBorrow, with the dropped lifetime dead in `K`. -/
 theorem Env.KillStepsOutside.deadMutBorrow (h : Env.KillStepsOutside D Δ Γ F X Ω)
@@ -308,12 +311,13 @@ theorem Env.KillStepsOutside.resLoanKeep (h : Env.KillStepsOutside D Δ Γ F X �
     (hw : EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω') :
     Env.KillStepsOutside D Δ Γ F X Ω' := by
   refine h.write_lower hr hw
-    (sameShape_leaf' (fun e => by cases e <;> rfl) (fun e => by cases e <;> cases res <;> rfl)
-      (fun e => by cases e <;> cases res <;> rfl) (fun _ _ _ _ _ _ _ _ => nofun)
+    (sameShape_leaf' (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => cases res with | false | true => rfl)
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => cases res with | false | true => rfl) (fun _ _ _ _ _ _ _ _ => nofun)
       (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => ?_) (by intros; simp_all)
   cases res with
-  | false => cases vis <;> exact .refl (by simp only [Value.toBC])
+  | false =>
+      cases vis with | false | true => exact .refl (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
       exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)

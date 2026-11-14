@@ -1388,13 +1388,15 @@ def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∃ (π_w : Path) (w : Value) (Ω_l : Env), PhysicalViewUpdatePlaceAt D Δ Γ Ω p v τ_p τ_n Ω_c π_w w Ω_l
 
 /-- `PhysicalViewUpdatePlaceResult` with the fields of the folded values hiding a lifetime kept
-    (`Value.FoldFieldsKept`) and the write position visible in its root: the input of
-    `RetargetedBindings.simInvariant_of_sim_resOn` (`reports/bc3-hcs-design-v17.md` R24.2,
+    (`Value.FoldFieldsKept`), the write position visible in its root, and no Forget-MB fold
+    exposed by the old value (`Value.HeadersOk`, for `Value.ForgetKept.of_foldsKept`): the input of
+    `RetargetedBindings.simInvariant_of_sim_resOnO` (`reports/bc3-hcs-design-v17.md` R24.2,
     consumer (iii-c)). -/
 def PhysicalViewUpdatePlaceResultF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Value) (Ω_c : BC.Env) : Prop :=
   ∃ (π_w : Path) (w : Value) (Ω_l : Env), PhysicalViewUpdatePlaceAt D Δ Γ Ω p v τ_p τ_n Ω_c π_w w Ω_l ∧
-    v.FoldFieldsKept w ∧ ∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs
+    v.FoldFieldsKept w ∧ (∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs) ∧
+    ∀ Γe Αe inside, v.HeadersOk D Δ Γe Αe inside
 
 theorem PhysicalViewUpdatePlaceResultF.toResult {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {τ_p τ_n : BC.Value} {Ω_c : BC.Env}
@@ -1484,7 +1486,8 @@ theorem updateViewPlace_constructionF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             (hr.anchorsDead_of_hiddenWf hhw hbot)
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto
         exact Or.inl ⟨π_w, w', Ω_l, ⟨hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.map_some, Option.getD_some],
-          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvisR⟩
+          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvisR,
+          Env.PhiFoldExists.headersOk_noHidden hinv.phiFoldExists hr⟩
     case mutLoanHidden =>
         intros
         rename_i hv hτ
@@ -1644,7 +1647,7 @@ theorem PhysicalViewUpdatePlaceResultF.refines
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Value.WellFormedL.cons_iff.mp hwfBC).2.1
@@ -1667,7 +1670,7 @@ theorem PhysicalViewUpdatePlaceResultF.refines
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwfΩ.declsWf
-  have hkept := Value.ForgetKept.of_foldsKept hD hfk hback hwf hwfw.to_allowDead halw
+  have hkept := Value.ForgetKept.of_foldsKept hD hfk hback hhdr hwf hwfw.to_allowDead halw
     (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
   have hinv' :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft

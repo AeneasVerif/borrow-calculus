@@ -517,12 +517,15 @@ theorem Value.initLfts_dropDeadHidden :
   | .mutLoan .. | .pinnedMutBorrow .. | .deadMutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .shrBorrow .. | .deadShrBorrow .. | .bot none _ => rfl
   | .resLoan res _ _ _ _ c vis _ _ _ _ => by
-      cases res <;> cases vis <;>
-        simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden c]
+      cases res with
+      | false | true =>
+        cases vis with
+        | false | true =>
+          simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden c]
   | .activatedResLoan .. | .activatedResBorrow .. | .virtualMutLoan .. => by
       simp only [Value.dropDeadHidden, Value.initLfts]
   | .cyclicResLoan vis .. => by
-      cases vis <;> simp only [Value.dropDeadHidden, Value.initLfts]
+      cases vis with | false | true => simp only [Value.dropDeadHidden, Value.initLfts]
   | .tuple vs => by
       simp only [Value.dropDeadHidden, Value.initLfts, Values.initLfts_dropDeadHidden vs]
   | .mutBorrow _ _ _ _ _ c => by
@@ -531,7 +534,8 @@ theorem Value.initLfts_dropDeadHidden :
   | .shrLoan true _ _ v | .box v | .ifThenElse _ _ v _ _ => by
       simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden v]
   | .adt _ _ cons _ _ vs _ _ _ => by
-      cases cons <;>
+      cases cons with
+      | false | true =>
         simp only [Value.dropDeadHidden, Value.initLfts, Values.initLfts_dropDeadHidden vs]
   | .bot (some _) _ => by simp only [Value.dropDeadHidden, Value.initLfts]
 
@@ -1537,7 +1541,7 @@ theorem Env.OuterPinned.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
     the BC view untouched, which is what `Env.ReorgInvariant`'s pinned `Ω.toBC = Ω'_r` needs.
     It re-establishes `sim_inv` up to the pins of the dead mutable borrows with a hidden
     initial lifetime that the phase's give-backs left visible (CE-A2-MB,
-    `reports/bc3-cea2mb.md`), which `end_pins_aux` performs. -/
+    `reports/bc3-cea2mb.md`), which `Env.KillCarry.endPinsExitOF` performs. -/
 theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)

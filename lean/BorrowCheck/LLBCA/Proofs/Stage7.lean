@@ -8,8 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Anchors
 
 Proof-only. Lemmas on `Env.AnchorsAcyclic` (L10) and `Env.HiddenPinned2` (L7.2), stated on the
 real bodies. The invariant fields hold the aliases `Env.AnchorsAcyclicW` and
-`Env.HiddenPinned2W`; producers go through `….ofReal`, consumers through `….real`, which
-`files/flipkit/bodies7.diff` turns into `id` at S7d.
+`Env.HiddenPinned2W`, which are reducible to the real bodies; producers go through `….ofReal`,
+consumers through `….real`, both the identity.
 -/
 
 @[expose] public section

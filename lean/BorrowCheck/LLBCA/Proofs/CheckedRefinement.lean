@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SpineFixed
 
 
 @[expose] public section
@@ -108,6 +109,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v v' →
       v'.initLfts ⊆ v.initLfts →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
+      Value.SpineFixed v v' →
       DirectRefine D Δ Γ Ω Ω'
 
 /-- The reflexive-transitive closure of checked environment refinement. -/

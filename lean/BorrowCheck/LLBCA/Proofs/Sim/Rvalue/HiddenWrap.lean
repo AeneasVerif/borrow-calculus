@@ -297,7 +297,7 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           cases hf with
           | pinnedMutBorrow he hsub hforg =>
               cases he
-              exact .pinnedMutBorrow rfl hsub hforg
+              exact .pinnedMutBorrow rfl hsub (ih hw hforg)
           | _ => simp_all
       | _ => simp_all
   | fakeMutLoan hinner ih =>
@@ -360,15 +360,17 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           subst hout
           exact .bot rfl
       | _ => simp only [reduceCtorEq] at *
-  | cyclicMutBorrow _ _ =>
+  | cyclicMutBorrow _ ih =>
       cases hwrite with
       | cyclicMutBorrow hv hp hout hw =>
           cases hv
+          injection hp with _ hp
+          subst hp
           subst hout
           cases hf with
           | cyclicMutBorrow he hsub hbc =>
               cases he
-              exact .cyclicMutBorrow rfl hsub hbc
+              exact .cyclicMutBorrow rfl hsub (ih hw hbc)
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | cyclicResLoan _ _ =>

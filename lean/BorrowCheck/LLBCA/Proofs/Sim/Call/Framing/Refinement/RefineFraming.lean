@@ -25,7 +25,7 @@ theorem physical_view_frameTransport
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
   obtain ⟨π, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   simp only [BC.Value.WellFormedL] at hwfBC
@@ -49,7 +49,7 @@ theorem physical_view_frameTransport
     exact BC.Value.cons_fieldTypes_lifetimes_subset
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hkept := Value.ForgetKept.of_foldsKept (ad := false) hwfΩ.declsWf hfk hback hwf
+  have hkept := Value.ForgetKept.of_foldsKept (ad := false) hwfΩ.declsWf hfk hback hhdr hwf
     (hwfw.to_allowDead hwfΩ.declsWf) halw (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
   have hi :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft

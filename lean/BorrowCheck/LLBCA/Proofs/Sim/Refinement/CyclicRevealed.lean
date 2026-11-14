@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementPinned
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicAnchors
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2Core
 
 /-!
 # `outer_revealed_covered` across a cyclic representation
@@ -110,55 +111,6 @@ theorem CyclicRepr.isContentContainer_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           · simp [Value.IsContentContainer]
           · cases h'
   | _ => simp [Value.IsContentContainer] at hw
-
-/-- The visible children of a value whose anchors are hidden have hidden anchors. -/
-theorem Value.AnchorsHidden.visibleChildAt {v c : Value} {e : PathElem} (h : v.AnchorsHidden)
-    (hc : v.visibleChildAt e = some c) : c.AnchorsHidden := by
-  cases v with
-  | tuple vs =>
-      cases e with
-      | field i =>
-          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
-          exact Values.AnchorsHidden.get h i hi
-      | _ => simp [Value.visibleChildAt] at hc
-  | adt T n cons αs τs vs ηs ζ φ =>
-      cases cons with
-      | true =>
-          cases e with
-          | field i =>
-              obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
-              exact Values.AnchorsHidden.get h.2 i hi
-          | _ => simp [Value.visibleChildAt] at hc
-      | false => cases e with | _ => simp [Value.visibleChildAt] at hc
-  | resLoan res =>
-      cases res with
-      | true =>
-          cases e with
-          | loan =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              exact h
-          | _ => simp [Value.visibleChildAt] at hc
-      | false => cases e with | _ => simp [Value.visibleChildAt] at hc
-  | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse =>
-      cases e <;> simp only [Value.visibleChildAt, Option.some.injEq, reduceCtorEq] at hc
-      subst hc
-      exact h
-  | _ => cases e with | _ => simp [Value.visibleChildAt] at hc
-
-/-- Anchors stay hidden along a visible path. -/
-theorem Value.AnchorsHidden.read_visible {v y : Value} {Q : PathElems} (h : v.AnchorsHidden)
-    (hv : v.VisibleAlong Q) (hr : Read v Q y) : y.AnchorsHidden := by
-  induction Q generalizing v with
-  | nil =>
-      obtain rfl : y = v := Read.det hr (.base rfl rfl)
-      exact h
-  | cons e Q ih =>
-      obtain ⟨c, hc, hcQ⟩ := Value.visibleAlong_cons.mp hv
-      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
-      obtain rfl : c' = c :=
-        Option.some.inj (hc'.symm.trans (Value.childAt_of_visibleChildAt hc))
-      exact ih (h.visibleChildAt hc) hcQ hr'
 
 /-- **Forgettability descends to a visible child**: the BC view of a visible child of a
     well-formed value whose BC view is forgettable is forgettable (`BC.Forgettable.forgetHead`). -/

@@ -27,15 +27,22 @@ theorem Value.IsContentContainer.visibleChildAt_none {y : Value} (h : y.IsConten
     (e : PathElem) : y.visibleChildAt e = none := by
   cases y with
   | adt T n cons =>
-      cases cons <;> cases e <;> simp_all [Value.IsContentContainer, Value.visibleChildAt]
-  | _ => cases e <;> simp_all [Value.IsContentContainer, Value.visibleChildAt]
+      cases cons with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.IsContentContainer, Value.visibleChildAt]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | bot | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.IsContentContainer, Value.visibleChildAt]
 
 /-- The BC view of a folded value does not read its fields. -/
 theorem Value.toBC_fold_content {T : String} {n : Nat} (a : Option AdtHeader)
     {τs : List BC.Value} (vs vs' : List Value) {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     (Value.adt T n false a τs vs' ηs ζ φ).toBC = (Value.adt T n false a τs vs ηs ζ φ).toBC := by
-  rcases a with _ | ⟨αs, θ₀⟩ <;> simp [Value.toBC]
+  cases a with
+  | none => simp [Value.toBC]
+  | some p =>
+      obtain ⟨αs, θ₀⟩ := p
+      simp [Value.toBC]
 
 /-- The BC view of a typed container does not read its content. -/
 theorem Write.toBC_container {K c' K' : Value} {e : PathElem} (hct : K.IsContentContainer)
@@ -47,7 +54,9 @@ theorem Write.toBC_container {K c' K' : Value} {e : PathElem} (hct : K.IsContent
       cases cons
       · exact Value.toBC_fold_content _ _ _
       · simp [Value.IsContentContainer] at hct
-  | _ => subst_vars; simp_all [Value.toBC, Value.IsContentContainer]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+  | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | fieldTuple | ifThenElse => subst_vars; simp_all [Value.toBC, Value.IsContentContainer]
 
 /-- **A write in the content of a typed container keeps the BC view of every node at or above
     the container.** -/

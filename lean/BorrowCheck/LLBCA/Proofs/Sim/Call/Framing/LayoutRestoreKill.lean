@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldsEraseTypes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreRevealed
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 
 /-!
 # The outer-class kill-steps of a layout restore
@@ -53,12 +54,15 @@ end
 theorem Value.eraseTypes_upToFoldedChildAt_isSome (v : Value) (e : PathElem) :
     (v.eraseTypes.upToFoldedChildAt e).isSome = (v.upToFoldedChildAt e).isSome := by
   cases v with
-  | adt T n cons => cases cons <;> cases e <;> simp [Value.eraseTypes, Value.upToFoldedChildAt,
+  | adt T n cons => cases cons with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt,
       Values.eraseTypes_eq_map]
-  | resLoan res => cases res <;> cases e <;> simp [Value.eraseTypes, Value.upToFoldedChildAt]
-  | tuple => cases e <;> simp [Value.eraseTypes, Value.upToFoldedChildAt, Values.eraseTypes_eq_map]
-  | bot o => cases o <;> cases e <;> simp [Value.eraseTypes, Value.upToFoldedChildAt]
-  | _ => cases e <;> simp [Value.eraseTypes, Value.upToFoldedChildAt]
+  | resLoan res => cases res with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
+  | tuple => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt, Values.eraseTypes_eq_map]
+  | bot o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
+  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
+  | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
 
 private theorem visibleAlong_of_eraseRel :
     ∀ {P : PathElems} {x y : Value}, x.EraseRel y → x.VisibleAlong P → y.VisibleAlong P
@@ -219,18 +223,6 @@ theorem Value.layoutKeptBorrow {D : BC.DeclCtx} {v w t : Value} (hew : w.eraseTy
 
 variable {D : BC.DeclCtx}
 
-private theorem forall₂_getElem?_right {A B : Type} {R : A → B → Prop} :
-    ∀ {xs : List A} {ys : List B}, List.Forall₂ R xs ys →
-      ∀ {i : Nat} {y : B}, ys[i]? = some y → ∃ x, xs[i]? = some x ∧ R x y
-  | _, _, .nil, _, _, h => by simp at h
-  | _, _, .cons hh _, 0, _, h => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-      subst h
-      exact ⟨_, rfl, hh⟩
-  | _, _, .cons _ ht, i + 1, _, h => by
-      simp only [List.getElem?_cons_succ] at h ⊢
-      exact forall₂_getElem?_right ht h
-
 /-- **`RetargetedBindings.OuterClassKillStepsOn` for a layout restore**
     (`reports/bc3-hcs-design-v17.md` R19.2, R24.2 (iii-b)): every binding of `S` is retargeted to
     a value `w`, or its strict view, with the erasure of the source and layout-equivalent stored
@@ -265,7 +257,7 @@ theorem RetargetedBindings.OuterClassKillStepsOn.of_layout {Δ : TyVarCtx} {Γ :
         simp only at hv
         subst hv
         exact ⟨b, v', htgt, hrd⟩
-  obtain ⟨⟨b₀, v⟩, hsrc, hb, -⟩ := forall₂_getElem?_right hbindings.forall₂ htgt
+  obtain ⟨⟨b₀, v⟩, hsrc, hb, -⟩ := List.Forall₂.exists_of_getElem?_right hbindings.forall₂ htgt
   simp only at hb
   subst hb
   obtain ⟨w, hew, ht, hpl⟩ := hlay pos hpos b₀ v v' hsrc htgt

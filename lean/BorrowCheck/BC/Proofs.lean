@@ -41,6 +41,7 @@ public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.BC.Proofs.EndSource
 public import BorrowCheck.BC.Proofs.BotRegion
 public import BorrowCheck.BC.Proofs.StructPathInv
+public import BorrowCheck.BC.Proofs.SubtypeInvNodes
 public import BorrowCheck.BC.Proofs.ForgetDescend
 public import BorrowCheck.BC.Proofs.ReplaceBotPre
 public import BorrowCheck.BC.Proofs.LoanSnapshot
@@ -53,6 +54,8 @@ public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
 public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.BC.Proofs.EndableFolded
+public import BorrowCheck.BC.Proofs.FieldPath
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Proofs.Symbols
@@ -67,6 +70,9 @@ public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
 public import BorrowCheck.BC.Proofs.HR.CallPtrInst
+public import BorrowCheck.BC.Proofs.HR.FnptrViews
+public import BorrowCheck.BC.Proofs.HR.FnptrViewsF
+public import BorrowCheck.BC.Proofs.HR.RegularViews
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.AllValidLive
 public import BorrowCheck.BC.Proofs.AllValidNoEmpty
@@ -75,6 +81,8 @@ public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.SubstDeclOpen
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.FnPtrSame
+public import BorrowCheck.BC.Proofs.WeakenExceptLifetimes
+public import BorrowCheck.BC.Proofs.BotPremises
 
 @[expose] public section
 

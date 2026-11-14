@@ -26,7 +26,9 @@ inductive Value.GiveBackBorrow (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : 
 theorem Value.GiveBackBorrow.childAt {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {source b : Value} (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source b) (e : PathElem) :
     b.childAt e = if e = .deref then some source else none := by
-  cases hb <;> cases e <;> simp [Value.childAt]
+  cases hb with
+  | mutBorrow | pinned =>
+      cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
 
 theorem Value.GiveBackBorrow.read_deref {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {source b : Value} (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source b) {Q : PathElems} {r : Value}
@@ -35,7 +37,7 @@ theorem Value.GiveBackBorrow.read_deref {ℓ : LoanId} {α₀ : Lifetime} {τ_p_
 
 theorem Value.GiveBackBorrow.mutBorrowId {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {source b : Value} (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source b) : b.mutBorrowId = some ℓ := by
-  cases hb <;> rfl
+  cases hb with | mutBorrow | pinned => rfl
 
 theorem Value.GiveBackBorrow.not_frozen {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
     {source b : Value} (hb : Value.GiveBackBorrow ℓ α₀ τ_p_0 τ_p source b) {Γ : BC.LftCtx}
@@ -1441,7 +1443,7 @@ private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
       intro heq
       subst π
       have hvalue := EnvRead.det hborrow hread
-      cases hb <;> simp at hvalue
+      cases hb with | mutBorrow | pinned => simp at hvalue
     obtain ⟨R, hpath, hinner⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hneq
     obtain ⟨R', vis', δ, δs, htarget, hbranches,
@@ -1457,7 +1459,7 @@ private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
       intro hp
       have heq := hread.mutLoan_prefix_eq hborrow hp
       have hvalue := heq.2
-      cases hb <;> simp at hvalue
+      cases hb with | mutBorrow | pinned => simp at hvalue
     have hdisjBorrow : Path.Disjoint π_b π :=
       ⟨hprefix, hnotAncestor⟩
     have hread₁ :=
@@ -2518,7 +2520,7 @@ private theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
       intro heq
       subst π
       have hvalue := EnvRead.det hborrow hread
-      cases hb <;> simp at hvalue
+      cases hb with | mutBorrow | pinned => simp at hvalue
     obtain ⟨R, hpath, hinner⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hneq
     obtain ⟨R', vis', δ, δs, htarget, hbranches⟩ :=
@@ -2533,7 +2535,7 @@ private theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
       intro hp
       have heq := hread.cyclicMutLoan_prefix_eq hborrow hp
       have hvalue := heq.2
-      cases hb <;> simp at hvalue
+      cases hb with | mutBorrow | pinned => simp at hvalue
     have hdisjBorrow : Path.Disjoint π_b π :=
       ⟨hprefix, hnotAncestor⟩
     have hread₁ :=
@@ -2599,7 +2601,7 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
       intro heq
       subst π
       have hvalue := EnvRead.det hborrow hread
-      cases hb <;> simp at hvalue
+      cases hb with | mutBorrow | pinned => simp at hvalue
     obtain ⟨R, hpath, hinner⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hneq
     obtain ⟨R', δ, θ_p_0, θ_p, θ_c_0, θ_c, htarget, htrace⟩ :=

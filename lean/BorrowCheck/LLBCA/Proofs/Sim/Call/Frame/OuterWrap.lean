@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.WalkCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.InsertBotBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealEndCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContainerCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
@@ -196,43 +197,63 @@ theorem Value.walkTree_wrapAt (τ_b : BC.Value) :
       obtain rfl := Read.det hr (.base rfl rfl)
       cases hw with
       | base _ ho => subst ho; exact ⟨.wrapBot τ_b (.same _)⟩
-      | _ => simp_all
+      | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+      | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+      | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
   | e :: P, v, c, v', hP, hr, hw => by
       cases v with
       | box w =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
-          cases hw with
-          | derefBox hv hp ho hin =>
-              cases hv; cases hp; subst ho
-              obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
-              simp only [Value.childAt, Option.some.injEq] at hd
-              subst hd
-              obtain ⟨t⟩ := Value.walkTree_wrapAt τ_b P hP hdr hin
-              refine ⟨.node ⟨fun e => by cases e <;> simp [Value.childAt],
-                fun e => by cases e <;> simp [Value.forgetSourceAt],
-                fun e _ h => by cases e <;> simp [Value.forgetSourceAt] at h,
-                by simp [Value.hardInitLfts], rfl, rfl, rfl⟩ fun e c c' _ hc hc' => ?_⟩
-              cases e <;> simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc hc'
-              subst hc hc'
-              exact t
-          | _ => simp_all
+          cases e with
+          | deref =>
+              simp only [Value.BoxBorrowAlong] at hP
+              cases hw with
+              | derefBox hv hp ho hin =>
+                  cases hv; cases hp; subst ho
+                  obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, Option.some.injEq] at hd
+                  subst hd
+                  obtain ⟨t⟩ := Value.walkTree_wrapAt τ_b P hP hdr hin
+                  refine ⟨.node ⟨fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt],
+                    fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt],
+                    fun e _ h => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt] at h,
+                    by simp [Value.hardInitLfts], rfl, rfl, rfl⟩ fun e c c' _ hc hc' => ?_⟩
+                  cases e with
+                  | deref =>
+                      simp only [Value.childAt, Option.some.injEq] at hc hc'
+                      subst hc hc'
+                      exact t
+                  | loan | cycle | bot | var | field | ifThenElse =>
+                      simp only [Value.childAt, reduceCtorEq] at hc hc'
+              | base | var | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+              | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+              | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | loan | cycle | bot | var | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
       | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
-          cases hw with
-          | derefMutBorrow hv hp ho hin =>
-              cases hv; cases hp; subst ho
-              obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
-              simp only [Value.childAt, Option.some.injEq] at hd
-              subst hd
-              obtain ⟨t⟩ := Value.walkTree_wrapAt τ_b P hP hdr hin
-              refine ⟨.node ⟨fun e => by cases e <;> simp [Value.childAt],
-                fun e => by cases e <;> simp [Value.forgetSourceAt],
-                fun e _ h => by cases e <;> simp [Value.forgetSourceAt] at h,
-                by simp [Value.hardInitLfts], rfl, rfl, rfl⟩ fun e c c' _ hc hc' => ?_⟩
-              cases e <;> simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc hc'
-              subst hc hc'
-              exact t
-          | _ => simp_all
+          cases e with
+          | deref =>
+              simp only [Value.BoxBorrowAlong] at hP
+              cases hw with
+              | derefMutBorrow hv hp ho hin =>
+                  cases hv; cases hp; subst ho
+                  obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, Option.some.injEq] at hd
+                  subst hd
+                  obtain ⟨t⟩ := Value.walkTree_wrapAt τ_b P hP hdr hin
+                  refine ⟨.node ⟨fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt],
+                    fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt],
+                    fun e _ h => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt] at h,
+                    by simp [Value.hardInitLfts], rfl, rfl, rfl⟩ fun e c c' _ hc hc' => ?_⟩
+                  cases e with
+                  | deref =>
+                      simp only [Value.childAt, Option.some.injEq] at hc hc'
+                      subst hc hc'
+                      exact t
+                  | loan | cycle | bot | var | field | ifThenElse =>
+                      simp only [Value.childAt, reduceCtorEq] at hc hc'
+              | base | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+              | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+              | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | loan | cycle | bot | var | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
       | tuple vs =>
           cases e with
           | field i =>
@@ -247,8 +268,8 @@ theorem Value.walkTree_wrapAt (τ_b : BC.Value) :
                   subst hd
                   obtain ⟨t⟩ := Value.walkTree_wrapAt τ_b P hPu hdr hin
                   have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hu).1
-                  refine ⟨.node ⟨fun e => ?_, fun e => by cases e <;> simp [Value.forgetSourceAt],
-                    fun e _ h => by cases e <;> simp [Value.forgetSourceAt] at h,
+                  refine ⟨.node ⟨fun e => ?_, fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt],
+                    fun e _ h => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.forgetSourceAt] at h,
                     by simp [Value.hardInitLfts], rfl, rfl, rfl⟩ fun e c c' _ hc hc' => ?_⟩
                   · cases e with
                     | field j =>
@@ -256,7 +277,7 @@ theorem Value.walkTree_wrapAt (τ_b : BC.Value) :
                         by_cases hji : j = i
                         · subst hji; simp [hi]
                         · simp [List.getElem?_set_ne (Ne.symm hji)]
-                    | _ => simp [Value.childAt]
+                    | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt]
                   · cases e with
                     | field j =>
                         simp only [Value.childAt] at hc hc'
@@ -273,9 +294,14 @@ theorem Value.walkTree_wrapAt (τ_b : BC.Value) :
                           subst hc'
                           exact .same _
                     | _ => simp [Value.childAt] at hc
-              | _ => simp_all
+              | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
+              | virtualMutLoan | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan
+              | activatedResLoan | cyclicResLoan | fieldAdt | ifThenElse => simp_all
           | _ => simp [Value.BoxBorrowAlong] at hP
-      | _ => cases e <;> simp [Value.BoxBorrowAlong] at hP
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+      | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | adt
+      | bot | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.BoxBorrowAlong] at hP
 
 /-! ### The crossing fact for depth wraps (`reports/bc3-hcs-design-v17.md` R5.3, R8.1 (a′)) -/
 
@@ -436,7 +462,9 @@ theorem Write.adt_shape {T : String} {n : Nat} {cons : Bool} {h : Option AdtHead
       cases hv
       exact ⟨_, hout⟩
   | base hp _ => cases hp
-  | _ => simp_all
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+  | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | fieldTuple | ifThenElse => simp_all
 
 /-- **A mutable borrow of the wrapped value** is one of the original value, with the same value,
     at the same position or (in the wrapped field) one `⊥` deeper. -/
@@ -464,9 +492,13 @@ theorem Read.wrapField_back (hk : k < vs.length) {S : PathElems} {ℓ : LoanId} 
             | nil => cases Read.det hcR (.base rfl rfl)
             | cons e' R' =>
                 obtain ⟨c', hc', hc'R⟩ := Read.cons_iff.mp hcR
-                cases e' <;> simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc'
-                subst hc'
-                exact .inr ⟨rfl, R', rfl, Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hc'R⟩⟩
+                cases e' with
+                | bot =>
+                    simp only [Value.childAt, Option.some.injEq] at hc'
+                    subst hc'
+                    exact .inr ⟨rfl, R', rfl, Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hc'R⟩⟩
+                | deref | loan | cycle | var | field | ifThenElse =>
+                    simp only [Value.childAt, reduceCtorEq] at hc'
           · simp only [Value.childAt, List.getElem?_set_ne (Ne.symm hjk)] at hc
             exact .inl ⟨hjk, Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hc, hcR⟩⟩
       | _ => simp [Value.childAt] at hc
@@ -860,12 +892,16 @@ theorem Env.RevealPayload.outerWrap {G : BC.LftCtx} {F : Finset Lifetime} {E : E
                   simp [Value.hardInitLfts] at ha
               | cons r T'' =>
                   obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hcT
-                  cases r <;> simp only [Value.childAt, reduceCtorEq] at hd
-                  have hbot := Value.forgetFreeAlong_append_read (A := Q ++ [.field j])
-                    (by simpa using hff)
-                    (hQ'.append (Read.cons_iff.mpr ⟨_, by
-                      simp only [Value.childAt]; exact List.getElem?_set_self hk, .base rfl rfl⟩))
-                  simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hbot
+                  cases r with
+                  | bot =>
+                      simp only [Value.childAt] at hd
+                      have hbot := Value.forgetFreeAlong_append_read (A := Q ++ [.field j])
+                        (by simpa using hff)
+                        (hQ'.append (Read.cons_iff.mpr ⟨_, by
+                          simp only [Value.childAt]; exact List.getElem?_set_self hk, .base rfl rfl⟩))
+                      simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hbot
+                  | deref | loan | cycle | var | field | ifThenElse =>
+                      simp only [Value.childAt, reduceCtorEq] at hd
             · simp only [Value.childAt, hchild hjk] at hc
               exact ⟨j, T', c, rfl, hjk, hc, hcT⟩
         | _ => simp [Value.childAt] at hc
@@ -961,23 +997,6 @@ theorem Env.RevealCarry.outerWrap {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     fun _ _ _ _ _ _ hr' hw' hp => Env.RevealPayload.envWrite hr' hw'
       fun _ _ hl hrd hwr => hp.outerWrap hk hl hrd hwr
 
-/-- **`Env.KillCarry` across an outer ⊥-wrap** (any frame): the kill-steps, the outer-view
-    kill-steps and the covers of the tracked nodes are the source's (`Env.KillStepsCarry.outerWrap`,
-    `Env.KillStepsCarryV.outerWrap`, `Env.RevealCarry.outerWrap`); the frozen hidden lifetimes are
-    kept (`Env.FrzCarry.walk`). No hypothesis on the tracked lifetimes is needed. -/
-theorem Env.KillCarry.outerWrap {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} (hk : k < vs.length)
-    (hr : EnvRead Ω π (.adt T n false h τs vs ηs ζ φ))
-    (hw : EnvWrite Ω π (.adt T n false h τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) Ω')
-    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
-    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
-  have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
-    Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
-  exact ⟨Env.KillStepsCarry.outerWrap hk hr hw (hctx Ξ).symm,
-    Env.RevealCarry.outerWrap hk hr hw (hctx Ξ.thaw),
-    Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
-    .ofReal (Env.KillStepsCarryV.outerWrap hk hr hw (hctx Ξ.thaw))⟩
-
 /-! ### The carried kill-steps across an outer ⊥-wrap at depth
 
 A wrap at depth writes `⊥(some c, τ_b)` over the node `c` at the box/tuple/borrow path `P` of the
@@ -985,13 +1004,6 @@ A wrap at depth writes `⊥(some c, τ_b)` over the node `c` at the box/tuple/bo
 (`EnvWrite.insertBot_back`): a mutable borrow below the new `⊥` is a source borrow one `⊥`
 shallower; a mutable borrow strictly above it on the path (crossed by the wrap) keeps its
 position and has its content wrapped, which the crossing fact (`WrapCrossPre`, R8.1) retypes. -/
-
-private theorem Path.ne_append_cons_self (π : Path) (e : PathElem) (S : PathElems) :
-    π ≠ π ++ (e :: S) := by
-  intro h
-  have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs h
-  have := congrArg List.length h'
-  simp at this
 
 /-- Inside a folded value, no position is visible. -/
 theorem Env.not_visiblePath_field {E : Env} {p : Nat} {Q : PathElems}
@@ -1041,100 +1053,6 @@ theorem Value.BoxBorrowAlong.of_append {v u : Value} :
               exact Value.BoxBorrowAlong.of_append hP' hcr
           | _ => simp [Value.childAt] at hc
       | _ => simp [Value.BoxBorrowAlong] at hP
-
-/-- Below a ⊥ inserted at `π`, the folded ancestors hiding a lifetime are the source's. -/
-theorem EnvWrite.insideFoldedHiding_insertBot {E E' : Env} {π : Path} {c : Value}
-    (hr : EnvRead E π c) (hw : EnvWrite E π (.bot (some c) τ_b) E') {T' : PathElems}
-    {a : Lifetime} (hi : E.InsideFoldedHiding (π ++ T') a) :
-    E'.InsideFoldedHiding (π ++ (PathElem.bot :: T')) a := by
-  rcases hi.append_cases hr with hi | ⟨a', e, S, r, rfl, hra, hf⟩
-  · exact ((hw.insideFoldedHiding_iff π (Path.ne_append_cons_self π)).mpr hi).append _
-  · have h₀ := Env.InsideFoldedHiding.of_read hw.read_written (a := PathElem.bot :: a') (e := e)
-      (S := S) (Read.cons_iff.mpr ⟨c, rfl, hra⟩) hf
-    simpa using h₀
-
-/-- Below a ⊥ inserted at `π`, no position is inside a folded value not hiding a lifetime: the
-    `⊥` has no child visible up to folded values. -/
-theorem EnvWrite.not_insideFoldedNotHiding_insertBot {E E' : Env} {π : Path} {c : Value}
-    (hw : EnvWrite E π (.bot (some c) τ_b) E') (T' : PathElems) (a : Lifetime) :
-    ¬ E'.InsideFoldedNotHiding (π ++ (PathElem.bot :: T')) a := by
-  intro hi
-  obtain ⟨x, v, hv, hvis⟩ := hi.visiblePathUpToFolded
-  obtain ⟨hl, hrd⟩ := hw.read_written
-  change E'.bindings[π.pos]? = _ at hv
-  have hl' : E'.lookup π.pos = some v := by simp [Env.lookup, hv]
-  obtain rfl := Option.some.inj (hl'.symm.trans hl)
-  change v.VisibleAlongUpToFolded (π.projs ++ PathElem.bot :: T') at hvis
-  have h' := ((Read.visibleAlongUpToFolded_append hrd _).mp hvis).2
-  simp [Value.VisibleAlongUpToFolded] at h'
-
-/-- **A mutable borrow across a ⊥-insertion** (environment level): `E'` is `E` with
-    `⊥(some c, τ_b)` written over the node `c` at `π`. A mutable borrow of `E'` is either below the
-    new `⊥`, and then one of `E` with the same value one `⊥` shallower (its folded ancestors
-    hiding a lifetime kept, inside no folded value not hiding a lifetime), or at a position not
-    strictly below `π`, where `E` has a mutable borrow with the same lifetimes and promise whose
-    content is the same or, for a borrow crossed by `π`, has the `⊥` written below it. -/
-theorem EnvWrite.insertBot_back {E E' : Env} {π : Path} {c : Value}
-    (hr : EnvRead E π c) (hw : EnvWrite E π (.bot (some c) τ_b) E')
-    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
-    {w' : Value} (hx : EnvRead E' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
-    (∃ T', q = π ++ (PathElem.bot :: T') ∧
-      EnvRead E (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
-      (∀ a, E.InsideFoldedHiding (π ++ T') a → E'.InsideFoldedHiding q a) ∧
-      (∀ a, ¬ E'.InsideFoldedNotHiding q a)) ∨
-    ((∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) ∧ ∃ w, EnvRead E q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-      (w' = w ∨ ∃ P₂, π = q ++ (PathElem.deref :: P₂) ∧ Write w P₂ (.bot (some c) τ_b) w')) := by
-  rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ | ⟨S, hπ, hne, old, hold, hwo⟩
-  · refine .inr ⟨fun e S hq => hd.1 ?_, w', hrE, .inl rfl⟩
-    subst hq
-    exact ⟨rfl, List.prefix_append _ _⟩
-  · cases S with
-    | nil => cases Read.det hS (.base rfl rfl)
-    | cons e S =>
-        obtain ⟨c', hc', hc'S⟩ := Read.cons_iff.mp hS
-        cases e with
-        | bot =>
-            simp only [Value.childAt, Option.some.injEq] at hc'
-            subst hc'
-            refine .inl ⟨S, rfl, ?_, fun a hi => EnvWrite.insideFoldedHiding_insertBot hr hw hi,
-              fun a => EnvWrite.not_insideFoldedNotHiding_insertBot hw S a⟩
-            obtain ⟨p, P⟩ := π
-            exact EnvRead.append hr hc'S
-        | _ => simp [Value.childAt] at hc'
-  · subst hπ
-    refine .inr ⟨fun e S' hq => ?_, ?_⟩
-    · have := congrArg (fun π : Path => π.projs.length) hq
-      change q.projs.length = (q.projs ++ S ++ e :: S').length at this
-      simp only [List.length_append, List.length_cons] at this
-      omega
-    · cases S with
-      | nil => exact absurd rfl hne
-      | cons e S =>
-          cases hwo with
-          | derefMutBorrow hv hp hout hw' =>
-              cases hv
-              cases hout
-              simp only [List.cons.injEq] at hp
-              obtain ⟨rfl, rfl⟩ := hp
-              exact ⟨_, hold, .inr ⟨S, rfl, hw'⟩⟩
-          | base hp _ => cases hp
-          | _ => simp_all
-
-/-- The wrap at depth, seen from the binding: a `⊥` inserted over `c` at `Q ++ .field k :: P`. -/
-theorem EnvWrite.wrapAt_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c f' : Value}
-    (hk : k < vs.length) (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
-    (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) E')
-    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f') :
-    EnvRead E ⟨p, Q ++ .field k :: P⟩ c ∧
-      EnvWrite E ⟨p, Q ++ .field k :: P⟩ (.bot (some c) τ_b) E' := by
-  have hkc : Read (.adt T n false h τs vs ηs ζ φ) (.field k :: P) c :=
-    Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrc⟩
-  refine ⟨EnvRead.append hr hkc, ?_⟩
-  obtain ⟨hl, hwr, hE⟩ := hw
-  obtain ⟨hl', hrK⟩ := hr
-  obtain rfl := Option.some.inj (hl'.symm.trans hl)
-  exact .base hl (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwr)
-    hE
 
 /-- **The positions of a mutable borrow across an outer ⊥-wrap at depth**: a mutable borrow
     below the wrapped folded value `K` is one of the source, at a position BC does not see, as far
@@ -1207,6 +1125,34 @@ theorem EnvWrite.wrapAt_back {E E' : Env} {p : Nat} {Q P : PathElems} {c f' : Va
           exact .inr ⟨P₁, P₂, rfl, huP, hwr⟩
 
 /-- **The clauses below a folded value wrapped at depth**, from the source's
+    (`EnvWrite.wrapAt_back`), with the crossing fact in the form of `Value.CrossTransfer` (round
+    41): a borrow crossed by the wrap is retyped in every context at least as dead as `Θ`
+    (`hcross`), and `Θ` is below the clauses' context (`hΘ`). -/
+theorem Env.CallerKillStepsBelow.of_wrapAtCT {Γ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {E E' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {Θ : BC.LftCtx}
+    (hk : k < vs.length) (hpre : Env.KillStepsOutside D Δ Γ F X E)
+    (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) E')
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
+      α₀ ∈ F → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+    (hΘ : BC.Ctx.Le Θ (Γ.extend X [])) :
+    Env.CallerKillStepsBelow D Δ Γ F X E' ⟨p, Q⟩ := by
+  intro S ℓ α₀ α τ_p_0 τ_p w hx hnv hout hF hfr hfold
+  obtain ⟨S', w₀, hx₀, hnv₀, hout₀, hIFH, hIFNH, hcase⟩ :=
+    EnvWrite.wrapAt_back hk hr hw hrc hwP hx hnv
+  obtain ⟨hlive, hkill⟩ := hpre _ ℓ α₀ α τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hF hfr
+    (hfold.imp_right fun hn hi => hn (hIFH α₀ hi))
+  have htr : ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w₀ τ_p → HasType D Δ G ∅ w τ_p := by
+    rcases hcase with rfl | ⟨P₁, P₂, hP, hr₁, hw₁⟩
+    · exact fun _ _ h => h
+    · exact hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w₀ w hP hr₁ hw₁ hF
+  exact ⟨fun hc => htr _ hΘ (hlive (hc.imp_right (hIFNH α₀))),
+    fun ha => htr _ (hΘ.trans (BC.Ctx.Le.kill_self _ _)) (hkill ha)⟩
+
+/-- **The clauses below a folded value wrapped at depth**, from the source's
     (`EnvWrite.wrapAt_back`): a borrow crossed by the wrap is retyped by `hcross` (the crossing
     fact, R5.3). -/
 theorem Env.CallerKillStepsBelow.of_wrapAt {Γ : BC.LftCtx} {F : Finset Lifetime}
@@ -1219,17 +1165,33 @@ theorem Env.CallerKillStepsBelow.of_wrapAt {Γ : BC.LftCtx} {F : Finset Lifetime
       (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       α₀ ∈ F → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p) :
-    Env.CallerKillStepsBelow D Δ Γ F X E' ⟨p, Q⟩ := by
-  intro S ℓ α₀ α τ_p_0 τ_p w hx hnv hout hF hfr hfold
-  obtain ⟨S', w₀, hx₀, hnv₀, hout₀, hIFH, hIFNH, hcase⟩ :=
-    EnvWrite.wrapAt_back hk hr hw hrc hwP hx hnv
-  obtain ⟨hlive, hkill⟩ := hpre _ ℓ α₀ α τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hF hfr
-    (hfold.imp_right fun hn hi => hn (hIFH α₀ hi))
-  have htr : ∀ G : BC.LftCtx, HasType D Δ G ∅ w₀ τ_p → HasType D Δ G ∅ w τ_p := by
-    rcases hcase with rfl | ⟨P₁, P₂, hP, hr₁, hw₁⟩
-    · exact fun _ h => h
-    · exact hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w₀ w hP hr₁ hw₁ hF
-  exact ⟨fun hc => htr _ (hlive (hc.imp_right (hIFNH α₀))), fun ha => htr _ (hkill ha)⟩
+    Env.CallerKillStepsBelow D Δ Γ F X E' ⟨p, Q⟩ :=
+  Env.CallerKillStepsBelow.of_wrapAtCT hk hpre hr hw hrc hwP
+    (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hF G _ =>
+      hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hF G) (BC.Ctx.Le.refl _)
+
+/-- **The outer-view clauses below a folded value wrapped at depth**, from the source's, with the
+    crossing fact in the form of `Value.CrossTransfer` at a context `Θc` below `Θ` (round 41). -/
+theorem Env.CallerKillStepsVBelow.of_wrapAtCT {Pr : Lifetime → Lifetime → Prop}
+    {Θ Θc : BC.LftCtx} {E E' : Env} {p : Nat} {Q P : PathElems} {c f' : Value}
+    (hk : k < vs.length) (hpre : Env.CallerKillStepsV D Δ Pr Θ E)
+    (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) E')
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
+      Pr α₀ a → ∀ G : BC.LftCtx, BC.Ctx.Le Θc G → HasType D Δ G ∅ w τ_p →
+        HasType D Δ G ∅ w' τ_p)
+    (hΘ : BC.Ctx.Le Θc Θ) :
+    Env.CallerKillStepsVBelow D Δ Pr Θ E' ⟨p, Q⟩ := by
+  intro S ℓ α₀ a τ_p_0 τ_p w hx hnv hout hP
+  obtain ⟨S', w₀, hx₀, hnv₀, hout₀, -, -, hcase⟩ := EnvWrite.wrapAt_back hk hr hw hrc hwP hx hnv
+  have h₀ := hpre _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hP
+  rcases hcase with rfl | ⟨P₁, P₂, hP', hr₁, hw₁⟩
+  · exact h₀
+  · exact hcross P₁ P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP' hr₁ hw₁ hP _
+      (hΘ.trans (BC.Ctx.Le.kill_self _ _)) h₀
 
 /-- **The outer-view clauses below a folded value wrapped at depth**, from the source's. -/
 theorem Env.CallerKillStepsVBelow.of_wrapAt {Pr : Lifetime → Lifetime → Prop} {Θ : BC.LftCtx}
@@ -1242,13 +1204,10 @@ theorem Env.CallerKillStepsVBelow.of_wrapAt {Pr : Lifetime → Lifetime → Prop
       (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       Pr α₀ a → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p) :
-    Env.CallerKillStepsVBelow D Δ Pr Θ E' ⟨p, Q⟩ := by
-  intro S ℓ α₀ a τ_p_0 τ_p w hx hnv hout hP
-  obtain ⟨S', w₀, hx₀, hnv₀, hout₀, -, -, hcase⟩ := EnvWrite.wrapAt_back hk hr hw hrc hwP hx hnv
-  have h₀ := hpre _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hP
-  rcases hcase with rfl | ⟨P₁, P₂, hP', hr₁, hw₁⟩
-  · exact h₀
-  · exact hcross P₁ P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP' hr₁ hw₁ hP _ h₀
+    Env.CallerKillStepsVBelow D Δ Pr Θ E' ⟨p, Q⟩ :=
+  Env.CallerKillStepsVBelow.of_wrapAtCT hk hpre hr hw hrc hwP
+    (fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr G _ =>
+      hcross P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr G) (BC.Ctx.Le.refl Θ)
 
 /-- The offset of the frames at depth `k + 1` is the offset at depth `k` plus the length of the
     current frame at depth `k`. -/
@@ -1284,6 +1243,76 @@ theorem Env.CallerKillStepsVBelow.of_lt_curFrame {Pr : Lifetime → Lifetime →
     Env.CallerKillStepsVBelow D Δ Pr Θ E π := by
   intro S _ _ _ _ _ _ _ _ hout
   exact absurd hout (by unfold Env.OutsideCurFrame; exact Nat.not_le.mpr hlt)
+
+/-- **The kill-steps carry across an outer ⊥-wrap at depth**, with the crossing fact in the form
+    of `Value.CrossTransfer` at a context `Θ` below the carried context `Env.hctx Ξ.thaw Ω`
+    (round 41, for the post-phase walk's gate): the readers are that context and its kills. -/
+theorem Env.KillStepsCarry.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {Tr : Lifetime → Prop}
+    (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω')
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
+      Tr α₀ → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
+    (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
+    Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarry.one_write hr hw
+    (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK
+    fun k' F hF hk' π' hp hq => by
+      obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
+      obtain ⟨p', Q'⟩ := π'
+      change Q' = Q at hq
+      subst hq
+      change p' + Env.outOffset k' Ω = p at hp
+      by_cases hlt : p' < (Env.outFrames^[k'] Ω).curFrame.bindings.length
+      · exact Env.CallerKillStepsBelow.of_lt_curFrame
+          (by rw [EnvWrite.curFrame_length_eq hw']; exact hlt)
+      · have hoff : Env.outOffset (k' + 1) Ω ≤ p := by
+          rw [Env.outOffset_succ_iterate]
+          omega
+        exact Env.CallerKillStepsBelow.of_wrapAtCT hk hk'.toRun hr' hw' hrc hwP
+          (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hF₀ =>
+            hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂
+              (hL k' α₀ (Finset.mem_sdiff.mp (hF hF₀)).1 hoff))
+          (hΘ.trans (Env.hctx_thaw_le_run Ξ Ω))
+
+/-- **The outer-view kill-steps carry across an outer ⊥-wrap at depth**, with the crossing fact
+    in the form of `Value.CrossTransfer` at a context `Θ` below `Env.hctx Ξ.thaw Ω` (round 41). -/
+theorem Env.KillStepsCarryV.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {Tr : Lifetime → Prop}
+    (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
+      Tr α₀ → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
+    (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z _ hZ _ hk' => by
+  rw [hW]
+  refine Env.CallerKillStepsV.iterate_write k' hr hw
+    (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
+    (fun π' hp hq _ => ?_) hk'
+  obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
+  obtain ⟨p', Q'⟩ := π'
+  change Q' = Q at hq
+  subst hq
+  change p' + Env.outOffset k' Ω = p at hp
+  by_cases hlt : p' < (Env.outFrames^[k'] Ω).curFrame.bindings.length
+  · exact Env.CallerKillStepsVBelow.of_lt_curFrame
+      (by rw [EnvWrite.curFrame_length_eq hw']; exact hlt)
+  · have hoff : Env.outOffset (k' + 1) Ω ≤ p := by
+      rw [Env.outOffset_succ_iterate]
+      omega
+    exact Env.CallerKillStepsVBelow.of_wrapAtCT hk hk' hr' hw' hrc hwP
+      (fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr =>
+        hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂ (hL k' α₀ (hZ hPr.1) hoff)) hΘ
 
 /-- **The kill-steps carry across an outer ⊥-wrap at depth** (any frame), given the crossing
     transfer of the crossed borrows whose initial lifetime satisfies `Tr`, which covers the
@@ -1372,7 +1401,9 @@ theorem Value.forgettable_wrapAt {G : BC.LftCtx} {c : Value} (hD : D.WellFormed)
           subst hout
           simp only [Value.toBC]
           exact .bot rfl
-      | _ => simp_all
+      | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+      | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+      | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
   | e :: P, v, v', Α, inside, hP, hwf, hw, hcross, hf => by
       cases hw with
       | base hp _ => cases hp
@@ -1417,7 +1448,8 @@ theorem Value.forgettable_wrapAt {G : BC.LftCtx} {c : Value} (hD : D.WellFormed)
           split_ifs with hji
           · exact ih
           · exact hhead _ (List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩)
-      | _ => simp_all [Value.BoxBorrowAlong]
+      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldAdt | ifThenElse => simp_all [Value.BoxBorrowAlong]
 
 /-- **The covers of the tracked nodes across a rewrite of a field of a folded value**, in one
     environment: `K`'s field `k` becomes `f'`, whose tracked nodes (`hfield`) are nodes of the
@@ -1597,7 +1629,8 @@ theorem Write.boxBorrow_hardInitLfts {x u nv : Value} :
       | fieldTuple _ _ _ hout _ =>
           subst hout
           rfl
-      | _ => simp_all [Value.BoxBorrowAlong]
+      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldAdt | ifThenElse => simp_all [Value.BoxBorrowAlong]
 
 /-- **A cover re-chosen at the branch point** (design v17 Revision 7, R7.1 (a)): below a forgettable
     value, a path `T'` that leaves the box/tuple/borrow path `P` of a write passes through a node,
@@ -1685,7 +1718,8 @@ theorem Value.forgettable_branch {G : BC.LftCtx} (hD : D.WellFormed) :
                 rw [List.getElem?_set_ne (Ne.symm hj)]
                 exact hc
           | _ => simp [Value.childAt] at hc
-      | _ => simp_all [Value.BoxBorrowAlong]
+      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldAdt | ifThenElse => simp_all [Value.BoxBorrowAlong]
 
 /-- **The tracked nodes of a field wrapped at depth** (`Env.RevealPayload.fieldRewrite`'s
     premise): a node of `f'` with a hard initial lifetime, other than a mutable borrow, read
@@ -1780,12 +1814,32 @@ theorem Env.RevealCarry.outerWrapAt {L : Nat → Finset Lifetime} {Ξ : BC.LftCt
       fun _ _ hl hrd hwr => hp.fieldRewrite hk hl hrd hwr
         (Value.wrapAt_trackedNodes hD hwfv hP hrc hwP)
 
+/-- **`Env.KillCarry` across an outer ⊥-wrap** (any frame): the kill-steps, the outer-view
+    kill-steps and the covers of the tracked nodes are the source's (`Env.KillStepsCarry.outerWrap`,
+    `Env.KillStepsCarryV.outerWrap`, `Env.RevealCarry.outerWrap`); the frozen hidden lifetimes are
+    kept (`Env.FrzCarry.walk`). No hypothesis on the tracked lifetimes is needed. -/
+theorem Env.KillCarry.outerWrap {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} (hk : k < vs.length)
+    (hr : EnvRead Ω π (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω π (.adt T n false h τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) Ω')
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
+  have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
+    Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
+  exact Env.KillCarry.ofOld ⟨Env.KillStepsCarry.outerWrap hk hr hw (hctx Ξ).symm,
+    Env.RevealCarry.outerWrap hk hr hw (hctx Ξ.thaw),
+    Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
+    .ofReal (Env.KillStepsCarryV.outerWrap hk hr hw (hctx Ξ.thaw))⟩
+    (Env.OuterFormsCarry.touch_TODO (.outerWrap hk hr hw hh ha))
+
 /-- **`Env.KillCarry` across an outer ⊥-wrap at depth** (any frame), for tracked lifetimes
     satisfying `Tr` at the depths whose frames below the current one contain the wrapped
     position (`Env.outOffset (k' + 1) Ω ≤ p`, `Env.KillStepsCarry.outerWrapAt`), every crossed
     borrow whose initial lifetime satisfies `Tr` being retyped (`hcross`;
-    `reports/bc3-assess-g17a.md` §4 (i): only tracked crossings need the transfer). -/
-theorem Env.KillCarry.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
+    `reports/bc3-assess-g17a.md` §4 (i): only tracked crossings need the transfer for the
+    kill-steps), and every crossed dead borrow with a hidden initial lifetime retyped too
+    (`hcrossH`, round 28: for the outer forms). -/
+theorem Env.KillCarry.outerWrapAtH {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {Tr : Lifetime → Prop}
     (hD : D.WellFormed) (hk : k < vs.length)
     (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -1797,14 +1851,18 @@ theorem Env.KillCarry.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftC
       (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       Tr α₀ → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
-    (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
+    (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)
+    (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
     Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
-  exact ⟨Env.KillStepsCarry.outerWrapAt hk hr hw hrc hwP (hctx Ξ).symm hcross hL,
+  exact Env.KillCarry.ofOld
+    ⟨Env.KillStepsCarry.outerWrapAt hk hr hw hrc hwP (hctx Ξ).symm hcross hL,
     Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),
     Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
     .ofReal (Env.KillStepsCarryV.outerWrapAt hk hr hw hrc hwP (hctx Ξ.thaw) hcross hL)⟩
+    (Env.OuterFormsCarry.touch_TODO
+      (.outerWrapAt hD hk hr hw hwfv hP hrc hwP hh ha hcross hL hcrossH))
 
 end Call
 
@@ -1953,12 +2011,28 @@ theorem Env.OuterWrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : L
       Value.IsContentContainer.initLfts_eq (by simp [Value.IsContentContainer])]),
     Env.outFrames_update_of_ge Ω i out hout⟩
 
-/-- **`Env.KillCarry` across an outer ⊥-wrap at depth** (`Call.Env.KillCarry.outerWrapAt`, the
-    crossed borrows retyped from the step's crossing fact), for tracked lifetimes that are not
-    hidden. -/
+/-- Proof-only (round 28): **the crossing fact of the dead hidden-`α₀` borrows
+    (`Call.Env.WrapCrossHAt`) for every decomposition of a step `Ω → Ω'` as a ⊥-wrap below a
+    folded value of a named binding.** It is what the outer forms of a ⊥-wrap at depth need
+    (`Call.Env.KillCarry.outerWrapAtH`); its producers are the fold pass's crossing hypothesis
+    (`Env.FoldPassCrossOn.wrap`) and, for the post-phase walk, `Env.PostWrapStep.crossH_open`. -/
+def Env.OuterWrapCrossH (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (h : Option AdtHeader) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime)
+    (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems) (c f' : Value)
+    (τ_b : BC.Value),
+    Ω.bindings[i]? = some (.named x, root) → Read root Q (.adt T n false h τs vs ηs ζ φ) →
+    Write root Q (.adt T n false h τs (vs.set k f') ηs ζ φ) out → Ω' = Ω.update i out →
+    Read vs[k] P c → Write vs[k] P (.bot (some c) τ_b) f' →
+    Call.Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b
+
+/-- **`Env.KillCarry` across an outer ⊥-wrap at depth** (`Call.Env.KillCarry.outerWrapAtH`, the
+    crossed borrows retyped from the step's crossing fact, the crossed dead hidden-`α₀` ones from
+    `hH`), for tracked lifetimes that are not hidden. -/
 theorem Env.OuterWrapStepAtDepthF.killCarry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Lifetime → Prop} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (h : Env.OuterWrapStepAtDepthF D Δ Γ Tr Ω Ω')
+    (hH : Env.OuterWrapCrossH D Δ Ω Ω')
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
     (L Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) (hL : ∀ k' a, a ∈ L k' → Tr a) :
     Call.Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
@@ -1966,9 +2040,10 @@ theorem Env.OuterWrapStepAtDepthF.killCarry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hget, -, hrK, hw, hwfK, hP, hrc, hwP, -, -, -, -, hcτ, -, rfl⟩ := h
   have hwff := (hwfK.foldedField hk).1
   have htr := hcr.transfer hwf.declsWf hwff hP hrc hcτ
-  exact Call.Env.KillCarry.outerWrapAt hwf.declsWf hk (p := i) (Q := Q)
+  exact Call.Env.KillCarry.outerWrapAtH hwf.declsWf hk (p := i) (Q := Q)
     (.base (by simp [Env.lookup, hget]) hrK) (.base (by simp [Env.lookup, hget]) hw rfl)
-    (hwff.weak hwf.declsWf) hP hrc hwP hh ha htr fun k' a ha' _ => hL k' a ha'
+    (hwff.weak hwf.declsWf) hP hrc hwP hh ha htr (fun k' a ha' _ => hL k' a ha')
+    (hH i x root out Q T n _ τs vs ηs ζ φ k hk P c f' τ_b hget hrK hw rfl hrc hwP)
 
 /-- Proof-only: a walk of outer ⊥-wraps, at a field (`Env.OuterWrapStepAt`) or at depth
     (`Env.OuterWrapStepAtDepthF`). -/
@@ -1984,11 +2059,13 @@ def Env.OuterWrapWalkAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Tr : 
     `Reorg-Refl`) keeping the structural invariants, the BC view, the hidden lifetimes and anchor
     pairs, and the current frame. Its outer frames are related by outer ⊥-wraps
     (`Env.OuterWrapped`), hence transported (`FrameTransport`), and it carries the kill-steps of
-    every tracked set of lifetimes satisfying `Tr` (`Env.KillCarry`). -/
+    every tracked set of lifetimes satisfying `Tr` (`Env.KillCarry`), given the crossing fact of
+    the dead hidden-`α₀` borrows at each depth step (`hH`, round 28). -/
 theorem Env.postPhaseWrap_outer {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Lifetime → Prop}
     {Ω Ω_w : Env}
     (hwalk : Env.OuterWrapWalkAt D Δ Γ Tr Ω Ω_w) (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles) :
+    (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hH : ∀ Ω₁ Ω₂, Env.OuterWrapStepAtDepthF D Δ Γ Tr Ω₁ Ω₂ → Env.OuterWrapCrossH D Δ Ω₁ Ω₂) :
     Reorg D Δ Γ Ω Γ Ω_w ∧ Env.WellFormedAndLive D Δ Γ Ω_w ∧ Ω_w.BorrowDepAcyclic ∧
       Ω_w.ClosedCycles ∧ Ω_w.toBC = Ω.toBC ∧ Ω_w.hidden = Ω.hidden ∧
       Ω_w.anchors = Ω.anchors ∧ Ω_w.curFrame.bindings = Ω.curFrame.bindings ∧
@@ -2013,7 +2090,8 @@ theorem Env.postPhaseWrap_outer {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Lifetime 
       · obtain ⟨hr₂, hwf₂, hacyc₂, hcc₂, ht₂, hh₂, ha₂, hc₂, hO₂⟩ := hstep.reorg hwf₁ hacyc₁ hcc₁
         exact ⟨hr₁.trans hr₂, hwf₂, hacyc₂, hcc₂, ht₂.trans ht₁, hh₂.trans hh₁, ha₂.trans ha₁,
           hc₂.trans hc₁, hO₁.tail hO₂, hF₁.trans hO₂.frameTransport,
-          fun L Φ Ξ hL => (hK₁ L Φ Ξ hL).trans (hstep.killCarry hwf₁ hh₂ ha₂ L Φ Ξ hL)⟩
+          fun L Φ Ξ hL =>
+            (hK₁ L Φ Ξ hL).trans (hstep.killCarry hwf₁ (hH _ _ hstep) hh₂ ha₂ L Φ Ξ hL)⟩
 
 end BorrowCheck.LLBCA
 

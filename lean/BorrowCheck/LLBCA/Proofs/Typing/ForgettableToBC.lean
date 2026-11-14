@@ -16,18 +16,58 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     BC.Forgettable D Δ Γ Α inside τ :=
   .subtype (.mutLoanRight rfl rfl (.refl rfl)) h
 
-/-- `ForgetFoldHeadersBC D Δ Γ`: every Forget-MB fold (`cons = false`, `φ = true`) forgettable in
-    `Γ` has a BC-forgettable folded header. Forgettable-Adt guards that premise by `¬φ`, so it does
-    not hold in general (crate G7c, `reports/bc3-assess-g7.md` §3.2). -/
-def ForgetFoldHeadersBC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=
-  ∀ (Α : BC.LftSet) (inside : Bool) (T : String) (n : Nat) (αs? : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime),
-    Forgettable D Δ Γ Α inside (.adt T n false αs? τs vs ηs ζ true) →
-    ∃ αs θ₀, αs? = some (αs, θ₀) ∧
-      BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)
+mutual
+/-- Lean-only: the Forget-MB folds (`cons = false`, `φ = true`) that `toBC` exposes in `v` have a
+    BC-forgettable folded header, at the context, index and position where `Forgettable` meets
+    them. Forgettable-Adt guards that premise by `¬φ`, so it does not follow from `Forgettable`
+    (crate G7c, `reports/bc3-assess-g7.md` §3.2). The descent follows `Value.toBC` (it does not
+    enter the contents `toBC` erases) and the indices of `Forgettable` (`Value.FoldsOk`).
+    At a dead, cyclic or pinned mutable borrow and at an activated reserved loan, the LLBCα rule
+    has no BC premise on the stored current type `τ_c` (which `toBC` of a content wrote), so the
+    BC forgettability of the node's image is asked outright. -/
+def Value.HeadersOk (D : BC.DeclCtx) (Δ : TyVarCtx) : BC.LftCtx → BC.LftSet → Bool → Value → Prop
+  | Γ, Α, inside, .tuple vs => Values.HeadersOk D Δ Γ Α inside vs
+  | Γ, Α, _, .mutBorrow _ _ β _ _ v => v.HeadersOk D Δ Γ (BC.LftSet.filterLe Γ β Α) true
+  | Γ, Α, inside, .fakeMutLoan _ v => v.HeadersOk D Δ Γ Α inside
+  | Γ, Α, inside, .shrLoan vis _ β v =>
+      v.HeadersOk D Δ Γ (if vis = true then insert β Α else Α) inside
+  | Γ, Α, _, .resLoan res _ _ α _ v _ _ _ _ _ =>
+      res = true → v.HeadersOk D Δ Γ (BC.LftSet.filterLe Γ α Α) true
+  | Γ, Α, _, .box v => v.HeadersOk D Δ Γ Α true
+  | Γ, Α, inside, .adt T _ cons αs? τs vs _ _ φ =>
+      (cons = false → φ = true → ∃ αs θ₀, αs? = some (αs, θ₀) ∧
+        BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) ∧
+      (cons = true → Values.HeadersOk D Δ Γ Α inside vs)
+  | Γ, Α, inside, .ifThenElse _ _ v _ _ => v.HeadersOk D Δ Γ Α inside
+  | Γ, Α, inside, .deadMutBorrow β _ τ_p _ τ_c =>
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c)
+  | Γ, Α, inside, .cyclicMutBorrow _ _ β _ τ_p _ τ_c _ =>
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c)
+  | Γ, Α, inside, .pinnedMutBorrow _ _ β _ τ_p τ_c _ =>
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c)
+  | Γ, Α, inside, .activatedResLoan α τ_p τ_c β τ_f _ =>
+      BC.Forgettable D Δ.toBC Γ Α inside (.resLoan α τ_p τ_c β τ_f)
+  | _, _, _, _ => True
 
-/-- For a consistent source whose Forget-MB folds have BC-forgettable headers
-    (`ForgetFoldHeadersBC`), annotated forgettability implies BC-image forgettability. A hidden
+def Values.HeadersOk (D : BC.DeclCtx) (Δ : TyVarCtx) :
+    BC.LftCtx → BC.LftSet → Bool → List Value → Prop
+  | _, _, _, [] => True
+  | Γ, Α, inside, v :: vs => v.HeadersOk D Δ Γ Α inside ∧ Values.HeadersOk D Δ Γ Α inside vs
+end
+
+theorem Values.HeadersOk.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {inside : Bool} {vs : List Value} (h : Values.HeadersOk D Δ Γ Α inside vs) :
+    ∀ k (hk : k < vs.length), vs[k].HeadersOk D Δ Γ Α inside := by
+  induction vs with
+  | nil => intro k hk; simp at hk
+  | cons v vs ih =>
+      intro k hk
+      cases k with
+      | zero => exact h.1
+      | succ k => exact ih h.2 k (by simpa using hk)
+
+/-- For a consistent source whose exposed Forget-MB folds have BC-forgettable headers
+    (`Value.HeadersOk`), annotated forgettability implies BC-image forgettability. A hidden
     mutable view exposes the forgettable future payload. The WF ambient index and context are
     independent of the forgettability ones (the well-formedness is only used for the shapes of the
     values), as visible shared-loan descent requires. -/
@@ -35,23 +75,23 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
     (hforget : Forgettable D Δ Γ Α inside v)
-    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hhdr : ForgetFoldHeadersBC D Δ Γ) :
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hhdr : v.HeadersOk D Δ Γ Α inside) :
     BC.Forgettable D Δ.toBC Γ Α inside v.toBC := by
-  revert Αwf allowDead
+  revert Αwf allowDead hhdr
   apply Forgettable.recFixed (t := hforget)
     (motive := fun Α inside v =>
       ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γwf Αwf allowDead →
-        BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
+        v.HeadersOk D Δ Γ Α inside → BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
   case fnPtr =>
-      intro Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf
+      intro Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf hh
       subst hv
       obtain ⟨n, C, τs', τ', hτ⟩ := hwf.fnPtr_shape
       simp only [Value.toBC]
       exact .fnPtr hτ
   case ifThenElse =>
-      intro Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf
+      intro Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf hh
       subst source
-      have hv := ih Αwf allowDead hwf.1
+      have hv := ih Αwf allowDead hwf.1 hh
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
@@ -60,7 +100,7 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
           simp only [Value.toBC, ↓reduceIte]
           exact .ifThenElse rfl hv hτ
   case lit =>
-      intro Α inside source q lv he Αwf allowDead hwf
+      intro Α inside source q lv he Αwf allowDead hwf hh
       subst source
       cases q with
       | none =>
@@ -83,26 +123,27 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case tuple =>
       intros
       subst_vars
-      rename_i inside vs hcomponents ih Αwf allowDead hwf
+      rename_i inside vs hcomponents ih Αwf allowDead hwf hh
       simp only [Value.toBC]
       exact .tuple rfl (fun i hi => by
         simpa only [List.getElem_map] using
-          ih i (by simpa using hi) _ _ (Values.WellFormed.get hwf i (by simpa using hi)))
+          ih i (by simpa using hi) _ _ (Values.WellFormed.get hwf i (by simpa using hi))
+            (Values.HeadersOk.get hh i (by simpa using hi)))
   case mutBorrow =>
       intros
       subst_vars
-      rename_i inside current ℓ β₀ β τ_p hsub hinner ih Αwf allowDead hwf
+      rename_i inside current ℓ β₀ β τ_p hsub hinner ih Αwf allowDead hwf hh
       simp only [Value.toBC]
-      exact .mutBorrow rfl hsub (ih _ _ hwf.2.2.2.1)
+      exact .mutBorrow rfl hsub (ih _ _ hwf.2.2.2.1 hh)
   case deadMutBorrow =>
       intros
       subst_vars
-      simp only [Value.toBC]
-      assumption
+      rename_i Αwf allowDead hwf hh
+      simpa only [Value.toBC, Value.HeadersOk] using hh
   case mutLoan =>
       intros
       subst_vars
-      rename_i inside vis ℓ β₀ β τ_f τ_seq hbc Αwf allowDead hwf
+      rename_i inside vis ℓ β₀ β τ_f τ_seq hbc Αwf allowDead hwf hh
       cases vis with
       | true =>
           /- `toBC`'s visible-ML case: the BC image is the latest future view wrapped
@@ -119,7 +160,7 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case cyclicMutLoan =>
       intros
       subst_vars
-      rename_i inside vis ℓ _ β τ_f τ_seq hbc Αwf allowDead hwf
+      rename_i inside vis ℓ _ β τ_f τ_seq hbc Αwf allowDead hwf hh
       cases vis with
       | true =>
           /- `toBC`'s visible-CML case: the BC image is the latest future view
@@ -136,23 +177,13 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case cyclicMutBorrow =>
       intros
       subst_vars
-      rename_i hsub hforget Αwf allowDead hwf
-      /- `toBC`'s CMB case: BC sees a mutable borrow at the borrow's own
-         (dead) lifetime over the stored types, so `Forgettable-MutableBorrow`
-         applies directly: its give-back premise is checked in `Γ.kill β`, which
-         is weaker than the `τ_c ≤ τ_p` that `Forgettable-CyclicMutableBorrow`
-         supplies in `Γ`, and its recursive premise is the cyclic rule's own
-         `Forgettable τ_c`. -/
-      simp only [Value.toBC]
-      exact .mutBorrow rfl (hsub.kill_mono _) hforget.change_alpha_inside
+      rename_i Αwf allowDead hwf hh
+      simpa only [Value.toBC, Value.HeadersOk] using hh
   case pinnedMutBorrow =>
       intros
       subst_vars
-      rename_i hsub hforget Αwf allowDead hwf
-      /- BC sees `&β mut (τ_p | τ_c)`: `Forgettable-MutableBorrow` at its current view. -/
-      simp only [Value.toBC]
-      exact .mutBorrow rfl (by simpa only [BC.LftVar.toFree?_bind_free] using hsub)
-        (by simpa only [BC.LftVar.toFree?_bind_free] using hforget.change_alpha_inside)
+      rename_i Αwf allowDead hwf hh
+      simpa only [Value.toBC, Value.HeadersOk] using hh
   case virtualMutLoan =>
       intros
       subst_vars
@@ -161,25 +192,25 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case fakeMutLoan =>
       intros
       subst_vars
-      rename_i hv hinner ih Αwf allowDead hwf
+      rename_i hv hinner ih Αwf allowDead hwf hh
       simp only [Value.toBC]
-      exact .mutLoan rfl (ih _ _ hwf) hv
+      exact .mutLoan rfl (ih _ _ hwf hh) hv
   case shrLoan =>
       intros
       subst_vars
-      rename_i vis ℓ β hguard hinner ih Αwf allowDead hwf
+      rename_i vis ℓ β hguard hinner ih Αwf allowDead hwf hh
       cases vis with
       | true =>
           /- `toBC`'s visible-SL case: BC sees the loan, so `Forgettable-SharedLoan`
              applies and its side condition is exactly the one the LLBCα rule
              supplies at `vis = true`. -/
           simp only [Value.toBC]
-          exact .shrLoan rfl (ih _ _ hwf.2) (hguard rfl)
+          exact .shrLoan rfl (ih _ _ hwf.2 hh) (hguard rfl)
       | false =>
           /- `toBC`'s hidden-SL case: the loan vanishes from the BC view, so
              forgetting the value is forgetting its payload. -/
           simp only [Value.toBC]
-          exact ih _ _ hwf.2
+          exact ih _ _ hwf.2 hh
   case shrBorrow =>
       intros
       subst_vars
@@ -191,18 +222,18 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .shrBorrow rfl
   case resLoan =>
-      intro Α inside v current res vis ℓ α₀ β₀ α β p f ts hv ht hf hfuture ih Αwf allowDead hwf
+      intro Α inside v current res vis ℓ α₀ β₀ α β p f ts hv ht hf hfuture ih Αwf allowDead hwf hh
       subst v
       cases res with
       | true =>
           simp only [Value.toBC]
-          exact .resLoan rfl (.mutBorrow rfl ht (ih _ _ hwf.2.2.2.1)) hfuture
+          exact .resLoan rfl (.mutBorrow rfl ht (ih _ _ hwf.2.2.2.1 (hh rfl))) hfuture
       | false =>
           cases vis with
           | true => simpa only [Value.toBC] using hfuture
           | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv hfuture
   case resBorrow =>
-      intro Α inside res v ℓ α₀ α β₀ β p f₀ f ts hv hbc Αwf allowDead hwf
+      intro Α inside res v ℓ α₀ α β₀ β p f₀ f ts hv hbc Αwf allowDead hwf hh
       subst v
       cases res with
       | false => simpa only [Value.toBC] using hbc
@@ -212,15 +243,15 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case activatedResLoan =>
       intros
       subst_vars
-      rename_i hbc hi ih Αwf allowDead hwf
-      simpa only [Value.toBC] using hbc
+      rename_i Αwf allowDead hwf hh
+      simpa only [Value.toBC, Value.HeadersOk] using hh
   case activatedResBorrow =>
       intros
       subst_vars
-      rename_i hbc hi ih Αwf allowDead hwf
+      rename_i hbc hi ih Αwf allowDead hwf hh
       simpa only [Value.toBC] using hbc
   case cyclicResLoan =>
-      intro Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf
+      intro Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf hh
       subst v
       cases vis with
       | true => simpa only [Value.toBC] using hbc
@@ -228,14 +259,14 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case cyclicResBorrow =>
       intros
       subst_vars
-      rename_i hbc Αwf allowDead hwf
+      rename_i hbc Αwf allowDead hwf hh
       simpa only [Value.toBC] using hbc
   case box =>
       intros
       subst_vars
-      rename_i hinner ih Αwf allowDead hwf
+      rename_i hinner ih Αwf allowDead hwf hh
       simp only [Value.toBC]
-      exact .box rfl (ih _ _ hwf)
+      exact .box rfl (ih _ _ hwf hh)
   case bot =>
       intros
       subst_vars
@@ -244,7 +275,7 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
   case adt =>
       intros
       rename_i inside v T T_d n cons αs τs vs ηs ζ φ Γ_h
-        hv hd hshape hlenτ hm hlenvs hclause hΓh hfields ih Αwf allowDead hwf
+        hv hd hshape hlenτ hm hlenvs hclause hΓh hfields ih Αwf allowDead hwf hh
       subst hv
       -- the value names its constructor, so it converts to `BC.Value.cons`
       -- exactly when it is seen as a constructor application
@@ -259,14 +290,14 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact .cons rfl hd hlenτ hm (by simpa using hlenvs) (fun k hk => by
             simpa only [List.getElem_map] using
-              ih k (by simpa using hk) hΓ _ _ (Values.WellFormed.get hvsW k (by simpa using hk)))
+              ih k (by simpa using hk) hΓ _ _ (Values.WellFormed.get hvsW k (by simpa using hk))
+                (Values.HeadersOk.get (hh.2 rfl) k (by simpa using hk)))
       | false =>
           subst hc
           cases hφ : φ with
           | true =>
               subst hφ
-              obtain ⟨lfts, θ₀, hsome, hbc⟩ := hhdr _ _ T n αs τs vs ηs ζ
-                (.adt rfl hd hshape hlenτ hm hlenvs hclause hΓh hfields)
+              obtain ⟨lfts, θ₀, hsome, hbc⟩ := hh.1 rfl rfl
               subst hsome
               simpa only [Value.toBC, coeLft_eq_map] using hbc
           | false =>
@@ -275,30 +306,6 @@ theorem Forgettable.toBC_of_headers {Δ : TyVarCtx}
               obtain ⟨lfts, θ₀, hsome, _, hbc⟩ := hclause ⟨rfl, hφ⟩
               subst αs
               simpa only [Value.toBC, coeLft_eq_map] using hbc
-
-/-- `Forgettable.toBC_of_headers` without the header premise. -/
-theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Α Αwf : BC.LftSet}
-    {inside allowDead : Bool} {v : Value}
-    (hforget : Forgettable D Δ Γ Α inside v)
-    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) :
-    BC.Forgettable D Δ.toBC Γ Α inside v.toBC :=
-  hforget.toBC_of_headers hwf
-    /- TODO(selfref): P15 / S4 / G-7. FALSE as stated (crate G7c, `reports/bc3-assess-g7.md`
-       §3.2): a value folded by Reorg-Forget-MutableBorrow (`φ`) carries no BC evidence for the
-       forgettability of its folded header (Forgettable-Adt guards that premise by `¬φ`), and BC's
-       Forgettable-Adt needs `AdtLftForgettable` and the declared forget clause. Kept only for its
-       callers, none of which can supply `ForgetFoldHeadersBC`; each must move to
-       `Forgettable.toBC_of_headers` or stop using BC-image forgettability
-       (`reports/bc3-migrate-P2.md` Round 68, w2):
-       - G-7: `HardStep` `hcmbForget` bottom branch: descend in LLBCα
-         (`Forgettable.mutLoanLatest_of_read`) with "anchor dead or anchor-closed"
-         (`Value.AnchorClosed`);
-       - S4 (`reports/bc3-assess-s4-beta.md`; Round 69 caller list): `CyclicSnapshotLocal`,
-         `CyclicFoldsOk`, `ViewUpdatePreserve`, `ForgetReach` (w2); `CallPtr` (w1); `HardStep`,
-         `Preserve`, `ReservedActivation`, `EndShrBorrowsEnv`,
-         `TransformReservedCyclicActivateShared` (w3). -/
-    sorry
 
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :

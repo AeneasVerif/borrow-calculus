@@ -37,7 +37,7 @@ theorem Value.childAt_adt_header {T : String} {n : Nat} {cons : Bool}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (e : PathElem) :
     (Value.adt T n cons h' τs vs ηs ζ φ).childAt e = (Value.adt T n cons h τs vs ηs ζ φ).childAt e := by
   cases e with
-  | _ => rfl
+  | deref | loan | bot | var | cycle | field | ifThenElse => rfl
 
 /-- An ADT value whose header is replaced keeps the mutable-borrow links of the old one. -/
 theorem Value.mutBorrowLinked_lowerHeader {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -67,11 +67,26 @@ theorem Value.sharedBorrowLinked_lowerHeader {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
       exact hl (Read.cons_iff.mpr ⟨c, (Value.childAt_adt_header e) ▸ hc, hrc⟩)
 
+/-- A lifetime kept, or a dead one replaced by `∅`, respects every variance. -/
+theorem BC.LftComp.of_deadToEmpty {Θ : BC.LftCtx} (p : BC.Variance) {a a' : Option Lifetime}
+    (h : a' = a ∨ (BC.LftDead Θ a ∧ a' = none)) : BC.LftComp Θ p a a' := by
+  rcases h with rfl | ⟨hd, rfl⟩
+  · cases p with
+    | covariant => exact .refl rfl
+    | contravariant => exact .refl rfl
+    | invariant => exact ⟨.refl rfl, .refl rfl⟩
+  · cases p with
+    | covariant => exact .deadLe .empty
+    | contravariant => exact .deadLe hd
+    | invariant => exact ⟨.deadLe hd, .deadLe .empty⟩
+
 /-- **LOWER at depth below a folded value** (`reports/bc3-hcs-design-v17.md` R6.3, HD′ (iii)): in
     the named binding `i`, the folded value `K` is read at `Q` along a folded spine; inside its
     field `k`, the unanchored folded value at the loan spine `P` (no activated node crossed) has
-    its header `αs₁` replaced by `αs'₁`, along the declared variance of its type declaration
-    (`BC.LftComp`, `Subtype.lowerFoldedHeader`), each new header lifetime being valid. The nodes
+    its header `αs₁` replaced by `αs'₁`, where each argument is kept or, when dead, replaced by
+    `∅` (R27.11.2 item 2: LOWER is dead ↦ `∅`; this respects every declared variance,
+    `BC.LftComp.of_deadToEmpty`, `Subtype.lowerFoldedHeader`), each new header lifetime being
+    valid. The nodes
     on `P` with a hard initial lifetime have it frozen or hidden. The field re-check of the new
     field against `K`'s field type is the premise. -/
 def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
@@ -91,8 +106,8 @@ def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     Read vs[k] P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) ∧
     Write vs[k] P (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) f' ∧
     D.HasTypeDecl T₁ T_d₁ ∧
-    (∀ j (hj : j < αs₁.length), BC.LftComp (Env.hctx Γ Ω) (T_d₁.lftVariance j) αs₁[j]
-      (αs'₁[j]'(hlen₁ ▸ hj))) ∧
+    (∀ j (hj : j < αs₁.length), αs'₁[j]'(hlen₁ ▸ hj) = αs₁[j] ∨
+      (BC.LftDead (Env.hctx Γ Ω) αs₁[j] ∧ αs'₁[j]'(hlen₁ ▸ hj) = none)) ∧
     (∀ a ∈ αs'₁, BC.LftLiveOpt (Env.hctx Γ Ω) a) ∧
     (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
@@ -133,7 +148,8 @@ theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hHLf : vs[k].HiddenLive Γh := fun η hη =>
     (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hrf.hidden_subset η hη))
   obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
-  obtain ⟨hleafSub, hleafWf⟩ := Subtype.lowerFoldedHeader hD hT₁ hlen₁ hcomp hcwf
+  obtain ⟨hleafSub, hleafWf⟩ := Subtype.lowerFoldedHeader hD hT₁ hlen₁
+    (fun j hj => BC.LftComp.of_deadToEmpty _ (hcomp j hj)) hcwf
   -- the field: LLBCα subtyping and well-formedness
   have hsubf : ∀ Λ', Ω.loanSet ⊆ Λ' → Subtype D Δ Γh ΑK Λ' vs[k] f' := fun Λ' hΛ' =>
     Subtype.write_spine hD P hP (fun h _ => by cases h) hwff hrc hwP
@@ -213,8 +229,8 @@ theorem Value.walkShape_adt_header (T : String) (n : Nat) (cons : Bool)
     (h h' : Option (List (Option Lifetime) × BC.Value)) (τs : List BC.Value) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
     (Value.adt T n cons h τs vs ηs ζ φ).WalkShape (.adt T n cons h' τs vs ηs ζ φ) where
-  child e := by cases e with | _ => simp [Value.childAt]
-  source e := by cases e with | _ => simp [Value.forgetSourceAt]
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
+  source e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.forgetSourceAt]
   keep e _ h := by cases e with | _ => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
@@ -317,15 +333,6 @@ theorem Env.LowerStepAtDepthF.simInvariantCore_outer {D : BC.DeclCtx} {Δ : TyVa
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.lowerStepAtDepthF hinv h
   exact ⟨hr, hf.simInvariantCore hinv, hto, hf.hidden, ha⟩
-
-/-- **LOWER keeps `sim_inv` in any frame** (as `Env.NormStepAtDepthF.simInvariant_outer`). -/
-theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
-      Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.lowerStepAtDepthF hinv.toCore h
-  exact ⟨hr, hf.simInvariant hinv, hto, hf.hidden, ha⟩
 
 end BorrowCheck.LLBCA
 

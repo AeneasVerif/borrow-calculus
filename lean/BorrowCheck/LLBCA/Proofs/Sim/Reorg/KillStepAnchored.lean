@@ -111,26 +111,25 @@ def Value.PinnedAnchoredAt (K : BC.LftCtx) (v : Value) (Q : PathElems) (y : Valu
       Q = Q₀ ++ .deref :: Q₁ ∧ PathElem.bot ∉ Q₁ ∧
       Read v Q₀ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) ∧ Read u Q₁ y
 
-/-- **Kill-steps through anchored folds** (G-7, `reports/bc3-assess-g7.md` §3.1): in an
-    anchor-closed context with contained fold anchors, from a value in a descent mode
-    (`Value.ForgetMode`), a mutable borrow has its kill-step at its current lifetime, unless it lies
+/-- **Forgettability sources through anchored folds** (G-7, `reports/bc3-assess-g7.md` §3.1): in
+    an anchor-closed context with contained fold anchors, from a value in a descent mode
+    (`Value.ForgetMode`), every value read below it has a forgettability source, unless it lies
     below a var payload or below an anchored fold with a live anchor reached only through the
     content of a pinned mutable borrow (`Value.PinnedAnchoredAt`). -/
-theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {v : Value} {Α : BC.LftSet} {a : Bool} (hwf : v.WellFormed D Δ K Α a)
+theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
+    {t : Value} {v : Value} {Α : BC.LftSet} {a : Bool} (hwf : v.WellFormed D Δ K Α a)
     (hlive : ∀ η ∈ v.hidden, η ∈ K.live) (hac : v.AnchorClosed K)
     (hcont : v.AnchorsContained K) :
     ∀ {R Qc : PathElems} {c : Value}, Read v Qc c → Value.ForgetMode D Δ K v Qc c →
-    Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    HasType D Δ (K.kill α) ∅ w τ_p ∨
+    Read c R t →
+    t.ForgetSource D Δ K ∨
       ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
         Qc ++ R = Q ++ e :: R' ∧ Read v Q y ∧ y.childAt e = some d ∧
-        Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+        Read d R' t ∧
         ((∃ name, y = .var name d) ∨ Value.PinnedAnchoredAt K v Q y)
   | [], Qc, c, hQc, hm, hR => by
       obtain rfl := Read.det hR (.base rfl rfl)
-      exact .inl (hm.source.mutBorrow hD (hwf.read_at hQc))
+      exact .inl hm.source
   | e :: R, Qc, c, hQc, hm, hR => by
       obtain ⟨d, hcd, hdR⟩ := Read.cons_iff.mp hR
       have hcd1 : Read c [e] d := Read.cons_iff.mpr ⟨d, hcd, .base rfl rfl⟩
@@ -140,13 +139,13 @@ theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (
       have hlc : ∀ η ∈ c.hidden, η ∈ K.live := fun η hη => hlive η (hQc.hidden_subset η hη)
       have hs : c.ForgetSource D Δ K := hm.source
       have hrec : Value.ForgetMode D Δ K v (Qc ++ [e]) d →
-          HasType D Δ (K.kill α) ∅ w τ_p ∨
+          t.ForgetSource D Δ K ∨
             ∃ (Q : PathElems) (e' : PathElem) (R' : PathElems) (y d' : Value),
               Qc ++ e :: R = Q ++ e' :: R' ∧ Read v Q y ∧ y.childAt e' = some d' ∧
-              Read d' R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+              Read d' R' t ∧
               ((∃ name, y = .var name d') ∨ Value.PinnedAnchoredAt K v Q y) := by
         intro hmd
-        rcases Forgettable.killStep_or_pinnedAnchored hD hwf hlive hac hcont hQd hmd hdR with
+        rcases Forgettable.source_or_pinnedAnchored hD hwf hlive hac hcont hQd hmd hdR with
           hk | ⟨Q, e', R', y, d', hP', hQ, hy, hR', hb⟩
         · exact .inl hk
         · exact .inr ⟨Q, e', R', y, d', hP.trans hP', hQ, hy, hR', hb⟩
@@ -166,10 +165,10 @@ theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (
           (∀ ℓ α₀ β_c τ_p_0 τ_p τ_c, c ≠ .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c d) →
           (∀ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c, c ≠ .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c d) →
           e ≠ .bot →
-          HasType D Δ (K.kill α) ∅ w τ_p ∨
+          t.ForgetSource D Δ K ∨
             ∃ (Q : PathElems) (e' : PathElem) (R' : PathElems) (y d' : Value),
               Qc ++ e :: R = Q ++ e' :: R' ∧ Read v Q y ∧ y.childAt e' = some d' ∧
-              Read d' R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+              Read d' R' t ∧
               ((∃ name, y = .var name d') ∨ Value.PinnedAnchoredAt K v Q y) := by
         intro hnv hna hnp hnc hne
         have hsd := hs.child hD hwfc hlc hcd hnv hna
@@ -254,11 +253,34 @@ theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (
               exact hrec (.inr (.inr ⟨hsd, Qc, [], ℓ', α₀', β, τ₀', τ', τ_c, u, rfl, by simp, hQc,
                 .base rfl rfl⟩))
           | _ => simp [Value.childAt] at hcd
-      | _ =>
+      | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+        | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+        | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr
+        | ifThenElse =>
           refine hgen (fun _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ h => nomatch h)
             (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ h => nomatch h) ?_
           rintro rfl
           simp [Value.childAt] at hcd
+
+/-- **Kill-steps through anchored folds** (G-7, `reports/bc3-assess-g7.md` §3.1): in an
+    anchor-closed context with contained fold anchors, from a value in a descent mode
+    (`Value.ForgetMode`), a mutable borrow has its kill-step at its current lifetime, unless it lies
+    below a var payload or below an anchored fold with a live anchor reached only through the
+    content of a pinned mutable borrow (`Value.PinnedAnchoredAt`). -/
+theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {v : Value} {Α : BC.LftSet} {a : Bool} (hwf : v.WellFormed D Δ K Α a)
+    (hlive : ∀ η ∈ v.hidden, η ∈ K.live) (hac : v.AnchorClosed K)
+    (hcont : v.AnchorsContained K) {R Qc : PathElems} {c : Value} (hQc : Read v Qc c)
+    (hm : Value.ForgetMode D Δ K v Qc c) (hR : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ (K.kill α) ∅ w τ_p ∨
+      ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
+        Qc ++ R = Q ++ e :: R' ∧ Read v Q y ∧ y.childAt e = some d ∧
+        Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+        ((∃ name, y = .var name d) ∨ Value.PinnedAnchoredAt K v Q y) := by
+  rcases Forgettable.source_or_pinnedAnchored hD hwf hlive hac hcont hQc hm hR with hs | hb
+  · exact .inl (hs.mutBorrow hD (hwf.read_at (hQc.append hR)))
+  · exact .inr hb
 
 end BorrowCheck.LLBCA
 

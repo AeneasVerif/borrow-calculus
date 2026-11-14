@@ -32,7 +32,7 @@ def Env.FksMain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (h : Nat) (Ω 
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
-    Env.FksSubject Γ Ω π_b α₀ → (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    Env.FksSubject Γ Ω π_b α₀ → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     ((α = none ∨ Env.FksLivePremise h Ω π_b α₀) → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
     (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)
 
@@ -115,6 +115,222 @@ theorem Env.FrozenKillStepsHeld2.of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   .of_parts (fun _ _ _ _ _ _ _ hr => absurd hr hmb)
     (fun _ _ _ _ _ _ _ ⟨hr, _⟩ => absurd hr hmb)
 
+/-! ### BC headers under a write -/
+
+/-- A write strictly below a folded value keeps it folded with the same metadata, and keeps the
+    field `k` and its visibility along `S` when `S` does not strictly extend the write path. -/
+theorem Write.foldedField_iff {old nv r : Value} {e₀ : PathElem} {S₀ : PathElems} {k : Nat}
+    {S : PathElems} {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (h : Write old (e₀ :: S₀) nv r)
+    (hext : e₀ = .field k → ∀ (e : PathElem) (U : PathElems), S ≠ S₀ ++ e :: U) :
+    (∃ υs υ, r = .adt T n false hdr τs υs ηs ζ φ ∧ υs[k]? = some υ ∧ υ.VisibleAlong S) ↔
+      (∃ υs υ, old = .adt T n false hdr τs υs ηs ζ φ ∧ υs[k]? = some υ ∧ υ.VisibleAlong S) := by
+  cases h with
+  | base hP => cases hP
+  | @fieldAdt v v_n out υ_f υ' Tau n' cons αs τs' υs ηs' ζ' φ' f projs Pi hv hf hP hout hw =>
+      subst hv hout
+      simp only [List.cons.injEq] at hP
+      obtain ⟨rfl, rfl⟩ := hP
+      by_cases hk : k = f
+      · subst hk
+        have hvis := hw.visibleAlong_iff S (hext rfl)
+        constructor
+        · rintro ⟨_, υ, he, hυ, hvυ⟩
+          cases he
+          rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hf).1] at hυ
+          cases hυ
+          exact ⟨_, υ_f, rfl, hf, hvis.mp hvυ⟩
+        · rintro ⟨_, υ, he, hυ, hvυ⟩
+          cases he
+          rw [hf] at hυ
+          cases hυ
+          exact ⟨_, υ', rfl, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hf).1,
+            hvis.mpr hvυ⟩
+      · constructor
+        · rintro ⟨_, υ, he, hυ, hvυ⟩
+          cases he
+          rw [List.getElem?_set_ne (Ne.symm hk)] at hυ
+          exact ⟨_, υ, rfl, hυ, hvυ⟩
+        · rintro ⟨_, υ, he, hυ, hvυ⟩
+          cases he
+          exact ⟨_, υ, rfl, by rw [List.getElem?_set_ne (Ne.symm hk)]; exact hυ, hvυ⟩
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | fieldTuple | ifThenElse => simp_all
+
+/-- A write keeps the visibility, in its binding, of every path that does not strictly extend
+    the written one. -/
+theorem EnvWrite.visibleInBinding_iff {Ω Ω' : Env} {π : Path} {nv : Value}
+    (hw : EnvWrite Ω π nv Ω') (q : Path)
+    (hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) :
+    Ω'.VisibleInBinding q ↔ Ω.VisibleInBinding q := by
+  cases hw with
+  | @base v v' hl hwrite hΩ =>
+      subst hΩ
+      obtain ⟨⟨b, r⟩, hp, hpv⟩ := Option.map_eq_some_iff.mp hl
+      change r = v at hpv
+      subst hpv
+      unfold Env.VisibleInBinding
+      rw [Env.bindings_update Ω π.pos v' hp]
+      by_cases hpos : π.pos = q.pos
+      · rw [← hpos, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hp).1, hp]
+        have hQ : ∀ e S, q.projs ≠ π.projs ++ e :: S := by
+          intro e S he
+          apply hq e S
+          obtain ⟨qp, qP⟩ := q
+          obtain ⟨πp, πP⟩ := π
+          simp only at hpos he
+          subst hpos he
+          rfl
+        constructor
+        · rintro ⟨b', u, hu, hvis⟩
+          simp only [Option.some.injEq, Prod.mk.injEq] at hu
+          obtain ⟨rfl, rfl⟩ := hu
+          exact ⟨_, r, rfl, (hwrite.visibleAlong_iff q.projs hQ).mp hvis⟩
+        · rintro ⟨b', u, hu, hvis⟩
+          simp only [Option.some.injEq, Prod.mk.injEq] at hu
+          obtain ⟨rfl, rfl⟩ := hu
+          exact ⟨_, v', rfl, (hwrite.visibleAlong_iff q.projs hQ).mpr hvis⟩
+      · rw [List.getElem?_set_ne hpos]
+
+/-- `Env.VisibleUpToFoldedInBinding` under a write, as `EnvWrite.visibleInBinding_iff`. -/
+theorem EnvWrite.visibleUpToFoldedInBinding_iff {Ω Ω' : Env} {π : Path} {nv : Value}
+    (hw : EnvWrite Ω π nv Ω') (q : Path)
+    (hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) :
+    Ω'.VisibleUpToFoldedInBinding q ↔ Ω.VisibleUpToFoldedInBinding q := by
+  cases hw with
+  | @base v v' hl hwrite hΩ =>
+      subst hΩ
+      obtain ⟨⟨b, r⟩, hp, hpv⟩ := Option.map_eq_some_iff.mp hl
+      change r = v at hpv
+      subst hpv
+      unfold Env.VisibleUpToFoldedInBinding
+      rw [Env.bindings_update Ω π.pos v' hp]
+      by_cases hpos : π.pos = q.pos
+      · rw [← hpos, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hp).1, hp]
+        have hQ : ∀ e S, q.projs ≠ π.projs ++ e :: S := by
+          intro e S he
+          apply hq e S
+          obtain ⟨qp, qP⟩ := q
+          obtain ⟨πp, πP⟩ := π
+          simp only at hpos he
+          subst hpos he
+          rfl
+        constructor
+        · rintro ⟨b', u, hu, hvis⟩
+          simp only [Option.some.injEq, Prod.mk.injEq] at hu
+          obtain ⟨rfl, rfl⟩ := hu
+          exact ⟨_, r, rfl, (hwrite.visibleAlongUpToFolded_iff q.projs hQ).mp hvis⟩
+        · rintro ⟨b', u, hu, hvis⟩
+          simp only [Option.some.injEq, Prod.mk.injEq] at hu
+          obtain ⟨rfl, rfl⟩ := hu
+          exact ⟨_, v', rfl, (hwrite.visibleAlongUpToFolded_iff q.projs hQ).mpr hvis⟩
+      · rw [List.getElem?_set_ne hpos]
+
+/-- **A write keeps the BC header of a disjoint position**: its own BC view, or the declared type
+    of the field of its nearest folded ancestor, which the write keeps (`Write.foldedField_iff`). -/
+theorem EnvWrite.bcHeaderAt_iff {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {nv : Value}
+    (hw : EnvWrite Ω π nv Ω') {q : Path} (hd : Path.Disjoint π q) {β : Option Lifetime}
+    {P C : BC.Value} : Ω'.BCHeaderAt D q β P C ↔ Ω.BCHeaderAt D q β P C := by
+  have hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S) := fun e S he =>
+    hd.1 ⟨by rw [he]; rfl, by rw [he]; exact List.prefix_append _ _⟩
+  have hext : ∀ (Q : PathElems) (k : Nat) (S : PathElems) (s₀ : PathElem) (S'' : PathElems),
+      q.projs = Q ++ .field k :: S → π = (⟨q.pos, Q⟩ : Path) ++ (s₀ :: S'') →
+      s₀ = .field k → ∀ (e : PathElem) (U : PathElems), S ≠ S'' ++ e :: U := by
+    intro Q k S s₀ S'' hQ hπ hs e U hS
+    apply hq e U
+    subst hs hS
+    obtain ⟨qp, qP⟩ := q
+    simp only at hQ
+    subst hQ hπ
+    change (⟨qp, Q ++ PathElem.field k :: (S'' ++ e :: U)⟩ : Path) =
+      ⟨qp, (Q ++ PathElem.field k :: S'') ++ e :: U⟩
+    simp
+  have hvq : ∀ (Q : PathElems) (k : Nat) (S : PathElems), q.projs = Q ++ .field k :: S →
+      (Ω'.VisibleUpToFoldedInBinding ⟨q.pos, Q⟩ ↔ Ω.VisibleUpToFoldedInBinding ⟨q.pos, Q⟩) := by
+    intro Q k S hQ
+    refine hw.visibleUpToFoldedInBinding_iff _ (fun e U he => hq e (U ++ .field k :: S) ?_)
+    obtain ⟨qp, qP⟩ := q
+    simp only at hQ
+    subst hQ
+    have h1 : qp = (π ++ (e :: U)).pos := congrArg Path.pos he
+    have h2 : Q = (π ++ (e :: U)).projs := congrArg Path.projs he
+    change (⟨qp, Q ++ PathElem.field k :: S⟩ : Path) = ⟨π.pos, π.projs ++ e :: (U ++ .field k :: S)⟩
+    rw [h1, h2]
+    change (⟨π.pos, (π.projs ++ e :: U) ++ PathElem.field k :: S⟩ : Path) = _
+    simp
+  constructor
+  · intro h
+    cases h with
+    | visible hv hr he =>
+        exact .visible ((hw.visibleInBinding_iff q hq).mp hv) ((EnvWrite.read_disjoint hw hd).mp hr)
+          he
+    | @folded π_f k R T n αs θ₀ τs vs ηs φ v T_d τf hpos hprojs hvf hr hk hvis hdecl hτf hst =>
+        obtain ⟨ρp, Q⟩ := π_f
+        simp only at hpos hprojs
+        subst hpos
+        have hvf₀ := (hvq Q k R.toLLBCA hprojs).mp hvf
+        rcases EnvWrite.read_cases hw hr with ⟨-, hr₀⟩ | ⟨S', hρ, -⟩ |
+            ⟨S', hπ, hne, old, hold, hW⟩
+        · exact .folded (π_f := ⟨q.pos, Q⟩) rfl hprojs hvf₀ hr₀ hk hvis hdecl hτf hst
+        · obtain ⟨e', S'', he⟩ := Path.strictExt_of_prefix hprojs hρ
+          exact absurd he (hq e' S'')
+        · cases S' with
+          | nil => exact absurd rfl hne
+          | cons s₀ S'' =>
+              obtain ⟨vs', v', rfl, hk', hvis'⟩ :=
+                (Write.foldedField_iff hW (hext Q k R.toLLBCA s₀ S'' hprojs hπ)).mp
+                  ⟨vs, v, rfl, hk, hvis⟩
+              exact .folded (π_f := ⟨q.pos, Q⟩) rfl hprojs hvf₀ hold hk' hvis' hdecl hτf hst
+  · intro h
+    cases h with
+    | visible hv hr he =>
+        exact .visible ((hw.visibleInBinding_iff q hq).mpr hv) ((EnvWrite.read_disjoint hw hd).mpr hr)
+          he
+    | @folded π_f k R T n αs θ₀ τs vs ηs φ v T_d τf hpos hprojs hvf hr hk hvis hdecl hτf hst =>
+        obtain ⟨ρp, Q⟩ := π_f
+        simp only at hpos hprojs
+        subst hpos
+        have hvf' := (hvq Q k R.toLLBCA hprojs).mpr hvf
+        by_cases h1 : π.IsPrefix ⟨q.pos, Q⟩
+        · obtain ⟨hp1, U, hU⟩ := h1
+          have hρ : (⟨q.pos, Q⟩ : Path) = π ++ U := by
+            obtain ⟨πp, πP⟩ := π
+            simp only at hp1 hU
+            subst hp1 hU
+            rfl
+          obtain ⟨e', S'', he⟩ := Path.strictExt_of_prefix hprojs hρ
+          exact absurd he (hq e' S'')
+        · by_cases h2 : (⟨q.pos, Q⟩ : Path).IsPrefix π
+          · obtain ⟨hp2, U, hU⟩ := h2
+            have hπeq : π = (⟨q.pos, Q⟩ : Path) ++ U := by
+              obtain ⟨πp, πP⟩ := π
+              simp only at hp2 hU
+              subst hp2 hU
+              rfl
+            cases U with
+            | nil => exact absurd ⟨hπeq ▸ rfl, by rw [hπeq]; simp⟩ h1
+            | cons r₀ U' =>
+                rw [hπeq] at hw
+                obtain ⟨v₁, v₁', hr₁, hW, hw₀⟩ := EnvWrite.split hw
+                have he := EnvRead.det hr₁ hr
+                subst he
+                obtain ⟨vs', v', hv', hk', hvis'⟩ :=
+                  (Write.foldedField_iff hW (hext Q k R.toLLBCA r₀ U' hprojs hπeq)).mpr
+                    ⟨vs, v, rfl, hk, hvis⟩
+                subst hv'
+                exact .folded (π_f := ⟨q.pos, Q⟩) rfl hprojs hvf' (EnvWrite.read_written hw₀) hk'
+                  hvis' hdecl hτf hst
+          · exact .folded (π_f := ⟨q.pos, Q⟩) rfl hprojs hvf'
+              ((EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hr) hk hvis hdecl hτf hst
+
+/-- `header_ok` at a position disjoint from a write. -/
+theorem EnvWrite.headerGoodOrNone_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env} {π : Path}
+    {nv : Value} (hw : EnvWrite Ω π nv Ω') {q : Path} (hd : Path.Disjoint π q) {Θ : BC.LftCtx} :
+    Ω'.HeaderGoodOrNone D Δ q Θ ↔ Ω.HeaderGoodOrNone D Δ q Θ := by
+  unfold Env.HeaderGoodOrNone
+  simp only [hw.bcHeaderAt_iff hd]
+
 /-! ### Generic transport -/
 
 private theorem Env.fksHasType_of_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -141,7 +357,7 @@ theorem Env.FksMain.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hf : Env.FksMain D Δ Γ h Ω) : Env.FksMain D Δ Γ h' Ω' := by
   intro π' ℓ α₀ α τ0 τp w hr hnv hc hx
   obtain ⟨π, w₀, hr₀, he, hnv₀, hc₀, hins, hlp⟩ := hmb hr hnv hc
-  obtain ⟨h₁, h₂⟩ := hf π ℓ α₀ α τ0 τp w₀ hr₀ hnv₀ hc₀ (hx.imp_right fun hn hi => hn (hins hi))
+  obtain ⟨h₁, h₂⟩ := hf π ℓ α₀ α τ0 τp w₀ hr₀ hnv₀ hc₀ (fun hi => hx (hins hi))
   rw [hW]
   exact ⟨fun hl => Env.fksHasType_of_toBC he (h₁ (hl.imp_right hlp)),
     fun hα => Env.fksHasType_of_toBC he (h₂ hα)⟩
@@ -309,7 +525,10 @@ theorem Value.revealableChildAt_of_ne {v : Value} {e : PathElem}
     v.revealableChildAt e = v.upToFoldedChildAt e := by
   cases v with
   | activatedResBorrow a b c d u => exact absurd rfl (h a b c d u)
-  | _ => rfl
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | bot
+    | fnPtr | ifThenElse => rfl
 
 theorem Value.revealableAlong_nil (v : Value) : v.RevealableAlong [] := by
   simp [Value.RevealableAlong]
@@ -318,18 +537,34 @@ theorem Value.revealableAlong_cons {v : Value} {e : PathElem} {P : PathElems} :
     v.RevealableAlong (e :: P) ↔ ∃ c, v.revealableChildAt e = some c ∧ c.RevealableAlong P := by
   cases v with
   | resLoan res =>
-      cases res <;> cases e <;>
-        simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
+      cases res with
+      | false | true =>
+        cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
   | activatedResBorrow =>
-      cases e <;> simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
-  | _ => cases e <;> simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr
+    | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
 
 theorem Value.childAt_of_revealableChildAt {v c : Value} {e : PathElem}
     (h : v.revealableChildAt e = some c) : v.childAt e = some c := by
   cases v with
   | activatedResBorrow =>
-      cases e <;> simp_all [Value.revealableChildAt, Value.upToFoldedChildAt, Value.childAt]
-  | _ => exact Value.childAt_of_upToFoldedChildAt h
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.revealableChildAt, Value.upToFoldedChildAt, Value.childAt]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | bot
+    | fnPtr | ifThenElse => exact Value.childAt_of_upToFoldedChildAt h
 
 /-- A path visible up to folded values is revealable. -/
 theorem Value.VisibleAlongUpToFolded.revealable {v : Value} {P : PathElems}
@@ -341,7 +576,10 @@ theorem Value.VisibleAlongUpToFolded.revealable {v : Value} {P : PathElems}
       refine Value.revealableAlong_cons.mpr ⟨c, ?_, ih hcv⟩
       cases v with
       | activatedResBorrow => simp [Value.upToFoldedChildAt] at hc
-      | _ => exact hc
+      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+        | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan | activatedResLoan
+        | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse => exact hc
 
 /-- A visible path is revealable. -/
 theorem Value.VisibleAlong.revealable {v : Value} {P : PathElems} (h : v.VisibleAlong P) :
@@ -395,7 +633,7 @@ theorem Write.revealableAlong_iff {v nv out : Value} {P : PathElems} (h : Write 
                 exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
               · simp [Value.revealableAlong_cons, Value.revealableChildAt,
                   Value.upToFoldedChildAt, List.getElem?_set_ne hj]
-          | _ => simp [Value.RevealableAlong]
+          | deref | loan | bot | var | cycle | ifThenElse => simp [Value.RevealableAlong]
   | @fieldAdt v₀ nv₀ out₀ υ_f υ' T n cons αs τs υs ηs ζ φ f P₀ Pi hv hg hP hout hw ih =>
       subst hv hP hout
       have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
@@ -412,7 +650,7 @@ theorem Write.revealableAlong_iff {v nv out : Value} {P : PathElems} (h : Write 
                 exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
               · simp [Value.revealableAlong_cons, Value.revealableChildAt,
                   Value.upToFoldedChildAt, List.getElem?_set_ne hj]
-          | _ => simp [Value.RevealableAlong]
+          | deref | loan | bot | var | cycle | ifThenElse => simp [Value.RevealableAlong]
   | @resLoan v₀ nv₀ out₀ v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ_f τs P₀ Pi hv hP hout hw ih =>
       subst hv hP hout
       cases Q with
@@ -425,20 +663,53 @@ theorem Write.revealableAlong_iff {v nv out : Value} {P : PathElems} (h : Write 
                   simp only [Value.revealableAlong_cons, Value.revealableChildAt,
                     Value.upToFoldedChildAt, Option.some.injEq, exists_eq_left']
                   exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
-              | _ => simp [Value.RevealableAlong]
+              | deref | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong]
           | false => simp [Value.RevealableAlong]
-  | _ =>
+  | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | bot | activatedResLoan
+    | cyclicResLoan =>
       rename_i hv hP hout hw ih
       subst hv hP hout
       cases Q with
       | nil => simp [Value.revealableAlong_nil]
       | cons e Q =>
-          cases e <;>
-            first
-            | simp [Value.RevealableAlong]; done
-            | (simp only [Value.revealableAlong_cons, Value.revealableChildAt,
-                  Value.upToFoldedChildAt, Option.some.injEq, exists_eq_left']
-               exact ih Q (fun e S hQ' => hQ e S (by simp [hQ'])))
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong]
+  | derefBox | derefMutBorrow =>
+      rename_i hv hP hout hw ih
+      subst hv hP hout
+      cases Q with
+      | nil => simp [Value.revealableAlong_nil]
+      | cons e Q =>
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong]
+          | deref =>
+              simp only [Value.revealableAlong_cons, Value.revealableChildAt,
+                Value.upToFoldedChildAt, Option.some.injEq, exists_eq_left']
+              exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
+  | fakeMutLoan | shrLoan | activatedResBorrow =>
+      rename_i hv hP hout hw ih
+      subst hv hP hout
+      cases Q with
+      | nil => simp [Value.revealableAlong_nil]
+      | cons e Q =>
+          cases e with
+          | deref | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong]
+          | loan =>
+              simp only [Value.revealableAlong_cons, Value.revealableChildAt,
+                Value.upToFoldedChildAt, Option.some.injEq, exists_eq_left']
+              exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
+  | ifThenElse =>
+      rename_i hv hP hout hw ih
+      subst hv hP hout
+      cases Q with
+      | nil => simp [Value.revealableAlong_nil]
+      | cons e Q =>
+          cases e with
+          | deref | loan | bot | var | cycle | field => simp [Value.RevealableAlong]
+          | ifThenElse =>
+              simp only [Value.revealableAlong_cons, Value.revealableChildAt,
+                Value.upToFoldedChildAt, Option.some.injEq, exists_eq_left']
+              exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
 
 /-! ### Revealable positions under writes -/
 
@@ -755,15 +1026,21 @@ theorem Env.FrozenKillStepsHeld2.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω') (hvis : Ω.VisiblePath π)
     (hp : Ω.HiddenPinned Γ) (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) :
     Env.FrozenKillStepsHeld2 D Δ Γ (h + 1) (Env.consAnon v Ω') :=
-  hf.moveOut hr hw hvis (fun e => by cases e with | _ => rfl) (fun he => by cases he) rfl hp
+  hf.moveOut hr hw hvis (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun he => by cases he) rfl hp
 
 /-! ### Revealable positions under wraps -/
 
 theorem Value.revealableChildAt_of_visibleChildAt {v c : Value} {e : PathElem}
     (h : v.visibleChildAt e = some c) : v.revealableChildAt e = some c := by
   cases v with
-  | activatedResBorrow => cases e <;> simp [Value.visibleChildAt] at h
-  | _ => exact Value.upToFoldedChildAt_of_visibleChildAt h
+  | activatedResBorrow =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt] at h
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
+    | bot | fnPtr | ifThenElse =>
+      exact Value.upToFoldedChildAt_of_visibleChildAt h
 
 private theorem Write.revealable_unwrap {r out nv v_a : Value} {P S' : PathElems} {e₀ : PathElem}
     (hW : Write r P nv out) (hrd : Read r P v_a)
@@ -1150,7 +1427,7 @@ theorem Env.FrozenKillStepsHeld2.consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {
   intro e c
   cases e with
   | deref => simp [Value.childAt, eq_comm]
-  | _ => simp [Value.childAt]
+  | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
 
 /-- The held v2 body without held values from the v1 body and the two v2 deltas
     (`Env.FrozenKillStepsV2.of_v1`). -/

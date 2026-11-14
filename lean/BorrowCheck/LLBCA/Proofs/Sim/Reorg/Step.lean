@@ -40,7 +40,8 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
-  · exact hinv.substLifetimes_of_injective σ hinjective hfixes
+  · exact hinv.substLifetimes_of_injective σ hinjective hfixes (hp3f := fun _ =>
+      Env.SimKitP3.substLifetimes σ (.of_injective hinjective) hinv (.of_injective hinjective _))
 
 private theorem envSubtype_substSymbols
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -74,21 +75,30 @@ private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Option.some.injEq] at he
       exact he ▸ hv
 
+/-- The targets of policy P's dead pins (`reports/bc3-hcs-design-v17.md` R27.16 §1): pin paths
+    (`Value.PinAlong`) at which a dead mutable borrow is read only if the path is pinnable for its
+    initial lifetime in `Ω` (L7.2 asks for pins only there). -/
+def Env.PinnablePins (Ω : Env) (root : Value) (P : PathElems) : Prop :=
+  root.PinAlong P ∧ ∀ (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+    Read root P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
+      root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P
+
 /-- **Policy P's pins before a retargeting** (G1), by induction on the weight of the mutable
-    borrows (`Env.mbWeight`): while a dead mutable borrow with a hidden initial lifetime sits at
-    a pin path of a named binding, pin it; its premise is the live form of `frozen_kill_steps`
-    (the borrow is dead, and invisible by `hidden_pinned`). While a live one can be lowered
+    borrows (`Env.mbWeight`). No dead mutable borrow with a hidden, unprotected initial lifetime
+    sits at a pin path pinnable for that lifetime (`Env.PinnablePins`, design v17 R27.16 §1):
+    L7.2 (`hidden_pinned`, conjunct 2) protects it (`reports/bc3-hcs-design-v17.md` R27.26 §4,
+    R2b). While a live one can be lowered
     (`Env.LowerableLiveAt`), lower its current lifetime to `∅` inside its folded value
     (`Env.LowerableLiveAt.lowerLive`), then pin it. The BC view is unchanged. -/
 theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     ∀ (n : Nat) (Ω : Env), Ω.mbWeight = n → Env.SimInvariant D Δ Γ [] Ω →
       ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-        Ω₁.HiddenDeadPinned Γ Value.PinAlong ∧ ¬ Ω₁.LowerableLive := by
+        Ω₁.HiddenDeadPinned Γ (Env.PinnablePins Ω₁) ∧ ¬ Ω₁.LowerableLive := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro Ω hn hinv
-  by_cases hdone : Ω.HiddenDeadPinned Γ Value.PinAlong
+  by_cases hdone : Ω.HiddenDeadPinned Γ (Env.PinnablePins Ω)
   · by_cases hlow : Ω.LowerableLive
     · obtain ⟨π, hπ⟩ := hlow
       obtain ⟨x, root, out, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hm, hpa, hw, hlive, hr₁, hinv₁, hto₁,
@@ -127,25 +137,12 @@ theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       exact ⟨Ω₃, hr₁.trans (hr₂.trans hr₃), hinv₃, by rw [hto₃, hto₂, hto₁], hp₃, hl₃⟩
     · exact ⟨Ω, .refl, hinv, rfl, hdone, hlow⟩
   · simp only [Env.HiddenDeadPinned, not_forall, not_not] at hdone
-    obtain ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnp, hα₀⟩ := hdone
+    obtain ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, ⟨-, hal⟩, hnp, hα₀⟩ := hdone
     have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hrr
-    have hp : Ω.HiddenPinned Γ := hinv.hiddenPinned
-    have hnv := (Env.frozenKillPremise_of_unprotected (Γ := Γ) hp hr hα₀ hnp).1
-    have hfks : Env.FrozenKillStepsV1 D Δ Γ Ω := hinv.frozenKillSteps.1
-    have hsub : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=
-      (hfks π ℓ α₀ none τ_p_0 τ_p v_c
-        ⟨hr, hnv, .inl (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hα₀, hnp⟩), .inl rfl⟩).1
-        (.inl rfl)
-    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
-    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c)
-        (Ω.update π.pos out) := .base hl hwv rfl
-    obtain ⟨hr₁, hinv₁, hto₁⟩ := hinv.pinDeadMutBorrow hget hrr hpa hsub hw
-      (.inr fun hv => hnv ⟨x, root, hget, hv⟩)
-    have hlt' : (Ω.update π.pos out).mbWeight < Ω.mbWeight :=
-      Env.mbWeight_update_lt hget hrr hwv (by simp [Value.mbWeight])
-    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hpin₂, hlow₂⟩ := ih _ (hn ▸ hlt') _ rfl hinv₁
-    exact ⟨Ω₁, hr₁.trans hr₂, hinv₂, hto₂.trans hto₁, hpin₂, hlow₂⟩
+    -- L7.2: the dead borrow lies at a path pinnable for its hidden `α₀`, so `α₀` is protected
+    exact absurd (hinv.hiddenPinned2.real π ℓ α₀ none τ_p_0 τ_p v_c hr
+      ⟨x, root, hget, hal _ _ _ _ _ hrr⟩ hα₀) hnp
 
 /-- **A retargeting as a reorganization**: policy P's pins (`pin_hidden_dead_aux`), then the
     retargeting of the pinned environment (`Env.exists_retargeted_subtype_pinned`). -/
@@ -252,7 +249,8 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
   have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
-  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ =>
+    Env.SimKitP3.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
   rw [hΓ] at hinv₁
   have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by
     intro p hp a ha
@@ -327,7 +325,10 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   have hβH : β ∉ Ω₁.hidden := hX β (by simp)
   refine ⟨Ω₁.substLifetimes σ, hr₁.trans (Reorg.single ?_), ?_, ?_⟩
   · exact DirectReorg.collapseLifetimes hσ heq hfrz hfix hαH hβH rfl rfl
-  · exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH
+  · have hH := collapse_fixesHidden (Ω := Ω₁) hσ hfix hαH hβH
+    exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH (hp3f := fun _ =>
+      Env.SimKitP3.substLifetimes σ (.of_collapse hσ heq hfix) hinv₁
+        fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
   · rw [Env.toBC_substLifetimes, hbc₁]
 
 private theorem bindings_toBCWithSymbols_closed
@@ -371,6 +372,8 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
   exact ⟨Ω', hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
+/-- The regular End with symbols. Since round 27 it routes through the Call-path End lemma
+    `Call.reorganization_endLifetimes_frameTransport` (no longer through `kitTODO`). -/
 theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
@@ -392,7 +395,13 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) η.symm
   have hend₀ := hend.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hall₀ hend₀
-  obtain ⟨Ω', hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hall₀ hend₀
+  have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ := by
+    have h := hinv.varFrozen
+    simp only [Env.consAnonList_nil] at h
+    exact h
+  obtain ⟨Ω', hr, hi, he, -, -, -⟩ :=
+    Call.reorganization_endLifetimes_frameTransport (Γ₀ := Γ) (Φ := fun _ => Γ.frozen)
+      subset_rfl hinv hgroup hall₀ hend₀ hvars
   exact ⟨Ω', hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
@@ -871,8 +880,9 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
     simp only [Function.comp_apply]
     rw [symbols_lifetimes_commute, substSymbols_perm_symm]
   -- policy P
-  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, -, -, -, hvars₀⟩ :=
-    reveal_fit_prepare hinvn hpl₁ hm₁ hu₁ hbot
+  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, -, -, -, hvars₀, hk₀, hdo₀,
+      hdoK₀, hdoV₀⟩ :=
+    reveal_fit_prepare_kitO hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
       Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some (αs, θ₀.substLifetimes ρ))
@@ -890,7 +900,8 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
   have hsub := unfold_bcEnvSubtype hD hinv hinv₀.core (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
     hpl₀ hm₀ hu₀ hγh hH₁ hw₁
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_⟩
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
+    ?_⟩
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁
     (BC.PathElems.var_not_mem_toLLBCA Pi)

@@ -1210,7 +1210,7 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
     obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, hnh, -⟩ := hmb hr hnv hcond
     rw [hW]
-    have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
+    have hfold₀ : ¬ Ω.InsideFoldedHidingChain π α₀ := fun hi => hfold (hins hi)
     obtain ⟨hn, hs⟩ := hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
     refine ⟨fun hα => ?_, fun hα => hty he (hs hα)⟩
     rcases hα with hα | hα
@@ -1221,7 +1221,7 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi
     obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, -, hnhh⟩ := hmb hr hi.not_visiblePath hcond
     rw [hW]
-    have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
+    have hfold₀ : ¬ Ω.InsideFoldedHidingChain π α₀ := fun hi => hfold (hins hi)
     rcases hnhh hi with hb | hb
     · exact hty he ((hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩).1 (Or.inr hb))
     · exact hty he (hf.2.2 π ℓ α₀ α τ_p_0 τ_p w₀ hr₀ hcond₀ hfold₀ hb)

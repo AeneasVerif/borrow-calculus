@@ -68,7 +68,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checked (by simp only [hctxB]; exact hsbatch)
-      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group)
+      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv)
   simp only [hctxB] at hhard hnohard
   have hctxH : Env.hctx (Γ.killSet Alpha) Ω_h = Env.hctx (Γ.killSet Alpha) Ω :=
     (id hhard.toReorgEnd.hctx_eq).trans hctxB
@@ -115,8 +115,8 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The real closing subtype drops dead hidden loans without losing original
 opaque provenance. Its literal functional target is retained in the proof. It re-establishes
-`sim_inv` up to policy P's pins (CE-A2-MB, `reports/bc3-cea2mb.md`), which `end_pins_framed`
-performs. -/
+`sim_inv` up to policy P's pins (CE-A2-MB, `reports/bc3-cea2mb.md`), which the End exit
+performs (`Env.EndPinsExitCarry.of_stepCarry`). -/
 theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
@@ -142,79 +142,6 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hp.dropDeadHidden hpl hfks horc hhw.2.2.2 hac (Env.VarPayloadsFrozen.mono hvars hΓ₀)
       haa.real,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
-
-/-- Policy P's pins after the closing drop (`end_pins_exit`) keep the original opaque
-provenance, the outer frames up to `Call.FrameTransport` and the hidden lifetimes. -/
-theorem end_pins_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
-    (hpend : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-      Call.FrameTransport Ω.outFrames Ω₁.outFrames ∧ Ω₁.hidden = Ω.hidden ∧
-      Ω₁.anchors.Perm Ω.anchors ∧
-      (∀ b ∈ Ω₁.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω₁, hr, hs, hto, hout, hhid, hanc, hvar⟩ := end_pins_exit _ Ω rfl hpend hpre
-  exact ⟨Ω₁, hr, hs, hto, hout, hhid, hanc,
-    binding_var_frozen_iff.mpr fun hx => binding_var_frozen_iff.mp hvars (hvar hx)⟩
-
-/-- Actual Reorg-EndLifetimes realization with original opaque provenance.
-All runtime cleanup, metadata ending and closing subtype witnesses are
-constructed here; the existing public reorganization contract is unchanged. -/
-theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
-      (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hi := hinv.toReorgInvariant hgroup hall hend
-  obtain ⟨Ω_f, hsteps, hchecked, hif, hnone, hclosed, hvf⟩ :=
-    cleanup_run_framed hf hi hinv (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
-  obtain ⟨Ω', hmetadata, hw', hd', hc', hhw', hto⟩ := hif.finish hnone hclosed
-  have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
-  obtain ⟨hf', hp'⟩ := hinv.outerFrozenPinned_exit hgroup hsteps hnone hmetadata
-  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, -⟩ :=
-    Env.postPhaseWrap hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hp'
-      (hif.pinnedLinks_endLifetimes hmetadata)
-      ((hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosed hmetadata)
-      (hif.anchorsContained_finish hmetadata)
-      (Env.VarPayloadsFrozen.mono hv' (fun a ha => by
-          change a ∈ (Γ.killSet Alpha).frozen
-          rw [hgroup.killSet_frozen]
-          exact hf ha))
-  have hvout := hvw Γ₀ hv'
-  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
-  have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
-    intro p hp
-    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
-    have hv := ((hinv.core.wellFormedAndLive.bindingsWf (b, v)
-      (Env.mem_bindings_of_mem_curFrame hm)).weak hD).toBCWF
-    cases b with
-    | anon => simp at he
-    | named x =>
-        simp only [Option.some.injEq] at he
-        exact he ▸ hv
-  have hallEnd : BC.Endable D Δ.toBC (Γ.endLifetimes Alpha) Ω_w.toBC := by
-    rw [hbc, hto]
-    exact BC.Endable.endLifetimes hD hall hwfBC hend
-  obtain ⟨Ω₁, hpins, hsim, hto₁, -, -, -, hv₁⟩ :=
-    end_pins_framed hpend (hpend.endPinPremises hallEnd) hvout
-  have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
-      hsteps hnone hclosed hmetadata)
-  exact ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto), hv₁⟩
 
 end BorrowCheck.LLBCA.Call
 

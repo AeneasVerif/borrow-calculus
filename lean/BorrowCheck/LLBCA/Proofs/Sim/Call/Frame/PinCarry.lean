@@ -114,7 +114,9 @@ theorem EnvWrite.not_insideFoldedNotHiding_pin {E E' : Env} {π : Path}
         cases Read.det hrd hrd₂
     | cons c₀ c'' =>
         have h' := ((Read.visibleAlongUpToFolded_append hrd _).mp hvis).2
-        cases c₀ <;> simp [Value.VisibleAlongUpToFolded] at h'
+        cases c₀ with
+        | deref | loan | cycle | bot | var | field | ifThenElse =>
+            simp [Value.VisibleAlongUpToFolded] at h'
   · -- the folded value is strictly above the pin: its field path crosses the pin
     cases c' with
     | nil =>
@@ -211,11 +213,11 @@ theorem Env.RevealPayload.pin {G : BC.LftCtx} {F : Finset Lifetime} {Ω : Env} {
   have hvc : ∀ e c, (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).visibleChildAt e =
       some c → (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).visibleChildAt e = some c := by
     intro e c hc
-    cases e <;> simp [Value.visibleChildAt] at hc
+    cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.visibleChildAt] at hc
   have hfs : ∀ e, (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).forgetSourceAt e = none →
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).forgetSourceAt e = none := by
     intro e _
-    cases e <;> rfl
+    cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl
   have hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular
       (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).toBC
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := fun _ => by
@@ -273,27 +275,29 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
     Env.hctx_congr (fun a => by rw [hh]) ha
   have hto : (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).toBC =
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := by simp only [Value.toBC]
-  refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-      (hctx Ξ).symm fun k F _ hk π' hp hq => ?_, ?_, ?_, ?_⟩
-  · obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
-    exact Env.CallerKillStepsBelow.of_pin hk.toRun hr' hw'
-      (Env.not_visiblePath_of_binding (Env.not_visibleAlong_iterate k hnv hp hq))
-  · refine Env.RevealCarry.of_write hr hw (by rw [hctx]; exact BC.Ctx.Le.refl _)
-      fun k _ π' _ hp hq hr' hw' h => Env.RevealPayload.envWrite hr' hw'
-        fun root _ hl hrd hwr => h.pin hl hrd hwr ?_
-    obtain ⟨⟨b, r⟩, hget, hb⟩ := Option.map_eq_some_iff.mp hl
-    change r = root at hb
-    subst hb
-    exact Env.not_visibleAlong_iterate k hnv hp hq b r hget
-  · exact Env.FrzCarry.of_write hr hw (by simp [Value.initLfts]) (fun p hp => (ha p).mpr hp)
-  · refine .ofReal fun k _ _ _ _ hk => ?_
-    rw [hctx]
-    exact Env.CallerKillStepsV.iterate_write k hr hw
-      (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-      (fun π' hp hq _ => by
-        obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
-        exact Env.CallerKillStepsVBelow.of_pin hk hr' hw'
-          (Env.not_visiblePath_of_binding (Env.not_visibleAlong_iterate k hnv hp hq))) hk
+  have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
+    refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+        (hctx Ξ).symm fun k F _ hk π' hp hq => ?_, ?_, ?_, ?_⟩
+    · obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
+      exact Env.CallerKillStepsBelow.of_pin hk.toRun hr' hw'
+        (Env.not_visiblePath_of_binding (Env.not_visibleAlong_iterate k hnv hp hq))
+    · refine Env.RevealCarry.of_write hr hw (by rw [hctx]; exact BC.Ctx.Le.refl _)
+        fun k _ π' _ hp hq hr' hw' h => Env.RevealPayload.envWrite hr' hw'
+          fun root _ hl hrd hwr => h.pin hl hrd hwr ?_
+      obtain ⟨⟨b, r⟩, hget, hb⟩ := Option.map_eq_some_iff.mp hl
+      change r = root at hb
+      subst hb
+      exact Env.not_visibleAlong_iterate k hnv hp hq b r hget
+    · exact Env.FrzCarry.of_write hr hw (by simp [Value.initLfts]) (fun p hp => (ha p).mpr hp)
+    · refine .ofReal fun k _ _ _ _ hk => ?_
+      rw [hctx]
+      exact Env.CallerKillStepsV.iterate_write k hr hw
+        (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+        (fun π' hp hq _ => by
+          obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
+          exact Env.CallerKillStepsVBelow.of_pin hk hr' hw'
+            (Env.not_visiblePath_of_binding (Env.not_visibleAlong_iterate k hnv hp hq))) hk
+  exact Env.KillCarry.ofOld hold (Env.OuterFormsCarry.touch_TODO (.pin hr hw hnv hh ha))
 
 end Pin
 

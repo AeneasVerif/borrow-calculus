@@ -1504,6 +1504,42 @@ theorem Value.alphaAt_append {Γ : LftCtx} {v r : Value} {P : PathElems}
       simp only [Value.alphaAt, List.cons_append, hlookup]
       exact ih
 
+
+/-- A write leaves the index along its own path unchanged (every node above the written subtree
+    is rebuilt with the same head). -/
+theorem Value.alphaAt_write_self {Γ : LftCtx} {Α : BC.LftSet}
+    {w new out : Value} {P : PathElems} (hwrite : Write w P new out) :
+    Value.alphaAt Γ Α out P = Value.alphaAt Γ Α w P := by
+  induction hwrite generalizing Α with
+  | base hP _ => subst hP; rfl
+  | ifThenElse hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | resLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | activatedResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | activatedResBorrow hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | cyclicResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | var hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | derefBox hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | derefMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | cyclicMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | pinnedMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | virtualMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | fakeMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | bot hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | shrLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | @fieldTuple _ _ _ vi vi' vs i _ _ hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
+      simp only [Value.alphaAt, hlookup, hset]
+      exact ih
+  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs _ _ _ i _ _
+      hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
+      simp only [Value.alphaAt, hlookup, hset]
+      exact ih
+
 /-- Every component of a frozen list of values is frozen. -/
 theorem Values.Frozen.get {Γ : LftCtx} {vs : List Value}
     (h : Values.Frozen Γ vs) (i : Nat) (hi : i < vs.length) :
@@ -1785,15 +1821,15 @@ theorem Forgettable.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   induction h generalizing Α' with
   | var hv hconstraint => exact .var hv hconstraint
   | lit hv => exact .lit hv
-  | deadMutBorrow hv hbc => exact .deadMutBorrow hv (hbc.change_alpha_of_inside hΑ)
+  | deadMutBorrow hv hsub => exact .deadMutBorrow hv hsub
   | mutLoan hv hbc => exact .mutLoan hv (hbc.change_alpha_of_inside hΑ)
   | cyclicMutLoan hv hbc => exact .cyclicMutLoan hv (hbc.change_alpha_of_inside hΑ)
-  | cyclicMutBorrow hv hsub hbc =>
-      -- the BC premise sits at `inside = true`, where the index is inert
-      exact .cyclicMutBorrow hv hsub hbc.change_alpha_inside
-  | pinnedMutBorrow hv hsub hbc =>
-      -- the BC premise sits at `inside = true`, where the index is inert
-      exact .pinnedMutBorrow hv hsub hbc.change_alpha_inside
+  | cyclicMutBorrow hv hsub _ ih =>
+      -- the inner premise sits at `inside = true`, where the index is inert
+      exact .cyclicMutBorrow hv hsub (ih (fun _ _ => Or.inl rfl) (fun _ _ _ _ => Or.inl rfl))
+  | pinnedMutBorrow hv hsub _ ih =>
+      -- the inner premise sits at `inside = true`, where the index is inert
+      exact .pinnedMutBorrow hv hsub (ih (fun _ _ => Or.inl rfl) (fun _ _ _ _ => Or.inl rfl))
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       exact .virtualMutLoan rfl (hbc.change_alpha_of_inside hΑ) (ih hΑ hhid)
@@ -1841,7 +1877,7 @@ theorem Forgettable.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   | resBorrow hv hf => exact .resBorrow hv (hf.change_alpha_of_inside hΑ)
   | activatedResLoan hv hf _ ih =>
       subst hv
-      exact .activatedResLoan rfl (hf.change_alpha_of_inside hΑ) (ih hΑ hhid)
+      exact .activatedResLoan rfl hf (ih hΑ hhid)
   | activatedResBorrow hv hf _ ih =>
       subst hv
       exact .activatedResBorrow rfl (hf.change_alpha_of_inside hΑ) (ih hΑ hhid)
@@ -2303,13 +2339,15 @@ theorem Forgettable.mono_of_hidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
   induction h generalizing Γ' with
   | var hv hconstraint => exact .var hv hconstraint
   | lit hv => exact .lit hv
-  | deadMutBorrow hv hbc => exact .deadMutBorrow hv (hbc.mono hΓΓ')
+  | deadMutBorrow hv hsub => exact .deadMutBorrow hv (hsub.mono (hΓΓ'.kill _))
   | mutLoan hv hbc => exact .mutLoan hv (hbc.mono hΓΓ')
   | cyclicMutLoan hv hbc => exact .cyclicMutLoan hv (hbc.mono hΓΓ')
-  | cyclicMutBorrow hv hsub hbc =>
-      exact .cyclicMutBorrow hv (hsub.mono hΓΓ') (hbc.mono hΓΓ').change_alpha_inside
-  | pinnedMutBorrow hv hsub hbc =>
-      exact .pinnedMutBorrow hv (hsub.mono (hΓΓ'.kill _)) (hbc.mono hΓΓ').change_alpha_inside
+  | cyclicMutBorrow hv hsub _ ih =>
+      subst hv
+      exact .cyclicMutBorrow rfl (hsub.mono hΓΓ') (ih hΓΓ' hrev).change_alpha_inside
+  | pinnedMutBorrow hv hsub _ ih =>
+      subst hv
+      exact .pinnedMutBorrow rfl (hsub.mono (hΓΓ'.kill _)) (ih hΓΓ' hrev).change_alpha_inside
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       exact .virtualMutLoan rfl (hbc.mono hΓΓ') (ih hΓΓ' hrev)
@@ -2332,7 +2370,7 @@ theorem Forgettable.mono_of_hidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
   | resBorrow hv hf => exact .resBorrow hv (hf.mono hΓΓ')
   | activatedResLoan hv hf _ ih =>
       subst hv
-      exact .activatedResLoan rfl (hf.mono hΓΓ') (ih hΓΓ' hrev)
+      exact .activatedResLoan rfl (hf.mono (hΓΓ'.kill _)) (ih hΓΓ' hrev)
   | activatedResBorrow hv hf _ ih =>
       subst hv
       exact .activatedResBorrow rfl (hf.mono hΓΓ') (ih hΓΓ' hrev)
@@ -2409,19 +2447,22 @@ theorem Forgettable.lower {Δ : TyVarCtx} {S T : LftCtx} {Α : BC.LftSet}
   induction h generalizing T with
   | var hv hconstraint => exact .var hv hconstraint
   | lit hv => exact .lit hv
-  | deadMutBorrow hv hbc =>
-      exact .deadMutBorrow hv (hbc.mono (BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)))
+  | deadMutBorrow hv hsub =>
+      exact .deadMutBorrow hv
+        (hsub.mono ((BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)).kill _))
   | mutLoan hv hbc =>
       exact .mutLoan hv (hbc.mono (BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)))
   | cyclicMutLoan hv hbc =>
       exact .cyclicMutLoan hv
         (hbc.mono (BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)))
-  | cyclicMutBorrow hv hsub hbc =>
+  | cyclicMutBorrow hv hsub _ ih =>
+      subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
-      exact .cyclicMutBorrow hv (hsub.mono hle) (hbc.mono hle).change_alpha_inside
-  | pinnedMutBorrow hv hsub hbc =>
+      exact .cyclicMutBorrow rfl (hsub.mono hle) (ih hHL hanc hc hl).change_alpha_inside
+  | pinnedMutBorrow hv hsub _ ih =>
+      subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
-      exact .pinnedMutBorrow hv (hsub.mono (hle.kill _)) (hbc.mono hle).change_alpha_inside
+      exact .pinnedMutBorrow rfl (hsub.mono (hle.kill _)) (ih hHL hanc hc hl).change_alpha_inside
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
@@ -2450,7 +2491,7 @@ theorem Forgettable.lower {Δ : TyVarCtx} {S T : LftCtx} {Α : BC.LftSet}
   | activatedResLoan hv hf _ ih =>
       subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)
-      exact .activatedResLoan rfl (hf.mono hle) (ih hHL hanc hc hl)
+      exact .activatedResLoan rfl (hf.mono (hle.kill _)) (ih hHL hanc hc hl)
   | activatedResBorrow hv hf _ ih =>
       subst hv
       have hle : BC.Ctx.Le _ T := BC.Ctx.Le.of_subset hc fun _ hx => .mem fun h => hx (hl h)

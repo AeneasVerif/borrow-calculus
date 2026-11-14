@@ -280,28 +280,32 @@ theorem noShared_of_layout {D : BC.DeclCtx} {w : BC.Value} {P : BC.PathElems}
       cases hr with
       | refl he => subst he; exact .box rfl hP hn
       | box hv he ha => cases he; exact .box hv hP (ih ha)
-      | _ => simp_all
+      | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | adt | cons
+      | bot | fnPtr | ifThenElse => simp_all
   | mutBorrow hw hP hn ih =>
       intro v hr
       subst hw
       cases hr with
       | refl he => subst he; exact .mutBorrow rfl hP hn
       | mutBorrow hv he hp hc => cases he; exact .mutBorrow hv hP (ih hc)
-      | _ => simp_all
+      | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot
+      | fnPtr | ifThenElse => simp_all
   | mutLoan hw hP hn ih =>
       intro v hr
       subst hw
       cases hr with
       | refl he => subst he; exact .mutLoan rfl hP hn
       | mutLoan hv he ha => cases he; exact .mutLoan hv hP (ih ha)
-      | _ => simp_all
+      | tuple | mutBorrow | shrBorrow | shrLoan | resBorrow | resLoan | box | adt | cons | bot
+      | fnPtr | ifThenElse => simp_all
   | resLoan hw hP hn ih =>
       intro v hr
       subst hw
       cases hr with
       | refl he => subst he; exact .resLoan rfl hP hn
       | resLoan hv he hp hc hf => cases he; exact .resLoan hv hP (ih hc)
-      | _ => simp_all
+      | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | box | adt | cons | bot
+      | fnPtr | ifThenElse => simp_all
   | fieldTuple hw hi hP hn ih =>
       intro v hr
       subst hw
@@ -311,7 +315,8 @@ theorem noShared_of_layout {D : BC.DeclCtx} {w : BC.Value} {P : BC.PathElems}
           cases he
           obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hi
           exact .fieldTuple hv (List.getElem?_eq_getElem (by omega)) hP (ih (hs _ (by omega)))
-      | _ => simp_all
+      | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons
+      | bot | fnPtr | ifThenElse => simp_all
   | fieldCons hw hi hP hn ih =>
       intro v hr
       subst hw
@@ -321,7 +326,8 @@ theorem noShared_of_layout {D : BC.DeclCtx} {w : BC.Value} {P : BC.PathElems}
           cases he
           obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hi
           exact .fieldCons hv (List.getElem?_eq_getElem (by omega)) hP (ih (hs _ (by omega)))
-      | _ => simp_all
+      | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt
+      | bot | fnPtr | ifThenElse => simp_all
 
 /-- `no_shared` is kept by a renaming of the symbols. -/
 theorem noShared_substSymbols {w : BC.Value} {P : BC.PathElems} (ρ : SymbolId → SymbolId)

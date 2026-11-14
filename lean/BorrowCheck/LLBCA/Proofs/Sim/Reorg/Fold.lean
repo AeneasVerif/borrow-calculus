@@ -1,6 +1,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitPhi
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenFold
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
@@ -9,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FoldFormTransfer
 
 /-!
 # Reorg-Fold with hidden lifetimes
@@ -478,7 +481,9 @@ def Env.FoldPinnedOutside (Γ : BC.LftCtx) (Ω : Env) (π : Path) : Prop :=
     `kill(Γ, γ⃗)`, given the facts that the hide needs about the rest of the environment: the
     BC views of the current frame are valid after the hide (BC's premise), no initial lifetime
     that BC sees in the current frame is hidden (`hidden_pinned` for `γ⃗`, after the pins), and
-    `frozen_kill_steps` of the new environment. -/
+    `frozen_kill_steps` of the new environment. The kit of the target: `dead_forms_outer` from the
+    source's along the fold (`Env.form_fold_transfer`; R27.26 §1.2), `pinned_dead_forms` from the
+    target's `frozen_kill_steps` (`Env.PinnedDeadForms.of_fksV1`). -/
 theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {τs τs' : List BC.Value}
     {αs' : List (Option Lifetime)} {υs : List Value} {γs : List Lifetime}
@@ -1048,10 +1053,97 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
       hWK hfrK
   have hheld : Env.FrozenKillStepsHeld2 D Δ (Γ.killSet γs.toFinset) 0 (Ω.update π.pos root') :=
     .of_v1_zero hv1 (hp2'.revealLive hwf'.consHidesNothing) hO
-  exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimV (hvf := hvf') ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
+  -- the invariant kit of the target (route (K), R27.26 §1.2): the E2 subjects read their form
+  -- before the Fold (route (P)) and transfer it (`Env.form_fold_transfer`)
+  have hvisπ : Ω.VisiblePath π := Env.visiblePath_of_mutable hpos hm hu hn
+  have hhid₁ : ∀ a ∈ Ω.hidden, a ∈ (Ω.update π.pos root').hidden :=
+    fun a ha => (hmemH a).mpr (.inl ha)
+  have hchain : ∀ α₀, ∀ η ∈ Env.chain Ω α₀, η ∈ Env.chain (Ω.update π.pos root') α₀ :=
+    fun α₀ η hη => Env.chain_mono hhid₁ hanch α₀ hη
+  have hfzK : (hideBase Γ γs).frozen ∪ Env.frz (hideBase Γ γs) Ω ⊆
+      (Γ.killSet γs.toFinset).frozen ∪ Env.frz (Γ.killSet γs.toFinset) (Ω.update π.pos root') :=
+    Finset.union_subset_union hfrK (Env.frz_mono_of_sub hfrK hhid₁ hanch)
+  have hout' : ∀ q : Path, (Ω.update π.pos root').OutsideCurFrame q ↔ Ω.OutsideCurFrame q := by
+    intro q
+    unfold Env.OutsideCurFrame
+    rw [hw.curFrame_bindings_length]
+  -- a subject of the target is one of the source (read and exemption), unless it lies strictly
+  -- above the folded place
+  have hback : ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Value} {w : Value},
+      EnvRead (Ω.update π.pos root') π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      ¬ (Ω.update π.pos root').InsideFoldedHidingChain π_b α₀ →
+      (∃ S : PathElems, π = π_b ++ S) ∨
+        (EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.InsideFoldedHidingChain π_b α₀) := by
+    intro π_b ℓ α₀ α τ_p_0 τ_p w hrb hnifhc
+    rcases EnvWrite.read_cases hw hrb with ⟨hd, hr₀⟩ | ⟨S, rfl, hS⟩ | ⟨S, hπ, -⟩
+    · exact .inr ⟨hr₀, fun hi => hnifhc (Env.InsideFoldedHidingChain.transport (hchain α₀)
+        (fun β hiβ => hiβ.write_disjoint hw hvisπ hd) hi)⟩
+    · cases S with
+      | nil => cases Read.det hS (.base rfl rfl)
+      | cons e S =>
+          refine .inr ⟨(EnvWrite.read_below_iff hr hw hc (by simp)).mpr hrb, fun hi => hnifhc ?_⟩
+          refine Env.InsideFoldedHidingChain.of_prefixReadsHeader (hchain α₀)
+            (fun Q e' S' T' n' αs₁ τs₁ υs₁ ηs ζ φ hP hrQ => ?_) hi
+          refine ⟨Q, e', S', αs₁, τs₁, υs₁, hP, ?_⟩
+          change π.projs ++ e :: S = Q ++ e' :: S' at hP
+          change EnvRead Ω ⟨π.pos, Q⟩ _ at hrQ
+          change EnvRead (Ω.update π.pos root') ⟨π.pos, Q⟩ _
+          rcases List.append_eq_append_iff.mp hP with ⟨a', hQ, -⟩ | ⟨c', hπQ, -⟩
+          · cases a' with
+            | nil =>
+                simp only [List.append_nil] at hQ
+                subst hQ
+                cases EnvRead.det hrQ hr
+            | cons x a'' =>
+                have hQ' : (⟨π.pos, Q⟩ : Path) = π ++ (x :: a'') := by
+                  rw [hQ]
+                  rfl
+                rw [hQ'] at hrQ ⊢
+                exact (EnvWrite.read_below_iff hr hw hc (by simp)).mp hrQ
+          · cases c' with
+            | nil =>
+                simp only [List.append_nil] at hπQ
+                have hQπ : (⟨π.pos, Q⟩ : Path) = π := by
+                  rw [← hπQ]
+                rw [hQπ] at hrQ
+                cases EnvRead.det hrQ hr
+            | cons y c'' =>
+                exfalso
+                obtain ⟨x, v, hxv, hvv⟩ := hvisπ
+                obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hrQ
+                rw [hxv] at hb
+                cases hb
+                rw [hπQ] at hvv
+                exact Value.VisibleAlong.not_cross_folded hvv hrd
+    · exact .inl ⟨S, hπ⟩
+  have hkh : Env.SimKitH D Δ (Γ.killSet γs.toFinset) [] (Ω.update π.pos root') := by
+    have hpmb₀ : Env.PmbAnchorsHidden (hideBase Γ γs) Ω := hinv.pmbAnchorsHidden
+    have hpfe₀ : Env.PhiFoldExists Ω := hinv.phiFoldExists
+    have hpmb' : Env.PmbAnchorsHidden (Γ.killSet γs.toFinset) (Ω.update π.pos root') :=
+      hh.base_kill ▸ hpmb₀.fold hr hfold h₀.live hw
+    have hpfe' : Env.PhiFoldExists (Ω.update π.pos root') :=
+      Env.PhiFoldExists.envWrite hpfe₀ hw
+        (Value.PhiOk.phiFoldExists ⟨fun h => absurd h (by simp),
+          ((Env.PhiFoldExists.envRead hpfe₀ hr).phiOk).2⟩)
+    refine ⟨hpmb', hpfe', .of_deadFormsOuter ?_⟩
+    · -- `dead_forms_outer`: the source's, along the weakening
+      intro π_b ℓ α₀ τ_p_0 τ_p w hrb hnifhc hob
+      rcases hback hrb hnifhc with ⟨S, hπS⟩ | ⟨hr₀, hnifhc₀⟩
+      · exfalso
+        have hpos' : π.pos = π_b.pos := by rw [hπS]; rfl
+        have hob' : Ω.OutsideCurFrame π_b := (hout' _).mp hob
+        unfold Env.OutsideCurFrame at hob'
+        omega
+      · rcases (hinv.deadFormsOuter : Env.DeadFormsOuter D Δ (hideBase Γ γs) Ω) π_b ℓ α₀ τ_p_0
+            τ_p w hr₀ hnifhc₀ ((hout' _).mp hob) with h | h
+        · exact .inl (Env.form_fold_transfer hh hmemH hanch h)
+        · exact .inr (hfzK h)
+  exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimH
+    ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
     hpinK, hlinks', Env.frozenKillStepsHeld_zero.mpr hv1,
     horc, hac', Env.HiddenPinned2W.ofReal hp2',
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
-      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩⟩
+      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩ hvf' hkh⟩
 
 end BorrowCheck.LLBCA

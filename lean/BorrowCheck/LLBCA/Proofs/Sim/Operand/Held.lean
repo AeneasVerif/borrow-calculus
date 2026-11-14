@@ -175,19 +175,14 @@ def Env.HeldPinned2 (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
     v.PinnableAlong (fun η => η = α₀ ∨ η ∈ (Env.consAnonList held Ω).chain α₀) P →
     α₀ ∈ (Env.consAnonList held Ω).hidden → α₀ ∈ Env.prot Γ (Env.consAnonList held Ω)
 
-/-- Stage-7 alias of `Env.HeldPinned2`, `True`-bodied until the flip S7d (`bodies7.diff`). -/
-@[irreducible] def Env.HeldPinned2W (_Γ : BC.LftCtx) (_held : List Value) (_Ω : Env) : Prop :=
-  True
+/-- Stage-7 alias of `Env.HeldPinned2` (flipped at S7d). -/
+@[reducible] def Env.HeldPinned2W (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  Env.HeldPinned2 Γ held Ω
 
-/-- `Env.HeldPinned2W` under its `True` body (deleted at S7d). -/
-theorem Env.HeldPinned2W.intro {Γ : BC.LftCtx} {held : List Value} {Ω : Env} :
-    Env.HeldPinned2W Γ held Ω := by
-  unfold Env.HeldPinned2W; trivial
-
-/-- Producers state P33 on its real body (`Env.HeldPinned2`); `bodies7.diff` makes this `id`. -/
+/-- Producers state P33 on its real body (`Env.HeldPinned2`). -/
 theorem Env.HeldPinned2W.ofReal {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    (_h : Env.HeldPinned2 Γ held Ω) : Env.HeldPinned2W Γ held Ω :=
-  Env.HeldPinned2W.intro
+    (h : Env.HeldPinned2 Γ held Ω) : Env.HeldPinned2W Γ held Ω :=
+  h
 
 end BorrowCheck.LLBCA
 

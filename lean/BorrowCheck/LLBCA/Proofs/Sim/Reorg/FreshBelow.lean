@@ -399,14 +399,16 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image
     does not mention `γ`, so it is its own end point, and the named bindings
     satisfy the relaxed endability of the pipeline. R1′ under a non-endable root (`hR1'`,
-    `Env.VisibleHiddenProtIfHard`) is the G-19 carry of `reports/bc3-assess-g19.md` §3. -/
+    `Env.VisibleHiddenProtIfHard`) is the G-19 carry of `reports/bc3-assess-g19.md` §3, and `hdying`
+    (`Env.DyingLoansIfHard`) is `reports/bc3-inv-g19.md` §3.2. Since round 27 it routes through the
+    Call-path End lemma `Call.reorganization_endLifetimes_frameTransport_of`. -/
 theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω) Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) (hdying : Env.DyingLoansIfHard D Δ Γ Ω) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := BC.LftCtx.killSet_freshBelow hγ
@@ -420,11 +422,17 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     | named x =>
         simp only [Option.some.injEq] at he
         exact he ▸ hv
-  obtain ⟨Ω', hreorg, hinv', hto⟩ :=
-    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.noOutliveFrozen_freshBelow hγ)
-      (by rw [hk]; exact hendable)
+  have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen (Γ.freshBelow γ) := by
+    have h := hinv.varFrozen
+    simp only [Env.consAnonList_nil] at h
+    exact h
+  obtain ⟨Ω', hreorg, hinv', hto, -, -, -⟩ :=
+    Call.reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ.freshBelow γ)
+      (Φ := fun _ => (Γ.freshBelow γ).frozen) subset_rfl hinv
+      (BC.LftCtx.noOutliveFrozen_freshBelow hγ) (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
-        hwfBC) (by rw [hk]; exact hR1')
+        hwfBC) hvars (by rw [hk]; exact hR1') (by rw [hk]; exact hdying)
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩

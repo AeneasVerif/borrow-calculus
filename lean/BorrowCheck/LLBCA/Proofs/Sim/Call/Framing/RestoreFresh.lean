@@ -134,9 +134,11 @@ theorem Value.FreshCovered.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.L
             unfold HasType at hk ⊢
             rwa [Value.strictView_toBC]
         | shrLoan vis ℓ₀ a c₀ =>
-            cases vis <;> cases a <;>
-              simp_all [Value.Stripped, Value.strictView]
-        | bot o τ => cases o <;> simp [Value.strictView] at hu'
+            cases vis with
+            | false | true =>
+                cases a with
+                | none | some => simp_all [Value.Stripped, Value.strictView]
+        | bot o τ => cases o with | none | some => simp [Value.strictView] at hu'
         | _ => simp [Value.strictView] at hu'
   · exact (show r.RevealedCoveredF D Δ G F from h.2) |> fun h₂ => by
       intro Q₀' e R' y' c' u' hvis' hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, haF⟩
@@ -185,10 +187,17 @@ theorem Value.VisibleAlong.forgetFreeAlong : ∀ {P : PathElems} {v : Value},
       obtain ⟨c, hc, hP⟩ := Value.visibleAlong_cons.mp h
       refine ⟨?_, fun c' hc' => ?_⟩
       · cases v with
-        | bot o τ => cases o <;> cases e <;> simp_all [Value.visibleChildAt]
-        | resLoan res => cases res <;> cases e <;>
-            simp_all [Value.visibleChildAt, Value.forgetSourceAt]
-        | _ => cases e <;> simp_all [Value.visibleChildAt, Value.forgetSourceAt]
+        | bot o τ => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt]
+        | resLoan res =>
+            cases res with
+            | false | true =>
+                cases e with
+                | deref | loan | cycle | bot | var | field | ifThenElse =>
+                    simp_all [Value.visibleChildAt, Value.forgetSourceAt]
+        | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
+        | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+        | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt, Value.forgetSourceAt]
       · obtain rfl : c' = c :=
           Option.some.inj (hc'.symm.trans (Value.childAt_of_visibleChildAt hc))
         exact Value.VisibleAlong.forgetFreeAlong hP
@@ -212,8 +221,8 @@ theorem Value.VisibleAlong.visibleChildAt_of_read' {v y : Value} :
 theorem Value.IsContentContainer.forgetSourceAt {y : Value} (hy : y.IsContentContainer)
     (e : PathElem) : y.forgetSourceAt e = none := by
   cases y with
-  | adt => cases e <;> rfl
-  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
+  | adt => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl
   | _ => exact absurd hy (by simp [Value.IsContentContainer])
 
 /-- **The container facts beside a visible write.** Writing at a path `P` visible in `u_c` leaves,

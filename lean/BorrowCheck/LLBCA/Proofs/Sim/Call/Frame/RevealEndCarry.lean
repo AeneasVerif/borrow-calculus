@@ -646,14 +646,6 @@ theorem EnvWrite.subtype_at {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {G : BC.LftCtx}
     ∀ Α, BC.Subtype D Δ G Α nv.toBC n.toBC :=
   h hr hw
 
-/-- The `LftLe` premises of the writes that end a current lifetime. -/
-theorem BC.LftLe.endLft_le {Γ Γ' : BC.LftCtx} (α : Option Lifetime) (h : BC.Ctx.Le Γ Γ') :
-    BC.LftLe Γ' (Γ.endLft α) α ∧ BC.LftLe Γ' α (Γ.endLft α) := by
-  unfold BC.LftCtx.endLft
-  split
-  · exact ⟨.deadLe .empty, .deadLe (h.lftDead ‹_›)⟩
-  · exact ⟨.refl rfl, .refl rfl⟩
-
 /-- The loan side of ReorgEnd-ReservedBorrow-Activate keeps the hard initial lifetimes of the
     reserved loan. -/
 theorem Value.resActivate_loan_hardAll {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
@@ -668,18 +660,30 @@ theorem Value.resActivate_loan_hardAll {res_l vis : Bool} {ℓ : LoanId} {α₀ 
           else .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) τ_f_l τ_s_l)).HardAll
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts := by
   have hK : β₀ ∈ (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts := by
-    cases res_l <;> simp [Value.hardInitLfts]
+    cases res_l with | false | true => simp [Value.hardInitLfts]
   have hml : ∀ b β, (Value.mutLoan b ℓ β₀ β τ_f_l τ_s_l).HardAll
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts :=
     fun _ _ => .of_children (by simpa [Value.hardInitLfts] using hK)
-      fun e c hc => by cases e <;> simp [Value.childAt] at hc
+      fun e c hc => by cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   have hfml : ∀ {K v}, Value.HardAll K v → (Value.fakeMutLoan none v).HardAll K :=
     fun hv => .of_children (by simp [Value.hardInitLfts])
-      fun e c hc => by cases e <;> simp [Value.childAt] at hc; subst hc; exact hv
+      fun e c hc => by
+        cases e with
+        | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact hv
+        | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   have harl : ∀ {K v}, Value.HardAll K v → (Value.activatedResLoan α_l τ_p_l v_c.toBC β_l
       (latestFuture τ_f_l τ_s_l) v).HardAll K :=
     fun hv => .of_children (by simp [Value.hardInitLfts])
-      fun e c hc => by cases e <;> simp [Value.childAt] at hc; subst hc; exact hv
+      fun e c hc => by
+        cases e with
+        | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact hv
+        | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   have hinner : (if vis && β_l.isNone then
       Value.fakeMutLoan none (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) τ_f_l τ_s_l)
       else .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) τ_f_l τ_s_l).HardAll
@@ -727,18 +731,30 @@ theorem Value.resCyclic_loan_hardInFree {res_l vis : Bool} {ℓ : LoanId} {Α_c 
             v'_c)).HardInFree
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts := by
   have hK : β₀ ∈ (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts := by
-    cases res_l <;> simp [Value.hardInitLfts]
+    cases res_l with | false | true => simp [Value.hardInitLfts]
   have hcrl : ∀ b β, (Value.cyclicResLoan b ℓ Α_c β₀ β τ_f_l τ_s_l v'_c).HardInFree
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts :=
     fun _ _ => .of_children (by simpa [Value.hardInitLfts] using hK)
-      fun e c hc hfs => by cases e <;> simp [Value.childAt, Value.forgetSourceAt] at hc hfs
+      fun e c hc hfs => by cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt, Value.forgetSourceAt] at hc hfs
   have hfml : ∀ {K v}, Value.HardInFree K v → (Value.fakeMutLoan none v).HardInFree K :=
     fun hv => .of_children (by simp [Value.hardInitLfts])
-      fun e c hc _ => by cases e <;> simp [Value.childAt] at hc; subst hc; exact hv
+      fun e c hc _ => by
+        cases e with
+        | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact hv
+        | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   have harl : ∀ {K v}, Value.HardInFree K v → (Value.activatedResLoan α_l τ_p_l v'_c.toBC β_l
       (latestFuture τ_f_l τ_s_l) v).HardInFree K :=
     fun hv => .of_children (by simp [Value.hardInitLfts])
-      fun e c hc _ => by cases e <;> simp [Value.childAt] at hc; subst hc; exact hv
+      fun e c hc _ => by
+        cases e with
+        | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact hv
+        | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   have hinner : (if vis && β_l.isNone then
       Value.fakeMutLoan none (.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) τ_f_l
         τ_s_l v'_c)

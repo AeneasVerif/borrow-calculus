@@ -65,9 +65,7 @@ theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
   refine ⟨hpq.1, fun _ => ⟨?_, ?_⟩⟩
   · have h := congrArg Value.toBC hpq.2
     simp only [Value.toBC_eraseCyclicSets, Value.toBC_eraseHidden] at h
-    first
-    | exact ViewImage.of_eq h
-    | exact ViewImage.of_eq h.symm
+    exact ViewImage.of_eq h.symm
   · have h := congrArg Value.initLfts hpq.2
     simp only [Value.initLfts_eraseCyclicSets, Value.initLfts_eraseHiddenLoanLifetimes] at h
     exact h.symm
@@ -156,10 +154,7 @@ theorem DirectReorgEnd.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hwf : Env.WellFormed D Δ Θ Ω true)
     (h : DirectReorgEnd D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
-      first
-        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
-        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
+    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a) :
     FrameTransport Ω.outFrames Ω'.outFrames := by
   have hWl : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive (Env.hctx Θ Ω) a :=
     fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl (hΘ a h))
@@ -369,10 +364,7 @@ theorem ReorgEnd.outerFramesFrozen_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : ReorgEnd D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
-      first
-        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
-        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
+    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a) :
     Env.OuterFramesFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
   induction h with
   | refl => exact ⟨hF, hC⟩
@@ -384,10 +376,7 @@ theorem ReorgEnd.Checked.namedOuterFrame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : ReorgEnd.Checked D Δ Θ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
-      first
-        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
-        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
+    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a) :
     FrameTransport Ω.outFrames Ω'.outFrames ∧ Env.OuterFramesFrozen Γ Ω' ∧
       Ω'.OuterCycleFree := by
   induction h with
@@ -503,10 +492,7 @@ theorem Env.frames_endHardShrBorrows (Ξ : BC.LftCtx) (Ω : Env) :
 theorem FrameTransport.endHardShrBorrows_outFrames {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Θ : BC.LftCtx} {Ω : Env} (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hF : Env.OuterFramesFrozen Γ Ω)
-    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a := by
-      first
-        | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
-        | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
+    (hΘ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Θ a) :
     FrameTransport Ω.outFrames
       (Ω.endHardShrBorrows Θ).outFrames := by
   rw [batch_outFrames]

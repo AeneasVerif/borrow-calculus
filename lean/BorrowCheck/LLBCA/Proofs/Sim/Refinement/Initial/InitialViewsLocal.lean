@@ -96,11 +96,11 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .cyclicMutBorrow rfl hs hf
+      exact .cyclicMutBorrow rfl hs (hr.forgettable hf)
   | pinnedMutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .pinnedMutBorrow rfl hs hf
+      exact .pinnedMutBorrow rfl hs (hr.forgettable hf)
   | virtualMutLoan hv hloan hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert

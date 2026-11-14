@@ -20,6 +20,8 @@ public import BorrowCheck.LLBCA.Proofs.Stage7
 public import BorrowCheck.LLBCA.Proofs.WfCtx
 public import BorrowCheck.LLBCA.Proofs.ProtW
 public import BorrowCheck.LLBCA.Proofs.FrzMono
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadForms
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeepBot
 public import BorrowCheck.LLBCA.Proofs.FlipTwins
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
@@ -34,6 +36,7 @@ public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.FksV1
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadFormsHeader
 
 @[expose] public section
 
@@ -1038,9 +1041,10 @@ def Env.InsideFoldedNotHidingHeld (h : Nat) (Ω : Env) (π : Path) (α₀ : Life
     EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
     υ.VisibleAlong S
 
-/-- `frozen_kill_steps`, plus its live-form clause for the folded values of the `h` held
-    anonymous bindings (`Env.InsideFoldedNotHidingHeld`). With `h = 0` it is
-    `frozen_kill_steps` (`Env.frozenKillStepsHeld_zero`). -/
+/-- The internal form of `frozen_kill_steps`'s first conjunct (`Env.FrozenKillStepsV1`), plus its
+    live-form clause for the folded values of the `h` held anonymous bindings
+    (`Env.InsideFoldedNotHidingHeld`). With `h = 0` it is `Env.FrozenKillStepsV1`
+    (`Env.frozenKillStepsHeld_zero`). -/
 def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
     (Ω : Env) : Prop :=
   Env.FrozenKillStepsV1 D Δ Γ Ω ∧
@@ -1049,7 +1053,7 @@ def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : 
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
       (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) →
-    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
 
 theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
@@ -1067,9 +1071,40 @@ kill-step at the current lifetime of a borrow outside the current frame whose in
 is not hidden and whose current lifetime or initial lifetime is not frozen. It is carried by
 `sim_inv` through the alias `Env.FrozenKillSteps2W` (`Env.FrozenKillStepsHeld2`). -/
 
-/-- `frozen_kill_steps`, v2 body: `Env.FrozenKillSteps` since the flip. -/
-abbrev Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  Env.FrozenKillSteps D Δ Γ Ω
+/-- The internal working form of `frozen_kill_steps` (`Env.FrozenKillSteps`): its first conjunct
+    without header premises but with every borrow inside a folded value hiding its initial
+    lifetime or a lifetime of its anchor chain exempt (dead ones included), and its second
+    conjunct as in the reference. Under option (a) (R27.23 §1.1) it is the reference body
+    (`Env.FrozenKillStepsHeldH.toInternal`, `Env.FrozenKillStepsHeld2.toH`). -/
+def Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+    ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
+        (α₀ ∈ Ω.hidden.toFinset ∧ Ω.RevealablePath π_b) →
+      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
+
+/-- The gate G₂ of the second conjunct of `frozen_kill_steps` (P2-K, `reports/bc3-inv-p2.md` §2 with
+    amendment A2 of `reports/bc3-atk-p2.md`: no `¬ Env.InsideFoldedHidingChain` gate): a live
+    mutable borrow outside the current frame, at a path that is not visible, whose initial
+    lifetime `α₀` is hidden and stays protected when its view `a` is killed, the view being
+    neither hidden nor frozen, keeps its kill-step at `a`. The reference's second conjunct of
+    `frozen_kill_steps` is the second conjunct of `Env.FrozenKillStepsV2` (gate G₁) together with
+    this predicate (gate G₂). -/
+def Env.FksViewKillProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+    Ω.OutsideCurFrame π_b → α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot (Γ.killSet {a}) Ω →
+    a ∉ Ω.hidden.toFinset → a ∉ Γ.frozen →
+    HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p
 
 /-- A revealable position, not visible, of one of the `h` held anonymous bindings on top of the
     environment (the held form of `Env.RevealablePath`, Lean-only as
@@ -1078,8 +1113,8 @@ def Env.RevealablePathHeld (h : Nat) (Ω : Env) (π : Path) : Prop :=
   ∃ v, π.pos < h ∧ Ω.bindings[π.pos]? = some (BC.Binder.anon, v) ∧ v.RevealableAlong π.projs ∧
     ¬ v.VisibleAlong π.projs
 
-/-- `Env.FrozenKillStepsHeld` for the v2 body: the live-form clause of the held bindings also at
-    their revealable positions, for a hidden initial lifetime. -/
+/-- `Env.FrozenKillStepsHeld` for the v2 body (internal form): the live-form clause of the held
+    bindings also at their revealable positions, for a hidden initial lifetime. -/
 def Env.FrozenKillStepsHeld2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
     (Ω : Env) : Prop :=
   Env.FrozenKillStepsV2 D Δ Γ Ω ∧
@@ -1088,7 +1123,7 @@ def Env.FrozenKillStepsHeld2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h :
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
       (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) →
-    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     (Ω.InsideFoldedNotHidingHeld h π_b α₀ ∨
       (α₀ ∈ Ω.hidden.toFinset ∧ Env.RevealablePathHeld h Ω π_b)) →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
@@ -1126,11 +1161,69 @@ theorem Env.FrozenKillStepsV2.of_v1 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   rcases hl with hl | hl | ⟨hh, hrv⟩
   · exact h₁ (.inl hl)
   · exact h₁ (.inr hl)
-  · rcases hx with rfl | hx
-    · exact h₁ (.inl rfl)
-    rcases hc with hc | ⟨-, hf⟩
+  · rcases hc with hc | ⟨-, hf⟩
     · exact hR π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hc hx hrv
     · exact absurd (Finset.mem_union_right _ hh) hf
+
+/-- `frozen_kill_steps` (`Env.FrozenKillSteps`, reference body), plus the live-form clause of the
+    `h` held anonymous bindings (Lean-only, owner decision H1). The `frozen_kill_steps` conjunct of
+    `sim_inv` (`Env.SimInvariant.frozenKillStepsRef`). Under option (a) (R27.23 §1.1) it has the
+    same body as `Env.FrozenKillStepsHeld2` (`Env.FrozenKillStepsHeldH.toInternal`,
+    `Env.FrozenKillStepsHeld2.toH`). -/
+def Env.FrozenKillStepsHeldH (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
+    (Ω : Env) : Prop :=
+  Env.FrozenKillSteps D Δ Γ Ω ∧
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) →
+    ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    (Ω.InsideFoldedNotHidingHeld h π_b α₀ ∨
+      (α₀ ∈ Ω.hidden.toFinset ∧ Env.RevealablePathHeld h Ω π_b)) →
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- The subject class of `frozen_kill_steps` and the class condition of `unfit_frozen` are
+    exclusive when no hidden lifetime is a lifetime of `Γ` (`hidden_wf`): a hidden unprotected `α₀`
+    is neither visible nor protected in the current frame, nor frozen or frozen-reached
+    (`frz ⊆ prot`) outside it; an outer-class `α₀` is neither frozen nor hidden (`frz ⊆ hidden`). -/
+theorem Env.fksSubject_not_badHeaderClass {Γ : LftCtx} {Ω : Env} {π_b : Path} {α₀ : Lifetime}
+    (hhid : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
+    (hc : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset))
+    (hb : Env.BadHeaderClass Γ Ω π_b α₀) : False := by
+  obtain ⟨hout, hin⟩ := hb
+  have hfrzh : ∀ {a}, a ∈ Env.frz Γ Ω → a ∈ Ω.hidden.toFinset := fun ha =>
+    List.mem_toFinset.mpr (Env.mem_reach.mp ha).mem_hidden
+  rcases hc with hc | ⟨ho, hn⟩
+  · obtain ⟨hh, hp⟩ := Finset.mem_sdiff.mp hc
+    by_cases ho : Ω.OutsideCurFrame π_b
+    · rcases Finset.mem_union.mp (hout ho) with hf | hf
+      · have hm : α₀ ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+          Finset.mem_inter.mpr ⟨hh, Finset.mem_union_left _ (Finset.mem_union_right _ hf)⟩
+        rw [hhid] at hm
+        exact absurd hm (Finset.notMem_empty _)
+      · obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hf
+        exact hp (Env.mem_reach.mpr ⟨ζ, Γ.frozenLive hζ, hr⟩)
+    · rcases hin ho with hn | hn
+      · exact hn hh
+      · exact hp hn
+  · rcases Finset.mem_union.mp (hout ho) with hf | hf
+    · exact hn (Finset.mem_union_left _ hf)
+    · exact hn (Finset.mem_union_right _ (hfrzh hf))
+
+/-- **Reference ⇒ internal** (consumers): under option (a) the reference `frozen_kill_steps`
+    (held form) and its internal working form have the same body. -/
+theorem Env.FrozenKillStepsHeldH.toInternal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {h : Nat} {Ω : Env} (H : Env.FrozenKillStepsHeldH D Δ Γ h Ω) :
+    Env.FrozenKillStepsHeld2 D Δ Γ h Ω :=
+  H
+
+/-- **Internal ⇒ reference** (producers): under option (a) the two forms have the same body; no
+    header premise and no dead borrow inside a folded value hiding its chain is asked. -/
+theorem Env.FrozenKillStepsHeld2.toH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {h : Nat}
+    {Ω : Env} (H : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillStepsHeldH D Δ Γ h Ω :=
+  H
 
 /-- FKS v2 alias of `Env.FrozenKillStepsHeld2` (flipped). -/
 @[reducible] def Env.FrozenKillSteps2W (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
@@ -1156,6 +1249,20 @@ def Value.forgetSourceAt : Value → PathElem → Option Value
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .resLoan false _ _ _ _ v _ _ _ _ _, .loan => some v
   | _, _ => none
+
+/-- The forgettability sources of a reserved loan depend only on its `res` flag. -/
+theorem Value.resLoan_forgetSourceAt_none {res vis vis' : Bool} {ℓ ℓ' : LoanId}
+    {α₀ β₀ α₀' β₀' : Lifetime} {α β α' β' : Option Lifetime} {p f p' f' : BC.Value}
+    {ts ts' : List BC.Value} {v v' : Value} {e : PathElem}
+    (h : (Value.resLoan res ℓ' α₀' α' p' v' vis' β₀' β' f' ts').forgetSourceAt e = none) :
+    (Value.resLoan res ℓ α₀ α p v vis β₀ β f ts).forgetSourceAt e = none := by
+  cases res with
+  | true => cases e with
+    | var | deref | loan | bot | cycle | field | ifThenElse => rfl
+  | false =>
+      cases e with
+      | loan => nomatch h
+      | var | deref | bot | cycle | field | ifThenElse => rfl
 
 /-- `Q` crosses no forgettability source from `v` on. -/
 def Value.ForgetFreeAlong : Value → PathElems → Prop
@@ -1212,11 +1319,215 @@ def Env.VarPayloadsFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ b ∈ Ω.bindings, ∀ {P : PathElems} {name : String} {w : Value},
     Read b.2 P (.var name w) → w.Frozen Γ
 
+/-- `pmb_anchors_hidden(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned
+    contents*): the content of a pinned mutable borrow whose initial lifetime is live in `Γ^Ω` has
+    dead fold anchors in `Γ^Ω`. -/
+def Env.PmbAnchorsHidden (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Value)
+    (v_c : Value), EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+    ¬ BC.LftDead (Env.hctx Γ Ω) (some α₀) → v_c.AnchorsDead (Env.hctx Γ Ω)
+
+/-- `phi_fold_exists(Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Forget folds*):
+    every Forget-MutableBorrow fold read in `Ω` hides a lifetime (`φ = true → η⃗ ≠ []`).
+    Preservation [reasoned]: `FoldValue` under Reorg-Forget-MutableBorrow folds at `γ⃗_k ≠ []`;
+    Reorg-Fold folds with `φ = false`; Subtype-Adt, `Value.EndLifetimes`
+    (`Value.EndLifetimes.adt_keeps`) and renaming keep `η⃗` and do not turn `φ` on; Reorg-Unfold
+    and Copy-Adt produce `φ = false`. -/
+def Env.PhiFoldExists (Ω : Env) : Prop :=
+  ∀ {π : Path} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
+    EnvRead Ω π (.adt T n cons hdr τs vs ηs ζ true) → ηs ≠ []
+
+/-- The conjuncts of the invariant kit (`reports/bc3-hcs-design-v17.md` R27.13, R27.8.1, R27.22–R27.25,
+    R27.32 §2.3), bundled for the producers of `Env.SimInvariant`, with the held values `held` of a
+    step in flight: every conjunct is stated on `Env.consAnonList held Ω`. The kit stores the
+    conjuncts `pmb_anchors_hidden`, `phi_fold_exists` and `outer_prot_forms`; `dead_forms_outer` is
+    derived from it with FKS v1 and `outer_frozen` (`Env.SimKitH.deadFormsOuter`,
+    `Env.SimInvariant.deadFormsOuter`, `E2OuterPerm.lean`), as are `dead_forms`,
+    `pinned_dead_forms`, `dead_forms_anon` and `unfit_frozen` (`Env.SimInvariant.deadForms`,
+    `E2Core.lean`; `Env.SimInvariant.pinnedDeadForms`, `PinnedFromFks.lean`;
+    `Env.SimInvariant.deadFormsAnon`; `Env.SimInvariant.unfitFrozen`). -/
+structure Env.SimKitH (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value) (Ω : Env) :
+    Prop where
+  pmbAnchorsHidden : Env.PmbAnchorsHidden Γ (Env.consAnonList held Ω)
+  phiFoldExists : Env.PhiFoldExists (Env.consAnonList held Ω)
+  outerProtForms : Env.OuterProtForms D Δ Γ (Env.consAnonList held Ω)
+
+/-- The conjuncts `pmb_anchors_hidden` and `phi_fold_exists` of the kit (proof-side bundle,
+    without the E2 family). -/
+structure Env.SimKitB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop where
+  pmbAnchorsHidden : Env.PmbAnchorsHidden Γ Ω
+  phiFoldExists : Env.PhiFoldExists Ω
+
+/-- The landing conjuncts `loans_landed` and `held_loans_landed` of `Env.SimInvariant` (design
+    R27.36 §1.2 I2; `reports/bc3-inv-held.md`), bundled for the builders
+    `Env.SimInvariant.Base.toSimH`, `…PreFlip.toSimH`, `…toSimB`, `…toSimO` and
+    `Env.SimInvariantPending.toSimInvariantB`, whose argument `hp3` defaults to the temporary bridge `Env.CoreSimInvariant.p3FieldsTODO` until each
+    producer supplies it. Round 50 (K11″ K-DEF): `tracked_uncrossable` is no longer a conjunct (it
+    is FALSE, `reports/bc3-design-k11.md` K2); its replacement is the promise kit `Env.SimKitPL`. -/
+structure Env.SimKitP3 (D : BC.DeclCtx) (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop where
+  loansLanded : Env.LoansLanded D Γ (Env.consAnonList held Ω)
+  heldLoansLanded : Env.HeldLoansLanded D held Ω
+
+/-- The promise conjuncts `promise_landed` and `held_promise_landed` of `Env.SimInvariant` (K11″,
+    `reports/bc3-design-k11.md` §K″2 items 20, 27), bundled for the same builders (argument `hpl`,
+    defaulting to the temporary bridge `Env.CoreSimInvariant.promiseFieldsTODO`). -/
+structure Env.SimKitPL (D : BC.DeclCtx) (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop where
+  promiseLanded : Env.PromiseLandedInv D Γ (Env.consAnonList held Ω)
+  heldPromiseLanded : Env.HeldPromiseLanded D held Ω
+
+/-- The kill-step conjuncts added by F-OUT2 (`Env.OuterProtKillForms`, design R27.37 §5) and P2-K
+    (`Env.FksViewKillProt`, `reports/bc3-inv-p2.md` with `reports/bc3-atk-p2.md` A1, A2), bundled
+    for the same builders as `Env.SimKitP3` (argument `hks`, defaulting to the temporary bridge
+    `Env.CoreSimInvariant.killStepFieldsTODO`). -/
+structure Env.SimKitKS (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value)
+    (Ω : Env) : Prop where
+  outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
+  fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
+
+/-- TODO(selfref): **the single temporary bridge for the P3D, promise and kill-step fields**
+    (design R27.36 §4 R1(b), the landing order: fields first, producers next; round 50 merges the
+    former `p3FieldsTODO` and `killStepFieldsTODO` bridges into this single bridge and adds the K11″
+    promise fields). Every `sim_inv` producer that does not yet pass `hp3`, `hpl` or `hks` to its
+    builder gets the fields from here, through the projections `Env.CoreSimInvariant.p3FieldsTODO`,
+    `…promiseFieldsTODO` and `…killStepFieldsTODO`. Owed, per producer:
+    * **landing** (`hp3`): the preservation of `Env.LoansLanded` (with the Z0 hiding-chain disjunct
+      of `Value.LandedAt`, R27.37 §2.4, and the soft subjects of F-QF1) and of
+      `Env.HeldLoansLanded` (`reports/bc3-inv-held.md` §A, with `reports/bc3-atk-held.md`; vacuous
+      at `held = []`); TRUE-argued on the reachable states (R27.36 §3.1; crates InvFH8, AtkR37Hrf);
+    * **promise** (`hpl`; K11″, `reports/bc3-design-k11.md` §K″2 and the §K″3 producer table, with
+      `reports/bc3-atk-k11c.md`): `Env.PromiseLandedInv` (TCP-S, CK11-4 (b): TRUE on the crates
+      InvK11, InvK11N, DesK11R; TRUE-argued modulo R-K11-LIVEHDR / -NOFORGET / -PEND, §3.2) and
+      its held twin `Env.HeldPromiseLanded`;
+    * **kill steps** (`hks`): F-OUT2 (R27.37 §5 source table) — Eval-Call vacuous (`prot ⊆ frz`
+      after `freeze`), Reorg-Unfold rename (FKS clause 1's kill half before the rename), Forget-MB
+      (FKS clause 2 at the view, then `LftLe α α₀`), give-back arrivals (`Env.killAtView_of_write`,
+      not E2: atk-r2737 Y12), a give-back landing into the content of a member
+      (`Env.KillFormsAt.write_giveBack`), the call carry `KillCarry.prot` at Return; P2-K
+      (`reports/bc3-inv-p2.md` §2) — Eval-Call vacuous, Fold / Forget-MB vacuous, Unfold vacuous
+      for new members, the End-phase O1 twins with the phase-start gate, landings by
+      `Env.killAtView_of_write`, Return from the call carry (A1); TRUE-argued (atk-r2737
+      "TRUE-expected"; atk-p2 "TRUE-leaning", crates AtkP2, AtkP2F, AtkP2R, AtkP2C).
+    Verdict: as an implication from the core invariant alone FALSE-as-stated (an environment may
+    satisfy `Env.CoreSimInvariant` with an unlanded hidden loan); its uses are TRUE-argued on the
+    reachable states each producer reaches. Removed (−1) when the last producer supplies all three
+    kits (grep `p3FieldsTODO`, `promiseFieldsTODO`, `killStepFieldsTODO`). -/
+theorem Env.CoreSimInvariant.simKitsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω ∧ Env.SimKitKS D Δ Γ held Ω := by
+  sorry
+
+/-- The landing kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.p3FieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitP3 D Γ held Ω :=
+  h.simKitsTODO.1
+
+/-- The promise kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.promiseFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitPL D Γ held Ω :=
+  h.simKitsTODO.2.1
+
+/-- The kill-step kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.killStepFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitKS D Δ Γ held Ω :=
+  h.simKitsTODO.2.2
+
+/-- The invariant kit with no held value. -/
+abbrev Env.SimKit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  Env.SimKitH D Δ Γ [] Ω
+
+/-- The current frame of `Env.consAnonList held Ω` has `held.length` more bindings than that of
+    `Ω` (moved here from `Call/Frame/CallerKillSteps.lean`, round 12). -/
+theorem Env.consAnonList_curFrame_length (held : List Value) (Ω : Env) :
+    (Env.consAnonList held Ω).curFrame.bindings.length =
+      held.length + Ω.curFrame.bindings.length := by
+  induction held with
+  | nil => simp
+  | cons v vs ih =>
+      simp only [Env.consAnonList]
+      rw [Env.curFrame_consAnon]
+      simp only [Env.consAnon, Env.bindings_cons_binding, List.length_cons, ih]
+      omega
+
+/-- `hidden_wf`'s third conjunct holds vacuously for no held value. -/
+theorem Env.HeldHiddenWf.nil (Ω : Env) : Env.HeldHiddenWf [] Ω :=
+  fun _ hv => absurd hv List.not_mem_nil
+
+/-- `hidden_wf`'s third conjunct for the held values, pointwise. -/
+theorem Env.HeldHiddenWf.not_mem {held : List Value} {Ω : Env} (h : Env.HeldHiddenWf held Ω)
+    {v : Value} (hv : v ∈ held) {z : Lifetime} (hz : z ∈ (Env.consAnonList held Ω).hidden) :
+    z ∉ v.toBC.lifetimes := fun hl => by
+  have hm : z ∈ (Env.consAnonList held Ω).hidden.toFinset ∩ v.toBC.lifetimes :=
+    Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz, hl⟩
+  rw [h v hv] at hm
+  simp at hm
+
+/-- **`Env.HeldHiddenWf.push`**: pushing a held value naming no hidden lifetime of the pre-state, at
+    a step whose hidden lifetimes are among those of the pre-state, keeps `hidden_wf`'s third
+    conjunct for the held values. -/
+theorem Env.HeldHiddenWf.push {held : List Value} {Ω Ω' : Env} {v : Value}
+    (h : Env.HeldHiddenWf held Ω)
+    (hhid : ∀ a, a ∈ (Env.consAnonList (v :: held) Ω').hidden →
+      a ∈ (Env.consAnonList held Ω).hidden)
+    (hv : ∀ a ∈ v.toBC.lifetimes, a ∉ (Env.consAnonList held Ω).hidden) :
+    Env.HeldHiddenWf (v :: held) Ω' := by
+  intro u hu
+  refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
+  obtain ⟨haH, hal⟩ := Finset.mem_inter.mp ha
+  have hpre := hhid a (List.mem_toFinset.mp haH)
+  rcases List.mem_cons.mp hu with rfl | hu
+  · exact hv a hal hpre
+  · exact h.not_mem hu hpre hal
+
+/-- `hidden_wf`'s third conjunct for the held values only reads the hidden lifetimes of `Ω_H` and
+    the lifetimes of the held values. -/
+theorem Env.HeldHiddenWf.of_hidden {held held' : List Value} {Ω Ω' : Env}
+    (h : Env.HeldHiddenWf held Ω)
+    (hhid : ∀ a, a ∈ (Env.consAnonList held' Ω').hidden → a ∈ (Env.consAnonList held Ω).hidden)
+    (hheld : ∀ v ∈ held', ∀ a ∈ v.toBC.lifetimes, ∃ u ∈ held, a ∈ u.toBC.lifetimes) :
+    Env.HeldHiddenWf held' Ω' := by
+  intro v hv
+  refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
+  obtain ⟨haH, hal⟩ := Finset.mem_inter.mp ha
+  obtain ⟨u, hu, hau⟩ := hheld v hv a hal
+  exact h.not_mem hu (hhid a (List.mem_toFinset.mp haH)) hau
+
+/-- Pushing a held value with no hidden lifetime and no BC lifetime (a literal) keeps `hidden_wf`'s
+    third conjunct for the held values. -/
+theorem Env.HeldHiddenWf.consLit {held : List Value} {Ω : Env} (h : Env.HeldHiddenWf held Ω)
+    {v : Value} (hv : v.hidden = []) (hl : v.toBC.lifetimes = ∅) :
+    Env.HeldHiddenWf (v :: held) Ω :=
+  h.push (fun a ha => by
+      rwa [show Env.consAnonList (v :: held) Ω = Env.consAnon v (Env.consAnonList held Ω) from rfl,
+        Env.hidden_consAnon, hv, List.nil_append] at ha)
+    (fun a ha => by simp [hl] at ha)
+
+/-- One held value pushed onto a state with no held value: `hidden_wf`'s third conjunct holds for it
+    when its BC lifetimes are lifetimes of `Γ` (not hidden, `hidden_wf`'s second conjunct) or are not
+    hidden in the pre-state, at a step whose hidden lifetimes are among those of the pre-state. -/
+theorem Env.HeldHiddenWf.single {Γ : LftCtx} {Ω Ω' : Env} {v : Value} (hhw : Env.HiddenWf Γ Ω)
+    (hhid : ∀ a, a ∈ (Env.consAnon v Ω').hidden → a ∈ Ω.hidden)
+    (hv : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes ∨ a ∉ Ω.hidden) :
+    Env.HeldHiddenWf [v] Ω' :=
+  (Env.HeldHiddenWf.nil Ω).push hhid fun a ha hm => by
+    rcases hv a ha with hΓ | hn
+    · have hm' : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hm, hΓ⟩
+      rw [hhw.2.1] at hm'
+      simp at hm'
+    · exact hn hm
+
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. With no held
     values, this is the reference's `sim_inv` (`doc/Proofs/llbca.typ`,
-    § Simulation of BC), which the reference names without stating. -/
+    § Simulation of BC), which the reference names without stating. The reference's derived
+    `dead_forms`, `pinned_dead_forms`, `dead_forms_anon` and `unfit_frozen` are no fields:
+    `Env.SimInvariant.deadForms` (`E2Core.lean`), `Env.SimInvariant.pinnedDeadForms`
+    (`PinnedFromFks.lean`), `Env.SimInvariant.deadFormsAnon`, `Env.SimInvariant.unfitFrozen`. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/
@@ -1231,10 +1542,9 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   hiddenPinned : Env.HiddenPinned Γ (Env.consAnonList held Ω)
   /-- `pinned_links(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
   pinnedLinks : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω)
-  /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values), with
-      its live-form clause extended to the folded values of the held bindings
-      (`Env.FrozenKillStepsHeld`); with no held values it is `frozen_kill_steps`
-      (`Env.frozenKillStepsHeld_zero`). -/
+  /-- Lean-only working form: the internal v1 body (`Env.FrozenKillStepsV1`), with its live-form
+      clause extended to the folded values of the held bindings (`Env.FrozenKillStepsHeld`).
+      Implied by `frozenKillSteps2` (`Env.FrozenKillStepsHeld2.v1`): not a separate conjunct. -/
   frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
   /-- `outer_revealed_covered(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential
       values). -/
@@ -1245,14 +1555,132 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `var_frozen(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen type-variable
       payloads*), in the stored `Γ`. -/
   varFrozen : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)
-  /-- `hidden_pinned(Γ, Ω)`, conjunct 2 (L7.2): unpinned mutable borrows at positions pinnable
-      for a hidden initial lifetime have it protected. Behind the stage-7 alias until S7d. -/
+  /-- `hidden_pinned(Γ, Ω)`, conjunct 2 (L7.2): mutable borrows at positions pinnable for a hidden
+      initial lifetime have it protected (alias `Env.HiddenPinned2W`, reducible to the body). -/
   hiddenPinned2 : Env.HiddenPinned2W Γ (Env.consAnonList held Ω)
   /-- `anchors_acyclic(Ω)` (L10). Behind the stage-7 alias until S7d. -/
   anchorsAcyclic : Env.AnchorsAcyclicW (Env.consAnonList held Ω)
-  /-- `frozen_kill_steps`, v2 (`reports/bc3-spec-fks-v2.md`), held form. Behind the FKS v2 alias
-      until the flip. -/
+  /-- Lean-only working form of `frozen_kill_steps` (`Env.FrozenKillStepsHeld2`): the same body as
+      `frozenKillStepsRef` (`Env.FrozenKillStepsHeldH.toInternal`,
+      `Env.FrozenKillStepsHeld2.toH`). It implies the field
+      `frozenKillSteps` (`Env.FrozenKillStepsHeld2.v1`). -/
   frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ held.length (Env.consAnonList held Ω)
+  /-- `pmb_anchors_hidden(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+  pmbAnchorsHidden : Env.PmbAnchorsHidden Γ (Env.consAnonList held Ω)
+  /-- `phi_fold_exists(Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+  phiFoldExists : Env.PhiFoldExists (Env.consAnonList held Ω)
+  /-- `outer_prot_forms(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values): the stored
+      restriction of `dead_forms_outer` (derived, `Env.SimInvariant.deadFormsOuter`, `E2OuterPerm.lean`;
+      R27.31 (d), `reports/bc3-w2-r13.md`). -/
+  outerProtForms : Env.OuterProtForms D Δ Γ (Env.consAnonList held Ω)
+  /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values), held
+      form (`Env.FrozenKillStepsHeldH`). The fields `frozenKillSteps` and `frozenKillSteps2` are
+      its Lean-only working forms (`Env.FrozenKillStepsHeldH.toInternal`). -/
+  frozenKillStepsRef : Env.FrozenKillStepsHeldH D Δ Γ held.length (Env.consAnonList held Ω)
+  /-- The third conjunct of `hidden_wf(Γ, Ω_H)` for the held values (`doc/Proofs/llbca.typ`,
+      § Simulation of BC); `hiddenWf` states it for the named bindings. -/
+  hiddenWfHeld : Env.HeldHiddenWf held Ω
+  /-- `promise_landed(𝒟, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values; K11″,
+      `reports/bc3-design-k11.md` §K″2 item 20; replaces `tracked_uncrossable`, round 50). -/
+  promiseLanded : Env.PromiseLandedInv D Γ (Env.consAnonList held Ω)
+  /-- `loans_landed(𝒟, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values; design R27.36
+      §1.2 I2, corrected by R27.37 §2.4). -/
+  loansLanded : Env.LoansLanded D Γ (Env.consAnonList held Ω)
+  /-- The live half of `outer_prot_forms(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential
+      values; F-OUT2, design R27.37 §5): kill-steps at the initial lifetime. -/
+  outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
+  /-- The gate G₂ of the second conjunct of `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`,
+      § Self-referential values; P2-K, `reports/bc3-inv-p2.md`, `reports/bc3-atk-p2.md` A2). -/
+  fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
+  /-- `held_loans_landed(𝒟, H, Ω_H)` (`doc/Proofs/llbca.typ`, § Simulation of BC;
+      `reports/bc3-inv-held.md` §A1): the hidden disjunct of `loans_landed` for the held values. -/
+  heldLoansLanded : Env.HeldLoansLanded D held Ω
+  /-- `held_promise_landed(𝒟, H, Ω_H)` (`doc/Proofs/llbca.typ`, § Simulation of BC; K11″ §K″2
+      item 27): the held twin of `promise_landed`. -/
+  heldPromiseLanded : Env.HeldPromiseLanded D held Ω
+
+/-- Proof-only (F6″ D6, `reports/bc3-design-f6b.md` §9.1, with C6 of `reports/bc3-atk-f6b.md`):
+    `Env.SimInvariant` without `promise_landed`, `loans_landed`, the held landing fields and the
+    two outer kill-step fields (`Env.SimKitP3`, `Env.SimKitPL`, `Env.SimKitKS`). The state of the
+    landing realization pass. -/
+structure Env.SimInvariantNoP3 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env) : Prop where
+  core : Env.CoreSimInvariant D Δ Γ held Ω
+  closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
+  borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
+  hiddenWf : Env.HiddenWf Γ (Env.consAnonList held Ω)
+  hiddenPinned : Env.HiddenPinned Γ (Env.consAnonList held Ω)
+  pinnedLinks : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω)
+  frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
+  outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω)
+  anchorsContained : Env.AnchorsContained Γ (Env.consAnonList held Ω)
+  varFrozen : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)
+  hiddenPinned2 : Env.HiddenPinned2W Γ (Env.consAnonList held Ω)
+  anchorsAcyclic : Env.AnchorsAcyclicW (Env.consAnonList held Ω)
+  frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ held.length (Env.consAnonList held Ω)
+  pmbAnchorsHidden : Env.PmbAnchorsHidden Γ (Env.consAnonList held Ω)
+  phiFoldExists : Env.PhiFoldExists (Env.consAnonList held Ω)
+  outerProtForms : Env.OuterProtForms D Δ Γ (Env.consAnonList held Ω)
+  frozenKillStepsRef : Env.FrozenKillStepsHeldH D Δ Γ held.length (Env.consAnonList held Ω)
+  hiddenWfHeld : Env.HeldHiddenWf held Ω
+
+/-- The simulation invariant without its P3D and outer kill-step fields. -/
+theorem Env.SimInvariant.toNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimInvariantNoP3 D Δ Γ held Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
+    h.frozenKillStepsRef, h.hiddenWfHeld⟩
+
+/-- `Env.SimInvariantNoP3` with the P3D kit (`hp3`) and the outer kill-step kit (`hks`). -/
+theorem Env.SimInvariantNoP3.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariantNoP3 D Δ Γ held Ω)
+    (hp3 : Env.SimKitP3 D Γ held Ω) (hks : Env.SimKitKS D Δ Γ held Ω)
+    (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
+    h.frozenKillStepsRef, h.hiddenWfHeld, hpl.promiseLanded, hp3.loansLanded,
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+
+/-- `Env.SimInvariant` without the invariant kit (`Env.SimKitH`): the 13 fields its producers
+    construct positionally. `Env.SimInvariant.Base.toSimH` adds the kit; `Env.SimInvariant.Base.toSimB`
+    adds the conjuncts `Env.SimKitB` and the E2 family of a kit supplied by the producer. -/
+structure Env.SimInvariant.Base (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env) : Prop where
+  core : Env.CoreSimInvariant D Δ Γ held Ω
+  closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
+  borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
+  hiddenWf : Env.HiddenWf Γ (Env.consAnonList held Ω)
+  hiddenPinned : Env.HiddenPinned Γ (Env.consAnonList held Ω)
+  pinnedLinks : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω)
+  frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
+  outerRevealedCovered : Env.OuterRevealedCovered D Δ Γ (Env.consAnonList held Ω)
+  anchorsContained : Env.AnchorsContained Γ (Env.consAnonList held Ω)
+  varFrozen : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)
+  hiddenPinned2 : Env.HiddenPinned2W Γ (Env.consAnonList held Ω)
+  anchorsAcyclic : Env.AnchorsAcyclicW (Env.consAnonList held Ω)
+  frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ held.length (Env.consAnonList held Ω)
+
+/-- `Env.SimInvariant` from its fields without the kit, and the whole invariant kit `Env.SimKitH`
+    (route (K), R27.26 §4): no header-relative kit and no bridge. -/
+theorem Env.SimInvariant.Base.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.Base D Δ Γ held Ω)
+    (hkh : Env.SimKitH D Δ Γ held Ω)
+    (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
+    (hhl : Env.HeldLoansLanded D held Ω :=
+      (Env.CoreSimInvariant.p3FieldsTODO h.core).heldLoansLanded)
+    (hp3 : Env.SimKitP3 D Γ held Ω :=
+      ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
+    (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
+    hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hpl.promiseLanded, hp3.loansLanded,
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
 
 /-- `var_frozen` only reads the frozen lifetimes of the context. -/
 theorem Env.VarPayloadsFrozen.mono {Γ Γ' : LftCtx} {Ω : Env} (h : Env.VarPayloadsFrozen Γ Ω)
@@ -1265,7 +1693,7 @@ theorem Env.VarPayloadsFrozen.of_bindings {Γ : LftCtx} {Ω Ω' : Env} (h : Env.
   fun b hm => h b (hb ▸ hm)
 
 /-- **Constructor of `Env.SimInvariant` without `var_frozen`**, which each producer supplies by its
-    preservation (`Env.SimInvariant.PreFlip.toSimV`). -/
+    preservation (`Env.SimInvariant.PreFlip.toSimB`, `…toSimH`). -/
 structure Env.SimInvariant.PreFlip (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   core : Env.CoreSimInvariant D Δ Γ held Ω
@@ -1621,9 +2049,11 @@ inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : LftCtx) : Va
       T.Endable D Δ.toBC Γh →
       T.AllValidLifetimes Γh →
       HardCovered D Δ Γh v
+  /- The contents of a forgettability source (`Value.forgetSourceAt`) need no cover: their
+     `endable_dying` evidence is their local well-formedness (LLBCα forgettability). -/
   | node : ∀ {v : Value},
       v.HardHeadLive Γh →
-      (∀ e c, v.childAt e = some c → HardCovered D Δ Γh c) →
+      (∀ e c, v.childAt e = some c → v.forgetSourceAt e = none → HardCovered D Δ Γh c) →
       HardCovered D Δ Γh v
   /- A value whose BC view is forgettable in `Γh` (the contents of a `⊥`, of a hidden loan,
      reached by forgettability, `Reorg/ForgetReach.lean`): `endable_dying` holds of it by
@@ -1724,17 +2154,28 @@ theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh 
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       subst hsize
-      exact .node h.hardHeadLive fun e c hc =>
+      exact .node h.hardHeadLive fun e c hc _ =>
         ih (sizeOf c) (Value.sizeOf_childAt hc) (h.childAt hc) rfl
 
 /-- A rewrite of the head of a node that keeps its children and the liveness of its
     hard lifetimes keeps it covered through its children. -/
 theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : LftCtx}
     {old new : Value} (hhead : old.HardHeadLive Γh → new.HardHeadLive Γh)
-    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c) :
-    old.HardHeadLive Γh → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) →
+    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c)
+    (hsrc : ∀ e, new.forgetSourceAt e = none → old.forgetSourceAt e = none := by
+      intro e h
+      cases e with
+      | var => first | rfl | nomatch h
+      | deref => first | rfl | nomatch h
+      | loan => first | rfl | nomatch h
+      | bot => first | rfl | nomatch h
+      | cycle => first | rfl | nomatch h
+      | field => first | rfl | nomatch h
+      | ifThenElse => first | rfl | nomatch h) :
+    old.HardHeadLive Γh →
+      (∀ e c, old.childAt e = some c → old.forgetSourceAt e = none → c.HardCovered D Δ Γh) →
       new.HardCovered D Δ Γh :=
-  fun hh hc => .node (hhead hh) fun e c h => hc e c (hch e c h)
+  fun hh hc => .node (hhead hh) fun e c h hs => hc e c (hch e c h) (hsrc e hs)
 
 /-- The relaxed endability of the lifetime-ending pipeline: every named binding
     of the current frame is either endable (the reference's `endable`, which is

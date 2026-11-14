@@ -49,7 +49,13 @@ theorem Subtype.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α 
     subst hv hv'
     simp only [Value.hidden]
     rw [Values.hidden_eq_of_get hlen fun k hk _ => ih k hk]
-  all_goals
+  case literalValue | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | shrBorrow
+      | deadShrBorrow | mutLoan | cyclicMutLoan | virtualMutLoan | fakeMutLoan
+      | fakeMutLoanDeadLeft | shrLoan | resBorrow | cyclicResBorrow | activatedResBorrow
+      | activatedResBorrowLeft | activatedResBorrowRight | resLoan | cyclicResLoan
+      | activatedResLoan | activatedResLoanLeft | activatedResLoanRight | box | fnPtr | bot
+      | botBotEmpty | botBotValue | shrLoanDeadLeft | virtualMutLoanRight | fakeMutLoanRight
+      | shrLoanRight | symbolicElim | symbolicSubtype | ifThenElse =>
     intros
     subst_vars
     simp_all only [Value.hidden]
@@ -98,7 +104,13 @@ theorem Subtype.anchorList_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
         rw [hc] at h
         exact absurd h (by decide)
     · simp [hc]
-  all_goals
+  case literalValue | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | shrBorrow
+      | deadShrBorrow | mutLoan | cyclicMutLoan | virtualMutLoan | fakeMutLoan
+      | fakeMutLoanDeadLeft | shrLoan | resBorrow | cyclicResBorrow | activatedResBorrow
+      | activatedResBorrowLeft | activatedResBorrowRight | resLoan | cyclicResLoan
+      | activatedResLoan | activatedResLoanLeft | activatedResLoanRight | box | fnPtr | bot
+      | botBotEmpty | botBotValue | shrLoanDeadLeft | virtualMutLoanRight | fakeMutLoanRight
+      | shrLoanRight | symbolicElim | symbolicSubtype | ifThenElse =>
     intros
     subst_vars
     simp_all only [Value.anchorList, Value.folds]
@@ -385,18 +397,19 @@ macro "bcsub" : tactic => `(tactic| (
   simp (config := { failIfUnchanged := false }) only [Bool.false_eq_true, ↓reduceIte,
     Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, Option.isSome_some,
     Option.isSome_none, Option.isNone_some, Option.isNone_none, Option.getD_some,
-    Option.getD_none, Bool.not_true, Bool.not_false] <;>
+    Option.getD_none, Bool.not_true, Bool.not_false]
   first
   | exact fun _ h => h
-  | ((try simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]) <;>
-  first
-  | exact Finset.Subset.refl _
-  | (intro a ha
-     simp (config := { failIfUnchanged := false }) only [Value.toBC, BC.Value.lifetimes, BC.LftVar.monadLift_eq_ofOpt, Finset.mem_union,
-       BC.LftVar.freeLifetimes, BC.LftVar.ofOpt_none, BC.LftVar.ofOpt_some, BC.LftVar.toFree?,
-       Option.toList, List.toFinset_nil, List.toFinset_cons, Finset.notMem_empty,
-       Finset.mem_insert, or_false, false_or] at ha ⊢
-     first | tauto | aesop))))
+  | ((try simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt])
+     first
+     | exact Finset.Subset.refl _
+     | (intro a ha
+        simp (config := { failIfUnchanged := false }) only [Value.toBC, BC.Value.lifetimes,
+          BC.LftVar.monadLift_eq_ofOpt, Finset.mem_union, BC.LftVar.freeLifetimes,
+          BC.LftVar.ofOpt_none, BC.LftVar.ofOpt_some, BC.LftVar.toFree?, Option.toList,
+          List.toFinset_nil, List.toFinset_cons, Finset.notMem_empty, Finset.mem_insert, or_false,
+          false_or] at ha ⊢
+        first | tauto | aesop))))
 
 /-- The hidden lists, the lifetimes of the named BC views and the dead fold
     anchors across an enlargement of the stored cyclic sets. -/
@@ -502,7 +515,7 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
   | shrBorrowKill hr _ hw =>
       exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | @shrLoan π vis ℓ α v hr _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases vis <;> bcsub) (fun _ => id)
+      exact .single hr hw rfl (.refl _) (by cases vis with | false | true => bcsub) (fun _ => id)
   | mutBorrowKeep hr _ _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | pinnedMutBorrowReset hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | @mutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f v_src Ω₁ Α_l
@@ -513,16 +526,20 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_
         (by bcsub) ?_
         (fun _ _ => trivial) (fun hallC => ?_)
-      · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
-      · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
-      · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;>
-          rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> bcsub
+      · cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq]
+      · cases vis_l with | false | true => simp [Value.anchorList, Value.folds, hA]
+      · cases vis_l with
+        | false | true =>
+          simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
+          rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩
+          · bcsub
+          · bcsub
       · have hcont := hb.anchorsContained hallC
         have hd : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead (c := .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) (hdK hα₀) hcont
         have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
           fun α => (hseq.anchors hd).kill α
-        cases vis_l <;> exact h
+        cases vis_l with | false | true => exact h
   | @virtualMutLoan π_l π_src α₀ α α' v v_f v_src τ_f τs Α_l P_src hr hα₀ hsplit _ _ hseq hw =>
       have hto := hseq.toBC_latest
       have hA := hseq.anchorList_eq
@@ -531,11 +548,13 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
         (by simp [Value.anchorList, Value.folds, hA]) ?_
         (fun _ h => hseq.anchors h)
       simp only [Value.toBC, hto]
-      rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> bcsub
+      rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩
+      · bcsub
+      · bcsub
   | fakeMutLoan hr _ hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | cyclicMutBorrowKeep hr hw => exact .single hr hw rfl (.refl _) (by bcsub) (fun _ => id)
   | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hr _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases vis <;> bcsub)
+      exact .single hr hw rfl (.refl _) (by cases vis with | false | true => bcsub)
         (fun _ _ => trivial)
   | @mutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hb hl hα₀
       hsplit hwi hw =>
@@ -545,7 +564,11 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       have ha : v'_c.anchorList.Perm v_c.anchorList :=
         hwi.anchorList_perm fun r hr => by rw [Read.det hr hri]; exact .refl _
       have hv : v'_c.toBC.lifetimes ⊆ v_c.toBC.lifetimes := hwi.toBC_lifetimes_mono hri (by
-        cases vis_l <;> rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> bcsub)
+        cases vis_l with
+        | false | true =>
+          rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩
+          · bcsub
+          · bcsub)
       exact .single hb hw hh ha (by
         simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]
         exact BC.Value.lifetimes_mutBorrow_sub (.inl rfl) hv)
@@ -557,16 +580,20 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       simp only [Value.anchorList] at hA
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_ (by bcsub) ?_
         (fun _ _ => trivial) (fun hallC => ?_)
-      · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
-      · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
-      · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;>
-          rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> bcsub
+      · cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq]
+      · cases vis_l with | false | true => simp [Value.anchorList, Value.folds, hA]
+      · cases vis_l with
+        | false | true =>
+          simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
+          rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩
+          · bcsub
+          · bcsub
       · have hcont := hb.anchorsContained hallC
         have hd : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead (c := .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) (hdK hα₀) hcont
         have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
           fun α => (hseq.anchors hd).kill α
-        cases vis_l <;> exact h
+        cases vis_l with | false | true => exact h
   | @pinnedMutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l β_c α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hb hl
       hα₀ hsplit hwi hw =>
       have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hb.child_read rfl hl
@@ -583,15 +610,18 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       refine .double hb hw₀ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ ?_ ?_
         (by bcsub) ?_
         (fun _ _ => trivial) (fun hallC => ?_)
-      · cases vis_l <;> simp [Value.hidden, hseq.hidden_eq]
-      · cases vis_l <;> simp [Value.anchorList, Value.folds, hA]
-      · cases vis_l <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;> bcsub
+      · cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq]
+      · cases vis_l with | false | true => simp [Value.anchorList, Value.folds, hA]
+      · cases vis_l with
+        | false | true =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
+            bcsub
       · have hcont := hb.anchorsContained hallC
         have h : ∀ α : Option Lifetime, v_f.AnchorsDead (K.kill α) :=
           fun α => (hseq.anchors hcont.1).kill α
-        cases vis_l <;> exact h
+        cases vis_l with | false | true => exact h
   | @resBorrowKeep π res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs hr _ _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases res <;> bcsub)
+      exact .single hr hw rfl (.refl _) (by cases res with | false | true => bcsub)
         (fun _ _ => trivial)
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l
       τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
@@ -602,14 +632,31 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       simp only [Value.anchorList] at hA
       refine .double hl hw₀ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ ?_ ?_ ?_ ?_
         (fun _ => ?_) (fun hallC => ?_)
-      · cases res_l <;> cases res_b <;> cases vis <;> cases β_l <;>
-          simp [Value.hidden, hseq.hidden_eq]
-      · cases res_l <;> cases res_b <;> cases vis <;> cases β_l <;>
-          simp [Value.anchorList, Value.folds, hA]
-      · cases res_l <;> cases vis <;> cases β_l <;> bcsub
-      · cases res_b <;> simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] <;> bcsub
-      · cases res_l <;> cases vis <;> cases β_l <;>
-          simp [Value.AnchorsDead]
+      · cases res_l with
+        | false | true =>
+          cases res_b with
+          | false | true =>
+            cases vis with
+            | false | true =>
+              cases β_l with | none | some => simp [Value.hidden, hseq.hidden_eq]
+      · cases res_l with
+        | false | true =>
+          cases res_b with
+          | false | true =>
+            cases vis with
+            | false | true =>
+              cases β_l with | none | some => simp [Value.anchorList, Value.folds, hA]
+      · cases res_l with
+        | false | true => cases vis with | false | true => cases β_l with | none | some => bcsub
+      · cases res_b with
+        | false | true =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
+            bcsub
+      · cases res_l with
+        | false | true =>
+          cases vis with
+          | false | true =>
+            cases β_l with | none | some => simp [Value.AnchorsDead]
       · have hcont := hl.anchorsContained hallC
         have hd₀ : v_c.AnchorsDead K :=
           Value.MovedContainer.anchorsDead
@@ -624,35 +671,56 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hh : v'_c.hidden = v_c.hidden :=
-        hwi.hidden_eq fun r hr => by rw [Read.det hr hrb]; cases res_b <;> rfl
+        hwi.hidden_eq fun r hr => by rw [Read.det hr hrb]; cases res_b with | false | true => rfl
       have ha : v'_c.anchorList.Perm v_c.anchorList :=
-        hwi.anchorList_perm fun r hr => by rw [Read.det hr hrb]; cases res_b <;> exact .refl _
+        hwi.anchorList_perm fun r hr => by rw [Read.det hr hrb]; cases res_b with | false | true => exact .refl _
       simp only [Value.anchorList] at ha
       have hv : v'_c.toBC.lifetimes ⊆ v_c.toBC.lifetimes :=
-        hwi.toBC_lifetimes_mono hrb (by cases res_b <;> bcsub)
+        hwi.toBC_lifetimes_mono hrb (by cases res_b with | false | true => bcsub)
       have hwd : ∀ {K : BC.LftCtx}, v_c.AnchorsDead K → v'_c.AnchorsDead K :=
-        fun hc => hwi.anchorsDead (by cases res_b <;> trivial) hc
+        fun hc => hwi.anchorsDead (by cases res_b with | false | true => trivial) hc
       refine .single hl hw ?_ ?_ ?_ ?_
-      · cases res_l <;> cases vis <;> cases β_l <;> simp [Value.hidden, hh]
-      · cases res_l <;> cases vis <;> cases β_l <;> simpa [Value.anchorList, Value.folds] using ha
-      · cases res_l <;> cases vis <;> cases β_l <;>
-          simp only [Value.toBC, BC.Value.lifetimes, Bool.false_eq_true, ↓reduceIte, Bool.and_true,
-            Bool.and_false, Option.isSome_some, Option.isSome_none, Option.isNone_some,
-            Option.isNone_none, Option.getD_some, Option.getD_none] <;>
-          first
-          | exact Finset.Subset.refl _
-          | exact Finset.union_subset_union (Finset.union_subset_union
-              (Finset.union_subset_union (Finset.Subset.refl _) hv) (Finset.Subset.refl _))
-              (Finset.Subset.refl _)
+      · cases res_l with
+        | false | true =>
+            cases vis with | false | true => cases β_l with | none | some => simp [Value.hidden, hh]
+      · cases res_l with
+        | false | true =>
+            cases vis with
+            | false | true =>
+                cases β_l with | none | some => simpa [Value.anchorList, Value.folds] using ha
+      · cases res_l with
+        | false =>
+          cases vis with
+          | false | true =>
+            cases β_l with
+            | none | some =>
+              simp only [Value.toBC, BC.Value.lifetimes, Bool.false_eq_true, ↓reduceIte,
+                Bool.and_true, Bool.and_false, Option.isSome_some, Option.isSome_none,
+                Option.isNone_some, Option.isNone_none, Option.getD_some, Option.getD_none]
+              exact Finset.Subset.refl _
+        | true =>
+          cases vis with
+          | false | true =>
+            cases β_l with
+            | none | some =>
+              simp only [Value.toBC, BC.Value.lifetimes, Bool.false_eq_true, ↓reduceIte,
+                Bool.and_true, Bool.and_false, Option.isSome_some, Option.isSome_none,
+                Option.isNone_some, Option.isNone_none, Option.getD_some, Option.getD_none]
+              exact Finset.union_subset_union (Finset.union_subset_union
+                (Finset.union_subset_union (Finset.Subset.refl _) hv) (Finset.Subset.refl _))
+                (Finset.Subset.refl _)
       · intro _ hc
         have hc' : v'_c.AnchorsDead _ := hwd hc
-        cases res_l <;> cases vis <;> cases β_l <;> simpa [Value.AnchorsDead] using hc'
+        cases res_l with
+        | false | true =>
+            cases vis with
+            | false | true => cases β_l with | none | some => simpa [Value.AnchorsDead] using hc'
   | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
       P_src Α_b hl hb hdisj _ _ hseq hw₀ hw₁ =>
       have hto := hseq.toBC_latest
       have hA := hseq.anchorList_eq
       simp only [Value.anchorList] at hA
-      refine .double hl hw₀ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ ?_ ?_ (by cases vis <;> bcsub) ?_
+      refine .double hl hw₀ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ ?_ ?_ (by cases vis with | false | true => bcsub) ?_
         (fun _ _ => trivial) (fun hallC => ?_)
       · simp [Value.hidden, hseq.hidden_eq]
       · simp [Value.anchorList, Value.folds, hA]
@@ -671,31 +739,54 @@ theorem DirectReorgEnd.hiddenEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ K : BC
       have hA₂ := hseq₂.anchorList_eq
       simp only [Value.anchorList] at ha hA₁ hA₂
       refine .single hl hw ?_ ?_ ?_ ?_
-      · cases vis <;> simp [Value.hidden, hseq₂.hidden_eq, hseq₁.hidden_eq, hh]
-      · cases vis <;> simpa [Value.anchorList, Value.folds, hA₁, hA₂] using ha
+      · cases vis with | false | true => simp [Value.hidden, hseq₂.hidden_eq, hseq₁.hidden_eq, hh]
+      · cases vis with | false | true => simpa [Value.anchorList, Value.folds, hA₁, hA₂] using ha
       · cases vis
         · simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
           exact Finset.Subset.refl _
         · simp only [↓reduceIte]
-          rcases BC.LftCtx.endLft_cases Ξ (some β_l) with h | h <;>
-            simp only [Value.toBC, hto, h] <;> bcsub
+          rcases BC.LftCtx.endLft_cases Ξ (some β_l) with h | h
+          · simp only [Value.toBC, hto, h]
+            bcsub
+          · simp only [Value.toBC, hto, h]
+            bcsub
       · intro _ hc
         have hc' := hseq₂.anchors (hseq₁.anchors (hwi.anchorsDead trivial hc))
-        cases vis <;> simpa [Value.AnchorsDead] using hc'
+        cases vis with | false | true => simpa [Value.AnchorsDead] using hc'
   | cyclicResBorrowKeep hr _ _ hw =>
       exact .single hr hw rfl (.refl _) (by bcsub) (fun _ _ => trivial)
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
       subst hα hβ
       refine .single hr hw rfl (.refl _) ?_ (fun _ => id)
-      rcases BC.LftCtx.endLft_cases Ξ α with h | h <;> rw [h] <;>
-        rcases BC.LftCtx.endLft_cases Ξ β with h' | h' <;> rw [h'] <;> bcsub
+      rcases BC.LftCtx.endLft_cases Ξ α with h | h
+      · rw [h]
+        rcases BC.LftCtx.endLft_cases Ξ β with h' | h'
+        · rw [h']
+          bcsub
+        · rw [h']
+          bcsub
+      · rw [h]
+        rcases BC.LftCtx.endLft_cases Ξ β with h' | h'
+        · rw [h']
+          bcsub
+        · rw [h']
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr _ _ hw =>
-      exact .single hr hw rfl (.refl _) (by cases res <;> cases vis <;> bcsub) (fun _ => id)
+      exact .single hr hw rfl (.refl _) (by cases res with | false | true => cases vis with | false | true => bcsub) (fun _ => id)
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
       refine .single hr hw rfl (.refl _) ?_ (fun _ => id)
-      rcases BC.LftCtx.endLft_cases Ξ α with h | h <;> rw [h] <;>
-        rcases BC.LftCtx.endLft_cases Ξ β with h' | h' <;> rw [h'] <;> bcsub
+      rcases BC.LftCtx.endLft_cases Ξ α with h | h
+      · rw [h]
+        rcases BC.LftCtx.endLft_cases Ξ β with h' | h'
+        · rw [h']
+          bcsub
+        · rw [h']
+          bcsub
+      · rw [h]
+        rcases BC.LftCtx.endLft_cases Ξ β with h' | h'
+        · rw [h']
+          bcsub
+        · rw [h']
   | enlargeCyclicSets h => exact .of_cyclicSetsEq h.cyclicSetsEq
 
 /-- Every `ReorgEnd` step keeps the hidden list up to a permutation. -/
@@ -757,8 +848,7 @@ theorem Env.AnchorsAcyclic.mono {Ω Ω' : Env} (h : Ω.AnchorsAcyclic)
     | tail _ hab ih => exact .tail ih (hsub _ hab)
   exact fun ζ hc => h ζ (key hc)
 
-/-- `Env.AnchorsAcyclic.mono` at the alias. The proof is body-independent: it closes under the
-    `True` body and, after the flip (`bodies7.diff`), by the real-body lemma. -/
+/-- `Env.AnchorsAcyclic.mono` at the alias, which is reducible to the real body. -/
 theorem Env.AnchorsAcyclicW.mono {Ω Ω' : Env} (h : Env.AnchorsAcyclicW Ω)
     (hsub : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) : Env.AnchorsAcyclicW Ω' :=
   .ofReal (Env.AnchorsAcyclic.mono h.real hsub)

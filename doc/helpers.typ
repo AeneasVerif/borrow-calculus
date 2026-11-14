@@ -201,6 +201,9 @@
 /// Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}: Γ with a fresh live lifetime γ placed below every live
 /// lifetime of Γ (Lean `LftCtx.freshBelow`).
 #let lfreshbelow(g, gam) = $#g union {#gam} union {#gam <= alpha | alpha in #g.#kw("live")}$
+/// `Γ` extended by the fresh lifetimes `x⃗_m` in turn, each below the live lifetimes before it
+/// (Lean `gs.foldl LftCtx.freshBelow Γ`).
+#let lfreshbelows(g, x) = $#g union {#ov($#x _m$)} union {#x _m <= alpha | alpha in (#g).#kw("live") union {#x _(m') | m' < m}}$
 
 /// Replacing ∅ and every free lifetime dead in Γ by γ in τ (bound lifetimes
 /// are unchanged): replace_dead(Γ, γ, τ)
@@ -838,6 +841,24 @@
 #let pfrz(g, o) = $#box[#raw("frz")$(#g, #o)$]$
 #let pchain(o, a) = $#box[#raw("chain")]_(#o) (#a)$
 #let panchorsacyclic(o) = $#box[#raw("anchors_acyclic")$(#o)$]$
+/// Dead mutable borrows of named bindings and held values have their give-back typing in every
+/// weakening that makes them endable: dead_forms(𝒟, Δ, Γ, H, Ω)
+#let pdeadforms(d, delta, g, h, o) = $#box[#raw("dead_forms")$(#d, #delta, #g, #h, #o)$]$
+/// Dead mutable borrows of persistent anonymous bindings: dead_forms_anon(𝒟, Δ, Γ, H, Ω)
+#let pdeadformsanon(d, delta, g, h, o) = $#box[#raw("dead_forms_anon")$(#d, #delta, #g, #h, #o)$]$
+/// Dead mutable borrows outside the current frame: dead_forms_outer(𝒟, Δ, Γ, Ω)
+#let pdeadformsouter(d, delta, g, o) = $#box[#raw("dead_forms_outer")$(#d, #delta, #g, #o)$]$
+/// Its stored restriction to the hidden, protected, unfrozen initial lifetimes at non-visible
+/// paths: outer_prot_forms(𝒟, Δ, Γ, Ω)
+#let pouterprotforms(d, delta, g, o) = $#box[#raw("outer_prot_forms")$(#d, #delta, #g, #o)$]$
+/// Dead mutable borrows lacking their give-back typing: unfit_frozen(𝒟, Δ, Γ, Ω)
+#let punfitfrozen(d, delta, g, o) = $#box[#raw("unfit_frozen")$(#d, #delta, #g, #o)$]$
+/// Dead mutable borrows in pinned or cyclic mutable-borrow contents: pinned_dead_forms(𝒟, Δ, Γ, Ω)
+#let ppinneddeadforms(d, delta, g, o) = $#box[#raw("pinned_dead_forms")$(#d, #delta, #g, #o)$]$
+/// Fold anchors below the live pinned mutable borrows are dead: pmb_anchors_hidden(Γ, Ω)
+#let ppmbanchorshidden(g, o) = $#box[#raw("pmb_anchors_hidden")$(#g, #o)$]$
+/// Forget-MutableBorrow folds hide a lifetime: phi_fold_exists(Ω)
+#let pphifoldexists(o) = $#box[#raw("phi_fold_exists")$(#o)$]$
 #let lhext(g, o) = $#g^(#o)$
 /// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
 #let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
@@ -858,6 +879,20 @@
 #let phardlfts(v) = $#box[#raw("hard_lfts")$(#v)$]$
 /// Forgettable covers of the revealed lifetimes in outer contents: outer_revealed_covered(𝒟, Δ, Γ, Ω)
 #let pouterrevealed(d, dl, g, o) = $#box[#raw("outer_revealed_covered")$(#d, #dl, #g, #o)$]$
+/// Value-guided structural walk of an anchor's type, through type-level loans iff l: struct_at(𝒟, l, v, τ, P, τ')
+#let pstructatd(d, l, v, t, p, u) = $#box[#raw("struct_at")$(#d, #l, #v, #t, #p, #u)$]$
+/// A path below a ⊥ of an anchor's typing: below_bot(𝒟, v, P)
+#let pbelowbot(d, v, p) = $#box[#raw("below_bot")$(#d, #v, #p)$]$
+/// The promise of a mutable borrow covers a path of its content: promise_covers(𝒟, w, τ_p, X)
+#let ppromisecovers(d, w, t, x) = $#box[#raw("promise_covers")$(#d, #w, #t, #x)$]$
+/// Subject borrows have their landing subjects promise-landed: promise_landed(𝒟, Γ, Ω)
+#let ppromiselanded(d, g, o) = $#box[#raw("promise_landed")$(#d, #g, #o)$]$
+/// The held twin of promise_landed: held_promise_landed(𝒟, H, Ω_H)
+#let pheldpromise(d, h, o) = $#box[#raw("held_promise_landed")$(#d, #h, #o)$]$
+/// Hidden and unfrozen outer mutable loans are landed: loans_landed(𝒟, Γ, Ω)
+#let ploanslanded(d, g, o) = $#box[#raw("loans_landed")$(#d, #g, #o)$]$
+/// The hidden loans of the held values are landed: held_loans_landed(𝒟, H, Ω_H)
+#let pheldlanded(d, h, o) = $#box[#raw("held_loans_landed")$(#d, #h, #o)$]$
 
 #let avbox(v) = $#kw("Box") #v$
 
@@ -1198,6 +1233,8 @@
 
 /// Lifetime context inclusion: Γ ≤ Γ'
 #let jlftctxle(g, g2) = $#g <= #g2$
+/// Weakening of a lifetime context: Γ ⊑ Γ'
+#let jlftctxweak(g, g2) = $#g subset.eq.sq #g2$
 
 /// Declaration lookup as a premise: 𝒟[T] = T_d (also 𝒟[f] = f_d).
 /// Used by the *generated* document (it is the `@[typst]` target of

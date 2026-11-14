@@ -175,6 +175,24 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
   rw [h]
   exact FrameTransport.dropDeadHidden Ω.outFrames
 
+/-- `Env.EndPinsExitCarry` from the End-exit live steps carrying the caller kill-steps, run with
+    BC's `endable` of the roots in `E` (`Env.KillCarry.endPinsExitOF`, w3 rounds 20c–21: the
+    final kit from the outer forms at the pass's entry, no `kitTODO`), with P3 transported across
+    the exit pins. -/
+theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {F : Finset Lifetime} {E : String → Prop}
+    (hlc : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True))
+    (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
+  intro Ω hpend hpre hk hend hvars hof
+  obtain ⟨Ω₁, hr, hs, hto, hft, hv, hkc, htu⟩ :=
+    Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hF (fun _ _ _ => trivial) Ω hpend hpre
+      hk hend hvars hof
+  exact ⟨Ω₁, hr, hs, hto, hft, hv, fun L Φ hL => hkc L Φ fun k a ha => ⟨hL k ha, trivial⟩, htu⟩
+
+/-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
+    Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
+    premises need R1′ (`hR1'`) and `hdying` (`Env.DyingLoansIfHard`, `reports/bc3-inv-g19.md`
+    §3.2). -/
 theorem reorganization_endLifetimes_frameTransport_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
@@ -186,7 +204,8 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω)
+    (hdying : Env.DyingLoansIfHard D Δ (Γ.killSet Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -195,8 +214,25 @@ theorem reorganization_endLifetimes_frameTransport_of
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
-    Env.EndPinsExitCarry.of_alias hR1'
+    (fun E => Env.EndPinsExitCarry.of_stepCarry (Env.exitLiveStepCarryE_all E)
+      (by rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen])) hR1' hdying
 
+/-- **The lifetime-ending reorganization from BC's endability**, with the caller-image facts (the
+    regular End): BC's `endable(kill(Γ, Α), toBC Ω)` (`hall`) gives the relaxed endability of the
+    roots (`Env.SimInvariant.endableOrNoHard_of_toBC`) and LLBCα endability
+    (`Env.SimInvariant.endable_of_toBC`), which gives the pin premises R1′ and `hdying`
+    (`Endable.visibleHiddenProtIfHard`, `Endable.dyingLoansIfHard`); then
+    `reorganization_endLifetimes_frameTransport_of`.
+    The run reaches `Ω'` with `sim_inv` at `Γ.endLifetimes Alpha`, the BC image `Ω_r`, the var
+    payloads frozen in `Γ₀`, the outer frames transported, and the caller kill steps carried for
+    every tracked family `L ⊆ Γ.frozen` outside per-depth frozen sets `Φ ⊇ Γ₀.frozen`. Open
+    dependencies (rounds 31–32, `getUsedConstants` walk): those of B8
+    (`Env.TrackedUncrossable.endPhase_TODO`'s docstring) and of the exit pins' carry,
+    `Env.exitStep_outerKillCarry_TODO`, `Env.ExitWrapVStep.carry_TODO`,
+    `Env.exitLive_arlOther_TODO`, `Env.arlPath_deadClause_adtRest_TODO` and w3's exit-walk
+    residues `Env.exitLiveWalk_actOther_res`, `exitLiveWalk_arlNonStruct_crossOther`,
+    `exitLiveWalk_arlNonStruct_crossWrapRes`, `exitLiveWalk_arlNormCross`,
+    `exitLiveWalk_folded_otherRes`. -/
 theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
@@ -214,9 +250,10 @@ theorem reorganization_endLifetimes_frameTransport
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+  have hE : Endable D Δ (Γ.killSet Alpha) Ω := Env.SimInvariant.endable_of_toBC
+    (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
-    (Endable.visibleHiddenProtIfHard (Env.SimInvariant.endable_of_toBC
-      (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall))
+    (Endable.visibleHiddenProtIfHard hE) (Endable.dyingLoansIfHard hE)
 
 end BorrowCheck.LLBCA.Call

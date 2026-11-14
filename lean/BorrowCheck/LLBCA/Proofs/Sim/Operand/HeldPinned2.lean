@@ -27,14 +27,24 @@ theorem Value.not_pinBlocks_of_visibleChildAt {v c : Value} {e : PathElem}
     ¬ v.PinBlocks H := by
   cases v with
   | resLoan res =>
-      cases res <;> cases e <;> simp_all [Value.visibleChildAt, Value.pinBlocks_resLoan]
+      cases res with
+      | false | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.visibleChildAt, Value.pinBlocks_resLoan]
   | adt T n cons αs τs vs ηs ζ φ =>
       cases cons
-      · cases e <;> simp [Value.visibleChildAt] at hc
+      · cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt] at hc
       · obtain ⟨rfl, -⟩ := hroot T n αs τs vs ηs ζ φ rfl
         simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
-  | _ =>
-      cases e <;> simp_all [Value.visibleChildAt, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
+    | box | bot | fnPtr | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.visibleChildAt, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- A visible position is pinnable for every set of lifetimes, in a value whose constructor
     applications carry no hidden lifetime. -/
@@ -234,7 +244,10 @@ theorem Value.Pinned2In.mutBorrow {Γ : BC.LftCtx} {E : Env} {ℓ : LoanId} {α�
       exact (hα₀ hα).elim
   | cons e P =>
       obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hr
-      cases e <;> simp [Value.childAt] at hce
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hce
+      | deref => ?_
+      simp [Value.childAt] at hce
       subst hce
       exact hc P ℓ' α₀' α' τ₀' τ' w hrc (hpin.cons_inv rfl) hα
 

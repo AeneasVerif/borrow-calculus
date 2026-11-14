@@ -129,12 +129,109 @@ theorem BindingsResKept.update {Ω : Env} {i : Nat} {b : Binder} {v v' : Value}
     exact hk
   · exact fun _ h => h
 
-/-- `RetargetedBindings.simInvariant_of_sim` for a retargeting that keeps the unreserved loans,
-    given the residual kill-steps of the target (the conclusion of
-    `RetargetedBindings.residualKillStepsOn`). -/
-theorem RetargetedBindings.simInvariant_of_sim_resCore (hD : D.WellFormed)
+/-- **The form of an `outer_prot_forms` subject kept from a source borrow** (`Env.KeptFrom`): the
+    source borrow is a source subject of the same class, whose content has the same BC view. -/
+theorem Env.OuterProtForms.form_of_keptFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hop : Env.OuterProtForms D Δ Γ Ω) (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hA : Ω'.anchors = Ω.anchors) (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω'))
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    (hex : ¬ Ω'.InsideFoldedHidingChain π' α₀) (ho : Ω'.OutsideCurFrame π')
+    (hh : α₀ ∈ Ω'.hidden.toFinset) (hp : α₀ ∈ Env.prot Γ Ω')
+    (hfz : α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω')
+    (hk : Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩) :
+    HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p := by
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun p => by rw [hA]
+  have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [← hA]; exact hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [hA]; exact hp)
+  obtain ⟨b, v, v', hsrc, htgt, P, w, hrP, hnP, hwP, hH, -⟩ := hk
+  change w.toBC = w'.toBC at hwP
+  have hread : EnvRead Ω ⟨π'.pos, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
+    .base (by simp [Env.lookup, hsrc]) hrP
+  have hnvis : ¬ Ω.VisiblePath ⟨π'.pos, P⟩ := by
+    rintro ⟨x, u, hu, hvu⟩
+    change Ω.bindings[π'.pos]? = _ at hu
+    rw [hsrc] at hu
+    cases hu
+    rcases hnP with hn | hn
+    · cases hn
+    · exact hn hvu
+  have ho₀ : Ω.OutsideCurFrame ⟨π'.pos, P⟩ := by
+    unfold Env.OutsideCurFrame at ho ⊢
+    rw [← hcur]
+    exact ho
+  have hT : ∀ β, Ω.InsideFoldedHiding ⟨π'.pos, P⟩ β → Ω'.InsideFoldedHiding π' β := by
+    intro β hi
+    obtain ⟨b₀, u, hu, hiu⟩ := Env.insideFoldedHiding_iff_along.mp hi
+    change Ω.bindings[π'.pos]? = _ at hu
+    rw [hsrc] at hu
+    cases hu
+    exact Env.insideFoldedHiding_iff_along.mpr ⟨b, v', htgt, hH β hiu⟩
+  have hex₀ : ¬ Ω.InsideFoldedHidingChain ⟨π'.pos, P⟩ α₀ := by
+    refine fun hi => hex ?_
+    rcases Env.InsideFoldedHidingChain.iff_exists.mp hi with hi | ⟨η, hη, hi⟩
+    · exact Env.InsideFoldedHidingChain.iff_exists.mpr (.inl (hT α₀ hi))
+    · have hi' := hT η hi
+      have hηh : η ∈ Ω'.hidden := by
+        obtain ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, -, -, hrf, hm⟩ := hi'
+        exact EnvRead.hidden_subset hrf η (by simp [Value.hidden, hm])
+      exact Env.InsideFoldedHidingChain.iff_exists.mpr (.inr ⟨η,
+        Env.chain_of_hidden (fun p hp => by rw [hA]; exact hp)
+          (fun y z h _ => Env.mem_hidden_of_mem_anchors (by rw [hA]; exact h)) hη hηh, hi'⟩)
+  have hform := hop ⟨π'.pos, P⟩ ℓ α₀ τ_p_0 τ_p w hread hex₀ ho₀ hnvis
+    (List.mem_toFinset.mpr (hhid _ (List.mem_toFinset.mp hh))) (hP ▸ hp) (hF ▸ hfz)
+  refine HasType.mono hle ?_
+  unfold HasType at hform ⊢
+  rwa [hwP] at hform
+
+/-- **`outer_prot_forms` across a retargeting re-deriving the bindings of `S`, given the forms of
+    its residual borrows in `S`** (`reports/bc3-w2-r21.md`): a subject of the target kept from a
+    source borrow (`Env.KeptFrom`, in particular any subject of a binding outside `S`) has the
+    source's form (`Env.OuterProtForms.form_of_keptFrom`); a forget-covered one has its live form
+    (`Env.ForgetCovered.killSteps`, `Env.AnonForgetCovered.killSteps`); the residual ones in `S`
+    (`Env.RetargetResidual`, the evidence case only, since the subject is dead) are `hresO`. -/
+theorem RetargetedBindings.outerProtForms_of_residualOn {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (hD : D.WellFormed)
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hcl : ∀ p ∈ Ω.bindings, p.2.UnfoldedClean)
+    (hdrop : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
+    (hop : Env.OuterProtForms D Δ Γ Ω) (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (S : Finset Nat) (hrest : ∀ j ∉ S, Ω'.bindings[j]? = Ω.bindings[j]?)
+    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      π'.pos ∈ S → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
+      ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' → ¬ Ω'.VisiblePath π' →
+      α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+      Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+      HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) :
+    Env.OuterProtForms D Δ Γ Ω' := by
+  have hA : Ω'.anchors = Ω.anchors := hbindings.anchors_eq
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
+    rw [hbindings.hctx_eq]
+    exact BC.Ctx.Le.refl _
+  intro π' ℓ α₀ τ_p_0 τ_p w' hr hex ho hvis hh hp hfz
+  by_cases hS : π'.pos ∈ S
+  · rcases hbindings.keptFrom_or_residual hD hcl hdrop hr hvis with hk | hk | hk | hk
+    · exact hop.form_of_keptFrom hhid hA hle hcur hex ho hh hp hfz hk
+    · exact (hk.killSteps hD hle hr).1 (.inl rfl)
+    · exact (hk.killSteps hD hle hr).1 (.inl rfl)
+    · exact hresO π' ℓ α₀ τ_p_0 τ_p w' hS hr hex ho hvis hh hp hfz hk
+  · obtain ⟨b, v', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
+    have hb₀ : Ω.bindings[π'.pos]? = some (b, v') := (hrest _ hS).symm.trans hb'
+    refine hop.form_of_keptFrom hhid hA hle hcur hex ho hh hp hfz
+      ⟨b, v', v', hb₀, hb', π'.projs, w', hrd, ?_, rfl, fun _ h => h, fun _ => .inl rfl⟩
+    cases b with
+    | anon => exact .inl rfl
+    | named x => exact .inr fun hv => hvis ⟨x, v', hb', hv⟩
+
+/-- The part of `RetargetedBindings.simInvariant_of_sim_resCoreO` before the kit's
+    `outer_prot_forms`: the invariant before the flip, `var_frozen` and `Env.SimKitB`. -/
+theorem RetargetedBindings.simInvariant_of_sim_resPre (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     (hval : Env.AllValidLifetimes Γ Ω')
     (hhidden' : Env.HiddenWf Γ Ω')
@@ -152,14 +249,16 @@ theorem RetargetedBindings.simInvariant_of_sim_resCore (hD : D.WellFormed)
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
           (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
-        (α = none ∨ ¬ Ω'.InsideFoldedHidingChain π' α₀) →
+        (¬ Ω'.InsideFoldedHidingChain π' α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
           (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
       (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
         HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
+    Env.SimInvariant.PreFlip D Δ Γ [] Ω' ∧
+      Env.VarPayloadsFrozen Γ (Env.consAnonList [] Ω') ∧
+      Env.SimKitB D Δ Γ (Env.consAnonList [] Ω') := by
   obtain ⟨hfrozen, houter⟩ :=
     hinv.outerFacts hhid (fun p hp => by rw [hbindings.anchors_eq]; exact hp) hout
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -193,9 +292,12 @@ theorem RetargetedBindings.simInvariant_of_sim_resCore (hD : D.WellFormed)
     rcases hi with hi | ⟨-, ⟨_, hlt, -⟩⟩
     · exact absurd hi Env.not_insideFoldedNotHidingHeld_zero
     · exact absurd hlt (Nat.not_lt_zero _)
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := by
+  refine ⟨?_, by
     simpa [Env.consAnonList] using
-      hbindings.varFrozen (by simpa [Env.consAnonList] using hinv.varFrozen)) ?_
+      hbindings.varFrozen (by simpa [Env.consAnonList] using hinv.varFrozen), by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.SimKitB D Δ Γ Ω by simpa only [Env.consAnonList_nil] using hinv.kitB).of_retarget
+          hbindings.hctx_eq hbindings.forall₂⟩
   exact ⟨hcore, hclosed', hacyc', hhidden'', hhp, hbindings.pinnedLinks hD hwf.mono_allowDead hpl,
     Env.frozenKillStepsHeld_zero.mpr hv1, horc,
     hbindings.anchorsContained hhid (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.2.2.2)
@@ -203,11 +305,11 @@ theorem RetargetedBindings.simInvariant_of_sim_resCore (hD : D.WellFormed)
     Env.HiddenPinned2W.ofReal hp2,
     hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq, Env.FrozenKillSteps2W.ofReal hheld⟩
 
-/-- `RetargetedBindings.simInvariant_of_sim` for a retargeting that keeps the unreserved loans
-    (through the compatibility wrapper `RetargetedBindings.residualKillStepsAll`, G-1). -/
-theorem RetargetedBindings.simInvariant_of_sim_res (hD : D.WellFormed)
+/-- `RetargetedBindings.simInvariant_of_sim_resCoreO` without the P3D and outer kill-step fields
+    (F6″ D6): no bridge. -/
+theorem RetargetedBindings.simInvariant_of_sim_resCoreONoP3 (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     (hval : Env.AllValidLifetimes Γ Ω')
     (hhidden' : Env.HiddenWf Γ Ω')
@@ -218,16 +320,72 @@ theorem RetargetedBindings.simInvariant_of_sim_res (hD : D.WellFormed)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings)
-    (hres : BindingsResKept Ω.bindings Ω'.bindings) :
-    Env.SimInvariant D Δ Γ [] Ω' :=
-  hbindings.simInvariant_of_sim_resCore hD hinv hhid hval hhidden' hout hcur horc hres
-    (hbindings.residualKillStepsAll hinv hres hcur)
+    (hres : BindingsResKept Ω.bindings Ω'.bindings)
+    (hrk : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+      Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+      ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
+          (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
+        (¬ Ω'.InsideFoldedHidingChain π' α₀) →
+        (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
+            HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+      (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
+        (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+        HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p))
+    (hdo : Env.OuterProtForms D Δ Γ Ω') :
+    Env.SimInvariantNoP3 D Δ Γ [] Ω' :=
+  have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc
+    hbindings hres hrk
+  h.1.toNoP3O h.2.1 h.2.2 (by simpa only [Env.consAnonList_nil] using hdo)
 
-/-- `RetargetedBindings.simInvariant_of_sim_res` for a retargeting re-deriving the bindings of
-    `S` only (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii)): the residual kill-steps
-    come from `RetargetedBindings.residualKillStepsOn`, with the shared G-7 discharge
-    `RetargetedBindings.forgetContextKillSteps'`. -/
-theorem RetargetedBindings.simInvariant_of_sim_resOn (hD : D.WellFormed)
+/-- `RetargetedBindings.simInvariant_of_sim` for a retargeting that keeps the unreserved loans,
+    given the residual kill-steps of the target (the conclusion of
+    `RetargetedBindings.residualKillStepsOn`) and its `outer_prot_forms`
+    (`hdo`; e.g. from `RetargetedBindings.outerProtForms_of_residualOn`). -/
+theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hval : Env.AllValidLifetimes Γ Ω')
+    (hhidden' : Env.HiddenWf Γ Ω')
+    (hout : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (horc : Env.OuterRevealedCovered D Δ Γ Ω')
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
+      Ω.bindings Ω'.bindings)
+    (hres : BindingsResKept Ω.bindings Ω'.bindings)
+    (hrk : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+      Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+      ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
+          (Ω'.OutsideCurFrame π' ∧ α₀ ∉ Γ.frozen ∪ Ω'.hidden.toFinset)) →
+        (¬ Ω'.InsideFoldedHidingChain π' α₀) →
+        (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
+            HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+      (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
+        (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+        HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p))
+    (hdo : Env.OuterProtForms D Δ Γ Ω')
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+      Env.CoreSimInvariant.p3FieldsTODO)
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
+      Env.CoreSimInvariant.killStepFieldsTODO) :
+    Env.SimInvariant D Δ Γ [] Ω' :=
+  have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
+  h.1.toSimO h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
+    (hp3 := hp3f h.1.core) (hks := hksf h.1.core)
+
+/-- `RetargetedBindings.simInvariant_of_sim_resCoreO` for a retargeting re-deriving the bindings
+    of `S` only (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii)), given `outer_prot_forms`
+    of the target
+    (`hdo`). -/
+theorem RetargetedBindings.simInvariant_of_sim_resOnO (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
@@ -244,36 +402,20 @@ theorem RetargetedBindings.simInvariant_of_sim_resOn (hD : D.WellFormed)
     (S : Finset Nat) (hrest : ∀ i ∉ S, Ω'.bindings[i]? = Ω.bindings[i]?)
     (hder : ∀ i ∈ S, ∀ q q', Ω.bindings[i]? = some q → Ω'.bindings[i]? = some q' →
       q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2)
-    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S) :
+    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
+    (hdo : Env.OuterProtForms D Δ Γ Ω')
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+      Env.CoreSimInvariant.p3FieldsTODO)
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
+      Env.CoreSimInvariant.killStepFieldsTODO) :
     Env.SimInvariant D Δ Γ [] Ω' :=
-  hbindings.simInvariant_of_sim_resCore hD hinv hhid hval hhidden' hout hcur horc hres
+  hbindings.simInvariant_of_sim_resCoreO hD hinv hhid hval hhidden' hout hcur horc hres
     (hbindings.residualKillStepsOn S hinv hcur hrest hder houtcls
-      (RetargetedBindings.forgetContextKillSteps' hD hbindings hinv))
+      (RetargetedBindings.forgetContextKillSteps' hD hbindings hinv)) hdo hp3f hksf
 
-/-- `RetargetedBindings.simInvariant_of_sim_hiddenEq` for a retargeting that keeps the unreserved
-    loans. -/
-theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_res (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
-    (hhidden' : Env.HiddenWf Γ Ω')
-    (hout : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
-      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
-        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts)
-    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (horc : Env.OuterRevealedCovered D Δ Γ Ω')
-    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings)
-    (hres : BindingsResKept Ω.bindings Ω'.bindings) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
-    (show Env.HiddenWf Γ Ω from hinv.hiddenWf) hbindings
-  exact hbindings.simInvariant_of_sim_res hD hinv (fun a ha => (hhid a).mp ha) hval hhidden' hout
-    hcur horc hres
-
-/-- `RetargetedBindings.simInvariant_of_sim_hiddenEq_res` on a set `S` of re-derived bindings
-    (`RetargetedBindings.simInvariant_of_sim_resOn`). -/
-theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOn (hD : D.WellFormed)
+/-- `RetargetedBindings.simInvariant_of_sim_resOnO` for a retargeting keeping the hidden
+    lifetimes, on a set `S` of re-derived bindings, given `outer_prot_forms` of the target. -/
+theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOnO (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
@@ -289,12 +431,17 @@ theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOn (hD : D.WellFormed
     (S : Finset Nat) (hrest : ∀ i ∉ S, Ω'.bindings[i]? = Ω.bindings[i]?)
     (hder : ∀ i ∈ S, ∀ q q', Ω.bindings[i]? = some q → Ω'.bindings[i]? = some q' →
       q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2)
-    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S) :
+    (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
+    (hdo : Env.OuterProtForms D Δ Γ Ω')
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+      Env.CoreSimInvariant.p3FieldsTODO)
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
+      Env.CoreSimInvariant.killStepFieldsTODO) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
     (show Env.HiddenWf Γ Ω from hinv.hiddenWf) hbindings
-  exact hbindings.simInvariant_of_sim_resOn hD hinv (fun a ha => (hhid a).mp ha) hval hhidden'
-    hout hcur horc hres S hrest hder houtcls
+  exact hbindings.simInvariant_of_sim_resOnO hD hinv (fun a ha => (hhid a).mp ha) hval hhidden'
+    hout hcur horc hres S hrest hder houtcls hdo hp3f hksf
 
 end BorrowCheck.LLBCA
 

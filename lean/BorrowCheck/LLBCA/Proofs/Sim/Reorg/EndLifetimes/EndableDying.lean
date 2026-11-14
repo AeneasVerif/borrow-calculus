@@ -27,6 +27,48 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       intro τ T hsub hend
       exact ih (.shrLoanRight rfl rfl hsub) (.shrLoan rfl hend)
 
+/-- Arguments of the binders of a constructor, none of them dead, split into the declared
+    lifetime arguments and the existential ones. -/
+private theorem ctorArgs_split {K : BC.LftCtx} {L : Nat} {αs' : List (Option Lifetime)}
+    (hL : L ≤ αs'.length) (hnd : ∀ i (hi : i < αs'.length), ¬ BC.LftDead K αs'[i]) :
+    ∃ (αs : List (Option Lifetime)) (γs : List Lifetime), αs' = αs ++ γs.map some ∧
+      αs.length = L ∧ γs.length = αs'.length - L ∧
+      (∀ i (hi : i < αs.length), ¬ BC.LftDead K αs[i]) ∧
+      (∀ l (hl : l < γs.length), ¬ BC.LftDead K (some γs[l])) := by
+  have hsome : ∀ (l : List (Option Lifetime)), (∀ x ∈ l, x ≠ none) →
+      l = (l.filterMap id).map some := by
+    intro l
+    induction l with
+    | nil => intro _; rfl
+    | cons x l ih =>
+        intro h
+        obtain ⟨g, rfl⟩ := Option.ne_none_iff_exists'.mp (h x (List.mem_cons_self ..))
+        simp only [List.filterMap_cons, id, List.map_cons]
+        exact congrArg _ (ih fun y hy => h y (List.mem_cons_of_mem _ hy))
+  have hdrop : ∀ x ∈ αs'.drop L, x ≠ none := by
+    intro x hx hxn
+    subst hxn
+    obtain ⟨j, hj, hx⟩ := List.getElem_of_mem hx
+    rw [List.getElem_drop] at hx
+    exact hnd _ _ (by rw [hx]; exact .empty)
+  set γs := (αs'.drop L).filterMap id with hγs
+  have hγ : αs'.drop L = γs.map some := hsome _ hdrop
+  refine ⟨αs'.take L, γs, by rw [← hγ, List.take_append_drop], by simp [hL], ?_, ?_, ?_⟩
+  · have := congrArg List.length hγ
+    simp only [List.length_drop, List.length_map] at this
+    omega
+  · intro i hi
+    rw [List.getElem_take]
+    exact hnd i _
+  · intro l hl
+    have hl' : l < (αs'.drop L).length := by rw [hγ, List.length_map]; exact hl
+    have hidx : L + l < αs'.length := by simp only [List.length_drop] at hl'; omega
+    have h := hnd (L + l) hidx
+    have heq : αs'[L + l]'hidx = some γs[l] := by
+      rw [← List.getElem_drop (h := hl')]
+      simp only [hγ, List.getElem_map]
+    rwa [heq] at h
+
 /-- An endable source of the existential form of the scheduling machinery is an
     `endable_source` at any enclosing set `Α`. -/
 private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
@@ -39,10 +81,28 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv
   · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
     exact Or.inl ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
-  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hforget, -, -, -, rfl⟩ := hinst
-    exact Or.inr ⟨Α', _, hsub,
-      ⟨T, T_d, f, Α_d, inside, αs, τs, hd, hargs.1, hargs.2.1, ⟨hc, hforget⟩, hargs.2.2.1,
-        hargs.2.2.2.1, rfl⟩⟩
+  · obtain ⟨T_b, Γd, ⟨T, T_d, hc, gs, hd, hnd, ⟨rfl, rfl, hfr⟩ | ⟨n, rfl, rfl, hfr⟩⟩, αs, τs, Α_d,
+      inside, f, hargs, hforget, -, -, -, rfl⟩ := hinst
+    · have hlen : (withLftsDecl T_d gs).lifetimes.length = αs.length := hargs.1
+      simp only [withLftsDecl_lifetimes, List.length_append, List.length_map] at hlen
+      obtain ⟨αs₀, δs, rfl, hlen₀, hlenδ, hα, hδ⟩ :=
+        ctorArgs_split (L := T_d.lifetimes.length) (by omega) hargs.2.2.1
+      exact Or.inr ⟨Α', _, hsub,
+        .inl ⟨T, T_d, f, Α_d, inside, αs₀, τs, gs, δs, hd, hlen₀.symm, hargs.2.1, by omega,
+          hnd, fun m hm => hfr _ (List.getElem_mem hm), ⟨hc, hforget⟩, hα, hδ, hargs.2.2.2.1,
+          rfl⟩⟩
+    · have hlen : (withLftsDecl (T_d.ctorBinders n) gs).lifetimes.length = αs.length := hargs.1
+      simp only [withLftsDecl_lifetimes, BC.TypeDecl.ctorBinders, List.length_append,
+        List.length_map] at hlen
+      obtain ⟨αs₁, δs, rfl, hlen₁, hlenδ, hα₁, hδ⟩ :=
+        ctorArgs_split (L := T_d.lifetimes.length + (T_d.ctorExists n).length) (by omega)
+          hargs.2.2.1
+      obtain ⟨αs₀, γs, rfl, hlen₀, hlenγ, hα, hγ⟩ :=
+        ctorArgs_split (L := T_d.lifetimes.length) (by omega) hα₁
+      exact Or.inr ⟨Α', _, hsub,
+        .inr ⟨T, T_d, n, f, Α_d, inside, αs₀, τs, γs, gs, δs, hd, hlen₀.symm, hargs.2.1,
+          by omega, by omega, hnd, fun m hm => hfr _ (List.getElem_mem hm), ⟨hc, hforget⟩, hα,
+          hγ, hδ, hargs.2.2.2.1, by simp only [List.append_assoc]; rfl⟩⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
     (hr : ∃ π, EnvRead Ω π v) (hstep : Read v [e] w) : ∃ π, EnvRead Ω π w := by
@@ -250,9 +310,12 @@ private theorem Value.endableDying_of_read
               cases htarget
               have hf' := (BC.Forgettable.subtype (.mutLoanRight rfl rfl (.refl rfl)) hbc).mono hle
               rw [← hinv.killSet_hidden] at hf'
-              cases res <;> (try cases vis) <;>
-                exact hinv.endableSourceH
-                  (BCValueEndableSource_of_forgettable (Γv := Env.hctx Γ Ω) hf')
+              cases res with
+              | false | true =>
+                cases vis with
+                | false | true =>
+                  exact hinv.endableSourceH
+                    (BCValueEndableSource_of_forgettable (Γv := Env.hctx Γ Ω) hf')
           | _ => simp only [reduceCtorEq] at *
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -366,13 +429,20 @@ theorem BC.Value.Endable.mono_live {Δ : BC.TyVarCtx} (h₁ : BC.Ctx.Le Ξ Ξ')
 theorem EndableSource.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
     (hd : ∀ a, BC.LftDead Ξ' a → BC.LftDead Ξ a) {Α Α' : BC.LftSet} (hA : Α ⊆ Α')
     {τ : BC.Value} (h : EndableSource D Δ Ξ Α τ) : EndableSource D Δ Ξ' Α' τ := by
-  rcases h with ⟨τ', hs, he | hf⟩ | ⟨Α₁, τ', hs, T, T_d, τ_d, Α_d, inside, αs, τs, hT, hl, ht,
-      hc, hnd, hend, hτ⟩
+  rcases h with ⟨τ', hs, he | hf⟩ | ⟨Α₁, τ', hs, ⟨T, T_d, τ_d, Α_d, inside, αs, τs, gs, δs, hT, hl,
+      ht, hgδ, hng, hfg, hc, hnd, hndδ, hend, hτ⟩ | ⟨T, T_d, n, τ_d, Α_d, inside, αs, τs, γs, gs,
+      δs, hT, hl, ht, hγ, hgδ, hng, hfg, hc, hnd, hndγ, hndδ, hend, hτ⟩⟩
   · exact .inl ⟨τ', (BC.Subtype.mono h₁ hs).mono_alpha hA, .inl (BC.Value.Endable.mono_live h₁ hd he)⟩
   · exact .inl ⟨τ', (BC.Subtype.mono h₁ hs).mono_alpha hA,
       .inr ((BC.Forgettable.mono h₁ hf).mono_alpha hA)⟩
-  · exact .inr ⟨Α₁, τ', BC.Subtype.mono h₁ hs, T, T_d, τ_d, Α_d, inside, αs, τs, hT, hl, ht, hc,
-      fun i hi hdi => hnd i hi (hd _ hdi), fun j hj hfj => BC.Value.Endable.mono_live h₁ hd (hend j hj hfj), hτ⟩
+  · exact .inr ⟨Α₁, τ', BC.Subtype.mono h₁ hs, .inl ⟨T, T_d, τ_d, Α_d, inside, αs, τs, gs, δs, hT,
+      hl, ht, hgδ, hng, hfg, hc, fun i hi hdi => hnd i hi (hd _ hdi),
+      fun m hm hdm => hndδ m hm (hd _ hdm),
+      fun j hj hfj => BC.Value.Endable.mono_live h₁ hd (hend j hj hfj), hτ⟩⟩
+  · exact .inr ⟨Α₁, τ', BC.Subtype.mono h₁ hs, .inr ⟨T, T_d, n, τ_d, Α_d, inside, αs, τs, γs, gs,
+      δs, hT, hl, ht, hγ, hgδ, hng, hfg, hc, fun i hi hdi => hnd i hi (hd _ hdi),
+      fun l hl' hdl => hndγ l hl' (hd _ hdl), fun m hm hdm => hndδ m hm (hd _ hdm),
+      fun j hj hfj => BC.Value.Endable.mono_live h₁ hd (hend j hj hfj), hτ⟩⟩
 
 /-- `filter_le` grows along a weakening of the context that kills no live lifetime. -/
 theorem BC.LftSet.filterLe_mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
@@ -415,7 +485,8 @@ theorem Value.EndableDying.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
   | .fakeMutLoan _ v, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
   | .shrLoan vis _ _ v, _, _, hA, h => by
       cases vis with
-      | true => exact Value.EndableDying.mono_live h₁ hd hlive (v := v) (Finset.insert_subset_insert _ hA) h
+      | true =>
+          exact Value.EndableDying.mono_live h₁ hd hlive (v := v) (Finset.insert_subset_insert _ hA) h
       | false => exact Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
   | .shrBorrow .., _, _, _, _ => trivial
   | .deadShrBorrow .., _, _, _, _ => trivial

@@ -1168,7 +1168,8 @@ context by an equivalent one, which may drop a stored constraint that stays
 derivable. Inclusion is the common special case, packaged as
 `Ctx.Le.of_subset`. -/
 
-/-- `Δ` is a weakening of `Γ`. -/
+/-- `Δ` is a weakening of `Γ` (`doc/Proofs/llbca.typ`, § Self-referential values, *Weakening*). -/
+@[typst "jlftctxweak" [true, true]]
 def Ctx.Le (Γ Γ' : LftCtx) : Prop :=
   (∀ c ∈ Γ.constraints, LftLe Γ' (some c.shorter) (some c.longer)) ∧
     (∀ x, ¬ LftLive Γ x → LftDead Γ' (some x))

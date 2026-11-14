@@ -5,6 +5,7 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsEnv
@@ -198,8 +199,7 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       rcases hcond with hα | ⟨ho, hfr⟩
       · exact .inl hα
       · exact .inr ⟨(hout π_b).mp ho, hfr⟩
-    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀ :=
-      hfold.imp_right fun hn hi => hn (hifh hi)
+    have hfold₀ : ¬ Ω.InsideFoldedHidingChain π_b α₀ := fun hi => hfold (hifh hi)
     rcases hback hr with ⟨hpi, hrd⟩ | ⟨-, hr₀⟩
     · have hnvis : ∀ x, b = .named x → ¬ v'.VisibleAlong π_b.projs := by
         intro x hx hv
@@ -278,11 +278,6 @@ theorem InitialViews.adt_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_18 => exact ⟨cs, h.symm, InitialViewsList.refl cs⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_12 | h_13 | h_14
     | h_15 | h_16 | h_17 => simp_all
-
-private theorem Option.Rel.exists_of_some_right {α β : Type} {R : α → β → Prop} {a : Option α}
-    {b : β} (h : Option.Rel R a (some b)) : ∃ x, a = some x ∧ R x b := by
-  cases h with
-  | some h => exact ⟨_, rfl, h⟩
 
 /-- The visible children of related values are related. -/
 theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -390,7 +385,7 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           simp only [Value.visibleChildAt] at hd ⊢
           have hr := h.getElem? k
           rw [hd] at hr
-          exact Option.Rel.exists_of_some_right hr
+          exact Option.Rel.some_right_tu hr
       | _ => simp [Value.visibleChildAt] at hd
   case h_3 =>
       cases e with
@@ -447,7 +442,7 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
               simp only [Value.visibleChildAt] at hd ⊢
               have hr' := hr.getElem? k
               rw [hd] at hr'
-              exact Option.Rel.exists_of_some_right hr'
+              exact Option.Rel.some_right_tu hr'
           | _ => simp [Value.visibleChildAt] at hd
   case h_13 =>
       obtain ⟨he, hr⟩ := h
@@ -526,7 +521,7 @@ theorem InitialViews.visibleAlongUpToFolded_back {D : BC.DeclCtx} {Δ : TyVarCtx
       obtain ⟨d, hd, hdP⟩ := Value.visibleAlongUpToFolded_cons.mp hw
       have hr := h.upToFoldedChildAt e
       rw [hd] at hr
-      obtain ⟨c, hc, hcd⟩ := Option.Rel.exists_of_some_right hr
+      obtain ⟨c, hc, hcd⟩ := Option.Rel.some_right_tu hr
       exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, hc, ih hcd hdP⟩
 
 theorem InitialViews.visibleAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -922,7 +917,7 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨cs, rfl, hcs⟩ := hrr.adt_back
     have hk := hcs.getElem? k
     rw [hυ] at hk
-    obtain ⟨υ', hυ', hυυ⟩ := Option.Rel.exists_of_some_right hk
+    obtain ⟨υ', hυ', hυυ⟩ := Option.Rel.some_right_tu hk
     exact ⟨Q, k, S, T, n, αs, τs, cs, ηs, ζ, φ, υ', rfl, hr₀,
       hrel.visibleAlongUpToFolded_back hvQ, hη, hυ', hυυ.visibleAlong_back hvυ⟩
 
@@ -1049,7 +1044,7 @@ theorem CyclicRepr.visibleAlongUpToFolded_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨d, hd, hdP⟩ := Value.visibleAlongUpToFolded_cons.mp hw
       have hr := h.upToFoldedChildAt e
       rw [hd] at hr
-      obtain ⟨c, hc, hcd⟩ := Option.Rel.exists_of_some_right hr
+      obtain ⟨c, hc, hcd⟩ := Option.Rel.some_right_tu hr
       exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, hc, ih hcd hdP⟩
 
 /-- The visible children of related values are related. -/

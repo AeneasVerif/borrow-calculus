@@ -2,10 +2,14 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.HeldRestoreAcyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 import all BorrowCheck.LLBCA.Proofs.Sim.Assign.Assign
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 
 @[expose] public section
 
@@ -157,8 +161,23 @@ theorem store_held_result
                 have h₁ := (h₀.write hwrite (MutRead.var_not_mem (hmut _ hlook))
                   hinv.varFrozen.top).consAnon (h₀.read ⟨hlook, hread.toRead⟩)
                 simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using h₁
-              have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
-                Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
+              have hp2T : Env.HiddenPinned2W Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) := by
+                simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon, List.length_nil] using
+                  Env.HiddenPinned2W.assign_held
+                    (show Env.HiddenPinned2W Γ (Env.consAnon v Ω) from hinv.hiddenPinned2)
+                    hheld2 hlook hread.toRead hwrite_new
+              have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                Env.SimKitB.swapPlace (Ω := Ω) (π := ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+                  hinv.kitB ⟨hlook, hread.toRead⟩ hwrite
+                  (Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi))
+                  hhidSwap
+                  (fun q => by
+                    have h := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                    simp only [Env.anchors, Env.folds_consAnon]
+                    exact (h.flatMap_right _).mem_iff)
+              have hpre : Env.SimInvariant.PreFlip D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
+                ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   (id hhctx).symm ▸
                     (Env.AnonDroppable.pushAnon
                       (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
@@ -192,10 +211,7 @@ theorem store_held_result
                     (id hhctx),
                   Env.AnchorsContained.assign hinv.anchorsContained hinv.hiddenWf hlook
                     hread.toRead hwrite_new,
-                  by simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon, List.length_nil] using
-                    Env.HiddenPinned2W.assign_held
-                      (show Env.HiddenPinned2W Γ (Env.consAnon v Ω) from hinv.hiddenPinned2)
-                      hheld2 hlook hread.toRead hwrite_new,
+                  hp2T,
                   hinv.anchorsAcyclic.of_anchors (Env.anchors_mem_of_folds fun f hf => by
                     have hp := Env.folds_swap_perm hlook hread.toRead hwrite_new
                     have e₁ : (Env.consAnonList [] ((Ω.update i_l new).pushAnon
@@ -213,6 +229,40 @@ theorem store_held_result
                           (BC.PathElems.bot_not_mem_toLLBCA Pi))
                         (Env.lt_curFrame_length_of_findVarPos hfind) hinv.hiddenPinned
                         hinv.fks2)⟩
+              /- The kit of the target (no bridge): `dead_forms` is state-local; the subjects of
+                 `dead_forms_outer` and `pinned_dead_forms` are those of the source, through the
+                 swap (`Env.e2Corr_writeHead_cE2`). -/
+              have hvisP := Env.visiblePath_of_mutable hfind hmut hup
+                (BC.PathElems.bot_not_mem_toLLBCA Pi)
+              obtain ⟨xr, rootr, hbr, hvr⟩ := hvisP
+              have hrr : rootr = root := by
+                have h₁ : Ω.lookup i_l = some rootr := by simp [Env.lookup, hbr]
+                exact Option.some.inj (h₁.symm.trans hlook)
+              subst hrr
+              have hAswap : ∀ q, q ∈ (Env.consAnon old (Ω.update i_l new)).anchors ↔
+                  q ∈ (Env.consAnon v Ω).anchors := fun q => by
+                have h := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                simp only [Env.anchors, Env.folds_consAnon]
+                exact (h.flatMap_right _).mem_iff
+              have hcorr := Env.e2Corr_writeHead_cE2 (E := Env.consAnon v Ω) (o := 1)
+                (fun j => by simp) (by simp [Env.consAnon]) hbr
+                (Env.lt_curFrame_length_of_findVarPos hfind) hwrite_new hvr
+                (fun α₀ => Env.chain_congr_perm hhidSwap hAswap α₀)
+                ⟨i_l + 1, _, rootr, BC.PathElems.toLLBCA Pi, by simpa using hbr, hread.toRead, hvr⟩
+                (.inl ⟨0, .anon, v, [], by simp, .base rfl rfl, Value.visibleAlong_nil _⟩)
+              have hE2 := Env.DeadFormsOuter.of_perm_w2 (Γ := Γ) (D := D) (Δ := Δ)
+                (show Env.DeadFormsOuter D Δ Γ (Env.consAnon v Ω) from hinv.deadFormsOuter)
+                hhidSwap hAswap hcorr
+              have hks : Env.SimKitKS D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
+                hinv.kitKS_tuD.of_outer_tuD
+                  (Env.outer_consAnon_update_tuD (Env.lt_curFrame_length_of_findVarPos hfind))
+                  hhidSwap hAswap
+              have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
+                hpre.toSimB hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩
+                  (hks := hks)
+                  (hp3 := ⟨Env.LoansLanded.store_tuD hinv.loansLanded hinv.heldLoansLanded hlook
+                      hread.toRead hwrite_new (Env.lt_curFrame_length_of_findVarPos hfind)
+                      hhidSwap hAswap, .nil D _⟩)
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),

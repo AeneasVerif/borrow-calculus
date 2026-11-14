@@ -90,10 +90,29 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl)
+  have hmbWf : (BC.Value.mutBorrow β f (latestFuture p ts)).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hb.2.2.1, hb.2.2.2.2.2.1,
+      BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2, lftVar_LC_bind _ _⟩
+  /- Forgettable-DeadMutableBorrow keeps the subtyping half of the cyclic reserved borrow's
+     Forgettable-MutableBorrow premise (its current lifetime `β` is dead). -/
+  have hforgetDead : ∀ {Γe : BC.LftCtx}, EndFieldCtx (Γ.killSet Alpha) (Γ.killSet Alpha) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
+      Forgettable D Δ Γe Α' inside (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+      Forgettable D Δ Γe Α' inside (.deadMutBorrow none f₀ f p (latestFuture p ts)) := by
+    intro Γe hΓe Α' inside hfo
+    generalize hy : Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts = y at hfo
+    cases hfo with
+    | cyclicResBorrow ht hbc =>
+        rw [← hy] at ht
+        cases ht
+        have hsub := (BC.Forgettable.mutBorrow_inv hD hmbWf hbc).1
+        rw [BC.LftCtx.kill_eq_of_dead (hΓe.ctxLe.lftDead hβ)] at hsub
+        exact .deadMutBorrow rfl (by rw [BC.LftCtx.kill_eq_of_dead .empty]; exact hsub)
+    | _ => subst_vars; simp_all
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts))
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
-    hr hwrite hn he hf hs (fun _ h => by simp [Value.hidden] at h) (by simp [Value.AnchorsDead])
+    hr hwrite hn he hf hs hforgetDead
     hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩ hhid⟩
 

@@ -33,7 +33,7 @@ def Env.FrozenKillStepsPreWrapAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
       (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    (¬ Ω.InsideFoldedHidingChain π_b α₀) →
     (α = none ∨ (Ω.InsideFoldedNotHiding π_b α₀ ∧ π_b ∉ S) →
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
     (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)

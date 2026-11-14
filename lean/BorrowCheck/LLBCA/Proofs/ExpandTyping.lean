@@ -90,19 +90,12 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           subst he
           simp only [Value.expandFn]
           exact .lit rfl
-      | deadMutBorrow he hbc =>
+      | deadMutBorrow he hsub =>
           subst he
-          rename_i β p₀ p q₀ q
           simp only [Value.WeakWellFormed] at hw
-          have hwf : (BC.Value.mutBorrow β p q).WellFormedL D Δ.toBC :=
-            BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toL, hw.2.2.1.toL⟩
           simp only [Value.AllValidLifetimes] at hv
-          have hlc : (BC.Value.mutBorrow β p q).Closed :=
-            ⟨by lc_opt, hw.2.1.closed, hw.2.2.1.closed⟩
-          have hbc' := hbc.expandRec hD s c hwf (by lcv_close)
-          simp only [BC.Value.expandFn] at hbc'
           simp only [Value.expandFn]
-          exact .deadMutBorrow rfl hbc'
+          exact .deadMutBorrow rfl (hsub.expandRec hD s c hw.2.2.1.toL (by lcv_close))
       | mutLoan he hbc =>
           subst he
           rename_i vis ℓ β₀ β f ts
@@ -133,22 +126,26 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicMutLoan rfl hbc'
-      | cyclicMutBorrow he hsub hbc =>
+      | cyclicMutBorrow he hsub hin =>
           subst he
+          rename_i w ℓ Α_c α p₀ p q₀ q
           simp only [Value.WeakWellFormed] at hw
+          have hgw : w.GuardsAgree s c := hg.child (e := .cycle) rfl
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn]
           exact .cyclicMutBorrow rfl
             (hsub.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
-            (hbc.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
-      | pinnedMutBorrow he hsub hbc =>
+            (ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2.2 hgw)
+      | pinnedMutBorrow he hsub hin =>
           subst he
+          rename_i w ℓ α₀ β p₀ p q
           simp only [Value.WeakWellFormed] at hw
+          have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn]
           exact .pinnedMutBorrow rfl
             (hsub.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
-            (hbc.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
+            (ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2 hgw)
       | virtualMutLoan he hbc hin =>
           subst he
           rename_i w β₀ β f ts
@@ -248,14 +245,14 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .resLoan rfl hsub' (ih (by simp at hsz; omega) hin hw.1 hv.2.2.2.2.1 hgw) hbc'
-      | activatedResLoan he hbc hin =>
+      | activatedResLoan he hsub hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
-          have hbc' := hbc.expandRec hD s c hw.1.toL (by lcv_close)
-          simp only [BC.Value.expandFn] at hbc'
           simp only [Value.expandFn]
-          exact .activatedResLoan rfl hbc'
+          exact .activatedResLoan rfl
+            (hsub.expandRec hD s c (BC.Value.WellFormedL.resLoan_iff.mp hw.1.toL).2.2.2.1
+              (by lcv_close))
             (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.1 (hg.child (e := .loan) rfl))
       | cyclicResLoan he hbc =>
           subst he

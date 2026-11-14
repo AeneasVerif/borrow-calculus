@@ -231,7 +231,9 @@ theorem Write.mutBorrowId_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     (h : Write y (e :: S) nv x) : x.mutBorrowId = y.mutBorrowId := by
   cases h with
   | base hP _ => cases hP
-  | _ => simp_all [Value.mutBorrowId]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.mutBorrowId]
 
 /-- Forward through a write, a node at a path not extending the written one, or (`hswap`) at any
     path when the written node keeps the children and the identifier of the replaced one, has an
@@ -278,7 +280,9 @@ theorem Write.escKind_cons {y nv x : Value} {e : PathElem} {S : PathElems}
     (h : Write y (e :: S) nv x) : x.escKind = y.escKind := by
   cases h with
   | base hP _ => cases hP
-  | _ => simp_all [Value.escKind]
+  | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.escKind]
 
 /-- Back through a write of `nv` over `n`, the escape status of a node at a path not extending the
     written one, or (`hswap`) at any path when `nv` keeps the children and the identifier of
@@ -581,7 +585,11 @@ theorem Env.OuterRevealedCoveredAt.write_relabel {D : BC.DeclCtx} {Δ : TyVarCtx
         rcases hob with ⟨a, ha, -⟩ | hesc
         · rw [hhard] at ha
           simp at ha
-        · rcases hesc with hk | ⟨ℓ, hk, -⟩ <;> rw [hkind] at hk <;> cases hk
+        · rcases hesc with hk | ⟨ℓ, hk, -⟩
+          · rw [hkind] at hk
+            cases hk
+          · rw [hkind] at hk
+            cases hk
     | cons e' S₁ =>
     obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hnS
     obtain ⟨rfl, rfl⟩ := hnv e' d hd
@@ -762,13 +770,21 @@ theorem Env.OuterRevealedCoveredAt.swap_hard {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       · exact ⟨.inl ⟨a, hhard a ha, hq⟩, hmbn ⟨a, ha⟩⟩
       · have hk : nv.escKind = u.escKind := by
           rcases hkind with hk | hk | hne
-          · rcases hesc with hk' | ⟨ℓ, hk', -⟩ <;> rw [hk] at hk' <;> cases hk'
+          · rcases hesc with hk' | ⟨ℓ, hk', -⟩
+            · rw [hk] at hk'
+              cases hk'
+            · rw [hk] at hk'
+              cases hk'
           · exact hk
           · exact absurd (hZP ▸ hesc) hne
         refine ⟨.inr (Value.EscapedAt.back_write hw hr (.inr ⟨hchild, hid⟩) hk hesc),
           fun ℓ α₀ α τ_p_0 τ_p w hu => ?_⟩
         subst hu
-        rcases hesc with hk' | ⟨ℓ, hk', -⟩ <;> rw [hk] at hk' <;> simp [Value.escKind] at hk'
+        rcases hesc with hk' | ⟨ℓ, hk', -⟩
+        · rw [hk] at hk'
+          simp [Value.escKind] at hk'
+        · rw [hk] at hk'
+          simp [Value.escKind] at hk'
     · cases T with
       | nil => exact absurd rfl hT
       | cons e₁ T =>
@@ -802,8 +818,10 @@ theorem Value.IsContentContainer.visibleChildAt {y : Value} (hy : y.IsContentCon
   | adt T n cons =>
       cases cons with
       | true => exact absurd hy (by simp [Value.IsContentContainer])
-      | false => cases e <;> rfl
-  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
+      | false =>
+          cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
+      cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
   | _ => exact absurd hy (by simp [Value.IsContentContainer])
 
 /-- **`outer_revealed_covered` across a visible leaf write**: writing, at a path `P` visible in

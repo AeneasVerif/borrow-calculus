@@ -68,7 +68,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) β₀ → current.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω)) :
     ∃ Ω' out,
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       (Ω.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) → Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω)) ∧
@@ -261,7 +261,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
   have hdrop₂ : Env.AnonDroppable D Δ (Env.hctx (Γ.killSet Alpha) Ω₂) Ω₂ := by
     rw [hctx₂]
     exact hdropΞ₂
-  exact ⟨Ω₂, out, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
+  exact ⟨Ω₂, out, ReorgEnd.CheckedAt.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     { group := hinv.group
       endable := hendable₂
       allValid := hl₂
@@ -301,7 +301,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     (hdisj : Path.Disjoint π_l π_b) (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) β₀ → current.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω)) :
     ∃ Ω' out,
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       (Ω.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) → Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω)) ∧
@@ -332,7 +332,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
     (hnh : current.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω))
     (hnoVar : PathElem.var ∉ π_b.projs) :
     ∃ Ω' out,
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       (Ω.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) → Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω)) ∧
@@ -362,7 +362,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     (hdead : BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some β₀))
     (hreturn : BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet Alpha) Ω) ∅ (latestFuture p ts_b) f_b) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       Ω'.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.killSet Alpha) Ω) ∧
@@ -412,7 +412,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) ∧
@@ -574,7 +574,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hle : v_f.cmbCount ≤ v_c.cmbCount := hsequence.cmbCount_le
   rw [hborrowCount, hdeadCount] at hbalance_b
   rw [hloanCount, hgivenCount] at hbalance_l
-  exact ⟨Ω₂, ReorgEnd.Checked.single
+  exact ⟨Ω₂, ReorgEnd.CheckedAt.single
       (hinv.wellFormed.congr_hctx (Env.hctx_idem _ _).symm
         (TyVarCtx.WellFormed.hctx_of_declsWf hinv.wellFormed.declsWf (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)
           hinv.wellFormed.tyVarsWf)) hinv.cyclicResPairsUnderVar hstep hinv,
@@ -612,7 +612,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     `Env.ClosedCycles`. No ordering discipline is needed: it does not matter
     whether a dissolve breaks further cycles, because the measure falls
     regardless. -/
-theorem Env.dissolveRun_checked {Δ : TyVarCtx}
+theorem Env.dissolveRun_checkedAt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -620,7 +620,7 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
     (hhard : Ω.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω))
     (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γ.killSet Alpha) Ω) Γ Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) ∧
@@ -634,7 +634,7 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
         hinv.dissolve_checked hnosb hhard hpayloads hclosed
       have hpayloads₁ : ∀ {π name payload},
           EnvRead Ω₁ π (.var name payload) → payload.ClosedCycles :=
-        (hstep.var_payload_property hinv.varFrozen_hctx hpayloads hpayloads
+        (hstep.toChecked.var_payload_property hinv.varFrozen_hctx hpayloads hpayloads
           Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc)).1
       have hctx₁ : Env.hctx (Γ.killSet Alpha) Ω₁ = Env.hctx (Γ.killSet Alpha) Ω :=
         id (ReorgEnd.hctx_eq hstep.toReorgEnd)
@@ -643,6 +643,23 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
       rw [hctx₁] at hrest hhard'
       exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
         hinv', hnosb', hhard', hclosed'⟩
+
+/-- `Env.dissolveRun_checkedAt`, forgetting the run's witness. -/
+theorem Env.dissolveRun_checked {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω))
+    (hhard : Ω.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω))
+    (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles) :
+    ∃ Ω',
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
+      Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) ∧
+      Ω'.ClosedCycles := by
+  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checkedAt hinv hnosb hhard hpayloads
+  exact ⟨Ω', hs.toChecked, hi, hn, hh, hc⟩
 
 theorem Env.dissolveRun {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -657,7 +674,7 @@ theorem Env.dissolveRun {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') ∧
       Ω'.AllNoHard (Env.hctx (Γ.killSet Alpha) Ω) ∧
       Ω'.ClosedCycles := by
-  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checked hinv hnosb hhard hpayloads
+  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checkedAt hinv hnosb hhard hpayloads
   exact ⟨Ω', hs.toReorgEnd, hi, hn, hh, hc⟩
 
 end BorrowCheck.LLBCA

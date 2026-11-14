@@ -474,9 +474,9 @@ theorem CyclicPreparation.of_root
     (hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v w)
     (hinit : w.initLfts ⊆ v.initLfts)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
-    (hvis : CyclicRepr.SpineVis v w) :
+    (hvis : CyclicRepr.SpineVis v w) (hfix : Value.SpineFixed v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
-  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw) (.refl rfl),
+  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw hfix) (.refl rfl),
     hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook

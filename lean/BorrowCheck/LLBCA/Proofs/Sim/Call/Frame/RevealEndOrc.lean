@@ -76,7 +76,7 @@ theorem Env.RevealPayload.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
   obtain ⟨root₁, hw₁⟩ := read_write_exists hr n₁
   have hwA' : Write root (P ++ PathElem.deref :: π_l) (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs)
       root₁ := Write.append hr hwA hw₁
-  have hA := h.write_leaf hl hml hwA' (cml_toBC_le hα) (fun e => by cases e <;> rfl)
+  have hA := h.write_leaf hl hml hwA' (cml_toBC_le hα) (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
     (by simp [Value.IsContentContainer])
     (fun _ ⟨a, ha, _⟩ => by simp [Value.hardInitLfts] at ha)
   have hl₁ : (Ω.update i root₁).lookup i = some root₁ := Env.lookup_update_self hl

@@ -503,7 +503,7 @@ inductive Forgettable :
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c →
-      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) →
+      BC.Subtype D Δ.toBC (Γ.kill β) ∅ τ_c τ_p →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -522,23 +522,22 @@ inductive Forgettable :
         (.mutLoan β (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
-      so this matches BC's `Forgettable-MutableBorrow` at the empty
-      lifetime. The obligation uses the stored current type `τ_c`, not a new
-      conversion of the retained value. -/
+      so this matches `Forgettable-MutableBorrow` at the empty
+      lifetime, with the stored current type `τ_c` in the subtyping premise. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ α Α) true v_c →
       Forgettable D Δ Γ Α inside v
-  /-- Forgettable-PinnedMutableBorrow: BC's `Forgettable-MutableBorrow` at the (dead) current
-      view `β`, on the stored current type `τ_c`. -/
+  /-- Forgettable-PinnedMutableBorrow: `Forgettable-MutableBorrow` at the (dead) current
+      view `β`, with the stored current type `τ_c` in the subtyping premise. -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
       v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
       BC.Subtype D Δ.toBC (Γ.kill β) ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ β Α) true τ_c →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ β Α) true v_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -613,7 +612,7 @@ inductive Forgettable :
       {Α : BC.LftSet} {inside : Bool} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      BC.Forgettable D Δ.toBC Γ Α inside (.resLoan α τ_p τ_c β τ_f) →
+      BC.Subtype D Δ.toBC (Γ.kill α) ∅ τ_c τ_p →
       Forgettable D Δ Γ Α inside v_l →
       Forgettable D Δ Γ Α inside v
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

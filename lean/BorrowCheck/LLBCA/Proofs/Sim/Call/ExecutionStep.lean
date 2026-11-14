@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReturn
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.OutputFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
@@ -377,11 +378,11 @@ private theorem allLiveLifetimes_of_substSymbols (ρ : SymbolId → SymbolId) :
           exact .ifThenElse rfl (ih₀ h₀) (ih₁ h₁)
       | _ => cases ‹_ = _›
 
-theorem call_frozen_induction_step
+theorem call_frozen_induction_step_prot
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
-    CallFrozenInductionStep D Δ Γ₀ := by
+    CallFrozenInductionStepProt D Δ Γ₀ := by
   intro n hLower Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
   cases n with
   | zero =>
@@ -834,7 +835,9 @@ theorem call_frozen_induction_step
                         (hF_b (Finset.mem_sdiff.mp ha).1)⟩).of_outFrames_eq
                     (by rw [hf_e, Env.outFrames_consAnonList])).mono ?_ (Finset.Subset.refl _)
                   exact hle_e.trans hle_entry
-                have h_b := hkc_b.2 1 _ (fun a ha => hF_b (Finset.mem_sdiff.mp ha).1) h_e
+                have h_b := hkc_b.2 1 _ (fun a ha => Finset.mem_sdiff.mpr
+                  ⟨hF_b (Finset.mem_sdiff.mp ha).1, fun h => (Finset.mem_sdiff.mp ha).2 (hΦ_b1 h)⟩)
+                  h_e
                 simp only [Function.iterate_one] at h_b
                 have h_b' := h_b.of_outFrames_eq (Env.outFrames_eq_of_afterCurFrame haf_b)
                 rw [hK_b] at h_b'
@@ -927,6 +930,46 @@ theorem call_frozen_induction_step
                 rcases hP.2.2.2 with h | h
                 · exact .inr ⟨hP.2.2.1, Finset.mem_sdiff.mpr ⟨hP.2.1, h⟩⟩
                 · exact .inl ⟨Finset.mem_sdiff.mpr ⟨hP.2.2.1, h⟩, hP.2.1⟩
+              /- R-RET-FRZ (round 13): the caller's `dead_forms_outer` at the return, in the
+                 caller's context. The caller's own `dead_forms_outer` at the call is moved one
+                 frame down into the callee's entry, carried across the body in the body's
+                 contexts with its escape relative to the caller's frozen set (`hkc_b.outer`), and
+                 converted to the caller's context once, at the return (`hle_ret`). -/
+              have hdo_b : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList [v_out] Ω_r.popFrame))
+                  Γ.frozen 1 (Env.consAnonList [v_out] Ω_r.popFrame) := by
+                have hsrc : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList
+                    ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)))
+                    Γ.frozen (1 + 0) (Env.consAnonList
+                      ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)) :=
+                  hentrySource.deadFormsOuter.outerFormsF
+                have h_e : Env.OuterFormsF D Δ
+                    (Env.hctx (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft).thaw Ω_e)
+                    Γ.frozen (2 + 0) Ω_e :=
+                  Env.OuterFormsF.of_iterate (a := 2) (b := 1) (m := 0)
+                    (by simp only [Function.iterate_succ_apply, Function.iterate_zero_apply, hf_e,
+                      Env.outFrames_consAnonList])
+                    (entry_anchors_mem hentrySubtype) (entry_hidden_mem hentrySubtype)
+                    (hle_e.trans hle_entry) hsrc
+                have h_b := hkc_b.outer 1 Γ.frozen hFΓ h_e
+                have hfin : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList [v_out] Ω_r.popFrame))
+                    Γ.frozen (1 + 0) (Env.consAnonList [v_out] Ω_r.popFrame) := by
+                  refine Env.OuterFormsF.of_iterate (a := 1) (b := 2) (m := 0) ?_
+                    (fun p hp => return_anchors_mem (Place.read_at_output hplace_out) hwiden_out
+                      hwrite_out hΩ_r p (by rw [hanc_b]; exact hp)) (fun a ha => ?_) ?_ h_b
+                  · simp only [Function.iterate_succ_apply, Function.iterate_zero_apply,
+                      Env.outFrames_consAnonList, popFrame_outFrames, hframes_r,
+                      Env.outFrames_eq_of_afterCurFrame haf_b]
+                  · have h := return_hidden_mem (Place.read_at_output hplace_out) hwiden_out
+                      hwrite_out hΩ_r a ha
+                    rw [← hhid_b]
+                    exact h
+                  · rw [hK_b]
+                    exact hle_ret.trans (Env.hctx_le_of_anchors
+                      (return_hidden_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
+                        hΩ_r)
+                      (return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
+                        hΩ_r))
+                exact hfin
               obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
                 restore_call_return_framed hle_b hcon_b hf
                   hi.core.wellFormedAndLive.tyVarsWf
@@ -936,7 +979,7 @@ theorem call_frozen_induction_step
                   (Env.hctx_le_of_anchors
                     (return_hidden_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r)
                     (return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r))
-                  (by rw [hframes_r]; exact hkV_b) hi_r hd_r
+                  (by rw [hframes_r]; exact hkV_b) hdo_b hi_r hd_r
               have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by
                 rw [Env.toBCWithSymbols, hreturn_image]
                 simpa only [Env.toBCWithSymbols, hmops] using hresidual
@@ -1049,7 +1092,7 @@ theorem call_frozen_induction_step
                   rw [hreturned, hout]
                 /- the container facts of the caller's bindings: the body's carry at depth `0`,
                    vacuous at the entry, across the restore of the caller's layout -/
-                have hPb : ∀ {x : String} {u : Value},
+                have hPbF : ∀ {x : String} {u : Value},
                     (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
                       CallerFreshFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u := by
                   intro x u hmem F hF hFfr hav
@@ -1066,7 +1109,8 @@ theorem call_frozen_induction_step
                     · exact h (hav a ha)
                   have hk0 := hkc_b.1 0 F (Finset.subset_sdiff.mpr ⟨hF, hFΦ⟩)
                     (Env.CallerKillSteps.of_avoidsHard (Ω := Ω_e) hav_e)
-                  have hr0 := hkc_b.2 0 F hF (Env.RevealPayload.of_avoidsHard (Ω := Ω_e) hav_e)
+                  have hr0 := hkc_b.2 0 F (Finset.subset_sdiff.mpr ⟨hF, hFΦ⟩)
+                    (Env.RevealPayload.of_avoidsHard (Ω := Ω_e) hav_e)
                   simp only [Function.iterate_zero, id] at hk0 hr0
                   have hFh : ∀ a ∈ F, a ∉ Ω_b₀.hidden := fun a ha hh =>
                     hb_live a (hhid_b ▸ hh) (hlive_b a (hF ha))
@@ -1090,6 +1134,43 @@ theorem call_frozen_induction_step
                         (Place.read_at_output hplace_dest) hwrite_dest a ha)
                   rw [hK_b] at hfu
                   exact hfu.mono (hle_ret.trans (Env.hctx_le_of_anchors hfin_hid' hfin_anc))
+                /- the G-19 carry (`reports/bc3-inv-g19.md` §2.2): a set `Z` of the caller's live
+                   lifetimes rooting the caller's named bindings still roots them at the callee
+                   entry (the arguments only move values out, and the anchor pairs are kept), so
+                   the body's frozen-protection carry at depth `0` (`Env.FrzCarry`) roots them at
+                   the return; the restore keeps the initial lifetimes, the return the anchor
+                   pairs -/
+                have hPbI : ∀ {x : String} {u : Value},
+                    (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+                      CallerInitProt Γ Ω (Ω_dest.pushAnon v_dest) u := by
+                  intro x u hmem Z hZ hroot
+                  have hanc_e : ∀ q ∈ Ω.anchors, q ∈ Ω_e.anchors := fun q hq =>
+                    entry_anchors_mem hentrySubtype q (Env.anchors_mem_of_folds (fun f hf => by
+                      simpa only [hleninputs] using
+                        EvalOp.chain_folds_mem hlstart hchain ops.length le_rfl f hf) q hq)
+                  have hout0 : Env.OuterFrz Z 0 Ω_e := by
+                    intro y v hm
+                    rw [zero_add, Function.iterate_one, hf_e] at hm
+                    obtain ⟨u₀, hu₀, hsub⟩ :=
+                      EvalOp.chain_namedInitShrink hlstart hchain ops.length le_rfl hm
+                    exact (hroot y u₀ hu₀).mono hsub hanc_e
+                  have h0 := hkc_b.frz 0 Z hZ hout0
+                  have hmb : (.named x, u) ∈ Ω_b.outFrames.bindings := by
+                    rw [← hframes_r]
+                    exact Env.mem_bindings_of_mem_curFrame (Env.popFrame_named_mem hmem)
+                  obtain ⟨r, w, hm, hew, hr'⟩ := hkept_b x u hmb
+                  have hin : u.initLfts ⊆ r.initLfts := by
+                    rw [← Value.initLfts_eraseTypes r, ← hew, Value.initLfts_eraseTypes]
+                    rcases hr' with rfl | rfl
+                    · exact subset_rfl
+                    · rw [Value.initLfts_strictView]
+                  exact Env.InitRootedAt.mono
+                    (h0 x r (by simpa only [zero_add, Function.iterate_one] using hm)) hin
+                    fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)
+                have hPb : ∀ {x : String} {u : Value},
+                    (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+                      CallerFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u :=
+                  fun hmem => ⟨hPbF hmem, hPbI hmem⟩
                 intro x u' hmem
                 exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hvis_dest
                   hPv hPb hmem
@@ -1097,5 +1178,14 @@ theorem call_frozen_induction_step
       | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
       | callPtr he =>
           cases he
+
+/-- The call interface without the G-19 carry (used by the plain Eval-Call simulation,
+    `call_simulation`). -/
+theorem call_frozen_induction_step
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (hD : D.WellFormed)
+    (hbchk : D.BorrowChecks) :
+    CallFrozenInductionStep D Δ Γ₀ :=
+  CallFrozenInductionStepProt.weak (call_frozen_induction_step_prot hD hbchk)
 
 end BorrowCheck.LLBCA.Call

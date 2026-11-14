@@ -1,10 +1,14 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KitSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeldLanded
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
 
 @[expose] public section
 
@@ -200,6 +204,104 @@ private theorem consAnonList_popFrame (held : List Value) (Ω : Env) :
       rw [ih]
       rfl
 
+/-- **`popFrame` drops no value** (I-CHAINCUT, `reports/bc3-inv-chaincut.md` §0): the hidden
+    list, the anchors and every anchor chain are unchanged. -/
+theorem popFrame_chain (Ω : Env) (α₀ : Lifetime) :
+    Ω.popFrame.hidden = Ω.hidden ∧ Ω.popFrame.anchors = Ω.anchors ∧
+      Env.chain Ω.popFrame α₀ = Env.chain Ω α₀ := by
+  have hv := popFrame_values Ω
+  have hh := hidden_of_values_eq hv
+  have ha := anchors_of_values_eq hv
+  exact ⟨hh, ha, Env.chain_congr hh ha α₀⟩
+
+/-- **`loans_landed` across `popFrame`** at a fixed `Γ`, with held values on top (I-CHAINCUT):
+    a named binding of the popped environment is named before at the same index (the callee's
+    bindings become anonymous), the current frame only grows, and the landing reads the
+    environment only through anchor chains, which are unchanged. -/
+theorem loansLanded_popFrame {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.LoansLanded D Γ (Env.consAnonList held Ω)) :
+    Env.LoansLanded D Γ (Env.consAnonList held Ω.popFrame) := by
+  rw [consAnonList_popFrame]
+  intro i x root P α₀ hb hl hc
+  obtain ⟨hh, -, hch⟩ := popFrame_chain (Env.consAnonList held Ω) α₀
+  have hc' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
+      ((Env.consAnonList held Ω).curFrame.bindings.length ≤ i ∧ α₀ ∉ Γ.frozen) := by
+    rcases hc with hc | ⟨hi, hf⟩
+    · exact .inl (hh ▸ hc)
+    · exact .inr ⟨(curFrame_length_le_popFrame _).trans hi, hf⟩
+  rcases h i x root P α₀ (popFrame_named_getElem? hb) hl hc' with
+    h₁ | h₁ | h₁ | ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
+  · exact .inl h₁
+  · exact .inr (.inl h₁)
+  · exact .inr (.inr (.inl h₁))
+  · refine .inr (.inr (.inr ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩))
+    rw [hch]
+    exact hη
+
+/-- **`held_loans_landed` across `popFrame`**: the held values are unchanged, and so are the
+    hidden lifetimes and anchor pairs the landing reads. -/
+theorem heldLoansLanded_popFrame {D : BC.DeclCtx} {held : List Value} {Ω : Env}
+    (h : Env.HeldLoansLanded D held Ω) : Env.HeldLoansLanded D held Ω.popFrame := by
+  have hv := popFrame_values (Env.consAnonList held Ω)
+  rw [← consAnonList_popFrame] at hv
+  refine Env.HeldLoansLanded.of_landed (E := Env.consAnonList held Ω)
+    (fun a => by rw [hidden_of_values_eq hv]) (fun p hp => by rwa [anchors_of_values_eq hv])
+    fun k v P α₀ hk hl hα => h k v P α₀ hk hl hα
+
+/-- **`promise_landed` across `popFrame`** (K11″ K-KIT): the named bindings stay at their
+    indices, outside the current frame if they were, and the hidden lifetimes and anchor chains
+    are kept. -/
+theorem promiseLanded_popFrame {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.PromiseLandedInv D Γ (Env.consAnonList held Ω)) :
+    Env.PromiseLandedInv D Γ (Env.consAnonList held Ω.popFrame) := by
+  rw [consAnonList_popFrame]
+  refine h.of_named (fun i x root hb => ⟨i, popFrame_named_getElem? hb,
+    fun hi => (curFrame_length_le_popFrame _).trans hi⟩) (fun a ha => ?_) fun a => ?_
+  · rwa [(popFrame_chain (Env.consAnonList held Ω) a).1] at ha
+  · rw [(popFrame_chain (Env.consAnonList held Ω) a).2.2]
+
+/-- **`held_promise_landed` across `popFrame`**: the held values are unchanged, and so are the
+    hidden lifetimes and anchor chains the promise reads. -/
+theorem heldPromiseLanded_popFrame {D : BC.DeclCtx} {held : List Value} {Ω : Env}
+    (h : Env.HeldPromiseLanded D held Ω) : Env.HeldPromiseLanded D held Ω.popFrame := by
+  intro k v S ℓ α₀ α τ_p_0 τ_p w X a hk hr hsub hexp hl ha
+  have hc := popFrame_chain (Env.consAnonList held Ω) a
+  rw [consAnonList_popFrame] at hsub ha ⊢
+  rw [hc.1] at hsub ha
+  exact (h k v S ℓ α₀ α τ_p_0 τ_p w X a hk hr hsub hexp hl ha).of_chain (by rw [hc.2.2])
+
+private theorem anchors_mono_pop {Ω Ω' : Env} (h : ∀ p ∈ Ω.bindings, p ∈ Ω'.bindings)
+    {a : Lifetime × Lifetime} (ha : a ∈ Ω.anchors) : a ∈ Ω'.anchors := by
+  simp only [Env.anchors, Env.folds, List.mem_flatMap] at ha ⊢
+  obtain ⟨f, ⟨p, hp, hf⟩, ha⟩ := ha
+  exact ⟨f, ⟨p, h p hp, hf⟩, ha⟩
+
+private theorem hidden_mono_pop {Ω Ω' : Env} (h : ∀ p ∈ Ω.bindings, p ∈ Ω'.bindings)
+    {x : Lifetime} (hx : x ∈ Ω.hidden) : x ∈ Ω'.hidden := by
+  simp only [Env.hidden, List.mem_flatMap] at hx ⊢
+  obtain ⟨p, hp, hx⟩ := hx
+  exact ⟨p, h p hp, hx⟩
+
+/-- Chains only grow when bindings are added (I-CHAINCUT `InvCC.chain_mono`). -/
+theorem chain_mono_pop {Ω Ω' : Env} (h : ∀ p ∈ Ω.bindings, p ∈ Ω'.bindings) (α₀ : Lifetime) :
+    Env.chain Ω α₀ ⊆ Env.chain Ω' α₀ := by
+  intro ζ hζ
+  rw [Env.mem_chain] at hζ ⊢
+  induction hζ with
+  | single hab => exact .single ⟨anchors_mono_pop h hab.1, hidden_mono_pop h hab.2⟩
+  | tail _ hab ih => exact .tail ih ⟨anchors_mono_pop h hab.1, hidden_mono_pop h hab.2⟩
+
+/-- **The chain an outer loan's landing reads inside the callee is included in the chain of the
+    popped environment** (I-CHAINCUT): `Env.OuterLoansLandedD` at depth 1 reads it in
+    `Ω.outFrames`, whose bindings all remain after the pop. -/
+theorem chain_outFrames_sub_popFrame (Ω : Env) (α₀ : Lifetime) :
+    Env.chain Ω.outFrames α₀ ⊆ Env.chain Ω.popFrame α₀ := by
+  rw [(popFrame_chain Ω α₀).2.2]
+  refine chain_mono_pop (fun p hp => ?_) α₀
+  rw [Env.outFrames_bindings] at hp
+  rw [Env.bindings_eq_curFrame_append]
+  exact List.mem_append_right _ hp
+
 /-- Equality of the complete physical value list preserves every environment
     obligation, including symbolic agreement in hidden and held values. -/
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -332,6 +434,47 @@ private theorem Env.InsideFoldedHidingChain.of_prefixReads {Ω Ω' : Env} {π π
   exact ⟨⟨π'.pos, Q'⟩, e', S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, hprojs', hr',
     hη.imp_right fun ⟨η, hm, hc⟩ => ⟨η, hm, hC η hc⟩⟩
 
+/-- **The E2 family across the frame pop** (R2c, w1; route K at a fixed context `Γ`). The pop keeps
+    every position, value, hidden lifetime and anchor; it only merges the exiting frame into the
+    frame below (the callee's named bindings become anonymous). `dead_forms_outer` and
+    `pinned_dead_forms` move as they are (an outside subject of the target is an outside subject
+    of the source). (`unfit_frozen` is derived, `Env.SimInvariant.unfitFrozen`: the former residue
+    R-POP-UF is gone; `dead_forms` is derived too, `Env.SimInvariant.deadForms`: the former residue
+    R-POP-DF is gone.) -/
+theorem popFrame_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω)
+    (hkT : Env.SimKitB D Δ Γ (Env.consAnonList held Ω.popFrame)) :
+    Env.SimKitH D Δ Γ held Ω.popFrame := by
+  have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
+      (Env.consAnonList held Ω).bindings.map Prod.snd := by
+    clear h hkT
+    induction held with
+    | nil => exact popFrame_values Ω
+    | cons v held ih => exact congrArg (v :: ·) ih
+  have hhid := hidden_of_values_eq hv
+  have hanc := anchors_of_values_eq hv
+  have hW : Env.hctx Γ (Env.consAnonList held Ω.popFrame) = Env.hctx Γ (Env.consAnonList held Ω) :=
+    Env.hctx_congr (fun _ => by rw [hhid]) (fun _ => by rw [hanc])
+  have hfrz : Env.frz Γ (Env.consAnonList held Ω.popFrame) =
+      Env.frz Γ (Env.consAnonList held Ω) := by
+    unfold Env.frz
+    exact Env.prot_congr (Γ := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩)
+      (Γ' := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩) rfl hhid hanc
+  have hout : ∀ {π : Path}, (Env.consAnonList held Ω.popFrame).OutsideCurFrame π →
+      (Env.consAnonList held Ω).OutsideCurFrame π := fun ho => by
+    rw [consAnonList_popFrame] at ho
+    exact (curFrame_length_le_popFrame _).trans ho
+  have hIF : ∀ {π : Path} {α₀ : Lifetime},
+      ¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHidingChain π α₀ →
+      ¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀ := fun hn hi =>
+    hn (Env.InsideFoldedHidingChain.of_prefixReads
+      (fun Q e S _ _ _ _ _ _ _ _ hQ hrQ => ⟨Q, e, S, hQ, (read_of_values_eq hv).mpr hrQ⟩)
+      (fun η hη => by simpa only [Env.chain_congr hhid hanc] using hη) hi)
+  refine ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter ?_⟩
+  intro π_b ℓ α₀ τ_p_0 τ_p w hr hx ho
+  rw [hW, hfrz]
+  exact h.deadFormsOuter π_b ℓ α₀ τ_p_0 τ_p w ((read_of_values_eq hv).mp hr) (hIF hx) (hout ho)
+
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
 theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -389,10 +532,11 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π₀, hr₀, rfl⟩ := hbw (by simp [Value.loans]) hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ _ hr₀
-    refine ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, ?_, ?_⟩ <;>
-      simp only [hW]
-    · exact hsub
-    · exact hty
+    refine ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, ?_, ?_⟩
+    · simp only [hW]
+      exact hsub
+    · simp only [hW]
+      exact hty
   have hP : Env.prot Γ (Env.consAnonList held Ω.popFrame) =
       Env.prot Γ (Env.consAnonList held Ω) :=
     Env.prot_congr rfl hhid (anchors_of_values_eq hv)
@@ -403,18 +547,18 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           Env.prot Γ (Env.consAnonList held Ω.popFrame) ∨
         ((Env.consAnonList held Ω.popFrame).OutsideCurFrame π ∧
           α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω.popFrame).hidden.toFinset)) →
-      (α = none ∨ ¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHidingChain π α₀) →
+      (¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHidingChain π α₀) →
       (α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \ Env.prot Γ (Env.consAnonList held Ω) ∨
         ((Env.consAnonList held Ω).OutsideCurFrame π ∧
           α₀ ∉ Γ.frozen ∪ (Env.consAnonList held Ω).hidden.toFinset)) ∧
-      (α = none ∨ ¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀) := by
+      (¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀) := by
     intro π ℓ α₀ α τ_p_0 τ_p w hr hcond hfold
     rw [hP, hhid] at hcond
     have hout : (Env.consAnonList held Ω.popFrame).OutsideCurFrame π →
         (Env.consAnonList held Ω).OutsideCurFrame π := fun ho => by
       rw [consAnonList_popFrame] at ho
       exact (curFrame_length_le_popFrame _).trans ho
-    refine ⟨?_, hfold.imp_right fun hn hi => hn (Env.InsideFoldedHidingChain.of_prefixReads
+    refine ⟨?_, fun hi => hfold (Env.InsideFoldedHidingChain.of_prefixReads
         (fun Q e S _ _ _ _ _ _ _ _ hP hrQ => ⟨Q, e, S, hP, (read_of_values_eq hv).mpr hrQ⟩)
         (fun η hη => by simpa only [Env.chain_congr hhid (anchors_of_values_eq hv)] using hη) hi)⟩
     rcases hcond with hh | ⟨ho, hf⟩
@@ -514,28 +658,37 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     h.varFrozen.of_payloads_eq (by
       have := congrArg (List.map Call.varPayloads) hv
       simpa only [List.map_map, Function.comp_def] using this)
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf) ?_
-  refine ⟨⟨hw', by
-      simp only [hW]
-      exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
-    acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
-    fun x v hm => by
-      rw [Env.prot_congr rfl (hidden_of_values_eq hv) (anchors_of_values_eq hv), hhid]
-      exact h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
-    h.outerRevealedCovered.of_outFrames_hctx (fun q hq => by
-      rw [Env.outFrames_consAnonList] at hq ⊢
-      exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])
-      (id (Env.hctx_congr (fun _ => by rw [hhid])
-        (fun _ => by rw [anchors_of_values_eq hv]))),
-    h.anchorsContained.of_subset (fun a => by rw [hhid])
-      (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals,
-      h.hiddenPinned2.of_named (fun x v hm => .inl (hnamed x v hm)) (fun a ha => by rwa [hhid] at ha)
-        (fun a ha => by rwa [hhid]) (fun p hp => by rwa [anchors_of_values_eq hv]) subset_rfl,
-      h.anchorsAcyclic.of_anchors fun p hp => by rwa [anchors_of_values_eq hv] at hp,
-      Env.FrozenKillSteps2W.ofReal hfks2⟩
-  exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
-    (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
-      (fun _ => by rw [anchors_of_values_eq hv])))
+  have hp2T : Env.HiddenPinned2W Γ (Env.consAnonList held Ω.popFrame) :=
+    h.hiddenPinned2.of_named (fun x v hm => .inl (hnamed x v hm)) (fun a ha => by rwa [hhid] at ha)
+      (fun a ha => by rwa [hhid]) (fun p hp => by rwa [anchors_of_values_eq hv]) subset_rfl
+  have hkT : Env.SimKitB D Δ Γ (Env.consAnonList held Ω.popFrame) :=
+    h.kitB.of_values_eq hv (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv])
+  have hpre : Env.SimInvariant.PreFlip D Δ Γ held Ω.popFrame := by
+    refine ⟨⟨hw', by
+        simp only [hW]
+        exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
+      acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
+      fun x v hm => by
+        rw [Env.prot_congr rfl (hidden_of_values_eq hv) (anchors_of_values_eq hv), hhid]
+        exact h.hiddenPinned x v (hnamed x v hm), hpl, hfks,
+      h.outerRevealedCovered.of_outFrames_hctx (fun q hq => by
+        rw [Env.outFrames_consAnonList] at hq ⊢
+        exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])
+        (id (Env.hctx_congr (fun _ => by rw [hhid])
+          (fun _ => by rw [anchors_of_values_eq hv]))),
+      h.anchorsContained.of_subset (fun a => by rw [hhid])
+        (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals,
+        hp2T,
+        h.anchorsAcyclic.of_anchors fun p hp => by rwa [anchors_of_values_eq hv] at hp,
+        Env.FrozenKillSteps2W.ofReal hfks2⟩
+    exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
+        (fun _ => by rw [anchors_of_values_eq hv])))
+  exact hpre.toSimB hvf hkT (popFrame_e2_family h hkT)
+    (h.hiddenWfHeld.of_hidden (fun a ha => hhid ▸ ha) fun v hv _ ha => ⟨v, hv, ha⟩)
+    (hp3 := ⟨loansLanded_popFrame h.loansLanded, heldLoansLanded_popFrame h.heldLoansLanded⟩)
+    (hpl := ⟨promiseLanded_popFrame h.promiseLanded,
+      heldPromiseLanded_popFrame h.heldPromiseLanded⟩)
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

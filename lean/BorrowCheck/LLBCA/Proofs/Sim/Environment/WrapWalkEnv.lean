@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Spines
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
@@ -229,14 +230,6 @@ subtyping lifts through these with no BC side condition (Subtype-Box, Subtype-Tu
 Subtype-MutableBorrow with the same promise); the remaining obligation, the field typing of the
 folded container, is BC's `replace_botAt` (Round 47). -/
 
-/-- `P` crosses only boxes, tuples and mutable borrows of `v`. -/
-def Value.BoxBorrowAlong : Value → PathElems → Prop
-  | _, [] => True
-  | .box v, .deref :: P => v.BoxBorrowAlong P
-  | .mutBorrow _ _ _ _ _ v, .deref :: P => v.BoxBorrowAlong P
-  | .tuple vs, .field i :: P => ∃ v, vs[i]? = some v ∧ v.BoxBorrowAlong P
-  | _, _ :: _ => False
-
 /-- The enclosing-shared-loan index at the end of a box/tuple/borrow path (filtered at each
     mutable borrow, as in Subtype-MutableBorrow). -/
 noncomputable def Value.alphaBB (Γ : BC.LftCtx) : BC.LftSet → Value → PathElems → BC.LftSet
@@ -263,7 +256,10 @@ theorem Subtype.write_boxBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | e :: P, source, old, new, target, Α, Λ, hP, hr, hw, hΛ, hleaf => by
       cases source with
       | box v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefBox hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -274,7 +270,10 @@ theorem Subtype.write_boxBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
                 (by simpa [Value.alphaBB] using hleaf))
           | _ => simp_all
       | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefMutBorrow hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -307,7 +306,10 @@ theorem Subtype.write_boxBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
                     (fun j hj => subtype_set_fields hv hΛ hsub j hj)
               | _ => simp_all
           | _ => simp [Value.BoxBorrowAlong] at hP
-      | _ => cases e <;> simp [Value.BoxBorrowAlong] at hP
+      | _ =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.BoxBorrowAlong] at hP
 
 /-- **Layout compatibility through a box/tuple/borrow write**: a write of a node compatible with
     the old one keeps the BC layout. For a depth wrap (`new = ⊥(some c) τ_b`, `compat(c, τ_b)`)
@@ -325,7 +327,10 @@ theorem Compat.write_boxBorrow {D : BC.DeclCtx} :
   | e :: P, source, old, new, target, hP, hr, hw, hc => by
       cases source with
       | box v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefBox hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -335,7 +340,10 @@ theorem Compat.write_boxBorrow {D : BC.DeclCtx} :
               exact .box rfl rfl (Compat.write_boxBorrow P hP hrc hin hc)
           | _ => simp_all
       | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefMutBorrow hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -367,7 +375,10 @@ theorem Compat.write_boxBorrow {D : BC.DeclCtx} :
                     exact .refl rfl
               | _ => simp_all
           | _ => simp [Value.BoxBorrowAlong] at hP
-      | _ => cases e <;> simp [Value.BoxBorrowAlong] at hP
+      | _ =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.BoxBorrowAlong] at hP
 
 /-- The leaf of a depth wrap is compatible with the wrapped node. -/
 theorem Compat.bot_wrap {D : BC.DeclCtx} {c : Value} {τ_b : BC.Value}
@@ -407,7 +418,10 @@ theorem Write.toBC_replaceAt :
   | e :: P, source, old, new, target, hP, hr, hw => by
       cases source with
       | box v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefBox hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -417,7 +431,10 @@ theorem Write.toBC_replaceAt :
               exact .box (Write.toBC_replaceAt P hP hrc hin)
           | _ => simp_all
       | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at hP
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at hP
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at hP
           cases hw with
           | derefMutBorrow hv hp ho hin =>
               cases hv; cases hp; subst ho
@@ -440,7 +457,10 @@ theorem Write.toBC_replaceAt :
                   exact .tuple (by simp [hv]) (Write.toBC_replaceAt P hPv hrc hin)
               | _ => simp_all
           | _ => simp [Value.BoxBorrowAlong] at hP
-      | _ => cases e <;> simp [Value.BoxBorrowAlong] at hP
+      | _ =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.BoxBorrowAlong] at hP
 
 private theorem vwf_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool} :
@@ -512,14 +532,20 @@ theorem Value.WellFormed.replaceFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 theorem Value.alphaBB_eq_alphaAt {Γ : BC.LftCtx} :
     ∀ (P : PathElems) {v : Value} {Α : BC.LftSet}, v.BoxBorrowAlong P →
       Value.alphaBB Γ Α v P = Value.alphaAt Γ Α v P
-  | [], v, Α, _ => by cases v <;> simp [Value.alphaBB, Value.alphaAt]
+  | [], v, Α, _ => by cases v with | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse => simp [Value.alphaBB, Value.alphaAt]
   | e :: P, v, Α, h => by
       cases v with
       | box w =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at h
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at h
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at h
           simpa [Value.alphaBB, Value.alphaAt] using Value.alphaBB_eq_alphaAt P h
       | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
-          cases e <;> simp only [Value.BoxBorrowAlong] at h
+          cases e with
+          | loan | bot | var | cycle | field | ifThenElse => simp only [Value.BoxBorrowAlong] at h
+          | deref => ?_
+          simp only [Value.BoxBorrowAlong] at h
           simpa [Value.alphaBB, Value.alphaAt] using Value.alphaBB_eq_alphaAt P h
       | tuple vs =>
           cases e with
@@ -527,7 +553,10 @@ theorem Value.alphaBB_eq_alphaAt {Γ : BC.LftCtx} :
               obtain ⟨w, hw, hP⟩ := h
               simpa [Value.alphaBB, Value.alphaAt, hw] using Value.alphaBB_eq_alphaAt P hP
           | _ => simp [Value.BoxBorrowAlong] at h
-      | _ => cases e <;> simp [Value.BoxBorrowAlong] at h
+      | _ =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.BoxBorrowAlong] at h
 
 /-- The field facts of a folded value's local well-formedness, for any declaration of its type. -/
 theorem Value.WellFormed.foldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -593,7 +622,11 @@ theorem Read.of_botSome {c x : Value} {τ_b : BC.Value} {Q : PathElems}
   | nil => exact absurd (h.det (.base rfl rfl)) (hxb _ _)
   | cons e P =>
       obtain ⟨c', hc, hP⟩ := Read.cons_iff.mp h
-      cases e <;> simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot => ?_
+      simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact ⟨P, hP⟩
 
@@ -627,23 +660,6 @@ def Env.WrapStepAtDepth (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω
     Ω' = Ω.update i out
 
 /-! ### Congruence above a `toBC`-preserving change (v17.6 R6.2) -/
-
-/-- `P` crosses only boxes, tuples, mutable borrows, ADT fields (constructed or folded), fake,
-    shared, reserved (`res = true`) and activated loans, activated borrows and if-then-else nodes
-    of `v`: the spine of a wrap below folded values. -/
-def Value.FoldedSpineAlong : Value → PathElems → Prop
-  | _, [] => True
-  | .box v, .deref :: P => v.FoldedSpineAlong P
-  | .mutBorrow _ _ _ _ _ v, .deref :: P => v.FoldedSpineAlong P
-  | .tuple vs, .field i :: P => ∃ v, vs[i]? = some v ∧ v.FoldedSpineAlong P
-  | .adt _ _ _ _ _ vs _ _ _, .field i :: P => ∃ v, vs[i]? = some v ∧ v.FoldedSpineAlong P
-  | .fakeMutLoan _ v, .loan :: P => v.FoldedSpineAlong P
-  | .shrLoan _ _ _ v, .loan :: P => v.FoldedSpineAlong P
-  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: P => v.FoldedSpineAlong P
-  | .activatedResLoan _ _ _ _ _ v, .loan :: P => v.FoldedSpineAlong P
-  | .activatedResBorrow _ _ _ _ v, .loan :: P => v.FoldedSpineAlong P
-  | .ifThenElse _ _ v _ _, .ifThenElse :: P => v.FoldedSpineAlong P
-  | _, _ :: _ => False
 
 /-- **Congruence above a change that keeps the BC view** (`reports/bc3-hcs-design-v17.md` R6.2):
     an LLBCα subtyping at `P` whose two sides have the same BC view lifts through boxes, tuples,
@@ -1714,6 +1730,35 @@ def Env.WrapStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     CompatType D c τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i out
 
+/-- **The field re-check of a WRAP at depth**: the new field `f'` (the node `c` wrapped under
+    `⊥ τ_b`) is below `K`'s declared field type in `kill(Γ^Ω, ζ)`, by
+    `BC.Subtype.replace_botAt` (the computation of `Env.WrapStepAtDepthF.reorg`). -/
+theorem Env.wrapAtDepth_fieldRecheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hD : D.WellFormed) {root : Value} {Q : PathElems}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
+    (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Value} {f' : Value}
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hbot : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
+        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+          (.bot A) ∧
+        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hcA : BC.Compat D A (.bot τ_b)) :
+    ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+  intro T_d hT hk'
+  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
+  obtain ⟨-, htf⟩ := hfield T_d hT hk'
+  obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
+  exact BC.Subtype.replace_botAt hD htf ((hwff.weak hD).toBCWF) hwfτ
+    (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA
+
 /-- **One wrap at depth below folded values is a `Reorg-Subtype`** keeping the structural
     invariants and the BC view. -/
 theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -1753,12 +1798,9 @@ theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
         BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
         BC.Subtype D Δ.toBC (Γh.kill ζ) ΑK f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
     intro T_d hT hk'
-    obtain ⟨hcf, htf⟩ := hfield T_d hT hk'
-    obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
-    refine ⟨.trans (BC.Compat.symm
-      (Subtype.weak_compat (hsubf _ subset_rfl) hD (hwff.weak hD)).2) hcf, ?_⟩
-    exact BC.Subtype.replace_botAt hD htf ((hwff.weak hD).toBCWF) hwfτ
-      (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA
+    exact ⟨.trans (BC.Compat.symm
+      (Subtype.weak_compat (hsubf _ subset_rfl) hD (hwff.weak hD)).2) (hfield T_d hT hk').1,
+      Env.wrapAtDepth_fieldRecheck hD hk hwfK hP hrc hwP hbot hcA T_d hT hk'⟩
   obtain ⟨hwfK', hsubK⟩ := Value.WellFormed.replaceFoldedField (Λ := Ω.loanSet) hwfK hk hfty
     hwff' hsubf
   -- the root
@@ -1951,7 +1993,7 @@ theorem Value.childAt_mutBorrow_view {ℓ : LoanId} {α₀ : Lifetime} {α β : 
     {τ_p_0 τ_p : BC.Value} {w : Value} (e : PathElem) :
     (Value.mutBorrow ℓ α₀ β τ_p_0 τ_p w).childAt e = (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).childAt e := by
   cases e with
-  | _ => rfl
+  | deref | loan | bot | var | cycle | field | ifThenElse => rfl
 
 /-- A mutable borrow node whose current lifetime is set to `∅` keeps the links of the old one. -/
 theorem Value.mutBorrowLinked_norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -1983,7 +2025,9 @@ theorem Value.sharedBorrowLinked_norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     named binding `i`, the unanchored-or-not folded value `K` is read at `Q` along a folded spine;
     inside its field `k`, the mutable borrow at the loan spine `P` (`Value.LoanSpineAlong`) gets
     the current lifetime `∅` (Subtype-MutableBorrow, `LftGe α ∅`). The nodes on `P` with a hard
-    initial lifetime (reserved loans) have it frozen or hidden (P37 (b) of the walk). Crossing
+    initial lifetime (reserved loans) have it frozen or hidden (P37 (b) of the walk), in an outer
+    frame only (`reports/bc3-inv-fp1326-residues.md` item 2 (d2): P37 is consumed only by
+    `outer_revealed_covered`, which a current-frame step does not touch). Crossing
     an activated reserved borrow or loan (`act`) needs `α` dead (the re-check of its content
     against its stored type). The BC view of `K` (its header) is unchanged; the field re-check
     of the new field against `K`'s field type is the premise (R6.3 precision 1). -/
@@ -2002,8 +2046,8 @@ def Env.NormStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : 
     vs[k].LoanSpineAlong act P ∧ (act = true → BC.LftDead (Env.hctx Γ Ω) α) ∧
     Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
     Write vs[k] P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →

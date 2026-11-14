@@ -373,6 +373,12 @@ def Env.HiddenWf (Γ : LftCtx) (Ω : Env) : Prop :=
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
   ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsHidden
 
+/-- The third conjunct of `hidden_wf(Γ, Ω_H)` for the held values `H`: the hidden lifetimes of
+    `Ω_H` occur in no BC view of a held value outside its layout annotations
+    (`doc/Proofs/llbca.typ`, § Simulation of BC). -/
+def Env.HeldHiddenWf (held : List Value) (Ω : Env) : Prop :=
+  ∀ v ∈ held, (Env.consAnonList held Ω).hidden.toFinset ∩ v.toBC.lifetimes = ∅
+
 /-- `hidden_pinned(Γ, Ω)`: every hidden initial lifetime that BC sees in a named binding is
     protected, `Env.prot Γ Ω` (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned
     dependents*). -/

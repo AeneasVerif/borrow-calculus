@@ -97,7 +97,10 @@ theorem Value.mem_initLfts_cases {v : Value} {a : Lifetime} (h : a ∈ v.initLft
   | box v => exact .inr ⟨.deref, v, by simp [Value.visibleChildAt], h⟩
   | ifThenElse s b v τ_i_0 τ =>
       exact .inr ⟨.ifThenElse, v, by simp [Value.visibleChildAt], h⟩
-  | _ => exact .inl (by revert h; simp [Value.ownInitLfts, Value.initLfts])
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | activatedResLoan | cyclicResLoan | bot | fnPtr =>
+      exact .inl (by revert h; simp [Value.ownInitLfts, Value.initLfts])
 
 /-- **Decomposition of `init_lfts` along visible paths.** -/
 theorem Value.mem_initLfts_visible {a : Lifetime} :

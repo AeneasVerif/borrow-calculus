@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
@@ -60,6 +61,27 @@ private theorem conditionalFixture_read {b wrapped : Bool} {π : Path} {v : Valu
               exact Or.inl (conditional_leaf_read (by intro e; simp [Value.childAt]) hread)
       · exact Or.inr (Or.inl (conditional_leaf_read (by intro e; simp [Value.childAt]) hi))
       · exact Or.inr (Or.inr (Or.inl (conditional_leaf_read (by intro e; simp [Value.childAt]) hi)))
+
+/-- The invariant kit of the fixture: it reads no mutable borrow, pinned mutable borrow nor
+    `φ`-fold. -/
+private theorem conditionalFixture_kit (b wrapped : Bool) :
+    Env.SimKitH BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] (conditionalFixtureEnv b wrapped) := by
+  refine Env.SimKitH.of_noReads (fun hr => ?_) (fun hr => ?_) (fun hr => ?_)
+  · rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  · rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  · rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
 
 private theorem conditionalFixture_invariant (b wrapped : Bool) :
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
@@ -174,19 +196,79 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
             conditionalFixtureHead, Value.AllValidLifetimes]
   have hpin : Env.HiddenPinned .empty (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     intro x v hm
-    cases wrapped <;>
+    cases wrapped with
+    | false | true =>
       simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
         Env.bindings, Value.hidden]
   have hlinks : Env.PinnedLinks .empty .empty .empty
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
-    rcases conditionalFixture_read hr with h | h | h | h <;> cases h
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
   have hfks : Env.FrozenKillStepsV1 .empty .empty .empty
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
-    rcases conditionalFixture_read hr with h | h | h | h <;> cases h
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
-    rcases conditionalFixture_read hr with h | h | h | h <;> cases h) ?_
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  -- the fixture has no mutable borrow and no mutable loan: TU, `loans_landed`, F-OUT2, P2-K
+  have hnmb : ∀ π ℓ α₀ α τ_p_0 τ_p w,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    intro π ℓ α₀ α τ_p_0 τ_p w hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnml : ∀ π vis ℓ α₀ α τ_f τs,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π (.mutLoan vis ℓ α₀ α τ_f τs) := by
+    intro π vis ℓ α₀ α τ_f τs hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnvml : ∀ π α₀ α v τ_f τs,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π (.virtualMutLoan α₀ α v τ_f τs) := by
+    intro π α₀ α v τ_f τs hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hnrl : ∀ π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π
+        (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by
+    intro π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  have hncrl : ∀ π vis ℓ Α_c β₀ β τ_f τs v_c,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π
+        (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) := by
+    intro π vis ℓ Α_c β₀ β τ_f τs v_c hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
+  refine Env.SimInvariant.PreFlip.toSimH (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h)
+    (hkh := conditionalFixture_kit b wrapped)
+    (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
+    (hpl := Env.SimKitPL.of_noMutBorrow hnmb)
+    (hks := Env.SimKitKS.of_noMutBorrow hnmb) ?_
   refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,
     fun x root Q₀ e R y c u hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem,
@@ -196,17 +278,24 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
           (BC.Binder.anon, Value.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)] := hm
       simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm'
       rcases hm' with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
-      · cases wrapped <;> simp [conditionalFixtureHead, Value.AnchorsContained]
+      · cases wrapped with | false | true => simp [conditionalFixtureHead, Value.AnchorsContained]
       · trivial
       · trivial,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
-      rcases conditionalFixture_read hr with h | h | h | h <;> cases h),
+      rcases conditionalFixture_read hr with h | h | h | h
+      · cases h
+      · cases h
+      · cases h
+      · cases h),
     Env.AnchorsAcyclicW.ofReal (Env.AnchorsAcyclic.of_hidden_nil (by
-      cases wrapped <;>
-        simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
+      cases wrapped with | false | true => simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
           Env.bindings, Value.hidden])),
     Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.of_noMutBorrow fun hr => by
-      rcases conditionalFixture_read hr with h | h | h | h <;> cases h)⟩
+      rcases conditionalFixture_read hr with h | h | h | h
+      · cases h
+      · cases h
+      · cases h
+      · cases h)⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
@@ -317,8 +406,10 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
   have hstep : DirectReorg BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b false) BC.LftCtx.empty (conditionalFixtureEnv b true) := by
     cases b with
-    | false => exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
-    | true => exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
+    | false =>
+        exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
+    | true =>
+        exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
   have ha (k : BC.Capa) : BC.EnvAccess BC.LftCtx.empty
       ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
@@ -344,8 +435,10 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     rw [hsymbols]
     decide
   · cases b with
-    | false => exact .addIfThenElseFalse (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
-    | true => exact .addIfThenElseTrue (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
+    | false =>
+        exact .addIfThenElseFalse (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
+    | true =>
+        exact .addIfThenElseTrue (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
   · cases b with
     | false | true =>
         simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbols, Env.toBC,

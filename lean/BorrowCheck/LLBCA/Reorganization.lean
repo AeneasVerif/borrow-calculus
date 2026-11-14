@@ -198,33 +198,6 @@ def Env.PinnedLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : 
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ τ_p τ_f ∧
       HasType D Δ (Env.hctx Γ Ω) ∅ v_c τ_f
 
-/-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)`: a mutable borrow at a path that is not visible, whose
-    initial lifetime is hidden and not protected (`Env.prot`), or lies outside the current frame
-    and is neither frozen nor hidden, keeps its kill-step; a dead one keeps it with its initial
-    lifetime live, and so do a live one that becomes visible when a folded value not hiding its
-    initial lifetime is unfolded and a live one with a hidden initial lifetime at a revealable
-    path; a live one inside a folded value hiding its initial lifetime or a lifetime of its anchor
-    chain (`Env.chain`) is exempt. A live one outside the current frame whose initial lifetime is
-    not hidden and whose current lifetime or initial lifetime is not frozen keeps its kill-step at
-    its current lifetime (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen
-    kill-steps*). -/
-@[typst "pfrozenkillsteps" [true, true, true, true] false]
-def Env.FrozenKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
-      (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
-      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
-    (α = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀) →
-    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ ∨
-        (α₀ ∈ Ω.hidden.toFinset ∧ Ω.RevealablePath π_b) →
-      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
-
 abbrev Values.noLifetimeFor
     (Γ : LftCtx) (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.noLifetimeFor Γ
@@ -689,22 +662,50 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
   EnvSubtypeAux D Δ (Env.hctx Γ Ω) Ω.loanSet Ω.elems Ω'.elems
 
 /-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
-    declaration, at lifetime arguments that are not dead and with endable
-    forget-selected arguments (`doc/Proofs/llbca.typ`, § Reorganizations). The
-    declaration's lifetime context `lifetimes ∪ lifetimeConstraints` is
-    `T_d.lftCtx hc`, which needs the consistency proof `hc`. -/
+    declaration, or in the context of one of its constructors (the field types of a folded
+    value), at lifetime arguments that are not dead and with endable forget-selected arguments
+    (`doc/Proofs/llbca.typ`, § Reorganizations). The context may be extended by fresh lifetimes
+    `gs`, added in turn below its live lifetimes (`LftCtx.freshBelow`), instantiated by lifetimes
+    `δs` that are not dead (the existential lifetimes of nested folded values); the binders are
+    then extended by `gs` (an invariant variance, unobserved by `substDecl`). The declaration's
+    lifetime context `lifetimes ∪ lifetimeConstraints` is `T_d.lftCtx hc`, and the constructor's
+    `lifetimes ∪ C_n.exists ∪ lifetimeConstraints` is `T_d.ctorLftCtx n hc`, which need the
+    consistency proof `hc`. -/
 @[typst "pinstforgettable" [true, true, true, true] false]
 def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Value) : Prop :=
-  ∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Value) (Α_d : BC.LftSet) (inside : Bool)
-    (αs : List (Option Lifetime)) (τs : List BC.Value),
+  (∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Value) (Α_d : BC.LftSet) (inside : Bool)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) (gs δs : List Lifetime),
     D.HasTypeDecl T T_d ∧
     T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    gs.length = δs.length ∧
+    gs.Nodup ∧ (∀ m (hm : m < gs.length), gs[m] ∉ T_d.boundLifetimes) ∧
     (∃ hc : T_d.Consistent,
-      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d) ∧
+      BC.Forgettable D T_d.tyVarCtx (gs.foldl LftCtx.freshBelow (T_d.lftCtx hc)) Α_d inside τ_d) ∧
     (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+    (∀ m (hm : m < δs.length), ¬ LftDead Γ (some δs[m])) ∧
     (∀ j (hj : j < τs.length), T_d.forgetClause j = true →
       BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
-    τ = τ_d.substDecl T_d (αs.map BC.LftVar.ofOpt) τs
+    τ = τ_d.substDecl { T_d with lifetimes := T_d.lifetimes ++ gs.map (⟨·, .invariant⟩) }
+      ((αs ++ δs.map some).map BC.LftVar.ofOpt) τs) ∨
+  (∃ (T : String) (T_d : BC.TypeDecl) (n : Nat) (τ_d : BC.Value) (Α_d : BC.LftSet)
+    (inside : Bool) (αs : List (Option Lifetime)) (τs : List BC.Value) (γs gs δs : List Lifetime),
+    D.HasTypeDecl T T_d ∧
+    T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    (T_d.ctorExists n).length = γs.length ∧ gs.length = δs.length ∧
+    gs.Nodup ∧
+      (∀ m (hm : m < gs.length), gs[m] ∉ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset) ∧
+    (∃ hc : T_d.Consistent,
+      BC.Forgettable D T_d.tyVarCtx (gs.foldl LftCtx.freshBelow (T_d.ctorLftCtx n hc)) Α_d
+        inside τ_d) ∧
+    (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+    (∀ l (hl : l < γs.length), ¬ LftDead Γ (some γs[l])) ∧
+    (∀ m (hm : m < δs.length), ¬ LftDead Γ (some δs[m])) ∧
+    (∀ j (hj : j < τs.length), T_d.forgetClause j = true →
+      BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
+    τ = τ_d.substDecl
+      { T_d.ctorBinders n with
+        lifetimes := (T_d.ctorBinders n).lifetimes ++ gs.map (⟨·, .invariant⟩) }
+      ((αs ++ γs.map some ++ δs.map some).map BC.LftVar.ofOpt) τs)
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable, forgettable or
     instantiated forgettable supertype, forgettable at `inside = true` as in the

@@ -302,9 +302,9 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | cyclicMutBorrow hv ht hf =>
+      | cyclicMutBorrow hv ht hi =>
           cases hv
-          exact .cyclicMutBorrow rfl ht hf
+          exact .cyclicMutBorrow rfl ht (ih (hread.after_child rfl) hi hsw.2.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
@@ -313,9 +313,9 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | pinnedMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | pinnedMutBorrow hv ht hf =>
+      | pinnedMutBorrow hv ht hi =>
           cases hv
-          exact .pinnedMutBorrow rfl ht hf
+          exact .pinnedMutBorrow rfl ht (ih (hread.after_child rfl) hi hsw.2.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv

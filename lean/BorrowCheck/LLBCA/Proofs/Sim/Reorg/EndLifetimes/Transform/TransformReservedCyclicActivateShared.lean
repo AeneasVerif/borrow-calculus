@@ -51,41 +51,6 @@ private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β�
   · exact (hnl he.symm).elim
   · exact ⟨R, hread⟩
 
-/-- A write leaves the descent index along its own path unchanged: every node above
-    the written subtree is rebuilt with the same head. -/
-private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {w new out : Value} {P : PathElems} (hwrite : Write w P new out) :
-    Value.alphaAt Γ Α out P = Value.alphaAt Γ Α w P := by
-  induction hwrite generalizing Α with
-  | base hP _ => subst hP; rfl
-  | ifThenElse hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
-  | resLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
-  | activatedResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
-  | activatedResBorrow hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
-  | cyclicResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
-  | var hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | derefBox hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | derefMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | cyclicMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | pinnedMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | virtualMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | fakeMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | bot hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | shrLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | @fieldTuple _ _ _ vi vi' vs i _ _ hv hlookup hP hout _ ih =>
-      subst hv; subst hP; subst hout
-      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
-      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
-      simp only [Value.alphaAt, hlookup, hset]
-      exact ih
-  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs _ _ _ i _ _
-      hv hlookup hP hout _ ih =>
-      subst hv; subst hP; subst hout
-      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
-      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
-      simp only [Value.alphaAt, hlookup, hset]
-      exact ih
-
 section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -185,10 +150,9 @@ theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
-    (hforget : Forgettable D Δ Γ ∅ true current)
+    (hforgetCut : Forgettable D Δ Γ ∅ true cut)
     (hnosb : Ω.NoHardShrBorrow Γ)
-    {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv)
-    (hcl' : Env.hctx Γ Ω' = Γ) (hcutAD : cut.AnchorsDead Γ) :
+    (hcl' : Env.hctx Γ Ω' = Γ) :
     Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
@@ -201,7 +165,7 @@ theorem Env.activateCyclic_wellFormed
   have hcutHL : cut.HiddenLive Γ := fun η hη => by
     rcases hcut.hidden_subset η hη with h | h
     · exact Env.live_of_hctx_eq hcl (hloan.hidden_subset η h)
-    · cases res_b <;> simp [Value.hidden] at h
+    · cases res_b with | false | true => simp [Value.hidden] at h
   have hwBorrow := hwCurrent.read_at hborrow
   have hlocalCut : Value.SharedTransform D Δ Γ
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
@@ -226,7 +190,6 @@ theorem Env.activateCyclic_wellFormed
           · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
-  have hforgetCut := transportForgettableBackward (hanc := hcutAD) (hHL := hcutHL) hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -236,8 +199,10 @@ theorem Env.activateCyclic_wellFormed
     cases res with
     | false =>
         cases vis with
-        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationCyclicResLoan_toBC]
-        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationCyclicResLoan_toBC]
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationCyclicResLoan_toBC]
+        | true =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationCyclicResLoan_toBC]
     | true => simp only [↓reduceIte, Value.toBC, hto]
   have hlocalRoot : Value.SharedTransform D Δ Γ
       (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
@@ -248,8 +213,13 @@ theorem Env.activateCyclic_wellFormed
       (hHLt := by
         intro η hη
         apply hcutHL η
-        cases res <;> cases vis <;> cases β_l <;>
-          simpa [Value.hidden, Value.activationCyclicResLoan, Value.reservedFutureView] using hη)
+        cases res with
+        | false | true =>
+          cases vis with
+          | false | true =>
+            cases β_l with
+            | none | some =>
+              simpa [Value.hidden, Value.activationCyclicResLoan, Value.reservedFutureView] using hη)
     intro Γ' b t hΓ hle hm
     cases res with
     | false => exact .activationCyclicResLoan hle hm
@@ -263,7 +233,8 @@ theorem Env.activateCyclic_wellFormed
     · exact ⟨Q, w, hs, ha⟩
     · have hm := Read.returnObservations hi (ReturnObservation.mem_head ha)
       cases res_b with
-      | false => simp only [Bool.false_eq_true, if_false, Value.returnObservations, List.not_mem_nil] at hm
+      | false =>
+          simp only [Bool.false_eq_true, if_false, Value.returnObservations, List.not_mem_nil] at hm
       | true => simp only [if_true, Value.returnObservations, List.not_mem_nil] at hm
     · exact ⟨Q, old, hs, Write.returnObservation_head hi hn ha⟩
   have horigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω' ρ v → a.At v →

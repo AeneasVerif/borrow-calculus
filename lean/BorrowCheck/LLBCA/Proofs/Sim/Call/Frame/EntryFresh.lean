@@ -62,13 +62,18 @@ theorem Value.AvoidsHard.of_noHardPendingIn {Ξ : BC.LftCtx} {a : Lifetime} {v :
         subst hm
         exact ha hc.1
     | resLoan res =>
-        cases res <;> simp only [Value.hardInitLfts, Finset.mem_singleton, Finset.mem_insert,
-          if_true, Bool.false_eq_true, if_false] at hm
-        · subst hm
-          exact ha hc.2.1
-        · rcases hm with rfl | rfl
-          · exact ha hc.1
-          · exact ha hc.2.1
+        cases res with
+        | false =>
+            simp only [Value.hardInitLfts, Finset.mem_singleton, Bool.false_eq_true, if_false]
+              at hm
+            subst hm
+            exact ha hc.2.1
+        | true =>
+            simp only [Value.hardInitLfts, Finset.mem_singleton, Finset.mem_insert, if_true]
+              at hm
+            rcases hm with rfl | rfl
+            · exact ha hc.1
+            · exact ha hc.2.1
     | resBorrow =>
         simp only [Value.hardInitLfts, Finset.mem_insert, Finset.mem_singleton] at hm
         rcases hm with rfl | rfl
@@ -123,13 +128,16 @@ theorem Copy.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : L
       subst hv₀ hv'
       refine Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
         fun e c hc => ?_
-      cases e <;> simp [Value.childAt] at hc
-      subst hc
-      exact ih (hv.child (e := .var) rfl)
+      cases e with
+      | var =>
+          simp [Value.childAt] at hc
+          subst hc
+          exact ih (hv.child (e := .var) rfl)
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   | lit _ hv' | literalValue _ hv' | shrBorrow _ hv' | symbolicElim _ hv' | fnPtr _ hv' =>
       subst hv'
       exact Value.AvoidsHard.leaf ⟨by simp [Value.hardInitLfts], by simp⟩
-        fun e => by cases e <;> simp [Value.childAt]
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt]
   | tuple hv₀ hv' hlen _ ih =>
       subst hv₀ hv'
       refine Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
@@ -168,9 +176,12 @@ theorem Copy.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : L
       subst hv₀ hv'
       refine Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
         fun e c hc => ?_
-      cases e <;> simp [Value.childAt] at hc
-      subst hc
-      exact ih (hv.child (e := .ifThenElse) rfl)
+      cases e with
+      | ifThenElse =>
+          simp [Value.childAt] at hc
+          subst hc
+          exact ih (hv.child (e := .ifThenElse) rfl)
+      | deref | loan | cycle | bot | var | field => simp [Value.childAt] at hc
 
 /-- Proof-only: every binding of `Ω` avoids `a`. -/
 def Env.AvoidsHard (a : Lifetime) (Ω : Env) : Prop :=
@@ -248,7 +259,7 @@ theorem EvalOp.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a :
   | move _ hp _ _ hw =>
       obtain ⟨ρ, hr⟩ := hp.envRead
       exact ⟨hΩ.envRead hr, hΩ.write (Value.AvoidsHard.leaf
-        ⟨by simp [Value.hardInitLfts], by simp⟩ fun e => by cases e <;> simp [Value.childAt]) hw⟩
+        ⟨by simp [Value.hardInitLfts], by simp⟩ fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt]) hw⟩
   | copy _ hp hc hΩ' =>
       subst hΩ'
       obtain ⟨ρ, hr⟩ := hp.envRead
@@ -256,11 +267,11 @@ theorem EvalOp.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a :
   | lit _ hv hΩ' =>
       subst hv hΩ'
       exact ⟨Value.AvoidsHard.leaf ⟨by simp [Value.hardInitLfts], by simp⟩
-        fun e => by cases e <;> simp [Value.childAt], hΩ⟩
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt], hΩ⟩
   | literalValue _ hv hΩ' =>
       subst hv hΩ'
       exact ⟨Value.AvoidsHard.leaf ⟨by simp [Value.hardInitLfts], by simp⟩
-        fun e => by cases e <;> simp [Value.childAt], hΩ⟩
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt], hΩ⟩
   | @tuple Ω₀ _ v₀ Ω₁ ops vs Ωs _ hv henvs h0 hlast hvalues _ ih =>
       obtain ⟨hvs, hΩ₁⟩ := EvalOp.avoidsHard_seq henvs h0 hvalues ih hΩ
       subst hv

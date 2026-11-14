@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotSpine
 
 @[expose] public section
 
@@ -496,7 +497,8 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       (Ω.update i (v.cyclicSnapshot bases false ∅)) := .base hlook (.base rfl rfl) rfl
   have hinit : (v.cyclicSnapshot bases false ∅).initLfts ⊆ v.initLfts := fun a ha => by
     rwa [Value.cyclicSnapshot_initLfts] at ha
-  refine ⟨.cyclic hlook hr hcheck hpairs' hob hinit hwrite, ?_⟩
+  refine ⟨.cyclic hlook hr hcheck hpairs' hob hinit hwrite
+    (Value.cyclicSnapshot_spineFixed bases ∅ v), ?_⟩
   exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hob hinit
     hwrite
 

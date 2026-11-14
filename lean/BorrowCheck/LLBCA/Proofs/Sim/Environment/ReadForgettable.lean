@@ -26,11 +26,11 @@ theorem Forgettable.to_inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   induction h with
   | var hv hconstraint => exact .var hv hconstraint
   | lit hv => exact .lit hv
-  | deadMutBorrow hv hbc => exact .deadMutBorrow hv (bcForgettable_to_inside_true hbc)
+  | deadMutBorrow hv hsub => exact .deadMutBorrow hv hsub
   | mutLoan hv hbc => exact .mutLoan hv (bcForgettable_to_inside_true hbc)
   | cyclicMutLoan hv hbc => exact .cyclicMutLoan hv (bcForgettable_to_inside_true hbc)
-  | cyclicMutBorrow hv hsub hbc => exact .cyclicMutBorrow hv hsub hbc
-  | pinnedMutBorrow hv hsub hbc => exact .pinnedMutBorrow hv hsub hbc
+  | cyclicMutBorrow hv hsub hc _ => exact .cyclicMutBorrow hv hsub hc
+  | pinnedMutBorrow hv hsub hc _ => exact .pinnedMutBorrow hv hsub hc
   | virtualMutLoan hv hbc _ ih =>
       subst hv
       exact .virtualMutLoan rfl (bcForgettable_to_inside_true hbc) ih
@@ -46,7 +46,7 @@ theorem Forgettable.to_inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | resBorrow hv hf => exact .resBorrow hv (bcForgettable_to_inside_true hf)
   | activatedResLoan hv hf _ ih =>
       subst hv
-      exact .activatedResLoan rfl (bcForgettable_to_inside_true hf) ih
+      exact .activatedResLoan rfl hf ih
   | activatedResBorrow hv hf _ ih =>
       subst hv
       exact .activatedResBorrow rfl (bcForgettable_to_inside_true hf) ih

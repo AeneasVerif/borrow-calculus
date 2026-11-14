@@ -492,11 +492,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC
       | ifThenElse he | fnPtr he =>
           cases he
       | activatedResLoan he hb hc =>
+          -- only the future view changes; Forgettable-ActivatedReservedLoan does not read it
           cases he
-          exact .activatedResLoan rfl (BC.Forgettable.of_subtype
-            (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-              (.refl rfl)
-              (hf'.le Δ.toBC hD (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1 _ _)) hb) hc
+          exact .activatedResLoan rfl hb hc
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro Γ' Α Α' allow inside Γv hwd hvd hws hHL hf
@@ -1117,46 +1115,9 @@ theorem Value.cyclicSnapshot_frozen_forgettable_at
       have hfl := Value.cyclicSnapshot_frozen_forgettable_at hidden hD hv.2.2.1 hw.2.2.1
         (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .loan) rfl)) hfr.2.2.1 hΓf hHL hf
-      refine .activatedResLoan rfl ?_ hfl
-      cases hidden with
-      | false => exact htype
-      | true =>
-          cases β with
-          | some β => exact htype
-          | none =>
-              have hbw := hv.toBC.toWF hv.toBC_closed
-              simp only [Value.toBC] at hbw
-              have hh := htype.forgetHead hD hbw
-              simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hh
-              have he := hb.erase Α (l.cyclicSnapshot bases true Α).toBC f
-              have hlw := (hw.2.2.1.weak hD).toBCWF
-              have hfe : BC.Forgettable D Δ.toBC Γ_f Α_f inside
-                  (bases.erase Α (l.cyclicSnapshot bases true Α).toBC f) := by
-                cases inside with
-                | true =>
-                    /- At `inside = true` the index is inert, so the reserved loan's typing at
-                       the snapshot index `Α` serves: `erase ≤ snapshot(l) ≤ l ≤ mut_loan ∅ f`,
-                       and `mut_loan ∅ f` is forgettable from the head's `f`. -/
-                    have hbl := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
-                    have hrel := l.cyclicSnapshot_repr_of true hD hv.2.2.1 hw.2.2.1 hbl
-                      (hs.mono (Value.sizeOf_childAt (e := .loan) rfl))
-                    have hlsub : BC.Subtype D Δ.toBC bases.ctx Α
-                        (l.cyclicSnapshot bases true Α).toBC l.toBC :=
-                      hrel.toBC_subtype (hs.child (e := .loan) rfl hv.2.2.1 hbl true).1
-                        (hv.2.2.1.weak hD)
-                    have hchain := BC.Subtype.trans (he.le hD hlw _ _)
-                      (BC.Subtype.trans hlsub hv.2.2.2)
-                    have hfm : BC.Forgettable D Δ.toBC Γ_f Α true
-                        (.mutLoan (none >>= fun a => pure (BC.LftVar.free a)) f) :=
-                      .mutLoan rfl hh.2.2.1.change_alpha_inside (.inl rfl)
-                    exact (BC.Forgettable.subtype (hchain.mono hΓf) hfm).change_alpha_inside
-                | false =>
-                    /- Residual of the S4 note in `Forgettable.toBC`: outside an indirection
-                       the index matters, and the reserved loan's typing is at the snapshot
-                       index `Α`, unrelated to `Α_f`. -/
-                    exact BC.Forgettable.of_subtype ((he.le hD hlw _ _).mono hΓf)
-                      (hfl.toBC hw.2.2.1)
-              exact .resLoan rfl (.mutBorrow rfl hh.1.1 hh.1.2) (.mutLoan rfl hfe (.inr .empty))
+      /- the snapshot rewrites only the future view, which Forgettable-ActivatedReservedLoan
+         does not read -/
+      exact .activatedResLoan rfl htype hfl
   | activatedResBorrow he htype hf =>
       subst v
       rename_i u α β p f
@@ -1225,10 +1186,18 @@ theorem Value.cyclicSnapshot_frozen_forgettable_at
       exact hfr.elim
   | cyclicMutBorrow heq hsub hf =>
       subst v
-      exact .cyclicMutBorrow (by rw [Value.cyclicSnapshot]) hsub hf
+      rw [Value.cyclicSnapshot] at hw ⊢
+      exact .cyclicMutBorrow rfl hsub
+        (Value.cyclicSnapshot_frozen_forgettable_at true hD hv.2.2.2.1 hw.2.2.2.1
+          (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+          (hs.mono (Value.sizeOf_childAt (e := .cycle) rfl)) hfr.2.2.2.2.2 hΓf hHL hf)
   | pinnedMutBorrow heq hsub hf =>
       subst v
-      exact .pinnedMutBorrow (by rw [Value.cyclicSnapshot]) hsub hf
+      rw [Value.cyclicSnapshot] at hw ⊢
+      exact .pinnedMutBorrow rfl hsub
+        (Value.cyclicSnapshot_frozen_forgettable_at true hD hv.2.2.2.1 hw.2.2.2.1
+          (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+          (hs.mono (Value.sizeOf_childAt (e := .deref) rfl)) hfr.2.2.2.2 hΓf hHL hf)
   | virtualMutLoan heq hloan hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢

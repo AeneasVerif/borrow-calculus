@@ -431,10 +431,14 @@ theorem Forgettable.endHardShrBorrows {Δ : TyVarCtx} {Γ Ξ Γe : BC.LftCtx}
   | deadMutBorrow hv hbc => subst hv; exact .deadMutBorrow rfl hbc
   | mutLoan hv hbc => subst hv; exact .mutLoan rfl hbc
   | cyclicMutLoan hv hbc => subst hv; exact .cyclicMutLoan rfl hbc
-  | cyclicMutBorrow hv hs hbc =>
-      subst hv; simp only [Value.endHardShrBorrows]; exact .cyclicMutBorrow rfl hs hbc
-  | pinnedMutBorrow hv hs hbc =>
-      subst hv; simp only [Value.endHardShrBorrows]; exact .pinnedMutBorrow rfl hs hbc
+  | cyclicMutBorrow hv hs _ ih =>
+      subst hv; simp only [Value.endHardShrBorrows]
+      exact .cyclicMutBorrow rfl hs
+        (ih hctx hHL fun hr => hback (.cyclicMutBorrow rfl rfl hr))
+  | pinnedMutBorrow hv hs _ ih =>
+      subst hv; simp only [Value.endHardShrBorrows]
+      exact .pinnedMutBorrow rfl hs
+        (ih hctx hHL fun hr => hback (.pinnedMutBorrow rfl rfl hr))
   | virtualMutLoan hv hbc _ ih =>
       subst hv; simp only [Value.endHardShrBorrows]
       exact .virtualMutLoan rfl hbc (ih hctx hHL fun hr => hback (.virtualMutLoan rfl rfl hr))

@@ -93,9 +93,11 @@ theorem BC.Value.BoundStep.lifetimes_subset {D : BC.DeclCtx}
       | cons hk =>
           simp only [BC.Value.lifetimes]
           exact foldl_lifetimes_mem (List.mem_of_getElem? hk) _
-      | _ => intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
+      | box | mutBorrowCur | mutLoan | shrLoan | resLoanCur | ite0 | ite1 =>
+          intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
   | adtField _ hf => exact BC.TypeDecl.fieldTypes_lifetimes_subset hf
-  | _ => intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
+  | resLoanFut | resLoanML | resBorrowMB =>
+      intro x hx; simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢; tauto
 
 /-- **NCD-pos (a), container case** (design v16 §6.5, P35a, proof step (2)): a visible mutable
     loan with a hidden loan lifetime, at a visible path of a content `c` typed in `Γ^Ω` against a

@@ -70,7 +70,11 @@ private theorem DescendResult.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   · exact .inr (.inr h)
 
 private theorem value_sizeOf_pos' (v : Value) : 0 < sizeOf v := by
-  cases v <;> simp <;> omega
+  cases v with
+  | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
+    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+        simp
+        omega
 
 /-- **One step of the descent.** -/
 theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
@@ -100,7 +104,7 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
           subst h1
           have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
               sizeOf (Value.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
-            cases a <;> simp <;> omega
+            cases a with | none | some => simp; omega
           exact (SubtypeTF.descend _ hq hs).wrap .resBorrowMB
       | mutLoanDeadLeft h0 h1 _ hs =>
           subst h0 h1
@@ -165,7 +169,10 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
               refine .inl ⟨_, _, hs _ hlt, .single (.adtField (n := n) (k := k) hT ?_)⟩
               rw [hf]
               exact List.getElem?_eq_some_iff.mpr ⟨hlen ▸ hlt, rfl⟩
-      | _ => cases hq <;> simp_all
+      | _ =>
+          cases hq with
+          | tuple | box | mutBorrowCur | mutLoan | shrLoan | resLoanCur | cons | ite0 | ite1 =>
+            simp_all
 termination_by σ => sizeOf σ
 decreasing_by
   all_goals (subst_vars; simp_wf; first | omega | (have := value_sizeOf_pos' τ_c'; omega) | (simp at hlt ⊢; omega))
@@ -190,13 +197,13 @@ theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifeti
           subst h1
           injection h0 with ha _
           have ha' : α = a := by
-            cases α <;> cases a <;> simp_all [Option.bind, pure]
+            cases α with | none | some => cases a with | none | some => simp_all [Option.bind, pure]
           subst ha'
           exact .inr ⟨β, τ', .refl, hle⟩
       | @mutLoanDeadLeft _ _ _ _ α _ _ h0 _ hd _ =>
           injection h0 with ha _
           have ha' : α = a := by
-            cases α <;> cases a <;> simp_all [Option.bind, pure]
+            cases α with | none | some => cases a with | none | some => simp_all [Option.bind, pure]
           subst ha'
           exact absurd hd hlive
       | bot h0 _ hf _ _ =>
@@ -224,7 +231,7 @@ theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifeti
           subst h1
           have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
               sizeOf (Value.resBorrow (a' : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
-            cases a' <;> simp <;> omega
+            cases a' with | none | some => simp; omega
           rcases SubtypeTF.mutLoan_bound _ hs hlive with h | ⟨β, τ'', hb, hle⟩
           · exact .inl h
           · exact .inr ⟨β, τ'', hb.tail .resBorrowMB, hle⟩
@@ -252,31 +259,59 @@ theorem Value.visChild_toBC {x c : Value} {e : PathElem} (h : x.visibleChildAt e
           exact .inl (by simp only [Value.toBC]; exact .tuple (i := i) (by simp [h]))
       | _ => simp [Value.visibleChildAt] at h
   | mutBorrow =>
-      cases e <;> simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | deref => ?_
+      simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       exact .inl (by simp only [Value.toBC]; exact .mutBorrowCur)
   | fakeMutLoan =>
-      cases e <;> simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | loan => ?_
+      simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       exact .inl (by simp only [Value.toBC]; exact .mutLoan)
   | shrLoan vis =>
-      cases e <;> simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | loan => ?_
+      simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       cases vis
       · exact .inr (by simp only [Value.toBC])
       · exact .inl (by simp only [Value.toBC]; exact .shrLoan)
   | resLoan res =>
-      cases res <;> cases e <;>
-        simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
-      subst h
-      exact .inl (by simp only [Value.toBC]; exact .resLoanCur)
+      cases res with
+      | false =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | true =>
+          cases e with
+          | deref | bot | var | cycle | field | ifThenElse =>
+              simp only [Value.visibleChildAt, reduceCtorEq] at h
+          | loan =>
+              simp only [Value.visibleChildAt, Option.some.injEq] at h
+              subst h
+              exact .inl (by simp only [Value.toBC]; exact .resLoanCur)
   | box =>
-      cases e <;> simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | deref => ?_
+      simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       exact .inl (by simp only [Value.toBC]; exact .box)
   | adt T n cons =>
       cases cons with
-      | false => cases e <;> simp [Value.visibleChildAt] at h
+      | false =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.visibleChildAt] at h
       | true =>
           cases e with
           | field k =>
@@ -284,12 +319,18 @@ theorem Value.visChild_toBC {x c : Value} {e : PathElem} (h : x.visibleChildAt e
               exact .inl (by simp only [Value.toBC]; exact .cons (k := k) (by simp [h]))
           | _ => simp [Value.visibleChildAt] at h
   | ifThenElse s b =>
-      cases e <;> simp only [Value.visibleChildAt, reduceCtorEq, Option.some.injEq] at h
+      cases e with
+      | deref | loan | bot | var | cycle | field =>
+          simp only [Value.visibleChildAt, reduceCtorEq] at h
+      | ifThenElse => ?_
+      simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       cases b
       · exact .inl (by simp only [Value.toBC]; exact .ite1)
       · exact .inl (by simp only [Value.toBC]; exact .ite0)
-  | _ => cases e <;> simp [Value.visibleChildAt] at h
+  | _ =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt] at h
 
 /-- A cover met at a node `y` on a visible path: the forgettability of its BC view (a BC `⊥`
     or a RightForget wrapper of its bound), or the activation guard of its reserved-loan current. -/

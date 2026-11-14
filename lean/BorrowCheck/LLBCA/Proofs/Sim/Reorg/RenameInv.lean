@@ -7,6 +7,7 @@ public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDMaps
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 
@@ -28,7 +29,8 @@ and the reveal is the instance of the rule with `η⃗ = γ⃗`, whose renaming
 namespace BorrowCheck.LLBCA
 
 open private PlaceEval.substLifetimes Env.lookup_substLifetimes EnvRead.substLifetimes
-  Read.substLifetimes Env.bindings_substLifetimes
+  Read.substLifetimes Env.bindings_substLifetimes Env.outFrames_substLifetimes'
+  Env.curFrame_bindings_substLifetimes
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 /-! ### The renaming map -/
@@ -292,6 +294,143 @@ theorem Env.unfoldedPath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} 
   obtain ⟨root₀, hl₀, rfl⟩ := Option.map_eq_some_iff.mp hl
   exact (h root₀ hl₀).substLifetimes σ
 
+/-! ### `tracked_uncrossable` and `loans_landed` across a lifetime substitution -/
+
+/-- `outFrames` commutes with a lifetime substitution, at every depth. -/
+theorem Env.iterate_outFrames_substLifetimes_ri (σ : Lifetime → Lifetime) (k : Nat) (Ω : Env) :
+    Env.outFrames^[k] (Ω.substLifetimes σ) = (Env.outFrames^[k] Ω).substLifetimes σ := by
+  induction k generalizing Ω with
+  | zero => rfl
+  | succ k ih =>
+      rw [Function.iterate_succ_apply, Function.iterate_succ_apply, Env.outFrames_substLifetimes',
+        ih]
+
+/-- **`tracked_uncrossable` across a lifetime substitution** whose tracked lifetimes come from
+    tracked ones (`htr`): a crossable borrow of the image is the image of a crossable borrow
+    (`Value.CrossableD.map_back_tuD`, the `StructAtD` kit). -/
+theorem Env.TrackedUncrossableD.substLifetimes {D : BC.DeclCtx} {L Φ L' Φ' : Nat → Finset Lifetime}
+    {Ω : Env} (σ : Lifetime → Lifetime) (h : Env.TrackedUncrossableD D L Φ Ω)
+    (htr : ∀ k a, σ a ∈ L' k → σ a ∉ Φ' k → a ∈ L k ∧ a ∉ Φ k) :
+    Env.TrackedUncrossableD D L' Φ' (Ω.substLifetimes σ) := by
+  intro k π x root' ℓ α₀ α τ_p_0 τ_p w ho hb hr htr' hcr
+  rw [Env.iterate_outFrames_substLifetimes_ri] at ho hb
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := D) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨n, hrn, hn⟩ := hM.read_back hr
+  obtain ⟨ℓ₁, α₀₁, α₁, p0, p, w₁, rfl⟩ := hM.mbB n ℓ α₀ α τ_p_0 τ_p w hn
+  obtain ⟨ℓ', p0', p', he⟩ := hH.mbHead ℓ₁ α₀₁ α₁ p0 p w₁
+  rw [he] at hn
+  simp only [Value.mutBorrow.injEq] at hn
+  obtain ⟨-, rfl, rfl, -⟩ := hn
+  refine h k π x root ℓ₁ α₀₁ α₁ p0 p w₁ ((Env.outsideCurFrame_substLifetimes σ _ π).mp ho) hb₀
+    hrn ?_ (hcr.map_back_tuD hM hH)
+  rcases htr' with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
+  · exact .inl (htr k α₀₁ hl hn)
+  · cases α₁ with
+    | none => cases ha
+    | some a' =>
+        simp only [Option.map_some, Option.some.injEq] at ha
+        subst ha
+        exact .inr ⟨a', rfl, htr k a' hl hn⟩
+
+/-- A live reservation of a renamed value is the renaming of a live reservation. -/
+theorem Value.substLifetimes_eq_liveRes_ri {σ : Lifetime → Lifetime} {v : Value} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
+    {w : Value} {vis : Bool}
+    (h : v.substLifetimes σ = .resLoan true ℓ α₀ α τ_p w vis β₀ β τ_f τs) :
+    ∃ α₀' α' τ_p' w₀ β₀' β' τ_f' τs',
+      v = .resLoan true ℓ α₀' α' τ_p' w₀ vis β₀' β' τ_f' τs' ∧ σ α₀' = α₀ ∧ σ β₀' = β₀ := by
+  cases v with
+  | resLoan res' ℓ' α₀' α' τ_p' w₀ vis' β₀' β' τ_f' τs' =>
+      simp only [Value.substLifetimes, Value.resLoan.injEq] at h
+      obtain ⟨rfl, rfl, hα₀, -, -, -, rfl, hβ₀, -⟩ := h
+      exact ⟨α₀', α', τ_p', w₀, β₀', β', τ_f', τs', rfl, hα₀, hβ₀⟩
+  | deadMutBorrow | deadShrBorrow => simp only [Value.substLifetimes, reduceCtorEq] at h
+  | bot opt p =>
+      cases opt with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at h
+      | some => simp only [Value.substLifetimes, reduceCtorEq] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResLoan
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box | adt | ifThenElse | fnPtr =>
+      simp only [Value.substLifetimes, reduceCtorEq] at h
+
+/-- A soft node of a renamed value is the renaming of a soft node (K11″ D5). -/
+theorem Value.softNode_substLifetimes_back {σ : Lifetime → Lifetime} {n : Value} {a : Lifetime}
+    (h : (n.substLifetimes σ).SoftNode a) : ∃ a', n.SoftNode a' ∧ a = σ a' := by
+  cases n with
+  | resLoan res ℓ α₀ =>
+      cases res with
+      | false =>
+          simp only [Value.substLifetimes, Value.SoftNode] at h
+          exact ⟨α₀, rfl, h.symm⟩
+      | true => simp [Value.substLifetimes, Value.SoftNode] at h
+  | cyclicResLoan vis ℓ Α_c β₀ =>
+      simp only [Value.substLifetimes, Value.SoftNode] at h
+      exact ⟨β₀, rfl, h.symm⟩
+  | bot o =>
+      cases o with
+      | none => simp [Value.substLifetimes, Value.SoftNode] at h
+      | some => simp [Value.substLifetimes, Value.SoftNode] at h
+  | _ => simp [Value.substLifetimes, Value.SoftNode] at h
+
+/-- **`loans_landed` across a lifetime substitution** whose hidden and non-frozen lifetimes come
+    from hidden and non-frozen ones: a hard loan of the image is the image of a hard loan (a live
+    reservation renames to a live reservation), and landing maps
+    forward (`Value.LandedAt.map_tuD`; the anchor chains map, `Env.chain_substLifetimes_of`). -/
+theorem Env.LoansLanded.substLifetimes {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.LoansLanded D Γ Ω)
+    (hhid : ∀ a, σ a ∈ (Ω.substLifetimes σ).hidden → a ∈ Ω.hidden)
+    (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen) :
+    Env.LoansLanded D Γ' (Ω.substLifetimes σ) := by
+  intro i x root' P α₀ hb hl hc
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := D) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨P₀, α₀', hl₀, rfl, rfl⟩ : ∃ P₀ α₀', root.LandSubjectAt P₀ α₀' ∧ α₀ = σ α₀' ∧ P₀ = P := by
+    obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+    rcases hm with hm | hm
+    · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+      exact ⟨P, α₀', .inl (Value.HardLoanAt.of_read_tuD hrn hn), rfl, rfl⟩
+    · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
+      obtain rfl := Read.det hm' (.base rfl rfl)
+      obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+      exact ⟨P, α₀', .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl, rfl⟩
+  have hc₀ : α₀' ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ α₀' ∉ Γ.frozen) := by
+    rcases hc with hh | ⟨hlen, hf⟩
+    · exact .inl (hhid α₀' hh)
+    · refine .inr ⟨?_, hfz α₀' hf⟩
+      rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hlen
+  exact (h i x root P₀ α₀' hb₀ hl₀ hc₀).map_tuD hM hH
+    fun _ _ hη => Env.chain_substLifetimes_of hη
+
+/-- **The P3D kit across a lifetime substitution compatible with `Γ`** separating the hidden
+    lifetimes (the `hp3f` argument of `Env.SimInvariant.substLifetimes` and its instances): a
+    lifetime live in the tight image has only live preimages, a frozen one maps to a frozen one, and
+    a hidden image comes from a hidden lifetime. -/
+theorem Env.SimKitP3.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsepH : LftSubstSep σ Ω.hidden) :
+    Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) := by
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive]
+  have hfz : ∀ a ∈ Γ.frozen, σ a ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen := fun a ha =>
+    Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩,
+      (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨a, Γ.frozenLive ha, rfl⟩,
+        fun γ hγ => hcompat.live γ a hγ (Γ.frozenLive ha)⟩⟩
+  refine ⟨hinv.loansLanded.substLifetimes σ (fun a ha => ?_) fun a hn hf => hn (hfz a hf), .nil _ _⟩
+  rw [Env.hidden_substLifetimes, List.mem_map] at ha
+  obtain ⟨η, hη, he⟩ := ha
+  rw [hsepH η hη a he.symm]
+  exact hη
+
 /-! ### Normalizing a reveal -/
 
 /-- **Reveal normalization.** Before revealing the hidden lifetimes `η⃗` of a value read at
@@ -376,7 +515,18 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
-  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen
+  /- `ρ` fixes `lifetimes(Γ)`, so a tracked (live, not frozen) lifetime of the target and a
+     non-frozen one come from themselves; a hidden one comes from a hidden one (`ρ` injective). -/
+  have hp3 : Env.SimKitP3 D (BC.LftCtx.substLifetimes ρ Γ) [] (Ω.substLifetimes ρ) := by
+    rw [hΓ]
+    refine ⟨hinv.loansLanded.substLifetimes ρ (fun a ha => ?_) fun a hn hf => hn ?_, .nil _ _⟩
+    · rw [Env.hidden_substLifetimes, List.mem_map] at ha
+      obtain ⟨η, hη, he⟩ := ha
+      rw [← ρ.injective he]
+      exact hη
+    · rw [hfrozen a hf]
+      exact hf
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ => hp3)
   rw [hΓ] at hinv₁
   have hmap : ηs.map ρ = γs := by
     apply List.ext_getElem (by simp [hlen])

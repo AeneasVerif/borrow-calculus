@@ -906,7 +906,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | fnPtr _ _ => simp [Value.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
-private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
+theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
     (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
     Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
@@ -1044,7 +1044,7 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           | field _ => simp [Value.childAt]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
-private theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
+theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
     (hd : Path.Disjoint p p') : EnvRead env' p' r ↔ EnvRead env p' r := by
   obtain ⟨pos, π⟩ := p
   obtain ⟨pos', π'⟩ := p'

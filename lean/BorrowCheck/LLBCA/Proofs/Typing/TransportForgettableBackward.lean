@@ -25,8 +25,8 @@ def Value.FoldsOk (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Bo
   | Γ, Α, _, .mutBorrow _ _ β _ _ v => v.FoldsOk D Δ Γ (BC.LftSet.filterLe Γ β Α) true
   | _, _, _, .deadMutBorrow .. => True
   | _, _, _, .cyclicMutLoan .. => True
-  | _, _, _, .cyclicMutBorrow .. => True
-  | _, _, _, .pinnedMutBorrow .. => True
+  | Γ, Α, _, .cyclicMutBorrow _ _ α _ _ _ _ v => v.FoldsOk D Δ Γ (BC.LftSet.filterLe Γ α Α) true
+  | Γ, Α, _, .pinnedMutBorrow _ _ β _ _ _ v => v.FoldsOk D Δ Γ (BC.LftSet.filterLe Γ β Α) true
   | Γ, Α, inside, .virtualMutLoan _ _ v _ _ => v.FoldsOk D Δ Γ Α inside
   | Γ, Α, inside, .fakeMutLoan _ v => v.FoldsOk D Δ Γ Α inside
   | Γ, Α, inside, .shrLoan vis _ β v =>
@@ -89,8 +89,8 @@ theorem Value.FoldsOk.change_alpha_inside {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .mutBorrow _ _ _ _ _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, .deadMutBorrow .., _ => trivial
   | _, _, _, .cyclicMutLoan .., _ => trivial
-  | _, _, _, .cyclicMutBorrow .., _ => trivial
-  | _, _, _, .pinnedMutBorrow .., _ => trivial
+  | _, _, _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
+  | _, _, _, .pinnedMutBorrow _ _ _ _ _ _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, .virtualMutLoan _ _ v _ _, h => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, .fakeMutLoan _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, .shrLoan _ _ _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
@@ -156,8 +156,10 @@ theorem Value.FoldsOk.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, _, .mutBorrow _ _ _ _ _ v, h, _, _ => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, _, .deadMutBorrow .., _, _, _ => trivial
   | _, _, _, _, .cyclicMutLoan .., _, _, _ => trivial
-  | _, _, _, _, .cyclicMutBorrow .., _, _, _ => trivial
-  | _, _, _, _, .pinnedMutBorrow .., _, _, _ => trivial
+  | _, _, _, _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h, _, _ =>
+      Value.FoldsOk.change_alpha_inside (v := v) h
+  | _, _, _, _, .pinnedMutBorrow _ _ _ _ _ _ v, h, _, _ =>
+      Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, _, .virtualMutLoan _ _ v _ _, h, hΑ, hl =>
       Value.FoldsOk.change_alpha (v := v) h hΑ hl
   | _, _, _, _, .fakeMutLoan _ v, h, hΑ, hl => Value.FoldsOk.change_alpha (v := v) h hΑ hl
@@ -211,13 +213,13 @@ theorem Forgettable.foldsOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
     {inside : Bool} {v : Value} (h : Forgettable D Δ Γ Α inside v) :
     v.FoldsOk D Δ Γ Α inside := by
   induction h with
-  | var hv | lit hv | deadMutBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv
-  | pinnedMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | cyclicResLoan hv
+  | var hv | lit hv | deadMutBorrow hv | mutLoan hv | cyclicMutLoan hv
+  | shrBorrow hv | deadShrBorrow hv | resBorrow hv | cyclicResLoan hv
   | cyclicResBorrow hv | bot hv | fnPtr hv =>
       subst hv; trivial
   | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | shrLoan hv _ _ ih
   | activatedResBorrow hv _ _ ih | activatedResLoan hv _ _ ih | box hv _ ih
-  | mutBorrow hv _ _ ih =>
+  | mutBorrow hv _ _ ih | cyclicMutBorrow hv _ _ ih | pinnedMutBorrow hv _ _ ih =>
       subst hv; exact ih
   | resLoan hv _ _ _ ih => subst hv; exact fun _ => ih
   | tuple hv _ ih => subst hv; exact Values.FoldsOk.of_get ih
@@ -239,8 +241,8 @@ theorem Value.FoldsOk.of_anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .mutBorrow _ _ _ _ _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
   | _, _, _, .deadMutBorrow .., _, _ => trivial
   | _, _, _, .cyclicMutLoan .., _, _ => trivial
-  | _, _, _, .cyclicMutBorrow .., _, _ => trivial
-  | _, _, _, .pinnedMutBorrow .., _, _ => trivial
+  | _, _, _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
+  | _, _, _, .pinnedMutBorrow _ _ _ _ _ _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
   | _, _, _, .virtualMutLoan _ _ v _ _, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
   | _, _, _, .fakeMutLoan _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
   | _, _, _, .shrLoan _ _ _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
@@ -369,7 +371,7 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hanc : v.FoldsOk D Δ Γ Α inside) :
     Forgettable D Δ Γ Α inside v := by
   induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v τ Α inside with
+      generalizing v τ Α inside allowDead with
   | h n ih =>
       subst τ
       have hH := hforget.forgetHead hD (hwf.toBC.toWF hwf.toBC_closed)
@@ -417,7 +419,8 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Value.FoldsOk.change_alpha_inside hanc) rfl
           exact hc.change_alpha_inside
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          exact .deadMutBorrow rfl (by simpa only [Value.toBC] using hforget)
+          simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          exact .deadMutBorrow rfl hH.1
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false =>
@@ -427,12 +430,25 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact .cyclicMutLoan rfl (by simpa only [Value.toBC] using hforget)
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          -- the content is typed at `τ_c` (WF), whose forgettability BC checks
+          have hi : BC.Forgettable D Δ.toBC Γ ∅ true inner.toBC :=
+            hwf.2.2.1.forgettable_leftRecCS hH.2.change_alpha_inside
+          have hc := ih (sizeOf inner) (by
+            simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.2.2.1 hval.2.2.2.2.2.2 rfl hi.change_alpha_inside hHL
+            (Value.FoldsOk.change_alpha_inside hanc) rfl
           exact .cyclicMutBorrow rfl
             (hH.1.mono (BC.Ctx.Le.kill_dead hwf.2.1))
-            hH.2.change_alpha_inside
+            hc.change_alpha_inside
       | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
-          exact .pinnedMutBorrow rfl hH.1 hH.2.change_alpha_inside
+          have hi : BC.Forgettable D Δ.toBC Γ ∅ true inner.toBC :=
+            hwf.2.2.1.forgettable_leftRecCS hH.2.change_alpha_inside
+          have hc := ih (sizeOf inner) (by
+            simp only [Value.pinnedMutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.2.2.1 hval.2.2.2.2.2 rfl hi.change_alpha_inside hHL
+            (Value.FoldsOk.change_alpha_inside hanc) rfl
+          exact .pinnedMutBorrow rfl hH.1 hc.change_alpha_inside
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hforget hH
           simp only [BC.ForgetHead] at hH
@@ -513,10 +529,10 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
       | activatedResLoan α τ_p τ_c β τ_f inner =>
           simp only [Value.toBC] at hforget hH
           simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
-          obtain ⟨-, hdead, hfi, -⟩ := hH
+          obtain ⟨⟨hsub, -⟩, hdead, hfi, -⟩ := hH
           have hi := hwf.2.2.2.forgettable_leftRecCS
             (BC.Forgettable.mutLoan rfl hfi hdead)
-          exact .activatedResLoan rfl hforget
+          exact .activatedResLoan rfl hsub
             (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi hHL hanc rfl)
       | activatedResBorrow α τ_p β τ_f inner =>
           simp only [Value.toBC] at hforget
@@ -627,6 +643,34 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     Forgettable D Δ Γ Α inside v :=
   transportForgettableBackwardFolds hD hwf hval hto hforget hHL
     (Value.FoldsOk.of_anchorsDead hanc hHL)
+
+/-- The content of a pinned mutable borrow is forgettable (Forgettable-PinnedMutableBorrow). -/
+theorem Forgettable.pinnedMutBorrow_content {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
+    (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v)) :
+    Forgettable D Δ K ∅ true v := by
+  generalize hy : Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v = y at h
+  cases h with
+  | pinnedMutBorrow ht _ hbc =>
+      rw [← hy] at ht
+      cases ht
+      exact hbc.change_alpha_inside
+  | _ => subst_vars; simp_all
+
+/-- The content of a cyclic mutable borrow is forgettable (Forgettable-CyclicMutableBorrow). -/
+theorem Forgettable.cyclicMutBorrow_content {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (h : Forgettable D Δ K Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
+    Forgettable D Δ K ∅ true v := by
+  generalize hy : Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v = y at h
+  cases h with
+  | cyclicMutBorrow ht _ hbc =>
+      rw [← hy] at ht
+      cases ht
+      exact hbc.change_alpha_inside
+  | _ => subst_vars; simp_all
 
 end BorrowCheck.LLBCA
 

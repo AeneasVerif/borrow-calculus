@@ -68,9 +68,14 @@ theorem Env.RevealablePath.pinnable_of_not_exempt {Ω : Env} {π : Path} {α₀ 
       | true =>
           obtain ⟨η, hη, -⟩ := hblk
           simp [Value.ownHidden, Value.foldInfo] at hη
-      | false => cases e <;> simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
+      | false =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
   | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
-      cases e <;> simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
   | _ =>
       obtain ⟨η, hη, -⟩ := hblk
       simp [Value.ownHidden, Value.foldInfo] at hη

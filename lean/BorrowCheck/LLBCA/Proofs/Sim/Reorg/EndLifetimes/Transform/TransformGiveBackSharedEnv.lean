@@ -493,7 +493,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         intro he
         subst π
         have hv := hborrow.det hr
-        cases hb <;> cases hv
+        cases hb with | mutBorrow | pinned => cases hv
       obtain ⟨P, hpath, hi⟩ := hborrow.mutBorrow_prefix_inner hr hp hn
       obtain ⟨Q, vis', β', ts', ht⟩ := hlinks.cyclicResLoanTarget hi
       obtain ⟨Α, hc⟩ := hwf.wellFormed_read_of_hctx_eq hcl
@@ -518,7 +518,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         intro heq
         subst π
         have hvalue := EnvRead.det hborrow hread
-        cases hb <;> simp at hvalue
+        cases hb with | mutBorrow | pinned => simp at hvalue
       obtain ⟨Q, hpath, hinnerRead⟩ :=
         hborrow.mutBorrow_prefix_inner hread hprefix hneq
       obtain ⟨Q', vis', γ, inner', htarget, hbranches,
@@ -571,7 +571,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         intro heq
         subst π
         have hvalue := EnvRead.det hborrow hread
-        cases hb <;> simp at hvalue
+        cases hb with | mutBorrow | pinned => simp at hvalue
       obtain ⟨Q, hpath, hinnerRead⟩ :=
         hborrow.mutBorrow_prefix_inner hread hprefix hneq
       obtain ⟨Q', β', σ_p_0, σ_p, σ_c_0, σ_c, htarget, htrace⟩ :=

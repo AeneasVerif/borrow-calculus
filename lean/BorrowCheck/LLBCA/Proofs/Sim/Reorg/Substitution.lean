@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
@@ -1402,7 +1403,7 @@ private theorem CompatType.substLifetimes
   have he := ToBC.substLifetimes σ (v := v) rfl
   simpa only [CompatType, he] using BC.Compat.substLifetimes σ h
 
-private theorem HasType.substLifetimes {Δ : TyVarCtx}
+theorem HasType.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     [hcompat : LftSubstCompat σ Γ]
@@ -1474,9 +1475,11 @@ private theorem Forgettable.substLifetimes_aux {Δ : TyVarCtx}
     subst hv
     have ih := ih (by simpa only [Value.hidden] using hH)
     simp only [Value.substLifetimes]
+    have hsub' := BC.Subtype.substLifetimes σ hf
+    rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
     exact .activatedResLoan rfl
-      (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.map_rename_ofOpt] using
-        BC.Forgettable.substLifetimes σ hf) ih
+      (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
+        BC.LftVar.map_rename_ofOpt] using hsub') ih
   case activatedResBorrow Γ Α inside v c α β p f hv hf hc ih =>
     intro _ hH
     subst hv
@@ -1515,13 +1518,14 @@ private theorem Forgettable.substLifetimes_aux {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .mutBorrow rfl (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
         BC.LftVar.map_rename_ofOpt] using hsub') ih.change_alpha_inside
-  case deadMutBorrow Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hforget =>
+  case deadMutBorrow Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hsub =>
     intro _ hH
     subst hv
-    have hforget' := BC.Forgettable.substLifetimes σ hforget
+    have hsub' := BC.Subtype.substLifetimes σ hsub
+    rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
     simp only [Value.substLifetimes]
-    exact .deadMutBorrow rfl (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.map_rename_ofOpt] using hforget')
+    exact .deadMutBorrow rfl (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
+        BC.LftVar.map_rename_ofOpt] using hsub')
   case mutLoan Γ Α inside v vis ℓ β₀ β τ_f τs hv hforget =>
     intro _ hH
     subst hv
@@ -1538,23 +1542,24 @@ private theorem Forgettable.substLifetimes_aux {Δ : TyVarCtx}
       simpa [BC.Value.substLifetimes, BC.LftVar.rename,
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hforget)
-  case cyclicMutBorrow Γ Α inside v v_c ℓ A β τ_p_0 τ_p τ_c_0 τ_c hv hsub hforgetC =>
+  case cyclicMutBorrow Γ Α inside v v_c ℓ A β τ_p_0 τ_p τ_c_0 τ_c hv hsub _ ih =>
     intro _ hH
     subst hv
+    have ih := ih (by simpa only [Value.hidden] using hH)
     have hsub' := BC.Subtype.substLifetimes σ hsub
     simp only [Finset.image_empty] at hsub'
     simp only [Value.substLifetimes]
-    exact .cyclicMutBorrow rfl hsub'
-      (BC.Forgettable.substLifetimes σ hforgetC).change_alpha_inside
-  case pinnedMutBorrow Γ Α inside v v_c ℓ α₀ _ τ_p_0 τ_p τ_c hv hsub hforgetC =>
-    intro _ _
+    exact .cyclicMutBorrow rfl hsub' ih.change_alpha_inside
+  case pinnedMutBorrow Γ Α inside v v_c ℓ α₀ _ τ_p_0 τ_p τ_c hv hsub _ ih =>
+    intro _ hH
     subst hv
+    have ih := ih (by simpa only [Value.hidden] using hH)
     have hsub' := BC.Subtype.substLifetimes σ hsub
     rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
     simp only [Value.substLifetimes]
     exact .pinnedMutBorrow rfl (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
         BC.LftVar.map_rename_ofOpt] using hsub')
-      (BC.Forgettable.substLifetimes σ hforgetC).change_alpha_inside
+      ih.change_alpha_inside
   case virtualMutLoan Γ Α inside v v_inner β₀ β τ_f τs hv hforget _ ih =>
     intro _ hH
     subst hv
@@ -1659,7 +1664,7 @@ private theorem Forgettable.substLifetimes_aux {Δ : TyVarCtx}
         simp only [Value.substLifetimes]
         exact .bot rfl
 
-private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
+theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
     [hcompat : LftSubstCompat σ Γ]
@@ -4899,7 +4904,10 @@ private theorem Value.loanId_substLifetimes (σ : Lifetime → Lifetime) (v : Va
       cases inner with
       | none => simp [Value.substLifetimes, Value.loanId]
       | some v => simp [Value.substLifetimes, Value.loanId]
-  | _ => simp [Value.substLifetimes, Value.loanId]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+    | ifThenElse => simp [Value.substLifetimes, Value.loanId]
 
 private theorem Value.mutBorrowId_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).mutBorrowId = v.mutBorrowId := by
@@ -4910,7 +4918,10 @@ private theorem Value.mutBorrowId_substLifetimes (σ : Lifetime → Lifetime) (v
       cases inner with
       | none => simp [Value.substLifetimes, Value.mutBorrowId]
       | some v => simp [Value.substLifetimes, Value.mutBorrowId]
-  | _ => simp [Value.substLifetimes, Value.mutBorrowId]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+    | ifThenElse => simp [Value.substLifetimes, Value.mutBorrowId]
 
 private theorem relatedMutb.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -5926,7 +5937,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
             | some => simp [Value.substLifetimes] at hv
         | lit | var | tuple | box | adt | mutLoan | mutBorrow | shrLoan | shrBorrow
         | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | resBorrow
-        | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+        | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse
+          | fnPtr =>
             simp [Value.substLifetimes] at hv
       rbToRlH := by
         intro π res_b ℓ a₀ a b₀ b p f_0 f ts hr
@@ -5948,7 +5960,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
             | some => simp [Value.substLifetimes] at hv
         | lit | var | tuple | box | adt | mutLoan | mutBorrow | shrLoan | shrBorrow
         | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
-        | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+        | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse
+          | fnPtr =>
             simp [Value.substLifetimes] at hv
       crlToCrbH := by
         intro π vis ℓ A b₀ b f ts c hr
@@ -5970,7 +5983,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
             | some => simp [Value.substLifetimes] at hv
         | lit | var | tuple | box | adt | mutLoan | mutBorrow | shrLoan | shrBorrow
         | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
-        | activatedResLoan | activatedResBorrow | resBorrow | cyclicResBorrow | ifThenElse | fnPtr =>
+        | activatedResLoan | activatedResBorrow | resBorrow | cyclicResBorrow | ifThenElse
+          | fnPtr =>
             simp [Value.substLifetimes] at hv
       crbToCrlH := by
         intro π ℓ A b₀ b f_0 f p ts hr
@@ -6553,7 +6567,50 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     Env.SimInvariant D Δ Γ' [] Ω := by
   have hle := BC.Ctx.Le.extend_nil_mono hΓΓ' h.hiddenWf.not_live hhid'.not_live
   have hleW : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) := Env.hctx_le hle fun _ _ h _ => .inl h
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := h.varFrozen.mono hfrozen) ?_
+  have hw := h.core.wellFormedAndLive
+  /- A valid lifetime live in `Γ'` is not hidden (`hhid'`), so it is live in `Γ`: the tracked
+     lifetimes and the protecting sources do not grow. -/
+  have hsrc : ∀ b, b ∈ Γ.live ∨ b ∈ Ω.hidden → b ∈ Γ'.live → b ∈ Γ.live := fun b hb h₁ =>
+    hb.resolve_right fun hh => hhid'.not_live b hh h₁
+  have hpl : Env.SimKitPL D Γ' [] Ω := by
+    refine ⟨fun i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr hsub hexp hl ha => ?_, .nil _ _⟩
+    have hlb := (hw.allLive _ (List.mem_of_getElem? hb)).read hr
+    have hv : ∀ b, BC.LftLive (Env.hctx Γ Ω) b → b ∈ Γ'.live → b ∉ Γ'.frozen →
+        b ∈ Γ.live ∧ b ∉ Γ.frozen := fun b hl h₁ h₂ =>
+      ⟨hsrc b ((Finset.mem_union.mp hl).imp_right List.mem_toFinset.mp) h₁,
+        fun hf => h₂ (hfrozen hf)⟩
+    refine h.promiseLanded i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr ?_ hexp hl
+      (ha.imp_right fun h' => ⟨h'.1, fun hf => h'.2 (hfrozen hf)⟩)
+    rcases hsub with hh | ⟨hi, h₁ | ⟨b, rfl, h₁⟩⟩
+    · exact .inl hh
+    · exact .inr ⟨hi, .inl (hv α₀ hlb.1 h₁.1 h₁.2)⟩
+    · exact .inr ⟨hi, .inr ⟨b, rfl, hv b hlb.2.1 h₁.1 h₁.2⟩⟩
+  have hll : Env.LoansLanded D Γ' (Env.consAnonList [] Ω) := fun i x root P α₀ hb hl hc =>
+    h.loansLanded i x root P α₀ hb hl
+      (hc.imp_right fun hc' => ⟨hc'.1, fun hf => hc'.2 (hfrozen hf)⟩)
+  have hks : Env.SimKitKS D Δ Γ' [] Ω := by
+    have hanc := Env.AllValidLifetimes.anchor_src hw.allLive
+    refine ⟨fun π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh hp hfz => ?_,
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh hp ha hfa => ?_⟩
+    · have hp₀ : α₀ ∈ Env.prot Γ Ω :=
+        Env.reach_subset_of_sources (fun p hpa hm => hsrc p.1 (hanc p hpa) hm) hp
+      exact HasType.mono (hleW.kill _) (h.outerProtKillForms π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh
+        hp₀ fun hm => hfz (Finset.union_subset_union hfrozen (Env.reach_mono hfrozen) hm))
+    · have hp₀ : α₀ ∈ Env.prot (Γ.killSet {a}) Ω := by
+        classical
+        refine Env.reach_subset_of_sources (fun p hpa hm => ?_) hp
+        obtain ⟨hm, hn⟩ := Finset.mem_filter.mp hm
+        exact Finset.mem_filter.mpr ⟨hsrc p.1 (hanc p hpa) hm,
+          fun ⟨b, hb', hle'⟩ => hn ⟨b, hb', hΓΓ'.lftLe hle'⟩⟩
+      exact HasType.mono (hleW.kill _) (h.fksViewKillProt π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh hp₀
+        ha fun hf => hfa (hfrozen hf))
+  refine Env.SimInvariant.PreFlip.toSimB (hvf := h.varFrozen.mono hfrozen)
+    (hp3 := ⟨hll, .nil _ _⟩) (hpl := hpl) (hks := hks)
+    (hk := h.kitB.of_ctx h.core.wellFormedAndLive.allLive)
+    (hkh := h.kitH.of_ctx h.core.wellFormedAndLive.allLive hleW hfrozen fun x hx => by
+      by_contra hn
+      cases hΓΓ'.2 x hn with
+      | mem h => exact h hx) ?_
   refine ⟨⟨h.core.wellFormedAndLive.mono hleW hfrozen hDeadBack hlive
       htyVarsFrozen htyVarsForget,
     Env.AnonDroppable.mono hleW h.core.anonDroppable
@@ -6680,38 +6737,47 @@ theorem Value.visibleChildAt_substLifetimes (σ : Lifetime → Lifetime) (v : Va
   | tuple vs =>
       cases e with
       | field i => simp [Value.substLifetimes, Value.visibleChildAt]
-      | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.substLifetimes, Value.visibleChildAt]
   | adt T n cons =>
       cases cons with
       | true =>
           cases e with
           | field i => simp [Value.substLifetimes, Value.visibleChildAt]
-          | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+          | deref | loan | bot | var | cycle | ifThenElse =>
+              simp [Value.substLifetimes, Value.visibleChildAt]
       | false => simp [Value.substLifetimes, Value.visibleChildAt]
   | resLoan res =>
       cases res with
       | true =>
           cases e with
           | loan => simp [Value.substLifetimes, Value.visibleChildAt]
-          | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+          | deref | bot | var | cycle | field | ifThenElse =>
+              simp [Value.substLifetimes, Value.visibleChildAt]
       | false => simp [Value.substLifetimes, Value.visibleChildAt]
   | mutBorrow | box =>
       cases e with
       | deref => simp [Value.substLifetimes, Value.visibleChildAt]
-      | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp [Value.substLifetimes, Value.visibleChildAt]
   | fakeMutLoan | shrLoan =>
       cases e with
       | loan => simp [Value.substLifetimes, Value.visibleChildAt]
-      | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp [Value.substLifetimes, Value.visibleChildAt]
   | ifThenElse =>
       cases e with
       | ifThenElse => simp [Value.substLifetimes, Value.visibleChildAt]
-      | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+      | deref | loan | bot | var | cycle | field =>
+          simp [Value.substLifetimes, Value.visibleChildAt]
   | bot o τ =>
       cases o with
       | none => simp [Value.substLifetimes, Value.visibleChildAt]
       | some u => simp [Value.substLifetimes, Value.visibleChildAt]
-  | _ => simp [Value.substLifetimes, Value.visibleChildAt]
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | activatedResLoan | cyclicResLoan | fnPtr =>
+      simp [Value.substLifetimes, Value.visibleChildAt]
 
 theorem Value.visibleAlong_substLifetimes (σ : Lifetime → Lifetime) (v : Value)
     (P : PathElems) : (v.substLifetimes σ).VisibleAlong P ↔ v.VisibleAlong P := by
@@ -6748,35 +6814,44 @@ theorem Value.upToFoldedChildAt_substLifetimes (σ : Lifetime → Lifetime) (v :
   | tuple vs =>
       cases e with
       | field i => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-      | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | adt =>
       cases e with
       | field i => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-      | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | resLoan res =>
       cases res with
       | true =>
           cases e with
           | loan => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-          | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+          | deref | bot | var | cycle | field | ifThenElse =>
+              simp [Value.substLifetimes, Value.upToFoldedChildAt]
       | false => simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | mutBorrow | box =>
       cases e with
       | deref => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-      | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+      | loan | bot | var | cycle | field | ifThenElse =>
+          simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | fakeMutLoan | shrLoan =>
       cases e with
       | loan => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-      | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | ifThenElse =>
       cases e with
       | ifThenElse => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-      | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+      | deref | loan | bot | var | cycle | field =>
+          simp [Value.substLifetimes, Value.upToFoldedChildAt]
   | bot o τ =>
       cases o with
       | none => simp [Value.substLifetimes, Value.upToFoldedChildAt]
       | some u => simp [Value.substLifetimes, Value.upToFoldedChildAt]
-  | _ => simp [Value.substLifetimes, Value.upToFoldedChildAt]
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | activatedResLoan | cyclicResLoan | fnPtr =>
+      simp [Value.substLifetimes, Value.upToFoldedChildAt]
 
 theorem Value.visibleAlongUpToFolded_substLifetimes (σ : Lifetime → Lifetime) (v : Value)
     (P : PathElems) :
@@ -6818,12 +6893,17 @@ theorem Value.revealableChildAt_substLifetimes (σ : Lifetime → Lifetime) (v :
       (v.revealableChildAt e).map (Value.substLifetimes σ) := by
   cases v with
   | activatedResBorrow =>
-      cases e <;> simp [Value.substLifetimes, Value.revealableChildAt, Value.upToFoldedChildAt]
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp [Value.substLifetimes, Value.revealableChildAt, Value.upToFoldedChildAt]
   | bot o =>
       cases o with
       | none => simp [Value.substLifetimes, Value.revealableChildAt, Value.upToFoldedChildAt]
       | some => simp [Value.substLifetimes, Value.revealableChildAt, Value.upToFoldedChildAt]
-  | _ =>
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
+    | fnPtr | ifThenElse =>
       rw [Value.revealableChildAt_of_ne (by intros; simp [Value.substLifetimes]),
         Value.revealableChildAt_of_ne (by intros; simp), Value.upToFoldedChildAt_substLifetimes]
 
@@ -6861,28 +6941,49 @@ theorem Env.revealablePath_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env
 theorem Value.hardInitLfts_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).hardInitLfts = v.hardInitLfts.image σ := by
   cases v with
-  | resLoan res => cases res with | _ => simp [Value.substLifetimes, Value.hardInitLfts]
-  | bot o τ => cases o with | _ => simp [Value.substLifetimes, Value.hardInitLfts]
-  | _ => simp [Value.substLifetimes, Value.hardInitLfts]
+  | resLoan res => cases res with | false | true => simp [Value.substLifetimes, Value.hardInitLfts]
+  | bot o τ => cases o with | none | some => simp [Value.substLifetimes, Value.hardInitLfts]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
+    | box | adt | fnPtr | ifThenElse =>
+      simp [Value.substLifetimes, Value.hardInitLfts]
 
 theorem Value.isContentContainer_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).IsContentContainer ↔ v.IsContentContainer := by
   cases v with
   | adt T n cons αs τs υs ηs ζ φ =>
-      cases cons with | _ => simp [Value.substLifetimes, Value.IsContentContainer]
-  | bot o τ => cases o with | _ => simp [Value.substLifetimes, Value.IsContentContainer]
-  | _ => simp [Value.substLifetimes, Value.IsContentContainer]
+      cases cons with | false | true => simp [Value.substLifetimes, Value.IsContentContainer]
+  | bot o τ => cases o with | none | some => simp [Value.substLifetimes, Value.IsContentContainer]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.substLifetimes, Value.IsContentContainer]
 
 theorem Value.forgetSourceAt_substLifetimes_none (σ : Lifetime → Lifetime) (v : Value)
     (e : PathElem) :
     (v.substLifetimes σ).forgetSourceAt e = none ↔ v.forgetSourceAt e = none := by
   cases v with
   | bot o τ =>
-      cases o with | _ => cases e with | _ => simp [Value.substLifetimes, Value.forgetSourceAt]
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp [Value.substLifetimes, Value.forgetSourceAt]
   | resLoan res =>
       cases res with
-      | _ => cases e with | _ => simp [Value.substLifetimes, Value.forgetSourceAt]
-  | _ => cases e with | _ => simp [Value.substLifetimes, Value.forgetSourceAt]
+      | false | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp [Value.substLifetimes, Value.forgetSourceAt]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
+    | box | adt | fnPtr | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp [Value.substLifetimes, Value.forgetSourceAt]
 
 private theorem Env.outFrames_substLifetimes' (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).outFrames = Ω.outFrames.substLifetimes σ := by
@@ -6916,15 +7017,23 @@ private theorem Value.PinBlocks.substLifetimes {H H' : Lifetime → Prop}
     {σ : Lifetime → Lifetime} (hH : ∀ η, H η → H' (σ η)) {w : Value} (h : w.PinBlocks H) :
     (w.substLifetimes σ).PinBlocks H' := by
   cases w with
-  | bot v τ => cases v <;> simp [Value.substLifetimes, Value.PinBlocks]
-  | resLoan res => cases res <;> simp_all [Value.substLifetimes, Value.PinBlocks,
+  | bot v τ =>
+      cases v with | none | some => simp [Value.substLifetimes, Value.PinBlocks]
+  | resLoan res =>
+      cases res with
+      | false | true =>
+        simp_all [Value.substLifetimes, Value.PinBlocks,
       Value.ownHidden, Value.foldInfo]
   | adt =>
       simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo, Value.substLifetimes,
         List.mem_map] at h ⊢
       obtain ⟨η, hη, hH'⟩ := h
       exact ⟨σ η, ⟨η, hη, rfl⟩, hH η hH'⟩
-  | _ => simp_all [Value.substLifetimes, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
+    | box | fnPtr | ifThenElse =>
+      simp_all [Value.substLifetimes, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- **L7.2 across a lifetime renaming** that maps the live lifetimes to live ones and is
     injective on the hidden lifetimes. -/
@@ -6949,7 +7058,8 @@ private theorem Env.HiddenPinned2.substLifetimes {Γ Γ' : BC.LftCtx} {Ω : Env}
       rintro η (rfl | hη)
       · exact .inl rfl
       · exact .inr (Env.chain_substLifetimes_of hη)
-  | bot v τ => cases v <;> simp [Value.substLifetimes] at hv
+  | bot v τ =>
+      cases v with | none | some => simp [Value.substLifetimes] at hv
   | _ => simp [Value.substLifetimes] at hv
 
 /-- **L10 across a lifetime renaming** injective on the hidden lifetimes: every anchor pair
@@ -6991,6 +7101,278 @@ private theorem Env.AnchorsAcyclic.substLifetimes {Ω : Env} {σ : Lifetime → 
   obtain rfl := hsepH b hbH c hc
   exact h _ hbc
 
+/-- A lifetime substitution keeps the context-free form. -/
+theorem Value.PmbContentsHidden.substLifetimes (σ : Lifetime → Lifetime) {v : Value}
+    (h : v.PmbContentsHidden) : (v.substLifetimes σ).PmbContentsHidden := by
+  intro Q ℓ α₀ β τ_p_0 τ_p τ_c u hr
+  obtain ⟨w₀, hw₀, he⟩ := Read.substLifetimes_inv σ Q hr
+  obtain ⟨α₀', β', σ_p_0, σ_p, σ_c, u₀, rfl, -, rfl⟩ := Value.substLifetimes_eq_pinnedMutBorrow he
+  exact Value.AnchorsHidden.substLifetimes σ (h Q ℓ α₀' β' σ_p_0 σ_p σ_c u₀ hw₀)
+
+/-- **Reorg-SubstLifetimes and Reorg-CollapseLifetimes keep `Env.PmbAnchorsHidden`** (in any
+    context), under valid lifetimes. -/
+theorem Env.PmbAnchorsHidden.substLifetimes {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.PmbAnchorsHidden Γ Ω) (hval : Env.AllValidLifetimes Γ Ω) :
+    Env.PmbAnchorsHidden Γ' (Ω.substLifetimes σ) := by
+  refine Env.PmbAnchorsHidden.of_contentsHidden fun b v hm => ?_
+  rw [Env.bindings_substLifetimes'] at hm
+  obtain ⟨⟨b₀, v₀⟩, hm₀, he⟩ := List.mem_map.mp hm
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  exact (h.contentsHidden hval b₀ v₀ hm₀).substLifetimes σ
+
+/-- `StructAt` along a lifetime substitution. -/
+private theorem BC.Value.StructAt.substLifetimes (σ : Lifetime → Lifetime) {τ u : BC.Value}
+    {R : BC.PathElems} (h : BC.Value.StructAt τ R u) :
+    BC.Value.StructAt (τ.substLifetimes σ) R (u.substLifetimes σ) := by
+  induction h with
+  | nil => exact .nil
+  | box _ ih =>
+      simp only [BC.Value.substLifetimes]
+      exact .box ih
+  | tuple hget _ ih =>
+      simp only [BC.Value.substLifetimes]
+      exact .tuple (by rw [List.getElem?_map, hget]; rfl) ih
+  | cons hget _ ih =>
+      simp only [BC.Value.substLifetimes]
+      exact .cons (by rw [List.getElem?_map, hget]; rfl) ih
+  | mutBorrow _ ih =>
+      simp only [BC.Value.substLifetimes]
+      exact .mutBorrow ih
+
+/-- `StructAt` back along a lifetime substitution. -/
+private theorem BC.Value.StructAt.substLifetimes_inv (σ : Lifetime → Lifetime) {τ' u : BC.Value}
+    {R : BC.PathElems} (h : BC.Value.StructAt τ' R u) :
+    ∀ {τ : BC.Value}, τ.substLifetimes σ = τ' →
+      ∃ u₀, BC.Value.StructAt τ R u₀ ∧ u₀.substLifetimes σ = u := by
+  induction h with
+  | nil => exact fun {τ} hτ => ⟨τ, .nil, hτ⟩
+  | box _ ih =>
+      intro τ hτ
+      cases τ with
+      | box τ₁ =>
+          simp only [BC.Value.substLifetimes, BC.Value.box.injEq] at hτ
+          obtain ⟨u₀, hu₀, he⟩ := ih hτ
+          exact ⟨u₀, .box hu₀, he⟩
+      | _ => simp [BC.Value.substLifetimes] at hτ
+  | @tuple τs i τ₁ u P hget _ ih =>
+      intro τ hτ
+      cases τ with
+      | tuple τs₀ =>
+          simp only [BC.Value.substLifetimes, BC.Value.tuple.injEq] at hτ
+          subst hτ
+          rw [List.getElem?_map] at hget
+          obtain ⟨τ₀, hτ₀, rfl⟩ := Option.map_eq_some_iff.mp hget
+          obtain ⟨u₀, hu₀, he⟩ := ih rfl
+          exact ⟨u₀, .tuple hτ₀ hu₀, he⟩
+      | _ => simp [BC.Value.substLifetimes] at hτ
+  | @cons T n τs υs k υ u P hget _ ih =>
+      intro τ hτ
+      cases τ with
+      | cons T₀ n₀ τs₀ υs₀ =>
+          simp only [BC.Value.substLifetimes, BC.Value.cons.injEq] at hτ
+          obtain ⟨rfl, rfl, rfl, rfl⟩ := hτ
+          rw [List.getElem?_map] at hget
+          obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hget
+          obtain ⟨u₀, hu₀, he⟩ := ih rfl
+          exact ⟨u₀, .cons hυ₀ hu₀, he⟩
+      | _ => simp [BC.Value.substLifetimes] at hτ
+  | @mutBorrow α τ_p τ_c u P _ ih =>
+      intro τ hτ
+      cases τ with
+      | mutBorrow α₀ τ_p₀ τ_c₀ =>
+          simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq] at hτ
+          obtain ⟨-, -, hc⟩ := hτ
+          obtain ⟨u₀, hu₀, he⟩ := ih hc
+          exact ⟨u₀, .mutBorrow hu₀, he⟩
+      | _ => simp [BC.Value.substLifetimes] at hτ
+
+/-- A BC mutable borrow with a free (or empty) lifetime back along a lifetime substitution. -/
+private theorem BC.Value.substLifetimes_eq_mutBorrowOpt {σ : Lifetime → Lifetime}
+    {u : BC.Value} {β : Option Lifetime} {P C : BC.Value}
+    (h : u.substLifetimes σ = .mutBorrow β P C) :
+    ∃ (β₀ : Option Lifetime) (P₀ C₀ : BC.Value), u = .mutBorrow β₀ P₀ C₀ ∧ β = β₀.map σ ∧
+      P = P₀.substLifetimes σ ∧ C = C₀.substLifetimes σ := by
+  cases u with
+  | mutBorrow α P₀ C₀ =>
+      simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq] at h
+      obtain ⟨hα, rfl, rfl⟩ := h
+      rcases α with _ | (x | b)
+      · cases β with
+        | none => exact ⟨none, P₀, C₀, rfl, rfl, rfl, rfl⟩
+        | some _ => simp at hα
+      · cases β with
+        | none => simp at hα
+        | some y =>
+            simp only [Option.map_some, BC.LftVar.rename] at hα
+            exact ⟨some x, P₀, C₀, rfl, by simpa using hα.symm, rfl, rfl⟩
+      · cases β with
+        | none => simp at hα
+        | some y => simp [BC.LftVar.rename] at hα
+  | _ => simp [BC.Value.substLifetimes] at h
+
+/-- The coercion of an optional lifetime commutes with a renaming. -/
+private theorem BC.LftVar.coe_map_rename (σ : Lifetime → Lifetime) (β : Option Lifetime) :
+    (β : Option BC.LftVar).map (BC.LftVar.rename σ) =
+      ((β.map σ : Option Lifetime) : Option BC.LftVar) := by
+  cases β with
+  | none => rfl
+  | some b => rfl
+
+/-- A folded value with a header back along a lifetime substitution. -/
+private theorem Value.substLifetimes_eq_foldedAdt {σ : Lifetime → Lifetime} {v : Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    (h : v.substLifetimes σ = .adt T n false (some (αs, θ₀)) τs vs ηs none φ) :
+    ∃ αs₀ θ₀₀ τs₀ vs₀ ηs₀, v = .adt T n false (some (αs₀, θ₀₀)) τs₀ vs₀ ηs₀ none φ ∧
+      αs = αs₀.map (Option.map σ) ∧ τs = τs₀.map (BC.Value.substLifetimes σ) ∧
+      vs = vs₀.map (Value.substLifetimes σ) ∧ ηs = ηs₀.map σ := by
+  cases v with
+  | adt T' n' cons' hdr τs₀ vs₀ ηs₀ ζ₀ φ₀ =>
+      simp only [Value.substLifetimes, Value.adt.injEq] at h
+      obtain ⟨rfl, rfl, rfl, hh, rfl, rfl, rfl, hζ, rfl⟩ := h
+      rcases hdr with _ | ⟨αs₀, θ₀₀⟩
+      · simp at hh
+      · rcases ζ₀ with _ | ζ₀
+        · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hh
+          obtain ⟨rfl, rfl⟩ := hh
+          exact ⟨αs₀, θ₀₀, τs₀, vs₀, ηs₀, rfl, rfl, rfl, rfl, rfl⟩
+        · simp at hζ
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.substLifetimes] at h
+      | some u => simp [Value.substLifetimes] at h
+  | _ => simp [Value.substLifetimes] at h
+
+/-- The instantiated field types of a substituted fold are the substituted ones. -/
+private theorem BC.TypeDecl.fieldTypes_substLifetimes_eta {T_d : BC.TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {ηs : List Lifetime}
+    (σ : Lifetime → Lifetime) :
+    T_d.fieldTypes n (αs.map (Option.map σ)) (τs.map (BC.Value.substLifetimes σ))
+        ((ηs.map σ).map some) =
+      (T_d.fieldTypes n αs τs (ηs.map some)).map (BC.Value.substLifetimes σ) := by
+  have h := BC.TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := n) (αs := αs) (τs := τs)
+    (γs := ηs.map some) (σ := σ) rfl
+  rwa [List.map_map, show (Option.map σ ∘ some) = (some ∘ σ) from rfl, ← List.map_map] at h
+
+/-- `VisibleInBinding` along a lifetime substitution. -/
+private theorem Env.visibleInBinding_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env)
+    (π : Path) : (Ω.substLifetimes σ).VisibleInBinding π ↔ Ω.VisibleInBinding π := by
+  unfold Env.VisibleInBinding
+  rw [Env.bindings_substLifetimes', List.getElem?_map]
+  constructor
+  · rintro ⟨b, v', hv', hvis⟩
+    obtain ⟨⟨b₀, v⟩, hv, he⟩ := Option.map_eq_some_iff.mp hv'
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact ⟨b₀, v, hv, (Value.visibleAlong_substLifetimes σ v _).mp hvis⟩
+  · rintro ⟨b, v, hv, hvis⟩
+    exact ⟨b, v.substLifetimes σ, by rw [hv]; rfl,
+      (Value.visibleAlong_substLifetimes σ v _).mpr hvis⟩
+
+/-- `VisibleUpToFoldedInBinding` along a lifetime substitution. -/
+private theorem Env.visibleUpToFoldedInBinding_substLifetimes (σ : Lifetime → Lifetime)
+    (Ω : Env) (π : Path) :
+    (Ω.substLifetimes σ).VisibleUpToFoldedInBinding π ↔ Ω.VisibleUpToFoldedInBinding π := by
+  unfold Env.VisibleUpToFoldedInBinding
+  rw [Env.bindings_substLifetimes', List.getElem?_map]
+  constructor
+  · rintro ⟨b, v', hv', hvis⟩
+    obtain ⟨⟨b₀, v⟩, hv, he⟩ := Option.map_eq_some_iff.mp hv'
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact ⟨b₀, v, hv, (Value.visibleAlongUpToFolded_substLifetimes σ v _).mp hvis⟩
+  · rintro ⟨b, v, hv, hvis⟩
+    exact ⟨b, v.substLifetimes σ, by rw [hv]; rfl,
+      (Value.visibleAlongUpToFolded_substLifetimes σ v _).mpr hvis⟩
+
+/-- **BC headers along a lifetime substitution** (`reports/bc3-w2-ki-reorg.md`, formerly residue
+    R-HDR-SUBST). The BC headers of `Ω.substLifetimes σ` are the `σ`-images of those of `Ω`, at the
+    same positions: the substitution keeps the shape of the values, commutes with the BC view
+    (`Value.toBC_substLifetimes`), with the instantiated field types of a fold
+    (`BC.TypeDecl.fieldTypes_substLifetimes`, `η⃗` being substituted too) and with `StructAt`. -/
+private theorem Env.BCHeaderAt.substLifetimes_iff' {D : BC.DeclCtx} (σ : Lifetime → Lifetime)
+    {Ω : Env} {π : Path} :
+    (∀ {β : Option Lifetime} {P C : BC.Value}, (Ω.substLifetimes σ).BCHeaderAt D π β P C →
+      ∃ β₀ P₀ C₀, Ω.BCHeaderAt D π β₀ P₀ C₀ ∧ β = β₀.map σ ∧ P = P₀.substLifetimes σ ∧
+        C = C₀.substLifetimes σ) ∧
+    (∀ {β : Option Lifetime} {P C : BC.Value}, Ω.BCHeaderAt D π β P C →
+      (Ω.substLifetimes σ).BCHeaderAt D π (β.map σ) (P.substLifetimes σ)
+        (C.substLifetimes σ)) := by
+  constructor
+  · intro β P C h
+    cases h with
+    | visible hvis hr he =>
+        obtain ⟨v₀, hr₀, rfl⟩ := EnvRead.substLifetimes_inv σ hr
+        rw [Value.toBC_substLifetimes] at he
+        obtain ⟨β₀, P₀, C₀, he₀, rfl, rfl, rfl⟩ := BC.Value.substLifetimes_eq_mutBorrowOpt he
+        exact ⟨β₀, P₀, C₀, .visible ((Env.visibleInBinding_substLifetimes σ Ω π).mp hvis) hr₀ he₀,
+          rfl, rfl, rfl⟩
+    | folded hpos hprojs hvf hrf hk hvR hT hτf hst =>
+        obtain ⟨u₀, hr₀, hu₀⟩ := EnvRead.substLifetimes_inv σ hrf
+        obtain ⟨αs₀, θ₀₀, τs₀, vs₀, ηs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
+          Value.substLifetimes_eq_foldedAdt hu₀
+        rw [List.getElem?_map] at hk
+        obtain ⟨v₀, hk₀, rfl⟩ := Option.map_eq_some_iff.mp hk
+        rw [BC.TypeDecl.fieldTypes_substLifetimes_eta, List.getElem?_map] at hτf
+        obtain ⟨τf₀, hτf₀, rfl⟩ := Option.map_eq_some_iff.mp hτf
+        obtain ⟨u, hst₀, hu⟩ := BC.Value.StructAt.substLifetimes_inv σ hst rfl
+        obtain ⟨β₀, P₀, C₀, rfl, rfl, rfl, rfl⟩ := BC.Value.substLifetimes_eq_mutBorrowOpt hu
+        exact ⟨β₀, P₀, C₀, .folded hpos hprojs
+          ((Env.visibleUpToFoldedInBinding_substLifetimes σ Ω _).mp hvf) hr₀ hk₀
+          ((Value.visibleAlong_substLifetimes σ v₀ _).mp hvR) hT hτf₀ hst₀, rfl, rfl, rfl⟩
+  · intro β P C h
+    cases h with
+    | visible hvis hr he =>
+        refine .visible ((Env.visibleInBinding_substLifetimes σ Ω π).mpr hvis)
+          (EnvRead.substLifetimes σ hr) ?_
+        rw [Value.toBC_substLifetimes, he]
+        simp [BC.Value.substLifetimes]
+    | @folded π_f k R T n αs θ₀ τs vs ηs φ v T_d τf hpos hprojs hvf hrf hk hvR hT hτf hst =>
+        have hrf' := EnvRead.substLifetimes σ hrf
+        simp only [Value.substLifetimes, Option.map_some, Option.map_none] at hrf'
+        have hst' := BC.Value.StructAt.substLifetimes σ hst
+        simp only [BC.Value.substLifetimes, BC.LftVar.coe_map_rename] at hst'
+        refine .folded hpos hprojs ((Env.visibleUpToFoldedInBinding_substLifetimes σ Ω _).mpr hvf)
+          hrf' (v := v.substLifetimes σ) (by rw [List.getElem?_map, hk]; rfl)
+          ((Value.visibleAlong_substLifetimes σ v _).mpr hvR) hT
+          (τf := τf.substLifetimes σ) ?_ hst'
+        rw [BC.TypeDecl.fieldTypes_substLifetimes_eta, List.getElem?_map, hτf]
+        rfl
+
+/-- **`reach` pulls back along a lifetime substitution separating the hidden lifetimes**, from
+    sources whose anchoring preimages are sources (`hZ`). -/
+private theorem Env.reach_substLifetimes_back {σ : Lifetime → Lifetime} {Z Z' : Finset Lifetime}
+    {Ω : Env} (hsep : LftSubstSep σ Ω.hidden) (hZ : ∀ p ∈ Ω.anchors, σ p.1 ∈ Z' → p.1 ∈ Z)
+    {y : Lifetime} (hy : y ∈ Ω.hidden) (h : σ y ∈ (Ω.substLifetimes σ).reach Z') :
+    y ∈ Ω.reach Z := by
+  obtain ⟨-, ha⟩ := Env.hidden_anchors_substLifetimes σ Ω
+  obtain ⟨s, hs, ht⟩ := Env.mem_reach.mp h
+  have key : ∀ t, Relation.TransGen (Env.AnchorStep (Ω.substLifetimes σ)) s t →
+      ∃ ζ y', ζ ∈ Z ∧ σ y' = t ∧ Relation.TransGen (Env.AnchorStep Ω) ζ y' := by
+    intro t ht
+    induction ht with
+    | single hst =>
+        have hm := Env.anchorStep_iff.mp hst
+        rw [ha, List.mem_map] at hm
+        obtain ⟨⟨ζ, η⟩, hp, he⟩ := hm
+        simp only [Prod.map, Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact ⟨ζ, η, hZ _ hp hs, rfl, .single (Env.anchorStep_iff.mpr hp)⟩
+    | tail _ hst ih =>
+        obtain ⟨ζ, y', hζ, rfl, hr⟩ := ih
+        have hm := Env.anchorStep_iff.mp hst
+        rw [ha, List.mem_map] at hm
+        obtain ⟨⟨ζ', η⟩, hp, he⟩ := hm
+        simp only [Prod.map, Prod.mk.injEq] at he
+        obtain ⟨he₁, rfl⟩ := he
+        have hy' : y' ∈ Ω.hidden := Env.Reaches.mem_hidden (P := fun _ => True) ⟨ζ, trivial, hr⟩
+        obtain rfl := hsep y' hy' ζ' he₁
+        exact ⟨ζ, η, hζ, rfl, hr.tail (Env.anchorStep_iff.mpr hp)⟩
+  obtain ⟨ζ, y', hζ, he, hr⟩ := key _ ht
+  obtain rfl := hsep y hy y' he
+  exact Env.mem_reach.mpr ⟨ζ, hζ, hr⟩
+
 private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ)
@@ -7002,7 +7384,10 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
         Env.HiddenWf (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)))
     (hW : Env.HctxSubst σ Γ Ω)
     (hsepH : LftSubstSep σ Ω.hidden)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) :=
+      Env.CoreSimInvariant.p3FieldsTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
   /- **The frozen lifetimes are carried through.** The tight image keeps the
@@ -7098,11 +7483,8 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
       obtain ⟨α₀', α', p0, p, w', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
         Value.substLifetimes_eq_mutBorrow hv
-      have hfold₀ : α' = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀' := by
-        refine hfold.imp (fun hα => ?_) (fun hn hi => hn ?_)
-        · cases α' with
-          | none => rfl
-          | some a => simp at hα
+      have hfold₀ : ¬ Ω.InsideFoldedHidingChain π_b α₀' := by
+        refine fun hi => hfold ?_
         · obtain ⟨ρ, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hP, hrQ, hη⟩ := hi
           have hrQ' := EnvRead.substLifetimes σ hrQ
           simp only [Value.substLifetimes] at hrQ'
@@ -7184,11 +7566,8 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
     · obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
       obtain ⟨α₀', α', p0, p, w', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
         Value.substLifetimes_eq_mutBorrow hv
-      have hfold₀ : α' = none ∨ ¬ Ω.InsideFoldedHidingChain π_b α₀' := by
-        refine hfold.imp (fun hα => ?_) (fun hn hi => hn ?_)
-        · cases α' with
-          | none => rfl
-          | some a => simp at hα
+      have hfold₀ : ¬ Ω.InsideFoldedHidingChain π_b α₀' := by
+        refine fun hi => hfold ?_
         · obtain ⟨ρ, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hP, hrQ, hη⟩ := hi
           have hrQ' := EnvRead.substLifetimes σ hrQ
           simp only [Value.substLifetimes] at hrQ'
@@ -7271,14 +7650,158 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
     Env.AnonDroppable.mono hleW
       (Env.AnonDroppable.substLifetimes (hcompat := hcW) σ hsepH h0)
       (fun η hη => (Env.hctx_live_mem_iff _ _ η).2 (Or.inr hη))
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := by
+  -- the invariant kit of the target
+  have hkit : Env.SimKitB D Δ (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ) := by
+    have hk₀ : Env.SimKitB D Δ Γ Ω := hinv.kitB
+    refine ⟨Env.PmbAnchorsHidden.substLifetimes σ hk₀.pmbAnchorsHidden
+        hinv.core.wellFormedAndLive.allLive,
+      fun {π_b} {T} {n} {cons} {hdr} {τs} {vs} {ηs} {ζ} hr => ?_⟩
+    · obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+      cases v₀ with
+      | adt T' n' cons' hdr' τs' vs' ηs' ζ' φ' =>
+          simp only [Value.substLifetimes, Value.adt.injEq] at hv
+          obtain ⟨-, -, -, -, -, -, hηe, -, rfl⟩ := hv
+          rw [← hηe]
+          simpa using hk₀.phiFoldExists hr₀
+      | bot o τ =>
+          cases o with
+          | none => simp [Value.substLifetimes] at hv
+          | some => simp [Value.substLifetimes] at hv
+      | _ => simp [Value.substLifetimes] at hv
+  /- The kit's `dead_forms_outer` follows the renaming: a subject of the target is the image of a
+     subject of the source (`EnvRead.substLifetimes_inv`), not IFHC there (an IFHC fold maps to one),
+     in the same frame class; forms rename (`HasType.substLifetimes`), the frozen alternative maps
+     forward (`Env.frz_substLifetimes_of`). -/
+  have hkh : Env.SimKitH D Δ (BC.LftCtx.substLifetimesTight σ Γ) [] (Ω.substLifetimes σ) := by
+    obtain ⟨hcW, hleW, -, -⟩ := hW
+    have hfz : ∀ α ∈ Γ.frozen, σ α ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen :=
+      fun α hα => hlive α hα
+    have hty : ∀ {Γ₀ : BC.LftCtx} [LftSubstCompat σ Γ₀] {v : Value} {τ : BC.Value},
+        HasType D Δ Γ₀ ∅ v τ →
+        HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ₀) ∅ (v.substLifetimes σ)
+          (τ.substLifetimes σ) := by
+      intro Γ₀ _ v τ ht
+      simpa using HasType.substLifetimes σ ht
+    have hfold₀ : ∀ {π_b : Path} {α₀ : Lifetime},
+        ¬ (Ω.substLifetimes σ).InsideFoldedHidingChain π_b (σ α₀) →
+        ¬ Ω.InsideFoldedHidingChain π_b α₀ := by
+      intro π_b α₀ hfold hi
+      obtain ⟨ρ, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hP, hrQ, hη⟩ := hi
+      have hrQ' := EnvRead.substLifetimes σ hrQ
+      simp only [Value.substLifetimes] at hrQ'
+      exact hfold ⟨ρ, e, S, T, n, _, _, _, ηs.map σ, _, φ, hpos, hP, hrQ',
+        hη.imp List.mem_map_of_mem fun ⟨η, hm, hc⟩ =>
+          ⟨σ η, List.mem_map_of_mem hm, Env.chain_substLifetimes_of hc⟩⟩
+    refine ⟨hkit.pmbAnchorsHidden, hkit.phiFoldExists, .of_deadFormsOuter ?_⟩
+    intro π_b ℓ α₀ τ_p_0 τ_p w hr hex ho
+    obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+    obtain ⟨α₀', α', p0, p, w', rfl, rfl, hα', rfl, rfl, rfl⟩ :=
+      Value.substLifetimes_eq_mutBorrow hv
+    cases α' with
+    | some a => simp at hα'
+    | none =>
+        rcases hinv.deadFormsOuter π_b ℓ α₀' p0 p w' hr₀ (hfold₀ hex)
+            ((Env.outsideCurFrame_substLifetimes σ Ω π_b).mp ho) with hf | hf
+        · exact .inl ((hty (Γ₀ := Env.hctx Γ Ω) hf).mono hleW)
+        · rcases Finset.mem_union.mp hf with hm | hm
+          · exact .inr (Finset.mem_union_left _ (hfz _ hm))
+          · exact .inr (Finset.mem_union_right _ (Env.frz_substLifetimes_of hfz hm))
+  /- F-OUT2 and P2-K follow the renaming: a subject of the target is the image of a subject of the
+     source; protection pulls back (`Env.reach_substLifetimes_back`: an anchor source live in the
+     target is not hidden, so it is live in `Γ`, and it stays unkilled), the frozen alternative maps
+     forward, and the kill-step forms rename (`HasType.substLifetimes`). -/
+  have hks : Env.SimKitKS D Δ (BC.LftCtx.substLifetimesTight σ Γ) [] (Ω.substLifetimes σ) := by
+    obtain ⟨hcW, hleW, -, -⟩ := hW
+    have hfz : ∀ α ∈ Γ.frozen, σ α ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen :=
+      fun α hα => hlive α hα
+    have hty : ∀ {Γ₀ : BC.LftCtx} [LftSubstCompat σ Γ₀] {v : Value} {τ : BC.Value},
+        HasType D Δ Γ₀ ∅ v τ →
+        HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ₀) ∅ (v.substLifetimes σ)
+          (τ.substLifetimes σ) := by
+      intro Γ₀ _ v τ ht
+      simpa using HasType.substLifetimes σ ht
+    have hpre : ∀ {y : Lifetime}, σ y ∈ (Ω.substLifetimes σ).hidden → y ∈ Ω.hidden := by
+      intro y hy
+      rw [Env.hidden_substLifetimes, List.mem_map] at hy
+      obtain ⟨η, hη, he⟩ := hy
+      rw [hsepH η hη y he.symm]
+      exact hη
+    have hpost : ∀ {y : Lifetime}, y ∈ Ω.hidden → σ y ∈ (Ω.substLifetimes σ).hidden := by
+      intro y hy
+      rw [Env.hidden_substLifetimes]
+      exact List.mem_map_of_mem hy
+    have hhw' := hH.2 hinv.hiddenWf
+    have hanc := Env.AllValidLifetimes.anchor_src hinv.core.wellFormedAndLive.allLive
+    have hsrc : ∀ p ∈ Ω.anchors, σ p.1 ∈ (BC.LftCtx.substLifetimesTight σ Γ).live →
+        p.1 ∈ Γ.live := fun p hp hl =>
+      (hanc p hp).resolve_right fun hh => hhw'.not_live _ (hpost hh) hl
+    have hfold₀ : ∀ {π_b : Path} {α₀ : Lifetime},
+        ¬ (Ω.substLifetimes σ).InsideFoldedHidingChain π_b (σ α₀) →
+        ¬ Ω.InsideFoldedHidingChain π_b α₀ := by
+      intro π_b α₀ hfold hi
+      obtain ⟨ρ, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hP, hrQ, hη⟩ := hi
+      have hrQ' := EnvRead.substLifetimes σ hrQ
+      simp only [Value.substLifetimes] at hrQ'
+      exact hfold ⟨ρ, e, S, T, n, _, _, _, ηs.map σ, _, φ, hpos, hP, hrQ',
+        hη.imp List.mem_map_of_mem fun ⟨η, hm, hc⟩ =>
+          ⟨σ η, List.mem_map_of_mem hm, Env.chain_substLifetimes_of hc⟩⟩
+    refine ⟨fun π_b ℓ α₀ a τ_p_0 τ_p w hr hex ho hnv hh hp hnf => ?_,
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh hp ha hfa => ?_⟩
+    · obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+      obtain ⟨α₀', α', p0, p, w', rfl, rfl, hαe, rfl, rfl, rfl⟩ :=
+        Value.substLifetimes_eq_mutBorrow hv
+      obtain ⟨a', rfl, rfl⟩ : ∃ a', α' = some a' ∧ σ a' = a := by
+        cases α' with
+        | none => simp at hαe
+        | some a' => exact ⟨a', rfl, by simpa using hαe⟩
+      have hh₀ : α₀' ∈ Ω.hidden := hpre (List.mem_toFinset.mp hh)
+      have ht := hinv.outerProtKillForms π_b ℓ α₀' a' p0 p w' hr₀ (hfold₀ hex)
+        ((Env.outsideCurFrame_substLifetimes σ Ω π_b).mp ho)
+        (fun hvis => hnv ((Env.visiblePath_substLifetimes σ Ω π_b).mpr hvis))
+        (List.mem_toFinset.mpr hh₀)
+        (Env.reach_substLifetimes_back hsepH (fun p hp' hl => hsrc p hp' hl) hh₀ hp)
+        (fun hm => hnf (by
+          rcases Finset.mem_union.mp hm with hm | hm
+          · exact Finset.mem_union_left _ (hfz _ hm)
+          · exact Finset.mem_union_right _ (Env.frz_substLifetimes_of hfz hm)))
+      have h' := hty (Γ₀ := (Env.hctx Γ Ω).kill (some α₀')) ht
+      rw [BC.LftCtx.substLifetimesTight_kill σ] at h'
+      simpa using h'.mono (hleW.kill _)
+    · obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+      obtain ⟨α₀', α', p0, p, w', rfl, rfl, hαe, rfl, rfl, rfl⟩ :=
+        Value.substLifetimes_eq_mutBorrow hv
+      obtain ⟨a', rfl, rfl⟩ : ∃ a', α' = some a' ∧ σ a' = a := by
+        cases α' with
+        | none => simp at hαe
+        | some a' => exact ⟨a', rfl, by simpa using hαe⟩
+      have hh₀ : α₀' ∈ Ω.hidden := hpre (List.mem_toFinset.mp hh)
+      have hp₀ : α₀' ∈ Env.prot (Γ.killSet {a'}) Ω := by
+        classical
+        refine Env.reach_substLifetimes_back hsepH (fun p hp' hl => ?_) hh₀ hp
+        obtain ⟨hl, hn⟩ := Finset.mem_filter.mp hl
+        refine Finset.mem_filter.mpr ⟨hsrc p hp' hl, fun ⟨b, hb, hle⟩ => hn ⟨σ b, ?_, ?_⟩⟩
+        · rw [Finset.mem_singleton] at hb ⊢
+          rw [hb]
+        · simpa using BC.LftLe.substLifetimesTight σ hle
+      have ht := hinv.fksViewKillProt π_b ℓ α₀' a' p0 p w' hr₀
+        (fun hvis => hnv ((Env.visiblePath_substLifetimes σ Ω π_b).mpr hvis))
+        ((Env.outsideCurFrame_substLifetimes σ Ω π_b).mp ho) (List.mem_toFinset.mpr hh₀) hp₀
+        (fun hm => ha (List.mem_toFinset.mpr (hpost (List.mem_toFinset.mp hm))))
+        (fun hm => hfa (hfz _ hm))
+      have h' := hty (Γ₀ := (Env.hctx Γ Ω).kill (some a')) ht
+      rw [BC.LftCtx.substLifetimesTight_kill σ] at h'
+      simpa using h'.mono (hleW.kill _)
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive] at hp3f
+  have hcore : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimesTight σ Γ) []
+      (Ω.substLifetimes σ) :=
+    ⟨Env.WellFormedAndLive.substLifetimes
+      σ hcompat hfixes hH.1 hW hsepH hinv.core.wellFormedAndLive, hdrop, hsel.1⟩
+  refine Env.SimInvariant.PreFlip.toSimB (hvf := by
     simpa [Env.consAnonList] using
       (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).substLifetimes
-        (Γ₁ := BC.LftCtx.substLifetimesTight σ Γ) fun α hα => hlive α hα) ?_
-  refine ⟨⟨Env.WellFormedAndLive.substLifetimes
-      σ hcompat hfixes hH.1 hW hsepH hinv.core.wellFormedAndLive,
-    hdrop,
-    hsel.1⟩,
+        (Γ₁ := BC.LftCtx.substLifetimesTight σ Γ) fun α hα => hlive α hα) (hk := hkit)
+    (hkh := hkh) (hp3 := hp3f hcore) (hks := hks) ?_
+  refine ⟨hcore,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
     hbound.acyclic_of_origin hinv.borrowDepAcyclic,
     hH.2 hinv.hiddenWf, hsel.2.1,
@@ -7344,13 +7867,16 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfixH : ∀ h ∈ Ω.hidden, σ h = h)
     (hpreH : ∀ h ∈ Ω.hidden, ∀ y, σ y = h → y = h)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) :=
+      Env.CoreSimInvariant.p3FieldsTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := Env.substLifetimes_hiddenCtx_of_fixesHidden σ hcompat hfixH hpreH hinv.hiddenWf
   Env.SimInvariant.substLifetimes_of_hidden σ hcompat hfixes ⟨hH.1, fun _ => hH.2⟩
     (Env.hctxSubst_of_extend hH.1)
-    (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) hinv
+    (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) hinv hp3f
 
 /-- A collapse of `α` onto `β`, neither of them hidden, fixes the hidden lifetimes and maps
     no other lifetime onto them. -/
@@ -7371,11 +7897,14 @@ theorem Env.SimInvariant.substLifetimes_of_collapse {Δ : TyVarCtx}
     (hfix : ∀ α' ≠ α, σ α' = α')
     (hfixes : ∀ γ ∈ Γ.frozen, σ γ = γ)
     (hαH : α ∉ Ω.hidden) (hβH : β ∉ Ω.hidden)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) :=
+      Env.CoreSimInvariant.p3FieldsTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := collapse_fixesHidden hσ hfix hαH hβH
-  hinv.substLifetimes σ (.of_collapse hσ heq hfix) hfixes hH.1 hH.2
+  hinv.substLifetimes σ (.of_collapse hσ heq hfix) hfixes hH.1 hH.2 hp3f
 
 /-- The simulation invariant is preserved by an injective lifetime substitution
     (`Reorg-SubstLifetimes`). -/
@@ -7383,13 +7912,16 @@ theorem Env.SimInvariant.substLifetimes_of_injective {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hinj : Function.Injective σ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) :=
+      Env.CoreSimInvariant.p3FieldsTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   haveI : LftSubstCompat σ Γ := .of_injective hinj
   have hH := Env.substLifetimes_hiddenCtx_of_injective σ hinj (.of_injective hinj) Ω
   Env.SimInvariant.substLifetimes_of_hidden σ (.of_injective hinj) hfixes hH
-    (Env.hctxSubst_of_extend hH.1) (.of_injective hinj _) hinv
+    (Env.hctxSubst_of_extend hH.1) (.of_injective hinj _) hinv hp3f
 
 
 theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :

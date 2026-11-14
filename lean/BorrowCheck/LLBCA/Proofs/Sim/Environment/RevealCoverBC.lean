@@ -536,7 +536,9 @@ theorem headCover_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) (U : F
   case sharedResLoanActivate =>
     intro _ _ m _ _ _ _ _ _ _ hsh _ _ _ _ _ hm
     exact absurd (hsh.symm.trans hm) (by decide)
-  all_goals intros; trivial
+  case covariant | contravariant | invariant | fSubtype | fVar | fBox | fTuple | fLit
+      | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan | fResBorrow | fResLoan | fAdt | fCons
+      | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse => intros; trivial
 
 /-- `headCover_block` for a covered head at the target. -/
 theorem HeadCover.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}

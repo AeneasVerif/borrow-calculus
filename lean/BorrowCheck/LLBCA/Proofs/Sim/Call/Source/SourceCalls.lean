@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallerFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerFresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.InitProt
 
 
 @[expose] public section
@@ -175,8 +176,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
-      OutcomeCallerFrame Γ.live (CallOutputValue D Δ Γ ν f αs τs) (CallerFreshFacts D Δ Γ Ω) Ω
-        out
+      OutcomeCallerFrame Γ.live (CallOutputValue D Δ Γ ν f αs τs) (CallerFacts D Δ Γ Ω) Ω out
 
 /-- The actual nested-call use has the stronger frozen provenance inclusion,
 not just liveness: liftContext puts all CALL-base live names in its frozen
@@ -202,8 +202,55 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
       OutcomeCallerFrame Γ.live (CallOutputValue D Δ Γ ν f αs τs) (CallerFreshFacts D Δ Γ Ω) Ω
         out
 
+/-- `CallFrozenInductionStep` with the G-19 carry (`CallerInitProt`, `reports/bc3-inv-g19.md` §2.2)
+    in the caller-frame result: the facts carried at a named binding of the caller's frame are
+    `CallerFacts`. -/
+def CallFrozenInductionStepProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
+  ∀ {n : Nat},
+    (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
+    ∀ {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env} {p : BC.Place} {f : String}
+      {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+      {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
+    Function.Injective ν →
+    (∀ τ ∈ τs, τ.symbols = ∅) →
+    TyVarCtx.WellFormed D Δ Γ₀ →
+    Γ₀.frozen ⊆ Γ.frozen →
+    Γ₀.constraints ⊆ Γ.constraints →
+    Env.SimInvariant D Δ Γ [] Ω →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (statementWithSymbols ν (.call p f αs τs ops)) Out →
+    ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
+      Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
+      OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
+      OutcomeCallerFrame Γ.live (CallOutputValue D Δ Γ ν f αs τs) (CallerFacts D Δ Γ Ω) Ω out
+
+/-- The caller-frame result of a call with weaker facts carried at the caller's bindings. -/
+theorem OutcomeCallerFrame.mono_pb {F : Finset Lifetime} {Pv : Value → Prop}
+    {Pb Pb' : Env → Value → Prop} {Ω : Env} {out : Outcome}
+    (h : OutcomeCallerFrame F Pv Pb Ω out) (hPb : ∀ Ω' u, Pb Ω' u → Pb' Ω' u) :
+    OutcomeCallerFrame F Pv Pb' Ω out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Ξ Ω' =>
+      intro x u' hmem
+      obtain ⟨u, hu, u_m, ht, hcase⟩ := h hmem
+      refine ⟨u, hu, u_m, ht, ?_⟩
+      rcases hcase with ⟨hv, hP⟩ | ⟨u_c, P, v, hv, hP, hPv, hvis, hw⟩
+      · exact .inl ⟨hv, hPb _ _ hP⟩
+      · exact .inr ⟨u_c, P, v, hv, hPb _ _ hP, hPv, hvis, hw⟩
+
+/-- Forgetting the G-19 carry gives the interface without it (`CallFrozenInductionStep`, used by
+    the plain Eval-Call simulation, `call_simulation`). -/
+theorem CallFrozenInductionStepProt.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (h : CallFrozenInductionStepProt D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
+  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc
+  obtain ⟨out, he, hs, hn, hfr, hcf⟩ := h ih hinj hτsym ht hf hc hi hv hbc
+  exact ⟨out, he, hs, hn, hfr, hcf.mono_pb fun _ _ hP => hP.1⟩
+
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
+    (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStepProt D Δ Γ₀ := by
   intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc
   exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
 

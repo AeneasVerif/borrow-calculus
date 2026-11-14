@@ -35,14 +35,14 @@ theorem PlaceEval.empty_immut
     transparent wrappers, but one endpoint is a zero-projection continuation
     of the other. No unrestricted endpoint equality is asserted. -/
 theorem PlaceEval.prefix_compare
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env} {allow : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     {pre : Path} {v : Value} {P : Projs} {k : Capa} {out : Value} {π : Path}
-    (hp : PlaceEval Γ Ω pre v P k out π) :
+    (hp : PlaceEval Γ' Ω pre v P k out π) :
     ∀ {k' : Capa} {out' : Value} {π' : Path},
-      PlaceEval Γ Ω pre v P k' out' π' →
-      PlaceEval Γ Ω π out [] .immut out' π' ∨
-      PlaceEval Γ Ω π' out' [] .immut out π := by
+      PlaceEval Γ' Ω pre v P k' out' π' →
+      PlaceEval Γ' Ω π out [] .immut out' π' ∨
+      PlaceEval Γ' Ω π' out' [] .immut out π := by
   induction hp with
   | ifThenElse hv hp ih =>
       intro k' out' π' hp'

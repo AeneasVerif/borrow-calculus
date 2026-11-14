@@ -180,10 +180,9 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
         subst hmt
         rw [hk0]
         exact fun _ => hdeadWf)
-      (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
-        (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
-        (by rw [hk0]; exact hborrowBack) (fun _ h => by simp [Value.hidden] at h)
-        (by simp [Value.AnchorsDead]) hf)
+      -- Forgettable-DeadMutableBorrow keeps the subtyping premise of the cyclic borrow
+      (fun {_} _ {_} {_} _ hf => .deadMutBorrow rfl
+        (by rw [BC.LftCtx.kill_eq_of_dead .empty]; exact (Forgettable.cyclicMutBorrow_inv hf).1))
       (by rw [hk0]; exact hdeadEnd) (fun _ => hdeadNoHard)
       (fun _ _ => hdeadNoHard.hardCovered) hborrowBack (fun h _ => (h trivial).elim)
       (by rw [hk0]; exact hborrowFrozen)
@@ -646,7 +645,7 @@ theorem Env.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     EnvWrite.allValid_extendHidden hval hlNewLoan hwLoan
   have hpres₁ := hwLoan.endWrite_preserves_transport_side hD (EndFieldCtx.self _) hbindings
       hall hdrop hloan ?wf₁ ?forget₁ ?end₁ (fun h => ⟨h.1, h.2.1⟩)
-      (fun hh _ => .node hh fun e c hc => by simp [Value.childAt] at hc) ?back₁
+      (fun hh _ => .node hh fun e c hc _ => by simp [Value.childAt] at hc) ?back₁
       (fun _ hk => (hk.elim rfl).elim) ?frozen₁ ?sub₁ hval hlNewLoan hhidK
   case back₁ =>
     cases vis with
@@ -694,7 +693,7 @@ theorem Env.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   have hpres₂ := hwBorrow.endWrite_preserves_transport_var hD (EndFieldCtx.self _) hbindings₁
       (fun {_} {_} hm => hpres₁.endable hm) (fun {_} {_} hm hb => hpres₁.anonDroppable hm hb)
       hrBorrow ?wf₂ ?forget₂ ?end₂ (fun h => ⟨h, houtNoHard h⟩)
-      (fun hh _ => .node hh fun e c hc => by
+      (fun hh _ => .node hh fun e c hc _ => by
         cases e with
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hc

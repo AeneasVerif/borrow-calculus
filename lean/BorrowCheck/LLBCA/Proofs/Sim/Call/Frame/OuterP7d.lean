@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.WalkCarry
 public import BorrowCheck.LLBCA.Proofs.Typing.ResKept
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 
 /-!
 # The outer-frame P7d′ step
@@ -39,7 +40,10 @@ variable {D : BC.DeclCtx}
     the outer class is the step's obligation, `reports/bc3-hcs-design-v17.md` R24.2 (ii)), the
     step is a Reorg
     keeping `sim_inv` and the BC image: `frozen_kill_steps` of the kept borrows comes from the
-    source's (`RetargetedBindings.frozenKillSteps_of_residual`). -/
+    source's (`RetargetedBindings.frozenKillSteps_of_residual`). `outer_prot_forms` of the result
+    comes from the source's at the kept borrows (`RetargetedBindings.outerProtForms_of_residualOn`);
+    at the residual borrows with a hidden protected `α₀` and no view it is the step's obligation
+    `hresO` (`reports/bc3-w2-r21.md` Part 3.3, UNKNOWN; no caller yet). -/
 theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out K c c' : Value}
     {Q : PathElems} {e : PathElem}
@@ -61,7 +65,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (α₀ ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out) ∨
         ((Ω.update i out).OutsideCurFrame π' ∧
           α₀ ∉ Γ.frozen ∪ (Ω.update i out).hidden.toFinset)) →
-      (α = none ∨ ¬ (Ω.update i out).InsideFoldedHidingChain π' α₀) →
+      (¬ (Ω.update i out).InsideFoldedHidingChain π' α₀) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
           HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
@@ -72,7 +76,15 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
       α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p) :
+      HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p)
+    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      π'.pos ∈ ({i} : Finset Nat) →
+      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).InsideFoldedHidingChain π' α₀ → (Ω.update i out).OutsideCurFrame π' →
+      ¬ (Ω.update i out).VisiblePath π' → α₀ ∈ (Ω.update i out).hidden.toFinset →
+      α₀ ∈ Env.prot Γ (Ω.update i out) → α₀ ∉ Γ.frozen ∪ Env.frz Γ (Ω.update i out) →
+      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+      HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -108,8 +120,17 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (.inr ⟨hout, fun hm => (Finset.mem_union.mp hm).elim hfr hα₀⟩) hch hkres, ?_⟩
     rintro a rfl hfr
     exact hres3 π' ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hα₀ hfr hkres
-  exact Env.SimInvariant.subtypeNamed_resOn hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
+  have hrest' : ∀ j ∉ ({i} : Finset Nat), (Ω.update i out).bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => by
+      rw [Env.bindings_update Ω i out hget, List.getElem?_set_ne
+        (fun he => hj (Finset.mem_singleton.mpr he.symm))]
+  exact Env.SimInvariant.subtypeNamed_resOnO hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
     hinit hfks horc hresk hac houtcls
+    (hbindings.outerProtForms_of_residualOn hD
+      (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp)) hinv.core.anonDroppable
+      (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
+      (fun a ha => by rw [hheq] at ha; exact ha) (Env.curFrame_bindings_length_update _ _ _)
+      {i} hrest' hresO)
 
 end BorrowCheck.LLBCA
 

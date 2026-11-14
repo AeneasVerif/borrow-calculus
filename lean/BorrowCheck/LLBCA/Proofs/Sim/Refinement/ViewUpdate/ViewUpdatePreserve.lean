@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillStepTransports
 
 @[expose] public section
 
@@ -688,13 +690,56 @@ theorem WriteRead.forgetKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | ifThenElse => grind
 
+/-- **Node-level preservation of `Env.PhiFoldExists` by `Value.EndLifetimes`**: an ADT after
+    Reorg-EndLifetimes comes from an ADT with the same constructor flag, hidden lifetimes and `φ`
+    (only the anchor and the annotations change). -/
+theorem Value.EndLifetimes.adt_keeps {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Value}
+    (h : Value.EndLifetimes D Γ v v') {T : String} {n : Nat} {c : Bool} {hdr : Option AdtHeader}
+    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hv' : v' = .adt T n c hdr τs υs ηs ζ φ) :
+    ∃ hdr₀ τs₀ υs₀ ζ₀, v = .adt T n c hdr₀ τs₀ υs₀ ηs ζ₀ φ := by
+  cases h with
+  | adt hv hv₂ =>
+      rw [hv'] at hv₂
+      injection hv₂ with h1 h2 h3 h4 h5 h6 h7 h8 h9
+      subst_vars
+      exact ⟨_, _, _, _, rfl⟩
+  | cons hv hv₂ =>
+      rw [hv'] at hv₂
+      injection hv₂ with h1 h2 h3 h4 h5 h6 h7 h8 h9
+      subst_vars
+      exact ⟨_, _, _, _, rfl⟩
+  | lit _ hv₂ | var _ hv₂ | mutLoan _ hv₂ | cyclicMutLoan _ hv₂ | fakeMutLoan _ hv₂
+  | shrLoan _ hv₂ | shrBorrow _ hv₂ | deadShrBorrow _ hv₂ | resBorrow _ hv₂
+  | activatedResBorrow _ hv₂ | cyclicResBorrow _ hv₂ | resLoan _ hv₂ | activatedResLoan _ hv₂
+  | cyclicResLoan _ hv₂ | box _ hv₂ | botNone _ hv₂ | botSome _ hv₂ | tuple _ hv₂
+  | mutBorrow _ hv₂ | deadMutBorrow _ hv₂ | cyclicMutBorrow _ hv₂ | pinnedMutBorrow _ hv₂
+  | virtualMutLoan _ hv₂ | fnPtr _ hv₂ | ifThenElse _ hv₂ =>
+      rw [hv'] at hv₂
+      cases hv₂
+
+/-- A fold read in `Ω` with no hidden lifetime exposes no Forget-MB fold: its `Value.HeadersOk`
+    holds at every context, index and position. -/
+theorem Env.PhiFoldExists.headersOk_noHidden {Ω : Env} (hφ : Ω.PhiFoldExists)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {π : Path} {T : String} {n : Nat}
+    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ζ : Option Lifetime}
+    {φ : Bool} (hr : EnvRead Ω π (.adt T n false hdr τs vs [] ζ φ)) :
+    ∀ Γe Αe inside, (Value.adt T n false hdr τs vs [] ζ φ).HeadersOk D Δ Γe Αe inside := by
+  cases φ with
+  | false => exact fun _ _ _ => by simp [Value.HeadersOk]
+  | true => exact absurd rfl (hφ hr)
+
 /-- `Value.ForgetKept` from `Value.FoldsKept`, for a new value below the old one in BC: its BC
     image stays forgettable (`BC.Subtype.forgettable_leftRecCS`), and its folded values meet
-    `Value.FoldsOk` (`transportForgettableBackwardFolds`). -/
+    `Value.FoldsOk` (`transportForgettableBackwardFolds`). The old value's exposed Forget-MB folds
+    have BC-forgettable headers (`hhdr`): a Forget-MB fold (`φ = true`) has no BC premise on its
+    header, so without `hhdr` the statement is FALSE (a new value folded with `φ = false` over the
+    same view, `reports/bc3-inv-beta-prime.md` §4.1). -/
 theorem Value.ForgetKept.of_foldsKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value} {ad : Bool} (hD : D.WellFormed)
     (hk : v.FoldsKept D Δ Γ Α w)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet), BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC)
+    (hhdr : ∀ Γe Αe inside, v.HeadersOk D Δ Γe Αe inside)
     (hwfv : v.WellFormed D Δ Γ Α ad) (hwfw : w.WellFormed D Δ Γ Α true)
     {Γv : LftCtx} (hal : w.AllValidLifetimes Γv) (hHL : w.HiddenLive Γ) :
     v.ForgetKept D Δ Γ Α w := by
@@ -703,7 +748,8 @@ theorem Value.ForgetKept.of_foldsKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   have hwE : w.WellFormed D Δ Γe Α true :=
     hwfw.mono hD hle hfr (fun h => nomatch h) (fun η _ h => hl η h)
   have hbc : BC.Forgettable D Δ.toBC Γe Αe inside w.toBC :=
-    BC.Subtype.forgettable_leftRecCS (hback Γe Αe) (hf.toBC hwfv)
+    BC.Subtype.forgettable_leftRecCS (hback Γe Αe)
+      (hf.toBC_of_headers hwfv (hhdr Γe Αe inside))
   have hfo := hk hle hl hcov hf.foldsOk
   cases inside with
   | true =>
@@ -715,11 +761,31 @@ theorem Value.ForgetKept.of_foldsKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
           (fun η hη _ hn => absurd (hHLe η hη) hn)
       exact transportForgettableBackwardFolds hD hwE' hal rfl hbc hHLe hfo
 
-/-- Lift a chosen indexed ordinary subtype through a writable physical path.
-    The reverse BC refinement supplies declared field typing (even for folded
-    ancestors) and retained-bottom forgettability; neither follows from shared
-    typing alone. The fixed freshness supply protects all unchanged siblings. -/
-theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+/-- The nodes at which `WriteRead.subtype_write` reads the forgettability transfer of the
+    written node: a reserved loan that is no longer reserved and a virtual bottom. -/
+def Value.KeptStop : Value → Prop
+  | .resLoan false .. => True
+  | .bot .. => True
+  | _ => False
+
+/-- The path `P` enters no `Value.KeptStop` node of `v`. -/
+def Value.KeptFreeAlong : Value → PathElems → Prop
+  | _, [] => True
+  | v, e :: P => ¬ v.KeptStop ∧ ∀ c, v.childAt e = some c → c.KeptFreeAlong P
+
+theorem Value.not_keptFreeAlong_cons {v c : Value} {e : PathElem} {Q : PathElems}
+    (hc : v.childAt e = some c) (h : ¬ c.KeptFreeAlong Q) : ¬ v.KeptFreeAlong (e :: Q) :=
+  fun hk => h (hk.2 c hc)
+
+theorem Value.not_keptFreeAlong_stop {v : Value} {e : PathElem} {Q : PathElems}
+    (h : v.KeptStop) : ¬ v.KeptFreeAlong (e :: Q) :=
+  fun hk => hk.1 h
+
+/-- **`WriteRead.subtype_write` with the forgettability transfer asked only where it is read**:
+    the transfer `old.ForgetKept … new` is read only at the reserved loans that are no longer
+    reserved and at the virtual bottoms on the write path (`Value.KeptStop`), which a pin path
+    never enters (`Value.PinAlong.keptFreeAlong`, `RevealFit.lean`). -/
+theorem WriteRead.subtype_write_guarded {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed) {Γv : LftCtx} (hnv : new.AllValidLifetimes Γv)
@@ -728,7 +794,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwf : source.WellFormed D Δ Γ Α)
     (hvalid : source.loanSet ⊆ Λ)
     (hsub : Subtype D Δ Γ (Value.alphaAt Γ Α source P) Λ old new)
-    (hkept : old.ForgetKept D Δ Γ (Value.alphaAt Γ Α source P) new)
+    (hkept : ¬ source.KeptFreeAlong P → old.ForgetKept D Δ Γ (Value.alphaAt Γ Α source P) new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hsv : source.AllValidLifetimes Γv) (hHL : source.HiddenLive Γ) :
@@ -743,7 +809,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .ifThenElse rfl rfl
             (ih hw hwf.1 (by simpa only [Value.loanSet, Value.loans] using hvalid)
-              hsub hkept hback hsv.1 hHL) (.refl rfl)
+              hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.1 hHL) (.refl rfl)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -758,7 +824,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hid : ℓ ∈ Λ := hvalid (by simp [Value.loanSet, Value.loans])
           have hinnerRead : Read (.resLoan res ℓ a₀ a p c vis b₀ b f ts) [.loan] c :=
             .resLoan rfl rfl (.base rfl rfl)
-          have hs := ih hw hwf.2.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hkept hback
+          have hs := ih hw hwf.2.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback
             hsv.2.2.2.2.1 hHL
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.2.1.weak hD) Γ ∅
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
@@ -768,7 +834,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · intro hh
             exact (hwf.2.2.2.2.2.2.2.1 hh).1
           · intro hh
-            exact hr.forgetKept hw hkept (Or.inr hback) (hwf.2.2.2.1.weak hD) hHL (BC.Ctx.Le.refl Γ)
+            exact hr.forgetKept hw (hkept (Value.not_keptFreeAlong_stop (by subst hh; trivial))) (Or.inr hback)
+              (hwf.2.2.2.1.weak hD) hHL (BC.Ctx.Le.refl Γ)
               subset_rfl (fun _ h => h) (fun _ _ => Or.inl rfl) (hwf.2.2.2.2.2.2.2.1 hh).2.2
           · intro hh
             exact hb.trans (hwf.2.2.2.2.2.2.2.1 hh).2.1
@@ -781,7 +848,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           have hs := ih hw hwf.2.2.1
-            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hkept hback hsv.2.2.1 hHL
+            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.2.2.1 hHL
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.1.weak hD) Γ Α
           exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (hb.trans hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
@@ -793,7 +860,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           have hs := ih hw hwf.2.1
-            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hkept hback hsv.2.2.1 hHL
+            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.2.2.1 hHL
           have hb := hw.subtype_back hr.toRead hback (hwf.2.1.weak hD) Γ Α
           exact .activatedResBorrow rfl rfl (.refl rfl) hs (hb.trans hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
@@ -815,7 +882,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           exact .box rfl rfl (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid)
-            hsub hkept hback hsv hHL)
+            hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv hHL)
       | base | var | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -832,7 +899,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro j hj
             exact hvalid (by simpa only [Value.loanSet_mutBorrow] using
               Finset.mem_insert_of_mem hj)
-          have hs := ih hw hwf.2.2.2.1 hv hsub hkept hback hsv.2.2.2.2 hHL
+          have hs := ih hw hwf.2.2.2.1 hv hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.2.2.2.2 hHL
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
       | base | var | derefBox
@@ -849,7 +916,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hid : ℓ ∈ Λ := hvalid (by simp [Value.loanSet, Value.loans])
           have hinnerRead : Read (.shrLoan vis ℓ α inner) [.loan] inner :=
             .shrLoan rfl rfl (.base rfl rfl)
-          have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub hkept hback hsv.2 hHL
+          have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.2 hHL
           refine .shrLoan rfl rfl (.refl rfl) ?_ ?_
           · intro hhidden
             rcases hwf.1 hhidden with ⟨hfalse, hdead⟩ | ⟨β, hβ, hle, hlive⟩
@@ -868,7 +935,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           exact .fakeMutLoan rfl rfl (.refl rfl)
-            (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hkept hback hsv.2 hHL)
+            (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv.2 hHL)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
@@ -883,9 +950,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           have hinnerRead : Read (.bot (some inner) τ) [.bot] inner :=
             .bot rfl rfl (.base rfl rfl)
-          have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hkept hback hsv hHL
+          have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub (fun h => hkept (Value.not_keptFreeAlong_cons rfl h)) hback hsv hHL
           have hwf' := hwf.2.2.1.subtype hD hs hHL
-          have hf := hr.forgetKept hw hkept (Or.inr hback) (hwf.2.2.1.weak hD) hHL (BC.Ctx.Le.refl Γ)
+          have hf := hr.forgetKept hw
+            (hkept (Value.not_keptFreeAlong_stop trivial)) (Or.inr hback) (hwf.2.2.1.weak hD) hHL (BC.Ctx.Le.refl Γ)
             subset_rfl (fun _ h => h)
             (by first
               | exact fun _ _ => Or.inl rfl
@@ -913,7 +981,9 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             .fieldTuple rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
             (by simpa only [Value.alphaAt, hget] using hsub)
-            (by simpa only [Value.alphaAt, hget] using hkept) hback hsv_i
+            (fun h => by
+              simpa only [Value.alphaAt, hget] using
+                hkept (Value.not_keptFreeAlong_cons (by simpa [Value.childAt] using hget) h)) hback hsv_i
             (fun η hη => hHL η (hinnerRead.hidden_subset η hη))
           exact .tuple rfl rfl (by simp) (subtype_set_fields hget hvalid hs)
       | base | var | derefBox | derefMutBorrow
@@ -944,7 +1014,9 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             .fieldAdt rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
             (by simpa only [Value.alphaAt, hget] using hsub)
-            (by simpa only [Value.alphaAt, hget] using hkept) hback hsv_i
+            (fun h => by
+              simpa only [Value.alphaAt, hget] using
+                hkept (Value.not_keptFreeAlong_cons (by simpa [Value.childAt] using hget) h)) hback hsv_i
             (fun η hη => hHL η (hinnerRead.hidden_subset η hη))
           have hwf_i' := hwf_i.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback (hwf_i.weak hD) (Γ.kill ζ) Α
@@ -995,6 +1067,27 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | ifThenElse => grind
+
+
+/-- Lift a chosen indexed ordinary subtype through a writable physical path.
+    The reverse BC refinement supplies declared field typing (even for folded
+    ancestors) and retained-bottom forgettability; neither follows from shared
+    typing alone. The fixed freshness supply protects all unchanged siblings. -/
+theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId}
+    {source target old new : Value} {P : PathElems}
+    (hD : D.WellFormed) {Γv : LftCtx} (hnv : new.AllValidLifetimes Γv)
+    (hread : WriteRead source P old)
+    (hwrite : Write source P new target)
+    (hwf : source.WellFormed D Δ Γ Α)
+    (hvalid : source.loanSet ⊆ Λ)
+    (hsub : Subtype D Δ Γ (Value.alphaAt Γ Α source P) Λ old new)
+    (hkept : old.ForgetKept D Δ Γ (Value.alphaAt Γ Α source P) new)
+    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+      BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
+    (hsv : source.AllValidLifetimes Γv) (hHL : source.HiddenLive Γ) :
+    Subtype D Δ Γ Α Λ source target :=
+  hread.subtype_write_guarded hD hnv hwrite hwf hvalid hsub (fun _ => hkept) hback hsv hHL
 
 /-- A physical write below a named root assembles a complete binding retarget,
     retaining the chosen replacement's strict local WF and actual linkage. -/
@@ -1124,13 +1217,31 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
           (Write.foldFieldsKept_of_kept hw (hread _ hlook).toRead hff
             fun _ => InvisibleBorrowsAt.not_hiding_of_visible (hvis _ hlook))
           (Write.resKept_of_kept hw (hread _ hlook).toRead hres)
-  exact hbindings.simInvariant_of_sim_resOn hwf.declsWf hinv hhid' hval hhw' hf
+  -- `outer_prot_forms`: the write is in the current frame, the outer bindings are unchanged
+  have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun hm => by
+      rw [Finset.mem_singleton.mp hm] at hj
+      omega
+  have hoF : Ω'.outFrames = Ω.outFrames := by
+    cases hwrite with
+    | base _ _ hΩ =>
+        subst hΩ
+        exact Env.outFrames_update_of_lt_cur_kst Ω _ _ hlt
+  have hdo : Env.OuterProtForms D Δ Γ Ω' :=
+    Env.OuterProtForms.of_outerSame (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
+      hwrite.curFrame_bindings_length hout
+      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])
+  exact hbindings.simInvariant_of_sim_resOnO hwf.declsWf hinv hhid' hval hhw' hf
     hwrite.curFrame_bindings_length
     (hinv.outerRevealedCovered.envWrite_of_lt_hctx hwrite hlt (fun a => by
       simp only [Env.consAnonList_nil, heq])
       (by simpa only [Env.consAnonList_nil] using hbindings.hctx_eq))
     hresB {π.pos} hrest hder
     (.of_curFrame hwrite.curFrame_bindings_length fun j hj => (Finset.mem_singleton.mp hj) ▸ hlt)
+    hdo
+    (fun hc => ⟨(Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded, .nil _ _⟩)
+    (fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
+      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
 
 end BorrowCheck.LLBCA
 

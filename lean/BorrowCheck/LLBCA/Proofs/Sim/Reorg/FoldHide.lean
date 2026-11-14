@@ -3,7 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldEvidence
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPass
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRun
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldBlockerForms
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnonForms
 
 
 @[expose] public section
@@ -249,7 +251,7 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {w : Value} (hr : EnvRead Ω' π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnv : ¬ Ω'.VisiblePath π_b)
     (hcond : α₀ ∈ Ω'.hidden ∨ (Ω'.OutsideCurFrame π_b ∧ α₀ ∉ (Γ.killSet γs.toFinset).frozen))
-    (hfold : α = none ∨ ¬ Ω'.InsideFoldedHidingChain π_b α₀)
+    (hfold : ¬ Ω'.InsideFoldedHidingChain π_b α₀)
     (hnew : (∃ S : PathElems, π_b = π ++ S) ∨
       (α₀ ∈ γs ∧ α₀ ∉ Ω₁.hidden ∧ ¬ Ω₁.OutsideCurFrame π_b))
     (hnP : α₀ ∈ Ω'.hidden → α₀ ∉ Env.prot (Γ.killSet γs.toFinset) Ω')
@@ -275,8 +277,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     intro e S he
     have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
     simp at h'
-  -- the borrow is inside the new folded value, or at a path disjoint from it, where it is
-  -- read before the fold
+  /- the borrow is inside the new folded value, or at a path disjoint from it, where it is
+     read before the fold -/
   have hcases : (∃ k S υ, π_b = π ++ (.field k :: S) ∧ υs[k]? = some υ ∧
         Read υ S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) ∨
       (Path.Disjoint π π_b ∧ EnvRead Ω₁ π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) := by
@@ -309,8 +311,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           rw [he]
           exact List.prefix_append _ _⟩
       exact ⟨hr₀, (hw.visiblePathUpToFolded_iff π_b hqext).mp⟩
-  -- the borrow lies in the current frame, so its initial lifetime is hidden by the fold or
-  -- was hidden before
+  /- the borrow lies in the current frame, so its initial lifetime is hidden by the fold or
+     was hidden before -/
   have hcurb₀ : ¬ Ω₁.OutsideCurFrame π_b := by
     rcases hnew with ⟨S, rfl⟩ | ⟨-, -, h⟩
     · exact hcurπ
@@ -331,14 +333,14 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) α ∨
       (Path.Disjoint π π_b ∧ ∀ x ∈ γs, x ∉ w.toBC.lifetimes ∧ x ∉ τ_p.lifetimes)
   swap
-  · -- the live form inside a folded value not hiding `α₀` (the TC2 shape): the position is
-    -- pinnable (F-7), so the pin pass left no live borrow there outside the new folded value
+  · /- the live form inside a folded value not hiding `α₀` (the TC2 shape): the position is
+       pinnable (F-7), so the pin pass left no live borrow there outside the new folded value -/
     have hIFNH : α ≠ none → Ω'.InsideFoldedNotHiding π_b α₀ → False := by
       intro hα hin
       have hh' : α₀ ∈ Ω'.hidden := (hmemH α₀).mpr (hαcase.symm)
       obtain ⟨S, hS⟩ := hpass π_b ℓ α₀ α τ_p_0 τ_p w hr
         (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh', hnP hh'⟩) hnv
-        (hin.pinnable_of_not_exempt hcons' (hfold.resolve_left hα))
+        (hin.pinnable_of_not_exempt hcons' hfold)
       rcases hcases with ⟨k, S', υ, heq, hk, -⟩ | ⟨hd, -⟩
       · exact hdone (.inr (.inl ⟨k, S', υ, heq, hk, .inr (.inr hα)⟩))
       · exact hd.1 ⟨by rw [hS]; rfl, by rw [hS]; exact List.prefix_append _ _⟩
@@ -382,8 +384,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hcurρ : π_b.pos < Ω₁.curFrame.bindings.length := by
         unfold Env.OutsideCurFrame at hcurb₀
         omega
-      -- the endable evidence below the value where the path leaves the spine of the fold,
-      -- taken at `kill(Γ₀^Ω₁, α₀)` (TC-K): the content may mention the other lifetimes of `γ⃗`
+      /- the endable evidence below the value where the path leaves the spine of the fold,
+         taken at `kill(Γ₀^Ω₁, α₀)` (TC-K): the content may mention the other lifetimes of `γ⃗` -/
       obtain ⟨Q, R, c, -, hρ, hcR, hdρ, hsrc⟩ := hr₁.1.exists_offSpine hvisπ hdj
       have hk₀ : HasType D Δ ((Env.hctx (hideBase Γ γs) Ω₁).killSet [α₀].toFinset) ∅ w
           τ_p := by
@@ -487,24 +489,20 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
             · exact absurd rfl h
           exact hdvp _ ℓ α₀ τ_p_0 τ_p w hr₁.1 (hvis₁ hSv) hcurb hγ
       | some a =>
-          rcases hfold with hα | hfold
-          · cases hα
-          · exact hfold (Env.InsideFoldedHiding.chain ⟨π, .field k, S, T, n, some (αs', θ'₀), τs',
+          exact hfold (Env.InsideFoldedHiding.chain ⟨π, .field k, S, T, n, some (αs', θ'₀), τs',
               υs, γs, none, false, rfl, rfl, hw.read_written, hγ⟩)
     have hh₁ : α₀ ∈ Ω₁.hidden := hαcase.resolve_left hγ
     by_cases hP : α₀ ∈ Env.prot (hideBase Γ γs) Ω₁
-    · -- protected before: still protected after (against `hnP`), or through a lifetime of `γ⃗`
-      -- now hidden by the new folded value, a chain member of `α₀`: a live borrow is then
-      -- chain-exempt, a dead one takes the endable route
+    · /- protected before: still protected after (against `hnP`), or through a lifetime of `γ⃗`
+         now hidden by the new folded value, a chain member of `α₀`: a live borrow is then
+         chain-exempt, a dead one takes the endable route -/
       rcases fold_prot_or_chain hh hrπ hw hmemH
           (by simp [Value.anchorList, Value.folds, foldAnchors]) hP with hp' | ⟨γ, hγs, hγc⟩
       · exact absurd hp' (hnP ((hmemH α₀).mpr (.inl hh₁)))
       · cases α with
         | none => exact hdeadRoute .empty
         | some a =>
-            rcases hfold with hα | hfold
-            · cases hα
-            · exact absurd ⟨π, .field k, S, T, n, some (αs', θ'₀), τs', υs, γs, none, false,
+            exact absurd ⟨π, .field k, S, T, n, some (αs', θ'₀), τs', υs, γs, none, false,
                 rfl, rfl, hw.read_written, .inr ⟨γ, hγs, hγc⟩⟩ hfold
     have hSv' : ¬ υ.VisibleAlong S := by
       intro hSv'
@@ -541,8 +539,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       · have hvisπ' := hvisπ
         rw [hπ] at hvisπ'
         exact (hrf.not_folded_above_visible hvisπ').elim
-    have hfold₁ : α = none ∨ ¬ Ω₁.InsideFoldedHidingChain (π ++ (.field k :: S)) α₀ :=
-      hfold.imp_right fun h hi => h (Env.InsideFoldedHidingChain.transport
+    have hfold₁ : ¬ Ω₁.InsideFoldedHidingChain (π ++ (.field k :: S)) α₀ :=
+      fun hi => hfold (Env.InsideFoldedHidingChain.transport
         (Env.chain_mono (fun x hx => (hmemH x).mpr (.inl hx))
           (hw.anchors_sub hrπ (List.Subperm.refl _)) α₀) hT hi)
     obtain ⟨hn, hs⟩ := hf₁ _ ℓ α₀ α τ_p_0 τ_p w
@@ -569,8 +567,8 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       exact hrf.not_folded_above_visible hvis'
   rcases hdone with hroute | ⟨k, S, υ, hπb, hk, hSv⟩ | hvar | ⟨hdead, havoid⟩ | hdeadH |
     ⟨hdj, havoid⟩
-  · -- below a bottom, in a forgettable content, or in an anonymous binding: the kill-step of
-    -- Forgettable-MutableBorrow
+  · /- below a bottom, in a forgettable content, or in an anonymous binding: the kill-step of
+       Forgettable-MutableBorrow -/
     have hk := hroute.mutBorrow_kill hwf₁.toWellFormed hanon₁ hr₁.1
     obtain ⟨Α, hwm⟩ := hwf₁.toWellFormed.readValue_hctx hr₁.1
     have hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω₁) α (some α₀) := hwm.1
@@ -578,13 +576,13 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     rcases h with rfl | hin
     · exact hk.mono hWK
     · exact absurd (hr₁.2 hin.visiblePathUpToFolded) hroute.not_visiblePathUpToFolded
-  · -- inside the new folded value: a live borrow with `α₀ ∈ γ⃗` is exempt, a dead visible
-    -- one was pinned; with `α₀ ∉ γ⃗` the initial lifetime was hidden before the fold, so the
-    -- borrow was subject in `Ω₁` (at a visible position it would be a hidden initial lifetime of
-    -- a named binding)
+  · /- inside the new folded value: a live borrow with `α₀ ∈ γ⃗` is exempt, a dead visible
+       one was pinned; with `α₀ ∉ γ⃗` the initial lifetime was hidden before the fold, so the
+       borrow was subject in `Ω₁` (at a visible position it would be a hidden initial lifetime of
+       a named binding) -/
     exact hinside k S υ hπb hk hSv
-  · -- below a type variable: the value there is frozen, but neither a lifetime to hide nor a
-    -- hidden one is frozen
+  · /- below a type variable: the value there is frozen, but neither a lifetime to hide nor a
+       hidden one is frozen -/
     exfalso
     have hfr : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).Frozen (hideBase Γ γs) :=
       (show Env.VarPayloadsFrozen _ Ω₁ by simpa [Env.consAnonList] using
@@ -601,9 +599,9 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       rw [(hcons ▸ hinv₁.hiddenWf : Env.HiddenWf (hideBase Γ γs) Ω₁).2.1] at hm
       simp at hm
 
-  · -- a borrow dead in `Γ₀`: dead in `Γ₀^Ω₁` too (the endable route), or its current lifetime
-    -- is hidden; then `α₀` is hidden (`Env.hctx_lftLe_hidden`), not in `γ⃗`, and the borrow lies
-    -- inside the new folded value
+  · /- a borrow dead in `Γ₀`: dead in `Γ₀^Ω₁` too (the endable route), or its current lifetime
+       is hidden; then `α₀` is hidden (`Env.hctx_lftLe_hidden`), not in `γ⃗`, and the borrow lies
+       inside the new folded value -/
     by_cases hdH : BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) α
     · exact hdeadRoute hdH
     obtain ⟨a, rfl⟩ : ∃ a, α = some a := by
@@ -634,10 +632,10 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
   · exact hdeadRoute hdeadH
 
-  · -- a borrow disjoint from the new folded value, whose content and promise mention none of
-    -- `γ⃗`: its current lifetime dies with `γ⃗`, and the endable evidence below the value where
-    -- its path leaves the spine of the fold (whose BC view avoids `γ⃗`), taken in
-    -- `Γ₀ ∪ {hidden(Ω₁), ∅}` (Q5), types its content in `kill(Γ, γ⃗) ∪ {hidden(Ω₁), ∅}`
+  · /- a borrow disjoint from the new folded value, whose content and promise mention none of
+       `γ⃗`: its current lifetime dies with `γ⃗`, and the endable evidence below the value where
+       its path leaves the spine of the fold (whose BC view avoids `γ⃗`), taken in
+       `Γ₀ ∪ {hidden(Ω₁), ∅}` (Q5), types its content in `kill(Γ, γ⃗) ∪ {hidden(Ω₁), ∅}` -/
     have hγ : α₀ ∈ γs := by
       rcases hnew with ⟨S, rfl⟩ | ⟨h, -, -⟩
       · exact absurd ⟨rfl, List.prefix_append _ _⟩ hdj.1
@@ -709,6 +707,130 @@ theorem fold_hide_frozenKillSteps_new {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         hτw.closed hk₀
     exact ⟨fun _ => hk', fun _ => BC.Subtype.kill_mono (some α₀) hk'⟩
 
+/-- **A lifetime above one rooted at `Z` is rooted at `Z`** in `Γ^Ω` (a copy of
+    `Env.lftLe_hctx_rooted`, `Call/Frame/InitProtCallPtr.lean`, which is not imported here): a step
+    along a stored constraint stays in `Z`, a step along an anchor pair reaches a hidden lifetime
+    from `Z`, and no lifetime rooted at `Z` is dead in `Γ^Ω`. -/
+theorem Env.lftLe_hctx_rooted_fh {Γ : BC.LftCtx} {Ω : Env} {Z : Finset Lifetime}
+    (hZ : Z ⊆ Γ.live) (hcl : ∀ c ∈ Γ.constraints, c.shorter ∈ Z → c.longer ∈ Z)
+    (hX : ∀ a ∈ Ω.hidden, a ∉ Γ.live) {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
+    ∀ x, a = some x → x ∈ Z ∪ Ω.reach Z → ∃ y, b = some y ∧ y ∈ Z ∪ Ω.reach Z := by
+  induction h with
+  | refl he =>
+      intro x hx hm
+      exact ⟨x, he ▸ hx, hm⟩
+  | @assum α β hc =>
+      intro x hx hm
+      cases hx
+      refine ⟨β, rfl, ?_⟩
+      rcases Finset.mem_union.mp hc with hc | hc
+      · rcases Finset.mem_union.mp hm with hz | hr
+        · exact Finset.mem_union_left _ (hcl _ hc hz)
+        · exact absurd (Γ.liveValid _ hc).1
+            (hX α (List.mem_toFinset.mp (Env.reach_subset_hidden Ω Z hr)))
+      · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map,
+          List.mem_filter, decide_eq_true_eq] at hc
+        obtain ⟨⟨⟨ζ, η⟩, ⟨hp, hη⟩, he⟩, -⟩ := hc
+        simp only [BC.LftConstraint.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        refine Finset.mem_union_right _ (Env.mem_reach.mpr ?_)
+        rcases Finset.mem_union.mp hm with hz | hr
+        · exact ⟨ζ, hz, .single ⟨hp, hη⟩⟩
+        · obtain ⟨ζ₀, hζ₀, hr₀⟩ := Env.mem_reach.mp hr
+          exact ⟨ζ₀, hζ₀, .tail hr₀ ⟨hp, hη⟩⟩
+  | trans _ _ ih₁ ih₂ =>
+      intro x hx hm
+      obtain ⟨y, hy, hym⟩ := ih₁ x hx hm
+      exact ih₂ y hy hym
+  | deadLe hd =>
+      intro x hx hm
+      subst hx
+      cases hd with
+      | mem hn =>
+          exfalso
+          apply hn
+          rcases Finset.mem_union.mp hm with hz | hr
+          · exact Finset.mem_union_left _ (hZ hz)
+          · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ω Z hr)
+
+/-- **The chain lemma** (`reports/bc3-inv-form.md` §1.1, round 28). In a hide context, let `α₀` be
+    hidden in `Ω` and unprotected after the hide (`α₀ ∉ prot(kill(Γ, γ⃗), Ω')`, where `Ω'` keeps the
+    anchors of `Ω`). A lifetime `r`, live in `Γ₀ = hideBase Γ γ⃗` (so not hidden), with
+    `r ≤ α₀` in `Γ₀^Ω`, is a lifetime of `γ⃗`: otherwise `r` is live in `kill(Γ, γ⃗)`, whose live
+    lifetimes are closed under the constraints of `Γ₀` (`HideCtx.unconstrained`), so `α₀` is rooted
+    there (`Env.lftLe_hctx_rooted_fh`): live in `Γ₀` (but hidden), or reached from
+    `kill(Γ, γ⃗).live` through the anchors, i.e. protected after the hide. -/
+theorem Env.le_unprotAfterHide_mem {Γ : BC.LftCtx} {γs : List Lifetime} (hh : HideCtx Γ γs)
+    {Ω Ω' : Env} (hX : ∀ z ∈ Ω.hidden, z ∉ (hideBase Γ γs).live)
+    (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) {α₀ r : Lifetime} (hα₀ : α₀ ∈ Ω.hidden)
+    (hnP : α₀ ∉ Env.prot (Γ.killSet γs.toFinset) Ω') (hr : r ∈ (hideBase Γ γs).live)
+    (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some r) (some α₀)) : r ∈ γs := by
+  by_contra hrγ
+  have hZ : (Γ.killSet γs.toFinset).live ⊆ (hideBase Γ γs).live := fun z hz =>
+    hh.base_live.mpr (hh.mem_kill_live.mp hz).1
+  have hcl : ∀ c ∈ (hideBase Γ γs).constraints, c.shorter ∈ (Γ.killSet γs.toFinset).live →
+      c.longer ∈ (Γ.killSet γs.toFinset).live := fun c hc _ => by
+    obtain ⟨hc', -, hl⟩ := hh.mem_base_constraints.mp hc
+    exact hh.mem_kill_live.mpr ⟨(Γ.liveValid c hc').2, hl⟩
+  have hrZ : r ∈ (Γ.killSet γs.toFinset).live := hh.mem_kill_live.mpr ⟨hh.base_live.mp hr, hrγ⟩
+  obtain ⟨y, hy, hym⟩ := Env.lftLe_hctx_rooted_fh hZ hcl hX hle r rfl (Finset.mem_union_left _ hrZ)
+  cases hy
+  rcases Finset.mem_union.mp hym with hz | hrch
+  · exact hX α₀ hα₀ (hZ hz)
+  · exact hnP (Env.reach_mono_of_anchors subset_rfl hanc hrch)
+
+/-- **FoldHide #8, the residue of position (A)** (B12 (iii); R27.13 §3 #8). In the Fold context
+    (`HideCtx Γ γ⃗`, the Fold's write `hw` at the visible place `π`, `hviews`, `hmemH`, the anchors
+    kept), a live named borrow `M = MB(ℓ, α₀, some a, τ_p₀, τ_p, w)` of `Ω₁` off `π`, with `α₀`
+    hidden, protected before the hide and not after, with no good header, not below a
+    forgettability blocker, not pinnable in `Ω'`, not on a forget route, has its kill-step at `α₀`
+    in `kill(Γ, γ⃗)^Ω'`, given that it falls into the narrowed residue `hres`:
+    The Fold is given by its value transformation `hfv` (read at `π` in `Ω₁`, written by `hw`).
+    * the borrow lies in an outer frame (no endability of outer bindings in `hideBase Γ γ⃗`);
+    * or its path enters a field of a folded value whose constructor has existentials
+      (`DeadFormsImage.FoldExistsOnPath`, round 34: the live composed chain
+      `DeadFormsImage.form_live_chainN` stops there, the `FieldGood` targets instantiating a
+      declaration's existentials with `∅` only).
+    The rows closed in `fold_hide_frozenKillSteps` are not in `hres`: R-IMG-NEST and R-IMG-PATH
+    through any other invisible child (round 34, `reports/bc3-inv-nest.md` §2: the ties compose
+    outward from the first invisible step, `DeadFormsImage.form_live_fromVisible`), a live region
+    of the BC view there below `a` (`hnoLive`: `Env.le_unprotAfterHide_mem` and `hviews`),
+    R-IMG-HDR (round 30:
+    `form_of_mirror_live_peel` runs the generic peel through the field types; the Subtype-Cons-Adt
+    row (round 28's `Env.FoldHide8ConsAdt`) is closed: a pending ADT type is forgettable in the tie
+    context, a non-pending one is followed into its fields, whose declared mutable-borrow nodes
+    have live regions, so no declaration-level dead clause is needed), R-IMG-HID (round 32: a
+    BC-visible PMB/CMB's stored type is part of the binding's BC view, hidden-free by `hidden_wf`)
+    and no PMB/CMB entered (pinnable, against `hpin'`).
+    TODO(selfref): UNKNOWN. -/
+theorem Env.foldHide8_residue_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {γs : List Lifetime} {Ω₁ Ω' : Env} {π : Path} {nv : Value} {bp : Nat} {bP : PathElems}
+    {x : String} {root : Value} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} (hh : HideCtx Γ γs) (hinv₁ : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁)
+    (hall₀ : BC.Endable D Δ.toBC (hideBase Γ γs) Ω₁.toBC) {old : Value}
+    (hfv : FoldValue D Δ (hideBase Γ γs) none γs old nv) (hrπ : EnvRead Ω₁ π old)
+    (hw : EnvWrite Ω₁ π nv Ω') (hvisπ : Ω₁.VisiblePath π)
+    (hviews : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.curFrame.bindings →
+      ∀ a ∈ v.toBC.lifetimes, a ∉ γs)
+    (hmemH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω₁.hidden ∨ a ∈ γs)
+    (hanc : ∀ p ∈ Ω₁.anchors, p ∈ Ω'.anchors) (hh₁ : α₀ ∈ Ω₁.hidden)
+    (hP : α₀ ∈ Env.prot (hideBase Γ γs) Ω₁) (hnP : α₀ ∉ Env.prot (Γ.killSet γs.toFinset) Ω')
+    (hd : Path.Disjoint π ⟨bp, bP⟩) (hget : Ω₁.bindings[bp]? = some (BC.Binder.named x, root))
+    (hrr : Read root bP (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω₁) (some a) (some α₀))
+    (hbad : ∀ β P C, Ω₁.BCHeaderAt D ⟨bp, bP⟩ β P C →
+      ¬ BC.Subtype D Δ.toBC (Env.hctx (hideBase Γ γs) Ω₁) ∅ C P)
+    (hB : ¬ ∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (y c : Value),
+      bP = P₁ ++ e :: P₂ ∧ Read root P₁ y ∧ y.forgetSourceAt e = some c)
+    (hpin' : ¬ Ω'.PinnablePath α₀ ⟨bp, bP⟩)
+    (hfold : ¬ Ω'.InsideFoldedHidingChain ⟨bp, bP⟩ α₀)
+    (hdone : ¬ (Ω₁.ForgetRoute ⟨bp, bP⟩ ∨ PathElem.var ∈ bP ∨
+      (BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) (some a) ∧
+        ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩)))
+    (hres : Ω₁.OutsideCurFrame ⟨bp, bP⟩ ∨ DeadFormsImage.FoldExistsOnPath D root bP) :
+    HasType D Δ ((Env.hctx (Γ.killSet γs.toFinset) Ω').kill (some α₀)) ∅ w τ_p := by
+  sorry
+
 /-- **(c) `frozen_kill_steps` after the fold**, in `kill(Γ, γ⃗)`, for an environment where the
     pins of policy P have been applied. Borrows strictly above the fold path are visible; those
     disjoint from it that were subject in `Ω₁` are transported (the context is unchanged,
@@ -761,21 +883,21 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [hlen]
     by_cases hsub : α₀ ∈ Ω₁.hidden ∨ (Ω₁.OutsideCurFrame π_b ∧ α₀ ∉ (hideBase Γ γs).frozen)
     · by_cases hP : α₀ ∈ Env.prot (hideBase Γ γs) Ω₁
-      · -- protected before: still protected after (against `hnP`), or it loses its protection
-        -- through a lifetime of `γ⃗` now hidden by the new folded value
+      · /- protected before: still protected after (against `hnP`), or it loses its protection
+           through a lifetime of `γ⃗` now hidden by the new folded value -/
         rcases fold_prot_or_chain hh hrπ hw hmemH
             (by simp [Value.anchorList, Value.folds, foldAnchors]) hP with hp' | hγc
         · exact absurd hp'
             (hnP ((hmemH α₀).mpr (.inl (List.mem_toFinset.mp (Env.prot_subset_hidden _ _ hP)))))
-        · -- the live form inside a folded value not hiding `α₀`: pinnable (F-7), so the pin pass
-          -- left no live borrow there off the new folded value
+        · /- the live form inside a folded value not hiding `α₀`: pinnable (F-7), so the pin pass
+             left no live borrow there off the new folded value -/
           have hIFNH : α ≠ none → Ω'.InsideFoldedNotHiding π_b α₀ → False := by
             intro hα hin
             have hh' : α₀ ∈ Ω'.hidden :=
               (hmemH α₀).mpr (.inl (List.mem_toFinset.mp (Env.prot_subset_hidden _ _ hP)))
             obtain ⟨S, hS⟩ := hpass π_b ℓ α₀ α τ_p_0 τ_p w hr
               (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh', hnP hh'⟩) hnv
-              (hin.pinnable_of_not_exempt hcons' (hfold.resolve_left hα))
+              (hin.pinnable_of_not_exempt hcons' hfold)
             exact hd.1 ⟨by rw [hS]; rfl, by rw [hS]; exact List.prefix_append _ _⟩
           have hcons₁ : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
           have hwf₁ : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω₁ :=
@@ -787,8 +909,8 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
             Env.hctx_le (by rw [hextK]; exact BC.Ctx.Le.refl _) fun _ _ h _ =>
               .inl (hw.anchors_sub hrπ (List.Subperm.refl _) _ h)
           have hh₁ : α₀ ∈ Ω₁.hidden := List.mem_toFinset.mp (Env.prot_subset_hidden _ _ hP)
-          -- a borrow of the current frame whose current lifetime is dead in `Γ₀ ∪ {hidden(Ω₁), ∅}`:
-          -- the endable evidence taken there (Q5)
+          /- a borrow of the current frame whose current lifetime is dead in `Γ₀ ∪ {hidden(Ω₁), ∅}`:
+             the endable evidence taken there (Q5) -/
           have hdeadCur : BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) α →
               ¬ Ω₁.OutsideCurFrame π_b →
               HasType D Δ (Env.hctx (Γ.killSet γs.toFinset) Ω') ∅ w τ_p := by
@@ -834,8 +956,8 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
             by_cases hdone : Ω₁.ForgetRoute π_b ∨ PathElem.var ∈ π_b.projs ∨
                 (BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) α ∧ ¬ Ω₁.OutsideCurFrame π_b)
             · rcases hdone with hroute | hvar | ⟨hdeadH, hcurb₀⟩
-              · -- below a bottom, in a forgettable content, or in an anonymous binding: the
-                -- kill-step of Forgettable-MutableBorrow
+              · /- below a bottom, in a forgettable content, or in an anonymous binding: the
+                   kill-step of Forgettable-MutableBorrow -/
                 have hk := hroute.mutBorrow_kill hwf₁.toWellFormed hanon₁ hr₀
                 obtain ⟨Α, hwm⟩ := hwf₁.toWellFormed.readValue_hctx hr₀
                 refine ⟨fun hα _ => ?_,
@@ -854,18 +976,314 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
                 simp at hm
               · exact ⟨fun _ ho => absurd ho hcurb₀,
                   fun _ => BC.Subtype.kill_mono (some α₀) (hdeadCur hdeadH hcurb₀)⟩
-            /- TODO(selfref): EST (`reports/bc3-hcs-design-v17.md` §3.1, G-5; stage 8). A borrow
-               off the new folded value whose initial lifetime `α₀` (hidden in `Ω₁`) loses its
-               protection at the fold, through a lifetime of `γ⃗` that the fold hides and that is
-               a chain member of `α₀` (`hγc`), off every forgettability route and every type
-               variable: its killed form when its current lifetime is live (or dead outside the
-               current frame), and the live form of a dead one outside the current frame. TRUE:
-               at a pinnable position the pass pinned it (no mutable borrow left there);
-               elsewhere EST's sources give them (VML / RL local-WF `Forgettable`, bottom
-               `Forgettable`, PMB / CMB R7-1). Closed: forgettability routes, type variables, a
-               current lifetime dead in `Γ₀ ∪ {hidden(Ω₁), ∅}` in the current frame
-               (`hdeadCur`); the live form inside a folded value not hiding `α₀` is `hIFNH`. -/
-            sorry
+            /- #8 (R27.13 §3; R27.26 route (F)). A dead borrow outside the current frame:
+               `dead_forms_outer` gives its form, or puts `α₀` in `Γ₀.frozen ∪ frz(Γ₀, Ω₁)`, which
+               stays protected after the hide, against `hnP`. A live borrow with a good header: the derived kill-step
+               (`Env.headerForm_initDead`); with a bad header (inside or outside the current frame):
+               the #8 residue `hres` (UNKNOWN). -/
+            obtain ⟨⟨bp, bP⟩, hrb⟩ : ∃ π', π' = π_b := ⟨_, rfl⟩
+            subst hrb
+            obtain ⟨b, root, hget, hrr⟩ : ∃ b root, Ω₁.bindings[bp]? = some (b, root) ∧
+                Read root bP (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+              cases hr₀ with
+              | base hl hrd =>
+                  obtain ⟨⟨b, root⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
+                  change root = _ at hroot
+                  subst hroot
+                  exact ⟨b, _, hget, hrd⟩
+            have hh₁' : α₀ ∈ Ω'.hidden := (hmemH α₀).mpr (.inl hh₁)
+            have hlost : α₀ ∉ (hideBase Γ γs).frozen ∪ Env.frz (hideBase Γ γs) Ω₁ := by
+              intro hfz
+              rcases Finset.mem_union.mp hfz with hf | hf
+              · have hm : α₀ ∈ Ω₁.hidden.toFinset ∩ (hideBase Γ γs).lifetimes :=
+                  Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh₁,
+                    BC.LftCtx.live_sub_lifetimes _ α₀ ((hideBase Γ γs).frozenLive hf)⟩
+                rw [(hcons₁ ▸ hinv₁.hiddenWf : Env.HiddenWf (hideBase Γ γs) Ω₁).2.1] at hm
+                simp at hm
+              · exact hnP hh₁' (Env.reach_mono_of_anchors
+                  (fun a ha => hh.mem_kill_live_of_frozen (hh.base_frozen ▸ ha))
+                  (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hf)
+            have hnifhc : ¬ Ω₁.InsideFoldedHidingChain ⟨bp, bP⟩ α₀ := fun hi =>
+              hfold (Env.InsideFoldedHidingChain.transport
+                (Env.chain_mono (fun x hx => (hmemH x).mpr (.inl hx))
+                  (hw.anchors_sub hrπ (List.Subperm.refl _)) α₀)
+                (fun β hiβ => hiβ.write_disjoint hw hvisπ hd) hi)
+            /- #8 residue (R27.13 §3 #8, `bc3-hcs-design-v17.md` §3.1 G-5; B12, live part only since
+               round 13: the dead outer half is `hdeadOut`, from the derived `dead_forms_outer`).
+               (i) a borrow in an anonymous binding: closed by APS
+               (`Env.CoreSimInvariant.anonDroppable_forms`). (ii) a named borrow at a position
+               pinnable in `Ω'`: excluded by the pass (`hpass` puts it below the fold path, which
+               `hd` excludes). (iii) below a forgettability blocker (`⊥(some v)`, CRL, VML,
+               `RL(false)`), position (B): closed by `Env.blockerForgettable_killStep` (R27.33 §2).
+               TODO(selfref) B12 (iii), position (A): a live named borrow, with no good header, not
+               pinnable in `Ω'`, not on a forget route and below no forgettability blocker, i.e.
+               below the content of a PMB / CMB (a folded blocker hides `α₀`'s chain: excluded in
+               `Ω₁` by not-IFHC, and the new fold is off `M`'s path). Wired in round 19: w1's
+               `DeadFormsImage.form_of_pmb_mirror_live` / `form_of_cmb_mirror_live`
+               (`Sim/Environment/LiveMirror.lean`), now through the live composed chain
+               `form_live_fromVisible` (`FoldBlockerForms.lean`, round 34), give the kill-step at `α₀` from the content's WF tie at a
+               BC-visible PMB/CMB of a current-frame binding. The residue left open below
+               (round 30): the reachability residues and the outer frame. (A live image region is
+               excluded by the Fold context, `Env.le_unprotAfterHide_mem` and `hviews`; R-IMG-HDR,
+               Subtype-Cons-Adt included, by `form_of_mirror_live_peel`.) (The earlier
+               `Env.pmbContent_liveImage_live` route is FALSE as a WF-level claim.) The premise
+               `hbad` (no good header) is the case condition of the residue (round 14). -/
+            have hres : (∀ β P C, Ω₁.BCHeaderAt D ⟨bp, bP⟩ β P C →
+                  ¬ BC.Subtype D Δ.toBC (Env.hctx (hideBase Γ γs) Ω₁) ∅ C P) → α ≠ none →
+                HasType D Δ ((Env.hctx (Γ.killSet γs.toFinset) Ω').kill (some α₀)) ∅ w τ_p := by
+              cases b with
+              | anon =>
+                  have hvar : ∀ e ∈ bP, e ≠ .var := fun e he hev =>
+                    hdone (.inr (.inl (hev ▸ he)))
+                  have hk := hinv₁.core.anonDroppable_forms (List.mem_of_getElem? hget) hvar hrr
+                  rw [hcons₁] at hk
+                  obtain ⟨Α, hwm⟩ := hwf₁.toWellFormed.readValue_hctx hr₀
+                  exact fun _ _ => (hk.mono (BC.Ctx.Le.kill_le hwm.1)).mono (hWK₀.kill _)
+              | named x =>
+                  intro hbad
+                  /- position (B) (R27.33 §2): below a forgettability blocker, the blocker's own
+                     `Forgettable` of its content gives the kill-step at the view
+                     (`Env.blockerForgettable_killStep`), monotone to `α₀`. -/
+                  by_cases hB : ∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (y c : Value),
+                      bP = P₁ ++ e :: P₂ ∧ Read root P₁ y ∧ y.forgetSourceAt e = some c
+                  · obtain ⟨P₁, e, P₂, y, c, hbP, hy, hc⟩ := hB
+                    have hvar : ∀ e' ∈ P₂, e' ≠ .var := fun e' he' hev =>
+                      hdone (.inr (.inl (by
+                        change PathElem.var ∈ bP
+                        rw [hbP, ← hev]
+                        exact List.mem_append_right _ (List.mem_cons_of_mem _ he'))))
+                    rw [hbP] at hrr
+                    obtain ⟨y', hy', hrest⟩ := Read.split hrr
+                    obtain rfl := Read.det hy' hy
+                    obtain ⟨d, hd, hrd'⟩ := Read.cons_iff.mp hrest
+                    rw [Value.childAt_of_forgetSourceAt hc] at hd
+                    cases hd
+                    have hk := Env.blockerForgettable_killStep hwf₁.toWellFormed hget hy hc hvar hrd'
+                    obtain ⟨Α, hwm⟩ := hwf₁.toWellFormed.readValue_hctx hr₀
+                    exact fun _ => (hk.mono (BC.Ctx.Le.kill_le hwm.1)).mono (hWK₀.kill _)
+                  by_cases hpin' : Ω'.PinnablePath α₀ ⟨bp, bP⟩
+                  · obtain ⟨S, hS⟩ := hpass ⟨bp, bP⟩ ℓ α₀ α τ_p_0 τ_p w hr
+                      (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh₁', hnP hh₁'⟩) hnv hpin'
+                    exact absurd ⟨by rw [hS]; rfl, by rw [hS]; exact List.prefix_append _ _⟩ hd.1
+                  · /- position (A) (round 19): below a PMB/CMB content at a named current-frame
+                       binding, the live composed chain (`form_live_fromVisible`, round 34; formerly
+                       w1's live mirror), with the endability
+                       of `Ω₁.toBC` in `hideBase Γ γ⃗` (as `hall₀`). -/
+                    intro hα
+                    obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα
+                    have hD := hwf₁.declsWf
+                    have hbw : ∀ q ∈ Ω₁.bindings, q.2.toBC.WellFormed D Δ.toBC := fun q hq =>
+                      ((hwf₁.bindingsWf q hq).weak hD).toBCWF
+                    have hallΓ := Env.endable_toBC_of_withSymbols hinjective hD hbw hend₁
+                    have hall₀ : BC.Endable D Δ.toBC (hideBase Γ γs) Ω₁.toBC := fun q hq =>
+                      BC.Value.Endable.of_ctxLe hh.ctxLe_base hh.ctxLe_of_base (hallΓ q hq)
+                    have hX : ∀ z ∈ Ω₁.hidden, z ∉ (hideBase Γ γs).live :=
+                      (hcons₁ ▸ hinv₁.hiddenWf : Env.HiddenWf (hideBase Γ γs) Ω₁).not_live
+                    have hl : Ω₁.lookup bp = some root := by simp [Env.lookup, hget]
+                    have hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω₁) (some a) (some α₀) :=
+                      hwf₁.toWellFormed.view_le_init (.base (π := ⟨bp, bP⟩) hl hrr)
+                    have hHW : Env.HiddenWf (hideBase Γ γs) Ω₁ := hcons₁ ▸ hinv₁.hiddenWf
+                    have h8 : HasType D Δ ((Env.hctx (hideBase Γ γs) Ω₁).kill (some α₀)) ∅ w τ_p ∨
+                        Ω₁.OutsideCurFrame ⟨bp, bP⟩ ∨
+                        (∃ Q e S y, bP = Q ++ e :: S ∧ root.VisibleAlong Q ∧ Read root Q y ∧
+                          (∀ e', y.visibleChildAt e' = none) ∧
+                          DeadFormsImage.LiveRegion (Env.hctx (hideBase Γ γs) Ω₁)
+                            y.toBC.lifetimes a) ∨
+                        DeadFormsImage.FoldExistsOnPath D root bP := by
+                      by_cases hcurb : Ω₁.OutsideCurFrame ⟨bp, bP⟩
+                      · exact .inr (.inl hcurb)
+                      by_cases hPC : ∃ P₁ e P₂ u c τ_c, bP = P₁ ++ e :: P₂ ∧ Read root P₁ u ∧
+                          PinnedFormSteps.PinnedStored u c τ_c ∧
+                          Read c P₂ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+                      · /- below a PMB/CMB: the live composed chain from the first invisible step
+                           (round 34, `DeadFormsImage.form_live_fromVisible`) -/
+                        obtain ⟨P₁, e, P₂, u, c, τ_c, hbP, hu, hst, hrc⟩ := hPC
+                        rcases DeadFormsImage.Read.split_firstInvisible_fbf hrr with hva |
+                            ⟨Q, e₁, S, y, d, hQS, hvQ, hy, hd', hdv, hds⟩
+                        · exfalso
+                          rw [hbP] at hva
+                          obtain ⟨-, hvo⟩ := (Read.visibleAlong_append hu (e :: P₂)).mp hva
+                          obtain ⟨c', hc', -⟩ := Value.visibleAlong_cons.mp hvo
+                          rcases hst with ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩ |
+                              ⟨ℓ', Α_c, α', τ'_p_0, τ'_p, τ_c_0, rfl⟩
+                          · simp [Value.visibleChildAt] at hc'
+                          · simp [Value.visibleChildAt] at hc'
+                        · rcases DeadFormsImage.form_live_fromVisible (π := ⟨bp, bP⟩)
+                              hwf₁.toWellFormed hHW hwf₁.allLive hall₀ hget hcurb hQS
+                              hvQ hy hd' hds hle (hHW.2.2.1 x root (List.mem_of_getElem? hget))
+                              (fun e' he' heq => hdone (.inr (.inl (heq ▸ he'))))
+                              (fun P₁' e' P₂' y' d' hs hy' hsrc => hB ⟨P₁', e', P₂', y', d', hs, hy', hsrc⟩)
+                            with hk | hreg | hfe
+                          · exact .inl hk
+                          · exact .inr (.inr (.inl ⟨Q, e₁, S, y, hQS, hvQ, hy,
+                              DeadFormsImage.Value.noVisibleChild_fbf hd' hdv, hreg⟩))
+                          · exact .inr (.inr (.inr hfe))
+                      · /- no PMB/CMB content entered: the path is pinnable in `Ω'`, against
+                           `hpin'` -/
+                        exfalso
+                        obtain ⟨b', root', hb', hrd'⟩ := EnvRead.iff_bindings.mp hr
+                        obtain ⟨u₀, hu₀⟩ := hw.binder_back hb'
+                        rw [hget] at hu₀
+                        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hu₀)
+                        have hmem' : (BC.Binder.named x, root') ∈ Ω'.bindings :=
+                          List.mem_of_getElem? hb'
+                        have hl' : Ω'.lookup bp = some root' := by simp [Env.lookup, hb']
+                        refine hpin' ⟨x, root', hb', fun P₁ e P₂ y hsplit hy hblk => ?_⟩
+                        change bP = P₁ ++ e :: P₂ at hsplit
+                        rcases EnvWrite.read_cases hw (EnvRead.base (π := ⟨bp, P₁⟩) hl' hy) with
+                          ⟨-, hr₁⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, old, hold, hwo⟩
+                        · obtain ⟨b₁, r₁, hb₁, hy₁⟩ := EnvRead.iff_bindings.mp hr₁
+                          rw [hget] at hb₁
+                          obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb₁)
+                          have hrr' := hrr
+                          rw [hsplit] at hrr'
+                          obtain ⟨y', hy', hrest⟩ := Read.split hrr'
+                          obtain rfl := Read.det hy' hy₁
+                          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hrest
+                          rcases Value.pinBlocks_childAt hblk hc with hfs | ⟨τ_c, hst⟩ |
+                              ⟨T₁, n₁, cons₁, hdr₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, rfl, η, hη, hHη⟩
+                          · exact hB ⟨P₁, e, P₂, _, c, hsplit, hy₁, hfs⟩
+                          · exact hPC ⟨P₁, e, P₂, _, c, τ_c, hsplit, hy₁, hst, hrc⟩
+                          · cases cons₁ with
+                            | false =>
+                                refine hfold ⟨⟨bp, P₁⟩, e, P₂, T₁, n₁, hdr₁, τs₁, vs₁, ηs₁, ζ₁, φ₁,
+                                  rfl, hsplit, .base hl' hy, ?_⟩
+                                rcases hHη with rfl | hch
+                                · exact .inl hη
+                                · exact .inr ⟨η, hη, hch⟩
+                            | true =>
+                                have hnil := hcons' _ _ hmem' P₁ T₁ n₁ hdr₁ τs₁ vs₁ ηs₁ ζ₁ φ₁ hy
+                                subst hnil
+                                simp at hη
+                        · have hpos : bp = π.pos := congrArg Path.pos hS
+                          have hS' : P₁ = π.projs ++ S := congrArg Path.projs hS
+                          refine hd.1 ⟨hpos.symm, ?_⟩
+                          change π.projs <+: bP
+                          rw [hsplit, hS', List.append_assoc]
+                          exact List.prefix_append _ _
+                        · have hpos : π.pos = bp := congrArg Path.pos hS
+                          have hprj : π.projs = P₁ ++ S := congrArg Path.projs hS
+                          obtain ⟨xv, vv, hbv, hvv⟩ := hvisπ
+                          rw [hpos, hget] at hbv
+                          obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hbv)
+                          obtain ⟨b₁, r₁, hb₁, hold'⟩ := EnvRead.iff_bindings.mp hold
+                          rw [hget] at hb₁
+                          obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb₁)
+                          obtain ⟨s₀, S₀, rfl⟩ := List.exists_cons_of_ne_nil hSne
+                          rw [hprj] at hvv
+                          obtain ⟨-, hvo⟩ := (Read.visibleAlong_append hold' (s₀ :: S₀)).mp hvv
+                          obtain ⟨c', hc', -⟩ := Value.visibleAlong_cons.mp hvo
+                          have hblk' : old.PinBlocks _ := ((Write.head_cons hwo).1 _).mp hblk
+                          obtain ⟨T₁, n₁, hdr₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, rfl, η, hη, -⟩ :=
+                            Value.pinBlocks_visibleChildAt hblk' hc'
+                          have hnil := ((hwf₁.bindingsWf _ (List.mem_of_getElem? hget)).consHidesNothing
+                            hD) P₁ T₁ n₁ hdr₁ τs₁ vs₁ ηs₁ ζ₁ φ₁ hold'
+                          subst hnil
+                          simp at hη
+                    rcases h8 with hk | hR8
+                    · exact hk.mono (hWK₀.kill _)
+                    · /- Round 28: a live region of the stored type below `a` is excluded. A live
+                         non-hidden `r ≤ a ≤ α₀` lies in `γ⃗` (`Env.le_unprotAfterHide_mem`: `α₀` is
+                         unprotected after the hide), but `r` is a lifetime of the BC view of the
+                         named current-frame binding, unchanged by the Fold (the PMB/CMB is off
+                         the fold path), which `hviews` keeps free of `γ⃗`. -/
+                      have hnoLive : ∀ P₁ e P₂ u, bP = P₁ ++ e :: P₂ → Read root P₁ u →
+                          root.VisibleAlong P₁ → (∀ e', u.visibleChildAt e' = none) →
+                          ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩ →
+                          ¬ DeadFormsImage.LiveRegion (Env.hctx (hideBase Γ γs) Ω₁)
+                            u.toBC.lifetimes a := by
+                        intro P₁ e P₂ u hbP hu hvis hnvu hcurb ⟨r, hrτ, hnd, hra⟩
+                        have hrl : r ∈ (Env.hctx (hideBase Γ γs) Ω₁).live := by
+                          by_contra hn
+                          exact hnd (.mem hn)
+                        have hrh : r ∉ Ω₁.hidden := fun hz => by
+                          have hm' : r ∈ Ω₁.hidden.toFinset ∩ root.toBC.lifetimes :=
+                            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz,
+                              Read.toBC_lifetimes_subset hu hvis hrτ⟩
+                          rw [hHW.2.2.1 x root (List.mem_of_getElem? hget)] at hm'
+                          exact absurd hm' (Finset.notMem_empty r)
+                        have hrb : r ∈ (hideBase Γ γs).live :=
+                          ((Env.hctx_live_mem_iff _ _ r).mp hrl).resolve_right hrh
+                        have hrγ : r ∈ γs := Env.le_unprotAfterHide_mem hh hX
+                          (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hh₁
+                          (hnP hh₁') hrb (hra.trans hle)
+                        have hpre1 : ¬ π.IsPrefix ⟨bp, P₁⟩ := fun ⟨hp, hpr⟩ =>
+                          hd.1 ⟨hp, hpr.trans (by
+                            change P₁ <+: bP
+                            rw [hbP]
+                            exact List.prefix_append _ _)⟩
+                        have hpre2 : ¬ (⟨bp, P₁⟩ : Path).IsPrefix π := by
+                          rintro ⟨hp, S, hS⟩
+                          change bp = π.pos at hp
+                          change P₁ ++ S = π.projs at hS
+                          cases S with
+                          | nil =>
+                              refine hd.1 ⟨hp.symm, ?_⟩
+                              change π.projs <+: bP
+                              rw [← hS, List.append_nil, hbP]
+                              exact List.prefix_append _ _
+                          | cons s S =>
+                              obtain ⟨xv, vv, hbv, hvv⟩ := hvisπ
+                              rw [← hp, hget] at hbv
+                              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hbv)
+                              rw [← hS] at hvv
+                              obtain ⟨-, hvo⟩ := (Read.visibleAlong_append hu (s :: S)).mp hvv
+                              obtain ⟨c', hc', -⟩ := Value.visibleAlong_cons.mp hvo
+                              rw [hnvu s] at hc'
+                              cases hc'
+                        have hq : ∀ (e' : PathElem) (S : PathElems),
+                            (⟨bp, P₁⟩ : Path) ≠ π ++ (e' :: S) := fun e' S he =>
+                          hpre1 ⟨by rw [he]; rfl, by rw [he]; exact List.prefix_append _ _⟩
+                        obtain ⟨x', root', hget', hvroot'⟩ :=
+                          (hw.visiblePath_iff _ hq).mpr ⟨x, root, hget, hvis⟩
+                        change Ω'.bindings[bp]? = _ at hget'
+                        have hu' : Read root' P₁ u := by
+                          cases (hw.read_disjoint (p' := ⟨bp, P₁⟩) ⟨hpre1, hpre2⟩).mpr
+                              (.base hl hu) with
+                          | base hl' hrd =>
+                              change Ω'.lookup bp = _ at hl'
+                              rw [show Ω'.lookup bp = some root' by simp [Env.lookup, hget']] at hl'
+                              cases hl'
+                              exact hrd
+                        have hcurρ : bp < Ω₁.curFrame.bindings.length := by
+                          unfold Env.OutsideCurFrame at hcurb
+                          change ¬ Ω₁.curFrame.bindings.length ≤ bp at hcurb
+                          omega
+                        have hmem' : (BC.Binder.named x', root') ∈ Ω'.curFrame.bindings :=
+                          List.mem_of_getElem? (by
+                            rw [Env.curFrame_bindings_getElem?
+                              (by rw [hw.curFrame_bindings_length]; exact hcurρ)]
+                            exact hget')
+                        exact hviews x' root' hmem' r (Read.toBC_lifetimes_subset hu' hvroot' hrτ)
+                          hrγ
+                      have hR8' : Ω₁.OutsideCurFrame ⟨bp, bP⟩ ∨
+                          DeadFormsImage.FoldExistsOnPath D root bP := by
+                        rcases hR8 with hout | ⟨Q, e, S, y, hbP, hvQ, hy, hnvy, hlr⟩ | hfe
+                        · exact .inl hout
+                        · by_cases hcurb : Ω₁.OutsideCurFrame ⟨bp, bP⟩
+                          · exact .inl hcurb
+                          · exact absurd hlr (hnoLive Q e S y hbP hy hvQ hnvy hcurb)
+                        · exact .inr hfe
+                      exact Env.foldHide8_residue_TODO hh hinv₁ hall₀ hfv hrπ hw hvisπ hviews
+                        hmemH (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hh₁ hP
+                        (hnP hh₁') hd hget hrr hle hbad hB hpin' hfold hdone hR8'
+            have hdeadOut : α = none → Ω₁.OutsideCurFrame ⟨bp, bP⟩ →
+                HasType D Δ (Env.hctx (Γ.killSet γs.toFinset) Ω') ∅ w τ_p := by
+              rintro rfl hob
+              rcases (hcons₁ ▸ hinv₁.deadFormsOuter : Env.DeadFormsOuter D Δ (hideBase Γ γs) Ω₁)
+                  _ ℓ α₀ τ_p_0 τ_p w hr₀ hnifhc hob with h | hfz
+              · exact h.mono hWK₀
+              · exact absurd hfz hlost
+            refine ⟨hdeadOut, fun hα => ?_⟩
+            by_cases hgood : ∃ β P C, Ω₁.BCHeaderAt D ⟨bp, bP⟩ β P C ∧
+                BC.Subtype D Δ.toBC (Env.hctx (hideBase Γ γs) Ω₁) ∅ C P
+            · obtain ⟨β, P, C, hhc, hCP⟩ := hgood
+              have hle : BC.Ctx.Le (Env.hctx (hideBase Γ γs) Ω₁)
+                  ((Env.hctx (Γ.killSet γs.toFinset) Ω').kill (some α₀)) :=
+                hWK₀.trans (BC.Ctx.Le.kill_self _ _)
+              exact Env.headerForm_initDead hwf₁.toWellFormed hr₀ hhc hle
+                (BC.LftDead.killed _ _) (hCP.mono hle)
+            · exact hres (fun β P C hhc hCP => hgood ⟨β, P, C, hhc, hCP⟩) hα
           refine ⟨fun hl => ?_, hrest.2⟩
           by_cases hα : α = none
           · by_cases hcb : Ω₁.OutsideCurFrame π_b
@@ -881,7 +1299,7 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           · exact .inr ⟨ho, by simp [hnf, hh']⟩
       obtain ⟨hn, hs⟩ := hf π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr₀,
         fun hv => hnv ((hw.visiblePath_iff π_b hqext).mpr hv), hsubL,
-        hfold.imp_right fun hn' hi => hn' (Env.InsideFoldedHidingChain.transport
+        fun hi => hfold (Env.InsideFoldedHidingChain.transport
           (Env.chain_mono (fun x hx => (hmemH x).mpr (.inl hx))
             (hw.anchors_sub hrπ (List.Subperm.refl _)) α₀)
           (fun β hiβ => hiβ.write_disjoint hw hvisπ hd) hi)⟩
@@ -981,8 +1399,8 @@ theorem reorganization_fold_hide_sim_of_pass {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     obtain ⟨hlt, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hpos
     unfold Env.OutsideCurFrame
     omega
-  -- the pass, after the fold: a pinnable, invisible borrow with a hidden, unprotected initial
-  -- lifetime off the new folded value was one of the source with its initial lifetime in `A`
+  /- the pass, after the fold: a pinnable, invisible borrow with a hidden, unprotected initial
+     lifetime off the new folded value was one of the source with its initial lifetime in `A` -/
   have hpass : (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω₁.hidden ∨ a ∈ γs) →
       Env.FoldPinnedOutside (Γ.killSet γs.toFinset) Ω' π_l := by
     intro hmemH π_b ℓ α₀ α τ0 τp w hrb hsub hnv hpin
@@ -1086,8 +1504,8 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       Env.SimInvariant D Δ (Γ.killSet γs.toFinset) [] Ω' ∧
       (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
         Ω'.toBCWithSymbols σ' = Ω_r') := by
-  -- Policy P's pins before the fold (v16 §6.3 T1b/T1c, visible part): the visible dead borrows
-  -- whose initial lifetime is in `γ⃗` or anchored through `γ⃗` (it may lose its protection)
+  /- Policy P's pins before the fold (v16 §6.3 T1b/T1c, visible part): the visible dead borrows
+     whose initial lifetime is in `γ⃗` or anchored through `γ⃗` (it may lose its protection) -/
   let A : Lifetime → Prop := fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
     (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a
   obtain ⟨Ω₀, hr₀, hinv₀, hto₀, hpA₀, hhid₀, hanc₀, -⟩ :=
@@ -1115,8 +1533,14 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         cases hc with
         | single h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
         | tail _ h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
+    have hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+        (fun x y => (x, y) ∈ Ω₀.anchors ∧ (x ∈ Ω₀.hidden ∨ x ∈ γs)) γ a := by
+      simp only [hhid₀, hanc₀]
+      exact fun _ ha => ha
     obtain ⟨Ω₁, ⟨h1, h2, h3, h4, h5, h6, -⟩, hdone⟩ :=
-      fold_pass_aux hh A p _ Ω₀ rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh
+      fold_pass_aux hh A p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh hAr
+        (Env.FoldHval.of_toBC_eq hto₀ ⟨Ω_r', hwrite, hvalid⟩)
+        (by rw [hto₀]; exact envAccess_toBC_of_withSymbols_w2 hinjective hacc)
     exact ⟨Ω₁, h1, h2, h3, h4, h5, h6, hdone⟩
   have hr₁ := hr₀.trans hr₀₁
   have hto₁ : Ω₁.toBC = Ω.toBC := hto₀₁.trans hto₀

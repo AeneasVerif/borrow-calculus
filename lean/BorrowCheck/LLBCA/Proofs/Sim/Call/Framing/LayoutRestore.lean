@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldSubtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 
 /-!
 # Restoring the caller views before a return
@@ -23,6 +24,78 @@ initial lifetimes, the hidden lists and the `var` payloads are kept. Proof-only.
 namespace BorrowCheck.LLBCA.Call
 
 /-! ### Environments split at their first frame -/
+
+/-- **`outer_prot_forms` at the residual borrows of a layout restoration.** Every outer borrow of
+    a layout-restored binding (`Value.layoutKeptBorrow`) is kept from the source binding, so the
+    obligation `hresO` of `RetargetedBindings.outerProtForms_of_residualOn` comes from the source's
+    `outer_prot_forms` (`Env.OuterProtForms.form_of_keptFrom`), the promise being converted by
+    layout equivalence (as in `RetargetedBindings.OuterClassKillStepsOn.of_layout`). -/
+theorem outerProtResidual_of_layout {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {S : Finset Nat}
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hlay : ∀ i ∈ S, ∀ b v v', Ω.bindings[i]? = some (b, v) → Ω'.bindings[i]? = some (b, v') →
+      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ (v' = w ∨ v' = w.strictView) ∧
+        Value.PathLE D v w) :
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      π'.pos ∈ S → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
+      ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' → ¬ Ω'.VisiblePath π' →
+      α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+      Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+      HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p := by
+  intro π' ℓ α₀ τ_p_0 τ_p w' hpos hr hex hout hnv hh hp hfz _
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
+    rw [hbindings.hctx_eq]
+    exact BC.Ctx.Le.refl _
+  have hconsΩ₀ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  obtain ⟨hhid, -, -⟩ := hbindings.hiddenWf_selfref (hconsΩ₀ ▸ hinv.hiddenWf)
+  obtain ⟨pos, P'⟩ := π'
+  obtain ⟨b, v', htgt, hrd⟩ : ∃ b v', Ω'.bindings[pos]? = some (b, v') ∧
+      Read v' P' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') := by
+    cases hr with
+    | base hl hrd =>
+        obtain ⟨⟨b, v'⟩, htgt, hv⟩ := Option.map_eq_some_iff.mp hl
+        simp only at hv
+        subst hv
+        exact ⟨b, v', htgt, hrd⟩
+  obtain ⟨⟨b₀, v⟩, hsrc, hb, -⟩ := List.Forall₂.exists_of_getElem?_right hbindings.forall₂ htgt
+  simp only at hb
+  subst hb
+  obtain ⟨w, hew, ht, hpl⟩ := hlay pos hpos b₀ v v' hsrc htgt
+  obtain ⟨Q, τ_p_0s, τ_ps, c, hrQ, hvis, hlp, hlc, hH, hNH⟩ := Value.layoutKeptBorrow hew ht hpl hrd
+  have hnvis : ¬ Ω.VisiblePath ⟨pos, Q⟩ := by
+    rintro ⟨x, u, hu, hvu⟩
+    change Ω.bindings[pos]? = _ at hu
+    rw [hsrc] at hu
+    cases hu
+    exact hnv ⟨x, v', htgt, hvis.mp hvu⟩
+  have hk : Env.KeptFrom Ω Ω' ⟨pos, P'⟩ ⟨ℓ, α₀, none, τ_p_0s, τ_ps, c.toBC⟩ := by
+    refine ⟨b₀, v, v', hsrc, htgt, Q, c, hrQ, ?_, rfl, hH, fun hc => ?_⟩
+    · cases b₀ with
+      | anon => exact .inl rfl
+      | named x => exact .inr fun h => hnvis ⟨x, v, hsrc, h⟩
+    · obtain ⟨x, u, hu, hiu⟩ := Env.insideFoldedNotHiding_iff_along.mp hc
+      change Ω'.bindings[pos]? = _ at hu
+      rw [htgt] at hu
+      cases hu
+      exact .inr (hNH hiu)
+  have hmem : (b₀, v) ∈ Ω.bindings := List.mem_of_getElem? hsrc
+  obtain ⟨Α', hwn⟩ := (hwal.bindingsWf _ hmem).read hrQ hD
+  obtain ⟨-, -, -, hwc, hwp⟩ := hwn
+  have hwcBC : c.toBC.WellFormed D Δ.toBC := hwc.toBC.toWF hwc.bcWellFormed.toBC_closed
+  have hc := (show Env.OuterProtForms D Δ Γ Ω by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtForms).form_of_keptFrom
+    hhid hbindings.anchors_eq hle hcur hex hout hh hp hfz hk
+  unfold HasType at hc ⊢
+  have h₁ := ((BC.Value.LayoutEquivalent.restoreFacts hD hwcBC hlc).2
+    (Env.hctx Γ Ω') ∅ .regular).2
+  have h₂ := ((BC.Value.LayoutEquivalent.restoreFacts hD hwp hlp).2
+    (Env.hctx Γ Ω') ∅ .regular).1
+  exact BC.Subtype.trans (BC.Subtype.trans h₁ hc) h₂
 
 /-- An environment either has no frame, or is its current frame, a `Frame` and its outer frames;
     the outer frames can then be replaced while keeping the current frame. -/
@@ -315,18 +388,6 @@ private theorem forall₂_exists_left {A B : Type} {R : A → B → Prop} {xs : 
       · obtain ⟨z, hz, hr⟩ := ih ht
         exact ⟨z, List.mem_cons_of_mem _ hz, hr⟩
 
-private theorem forall₂_getElem? {A B : Type} {R : A → B → Prop} :
-    ∀ {xs : List A} {ys : List B}, List.Forall₂ R xs ys →
-      ∀ {i : Nat} {x : A} {y : B}, xs[i]? = some x → ys[i]? = some y → R x y
-  | _, _, .nil, _, _, _, h, _ => by simp at h
-  | _, _, .cons hh _, 0, _, _, hx, hy => by
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hx hy
-      subst hx hy
-      exact hh
-  | _, _, .cons _ ht, i + 1, _, _, hx, hy => by
-      simp only [List.getElem?_cons_succ] at hx hy
-      exact forall₂_getElem? ht hx hy
-
 private theorem retargetedBindings_of_kept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} : ∀ {xs ys : List (Binder × Value)},
       List.Forall₂ (KeptBinding D Δ Γ Ω) xs ys → ∀ Λ, RetargetedBindings D Δ Γ Ω Λ xs ys
@@ -445,7 +506,7 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact hr' ▸ hw.strictView
     have hkeptAt : ∀ {i : Nat} {q q' : Binder × Value}, Ω.bindings[i]? = some q →
         Ω'.bindings[i]? = some q' → KeptBinding D Δ Γ Ω q q' :=
-      fun hq hq' => forall₂_getElem? hkept hq hq'
+      fun hq hq' => List.Forall₂.rel_of_getElem? hkept hq hq'
     have hlen : Ω'.bindings.length = Ω.bindings.length := hkept.length_eq.symm
     have hrest : ∀ i ∉ Finset.range Ω.bindings.length, Ω'.bindings[i]? = Ω.bindings[i]? := by
       intro i hi
@@ -461,10 +522,24 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         (Finset.range Ω.bindings.length) :=
       RetargetedBindings.OuterClassKillStepsOn.of_layout hbindings hinv (by rw [hcur'])
         fun i _ b v v' hq hq' => (hkeptAt hq hq').2.2.2.2.2.2.2.2
+    have hlay : ∀ i ∈ Finset.range Ω.bindings.length, ∀ b v v', Ω.bindings[i]? = some (b, v) →
+        Ω'.bindings[i]? = some (b, v') → ∃ w : Value, w.eraseTypes = v.eraseTypes ∧
+          (v' = w ∨ v' = w.strictView) ∧ Value.PathLE D v w :=
+      fun i _ b v v' hq hq' => (hkeptAt hq hq').2.2.2.2.2.2.2.2
+    have hdo : Env.OuterProtForms D Δ Γ Ω' :=
+      hbindings.outerProtForms_of_residualOn hD
+        (fun p hp => UnfoldedClean.of_wellFormed hD
+          (hinv.core.wellFormedAndLive.bindingsWf p (by simpa [Env.consAnonList] using hp)))
+        (fun hm hb => by simpa only [Env.consAnonList_nil] using
+          hinv.core.anonDroppable (by simpa [Env.consAnonList] using hm) hb)
+        (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
+        (fun a ha => by rw [hhid] at ha; exact ha) (by rw [hcur'])
+        (Finset.range Ω.bindings.length) hrest
+        (outerProtResidual_of_layout hbindings hinv (by rw [hcur']) hlay)
     have hinv' : Env.SimInvariant D Δ Γ [] Ω' :=
-      RetargetedBindings.simInvariant_of_sim_hiddenEq_resOn hD hinv (fun a => by rw [hhid])
+      RetargetedBindings.simInvariant_of_sim_hiddenEq_resOnO hD hinv (fun a => by rw [hhid])
         hhidden' hfrozen (by rw [hcur']) horc hbindings (hkept.imp fun _ _ h => h.resKept)
-        (Finset.range Ω.bindings.length) hrest hder houtcls
+        (Finset.range Ω.bindings.length) hrest hder houtcls hdo
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
         hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩

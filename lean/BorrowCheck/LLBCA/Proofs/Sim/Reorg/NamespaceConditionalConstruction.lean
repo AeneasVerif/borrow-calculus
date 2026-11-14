@@ -1,6 +1,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitPhi
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenFold
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
@@ -683,7 +685,8 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
           ⟨hcw, hτ, hcompat, .refl rfl, hτ⟩
         have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
           cases b with
-          | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
+          | false =>
+              simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
           | true => simp only [Value.toBC, ↓reduceIte, BC.Value.shape]
         exact update_forall (P := fun v => Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ v) hq hwf.bindingsWf
           (hrw.write_pres hwrite hc hnew hshape hn hu hwf.declsWf)
@@ -832,7 +835,7 @@ theorem Env.selfrefFields_conditionalWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro e c
   cases e with
   | ifThenElse => simp [Value.childAt, eq_comm]
-  | _ => simp [Value.childAt]
+  | deref | loan | bot | var | cycle | field => simp [Value.childAt]
 
 theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {cut ρflag : Path} {v : Value}
@@ -892,7 +895,52 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     rcases hr' with ⟨hl, -⟩
     simpa [Env.consAnonList] using hvf.write hw (hm _ hl).var_not_mem fun w hw' =>
       hvf.read hr w (by simpa [Call.varPayloads] using hw')
-  refine Env.SimInvariant.PreFlip.toSimV (hvf := hvf') ?_
+  -- the invariant kit of the target
+  have hL72 : Env.HiddenPinned2 Γ Ω' :=
+    (show Env.HiddenPinned2 Γ Ω from hinv.hiddenPinned2.real).wrap
+      (E := .ifThenElse) hr hw (fun e d h => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt])
+      (by simp [Value.childAt]) (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hk₀ : Env.SimKitB D Δ Γ Ω := hinv.kitB
+  have hk : Env.SimKitB D Δ Γ Ω' := by
+    refine ⟨hk₀.pmbAnchorsHidden.addIfThenElse hr hw,
+      Env.PhiFoldExists.envWrite hk₀.phiFoldExists hw
+        (Value.PhiOk.phiFoldExists (show Value.PhiOk (.ifThenElse s b v τ τ) from
+          (Env.PhiFoldExists.envRead hk₀.phiFoldExists hr).phiOk))⟩
+  /- The stored E2 conjuncts: the conditional wraps the place's value in place (visible along
+     `.ifThenElse`), so every subject is the source's (`Env.e2Corr_wrapPlace_w2`). -/
+  have hkh : Env.SimKitH D Δ Γ [] Ω' := by
+    have hAw := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
+    have hHw : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    have hfind := hp.findVarPos_of_closed hinv.closedCycles
+    obtain ⟨xr, rr, hgetr, hvr⟩ := Env.visiblePath_of_mutable hfind hm hu hn
+    have hl : Ω.lookup cut.pos = some rr := by simp [Env.lookup, hgetr]
+    have hrv : Read rr cut.projs v := by
+      cases hr with
+      | base hl' hr' =>
+          rw [hl] at hl'
+          cases hl'
+          exact hr'
+    have hcorr : Env.E2Corr_w2 Ω' Ω := by
+      cases hw with
+      | @base root₀ root' hlook hwrite hΩ =>
+          subst hΩ
+          have hroot : root₀ = rr := Option.some.inj (hlook.symm.trans hl)
+          subst hroot
+          exact Env.e2Corr_wrapPlace_w2 hgetr (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
+            hvr hrv (e₀ := .ifThenElse) ⟨fun e c => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt, eq_comm], rfl⟩
+            (fun _ _ _ _ _ h => by cases h) (Env.chain_congr_perm hHw hAw)
+    exact Env.SimKitH.of_relocate (held := []) (held' := []) hinv.deadFormsOuter hk hHw hAw hcorr
+  /- TU and the kill-step kit: the write is in the current frame and keeps the hidden lifetimes
+     and the anchor pairs. -/
+  have hoF : Ω'.outFrames = Ω.outFrames := EnvWrite.outFrames_of_lt_kst hw
+    (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles))
+  have hks : Env.SimKitKS D Δ Γ [] Ω' :=
+    Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF)
+      (fun a => by simp only [Env.consAnonList_nil, hhid])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  refine Env.SimInvariant.PreFlip.toSimB (hvf := hvf') (hk := hk) (hkh := hkh)
+    (hks := hks) (hhl := .nil D _) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,
@@ -912,11 +960,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun a => by rw [hhid]) (List.Subperm.refl _)
       ((hr.anchorsContained (show Env.AnchorsContained Γ Ω from
         hinv.anchorsContained)) : v.AnchorsContained _) (fun _ h => h),
-        Env.HiddenPinned2W.ofReal (show Env.HiddenPinned2 Γ Ω' from
-          (show Env.HiddenPinned2 Γ Ω from hinv.hiddenPinned2.real).wrap
-          (E := .ifThenElse) hr hw (fun e d h => by cases e <;> simp_all [Value.childAt])
-          (by simp [Value.childAt]) (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
-          (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))),
+        Env.HiddenPinned2W.ofReal hL72,
         Env.AnchorsAcyclicW.ofReal (show Env.AnchorsAcyclic Ω' from
           (show Env.AnchorsAcyclic Ω from hinv.anchorsAcyclic.real).of_subset fun q hq =>
             (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
@@ -925,7 +969,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
               (e₀ := .ifThenElse) hr hw (fun e c => by
                 cases e with
                 | ifThenElse => simp [Value.childAt, eq_comm]
-                | _ => simp [Value.childAt]) rfl (fun he => by cases he) rfl
+                | deref | loan | bot | var | cycle | field => simp [Value.childAt]) rfl (fun he => by cases he) rfl
               (Or.inl (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles)
                 hm hu hn)))⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))

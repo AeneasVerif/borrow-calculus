@@ -3,6 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillStepsV
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KitRetype
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OutOffset
 
 /-!
 # The carries across an outer-frame walk
@@ -27,8 +30,11 @@ namespace BorrowCheck.LLBCA.Call
 theorem _root_.BorrowCheck.LLBCA.Value.IsContentContainer.initLfts_eq {K : Value} (hct : K.IsContentContainer) :
     K.initLfts = ∅ := by
   cases K with
-  | adt T n cons => cases cons <;> simp_all [Value.IsContentContainer, Value.initLfts]
-  | _ => simp_all [Value.IsContentContainer, Value.initLfts]
+  | adt T n cons => cases cons with | false | true => simp_all [Value.IsContentContainer, Value.initLfts]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp_all [Value.IsContentContainer, Value.initLfts]
 
 /-- **The `RevealCarry` payload across a walk**, in one environment. -/
 theorem Env.RevealPayload.walk {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
@@ -114,7 +120,9 @@ theorem Env.FrzCarry.walk {L : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Pat
     - every other borrow is an unchanged node with its pre-state clause.
 
     The outer-view kill-steps carry the same way, given their clauses inside `K'` (`hinV`).
-    See the w1 Round 29 report. -/
+    See the w1 Round 29 report. The lemma has no caller yet; the outer forms (`ho`, round 13) are
+    a premise until it has one (a write below an outer content container touches the caller
+    subjects of the written subtree). -/
 theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {K K' c c' : Value} {e : PathElem}
     (hD : D.WellFormed)
@@ -127,15 +135,19 @@ theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat
     (hFz : ∀ k, ∀ a ∈ L k, a ∉ (Env.hctx Ξ.thaw Ω).frozen)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
-    (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π) (hinV : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π) :
+    (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π) (hinV : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π)
+    (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω') :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hto : K'.toBC = K.toBC := Write.toBC_container hctK hwK
   have hctK' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hctK
-  refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-      hK hin, Env.RevealCarry.walk hD hwf hah hr hctK hKc hwK hw t hP37b hFz hW,
-    Env.FrzCarry.walk hr hctK' hw ha,
-    .ofReal (Env.KillStepsCarryV.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-      hK hinV)⟩
+  have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
+    refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+        hK hin, (Env.RevealCarry.walk hD hwf hah hr hctK hKc hwK hw t hP37b hFz hW).mono
+        fun _ => Finset.sdiff_subset,
+      Env.FrzCarry.walk hr hctK' hw ha,
+      .ofReal (Env.KillStepsCarryV.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+        hK hinV)⟩
+  exact Env.KillCarry.ofOld hold ho
 
 end BorrowCheck.LLBCA.Call
 

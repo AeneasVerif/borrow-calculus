@@ -170,8 +170,11 @@ theorem Read.of_wrapFoldedField {T : String} {n : Nat} {αs : List (Option Lifet
             | nil => exact absurd (hP.det (.base rfl rfl)) (hxb _ _)
             | cons e' P' =>
                 obtain ⟨c', hc', hP'⟩ := Read.cons_iff.mp hP
-                cases e' <;> simp only [Value.childAt, Option.some.injEq,
-                  reduceCtorEq] at hc'
+                cases e' with
+                | deref | loan | var | cycle | field | ifThenElse =>
+                  simp only [Value.childAt, reduceCtorEq] at hc'
+                | bot => ?_
+                simp only [Value.childAt, Option.some.injEq] at hc'
                 subst hc'
                 exact ⟨.field j :: P', Read.cons_iff.mpr ⟨vs[j], by simp [Value.childAt, hk], hP'⟩⟩
           · rw [List.getElem?_set_ne (Ne.symm hjk)] at hc

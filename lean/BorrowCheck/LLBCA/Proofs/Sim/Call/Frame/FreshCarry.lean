@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.KillCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 
@@ -33,56 +33,68 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
   have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
     fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
-  refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _,
-    .ofReal fun k Z F _ _ h => ?_⟩
-  rotate_right
-  · -- the outer-view kill-steps: `BC.Subtype.addLive`, the current lifetime not being `α`
-    intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
-    have ht := h π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+  have hold : Env.KillCarryOld D Δ L Φ Γ Ω (Γ.addLive α) Ω := by
+    refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _,
+      .ofReal fun k Z F _ _ h => ?_⟩
+    rotate_right
+    · -- the outer-view kill-steps: `BC.Subtype.addLive`, the current lifetime not being `α`
+      intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+      have ht := h π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+      obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
+      have hlb := hw.allLive_read hb
+      obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
+      have ha : (some a : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.2.1
+      rw [hthaw, hcomm, BC.LftCtx.addLive_kill hfreshTH ha]
+      exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+        (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+        (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+        (hwb.2.2.2.2.closed _) ht
+    swap
+    · -- the carried covers: `Env.OuterRevealedCovered.addLive` at the depth of the cover
+      intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+      obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
+        h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
+      obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
+      obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
+      obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read_hctx hr'
+      have hnot' : α ∉ w.toBC.lifetimes :=
+        hnot (toBC_allLive (hwf.weak hw.declsWf) (hw.allLive_read hr') rfl)
+      refine ⟨R₁, R₂, w, hR, hw₁, Α.filter (· ≠ some α), inside, ?_⟩
+      rw [hthaw, hcomm]
+      refine BC.Forgettable.addLive hw.declsWf (fun β hβ => (Finset.mem_filter.mp hβ).2) hwf.toBC
+        hnot' hwf.toBC_closed (hf.change_alpha fun β hβ => ?_)
+      by_cases hb : β = some α
+      · subst hb
+        exact .inl (.mem hfreshTH.1)
+      · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
+    intro π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
+    obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
     obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
     have hlb := hw.allLive_read hb
     obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
-    have ha : (some a : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfreshH hlb.2.1
-    rw [hthaw, hcomm, BC.LftCtx.addLive_kill hfreshTH ha]
+    have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
+      BC.LftLiveOpt.ne_fresh hfreshH hlb.1
+    have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →
+        HasType D Δ (Γ₀.addLive α) ∅ w τ_p := fun ht =>
+      BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+        (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+        (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+        (hwb.2.2.2.2.closed _) ht
+    rw [hthaw, hcomm]
+    refine ⟨fun hnone => tr (hn hnone), fun hsome => ?_⟩
+    rw [BC.LftCtx.addLive_kill hfreshTH hα₀]
+    exact tr (hs hsome)
+  have ho : Env.OuterFormsCarry D Δ L Γ Ω (Γ.addLive α) Ω := by
+    intro k F _ h π_b ℓ α₀ τ_p_0 τ_p w hd hr hex hh
+    refine (h π_b ℓ α₀ τ_p_0 τ_p w hd hr hex hh).imp (fun ht => ?_) id
+    have hlb := hw.allLive_read hr
+    obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hr
+    rw [hthaw, hcomm]
     exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
       (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
       (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
       (hwb.2.2.2.2.closed _) ht
-  swap
-  · -- the carried covers: `Env.OuterRevealedCovered.addLive` at the depth of the cover
-    intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
-    obtain ⟨R₁, R₂, w, hR, hw₁, Α, inside, hf⟩ :=
-      h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb ha
-    obtain ⟨i, hr⟩ := Env.OuterRevealedCovered.envRead hmem hy hyc hw₁
-    obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
-    obtain ⟨Αw, hwf⟩ := hw.toWellFormed.wellFormed_read_hctx hr'
-    have hnot' : α ∉ w.toBC.lifetimes :=
-      hnot (toBC_allLive (hwf.weak hw.declsWf) (hw.allLive_read hr') rfl)
-    refine ⟨R₁, R₂, w, hR, hw₁, Α.filter (· ≠ some α), inside, ?_⟩
-    rw [hthaw, hcomm]
-    refine BC.Forgettable.addLive hw.declsWf (fun β hβ => (Finset.mem_filter.mp hβ).2) hwf.toBC
-      hnot' hwf.toBC_closed (hf.change_alpha fun β hβ => ?_)
-    by_cases hb : β = some α
-    · subst hb
-      exact .inl (.mem hfreshTH.1)
-    · exact .inr ⟨β, Finset.mem_filter.mpr ⟨hβ, hb⟩, BC.LftLe.refl rfl⟩
-  intro π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
-  obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α' τ_p_0 τ_p w hr hnv hout hF hfr hfold
-  obtain ⟨π', hb⟩ := EnvRead.of_iterate_outFrames k hr
-  have hlb := hw.allLive_read hb
-  obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
-  have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
-    BC.LftLiveOpt.ne_fresh hfreshH hlb.1
-  have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →
-      HasType D Δ (Γ₀.addLive α) ∅ w τ_p := fun ht =>
-    BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
-      (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
-      (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
-      (hwb.2.2.2.2.closed _) ht
-  rw [hthaw, hcomm]
-  refine ⟨fun hnone => tr (hn hnone), fun hsome => ?_⟩
-  rw [BC.LftCtx.addLive_kill hfreshTH hα₀]
-  exact tr (hs hsome)
+  exact Env.KillCarry.ofOld hold ho
 
 /-- **The carry across a growth of the context** `Γ ≤ Γ'` (the context of a loop): the new live
     lifetimes are fresh, hence added one by one (`Env.KillCarry.addLive`), and `Γ'` then weakens

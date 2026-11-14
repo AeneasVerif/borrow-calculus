@@ -86,11 +86,14 @@ theorem SubtypeTF.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       | @shrLoanRight _ _ _ _ κ _ τ' h0 h1 hs =>
           subst h0 h1
           exact SubtypeTF.killStep_mutBorrow hD hw τ' hs hb
-      | _ =>
-          first
-            | (simp_all; done)
-            | (subst_vars; simp_all; done)
-            | (subst_vars; simp only [Value.KSBound] at hb)
+      | adt | adtStruct | adtStructAdt | box | cons | consAdt | fnPtr | ifThenElse
+        | literalValue | mutLoan | mutLoanDeadLeft | resBorrow | resBorrowLeft | resLoan
+        | resLoanLeft | shrBorrow | shrLoan | shrLoanDeadLeft | shrLoanSubsumed | symbolicElim
+        | symbolicLeft | symbolicSubtype | tuple =>
+          simp_all
+      | resBorrowRight | resLoanRight =>
+          subst_vars
+          simp only [Value.KSBound] at hb
 termination_by σ => sizeOf σ
 decreasing_by all_goals (subst_vars; simp_wf; omega)
 
@@ -106,7 +109,11 @@ def Value.KSDead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | _ => True
 
 private theorem value_sizeOf_pos (v : Value) : 0 < sizeOf v := by
-  cases v <;> simp <;> omega
+  cases v with
+  | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
+    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+        simp
+        omega
 
 /-- **GIL + (KS) at one mutable borrow, against an endable-shaped bound**: the kill-step of the
     borrow, or a live lifetime `b ≤ α` of the bound's mutable-borrow component above it. -/
@@ -167,7 +174,7 @@ theorem SubtypeTF.killStep_or_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           subst h1
           have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
               sizeOf (Value.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
-            cases a <;> simp <;> omega
+            cases a with | none | some => simp; omega
           exact SubtypeTF.killStep_or_live hD hw _ hs (by
             simp only [Value.KSDead] at hb ⊢
             exact hb)

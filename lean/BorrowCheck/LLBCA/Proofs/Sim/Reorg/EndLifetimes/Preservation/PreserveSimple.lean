@@ -262,7 +262,7 @@ theorem EnvWrite.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {K Γh : BC.Lf
     (hnewEndable : old.Endable D Δ K → new.Endable D Δ K)
     (hnewNoHard : old.NoHardPendingIn Γh → new.NoHardPendingIn Γh)
     (hnewCovered : old.HardHeadLive Γh →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γh) → new.HardCovered D Δ Γh)
+      (∀ e c, old.childAt e = some c → old.forgetSourceAt e = none → c.HardCovered D Δ Γh) → new.HardCovered D Δ Γh)
     (hbackH : BC.Subtype D Δ.toBC Γh ∅ new.toBC old.toBC)
     (hnewKill : ¬ old.HardHeadLive Γh → old.KillStepCovered D Δ Γh →
       new.HardCovered D Δ Γh) :
@@ -312,7 +312,7 @@ private structure SimpleLocal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γe : BC.LftCtx)
   endable : old.Endable D Δ Γe → new.Endable D Δ Γe
   noHard : old.NoHardPendingIn Γe → new.NoHardPendingIn Γe
   covered : old.HardHeadLive Γe →
-    (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γe) →
+    (∀ e c, old.childAt e = some c → old.forgetSourceAt e = none → c.HardCovered D Δ Γe) →
     new.HardCovered D Δ Γe
   frozen : old.Frozen Γe → new.Frozen Γe
   sub : ∀ {Α : BC.LftSet}, old.WellFormed D Δ Γe Α true → Subtype D Δ Γe Α Λ old new
@@ -559,9 +559,11 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | ifThenElse hv => cases hv
         | activatedResLoan hv hm hi =>
             cases hv
+            have hdα : BC.LftDead Γe α := hle _ ha
+            rw [BC.LftCtx.kill_eq_of_dead hdα] at hm
             refine .activatedResLoan rfl ?_ hi
-            rw [endLftOpt_coe, endLftOpt_coe]
-            exact bcForgettable_normalize_reservedLoan hle hm
+            rw [endLftOpt_coe, BC.LftCtx.kill_eq_of_dead ((normalize_dead hle).mpr hdα)]
+            exact hm
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
         | fakeMutLoan hv
@@ -675,10 +677,11 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hw.2.2.2.2.2.2.1, fun hr => ⟨.empty, (hw.2.2.2.2.2.2.2.1 hr).2⟩,
           hw.2.2.2.2.2.2.2.2⟩
       refine ⟨hwf, ?_, ?_, fun h => h,
-        Value.HardCovered.of_head id fun e _ h => by
+        Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h, ?_, hsub, ?_⟩
+          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun _ h => Value.resLoan_forgetSourceAt_none h), ?_, hsub, ?_⟩
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -820,9 +823,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Forgettable D Δ Γe Α inside
               (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) := by
         intro Α inside hf
-        exact .deadMutBorrow rfl (.subtype
-          (.mutBorrow (α := none) rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
-          (Forgettable.deadMutBorrow_inv hf))
+        have h := Forgettable.deadMutBorrow_inv hf
+        rw [BC.LftCtx.kill_eq_of_dead hdead] at h
+        exact .deadMutBorrow rfl (by rwa [BC.LftCtx.kill_eq_of_dead .empty])
       have hnewEnd :
           (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).Endable
             D Δ Γe →

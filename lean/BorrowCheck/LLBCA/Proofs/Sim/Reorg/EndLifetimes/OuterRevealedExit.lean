@@ -80,20 +80,40 @@ theorem Value.EndLifetimes.forgetSourceAt_none_back {D : BC.DeclCtx} {Ξ : BC.Lf
   cases h with
   | @resLoan _ _ _ _ res =>
       subst_vars
-      cases res <;> cases e <;> simp_all [Value.forgetSourceAt]
+      cases res with
+      | false | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
   | botSome =>
       subst_vars
-      cases e <;> simp_all [Value.forgetSourceAt]
-  | _ => subst_vars; cases e <;> simp_all [Value.forgetSourceAt]
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
+    | botNone | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+      subst_vars; cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
 
 theorem Value.EndLifetimes.hardInitLfts_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {v v' : Value} (h : v.EndLifetimes D Ξ v') : v'.hardInitLfts = v.hardInitLfts := by
-  cases h <;> subst_vars <;> simp [Value.hardInitLfts]
+  cases h with
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow | deadMutBorrow
+    | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+    subst_vars
+    simp [Value.hardInitLfts]
 
 theorem Value.EndLifetimes.isContentContainer_back {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {v v' : Value} (h : v.EndLifetimes D Ξ v') (hc : v'.IsContentContainer) :
     v.IsContentContainer := by
-  cases h <;> subst_vars <;> simp_all [Value.IsContentContainer]
+  cases h with
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow | deadMutBorrow
+    | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+    subst_vars
+    simp_all [Value.IsContentContainer]
 
 theorem forall₂_exists_of_mem_right {α β : Type*} {R : α → β → Prop} :
     ∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ R l₁ l₂ → ∀ {b}, b ∈ l₂ → ∃ a ∈ l₁, R a b
@@ -145,32 +165,67 @@ theorem Value.dropDeadHidden_forgetSourceAt_back {v : Value}
     (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w) {e : PathElem}
     (h : v.dropDeadHidden.forgetSourceAt e = none) : v.forgetSourceAt e = none := by
   cases v with
-  | shrLoan vis ℓ α w => cases e <;> rfl
-  | resLoan res => cases res <;> cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
-  | bot o => cases o <;> cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
-  | _ => cases e <;> simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | shrLoan vis ℓ α w =>
+      cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | resLoan res =>
+      cases res with
+      | false | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | bot o =>
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+    | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
+    | fnPtr | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+        simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
 
 theorem Value.dropDeadHidden_hardInitLfts {v : Value} (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w) :
     v.dropDeadHidden.hardInitLfts = v.hardInitLfts := by
   cases v with
   | shrLoan vis ℓ α w =>
-      cases vis <;> cases α
-      · exact absurd rfl (hv ℓ w)
-      all_goals simp [Value.dropDeadHidden, Value.hardInitLfts]
-  | bot o => cases o <;> simp [Value.dropDeadHidden, Value.hardInitLfts]
-  | _ => simp [Value.dropDeadHidden, Value.hardInitLfts]
+      cases vis with
+      | false =>
+        cases α with
+        | none => exact absurd rfl (hv ℓ w)
+        | some => simp [Value.dropDeadHidden, Value.hardInitLfts]
+      | true => cases α with | none | some => simp [Value.dropDeadHidden, Value.hardInitLfts]
+  | bot o =>
+      cases o with | none | some => simp [Value.dropDeadHidden, Value.hardInitLfts]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+    | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
+    | adt | fnPtr | ifThenElse =>
+      simp [Value.dropDeadHidden, Value.hardInitLfts]
 
 theorem Value.dropDeadHidden_isContentContainer_back {v : Value}
     (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w) (h : v.dropDeadHidden.IsContentContainer) :
     v.IsContentContainer := by
   cases v with
   | shrLoan vis ℓ α w =>
-      cases vis <;> cases α
-      · exact absurd rfl (hv ℓ w)
-      all_goals simp_all [Value.dropDeadHidden, Value.IsContentContainer]
-  | bot o => cases o <;> simp_all [Value.dropDeadHidden, Value.IsContentContainer]
-  | adt T n cons => cases cons <;> simp_all [Value.dropDeadHidden, Value.IsContentContainer]
-  | _ => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+      cases vis with
+      | false =>
+        cases α with
+        | none => exact absurd rfl (hv ℓ w)
+        | some => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+      | true =>
+          cases α with | none | some => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+  | bot o =>
+      cases o with | none | some => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+  | adt T n cons =>
+      cases cons with | false | true => simp_all [Value.dropDeadHidden, Value.IsContentContainer]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+    | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
+    | fnPtr | ifThenElse =>
+      simp_all [Value.dropDeadHidden, Value.IsContentContainer]
 
 /-- Back along a drop correspondence, a path crossing no forgettability source in the target
     crosses none in the source. -/
@@ -280,8 +335,10 @@ theorem Env.OuterRevealedCovered.dropDeadHidden {D : BC.DeclCtx} {Δ : TyVarCtx}
           fun R₁ R₂ w hR hw => hcorr.read_prefix_fwd hR hw⟩
   have hfsY : y.forgetSourceAt e = none := by
     cases y with
-    | adt T n cons => cases e <;> rfl
-    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => cases e <;> rfl
+    | adt T n cons =>
+        cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
+        cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
     | _ => simp [Value.IsContentContainer] at hct₀
   have hfree₀ : r.ForgetFreeAlong (Q₀₀ ++ e :: R₀) := by
     refine hfreeY.append fun w hw => ?_
